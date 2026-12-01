@@ -1057,10 +1057,15 @@ The pilot, 2026-11-28: "it never shows the rain visually. also raindrops should 
 - **No falling streaks are drawn:** VIS-03's "no visible falling streaks" (clip P, K§8.7 R2) stands.
 - **The flight is unchanged:** rain's physics (p7c-wind 1.7) already acts on the airframe, the ground and the fiber; the drops on the lens are drawn from the flight's own published state and never feed back into it.
 
-## D-127 The bottle is slimmer, so the props are nearer a ceiling · Accepted
+## D-127 The bottle is slimmer, so the props are nearer a ceiling · Superseded by D-128
 The pilot, 2026-12-01, after flying under the houses' floors on ХАНТЕР-09 and seeing no prop grind: with the bottle on, "props must hit", and then, offered other layouts of the load: "just make the bottle of a smaller diameter so its height is less".
 - **What the flights showed:** with a 1.5 kg bottle the bottle touched the floor's underside 35 times in two passes of 8 s and 11 s, and no blade did. D-050's bottle stands 7.8 cm over the blades, so the drone must lean 16° before a blade reaches the floor.
 - **The bottle keeps D-050's place:** strapped rigidly, lying fore-aft on the upper plate, the only load, its filled mass the setup's additional weight. Only its size changes, with whatever filling a bottle that slim needs to weigh the same. Water can't: a 24 cm bottle of it is 8.9 cm across at 1.5 kg.
 - **The filling is dense shot** (assumed, the slimmest practical filling; its bulk density is researched by `w22-slim-bottle`). At 1.5 kg about 3.4 cm across (derived, lead shot at 6.7 g/cm³ in 24 cm), its top 2.3 cm over the blades, and a lean of about 4.7° brings the blades to the floor.
 - **The limit, told to the pilot:** the upper plate is 7 mm under the prop discs, so no bottle on it is lower than the blades. Pressed up perfectly level, the bottle still touches first.
 - **What moves:** the loaded drone's centre of mass, inertia and drag, so every golden with a payload is re-recorded and audited case by case. The drawn bottle follows. An empty drone is unchanged.
+
+## D-128 The bottle stays as D-050 has it · Accepted
+The pilot, 2026-12-02: "abort this change about making the bottle smaller. let's use the way it was". Supersedes D-127.
+- **D-050's bottle stands,** its size and place unchanged, so with it on, a drone under a floor meets the floor with the bottle first unless it leans (16° at 1.5 kg).
+- **The change `w22-slim-bottle` is stopped and not merged.** Nothing of it reached the build branch: no model number, golden or drawn asset moved.
