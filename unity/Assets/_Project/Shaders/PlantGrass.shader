@@ -2,7 +2,8 @@
 // "Farm Land/Grass" (Farm_land/Shaders/FarmLandGrass.shader, which stays as he left it), drawn through runtime copies of his
 // materials (FarmlandPlantDrawing). His look is kept as he wrote it: blades lit with a normal bent towards the sky, a darker base
 // standing in for the blades shading each other, far instances thinned, then faded to the draw distance. His fade, a screen-space
-// dither per pixel, broke each half-faded clump into lone pixels that crawled with the camera; here a clump goes whole. His wind is
+// dither per pixel, broke each half-faded clump into lone pixels that crawled with the camera; here a clump goes whole. The one
+// pixel in about a thousand his dither cut before its fade began stays cut, so the feed's picture is the same. His wind is
 // gone: each clump bends by its culms' bend in the sim's air (PlantBend.hlsl: 1.2's law, its class's bands at its length, read
 // at its base), as a cantilever from its base, so a gust bends it and it springs back as the law gives and the wash flattens it.
 Shader "Fpv450/Plant Grass"
@@ -76,11 +77,14 @@ Shader "Fpv450/Plant Grass"
             return random < share * fade;
         }
 
-        // Clips the blade shape.
-        half4 SampleBaseAndClip(float2 uv)
+        // Clips the blade shape, then the pixels the friend's dither cut with no fade (its noise over 0.999), at every distance:
+        // the feed's picture is made with them.
+        half4 SampleBaseAndClip(float2 uv, float2 positionCS)
         {
             half4 base = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv);
             clip(base.a - _Cutoff);
+            float noise = frac(52.9829189 * frac(dot(positionCS, float2(0.06711056, 0.00583715))));
+            clip(1 - noise - 0.001);
             return base;
         }
         ENDHLSL
@@ -143,7 +147,7 @@ Shader "Fpv450/Plant Grass"
 
             half4 Fragment(Varyings input) : SV_Target
             {
-                half4 base = SampleBaseAndClip(input.uv);
+                half4 base = SampleBaseAndClip(input.uv, input.positionCS.xy);
                 half3 albedo = base.rgb * _BaseColor.rgb;
                 half occlusion = lerp(1, SAMPLE_TEXTURE2D(_MaskMap, sampler_MaskMap, input.uv).g, _OcclusionStrength);
 
@@ -204,7 +208,7 @@ Shader "Fpv450/Plant Grass"
 
             half Fragment(Varyings input) : SV_Depth
             {
-                SampleBaseAndClip(input.uv);
+                SampleBaseAndClip(input.uv, input.positionCS.xy);
                 return input.positionCS.z;
             }
             ENDHLSL
