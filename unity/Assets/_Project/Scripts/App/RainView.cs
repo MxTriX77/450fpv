@@ -14,10 +14,14 @@ namespace Fpv450.App
     /// with the flight's wind at the corners of a box about the camera (PlantAir on the flight's own field, as the plants read
     /// it), the camera's velocity from the pose drawn, and the camera's exposure under the rain's cloud at the sun's height as
     /// drawn (the feed's own signal once it is measured). Render side only: nothing here reaches the flight.
+    /// <c>-rainair 0</c> draws no drop in the air (the frame rate's A/B: its before).
     /// </summary>
     [DefaultExecutionOrder(110)] // after FlightScene has placed the drone and the camera for the frame
     public sealed class RainView : MonoBehaviour
     {
+        /// <summary>False with <c>-rainair 0</c>.</summary>
+        public static readonly bool On = Arg("-rainair");
+
         FlightScene _flight;
         LookSetup _look;
         Light _sun;
@@ -118,6 +122,11 @@ namespace Fpv450.App
                 Debug.Log("[Rain] flight " + session.Flights + ": Sunny, no drop is drawn in the air");
                 return;
             }
+            if (!On)
+            {
+                Debug.Log("[Rain] -rainair 0: no drop is drawn in the air");
+                return;
+            }
             RainPreset p = rain.Preset;
             if (!RainAir.Begin(rain.RateMmPerHour, p.DropScale, p.DropExponent, p.FallA, p.FallB, p.FallC, session.Seed, FeedSettings.Load()))
                 return;
@@ -158,6 +167,13 @@ namespace Fpv450.App
                 return t.SampleHeight(new Vector3(x, 0f, z)) + o.y;
             }
             return 0f;
+        }
+
+        static bool Arg(string name)
+        {
+            string[] args = System.Environment.GetCommandLineArgs();
+            int i = System.Array.IndexOf(args, name);
+            return !(i >= 0 && i + 1 < args.Length && args[i + 1] == "0");
         }
 
         static Vector3 V(in Double3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
