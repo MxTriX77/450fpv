@@ -16,6 +16,8 @@ namespace Fpv450.LagProbe
     // tools/lagprobe (L1, the model-79 lag): what a flight log says about the scheduler falling behind real time, and a
     // headless replay that times each phase of each step. The replay's numbers are .NET's (RyuJIT), faster than the
     // player's Mono; the timeline's player cost comes from the player's own hitches, so the two can be set side by side.
+    // The phases are the core's own timer's (FlightCore.Phases, r1-measurements 1.04); the world's calls are timed by a
+    // wrapper round the world (TimedWorld).
     internal static class Program
     {
         const string Usage =
@@ -24,10 +26,11 @@ namespace Fpv450.LagProbe
             + "  lagprobe timeline <log> [--bin S]         per bin of flight time (default 5 s): lateness, the player's step cost,\n"
             + "                                            the drone, the line, the events\n"
             + "  lagprobe window <log> --wall S [--span S] the events and state within span (default 10 s) of wall time S\n"
-            + "  lagprobe phases <log> [--bin S] [--from S] [--to S] [--dump S,S...]\n"
+            + "  lagprobe phases <log> [--bin S] [--from S] [--to S] [--dump S,S...] [--no-queries]\n"
             + "                                            the timed replay (from the start; bins printed within --from/--to,\n"
             + "                                            flight seconds), every step record checked bit for bit; --dump prints\n"
-            + "                                            the line's segments at those flight seconds";
+            + "                                            the line's segments at those flight seconds; --no-queries replays on\n"
+            + "                                            the map itself, without the world calls' columns";
 
         static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
@@ -39,7 +42,8 @@ namespace Fpv450.LagProbe
                 if (args.Length >= 2 && args[0] == "timeline") return Timeline(args[1], Number(args, "--bin", 5));
                 if (args.Length >= 2 && args[0] == "window") return Window(args[1], Number(args, "--wall", double.NaN), Number(args, "--span", 10));
                 if (args.Length >= 2 && args[0] == "phases")
-                    return Phases(args[1], Number(args, "--bin", 5), Number(args, "--from", 0), Number(args, "--to", double.MaxValue), Steps(args, "--dump"));
+                    return Phases(args[1], Number(args, "--bin", 5), Number(args, "--from", 0), Number(args, "--to", double.MaxValue), Steps(args, "--dump"),
+                        Array.IndexOf(args, "--no-queries") < 0);
             }
             catch (ArgumentException e)
             {
@@ -386,7 +390,7 @@ namespace Fpv450.LagProbe
 
         // ---- the timed replay ----
 
-        static int Phases(string path, double binSeconds, double fromS, double toS, long[] dumps)
+        static int Phases(string path, double binSeconds, double fromS, double toS, long[] dumps, bool queries)
         {
             using FlightLogReader log = FlightLogReader.Open(path);
             LogHeader h = log.Header;
@@ -394,7 +398,9 @@ namespace Fpv450.LagProbe
                 throw new ArgumentException("the log is of model " + h.ModelVersion + ", this probe's core is model " + LogFormat.ModelVersion);
             string root = RepositoryWith(Path.Combine("maps", h.WorldId, "placements.json"))
                 ?? throw new ArgumentException("no maps/" + h.WorldId + " above " + Directory.GetCurrentDirectory());
-            var world = new FlightWorld(MapWorld.Load(root, h.WorldId));
+            MapWorld map = MapWorld.Load(root, h.WorldId);
+            TimedWorld timed = queries ? new TimedWorld(map) : null;
+            var world = queries ? new FlightWorld(timed, map) : new FlightWorld(map);
             if (world.ContentHash != h.WorldHash) throw new ArgumentException("the world differs from the log's");
             var problems = new List<string>();
             FlightSetup setup = h.ToSetup(world, problems);
@@ -402,8 +408,11 @@ namespace Fpv450.LagProbe
             long build = Stopwatch.GetTimestamp();
             var core = new FlightCore(setup);
             using Fpv450.Sim.Wind.WindField air = core.Wind;
+            var phases = new PhaseTimes(); // the probe's own, whatever the core's default
+            core.Phases = phases;
+            if (queries) timed.Phases = phases;
             Console.WriteLine(string.Format(C, "flight 0x{0:X16}, model {1}, world '{2}': the core built in {3:F0} ms on {4} (the player's Mono is slower; the timeline's "
-                + "player us/step is its own)", h.Seed, h.ModelVersion, h.WorldId, (Stopwatch.GetTimestamp() - build) * Probe.Us * 1e-3, LogHeader.CurrentRuntime()));
+                + "player us/step is its own)", h.Seed, h.ModelVersion, h.WorldId, (Stopwatch.GetTimestamp() - build) * TimedWorld.Us * 1e-3, LogHeader.CurrentRuntime()));
 
             long per = (long)Math.Round(binSeconds * 1000);
             var replayed = new byte[LogFormat.StepSize];
@@ -413,9 +422,9 @@ namespace Fpv450.LagProbe
             core.GetPose(out PoseFrame pose0);
             core.GetSignals(out FeedSignals signals0);
             poses.Begin(0, pose0, signals0);
-            var start = new long[(int)Phase.Count];
-            var qStart = new long[(int)Phase.Count];
-            var cStart = new long[(int)Phase.Count];
+            var start = new double[PhaseTimes.Count];
+            var qStart = new long[PhaseTimes.Count];
+            var cStart = new long[PhaseTimes.Count];
             var kStart = new long[(int)Query.Count];
             var kcStart = new long[(int)Query.Count];
             long binFirst = 1, checkedSteps = 0;
@@ -432,40 +441,44 @@ namespace Fpv450.LagProbe
                     if (!header)
                     {
                         header = true;
-                        Console.WriteLine("t s   | mean us | p50 | p99 | max  | +sched | wind | flight | contacts (q) | strikes | body+ | tether: total (q) prepare ground rotors loads assign solve finish cut rest "
+                        Console.WriteLine("t s   | mean us | p50 | p99 | max  | +sched | wind | propulsion | drag | contacts: forces sweeps (q) | strikes: total stems-begin part-stems | rest "
+                            + "| line: total (q) core prepare ground rotors loads assign solve finish cuts trail "
                             + "| q calls/step | nodes, by region straw/belt/yard/open | node contacts by member | touching | seg queries | cache members "
                             + "| world calls by kind: us (calls) a step");
                     }
                     times.Sort();
                     double n = times.Count;
-                    double P(Phase p) => (Probe.Ticks[(int)p] - start[(int)p]) * Probe.Us / n;
-                    double Q(Phase p) => (Probe.QueryTicks[(int)p] - qStart[(int)p]) * Probe.Us / n;
-                    Phase[] tether = { Phase.Tether, Phase.TetherPrepare, Phase.TetherGround, Phase.TetherRotors, Phase.TetherLoads, Phase.TetherAssign,
-                        Phase.TetherSolve, Phase.TetherFinish, Phase.TetherCut, Phase.TetherRest };
-                    double tq = tether.Sum(Q), calls = 0;
-                    for (int i = 0; i < (int)Phase.Count; i++) calls += Probe.QueryCalls[i] - cStart[i];
+                    double P(StepPhase p) => (phases.TotalUs(p) - start[(int)p]) / n;
+                    double Q(StepPhase p) => queries ? (timed.PhaseTicks[(int)p] - qStart[(int)p]) * TimedWorld.Us / n : 0;
+                    double tq = 0, calls = 0;
+                    for (int i = PhaseTimes.Rows; i <= (int)StepPhase.LineTrail; i++) tq += Q((StepPhase)i);
+                    for (int i = 0; queries && i < PhaseTimes.Count; i++) calls += timed.PhaseCalls[i] - cStart[i];
                     string members2 = string.Join(" ", Enumerable.Range(0, 16).Where(i => heldBy[i] > 0)
                         .Select(i => (FiberMember)i + " " + (heldBy[i] / Math.Max(1, samples)).ToString("F1", C)));
-                    string kinds = string.Join(", ", Enumerable.Range(0, (int)Query.Count).Where(i => Probe.KindCalls[i] > kcStart[i])
-                        .Select(i => (Query)i + " " + ((Probe.KindTicks[i] - kStart[i]) * Probe.Us / n).ToString("F0", C) + " ("
-                            + ((Probe.KindCalls[i] - kcStart[i]) / n).ToString("F1", C) + ")"));
+                    string kinds = !queries ? "-" : string.Join(", ", Enumerable.Range(0, (int)Query.Count).Where(i => timed.KindCalls[i] > kcStart[i])
+                        .Select(i => (Query)i + " " + ((timed.KindTicks[i] - kStart[i]) * TimedWorld.Us / n).ToString("F0", C) + " ("
+                            + ((timed.KindCalls[i] - kcStart[i]) / n).ToString("F1", C) + ")"));
                     Console.WriteLine(string.Format(C,
-                        "{0,5:F0} | {1,7:F0} | {2,3:F0} | {3,3:F0} | {4,4:F0} | {32,6:F0} | {5,4:F0} | {6,6:F0} | {7,4:F0} ({8,3:F0}) | {9,7:F0} | {10,5:F0} | {11,5:F0} ({12,3:F0}) {13,4:F0} {14,4:F0} {15,4:F0} {16,4:F0} {17,4:F0} {18,4:F0} {19,4:F0} {20,4:F0} {21,4:F0} "
-                        + "| {22,6:F0} | {23,5:F1}, {24:F1}/{25:F1}/{26:F1}/{27:F1} | {28} | {29,5:F1} | {30,5:F1} | {31,6:F0} | " + kinds,
-                        t0, times.Average(), Pct(times, 50), Pct(times, 99), times[times.Count - 1],
-                        P(Phase.Wind) + P(Phase.WindTrace), P(Phase.Flight), P(Phase.ContactForces) + P(Phase.ContactSense), Q(Phase.ContactForces) + Q(Phase.ContactSense),
-                        P(Phase.Strikes), P(Phase.Start) + P(Phase.Body) + P(Phase.Loose) + P(Phase.Rain),
-                        tether.Sum(P), tq, P(Phase.TetherPrepare), P(Phase.TetherGround), P(Phase.TetherRotors), P(Phase.TetherLoads), P(Phase.TetherAssign),
-                        P(Phase.TetherSolve), P(Phase.TetherFinish), P(Phase.TetherCut), P(Phase.TetherRest) + P(Phase.Tether),
+                        "{0,5:F0} | {1,7:F0} | {2,3:F0} | {3,3:F0} | {4,4:F0} | {5,6:F0} | {6,4:F0} | {7,10:F0} | {8,4:F0} | {9,4:F0} {10,4:F0} ({11,3:F0}) | {12,4:F0} {13,4:F0} {14,4:F0} | {15,4:F0} "
+                        + "| {16,5:F0} ({17,3:F0}) {18,4:F0} {19,4:F0} {20,4:F0} {21,4:F0} {22,4:F0} {23,4:F0} {24,4:F0} {25,4:F0} {26,4:F0} {27,4:F0} "
+                        + "| {28,6:F0} | {29,5:F1}, {30:F1}/{31:F1}/{32:F1}/{33:F1} | {34} | {35,5:F1} | {36,5:F1} | {37,6:F0} | " + kinds,
+                        t0, times.Average(), Pct(times, 50), Pct(times, 99), times[times.Count - 1], extras / n,
+                        P(StepPhase.Wind), P(StepPhase.Propulsion), P(StepPhase.Drag), P(StepPhase.Forces), P(StepPhase.Sweeps), Q(StepPhase.Forces) + Q(StepPhase.Sweeps),
+                        P(StepPhase.Strikes), P(StepPhase.StemsBegin), P(StepPhase.PartStems), P(StepPhase.Rest),
+                        P(StepPhase.Line), tq, P(StepPhase.LineCore), P(StepPhase.LinePrepare), P(StepPhase.LineGround), P(StepPhase.LineRotors), P(StepPhase.LineLoads),
+                        P(StepPhase.LineAssign), P(StepPhase.LineSolve), P(StepPhase.LineFinish), P(StepPhase.LineCuts), P(StepPhase.LineTrail),
                         calls / n, nodes / Math.Max(1, samples), nodesAt[0] / Math.Max(1, samples), nodesAt[1] / Math.Max(1, samples), nodesAt[2] / Math.Max(1, samples),
                         nodesAt[3] / Math.Max(1, samples), members2.Length == 0 ? "-" : members2, touching / Math.Max(1, samples), segQueries / Math.Max(1, samples),
-                        members / Math.Max(1, samples), extras / n));
+                        members / Math.Max(1, samples)));
                 }
-                Array.Copy(Probe.Ticks, start, start.Length);
-                Array.Copy(Probe.QueryTicks, qStart, qStart.Length);
-                Array.Copy(Probe.QueryCalls, cStart, cStart.Length);
-                Array.Copy(Probe.KindTicks, kStart, kStart.Length);
-                Array.Copy(Probe.KindCalls, kcStart, kcStart.Length);
+                for (int i = 0; i < PhaseTimes.Count; i++) start[i] = phases.TotalUs((StepPhase)i);
+                if (queries)
+                {
+                    Array.Copy(timed.PhaseTicks, qStart, qStart.Length);
+                    Array.Copy(timed.PhaseCalls, cStart, cStart.Length);
+                    Array.Copy(timed.KindTicks, kStart, kStart.Length);
+                    Array.Copy(timed.KindCalls, kcStart, kcStart.Length);
+                }
                 times.Clear();
                 extras = 0;
                 nodes = touching = segQueries = members = samples = 0;
@@ -479,26 +492,24 @@ namespace Fpv450.LagProbe
                 if (log.Kind != LogFormat.StepBlock) continue;
                 ReadOnlySpan<byte> payload = log.Payload;
                 LogFormat.DecodeStick(payload, out StickSample stick);
-                Probe.StepBegin();
                 long t = Stopwatch.GetTimestamp();
                 core.Advance(stick);
                 long t1 = Stopwatch.GetTimestamp(), dt = t1 - t;
-                Probe.StepEnd();
                 long step = core.State.Step;
                 if (LogFormat.StepOf(payload) != step) throw new InvalidOperationException("the log skips to step " + LogFormat.StepOf(payload) + " after " + (step - 1));
-                t1 = Stopwatch.GetTimestamp();
                 LogFormat.EncodeStep(replayed, core.State, stick, core.Trace);
                 core.GetPose(out PoseFrame pose);
                 core.GetSignals(out FeedSignals signals);
                 poses.Publish(pose, signals);
-                extras += (Stopwatch.GetTimestamp() - t1) * Probe.Us;
+                extras += (Stopwatch.GetTimestamp() - t1) * TimedWorld.Us;
                 if (!payload.SequenceEqual(replayed))
                 {
-                    Console.WriteLine("DIVERGED at step " + step + ": the timed core's record differs from the log's; its timings stop being this flight's");
+                    Console.WriteLine("DIVERGED at step " + step + ": the replayed record differs from the log's; its timings stop being this flight's"
+                        + (queries ? " (a blade on a wire diverges under the world's timer: try --no-queries)" : ""));
                     return 1;
                 }
                 checkedSteps++;
-                times.Add(dt * Probe.Us);
+                times.Add(dt * TimedWorld.Us);
                 if (step % 50 == 0 && core.Tether != null && core.Tether.Attached)
                 {
                     CableChain chain = core.Tether.Chain;
@@ -521,20 +532,21 @@ namespace Fpv450.LagProbe
                     }
                 }
                 if (step % per == 0) Flush(step);
-                if (Array.IndexOf(dumps, step) >= 0) Dump(core, world, setup.Tether.Number("contact.clearance_margin_m"));
+                if (Array.IndexOf(dumps, step) >= 0) Dump(core, map, setup.Tether.Number("contact.clearance_margin_m"));
             }
             Flush(core.State.Step);
             Console.WriteLine($"checked {checkedSteps} step records bit for bit against the log: all equal");
-            Console.WriteLine("world calls on the flight thread over the flight: " + string.Join(", ", Enumerable.Range(0, (int)Query.Count)
-                .Where(i => Probe.KindCalls[i] > 0)
-                .Select(i => (Query)i + " " + Probe.KindCalls[i] + " calls, " + (Probe.KindTicks[i] * Probe.Us / Math.Max(1, checkedSteps)).ToString("F1", C) + " us/step")));
+            if (queries)
+                Console.WriteLine("world calls on the flight thread over the flight: " + string.Join(", ", Enumerable.Range(0, (int)Query.Count)
+                    .Where(i => timed.KindCalls[i] > 0)
+                    .Select(i => (Query)i + " " + timed.KindCalls[i] + " calls, " + (timed.KindTicks[i] * TimedWorld.Us / Math.Max(1, checkedSteps)).ToString("F1", C) + " us/step")));
             return 0;
         }
 
         // The line at one step: each segment, where it lies, what its first node holds, whether its clearance certificate
         // holds (a certified segment is not queried), and the fiber's own query on it (FiberContacts.ShapeHits: its capsule
         // at the clearance margin, wires left out) timed here between steps. The world's answers change no state.
-        static void Dump(FlightCore core, FlightWorld world, double margin)
+        static void Dump(FlightCore core, IWorldQuery world, double margin)
         {
             if (core.Tether == null || !core.Tether.Attached) return;
             CableChain chain = core.Tether.Chain;
@@ -551,8 +563,8 @@ namespace Fpv450.LagProbe
                 var cap = new Capsule(a, b, radius);
                 long t0 = Stopwatch.GetTimestamp();
                 int found = 0;
-                for (int r = 0; r < 5; r++) found = world.Query.StaticContacts(cap, cap, margin, shapes, QueryFilter.NoWires);
-                double us = (Stopwatch.GetTimestamp() - t0) * Probe.Us / 5;
+                for (int r = 0; r < 5; r++) found = world.StaticContacts(cap, cap, margin, shapes, QueryFilter.NoWires);
+                double us = (Stopwatch.GetTimestamp() - t0) * TimedWorld.Us / 5;
                 string holds = (na.Contact0.Active ? Held(na.Contact0, world) : "-") + (na.Contact1.Active ? " + " + Held(na.Contact1, world) : "");
                 Console.WriteLine(string.Format(C, "    {0,3} | ({1,7:F1}, {2,5:F2}, {3,7:F1}) | {4,8:F1} | {5,6:F1} x {6,5:F1} | {7,-6} | {8,-9} | {9,-17} | {10,4}, {11:F1}",
                     j, a.X, a.Y, a.Z, (b - a).Length(), Math.Abs(b.X - a.X) + 2 * (radius + margin), Math.Abs(b.Z - a.Z) + 2 * (radius + margin),
@@ -560,13 +572,13 @@ namespace Fpv450.LagProbe
             }
         }
 
-        static string Held(in CableContact c, FlightWorld world)
+        static string Held(in CableContact c, IWorldQuery world)
         {
             var kind = (FiberMember)(c.MemberKind & 15);
             int obj = (int)(c.Member >> 32);
             if (kind == FiberMember.Ground) return "ground";
             if (kind == FiberMember.Part) return "drone part";
-            return kind + " " + (world.Query.ObjectName(obj) ?? "#" + obj);
+            return kind + " " + (world.ObjectName(obj) ?? "#" + obj);
         }
 
         // ---- helpers ----

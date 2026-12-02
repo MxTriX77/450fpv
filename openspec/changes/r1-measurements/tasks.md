@@ -19,11 +19,11 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
 
 ## 1. Phase 1 units
 
-- [ ] 1.04 [physics-engineer] Put per-phase step timing in the core, always compiled and switched at run time, and make lagprobe read it instead of patching source. Verify: P-sim passes with the switch on and off, the allocation probe reads 0 B, the phases sum to the step within 1 %, and `flightbench --replay-step <log> --phases` on the slow flight's local log gives the physics audit's §1.2 shares within 3 points.
+- [x] 1.04 [physics-engineer] Put per-phase step timing in the core, always compiled and switched at run time, and make lagprobe read it instead of patching source. Verify: P-sim passes with the switch on and off, the allocation probe reads 0 B, the phases sum to the step within 1 %, and `flightbench --replay-step <log> --phases` on the slow flight's local log gives the physics audit's §1.2 shares within 3 points.
   - **Who:** F · Standard · M · group 1A
-  - **Files:** `sim/Flight/{StepTimes,FlightCore}.cs` ⛓, `sim/Tether/FiberLine.cs` ⛓, `sim/Contact/PropStrikes.cs`, `tools/flightbench/ReplayStepCase.cs`, `tools/lagprobe/` (drops `timed_sources.py`)
+  - **Files:** `sim/Flight/{StepTimes,FlightCore}.cs` ⛓, `sim/Tether/FiberLine.cs` ⛓, `sim/Contact/PropStrikes.cs`, `tools/flightbench/{ReplayStepCase,Program}.cs` (`Program.cs`: the `--phases` flag only), `tools/lagprobe/` (drops `timed_sources.py`), `simtests/StepPurityTests.cs` (one allowed row: the timer's clock reads in `StepTimes.cs`), new `simtests/PhaseTimesTests.cs`
   - **Risk:** bit-identical
-  - **Proof:** P-sim · the allocation probe · `dotnet run -c Release --project tools/flightbench -- --replay-step <log> --phases` · lagprobe's own bit check
+  - **Proof:** P-sim · the allocation probe · `dotnet run -c Release --project tools/flightbench -- --replay-step <log> --phases` · lagprobe's own bit check · `PhaseTimesTests` (the timer on against off, bit for bit)
   - **Waits:** nothing
 - [ ] 1.05 [qa-engineer] Fly the player A/B that finds what slowed the Severe-rain session, and write it up on one page in this change's folder. Verify: one cell of the matrix shows a step p50 at least 2 times its neighbour's, or no cell does and the cause closes as that session's machine state; every run prints its power mode and clocks.
   - **Who:** O · Standard · S–M · group 1A, at the first free GPU slot · GPU

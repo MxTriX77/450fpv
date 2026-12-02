@@ -51,6 +51,7 @@ namespace Fpv450.Sim.Tests
             { "Flight/HostClock.cs", "wall-clock", "it is the host clock: Stopwatch as µs" },
             { "Flight/HostClock.cs", "host-clock", "it defines the clock" },
             { "Flight/FlightScheduler.cs", "host-clock", "only the scheduler reads the clock, never a step" },
+            { "Flight/StepTimes.cs", "wall-clock", "the phase timer's marks: how long a phase took, never what it computed" },
             { "Math/DetMath.cs", "system-math", "System.Math is called only inside DetMath" },
             { "Log/LogStore.cs", "process-environment", "the logs' folder under the user's profile (LOG-05), found at a flight's start, never by a step" },
             { "Wind/WindBatch.cs", "wall-clock", "the wind worker's 3 ms spin before it sleeps: when the worker sleeps, never what a point's wind is" },

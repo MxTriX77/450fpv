@@ -22,8 +22,9 @@ namespace Fpv450.FlightBench
     // (w3-farmland-ground 2.4); `--bench farmland-line-step [calm | windy | severe]` flies the line case in that wind.
     // `--tether [seeds]` flies the fiber's acceptance harness, the pilot's four causes on 20 seeds a row by default, and judges
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
-    // `--replay-step <log> [--from S] [--to S]` replays a flight log bit for bit and times its steps and their world queries
-    // in that window of flight seconds against PLT-04 (w3-farmland-ground 2.1). `--ground [seeds] [--nominal-legs]` flies the liftoff harness on
+    // `--replay-step <log> [--from S] [--to S] [--phases]` replays a flight log bit for bit and times its steps and their world queries
+    // in that window of flight seconds against PLT-04 (w3-farmland-ground 2.1); `--phases` adds the step's time by phase from the
+    // core's own timer (r1-measurements 1.04). `--ground [seeds] [--nominal-legs]` flies the liftoff harness on
     // Village's and House's grounds with its known-wrong models and Village's ground rows (w9-village-physics 2.9).
     internal static class Program
     {
@@ -226,13 +227,14 @@ namespace Fpv450.FlightBench
             if (args.Length >= 2 && args[0] == "--replay-step")
             {
                 double from = 0, to = double.MaxValue;
-                bool good = true;
-                for (int i = 2; i + 1 < args.Length && good; i += 2)
-                    if (args[i] == "--from") good = double.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out from);
-                    else if (args[i] == "--to") good = double.TryParse(args[i + 1], NumberStyles.Float, CultureInfo.InvariantCulture, out to);
+                bool good = true, phases = false;
+                for (int i = 2; i < args.Length && good; i++)
+                    if (args[i] == "--phases") phases = true;
+                    else if (args[i] == "--from" && i + 1 < args.Length) good = double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out from);
+                    else if (args[i] == "--to" && i + 1 < args.Length) good = double.TryParse(args[++i], NumberStyles.Float, CultureInfo.InvariantCulture, out to);
                     else good = false;
-                if (good && args.Length % 2 == 0)
-                    return ReplayStepCase.Run(args[1], from, to) ? 0 : 1;
+                if (good)
+                    return ReplayStepCase.Run(args[1], from, to, phases) ? 0 : 1;
             }
             if (args.Length >= 1 && args[0] == "--probe")
             {
@@ -240,7 +242,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }

@@ -745,6 +745,9 @@ namespace Fpv450.Sim.Tether
             Step(s, hubsBody, thrust, wind, events, ref trace, still);
         }
 
+        /// <summary>The step's phase timer, whose line's parts Step marks (FlightCore.Phases sets it), or null for none.</summary>
+        public PhaseTimes Phases;
+
         WindBatch _windBatch;
         int _windFirst = -1, _windCursor = -1;
 
@@ -834,6 +837,7 @@ namespace Fpv450.Sim.Tether
             };
 
             // The members near each segment, and a node where one meets a segment between its nodes (1.7).
+            Phases?.Mark(StepPhase.LinePrepare);
             if (_contacts != null)
             {
                 _contacts.Prepare(_chain, s, events);
@@ -843,6 +847,7 @@ namespace Fpv450.Sim.Tether
             }
 
             // The ground under every node and every hub, one batch; the rotors' air from their thrust.
+            Phases?.Mark(StepPhase.LineGround);
             for (int i = 0; i < n; i++) _at[i] = new XZ(_chain[i].Position.X, _chain[i].Position.Z);
             if (_rotors != null)
                 for (int i = 0; i < 4; i++)
@@ -855,6 +860,7 @@ namespace Fpv450.Sim.Tether
             _soilCursor = 0;
             for (int i = 0; i < n; i++) Ground(i);
             _soilCount = 0;
+            Phases?.Mark(StepPhase.LineRotors);
             if (_rotors != null)
             {
                 Double3 up = q.Rotate(new Double3(0, 1, 0));
@@ -871,6 +877,7 @@ namespace Fpv450.Sim.Tether
                 _rotors.Begin(_hubs, up, _thrust, _hubAir, _hubGround);
                 if (_faceRotors != null) FaceField(s, up);
             }
+            Phases?.Mark(StepPhase.LineLoads);
             _windCursor = _windBatch != null ? _windFirst : -1;
             _windFirst = -1; // the batch's nodes are this step's only
             for (int i = 0; i < n - 1; i++) Loads(i, wind);
@@ -878,9 +885,11 @@ namespace Fpv450.Sim.Tether
             end.Drag = default;
             end.Force = default;
             end.Air = default;
+            Phases?.Mark(StepPhase.LineAssign);
             _contacts?.Assign(_chain, _ground, _groundHeight, _groundNormal, _groundAt, s);
 
             // The chain's step, its spacing from the exit.
+            Phases?.Mark(StepPhase.LineSolve);
             _chain.SetSpacing(_spacing, _nearLength, _growth, end.Material);
             long corrections = _chain.Corrections, safe = _chain.SafeSteps, clips = _chain.Clips, wedges = _chain.Wedges;
             _chain.Step(_dt);
@@ -905,9 +914,11 @@ namespace Fpv450.Sim.Tether
                 wedgeNode = w.Node;
             }
 
+            Phases?.Mark(StepPhase.LineFinish);
             _contacts?.Finish(_chain, s, events);
 
             // The cuts and the link (1.8): a break leaves the near piece hanging from the exit, the far piece where it lies.
+            Phases?.Mark(StepPhase.LineCuts);
             if (_cuts != null && !Broken)
             {
                 _thrustOverWeight = _droneWeight > 0 ? (thrust.RearRight + thrust.FrontRight + thrust.RearLeft + thrust.FrontLeft) / _droneWeight : 0;
@@ -929,6 +940,7 @@ namespace Fpv450.Sim.Tether
                     return;
                 }
             }
+            Phases?.Mark(StepPhase.LineTrail);
             if (Broken) flags |= (byte)TetherFlags.Broken;
             if (_link != null && _link.InDip) flags |= (byte)TetherFlags.Dip;
 

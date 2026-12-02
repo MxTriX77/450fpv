@@ -19,7 +19,7 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
 | Player time ÷ headless time, the fast flights | 0.6 to 0.9 | measured |
 | The same ratio in the slow session | 1.6 to 2.0, so the session ran 2 to 3 times slower for the same work | measured; the factor derived |
 | PLT-04's line | p99 ≤ 300 µs | the requirement |
-| Cost of the phase timing | about 25 clock reads, under 1 µs a step | derived (physics audit P8) |
+| Cost of the phase timing | about 1.2 µs a step, 0.6 % of the slow flight's mean step on a quiet machine: 26 clock reads with the line and the strikes at 20 to 31 ns each, and the timer's end of step (21 histogram updates), 0.3 to 0.9 µs. With every logical processor held by other work it reads about 3 µs with a spread of 5: a clock read then takes 68 to 179 ns and the end of step 2.7 µs. The physics audit's P8 derived under 1 µs from the reads alone | measured (1.04: the slow flight replayed by two cores in lockstep, one timed and one not; on less off at the median step, four runs each: +1.6, +1.1, +1.5, +0.5 µs on a machine a third loaded, −3.1, +3.3, +7.2, +5.3 µs on a full one) |
 | The hardware the physics must hold on | the iPhone 11 works fine, the iPhone 12 and up should work, the iPhone 14 and 15 and up are great; Android by the same classes of speed; the full physics on each; laptops weaker than this one too | pilot (D-130) |
 | Single-core scores (Geekbench 6) | this laptop about 2,100 to 2,150; the iPhone 11's chip about 1,750; the iPhone 12's about 2,080; the iPhone 14 and 15 families 2,250 to 2,900 | published (the two oldest phones' scores to be checked again when a device is at hand) |
 | A warm phone against its own peak | 68 to 83 % | published |
@@ -35,7 +35,7 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
 
 ## Decisions
 
-**1. A run-time switch, always compiled, on in the player.** Two proposals met here: a compile symbol with no cost when off (architecture audit T8) and a run-time switch whose histograms reach the log (physics audit P8). The run-time switch is taken, so every log explains itself and the lag tool reads the same marks. The phases are the rows of the physics audit's §1.2 table, and their means must sum to the step's mean within 1 % (**assumed** tolerance: the marks cost under 1 µs of a step of about 600 µs). Proof that timing feeds nothing: the goldens with the switch on and off.
+**1. A run-time switch, always compiled, on in the player.** Two proposals met here: a compile symbol with no cost when off (architecture audit T8) and a run-time switch whose histograms reach the log (physics audit P8). The run-time switch is taken, so every log explains itself and the lag tool reads the same marks. The phases are the rows of the physics audit's §1.2 table, and their means must sum to the step's mean within 1 % (**assumed** tolerance; **measured** in 1.04: beyond its phases the step holds two clock reads and the timer's end of step, on the slow flight 0.4 µs of a 193 µs step, 0.9 of 372 and 2.7 of 644 as other work fills the machine, 0.2 to 0.4 %). Proof that timing feeds nothing: the goldens with the switch on and off.
 
 **2. Pin first, then change.** 1.02's pin of the header's bytes lands before any edit to the log. 1.07 re-records it once, and the difference must be the new entries and the format number only.
 
@@ -64,7 +64,7 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
 - [The A/B finds nothing] → It closes as that session's machine state, and the host block names the state in every later log.
 - [The known Rain start fault spoils the rain runs] → 1.05 flies a heading that starts.
 - [A format step strands saved flights or tools] → One step only; "a format-72 flight still replays" is part of 1.07's proof.
-- [Timing in the hot loop costs time or allocates] → Under 1 µs a step (derived); the allocation probe must read 0 B; the goldens with the switch on and off.
+- [Timing in the hot loop costs time or allocates] → About 1.2 µs a step (measured in 1.04, the table above); the allocation probe must read 0 B; the goldens with the switch on and off.
 - [Simbench's compiler settings drift from the game's] → Both builds print their IL2CPP arguments and the proof compares them.
 - [The scripted heavy case does not match the flights that were slow] → Its phase shares are held to §1.2's.
 - [Bit-identical proofs reach only what the goldens fly] → The newest local flight logs are replayed in every proof, and the heavy case becomes public with 1.09.
