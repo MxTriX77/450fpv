@@ -1,7 +1,10 @@
 // URP 17.3.0's Terrain/TerrainLitAdd.shader (Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLitAdd.shader) for the wet look (w21-rain-on-camera
-// 1.3, VIS-03): its forward pass verbatim with WetLit.hlsl before URP's pass file, every other pass URP's own by UsePass.
+// 1.3, VIS-03): URP's shader verbatim, every pass its own copy, with WetLit.hlsl before URP's pass file in the forward pass.
+// No UsePass: a player build compiled none of the passes it names into this shader, which then drew its fallback, pink
+// (rain-pink); the terrain's editor-only picking passes are left out with them (a twin is never picked in the Scene view).
 // WetLook gives a material of the terrain's add pass a twin of this shader while it rains and puts the original back for Sunny, so
-// a dry flight never draws it. Remake it from a new URP with the same two edits.
+// a dry flight never draws it. Remake it from a new URP with the same edits (the name, this header, the forward pass's three
+// lines, the wet copies as the terrain's dependencies, no UsePass, no custom editor).
 Shader "Hidden/Fpv450/Wet/Terrain Lit (Add Pass)"
 {
     Properties
@@ -109,7 +112,73 @@ Shader "Hidden/Fpv450/Wet/Terrain Lit (Add Pass)"
             ENDHLSL
         }
 
-        UsePass "Hidden/Universal Render Pipeline/Terrain/Lit (Add Pass)/GBUFFER"
+        Pass
+        {
+            Name "GBuffer"
+            Tags{"LightMode" = "UniversalGBuffer"}
+
+            ZWrite Off
+            Blend 0 One One
+            Blend 1 One One
+            Blend 2 One One
+            Blend 3 One One
+            // disable the features that aren't needed for add pass deferred rendering
+            Blend 4 Off
+            Blend 5 Off
+            Blend 6 Off
+            ColorMask RGB 0 // Don't write .a to RT0.
+            ColorMask 0 4 // Don't write to RT4~6 (depth as color, shadow mask, rendering layer)
+            ColorMask 0 5
+            ColorMask 0 6
+
+            HLSLPROGRAM
+            #pragma target 4.5
+
+            // Deferred Rendering Path does not support the OpenGL-based graphics API:
+            // Desktop OpenGL, OpenGL ES 3.0, WebGL 2.0.
+            #pragma exclude_renderers gles3 glcore
+
+            #pragma vertex SplatmapVert
+            #pragma fragment SplatmapFragment
+
+            //Note that the GBuffer pass in TerrainLitAdd disables all of the lighting related features
+            //as any deferred lighting is calculated in the base pass or later in the lighting shaders
+            // -------------------------------------
+            // Universal Pipeline keywords
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/RenderingLayers.hlsl"
+
+            // -------------------------------------
+            // Unity defined keywords
+            #pragma multi_compile _ LIGHTMAP_SHADOW_MIXING
+            #pragma multi_compile _ SHADOWS_SHADOWMASK
+            #pragma multi_compile _ DIRLIGHTMAP_COMBINED
+            #pragma multi_compile _ LIGHTMAP_ON
+            #pragma multi_compile_fragment _ LIGHTMAP_BICUBIC_SAMPLING
+            #pragma multi_compile_fragment _ REFLECTION_PROBE_ROTATION
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/ProbeVolumeVariants.hlsl"
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #pragma multi_compile_fragment _ _RENDER_PASS_ENABLED
+
+            #pragma multi_compile_instancing
+            #pragma instancing_options assumeuniformscaling nomatrices nolightprobe nolightmap
+
+            #pragma shader_feature_local _TERRAIN_BLEND_HEIGHT
+            #pragma shader_feature_local _NORMALMAP
+            #pragma shader_feature_local _MASKMAP
+            // Sample normal in pixel shader when doing instancing
+            #pragma shader_feature_local _TERRAIN_INSTANCED_PERPIXEL_NORMAL
+            #define TERRAIN_SPLAT_ADDPASS 1
+            #define TERRAIN_GBUFFER 1
+
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/Terrain/TerrainLitPasses.hlsl"
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/GBufferOutputFormat.hlsl"
+            ENDHLSL
+        }
     }
     Fallback "Hidden/Universal Render Pipeline/FallbackError"
 }

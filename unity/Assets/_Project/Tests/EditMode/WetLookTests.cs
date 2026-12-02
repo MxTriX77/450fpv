@@ -94,6 +94,18 @@ namespace Fpv450.Tests.EditMode
             }
         }
 
+        // rain-pink: a pass a wet shader took by UsePass was not compiled into the player's build of it, so every wet twin drew
+        // the shader's fallback, pink. Each wet shader carries its own copy of every pass.
+        [Test]
+        public void TheWetShadersTakeNoPassFromAnotherShader()
+        {
+            string[] files = System.IO.Directory.GetFiles("Assets/_Project/Shaders/Wet", "*.shader");
+            Assert.That(files.Length, Is.EqualTo(4));
+            foreach (string file in files)
+                foreach (string line in System.IO.File.ReadAllLines(file))
+                    Assert.That(line.TrimStart().StartsWith("UsePass", System.StringComparison.Ordinal), Is.False, $"{file}: {line.Trim()}");
+        }
+
         [Test]
         public void TheVariantsCoverTheMaterials()
         {
