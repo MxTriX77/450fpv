@@ -1,0 +1,655 @@
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using Fpv450.Sim.Contact;
+using Fpv450.Sim.Control;
+using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
+using Fpv450.Sim.Tether;
+using Fpv450.Sim.Wind;
+using Fpv450.Sim.World;
+using NUnit.Framework;
+
+namespace Fpv450.Sim.Tests
+{
+    // r1-measurements 1.02 (the architecture audit's A0.2): the flight log header's bytes, pinned. Each case is one setup's
+    // LogHeader.Encode(), pinned as its length and FNV-1a digest, and each entry's tag, length and digest in the order
+    // written: the six golden setups as their builders hand them to FlightCore (caught at their edit hook, before a step
+    // is flown), and one full pilot setup per play map built as the app's SessionSetup.Build builds it, mirrored here since
+    // the suite cannot reach the app (the pilot's 2 kg, legs on, the line, Severe wind, Severe rain), its header filled as
+    // FlightSession fills it from a radio. So a refactor of the log or of the setup that moves one byte fails here, naming
+    // the case and the entry. The host's strings are fixed: the runtime's name differs between .NET and Unity's Mono, which
+    // both run this suite.
+    // A deliberate move (a model or format bump, a hashed data file, a new entry) is re-recorded case by case by pasting the
+    // block the failure prints over the case's pin; the pin's diff is then the move, entry by entry.
+    public sealed class LogHeaderPinTests
+    {
+        public static readonly string[] Cases =
+        {
+            "golden powered", "golden rain", "golden contact", "golden tether", "golden range", "golden tumble",
+            "pilot test-range", "pilot farmland", "pilot hunter-09",
+        };
+
+        [TestCaseSource(nameof(Cases))]
+        public void TheHeaderIsPinned(string name)
+        {
+            LogHeader h = Header(name);
+            byte[] file = h.Encode();
+            Entry[] now = EntriesOf(file);
+            Pin pin = Array.Find(Pins, p => p.Name == name);
+            string moved = pin == null ? "the header of '" + name + "' has no pin yet" : Moved(pin, h, file, now);
+            if (moved != null)
+                Assert.Fail(moved + "\nA deliberate move is re-recorded case by case: paste this block over the case's pin "
+                    + "(LogHeaderPinTests.Pins), and its diff names what moved.\n" + Block(name, h, file, now));
+        }
+
+        // ---- the setups ----
+
+        static LogHeader Header(string name)
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            switch (name)
+            {
+                case "golden powered": return Golden(spec, edit => GoldenFlights.FlyPowered(spec, out _, edit: edit), "floor");
+                case "golden rain":
+                    return Golden(spec, edit => GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain,
+                        edit: edit), "floor");
+                case "golden contact": return Golden(spec, edit => GoldenFlights.FlyContact(spec, out _, edit: edit), "floor");
+                case "golden tether":
+                    return Golden(spec, edit => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, edit: edit), "floor");
+                case "golden range": return Golden(spec, edit => GoldenFlights.FlyRange(spec, out _, edit: edit), "test-range");
+                // FlyTumble has no hook, and at its full record flies TumbleSetup as it is.
+                case "golden tumble": return Logged(GoldenFlights.TumbleSetup(spec), spec, spec.Nominal, "floor", null);
+                case "pilot test-range":
+                {
+                    MapWorld map = RangeScenarios.World;
+                    StartPoint track = Array.Find(map.StartPoints, p => p.Id == "track"); // the app's one start here (FlightWorlds.HousesStart)
+                    return Pilot(spec, map, track.Position.X, track.Position.Z, track.HeadingDeg);
+                }
+                case "pilot farmland":
+                    return Pilot(spec, SlopeScenarios.Farmland(), 566.5, 569.0, 300); // the app's one start here (FlightWorlds.FarmlandStart)
+                case "pilot hunter-09":
+                {
+                    MapWorld map = MapWorld.Load(RangeScenarios.Root, "hunter-09");
+                    StartPoint first = map.StartPoints[0]; // the app's default start (SessionSetup.Find with none chosen)
+                    return Pilot(spec, map, first.Position.X, first.Position.Z, first.HeadingDeg);
+                }
+                default: throw new ArgumentException("no setup named " + name, nameof(name));
+            }
+        }
+
+        // A golden's setup as its builder hands it to FlightCore: what the builders do after their edit hook (GoldenFlights.Hull,
+        // OwnWake, DescentBranch) is nothing at the goldens' defaults, and none of it is in the header.
+        static LogHeader Golden(DroneSpec spec, Func<Action<FlightSetup>, ulong> fly, string worldId)
+        {
+            FlightSetup setup = null;
+            try
+            {
+                fly(s => throw new SetupCaught(s));
+            }
+            catch (SetupCaught c)
+            {
+                setup = c.Setup;
+            }
+            if (setup == null) throw new InvalidOperationException("the golden never reached its edit hook");
+            return Logged(setup, spec, spec.Nominal, worldId, null);
+        }
+
+        sealed class SetupCaught : Exception
+        {
+            public readonly FlightSetup Setup;
+
+            public SetupCaught(FlightSetup setup) => Setup = setup;
+        }
+
+        // The pilot's flight from a start (its foot's x and z, its heading), as SessionSetup.Build makes it: the pilot's payload
+        // (their hunter-09 logs' headers, FloorScenarios.PilotPayload), legs on and the hand-made legs drawn, standing on the
+        // ground there, the map's Severe wind, Severe rain, the airframe's effects, and the line with drone.json's coil.
+        static LogHeader Pilot(DroneSpec spec, MapWorld map, double x, double z, double headingDeg)
+        {
+            var loadout = new Loadout { Payload = 2.0, Legs = true, CoilPaidOut = 0 };
+            MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong materialsHash);
+            var world = new FlightWorld(map);
+            ContactSpec contacts = spec.BuildContacts(loadout, materials, materialsHash, SoilScenarios.Table());
+            contacts.Legs.DrawStiffness();
+            var ground = new GroundSample[1];
+            world.SampleGround(new[] { new XZ(x, z) }, ground);
+            DetMath.SinCos(headingDeg * Math.PI / 180 / 2, out double sin, out double cos);
+            var setup = new FlightSetup
+            {
+                Seed = 0x450F,
+                World = world,
+                Mass = spec.BuildMass(loadout),
+                Propulsion = spec.BuildPropulsion(),
+                Aero = spec.BuildAero(),
+                Wind = WindSetup.ForMap(map, WindLevel.Severe),
+                Rain = RainLevel.SevereRain,
+                CameraPosition = spec.CameraPosition,
+                Contacts = contacts,
+                Asymmetry = spec.BuildAsymmetry(),
+                Placement = spec.BuildPlacement(),
+                VortexRing = spec.BuildVortexRing(),
+                GroundEffect = spec.BuildGroundEffect(),
+                RotorWake = spec.BuildRotorWake(),
+                Flapping = spec.BuildFlapping(),
+                Interference = spec.BuildInterference(),
+                Modes = spec.BuildModes(),
+                StartAttitude = new Quat(0, sin, 0, cos),
+                StartPosition = new Double3(x, ground[0].Height + Standing(contacts), z),
+                Tether = TetherTable.Parse(File.ReadAllText(ContactScenarios.RepositoryFile(TetherTable.RelativePath))),
+                TetherCoilPart = spec.Coil.Part,
+                TetherSpoolMass = spec.Coil.SpoolMass,
+            };
+            return Logged(setup, spec, loadout, map.MapId, h =>
+            {
+                var intervals = new ReportIntervals();
+                foreach (long us in new long[] { 2000, 2000, 1000, 3000, 2000 }) intervals.Add(us);
+                h.Input = InputSource.Radio;
+                h.InputDevice = "pinned radio";
+                h.InputIntervals = intervals;
+                h.StartHostUs = 1000000;
+            });
+        }
+
+        // SessionSetup.Standing: the body origin's height over the ground of the legs-on drone on its unloaded supports.
+        static double Standing(ContactSpec contacts)
+        {
+            double low = 0;
+            foreach (ContactShape s in contacts.Shapes)
+                if (s.Role == ContactRole.Support)
+                    low = Math.Min(low, Math.Min(s.A.Y, s.B.Y) - s.Radius);
+            return -low;
+        }
+
+        // The header of a flight of the setup, right after its core's construction, with the host's strings fixed.
+        static LogHeader Logged(FlightSetup setup, DroneSpec spec, Loadout loadout, string worldId, Action<LogHeader> input)
+        {
+            var core = new FlightCore(setup);
+            try
+            {
+                LogHeader h = LogHeader.For(setup, core);
+                h.SetDrone(spec, loadout);
+                h.WorldId = worldId;
+                h.Build = "pinned build";
+                h.Runtime = "pinned runtime";
+                h.Isa = "pinned isa";
+                input?.Invoke(h);
+                return h;
+            }
+            finally
+            {
+                core.Wind.Dispose(); // a map's wake grid's worker
+            }
+        }
+
+        // ---- the bytes ----
+
+        const ulong FnvBasis = 0xCBF29CE484222325UL;
+
+        readonly struct Entry
+        {
+            public readonly int Tag;
+            public readonly long Length;
+            public readonly ulong Digest;
+
+            public Entry(int tag, long length, ulong digest)
+            {
+                Tag = tag;
+                Length = length;
+                Digest = digest;
+            }
+        }
+
+        static Entry E(int tag, long length, ulong digest) => new Entry(tag, length, digest);
+
+        sealed class Pin
+        {
+            public readonly string Name;
+            public readonly int Format, Model;
+            public readonly long Bytes;
+            public readonly ulong Digest;
+            public readonly Entry[] Entries;
+
+            public Pin(string name, int format, int model, long bytes, ulong digest, params Entry[] entries)
+            {
+                Name = name;
+                Format = format;
+                Model = model;
+                Bytes = bytes;
+                Digest = digest;
+                Entries = entries;
+            }
+        }
+
+        // The entries after the prologue (LogHeader.PrologueSize): a u16 tag, a u32 length and the payload, each digested.
+        static Entry[] EntriesOf(byte[] file)
+        {
+            var entries = new List<Entry>();
+            int at = LogHeader.PrologueSize;
+            while (at < file.Length)
+            {
+                int tag = BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at));
+                int length = (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 2));
+                entries.Add(new Entry(tag, length, GoldenFlights.Fnv(FnvBasis, file, at + 6, at + 6 + length)));
+                at += 6 + length;
+            }
+            return entries.ToArray();
+        }
+
+        // What moved against the pin, entry by entry; null when not a byte did.
+        static string Moved(Pin pin, LogHeader h, byte[] file, Entry[] now)
+        {
+            ulong digest = GoldenFlights.Fnv(FnvBasis, file, 0, file.Length);
+            if (file.Length == pin.Bytes && digest == pin.Digest) return null;
+            var b = new StringBuilder();
+            b.Append("the header of '").Append(pin.Name).Append("' moved: pinned at format ").Append(pin.Format).Append(", model ").Append(pin.Model)
+                .Append(", ").Append(pin.Bytes).Append(" bytes, FNV 0x").Append(pin.Digest.ToString("X16"))
+                .Append("; now format ").Append(h.FormatVersion).Append(", model ").Append(h.ModelVersion).Append(", ").Append(file.Length)
+                .Append(" bytes, FNV 0x").Append(digest.ToString("X16"));
+            bool entryMoved = false;
+            foreach (Entry was in pin.Entries)
+            {
+                int i = Array.FindIndex(now, e => e.Tag == was.Tag);
+                if (i < 0)
+                {
+                    b.Append("\n  entry ").Append(Label(was.Tag)).Append(": gone (").Append(was.Length).Append(" bytes)");
+                    entryMoved = true;
+                }
+                else if (now[i].Length != was.Length || now[i].Digest != was.Digest)
+                {
+                    b.Append("\n  entry ").Append(Label(was.Tag)).Append(": ").Append(was.Length).Append(" → ").Append(now[i].Length)
+                        .Append(" bytes, FNV 0x").Append(was.Digest.ToString("X16")).Append(" → 0x").Append(now[i].Digest.ToString("X16"));
+                    entryMoved = true;
+                }
+            }
+            foreach (Entry e in now)
+                if (Array.FindIndex(pin.Entries, was => was.Tag == e.Tag) < 0)
+                {
+                    b.Append("\n  entry ").Append(Label(e.Tag)).Append(": new, ").Append(e.Length).Append(" bytes");
+                    entryMoved = true;
+                }
+            string pinned = Order(pin.Entries), order = Order(now);
+            if (pinned != order)
+            {
+                b.Append("\n  the entries' order: ").Append(pinned).Append(" → ").Append(order);
+                entryMoved = true;
+            }
+            if (!entryMoved) b.Append("\n  no entry moved: the prologue did (its magic, version or length)");
+            return b.ToString();
+        }
+
+        static string Order(Entry[] entries)
+        {
+            var b = new StringBuilder();
+            foreach (Entry e in entries) b.Append(b.Length == 0 ? "" : " ").Append(e.Tag);
+            return b.ToString();
+        }
+
+        // The case's pin as this build encodes it, in the source's layout.
+        static string Block(string name, LogHeader h, byte[] file, Entry[] entries)
+        {
+            var b = new StringBuilder();
+            b.Append("            new Pin(\"").Append(name).Append("\", ").Append(h.FormatVersion).Append(", ").Append(h.ModelVersion).Append(", ")
+                .Append(file.Length).Append(", 0x").Append(GoldenFlights.Fnv(FnvBasis, file, 0, file.Length).ToString("X16")).Append("UL,\n");
+            for (int i = 0; i < entries.Length; i++)
+                b.Append(string.Format(CultureInfo.InvariantCulture, "                E({0,2}, {1,6}, 0x{2:X16}UL){3} // {4}\n", entries[i].Tag,
+                    entries[i].Length, entries[i].Digest, i < entries.Length - 1 ? "," : "),", NameOf(entries[i].Tag)));
+            return b.ToString();
+        }
+
+        static string Label(int tag) => tag + " (" + NameOf(tag) + ")";
+
+        // LogHeader's entry tags (its Tag constants), by number, for the messages.
+        static readonly string[] TagNames =
+        {
+            "", "flight", "host", "world", "drone", "body", "settings", "randomness", "start", "layouts", "propulsion", "aero", "wind",
+            "contacts", "runtime objects", "input", "asymmetry", "vortex ring", "ground effect", "flapping", "modes", "rain",
+            "interference", "rotor wake", "placement", "tether", "drone internals", "stems", "ground", "crown", "hull", "stem air",
+            "hanging", "members", "part stems", "tips", "flat",
+        };
+
+        static string NameOf(int tag) => tag > 0 && tag < TagNames.Length ? TagNames[tag] : "a tag this pin does not name";
+
+        // ---- the pins: LogFormat.Version 72, ModelVersion 109 ----
+
+        static readonly Pin[] Pins =
+        {
+            new Pin("golden powered", 72, 109, 79919, 0xB4650666F2E3EF2DUL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,     54, 0x47AACC743C86FA8CUL), // world
+                E( 4,     43, 0x6D66B6D155ED7363UL), // drone
+                E( 5,   3262, 0xD64718ADAC7EB54FUL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,   1120, 0xD83D206B85F289B9UL), // wind
+                E(13,  17847, 0x12553B4962A3720BUL), // contacts
+                E(21,     27, 0x076BF8AF486FE739UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,      1, 0xAF63BD4C8601B7DFUL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   6069, 0xE98C1B1AAB10A601UL), // randomness
+                E( 8,    120, 0xB1353722509B025DUL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,     18, 0x77E875B1C7B6A32DUL), // input
+                E(27,      5, 0x7804B3B6FE0F5A07UL), // stems
+                E(28,     19, 0x251001414E14E302UL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    109, 0x17116E7C5D1ABF50UL)), // tips
+            new Pin("golden rain", 72, 109, 80336, 0x4A206E2D9B53212EUL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,     54, 0x47AACC743C86FA8CUL), // world
+                E( 4,     43, 0x6D66B6D155ED7363UL), // drone
+                E( 5,   3262, 0xD64718ADAC7EB54FUL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,   1120, 0x53512C3C571C5A25UL), // wind
+                E(13,  17847, 0x12553B4962A3720BUL), // contacts
+                E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,      1, 0xAF63BD4C8601B7DFUL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   6216, 0xA806521810895966UL), // randomness
+                E( 8,    120, 0xB1353722509B025DUL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,     18, 0x77E875B1C7B6A32DUL), // input
+                E(27,      5, 0x7804B3B6FE0F5A07UL), // stems
+                E(28,     19, 0x251001414E14E302UL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    109, 0x17116E7C5D1ABF50UL)), // tips
+            new Pin("golden contact", 72, 109, 89038, 0x0285C9A747EA5F1EUL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,     54, 0x47AACC743C86FA8CUL), // world
+                E( 4,     43, 0x6D66B6D155ED7363UL), // drone
+                E( 5,   3262, 0xD64718ADAC7EB54FUL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,   1120, 0x53512C3C571C5A25UL), // wind
+                E(13,  26272, 0x93582F70BC919AFFUL), // contacts
+                E(21,     27, 0x076BF8AF486FE739UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,      1, 0xAF63BD4C8601B7DFUL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   6339, 0x7966FD966612241EUL), // randomness
+                E( 8,    120, 0x3D25BBFC6D8F84A1UL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,     18, 0x77E875B1C7B6A32DUL), // input
+                E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
+                E(28,     19, 0x251001414E14E302UL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    421, 0x71272CAC83975DB5UL)), // tips
+            new Pin("golden tether", 72, 109, 94906, 0x37B083310C459F2FUL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,     54, 0x47AACC743C86FA8CUL), // world
+                E( 4,     43, 0x6D66B6D155ED7363UL), // drone
+                E( 5,   3262, 0xD64718ADAC7EB54FUL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,   1120, 0x53512C3C571C5A25UL), // wind
+                E(13,  26272, 0x93582F70BC919AFFUL), // contacts
+                E(21,     27, 0x076BF8AF486FE739UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,   5660, 0xB2F91E898C049C62UL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   6548, 0xA651C402D0B89D02UL), // randomness
+                E( 8,    120, 0x3D25BBFC6D8F84A1UL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,     18, 0x77E875B1C7B6A32DUL), // input
+                E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
+                E(28,     19, 0x251001414E14E302UL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    421, 0x71272CAC83975DB5UL)), // tips
+            new Pin("golden range", 72, 109, 94858, 0xE06909BA0A99B14FUL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,    412, 0xBB51C7541FA3FF88UL), // world
+                E( 4,     43, 0x6D66B6D155ED7363UL), // drone
+                E( 5,   3262, 0xD64718ADAC7EB54FUL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,  15677, 0xC0F42C0E5174EC87UL), // wind
+                E(13,  17847, 0x12553B4962A3720BUL), // contacts
+                E(21,     27, 0x076BF8AF486FE739UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,      1, 0xAF63BD4C8601B7DFUL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   6093, 0x9F1DF4F301ECAE69UL), // randomness
+                E( 8,    120, 0xC88E543F54D72485UL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,     18, 0x77E875B1C7B6A32DUL), // input
+                E(27,      5, 0x7804B3B6FE0F5A07UL), // stems
+                E(28,     19, 0x251001414E14E302UL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    109, 0x17116E7C5D1ABF50UL)), // tips
+            new Pin("golden tumble", 72, 109, 48198, 0x93853FA508F5D678UL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,     54, 0x47AACC743C86FA8CUL), // world
+                E( 4,     43, 0x6D66B6D155ED7363UL), // drone
+                E( 5,   3262, 0xD64718ADAC7EB54FUL), // body
+                E(10,      1, 0xAF63BD4C8601B7DFUL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,      1, 0xAF63BD4C8601B7DFUL), // aero
+                E(12,     44, 0xEDCFE605E5A80964UL), // wind
+                E(13,      1, 0xAF63BD4C8601B7DFUL), // contacts
+                E(21,     27, 0x74EA84A8806D5A57UL), // rain
+                E(16,      1, 0xAF63BD4C8601B7DFUL), // asymmetry
+                E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
+                E(17,      1, 0xAF63BD4C8601B7DFUL), // vortex ring
+                E(18,      1, 0xAF63BD4C8601B7DFUL), // ground effect
+                E(23,      1, 0xAF63BD4C8601B7DFUL), // rotor wake
+                E(19,      1, 0xAF63BD4C8601B7DFUL), // flapping
+                E(20,      1, 0xAF63BD4C8601B7DFUL), // modes
+                E(22,      1, 0xAF63BD4C8601B7DFUL), // interference
+                E(25,      1, 0xAF63BD4C8601B7DFUL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,      4, 0x4D25767F9DCE13F5UL), // randomness
+                E( 8,    120, 0x23AB72D37DFC2500UL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,     18, 0x77E875B1C7B6A32DUL), // input
+                E(27,      2, 0x08328807B4EB6FEDUL), // stems
+                E(28,      1, 0xAF63BD4C8601B7DFUL), // ground
+                E(29,      2, 0x08328807B4EB6FEDUL), // crown
+                E(30,      1, 0xAF63BD4C8601B7DFUL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      1, 0xAF63BD4C8601B7DFUL), // hanging
+                E(33,      1, 0xAF63BD4C8601B7DFUL), // members
+                E(34,      1, 0xAF63BD4C8601B7DFUL), // part stems
+                E(36,      1, 0xAF63BD4C8601B7DFUL), // flat
+                E(35,      1, 0xAF63BD4C8601B7DFUL)), // tips
+            new Pin("pilot test-range", 72, 109, 113047, 0xE5148BDF3201E469UL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,    412, 0xBB51C7541FA3FF88UL), // world
+                E( 4,     43, 0x7455AC2607DBD0F9UL), // drone
+                E( 5,   3262, 0xBC1B1AD4132E9648UL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,  15677, 0x5CAC597F30B6203EUL), // wind
+                E(13,  26272, 0x139D9D783E4D484DUL), // contacts
+                E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,   5660, 0x95CBA278BD193F62UL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   7770, 0xCEC3038FBD9F6B66UL), // randomness
+                E( 8,    120, 0xA7F3BC96E7C516EEUL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,   1662, 0x55302F1AB44F95B5UL), // input
+                E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
+                E(28,     19, 0xDE488B7C6C62D8DFUL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    421, 0x71272CAC83975DB5UL)), // tips
+            new Pin("pilot farmland", 72, 109, 287431, 0x0EFBD3F092B64F27UL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,    410, 0xD15822067EA3280BUL), // world
+                E( 4,     43, 0x7455AC2607DBD0F9UL), // drone
+                E( 5,   3262, 0xBC1B1AD4132E9648UL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12, 190076, 0xB3FDC8B14188C904UL), // wind
+                E(13,  26272, 0x139D9D783E4D484DUL), // contacts
+                E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,   5660, 0x95CBA278BD193F62UL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   7757, 0x61E1FC3476F48376UL), // randomness
+                E( 8,    120, 0xD7B12848EBBD7766UL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,   1662, 0x55302F1AB44F95B5UL), // input
+                E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
+                E(28,     19, 0xDE488B7C6C62D8DFUL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    421, 0x71272CAC83975DB5UL)), // tips
+            new Pin("pilot hunter-09", 72, 109, 135008, 0xFBE5E642ED35F9B7UL,
+                E( 1,     12, 0x37AA619E58247320UL), // flight
+                E( 2,     42, 0x698EC969FE919DFCUL), // host
+                E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
+                E( 4,     43, 0x7455AC2607DBD0F9UL), // drone
+                E( 5,   3262, 0xBC1B1AD4132E9648UL), // body
+                E(10,   3365, 0xAE2114177BA44043UL), // propulsion
+                E(26,   3014, 0x5B486CEC424C1481UL), // drone internals
+                E(11,     69, 0x5251190BA93AB1C7UL), // aero
+                E(12,  37652, 0xE4E72DB53525CEB5UL), // wind
+                E(13,  26272, 0x139D9D783E4D484DUL), // contacts
+                E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
+                E(16,    109, 0x1B969E20958A4B1AUL), // asymmetry
+                E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
+                E(17,    105, 0xC885D30BDFEE9F22UL), // vortex ring
+                E(18,     73, 0xEE252AB6BE500D8FUL), // ground effect
+                E(23,     33, 0x0447405B0E6DE5BBUL), // rotor wake
+                E(19,    536, 0x25CCA3DCC76B7331UL), // flapping
+                E(20,    254, 0xB1B10882D33E9BA3UL), // modes
+                E(22,    383, 0x2E75A1F7A803C883UL), // interference
+                E(25,   5660, 0x95CBA278BD193F62UL), // tether
+                E(14,      2, 0x08328807B4EB6FEDUL), // runtime objects
+                E( 6,   2769, 0x73AF772A1F63B958UL), // settings
+                E( 7,   7757, 0x61E1FC3476F48376UL), // randomness
+                E( 8,    120, 0xC914FC0A8A097469UL), // start
+                E( 9,  38530, 0x00AD208E5001B63DUL), // layouts
+                E(15,   1662, 0x55302F1AB44F95B5UL), // input
+                E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
+                E(28,     19, 0xDE488B7C6C62D8DFUL), // ground
+                E(29,    465, 0xAE7BB796C11C99A7UL), // crown
+                E(30,   1219, 0x7B63C4E2A7CDBAA2UL), // hull
+                E(31,      2, 0x08328807B4EB6FEDUL), // stem air
+                E(32,      2, 0x082F2307B4E88E77UL), // hanging
+                E(33,      4, 0xB5D0E0774C7D7499UL), // members
+                E(34,      2, 0x082F2307B4E88E77UL), // part stems
+                E(36,      2, 0x082F2307B4E88E77UL), // flat
+                E(35,    421, 0x71272CAC83975DB5UL)), // tips
+        };
+    }
+}
