@@ -2,7 +2,7 @@
 
 New for w21-rain-on-camera 1.1 (D-126, FEED-13). The numbers behind `LensWater` (`Runtime/Wind/LensWater.cs`): what reaches the lens, what an impact leaves, what holds a drop, what moves it, and how it merges, trails and sheds. Every number is labelled **published** (a source's value), **measured** (a source's measurement), **derived** (computed here from labelled inputs), **assumed** (a named, tunable parameter in `LensSpec`) or **numerical** (a discretisation). The hand numbers are `tools/flightbench/handcalc/lens_water.py`; its output is quoted below as "hand".
 
-§9–§13 are w23-storm-and-rain 1.1's (D-144): what the published physics says about a drop the air should drive off, what an impact leaves, and how the drops that stay fade. Where they supersede a line of §3, §5 or §7, that line says so.
+§9–§12 are w23-storm-and-rain 1.1's (D-144): what the published physics says about a drop the air should drive off, what an impact leaves, and how the drops that stay fade. Where they supersede a line of §3, §5 or §7, that line says so. §13 is w23 1.5's (D-147): a water-repellent coating on the glass, its angles by its wear, and how often a lens carries one.
 
 ## 1. The lens and the airframe around it
 
@@ -251,5 +251,80 @@ Hand, a drop at the receding angle, 90 % and 15 °C (the drive 1.28 g/m³):
 | Vibration depinning a drop | a steady 147 g for 0.01 mm³, 32 g for 0.1, 6.8 g for 1, 2.3 g for 5 (hand: the adhesion over the mass). Measured: sliding starts at 0.2·(2πf₀)²·V^(1/3), about 5 g for 2 µL at its 70 Hz mode, and only below 1.5·f₀; a drop's rocking mode goes as V^(−1/2), near 90 Hz at 1 mm³ and 280 Hz at 0.1 mm³ | published / derived | Sartori et al. 2015, New J. Phys. 17, 113017; Brunet, Eggers and Deegan 2007, Phys. Rev. Lett. 99, 144501; Costalonga and Brunet 2020, Phys. Rev. Fluids 5, 023601. A camera mount's 1–5 g at 150–300 Hz (assumed) is above a large drop's mode and far under a small drop's threshold |
 | Creep under a sub-critical force | none: the sliding and dewetting laws start at the threshold | published | Le Grand et al. 2005; Cox–Voinov |
 | Receding break-up's satellites | an outcome on wettable surfaces; no size or count law found | published in kind | Rioboo, Tropea and Marengo 2001, Atomization and Sprays 11, 155 (as described by Burzynski et al.) |
-| A water-repellent lens | drops bead (θ over 90°) and run off: hand, a 1 mm³ bead at 100° goes at 8 m/s edge-on at C_D 1 and 13 m/s at 0.36, a 0.1 mm³ bead at 11 and 19 m/s, a 0.01 mm³ bead at 16 and 27 m/s | derived | the default glass is untreated (§4). No maker states a hydrophobic coating on these cameras' lenses; pilots apply sprays. The feed's `LensMap` draws only receding angles under 90° |
+| A water-repellent lens | drops bead (θ over 90°) and run off: hand, a 1 mm³ bead at 100° goes at 8 m/s edge-on at C_D 1 and 13 m/s at 0.36, a 0.1 mm³ bead at 11 and 19 m/s, a 0.01 mm³ bead at 16 and 27 m/s | derived | the default glass is untreated (§4). No maker states a hydrophobic coating on these cameras' lenses; pilots apply sprays. The feed's `LensMap` draws only receding angles under 90°. Drawn per flight since w23 1.5: §13 |
 
+## 13. A water-repellent coating, drawn per flight (w23 1.5)
+
+D-147: the pilot does not know whether their lenses are treated; some drones are, some are not. So each flight draws its glass: bare (§4) or coated, at a drawn wear. Hand numbers: `lens_water.py` (`coating()`).
+
+**What the coatings are (published).** The wipe-on glass repellents of the Rain-X kind are silicones: polydimethylsiloxane chains that bond to the glass's silica (Krumpfer and McCarthy 2011, Langmuir 27, 11514, by its abstract; Teisala et al. 2020). Factory water-repellent and anti-fingerprint coatings on cover glass are fluorinated silanes or perfluoropolyethers.
+
+| Coating on glass | Advancing / receding (hysteresis) | Sliding angle | Label | Source |
+|---|---|---|---|---|
+| Silicone (PDMS) grafted 24 h, fresh | 109 ± 1° / 97 ± 1° (12°); static 106° | 12 ± 2° for 10 µL | measured | Teisala, Baumli, Weber, Vollmer and Butt 2020, Langmuir 36, 4416 ([doi](https://doi.org/10.1021/acs.langmuir.9b03223)), tables 2, 4 and 7, read in the source |
+| The same, grafted 2 h; 15 min; 5 min | 106° / 80° (26°); 97° / 65° (32°); 73° / 41° (32°) | none given | measured | the same, table 2: a thin, briefly applied coat reads as a worn one |
+| The same after 6 months in the dark; after 5 days of UV-A | 108° / 98°; 109° / 97° | 11 ± 1°; 12 ± 1° | measured | the same, table 4: storage and sunlight leave it as it was |
+| The same under water for 1, 2 and 3 months | 98 ± 2° / 59 ± 2° (39°); 86 ± 3° / 31 ± 3° (55°); 79 ± 1° / 29 ± 4° (50°) | 19 ± 8°; none given; none given | measured | the same, table 7: "prolonged direct contact even with water slowly degrades" the film, over "several months" |
+| The same, rubbed | withstands a tissue, a rubber glove and a razor blade; hysteresis 7 ± 1° after a tissue's polish | | measured | the same |
+| Rain-X on glass slides | 92°, 108°, 106° (three readings of a dynamic angle) | | measured | Ashland's US patent 6,461,537 (1998), example 10 |
+| Rain-X, static, washed | 92° falling to 68° after 5 cycles and 45° after 10 | | published | the same patent's account of earlier art; the cycle is not defined in the text read |
+| A fluorinated coating on borosilicate glass, static | 115 ± 1°; unchanged to 1000 h of xenon arc (ASTM D7869), falling from 1500 h, under 90° at 2000 h, under 50° at 2500 h. Uncoated glass 40 ± 10° | | measured | Lu, Zhao and Hellerman 2024, Sci. Rep. 14, 8066 ([doi](https://doi.org/10.1038/s41598-024-58549-y)) |
+| A perfluoroalkylsilane, static, rubbed | 111° falling 8° within 1000 rubs of a cotton cloth at 500 g, then steady at 103° to 5000; a perfluoropolyether changes by 1° | | measured | a trade article's own tests (PCI Magazine, "Banishing fingerprints"), read in the source |
+| Fluorosilanes and PTFE | hysteresis "typically" 20–30° | | published | Teisala et al. 2020, introduction |
+| Fluoroalkylsilane monolayers | 111° / 99° on glass; 112° / 109° on a silicon wafer; 123° / 96° | | published | Ang et al. 1997; Lessel et al. (arXiv 1212.0998); Ohnishi et al. 2000: as quoted in search abstracts, not read in the sources |
+
+**How common (searched; nothing published).**
+- No maker of an analog FPV camera states a water-repellent coating on its lens (the retailers' listings of the class's cameras, searched: none).
+- Action cameras do: "hydrophobic cover glass sheds water quickly" (GoPro's replacement lens cover for its recent cameras, the maker's page).
+- Pilots apply a wipe-on repellent themselves: forum posts and one waterproofing guide recommend Rain-X or a lens repellent on the FPV camera's lens (anecdotal).
+- **The share of flights with a coated lens: 0.25 (assumed).** No count of treated lenses was found; the pilot's "from time to time" is the only evidence.
+
+**The modelled coating (derived from the table).** A wipe-on silicone, the kind a pilot can apply; its state is one number, the wear, from 0 (fresh) to 1 (worn). The angles are Teisala et al.'s water series at 0, 1, 2 and 3 months, read piecewise linearly:
+
+| Wear | Advancing | Receding | cos θ_R − cos θ_A | Label |
+|---|---|---|---|---|
+| 0 | 109° | 97° | 0.204 | measured |
+| ⅓ | 98° | 59° | 0.654 | measured |
+| ⅔ | 86° | 31° | 0.787 | measured |
+| 1 | 79° | 29° | 0.684 | measured |
+
+- **The wear's draw is uniform over 0–1 (assumed).** The series is time under water, not time in use: a lens meets water in rain and in wet storage, and no record of a field lens's coating was found. Rain-X's own static angle falls over the same range with washing (92° to 45°), and the grafting-time series runs through the same pairs (106° / 80°, 97° / 65°), so a thin coat and a worn one read alike.
+- **Past the worn end** the surface nears weathered glass (§4), which the other branch of the draw is.
+- **A fluorinated factory coating is not drawn** (assumed: none is stated for these cameras). Its fresh angles are near the silicone's (111–123° / 96–109°).
+
+**What the lens's laws give on these angles (derived; hand).** Every law is §4–§11's, reading the drawn angles.
+
+| Glass | 0.01 mm³ | 0.1 mm³ | 1 mm³ | 5 mm³ | Gravity alone slides |
+|---|---|---|---|---|---|
+| Bare (50° / 20°): patch radius; adhesion; the edge-on stream that moves it | 0.33 mm; 14 µN; 92 m/s | 0.71 mm; 31 µN; 43 m/s | 1.53 mm; 67 µN; 21 m/s | 2.61 mm; 114 µN; 14 m/s | over 17.7 mm³ |
+| Coated, wear 0 | 0.16 mm; 4.7 µN; 25 m/s | 0.34 mm; 10 µN; 12 m/s | 0.73 mm; 22 µN; 7.2 m/s | 1.25 mm; 38 µN; 5.2 m/s | over 3.4 mm³ |
+| Coated, wear 0.1 | 0.17 mm; 8.9 µN; 33 m/s | 0.38 mm; 19 µN; 17 m/s | 0.81 mm; 41 µN; 10 m/s | 1.39 mm; 71 µN; 7.2 m/s | over 8.7 mm³ |
+| Coated, wear 0.2 | 0.19 mm; 14 µN; 42 m/s | 0.41 mm; 30 µN; 21 m/s | 0.89 mm; 64 µN; 13 m/s | 1.52 mm; 109 µN; 9.2 m/s | over 16.6 mm³ |
+| Coated, wear ⅓ | 0.22 mm; 21 µN; 56 m/s | 0.47 mm; 45 µN; 28 m/s | 1.01 mm; 97 µN; 16 m/s | 1.72 mm; 165 µN; 12 m/s | over 31 mm³ |
+| Coated, wear ⅔ | 0.28 mm; 33 µN; 94 m/s | 0.61 mm; 70 µN; 44 m/s | 1.31 mm; 151 µN; 25 m/s | 2.24 mm; 259 µN; 17 m/s | over 61 mm³ |
+| Coated, wear 1 | 0.29 mm; 29 µN; 94 m/s | 0.62 mm; 63 µN; 44 m/s | 1.34 mm; 135 µN; 24 m/s | 2.29 mm; 230 µN; 17 m/s | over 51 mm³ |
+
+- The stream is edge-on, in the rim's boundary layer, at C_D 1 and k 1, without gravity. In a uniform stream the fresh coat's drops go at 13, 8.8, 6.0 and 4.6 m/s, and at C_D 0.36 at 22, 15, 10 and 7.7 m/s: §12's 8–27 m/s.
+- **A fresh coat sheds; a worn one holds as bare glass does, or harder.** The hysteresis grows faster than the drop stands up: past a wear of 0.2 the coated lens's adhesion passes bare glass's, though its drops stay narrower and steeper.
+- **A bead covers less glass:** 1 mm³ is a 0.73 mm patch on the fresh coat against 1.53 mm on bare glass, a quarter of the area, standing 0.83 mm high against 0.27.
+- **Trails:** the line recedes at up to 2.3 m/s on the fresh coat (Cox–Voinov, §6; bare glass 2 cm/s), so a sheet gathers within a field and a sliding bead lays no film. At the worn end, 6 cm/s.
+- **Sliding:** s follows the contact line's θ as in §6, 0.006·(θ_A + θ_R)/70°: 0.018 fresh, 0.009 worn (derived; past the small angles the scaling was fitted at). A shedding bead crosses the glass in one to three fields either way.
+- **Rebound:** never; it needs a receding angle over 100° (§10), and the coat's is 97° at most.
+- **Drying, still air at 90 %:** from the same water a bead lasts 1.2–1.3 times as long as a flat cap (0.01 mm³: 474 s against 361 s); from the same patch radius, 5.8 times (0.1 mm: 182 s against 31 s).
+
+**Checked against the source's tilt test, and where the law misses it (derived; hand).**
+- Furmidge's law with k = 1 holds a 10 µL drop on the fresh coat to a tilt of 26°; the source measured 12 ± 2°. A retention factor of 0.47 would give the measured angle (the source's other intact states give 0.34–0.63, an acid-etched one 1.02).
+- Against wind the pinning is 1.75 times gravity's (§9, measured): 0.47 × 1.75 = 0.82. So k = 1 is within 18 % for the air's push, and twice too firm for gravity and the manoeuvres' forces on a fresh coat (gravity alone would run off beads over 1.1 mm³, not 3.4).
+- A month under water the source's drops still slid at 19 ± 8°, where the law with that state's angles holds them at any tilt (a factor of 0.21 would give the measured). So between a wear of about 0.2 and ⅓ the law may hold drops harder than that reading; the series gives no sliding angle after it.
+- **k stays 1 and C_D stays 1 (assumed, §4 and §9).** The sources span a retention factor of 0.47–1 and a bead's drag coefficient of 0.36–1; together they move a shedding speed by 0.69–1.67 times, and the two low ends together by 1.14.
+
+**Weighed and left out.**
+
+| Mechanism | Numbers | Label | Source |
+|---|---|---|---|
+| A splash's threshold on a repellent | hydrophobic surfaces splash at a lower speed; the threshold is set by β and the largest dynamic advancing angle | published in kind | Quetzeri-Santiago, Yokoi, Castrejón-Pita and Castrejón-Pita 2019, Phys. Rev. Lett. 122, 228001 (abstract). §10's ejected share was measured on bare glass only, so the coated lens takes the same share (assumed) |
+| A lamella breaking up as it recedes, or part of the drop bouncing | outcomes on repellent surfaces under the full rebound's 100° | published in kind | §12's row: no law for the water left |
+| A bead's drying in the stream | a bead stands above the air's sublayer (0.38 mm over 0.25 mm for 0.1 mm³ at 15 m/s). Stone's wet disc (§11) gives a transfer of 16 there; a sphere's cap by Frössling's law, 51: so the model's bead may dry about 3 times too slowly at speed | derived | no law for a sessile bead in a wall's shear was found; the humidity's assumed value moves a life as far (§11) |
+| Hu and Larson's fit past 90° | under Popov's exact form by 2.8 % at 97° and 6.3 % at 109° (1.6 % at 20°) | derived | Popov 2005 (§11), integrated by hand |
+| Shedding measured on repellent surfaces | the airspeed that sheds a drop falls as the surface repels more, set by the drop's base length times (cos θ_R − cos θ_A) over its frontal area | published | Milne and Amirfazli 2009, Langmuir 25, 14155 (abstract): the model's own balance; its numbers were not reached |
+| Dust and oil on the coat | none | | a worn coat's angles stand for them |
