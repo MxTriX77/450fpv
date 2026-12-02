@@ -301,7 +301,7 @@ Settled while reviewing the phase-1 object sheets (2026-10-18).
 - **Research sources.** A sheet cites public, non-identifying sources only: construction manuals, standards, encyclopedias, manufacturer pages. News reports, surveys or photo sets about a named place, oblast, front or site are not allowed as sources, even for a generic fact (SEC-02); the fact is cited from a generic source or labelled assumed.
 
 
-## D-033 Plans are cut for parallel Opus 5.5 subagents; process scales with the task · Accepted
+## D-033 Plans are cut for parallel Opus 5.5 subagents; process scales with the task · Accepted (its model rule amended by D-129)
 The pilot, 2026-10-18: "Consider plan implementation in a way that it can be processed by multiple opus 5.5 sub agents. This way we cut off the unnecessary bureaucracy and complex workflows where we don't need that at all (for example, for base tasks, or simple tasks). For those more complex - we use a more complex approach. In this regard, you should in general follow the existing tech approach that was specificed in .mds and docs prior starting this project".
 - **Plans are cut into units for parallel subagents.** Every plan, of any size, is a set of self-contained units, each one subagent's work: its files, its check, and what it waits on. Units that share no files and wait on nothing run at the same time, each on its own branch and worktree (D-029); the plan says which run together. The parallel cap of PRC-09 applies (raised to 4 by D-036).
 - **Every subagent runs on Opus 5.5** (`claude-opus-5-5`), whatever the orchestrator's own model. This replaces the narrower practice of spawning only war-terrain briefs on Opus.
@@ -1069,3 +1069,9 @@ The pilot, 2026-12-01, after flying under the houses' floors on ХАНТЕР-09 
 The pilot, 2026-12-02: "abort this change about making the bottle smaller. let's use the way it was". Supersedes D-127.
 - **D-050's bottle stands,** its size and place unchanged, so with it on, a drone under a floor meets the floor with the bottle first unless it leans (16° at 1.5 kg).
 - **The change `w22-slim-bottle` is stopped and not merged.** Nothing of it reached the build branch: no model number, golden or drawn asset moved.
+
+## D-129 Fable plans and takes the hard tasks, Opus implements · Accepted
+The pilot, 2026-12-02, starting the refactor for speed, scalability and a possible mobile port: "use fable for planning and hard tasks, opus for implementation". Amends D-033's "every subagent runs on Opus 5.5".
+- **Fable 5.2** (`claude-fable-5-2`) for planning (audits, designs, plans of work, OpenSpec proposals) and for hard tasks (determinism across platforms, the physics' hot paths, architecture changes that cross subsystems).
+- **Opus 5.5** (`claude-opus-5-5`) for implementation units, reviews and everything else, as before.
+- Every subagent still runs at extra-high effort, one per logical task (D-029), at most 4 at a time (D-036).
