@@ -159,6 +159,9 @@ namespace Fpv450.App
         long _shownField = -1;
         int _fieldOffset;
         bool _driving;
+        // The flight's light on the meter's surface, cd/m², and whether its sky is the rain's overcast (Expose, Meter).
+        double _light;
+        bool _overcast;
 
         /// <summary>False with <c>-camerafeel 0</c>: the camera as before p7e-camera-feel, drawn every frame at the render
         /// clock's pose and read as rendered, the feed on its own clock (the before half of its A/B, task 1.7).</summary>
@@ -334,6 +337,7 @@ namespace Fpv450.App
                 pair.Interpolate(HostClock.Instance.NowUs(), out Pose);
                 DrawnStep = Pose.Step;
                 _body.SetPositionAndRotation(V(Pose.Position), Q(Pose.Attitude));
+                Meter();
                 _fiber.Draw(Pose);
                 _legs.Draw(Pose);
                 _props.Draw(Pose, RollingShutter.ExposureS(_signals.SceneLuminance));
@@ -459,6 +463,7 @@ namespace Fpv450.App
             // The camera renders at the mount on the rigid body; the frame's elastic turn, the reference row's included,
             // is in the track, so the camera's transform stays the lens's (D-055) and the read turns the picture.
             _body.SetPositionAndRotation(V(at.Position), Q(at.Attitude));
+            Meter();
             DrawnStep = at.Step;
             _fiber.Draw(at); // the line at the field's instant, as the body
             _legs.Draw(at);
@@ -608,11 +613,21 @@ namespace Fpv450.App
         // light's by that law, not the render's measure (the AE loop, p4-feed 1.7).
         void Expose(FlightChoices c, double rateMmPerHour, float sunDeg)
         {
-            bool rain = c.Rain != Rain.Sunny;
-            _signals.Stub.SceneLuminance = (float)RollingShutter.SceneLuminance(sunDeg, rain ? RainStreaks.CloudShare(rateMmPerHour, sunDeg) : 1.0);
-            string sky = rain ? $"under the cloud of {rateMmPerHour:0.0} mm/h" : "under a clear sky";
-            Debug.Log($"[Flight] light: the sun {sunDeg:0.0}° up {sky}, {_signals.SceneLuminance:0.0} cd/m² on the camera's meter " +
+            _overcast = c.Rain != Rain.Sunny;
+            _light = RollingShutter.SceneLuminance(sunDeg, _overcast ? RainStreaks.CloudShare(rateMmPerHour, sunDeg) : 1.0);
+            Meter();
+            string sky = _overcast ? $"under the cloud of {rateMmPerHour:0.0} mm/h" : "under a clear sky";
+            Debug.Log($"[Flight] light: the sun {sunDeg:0.0}° up {sky}, {_light:0.0} cd/m² on the meter's surface, {_signals.SceneLuminance:0.0} in the camera's frame now " +
                       $"(the stub's signal, from the drawn light), exposed {RollingShutter.ExposureS(_signals.SceneLuminance) * 1e3:0.000} ms");
+        }
+
+        // The AE meters its frame (design 3b.9): under the rain's cloud the sky in the picture is several times the ground, so
+        // the camera's pitch sets what the meter reads, each drawn instant. The AE's lag is left out: the exposure follows the
+        // pitch at once.
+        void Meter()
+        {
+            float pitchUpDeg = Mathf.Asin(Mathf.Clamp(_body.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            _signals.Stub.SceneLuminance = (float)(_light * (_overcast ? RollingShutter.OvercastFrame(pitchUpDeg) : 1.0));
         }
 
         /// <summary>The sun's height as a scene with its own light draws it, degrees: its sun light's, else assumed.</summary>

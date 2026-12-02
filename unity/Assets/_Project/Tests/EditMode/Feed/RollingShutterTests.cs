@@ -98,6 +98,27 @@ namespace Fpv450.Feed.Tests
             Assert.That(RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(-40, 0.16)), Is.EqualTo(RollingShutter.MaxExposureS));
         }
 
+        // w23-storm-and-rain design 3b.9: the AE meters its frame, and an overcast's sky is 4.2 times the meter's surface.
+        [Test]
+        public void AnOvercastSkyInTheFrameShortensTheExposure()
+        {
+            Assert.That(RollingShutter.OvercastFrame(0), Is.EqualTo(2.600).Within(0.001), "level: half the picture is sky");
+            Assert.That(RollingShutter.OvercastFrame(-17), Is.EqualTo(1.562).Within(0.001));
+            Assert.That(RollingShutter.OvercastFrame(-RollingShutter.PictureHalfHeightDeg), Is.EqualTo(1.0), "the horizon at the picture's top");
+            Assert.That(RollingShutter.OvercastFrame(-90), Is.EqualTo(1.0));
+            Assert.That(RollingShutter.OvercastFrame(90), Is.EqualTo(7.911).Within(0.002), "the zenith's band");
+            double last = 1.0;
+            for (int pitch = -40; pitch <= 90; pitch++)
+            {
+                double frame = RollingShutter.OvercastFrame(pitch);
+                Assert.That(frame, Is.GreaterThanOrEqualTo(last), $"pitch {pitch}°: more sky never darkens the frame");
+                last = frame;
+            }
+            // A 30 mm/h rain's cloud with the sun 45° up, 268.6 cd/m² on the meter's surface: 1.86 ms looking at the ground,
+            // 0.72 ms level.
+            Assert.That(RollingShutter.ExposureS((float)(268.6 * RollingShutter.OvercastFrame(0))), Is.EqualTo(0.716e-3).Within(2e-6));
+        }
+
         // fpv-camera's "A still drone shows a still picture".
         [Test]
         public void AStillCameraReadsTheReference()

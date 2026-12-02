@@ -42,6 +42,8 @@ namespace Fpv450.Feed
         /// The sun's height where a scene draws none, degrees (assumed), and the least scene luminance, cd/m²
         /// (numerical: a night's light is not modelled; 0 would read as unmeasured).
         public const double AssumedSunDeg = 45, LeastLuminance = 1e-6;
+        /// The picture's half height at its middle, degrees (derived, lens-drops.md §8: the feed's lens and 16:9).
+        public const double PictureHalfHeightDeg = 31.7;
 
         /// Row r's read, µs after its field starts.
         public static double RowReadUs(int row) => (BlankingLines + row + 0.5) * LineUs;
@@ -78,6 +80,24 @@ namespace Fpv450.Feed
         {
             double l = cloudShare * ClearSkyLux(sunElevationDeg) * MeterK / MeterC;
             return l > LeastLuminance ? l : LeastLuminance;
+        }
+
+        /// The frame's mean luminance over the meter's surface's under an overcast, for a camera pitched up by this many
+        /// degrees (w23-storm-and-rain design 3b.9): the AE meters its frame, and under a cloud the sky is several times
+        /// the ground. The sky's share of the picture, ½ + pitch/(2·half height) (numerical: the rows as equal steps of
+        /// elevation over a level horizon, no roll; assumed: nothing hides the sky), at the CIE overcast sky's luminance
+        /// (published: Lz·(1 + 2·sin e)/3 with E = 7π·Lz/9) averaged over the sky's band in the picture; the rest at the
+        /// meter's surface. 2.60 level, 1.56 with the nose 17° down, 1 with the horizon at the picture's top.
+        public static double OvercastFrame(double pitchUpDeg)
+        {
+            double share = 0.5 + pitchUpDeg / (2.0 * PictureHalfHeightDeg);
+            share = share < 0.0 ? 0.0 : share > 1.0 ? 1.0 : share;
+            double low = Math.Max(0.0, pitchUpDeg - PictureHalfHeightDeg), high = Math.Min(90.0, pitchUpDeg + PictureHalfHeightDeg);
+            if (share <= 0.0 || high <= low)
+                return 1.0;
+            double e0 = low * Math.PI / 180.0, e1 = high * Math.PI / 180.0;
+            double sky = MeterC / MeterK * 9.0 / (7.0 * Math.PI) / 3.0 * (1.0 + 2.0 * (Math.Cos(e0) - Math.Cos(e1)) / (e1 - e0));
+            return 1.0 + share * (sky - 1.0);
         }
 
         /// The track: per row (top first), <see cref="Taps"/> rotations (x, y, z, w; camera at the tap against the camera
