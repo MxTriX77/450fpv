@@ -24,7 +24,7 @@ namespace Fpv450.Tests.App
     /// PlantField's helpers do (the wash grids ticked from its published poses on its wind field and world, and the wind's mean
     /// on a grid round the drone, each frame's samples beside them; the samples that read the wash grids run on the wash's thread, as PlantField exports them), and the pieces in the air (1.4) on the coarse
     /// grid's thread after each of its ticks, given the props' cuts from the flight's signals each frame as FarmlandPlants gives
-    /// them. The two logs are the same byte for byte. (The GPU side draws only; nothing it writes is read by anything but the plants'
+    /// them. The two logs' records are the same byte for byte (AppTests.AssertSameFlight). (The GPU side draws only; nothing it writes is read by anything but the plants'
     /// shaders.)
     /// </summary>
     public sealed class PlantsLeaveTheFlightTests
@@ -41,7 +41,7 @@ namespace Fpv450.Tests.App
                 TestContext.WriteLine("alone: " + aloneNote);
                 TestContext.WriteLine("with the plants: " + drawnNote);
                 Assert.That(alone.Length, Is.GreaterThan(100000), "a log of the flight");
-                Assert.That(drawn, Is.EqualTo(alone), "the log is the same byte for byte with the plants drawn");
+                AppTests.AssertSameFlight(alone, drawn, "the log with the plants drawn");
             }
             finally
             {

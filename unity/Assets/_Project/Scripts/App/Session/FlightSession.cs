@@ -132,6 +132,8 @@ namespace Fpv450.App.Session
     ///   lists them when the pilot ends the flight. A failed flight thread ends it too (Fault).
     /// - **is timed** (p7h-step-budget 1.1): each step's advance on the host clock, across its pauses (StepTimes), goes to
     ///   its log's end block, and Ended tells the host once it has ended
+    /// - **logs its host** (r1-measurements 1.10): the host's readings (HostReadings) fill the log's host block as the flight
+    ///   starts and again as it closes, the close with the flight threads' own time and the core's phase times
     /// The session never starts or stops the app's radio (the app does, on quit and on a domain reload); it sets the
     /// reader's inbox for each flight and clears it at the end.
     /// </summary>
@@ -152,6 +154,7 @@ namespace Fpv450.App.Session
         FlightCore _core;
         FlightScheduler _scheduler;
         FlightRecorder _log;
+        HostReadings _host;
         StickInbox _inbox;
         KeyboardSticks _keyboard;
         long _startUs, _shiftUs, _pausedAtUs, _hitches;
@@ -198,6 +201,21 @@ namespace Fpv450.App.Session
         /// <summary>The current (or last) flight's step times on the host clock: read them only while the flight is not stepping.</summary>
         public StepTimes StepTimes => _times;
 
+        /// <summary>
+        /// The app's plant threads beside the current flight, for its log's host block (r1-measurements 1.10): the app's plants
+        /// set it, on the scene's thread, to their field's threads once they have built it for this flight and to 0 when they
+        /// stop or are off (FarmlandPlants); −1 unknown, which each flight starts from. They build a flight's field a frame
+        /// after it starts, so the header's copy reads −1 and the close block's the count as the log closes.
+        /// </summary>
+        public int PlantThreads
+        {
+            get => _host != null ? _host.PlantThreads : -1;
+            set
+            {
+                if (_host != null) _host.PlantThreads = value;
+            }
+        }
+
         /// <summary>Called on the scene's thread once each flight has ended and its log is closed (before a Restart's new
         /// flight starts): Flights, End, StepTimes and LogPath are the ended flight's.</summary>
         public Action Ended;
@@ -229,7 +247,8 @@ namespace Fpv450.App.Session
             ulong seed = _in.NewSeed != null ? _in.NewSeed() : RandomSeed();
             FlightSetup setup = SessionSetup.Build(_in, seed, out Loadout loadout, out StartPoint start);
             var core = new FlightCore(setup);
-            LogHeader header = LogHeader.For(setup, core);
+            var host = new HostReadings();
+            LogHeader header = LogHeader.For(setup, core, host);
             header.SetDrone(_in.Drone, loadout);
             header.Build = _in.Build ?? "";
             header.Isa = HostIsa.Flags;
@@ -244,6 +263,7 @@ namespace Fpv450.App.Session
 
             _core = core;
             _log = log;
+            _host = host;
             _inbox = new StickInbox();
             _keyboard = null;
             if (radio)
@@ -380,10 +400,12 @@ namespace Fpv450.App.Session
             _period = null;
         }
 
-        // A scheduler for the steps from the core's state on, step 0 at startUs (a resumed flight's moved start).
+        // A scheduler for the steps from the core's state on, step 0 at startUs (a resumed flight's moved start). A flight
+        // thread records through the host's watch, which takes its own time (HostReadings.Watch); Tick's steps do not.
         void Step(long startUs)
         {
-            _scheduler = new FlightScheduler(_core, _inbox, Poses, _in.Clock, _log, _times);
+            IFlightRecorder log = _in.Threaded ? _host.Watch(_log) : _log;
+            _scheduler = new FlightScheduler(_core, _inbox, Poses, _in.Clock, log, _times);
             if (_in.Threaded) _scheduler.Start(startUs);
             else _scheduler.Begin(startUs);
             _stepping = true;
@@ -432,6 +454,7 @@ namespace Fpv450.App.Session
         void StopStepping()
         {
             _scheduler.Stop();
+            _host.Stopped();
             _hitches += _scheduler.HitchCount;
             _stepping = false;
         }
@@ -441,7 +464,7 @@ namespace Fpv450.App.Session
             if (_stepping) StopStepping();
             _core.Wind.Dispose(); // a map's wake grid: its worker thread and about 17 MB
             if (_keyboard == null && _in.Reader != null && _in.Reader.Inbox == _inbox) _in.Reader.Inbox = null;
-            _log.Close(_inbox.Dropped, _times.Summary());
+            _log.Close(_inbox.Dropped, _times.Summary(), _core.Phases, _host);
             LogFault = _log.Fault;
             End = end;
             State = SessionState.Ended;
