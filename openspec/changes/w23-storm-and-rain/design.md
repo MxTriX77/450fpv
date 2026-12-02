@@ -196,7 +196,7 @@ Each law reads `LensSpec.AdvancingAngle` and `RecedingAngle` as before; hand num
 | Drying in still air, Hu and Larson at the drop's angle | θ | 0.01 mm³ lasts 474 s | 361 s |
 
 - **By wear** (hand, note §13's table): the hysteresis grows faster than the drop stands up. A 1 mm³ drop goes at 7.2 m/s edge-on at wear 0, 10 at 0.1, 13 at 0.2, 16 at ⅓ and 24–25 from ⅔, against bare glass's 21. So only a fresh coat sheds; past a wear of 0.2 the coated lens holds its drops as bare glass does or harder, as steep narrow drops.
-- **The spec's scenario** (hand): at 25 m/s pitched 30°, a 1 mm³ drop 1 mm above the axis feels 72 µN against 22 on the fresh coat and 40 against 67 on bare glass; a 0.3 mm³ drop, 23 against 15 and 12 against 45. In a hover in a 3 m/s headwind both glasses hold both (10 against 22 at most).
+- **The spec's scenario** (hand): at 25 m/s pitched 30°, a 1 mm³ drop 1.7 mm up and to the right of the axis feels 70 µN against 22 on the fresh coat and 39 against 67 on bare glass; a 0.3 mm³ drop, 23 against 15 and 12 against 45. In a hover in a 3 m/s headwind both glasses hold both (10 against 22 at most).
 - **Against the source's tilt test** (hand, note §13): the law with k = 1 holds 10 µL on the fresh coat to 26° where 12 ± 2° was measured. Wind pins 1.75 times as hard as gravity (note §9), so k = 1 is within 18 % for the air's push and twice too firm for gravity and the manoeuvres on a fresh coat. A month under water the source's drops slid at 19 ± 8°, where the law holds them at any tilt. **k and C_D stay 1** (assumed): the sources' spans (k 0.47–1, a bead's C_D 0.36–1) move a shedding speed by 0.69–1.67 times.
 
 ### 4. The log
@@ -219,7 +219,7 @@ Each law reads `LensSpec.AdvancingAngle` and `RecedingAngle` as before; hand num
 
 - **A splash's lower threshold on a repellent, a receding lamella's break-up, a partial bounce:** published in kind, with no law for the water left (note §13). The coated lens splashes as bare glass.
 - **A bead's drying in the stream:** Stone's law is a flat patch's; a bead stands above the sublayer and may dry about 3 times faster (hand: a transfer of 51 against 16 for 0.1 mm³ at 15 m/s). No law for a sessile bead in a wall's shear was found.
-- **Hu and Larson's fit past 90°:** under Popov's exact form by 2.8 % at 97° and 6.3 % at 109° (hand).
+- **Hu and Larson's fit past 90°:** under Popov's exact form by 2.8 % at 97° and 6.3 % at 109° (hand). Past 107° it lies over Stone's law at Pe 10, so 1.1's bridge between them falls by 1.2 % there instead of rising (numerical).
 - **A retention that differs for wind and for gravity** (White and Schmucker's 1.75): one k serves both, as on bare glass.
 - **A fluorinated factory coating as a second kind,** and **the coating wearing during a flight:** one kind, one state a flight.
 

@@ -485,7 +485,7 @@ def coating():
     print("  the factor that would give each of the source's other sliding angles: " + ", ".join(f"{n} {k:.2f}" for n, k in fits))
 
     print("== 1.5: the spec's scenario: the forces on a drop against its adhesion, by glass (the model's law, written again)")
-    drops = ((1.0, 0.0, 1.0e-3), (0.3, -2.2e-3, 2.2e-3), (0.05, 3.0e-3, 2.0e-3))
+    drops = ((1.0, 1.2e-3, 1.2e-3), (0.3, -2.2e-3, 2.2e-3), (0.05, 3.0e-3, 2.0e-3))   # the test's two, and a smaller one
     for case, speed, pitch in (("hover, 3 m/s headwind", 3.0, 0.0), ("14 m/s pitched 20", 14.0, 20.0), ("25 m/s pitched 30", 25.0, 30.0)):
         un, ut = speed * math.cos(math.radians(pitch)), speed * math.sin(math.radians(pitch))
         k = 2 / math.pi * un / A_BARREL
