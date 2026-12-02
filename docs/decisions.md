@@ -1107,7 +1107,7 @@ The pilot, 2026-12-02: "we need a big task - refactor the project to make the co
 - **How it runs:** D-129's models, D-033's tiers, one fresh subagent per unit (D-029), at most 4 at once (D-036), and a fresh-context gap review of the plan at each gate (D-034). A unit's file list is its fence: if it must edit outside it, it stops and hands back.
 - **Where it is written:** OpenSpec changes named `r1-…`, `r2-…` and `r3-…` carry the units. Phase 1's are `r1-test-loop`, `r1-measurements` and `r1-build-time`. The decisions the plan already expects (the retired old-law switches, the log's format step, the rendering path, how PLT-02 and PLT-04 are measured, flight pacing, the tiers) get their own entries when their units report.
 
-## D-131 The refactor lands on the build branch; its docs and OpenSpec on the trunk · Accepted
+## D-131 The refactor lands on the build branch, with its OpenSpec changes; decisions on the trunk · Accepted
 The orchestrator, 2026-12-02, before the refactor's first unit.
 - **Checked the same day:**
   - The trunk does not hold the code being refactored: none of `FiberLine.cs`, `WindBatch.cs` or `AppFlow.cs` is on `unity/main`.
@@ -1116,5 +1116,5 @@ The orchestrator, 2026-12-02, before the refactor's first unit.
 - **The rain build goes into the build branch first.**
 - **Units branch from the build branch** once that merge is in, and open their PRs into it, not into `unity/main`, as the feature work already does (D-122).
 - **The baseline is frozen at that merge commit:** the red list and the test counts that "the same as before" is checked against are taken there.
-- **Docs and OpenSpec go to the trunk,** as today.
+- **Its OpenSpec changes (`r1-*`, `r2-*`, `r3-*`) live on the build branch,** as the feature work's changes already do there: a unit's code, its docs (reviews, `docs/environment.md`, reports) and its task ticks land in one PR into the build branch. Only `docs/decisions.md` and `docs/pilot-questions.md` go to the trunk, as today. The trunk's and the build line's `openspec/` trees have diverged (15 changes and four main specs exist only on the build line); they are reconciled when the build line reaches the trunk.
 - **The cost, known:** the refactor shares a moving branch and its busiest files with feature work. The plan orders the units on each of those files, and the units on them rebase as features land.
