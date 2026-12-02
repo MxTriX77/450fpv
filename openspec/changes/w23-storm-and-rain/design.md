@@ -221,6 +221,7 @@ Each law reads `LensSpec.AdvancingAngle` and `RecedingAngle` as before; hand num
 - **A bead's drying in the stream:** Stone's law is a flat patch's; a bead stands above the sublayer and may dry about 3 times faster (hand: a transfer of 51 against 16 for 0.1 mm³ at 15 m/s). No law for a sessile bead in a wall's shear was found.
 - **Hu and Larson's fit past 90°:** under Popov's exact form by 2.8 % at 97° and 6.3 % at 109° (hand). Past 107° it lies over Stone's law at Pe 10, so 1.1's bridge between them falls by 1.2 % there instead of rising (numerical).
 - **A retention that differs for wind and for gravity** (White and Schmucker's 1.75): one k serves both, as on bare glass.
+- **A running bead gathering the drops in its way:** a bead on a fresh coat crosses the glass within a field or two (hand: 0.2–0.8 m/s), and drops merge only where they lie at a field's end (w21's), so it leaves alone. On bare glass drops slide at centimetres a second and the same rule misses little.
 - **A fluorinated factory coating as a second kind,** and **the coating wearing during a flight:** one kind, one state a flight.
 
 ### 7. The spec's scenarios as tests (`tools/simtests`, `LensWaterTests`)
