@@ -23,7 +23,8 @@ namespace Fpv450.App
         /// makes a low pass 1 m over them, then hovers 4 m up in field F8 looking west over it at its tree belt. Each held leg's
         /// frames are timed (the frame, the CPU's main and render threads, the GPU where frame timing gives it); the hovers, the pass
         /// and the belt are shot through the feed (FPV, and the hovers again in the chase view) as sequences of frames. The wind
-        /// is <c>-plantwind &lt;Calm|Windy|Severe&gt;</c> (Calm by default); <c>-plants 0</c> flies it with the friend's own plants
+        /// is <c>-plantwind &lt;Calm|Windy|Severe&gt;</c> (Calm by default), the rain <c>-plantrain &lt;Sunny|Rain|SevereRain&gt;</c>
+        /// (Sunny by default: the wet look and the drops on the lens, rain-pink's check); <c>-plants 0</c> flies it with the friend's own plants
         /// (the A/B's before); <c>-pieces 0</c> with the plants but no pieces in the air (1.4's A/B); <c>-plantshots 0</c> takes no
         /// shots, so no capture lands in the frame times. After the belt it hovers over a tilled field's bare loam at 2, 1 and 0.5 m
         /// (1.4: the dust against clip F). Writes <c>plantbench.json</c> and the PNGs to the folder, and quits.
@@ -37,6 +38,9 @@ namespace Fpv450.App
             int at = Array.IndexOf(args, "-plantwind");
             WindLevel wind = WindLevel.Calm;
             if (at >= 0 && at + 1 < args.Length) Enum.TryParse(args[at + 1], true, out wind);
+            at = Array.IndexOf(args, "-plantrain");
+            Rain rain = Rain.Sunny;
+            if (at >= 0 && at + 1 < args.Length) Enum.TryParse(args[at + 1], true, out rain);
             yield return null;
             Choose(PlayMaps.Village);
             FlightChoices c = _setup.Choices;
@@ -44,7 +48,7 @@ namespace Fpv450.App
             c.Legs = true;
             c.Payload = 1.0;
             c.Wind = wind;
-            c.Rain = Rain.Sunny;
+            c.Rain = rain;
             c.TimeOfDay = 12.0;
             Fly();
             float until = Time.realtimeSinceStartup + 120;
@@ -61,7 +65,7 @@ namespace Fpv450.App
                 Application.Quit(1);
                 yield break;
             }
-            Debug.Log($"[PlantBench] Village, {wind}, plants {(FarmlandPlants.On ? "in the flight's air" : "the friend's (-plants 0)")}; {SystemInfo.graphicsDeviceName}, " +
+            Debug.Log($"[PlantBench] Village, {wind}, {rain}, plants {(FarmlandPlants.On ? "in the flight's air" : "the friend's (-plants 0)")}; {SystemInfo.graphicsDeviceName}, " +
                       $"{Screen.width}x{Screen.height}, vsync {QualitySettings.vSyncCount}, frame timing stats {FrameTimingManager.IsFeatureEnabled()}");
             yield return new WaitForSecondsRealtime(2);
 
