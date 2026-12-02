@@ -689,8 +689,15 @@ namespace Fpv450.Sim.Log
         static FieldInfo[] SettingsFields()
         {
             FieldInfo[] fields = typeof(FcSettings).GetFields(BindingFlags.Public | BindingFlags.Instance);
-            Array.Sort(fields, (a, b) => string.CompareOrdinal(a.Name, b.Name));
+            Array.Sort(fields, new ByOrdinalName());
             return fields;
+        }
+
+        // The settings' order, by name, ordinal (r1-measurements 1.07, the architecture audit's T6): a comparer, not a lambda, so the
+        // type holds no compiler-named delegate cache whose name moves with every header entry (StaticInitTests).
+        sealed class ByOrdinalName : IComparer<FieldInfo>
+        {
+            public int Compare(FieldInfo a, FieldInfo b) => string.CompareOrdinal(a.Name, b.Name);
         }
 
         public static SettingValue[] SettingsOf(in FcSettings settings)
