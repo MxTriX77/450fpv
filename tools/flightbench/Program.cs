@@ -20,6 +20,8 @@ namespace Fpv450.FlightBench
     // drone and prints the setpoint against the achieved rate and what limits it; `--rate-log <log>...` reads flight logs so.
     // `--turns [calm | windy | severe]` flies turning routes low over the farmland's bushes and judges the laid line's rest
     // (w3-farmland-ground 2.4); `--bench farmland-line-step [calm | windy | severe]` flies the line case in that wind.
+    // `--bench heavy-step` flies the heavy case twice (r1-measurements 1.09: the slow flights' setup on hunter-09, HeavyStepCase):
+    // the same hash, its phase shares against the physics audit's §1.2, and the tools', the player's and the floor phone's lines.
     // `--tether [seeds]` flies the fiber's acceptance harness, the pilot's four causes on 20 seeds a row by default, and judges
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
     // `--replay-step <log> [--from S] [--to S] [--phases]` replays a flight log bit for bit and times its steps and their world queries
@@ -81,6 +83,13 @@ namespace Fpv450.FlightBench
                 }
                 Console.WriteLine("flightbench: " + FarmlandLineCase.Name + " alone; " + Power.Describe());
                 bool ok = FarmlandLineCase.Bench(level);
+                if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
+                return ok ? 0 : 1;
+            }
+            if (args.Length == 2 && args[0] == "--bench" && args[1] == HeavyStepCase.Name)
+            {
+                Console.WriteLine("flightbench: " + HeavyStepCase.Name + " alone; " + Power.Describe());
+                bool ok = HeavyStepCase.Run();
                 if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
                 return ok ? 0 : 1;
             }
@@ -242,7 +251,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }
