@@ -659,10 +659,10 @@ namespace Fpv450.Sim.Tests
             Assert.That(fifth.CoatingWear, Is.EqualTo(0.6320721313431485).Within(1e-15));
 
             // A lens made with no glass has its seed's; a glass passed in is used as it is.
-            LensWater flown = new LensWater(Drone, Airframe, 0, 3), set = Lens(0, seed: 3);
+            LensWater flown = new LensWater(Drone, Airframe, 0, 3), given = Lens(0, seed: 3);
             Assert.That(flown.Spec.Coated && flown.Spec.CoatingWear == third.CoatingWear && flown.Spec.AdvancingAngle == third.AdvancingAngle
                 && flown.Spec.RecedingAngle == third.RecedingAngle);
-            Assert.That(set.Spec.Coated, Is.False);
+            Assert.That(given.Spec.Coated, Is.False);
             Assert.That(new LensWater(Drone, Airframe, 0, 0x450F).Spec.Coated, Is.False);
         }
 
