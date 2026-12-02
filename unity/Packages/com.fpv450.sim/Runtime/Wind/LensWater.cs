@@ -79,9 +79,24 @@ namespace Fpv450.Sim.Wind
     /// <summary>
     /// The lens's numbers (w21-rain-on-camera design.md, docs/reference-notes/lens-drops.md), each labelled; every assumed one is
     /// tunable here. Angles in rad, lengths in m.
+    /// - **The glass** (w23-storm-and-rain 1.5, D-147; lens-drops.md §13): `new LensSpec()` is bare, weathered glass. A flight
+    ///   draws its glass, bare or carrying a water repellent at a drawn wear (Draw); Coating is a coated glass at a given wear.
+    ///   Both set water's two angles, which every law of LensWater reads, and nothing else but the sliding slope.
     /// </summary>
     public sealed class LensSpec
     {
+        /// <summary>The stream a flight's glass is drawn from: the lens's own, beside LensWater.Stream, whose fields' draws
+        /// stay where they were.</summary>
+        public const string GlassStream = "lens.glass";
+
+        /// <summary>The share of flights whose lens carries a water-repellent coating: 0.25 (assumed: no count of treated FPV
+        /// lenses is published, and no maker of these cameras states a coating; the pilot's "from time to time").</summary>
+        public const double CoatedShare = 0.25;
+
+        // A silicone repellent on glass after 0, 1, 2 and 3 months under water (measured: Teisala et al. 2020, Langmuir 36,
+        // 4416): water's advancing and receding angles on it, deg, at wear 0, 1/3, 2/3 and 1.
+        static readonly double[] WornAdvancing = { 109, 98, 86, 79 }, WornReceding = { 97, 59, 31, 29 };
+
         /// <summary>The front glass's clear radius: 4.5 mm (assumed: an M12 2.1 mm wide-angle front element, 8–10 mm across).</summary>
         public double ClearRadius = 0.0045;
 
@@ -92,8 +107,18 @@ namespace Fpv450.Sim.Wind
         public double CurvatureRadius = 0.008;
 
         /// <summary>Water's advancing and receding angles on the glass: 50° and 20° (assumed: weathered glass, static near 35°;
-        /// clean glass wets at under 15°, glass in open air rises to 25–40°, published ranges).</summary>
+        /// clean glass wets at under 15°, glass in open air rises to 25–40°, published ranges). A coated glass's are its
+        /// wear's (Coating).</summary>
         public double AdvancingAngle = 50 * Deg, RecedingAngle = 20 * Deg;
+
+        /// <summary>The glass carries a water-repellent coating, and the coating's wear, 0 (fresh) to 1 (worn); false and 0 on
+        /// bare glass. Coating, Draw and Recorded set them with the angles; the laws read the angles.</summary>
+        public bool Coated;
+        public double CoatingWear;
+
+        /// <summary>The per-flight draws that made this glass (Draw's), as the log's header records them; none for a glass set
+        /// by hand.</summary>
+        public ParameterDraw[] Draws = new ParameterDraw[0];
 
         /// <summary>The retention's shape factor k: 1 (published, measured 0.98 ± 0.08 for sessile water drops).</summary>
         public double RetentionFactor = 1;
@@ -109,7 +134,8 @@ namespace Fpv450.Sim.Wind
         public double DragCoefficient = 1;
 
         /// <summary>Le Grand et al.'s slope s in Ca = s·(F − F_ret)/(γ·V^⅓): 0.006 (derived from their 0.0067–0.0113, scaled to
-        /// water on glass by the contact line's θ/ln(b/a)).</summary>
+        /// water on glass by the contact line's θ/ln(b/a)). A coated glass's follows its angles by the same scaling
+        /// (Recorded).</summary>
         public double SlideSlope = 0.006;
 
         /// <summary>The contact line's ln(b/a): 15 (derived: 1 mm over a water molecule's 0.3 nm).</summary>
@@ -151,6 +177,59 @@ namespace Fpv450.Sim.Wind
         /// <summary>Water vapour's diffusivity in air, m²/s: 2.34e-5 at 15 °C (published).</summary>
         public double VapourDiffusivity = 2.34e-5;
 
+        /// <summary>
+        /// A flight's glass (D-147), drawn once from the flight's seed in the stream GlassStream, outside the flight's own
+        /// randomness (the flight never reads the lens): draw 0, "lens.coating", uniform over 0–1, coated when under
+        /// CoatedShare; draw 1, "lens.coating_wear", uniform over 0–1 (assumed), made only for a coated lens. Bare glass is
+        /// `new LensSpec()`. Draws holds what was drawn.
+        /// </summary>
+        public static LensSpec Draw(ulong seed)
+        {
+            var random = new FlightRandom(seed);
+            SeedStream stream = random.Open(GlassStream);
+            LensSpec glass = random.Draw(ref stream, "lens.coating", 0, 1) < CoatedShare
+                ? Coating(random.Draw(ref stream, "lens.coating_wear", 0, 1))
+                : new LensSpec();
+            glass.Draws = new ParameterDraw[random.Draws.Count];
+            for (int i = 0; i < glass.Draws.Length; i++) glass.Draws[i] = random.Draws[i];
+            return glass;
+        }
+
+        /// <summary>
+        /// A glass carrying a silicone water repellent at wear, 0 (fresh) to 1 (worn): water's angles on it from the measured
+        /// series (109° and 97° fresh; 98° and 59°; 86° and 31°; 79° and 29° worn), read piecewise linearly.
+        /// </summary>
+        public static LensSpec Coating(double wear)
+        {
+            if (!(wear >= 0 && wear <= 1)) throw new ArgumentOutOfRangeException(nameof(wear));
+            int last = WornAdvancing.Length - 1;
+            double at = wear * last;
+            int i = at < last ? (int)at : last - 1;
+            double f = at - i;
+            return Recorded(true, wear, (WornAdvancing[i] + f * (WornAdvancing[i + 1] - WornAdvancing[i])) * Deg,
+                (WornReceding[i] + f * (WornReceding[i + 1] - WornReceding[i])) * Deg, null);
+        }
+
+        /// <summary>
+        /// A glass as it was recorded (the log header's lens entry): coated or bare, its wear, and water's advancing and
+        /// receding angles on it, rad, with the draws that made it (null: none). The sliding slope follows the angles by its
+        /// own derivation's scaling, the bare slope times (θ_A + θ_R) over bare glass's (derived; exactly the bare slope on
+        /// bare glass).
+        /// </summary>
+        public static LensSpec Recorded(bool coated, double wear, double advancing, double receding, ParameterDraw[] draws)
+        {
+            if (!(receding > 0 && advancing >= receding && advancing < 180 * Deg))
+                throw new ArgumentException("water's angles on the glass: 0 < receding <= advancing < 180°");
+            var glass = new LensSpec();
+            glass.SlideSlope *= (advancing + receding) / (glass.AdvancingAngle + glass.RecedingAngle);
+            glass.Coated = coated;
+            glass.CoatingWear = wear;
+            glass.AdvancingAngle = advancing;
+            glass.RecedingAngle = receding;
+            if (draws != null) glass.Draws = draws;
+            return glass;
+        }
+
         const double Deg = 3.141592653589793 / 180;
     }
 
@@ -162,6 +241,8 @@ namespace Fpv450.Sim.Wind
     /// flight's time), on the drawn side or a helper, never in the flight's step, and never feeds back: the flight is the same
     /// with it on or off, and a replay draws the same drops. Deterministic from the flight's seed (its own stream, "lens.rain",
     /// outside the flight's log), allocation-free after its constructor, with at most Capacity drops and TrailPoints a drop.
+    /// - **The glass** (w23 design 1.5, D-147): the flight's own, drawn from its seed when none is given (LensSpec.Draw): bare,
+    ///   or carrying a water repellent at a drawn wear. Every law below reads its two angles.
     /// - **Arriving** (design §3.1–3.2): Marshall–Palmer's drops in 12 bins, carrying the flight's rate, at the air's velocity
     ///   relative to the lens plus their fall; onto 19 facets of the domed glass; a ray back from each facet past the airframe's
     ///   parts (shade) and the props' disks (their blades' hit share). Poisson arrivals by field.
@@ -253,12 +334,13 @@ namespace Fpv450.Sim.Wind
         /// <param name="rateMmPerHour">The flight's rain rate, mm/h (FeedSignals.RainRateMmPerHour, RainField's draw): 0 when
         /// Sunny, and the lens stays dry.</param>
         /// <param name="seed">The flight's seed (FlightSetup.Seed): the lens's own stream "lens.rain" is drawn from it.</param>
-        /// <param name="lens">The lens's numbers; LensSpec's when null.</param>
+        /// <param name="lens">The lens's numbers and its glass; when null, the flight's glass drawn from the seed
+        /// (LensSpec.Draw). A log's recorded glass (LogHeader.Lens), or `new LensSpec()` for bare glass, is passed here.</param>
         public LensWater(DroneSpec spec, MassModel airframe, double rateMmPerHour, ulong seed, LensSpec lens = null)
         {
             if (spec == null) throw new ArgumentNullException(nameof(spec));
             if (!(rateMmPerHour >= 0)) throw new ArgumentOutOfRangeException(nameof(rateMmPerHour));
-            _lens = lens ?? new LensSpec();
+            _lens = lens ?? LensSpec.Draw(seed);
             if (!(_lens.ClearRadius > 0 && _lens.BarrelRadius > _lens.ClearRadius && _lens.CurvatureRadius > _lens.ClearRadius))
                 throw new ArgumentException("the lens's glass must lie inside its barrel and under its curvature", nameof(lens));
             _apex = spec.CameraPosition;
@@ -399,7 +481,8 @@ namespace Fpv450.Sim.Wind
             }
         }
 
-        /// <summary>The lens's numbers.</summary>
+        /// <summary>The lens's numbers, with the flight's glass: water's AdvancingAngle and RecedingAngle on it (a drop's cap
+        /// lies between them: tan(θ/2) = Height/Radius), Coated and CoatingWear.</summary>
         public LensSpec Spec => _lens;
 
         /// <summary>The front glass's clear radius, m: the lens's X, Y run over the disc of this radius.</summary>
