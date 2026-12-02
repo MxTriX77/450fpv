@@ -1,6 +1,6 @@
 # Proposal: r2-map-catalog
 
-**Owner:** world-builder. **Also building:** game-developer (the catalog and the app's readers of it, 2.40). **Reviewers:** qa-engineer; world-builder reads 2.40's diff. **Tier:** Standard (D-033); all three units are Opus's (D-129).
+**Owner:** world-builder. **Also building:** game-developer (the catalog and the app's readers of it, 2.40; the app's last direct reads, 2.49). **Reviewers:** qa-engineer; world-builder reads 2.40's diff. **Tier:** Standard (D-033); all four units are Opus's (D-129).
 **Motivated by:** D-130, the pilot's request of 2026-12-02 (goal 2: later changes to the map must be easier; goal 3: a starting ground for phones); VISION.md §4 (the map format comes first, and the map is the first module). **Requirements:** LOG-02 (the files a log's header hashes do not move).
 
 ## Why
@@ -11,7 +11,7 @@ The packaged data is also read straight from disk in four places. An Android pac
 
 ## What Changes
 
-- **Packaged data behind one reader** (unit 2.39): the app reads the drone's, the materials', the surfaces', the tether's and the maps' files through one reader, and the sim's map loader takes that reader. The same bytes are read.
+- **Packaged data behind one reader** (units 2.39, then 2.40 for the worlds and 2.49 for the last direct reads): the app reads the drone's, the materials', the surfaces', the tether's and the maps' files through one reader, and the sim's map loader takes that reader. The same bytes are read.
 - **A map catalog** (2.40): one file, `maps/catalog.json`, lists each map's id, its card name, its scene, where its starts come from and its features. The Play screen, the worlds, the player's file list, the build's scenes and the stills loop over it, and the flight scene reads features, not scene names.
 - **One scene builder for package maps** (2.41 ◇, conditional): when the next package map is asked for.
 
@@ -37,6 +37,6 @@ None. `play-maps` and `hunter-track` are still deltas of open changes; nothing t
 ## Impact
 
 - **New:** `maps/catalog.json`; the reader's functions in the app's data class and a loader overload in the sim core that takes them.
-- **Changed:** `AppData.cs`, `FlightSessionHost.cs`, `MapWorldLoad.cs`, `Terrain.cs`, `PlayMaps.cs`, `FlightWorlds.cs`, `FlightScene.cs` (the scene-name branches), the plants' drawing (one branch), `Build.cs` and the project setup (the scene lists), the map stills, the Play tests.
+- **Changed:** `AppData.cs`, `FlightSessionHost.cs`, `MapWorldLoad.cs`, `Terrain.cs`, `PlayMaps.cs`, `FlightWorlds.cs`, `AppFlow.cs` (its two world calls), `MapGround.cs`, `MapPanel.cs`, `FlightScene.cs` (the scene-name branches, the drone file's read), the plants' drawing (one branch), `Build.cs` and the project setup (the scene lists), the map stills, the Play tests.
 - **Not changed:** every file under `maps/<id>/`, and `drone.json`, `tether.json`, `surfaces.json` and the materials file.
 - **Branches:** the units branch from the build branch and open their PRs into it, and this change lives there too (D-131).
