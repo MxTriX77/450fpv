@@ -31,6 +31,9 @@ namespace Fpv450.Feed
         /// water. Dry, the feature adds no pass and the field pass is the one before, keyword for keyword.
         public Texture LensMap;
         public bool LensWet;
+        /// The lens is steep (w23-storm-and-rain 1.6, <see cref="Feed.LensMap.Steep"/>: a coated lens): the map holds its caps
+        /// as spheres, and the lens pass draws them by its FEED_LENS_STEEP variant. A bare lens leaves it off.
+        public bool LensSteep;
         /// The glass and its pupil for the lens pass, mm: x the clear radius, y the dome's radius of curvature, z the entrance
         /// pupil's radius, w its depth behind the dome's apex (<see cref="Feed.LensMap.PupilDepth"/>).
         public Vector4 LensGlass;
