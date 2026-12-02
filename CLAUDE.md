@@ -16,6 +16,7 @@
 5. [docs/decisions.md](docs/decisions.md): what is settled. Don't re-open it; supersede it with a new entry if the pilot changes direction.
 6. [docs/tooling.md](docs/tooling.md): **OpenSpec** (`openspec/config.yaml`, the `openspec-*` skills, `/opsx:*`), **karpathy-guidelines**, and how the subagents work.
 7. [docs/knowledge.md](docs/knowledge.md): everything learned in the first attempt (Godot). **Read the section you need, not the whole file.**
+8. [docs/architecture.md](docs/architecture.md): the module map, the hub files and the extension recipes. **Read the section you need.**
 
 ## What "realism" means (the pilot's definition, D-028, REAL-01…05)
 - **Realism = a copy of the pilot's references.** The flight replays (through the feed) and the photos (in noclip). Not abstract or generic "realistic".
