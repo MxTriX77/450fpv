@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using Fpv450.Input.Radio;
 using UnityEngine;
 
@@ -70,32 +69,16 @@ namespace Fpv450.App
         /// <summary>The saved preset's name, or null when none is saved or the file cannot be read (then error says why).</summary>
         public static string Load(string directory, out string error)
         {
-            error = null;
-            string path = PathIn(directory);
-            if (!File.Exists(path)) return null;
-            try
-            {
-                Dictionary<string, object> o = JsonRead.Object(MiniJson.Parse(File.ReadAllText(path, Encoding.UTF8)), "the file");
-                if (JsonRead.Text(o, "format") != Format) throw new FormatException("not a " + Format + " file");
-                return JsonRead.Text(o, "preset");
-            }
-            catch (Exception e)
-            {
-                error = FileName + " could not be read (" + e.Message + "): the build's preset is in use.";
-                return null;
-            }
+            var problems = new List<string>();
+            Dictionary<string, object> o = JsonStore.Load(PathIn(directory), problems, Format);
+            string preset = o != null ? JsonStore.Field(problems, null, () => JsonRead.Text(o, "preset")) : null;
+            error = JsonStore.Message(FileName, problems, o == null, "the build's preset is in use.");
+            return preset;
         }
 
-        /// <summary>Writes a temporary file and swaps it in, as the other stores do.</summary>
-        public static void Save(string directory, string preset)
-        {
-            Directory.CreateDirectory(directory);
-            string path = PathIn(directory), temp = path + ".tmp";
-            string json = "{\n  \"format\": " + MiniJson.Quote(Format) + ",\n  \"preset\": " + MiniJson.Quote(preset) + "\n}\n";
-            File.WriteAllText(temp, json, new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(temp, path, null);
-            else File.Move(temp, path);
-        }
+        /// <summary>Through JsonStore, which writes a temporary file and swaps it in.</summary>
+        public static void Save(string directory, string preset) =>
+            JsonStore.Save(PathIn(directory), "{\n  \"format\": " + MiniJson.Quote(Format) + ",\n  \"preset\": " + MiniJson.Quote(preset) + "\n}\n");
 
         static int Find(string[] names, string name)
         {

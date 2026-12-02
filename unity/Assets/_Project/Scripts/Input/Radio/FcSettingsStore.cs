@@ -159,32 +159,22 @@ namespace Fpv450.Input.Radio
 
         public static string PathIn(string directory) => Path.Combine(directory, FileName);
 
-        /// <summary>The settings in directory: the defaults when there is no file yet, or when the file cannot be read,
-        /// with the reason in error (null otherwise).</summary>
+        /// <summary>
+        /// The settings in directory, through JsonStore: the defaults when there is no file yet, when the file cannot be
+        /// read, or when the flight controller refuses the set; a setting that cannot be read, that Betaflight lacks, or
+        /// that is outside its range keeps its default and the rest are the file's. error says why, or is null.
+        /// </summary>
         public static FcSettings Load(string directory, out string error)
         {
-            error = null;
-            string path = PathIn(directory);
-            if (!File.Exists(path)) return PlayerDefault;
-            try
-            {
-                return FromJson(File.ReadAllText(path, Encoding.UTF8));
-            }
-            catch (Exception e)
-            {
-                error = FileName + " could not be read (" + e.Message + "): the defaults are in use, and the next change replaces it.";
-                return PlayerDefault;
-            }
+            var problems = new List<string>();
+            Dictionary<string, object> root = JsonStore.Load(PathIn(directory), problems, Format, Format1);
+            bool whole = true;
+            FcSettings settings = root != null ? Read(root, problems, out whole) : PlayerDefault;
+            error = JsonStore.Message(FileName, problems, whole, (whole ? "" : "for those, ") + "the defaults are in use, and the next change replaces it.");
+            return settings;
         }
 
-        public static void Save(string directory, in FcSettings settings)
-        {
-            Directory.CreateDirectory(directory);
-            string path = PathIn(directory), temp = path + ".tmp";
-            File.WriteAllText(temp, ToJson(settings), new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(temp, path, null);
-            else File.Move(temp, path);
-        }
+        public static void Save(string directory, in FcSettings settings) => JsonStore.Save(PathIn(directory), ToJson(settings));
 
         public static string ToJson(in FcSettings settings)
         {
@@ -207,33 +197,53 @@ namespace Fpv450.Input.Radio
             return b.Append("\n  }\n}\n").ToString();
         }
 
+        /// <summary>The settings of a file's text, read as Load reads them, but throwing at anything Load would give its default.</summary>
         public static FcSettings FromJson(string json)
         {
-            Dictionary<string, object> root = JsonRead.Object(MiniJson.Parse(json), FileName);
-            string format = JsonRead.Text(root, "format");
-            if (format != Format && format != Format1) throw new FormatException(FileName + " is not " + Format);
-            Dictionary<string, object> set = JsonRead.Object(JsonRead.Member(root, "settings"), "'settings'");
+            var problems = new List<string>();
+            FcSettings settings = Read(JsonStore.Parse(json, Format, Format1), problems, out _);
+            return problems.Count == 0 ? settings : throw new FormatException(string.Join("; ", problems));
+        }
+
+        // Field by field from the defaults; refused (all the defaults) when the flight controller takes no such set.
+        static FcSettings Read(Dictionary<string, object> root, List<string> problems, out bool refused)
+        {
+            bool format1 = JsonRead.Text(root, "format") == Format1;
+            Dictionary<string, object> set = JsonStore.Field(problems, new Dictionary<string, object>(),
+                () => JsonRead.Object(JsonRead.Member(root, "settings"), "'settings'"));
             object box = PlayerDefault;
             foreach (KeyValuePair<string, object> kv in set)
             {
-                FieldInfo f = Field(kv.Key) ?? throw new FormatException("no Betaflight setting '" + kv.Key + "' here");
-                object v = Value(f, kv.Key, kv.Value);
-                if (format == Format1 && Array.Exists(Format1Defaults, d => Same(v, f.GetValue(d)))) continue; // today's default
+                FieldInfo f = Field(kv.Key);
+                if (f == null)
+                {
+                    problems.Add("no Betaflight setting '" + kv.Key + "' here");
+                    continue;
+                }
+                object v = JsonStore.Field(problems, null, () => Value(f, kv.Key, kv.Value));
+                if (v == null) continue;
+                if (format1 && Array.Exists(Format1Defaults, d => Same(v, f.GetValue(d)))) continue; // today's default
                 f.SetValue(box, v);
             }
             var settings = (FcSettings)box;
+            FcSettings defaults = PlayerDefault;
             foreach (FcSettingRow row in FcSettingRow.Rows)
             {
                 string problem = row.Check(row.Get(settings));
-                if (problem != null) throw new FormatException(problem);
+                if (problem == null) continue;
+                problems.Add(problem);
+                row.Set(ref settings, row.Get(defaults));
             }
+            refused = false;
             try
             {
                 new FlightController(settings, RatePreview.AnySpins);
             }
             catch (ArgumentException e)
             {
-                throw new FormatException("the flight controller refuses them: " + e.Message);
+                problems.Add("the flight controller refuses them: " + e.Message);
+                refused = true;
+                return PlayerDefault;
             }
             return settings;
         }

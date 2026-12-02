@@ -52,13 +52,17 @@ namespace Fpv450.App.Session
 
     /// <summary>
     /// The last setup (APP-03, APP-05): setup.json beside calibration.json and fc-settings.json in the user's profile
-    /// folder. Saving writes a temporary file and swaps it in, as the other stores do. A file that cannot be read gives
-    /// the defaults and the reason, and stays until the next save.
+    /// folder, saved and loaded through JsonStore. A file that cannot be read gives the defaults; a choice it holds that
+    /// cannot be read, or is one Check refuses, gives that choice's default. Either way error says why, and the file
+    /// stays until the next save.
     /// </summary>
     public static class SetupStore
     {
         public const string FileName = "setup.json";
         const string Format = "fpv450 setup 1";
+
+        /// <summary>The rain's saved names, by Rain: the one place the rain maps to and from its saved string.</summary>
+        static readonly string[] RainNames = { "Sunny", "Rain", "SevereRain" };
 
         static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
@@ -66,28 +70,16 @@ namespace Fpv450.App.Session
 
         public static FlightChoices Load(string directory, out string error)
         {
-            error = null;
-            string path = PathIn(directory);
-            if (!File.Exists(path)) return new FlightChoices();
-            try
-            {
-                return FromJson(File.ReadAllText(path, Encoding.UTF8));
-            }
-            catch (Exception e)
-            {
-                error = FileName + " could not be read (" + e.Message + "): the default setup is in use, and the next flight replaces it.";
-                return new FlightChoices();
-            }
+            var problems = new List<string>();
+            Dictionary<string, object> o = JsonStore.Load(PathIn(directory), problems, Format);
+            FlightChoices choices = o != null ? Read(o, problems) : new FlightChoices();
+            error = JsonStore.Message(FileName, problems, o == null, o == null
+                ? "the default setup is in use, and the next flight replaces it."
+                : "those take their defaults, and the next flight replaces it.");
+            return choices;
         }
 
-        public static void Save(string directory, FlightChoices choices)
-        {
-            Directory.CreateDirectory(directory);
-            string path = PathIn(directory), temp = path + ".tmp";
-            File.WriteAllText(temp, ToJson(choices), new UTF8Encoding(false));
-            if (File.Exists(path)) File.Replace(temp, path, null);
-            else File.Move(temp, path);
-        }
+        public static void Save(string directory, FlightChoices choices) => JsonStore.Save(PathIn(directory), ToJson(choices));
 
         public static string ToJson(FlightChoices c)
         {
@@ -97,27 +89,32 @@ namespace Fpv450.App.Session
             b.Append(",\n  \"legs\": ").Append(c.Legs ? "true" : "false");
             b.Append(",\n  \"time_of_day_h\": ").Append(c.TimeOfDay.ToString("R", C));
             b.Append(",\n  \"wind\": ").Append(MiniJson.Quote(c.Wind.ToString()));
-            b.Append(",\n  \"rain\": ").Append(MiniJson.Quote(c.Rain.ToString()));
+            b.Append(",\n  \"rain\": ").Append(MiniJson.Quote(RainNames[(int)c.Rain]));
             b.Append(",\n  \"start_point\": ").Append(MiniJson.Quote(c.StartPoint ?? ""));
             return b.Append("\n}\n").ToString();
         }
 
-        public static FlightChoices FromJson(string json)
+        static FlightChoices Read(Dictionary<string, object> o, List<string> problems)
         {
-            Dictionary<string, object> o = JsonRead.Object(MiniJson.Parse(json), "the file");
-            if (JsonRead.Text(o, "format") != Format) throw new FormatException("not a " + Format + " file");
-            var c = new FlightChoices
+            var d = new FlightChoices();
+            return new FlightChoices
             {
-                Payload = Number(o, "payload_kg"),
-                Legs = JsonRead.Bool(o, "legs"),
-                TimeOfDay = Number(o, "time_of_day_h"),
-                Wind = Named<WindLevel>(o, "wind"),
-                Rain = Named<Rain>(o, "rain"),
-                StartPoint = JsonRead.Text(o, "start_point"),
+                Payload = JsonStore.Field(problems, d.Payload, () => Checked(new FlightChoices { Payload = Number(o, "payload_kg") }).Payload),
+                Legs = JsonStore.Field(problems, d.Legs, () => JsonRead.Bool(o, "legs")),
+                TimeOfDay = JsonStore.Field(problems, d.TimeOfDay, () => Checked(new FlightChoices { TimeOfDay = Number(o, "time_of_day_h") }).TimeOfDay),
+                Wind = JsonStore.Field(problems, d.Wind, () => Checked(new FlightChoices { Wind = Named<WindLevel>(o, "wind") }).Wind),
+                Rain = JsonStore.Field(problems, d.Rain, () => RainOf(JsonRead.Text(o, "rain"))),
+                StartPoint = JsonStore.Field(problems, d.StartPoint, () => JsonRead.Text(o, "start_point")),
             };
-            string problem = c.Check();
-            if (problem != null) throw new FormatException(problem);
-            return c;
+        }
+
+        // One choice read into the defaults, checked as Check checks the whole.
+        static FlightChoices Checked(FlightChoices c) => c.Check() is string problem ? throw new FormatException(problem) : c;
+
+        static Rain RainOf(string name)
+        {
+            int i = Array.IndexOf(RainNames, name);
+            return i >= 0 ? (Rain)i : throw new FormatException("'rain' is not one of " + string.Join(", ", RainNames));
         }
 
         static double Number(Dictionary<string, object> o, string key) =>
