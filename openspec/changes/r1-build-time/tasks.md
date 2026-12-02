@@ -37,4 +37,4 @@ No change folder covers them (D-033); they are listed so nothing is lost. The or
 
 | Unit | Who | Files | Risk | Proof | Waits | Group |
 |---|---|---|---|---|---|---|
-| **1.03** The shader variant report and its budget | tech-artist · O · Quick · S | `tools/shader_report.py` and its test, `tools/build_latest.ps1` | none | `python -m pytest tools`; its totals on the audit's two build logs match (10,514 variants, 65,327 CPU-s) | nothing | 1A |
+| [x] **1.03** The shader variant report and its budget | tech-artist · O · Quick · S | `tools/shader_report.py` and its test, `tools/build_latest.ps1` | none | `python -m pytest tools`; its totals on the audit's two build logs match (10,514 variants, 65,327 CPU-s) | nothing | 1A |
