@@ -406,7 +406,7 @@ namespace Fpv450.Replay
                 fault = RealTime(core, inbox, poses, recorder, steps, pilot, out times);
             else
                 fault = Virtual(core, inbox, poses, recorder, steps, pilot);
-            recorder.Close(inbox.Dropped, times);
+            recorder.Close(inbox.Dropped, times, core.Phases);
             return new Recorded
             {
                 Counts = recorder.Counts,

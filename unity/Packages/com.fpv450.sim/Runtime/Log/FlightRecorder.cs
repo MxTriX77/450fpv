@@ -38,6 +38,7 @@ namespace Fpv450.Sim.Log
         readonly byte[] _block = new byte[StepBlockSize]; // the block being encoded, then copied into the ring
         readonly Thread _worker;
         readonly long _headerLength;
+        readonly HostState _host; // the header's host state, whose core values the close block's starts from
         long _cursor;  // the flight thread's: the end of what it has put in the ring
         long _written; // published by the flight thread after each step, read by the worker
         long _read;    // published by the worker after each write, read by the flight thread
@@ -63,6 +64,7 @@ namespace Fpv450.Sim.Log
             _stream.Write(head, 0, head.Length);
             _stream.Flush();
             _headerLength = head.Length;
+            _host = header.Host ?? new HostState();
             _worker = new Thread(Flush) { Name = "fpv450 log", IsBackground = true };
             _worker.Start();
         }
@@ -156,11 +158,13 @@ namespace Fpv450.Sim.Log
         }
 
         /// <summary>
-        /// Drains the ring, writes the end block and closes the stream (if owned). Once, after the flight thread has
-        /// stopped; sticksDropped is the stick inbox's count (StickInbox.Dropped), times the flight's step times
-        /// (FlightScheduler.Times; zero for a flight not run by a scheduler).
+        /// Drains the ring, writes the close block and the end block and closes the stream (if owned). Once, after the flight
+        /// thread has stopped; sticksDropped is the stick inbox's count (StickInbox.Dropped), times the flight's step times
+        /// (FlightScheduler.Times; zero for a flight not run by a scheduler), phases the core's phase timer (FlightCore.Phases;
+        /// null: no rows), host what fills the host's state as the log closes, from the header's core values (null: the
+        /// defaults; r1-measurements 1.07, format 73).
         /// </summary>
-        public void Close(long sticksDropped = 0, StepTimeSummary times = default)
+        public void Close(long sticksDropped = 0, StepTimeSummary times = default, PhaseTimes phases = null, IHostState host = null)
         {
             if (_closed) return;
             _closed = true;
@@ -170,6 +174,14 @@ namespace Fpv450.Sim.Log
             {
                 if (_fault == null)
                 {
+                    HostState state = _host.CoreValues();
+                    host?.Read(state);
+                    byte[] payload = LogFormat.EncodeClose(state, phases);
+                    var close = new byte[LogFormat.BlockHeaderSize + payload.Length];
+                    LogFormat.EncodeBlockHeader(close, LogFormat.CloseBlock, payload.Length);
+                    payload.CopyTo(close, LogFormat.BlockHeaderSize);
+                    _stream.Write(close, 0, close.Length);
+
                     _counts.SticksDropped = sticksDropped;
                     _counts.Times = times;
                     var end = new byte[LogFormat.BlockHeaderSize + LogFormat.EndSize];

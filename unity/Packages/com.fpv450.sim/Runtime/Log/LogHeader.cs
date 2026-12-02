@@ -100,7 +100,9 @@ namespace Fpv450.Sim.Log
     /// - the input: where the sticks came from (a keyboard flight is for development, never for tuning), the device's
     ///   product name and its report intervals before the flight (p6-input-app 1.1); the host µs of step 0, so a step's
     ///   stick age is derived from the records, and the latency test's figures when the flight was one (1.5)
-    /// Sim data only (LOG-05): no user, machine, path or clock.
+    /// - the host's state as the flight starts (r1-measurements 1.07, format 73, HostState): its power, CPU clock, share of the
+    ///   machine, pacing and workers; machine state only, its texts cleaned (HostState.Clean); a replay ignores it
+    /// Sim data only (LOG-05): no user, machine name, path, serial or clock time.
     ///
     /// On disk: Magic, the format version and the header's length (u32), then entries of a u16 tag, a u32 length and
     /// the payload. A reader skips an entry it does not know and lists it in Unknown. Text is a u16 byte count and UTF-8.
@@ -301,7 +303,8 @@ namespace Fpv450.Sim.Log
             TagRandomness = 7, TagStart = 8, TagLayouts = 9, TagPropulsion = 10, TagAero = 11, TagWind = 12, TagContacts = 13,
             TagRuntimeObjects = 14, TagInput = 15, TagAsymmetry = 16, TagVortexRing = 17, TagGroundEffect = 18, TagFlapping = 19,
             TagModes = 20, TagRain = 21, TagInterference = 22, TagRotorWake = 23, TagPlacement = 24, TagTether = 25, TagDroneInternals = 26,
-            TagStems = 27, TagGround = 28, TagCrown = 29, TagHull = 30, TagStemAir = 31, TagHanging = 32, TagMembers = 33, TagPartStems = 34, TagTips = 35, TagFlat = 36;
+            TagStems = 27, TagGround = 28, TagCrown = 29, TagHull = 30, TagStemAir = 31, TagHanging = 32, TagMembers = 33, TagPartStems = 34, TagTips = 35, TagFlat = 36,
+            TagHostState = 37;
 
         public int FormatVersion = LogFormat.Version;
         public int ModelVersion = LogFormat.ModelVersion;
@@ -439,6 +442,10 @@ namespace Fpv450.Sim.Log
         /// <summary>The latency test's figures when this flight was one (LatencyTest, p6-input-app 1.5), else null.</summary>
         public InputLatency InputLatency;
 
+        /// <summary>The host's state as the flight starts (format 73's host state entry); null for a log without it (format 72
+        /// and 69). Its texts are cleaned as they are written (HostState.Clean).</summary>
+        public HostState Host = new HostState();
+
         public LogField[] StepFields = LogFormat.StepFields;
         public LogField[] EventFields = LogFormat.EventFields;
         public LogField[] EndFields = LogFormat.EndFields;
@@ -451,8 +458,17 @@ namespace Fpv450.Sim.Log
 
         /// <summary>
         /// The header of a flight: its setup and the core made from it, read right after the core's construction (the
-        /// per-flight draws are made by then). The host sets Build, Isa and WorldId, and SetDrone for a drone.json body.
+        /// per-flight draws are made by then). The host sets Build, Isa and WorldId, and SetDrone for a drone.json body. Its host
+        /// state is the core's own values with the host's readings, which host fills (none: the defaults).
         /// </summary>
+        public static LogHeader For(FlightSetup setup, FlightCore core, IHostState host)
+        {
+            LogHeader h = For(setup, core);
+            host?.Read(h.Host);
+            return h;
+        }
+
+        /// <summary>The same with no host readings: the host state's defaults beside the core's own values.</summary>
         public static LogHeader For(FlightSetup setup, FlightCore core)
         {
             if (setup == null) throw new ArgumentNullException(nameof(setup));
@@ -514,6 +530,7 @@ namespace Fpv450.Sim.Log
                 StemAir = setup.StemWash && setup.Tether == null ? setup.StemAir : null,
                 RuntimeObjects = (RuntimeObject[])(setup.RuntimeObjects ?? new RuntimeObject[0]).Clone(),
                 RuntimeIds = (int[])core.RuntimeIds.Clone(),
+                Host = HostState.Of(core),
             };
             var surfaces = new List<NamedId>();
             for (int id = 1; id < 255; id++)
@@ -1514,6 +1531,9 @@ namespace Fpv450.Sim.Log
                 e.Write(c.Legs.Play.Min);
                 e.Write(c.Legs.Play.Max);
             });
+            // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
+            // A header without it (Host null) is a format-72 one's.
+            if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
             w.Flush();
 
             var file = new MemoryStream();
@@ -1545,9 +1565,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Version + " and "
-                    + LogFormat.Format69);
+            if (version != LogFormat.Version && version != LogFormat.Format72 && version != LogFormat.Format69)
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format72 + " and "
+                    + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
             var bytes = new byte[length];
@@ -1570,6 +1590,7 @@ namespace Fpv450.Sim.Log
         void Parse(BinaryReader r, uint length)
         {
             bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false;
+            Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
             {
@@ -1709,6 +1730,9 @@ namespace Fpv450.Sim.Log
                             bool flat = r.ReadBoolean();
                             if (Contacts != null) Contacts.FlatFaces = flat;
                         }
+                        break;
+                    case TagHostState:
+                        Host = ReadHost(r);
                         break;
                     case TagTips:
                         if (r.ReadBoolean())
@@ -2609,6 +2633,53 @@ namespace Fpv450.Sim.Log
             if (b.Length < n) throw new EndOfStreamException();
             return Encoding.UTF8.GetString(b);
         }
+
+        /// <summary>A text as the header writes it (a u16 byte count, then UTF-8), for the close block.</summary>
+        internal static void WriteText(BinaryWriter w, string s) => Text(w, s);
+
+        internal static string ReadText(BinaryReader r) => Text(r);
+
+        /// <summary>
+        /// A host state as the host state entry and the close block hold it (format 73): the power source (u8), plan and mode
+        /// (texts), the CPU's clock and its maximum (MHz, i32), the process's priority (text), the logical processors it may use and
+        /// the machine's (i32), the flight thread's CPU time and time alive (µs, i64), the pacing (text), and the wind's workers,
+        /// the wake grid's threads and the plants' threads (i32); −1 unknown. Every text through HostState.Clean (LOG-05).
+        /// </summary>
+        internal static void WriteHost(BinaryWriter w, HostState s)
+        {
+            w.Write((byte)s.Power);
+            Text(w, HostState.Clean(s.PowerPlan));
+            Text(w, HostState.Clean(s.PowerMode));
+            w.Write(s.CpuMhz);
+            w.Write(s.CpuMaxMhz);
+            Text(w, HostState.Clean(s.Priority));
+            w.Write(s.ProcessorsUsable);
+            w.Write(s.Processors);
+            w.Write(s.FlightThreadCpuUs);
+            w.Write(s.FlightThreadWallUs);
+            Text(w, HostState.Clean(s.Pacing));
+            w.Write(s.WindWorkers);
+            w.Write(s.WakeThreads);
+            w.Write(s.PlantThreads);
+        }
+
+        internal static HostState ReadHost(BinaryReader r) => new HostState
+        {
+            Power = (PowerSource)r.ReadByte(),
+            PowerPlan = Text(r),
+            PowerMode = Text(r),
+            CpuMhz = r.ReadInt32(),
+            CpuMaxMhz = r.ReadInt32(),
+            Priority = Text(r),
+            ProcessorsUsable = r.ReadInt32(),
+            Processors = r.ReadInt32(),
+            FlightThreadCpuUs = r.ReadInt64(),
+            FlightThreadWallUs = r.ReadInt64(),
+            Pacing = Text(r),
+            WindWorkers = r.ReadInt32(),
+            WakeThreads = r.ReadInt32(),
+            PlantThreads = r.ReadInt32(),
+        };
 
         static void V3(BinaryWriter w, Double3 v)
         {
