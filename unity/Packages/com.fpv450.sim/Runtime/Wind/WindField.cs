@@ -340,6 +340,13 @@ namespace Fpv450.Sim.Wind
     ///   field's fluctuation at the point, each part tapered, boosted and shared as at h_o, times τ·Λ; under a covered
     ///   cut's roof, and in the walls, still air. Elsewhere the field as before, bit for bit.
     /// - **A gust front** (GustFront), only when the setup has one.
+    /// - **The Severe thunderstorm** (w23-storm-and-rain design 2, D-146; StormWind), only when the flight has one: the
+    ///   direction history's speed is the storm's slow speed in place of the drawn strength (bursts, half-strength spells and
+    ///   lulls, its mean MeanRise over the strength and its top GustRise over it) and its bearing gains the storm's turn, so
+    ///   the mean, its drift and every layer that scales the mean follow the storm by their own laws; the fluctuations (the
+    ///   open modes, the wake eddies, a strip's eddies, a cut's share) are multiplied by the gain, the storm's speed over the
+    ///   strength, with the taper (thunderstorm records' turbulence is the boundary layer's about the slow mean). Without a
+    ///   storm the gain is exactly 1 and the field is the level's own, bit for bit.
     /// Randomness enters only the wind's velocity, a physical parameter, and reaches the body only through the drag and
     /// rotor forces (flight-randomness): never the pose. Begin fixes a step's frame (its time, the drift, each mode's
     /// phase offset, the ground, a cut's frame); At answers for that frame. Zero allocations after the constructor.
@@ -369,6 +376,14 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>Each turbulence component's bound, m/s: the sum of its modes' amplitudes.</summary>
         public readonly Double3 Bound;
+
+        /// <summary>The Severe thunderstorm's wind this flight carries (w23-storm-and-rain design 2), or null without one.
+        /// MeanSpeed stays the chosen wind's drawn strength; the storm's speed at a second is StrengthAt.</summary>
+        public readonly StormWind Storm;
+
+        // The storm's gain per second of the history (its slow speed over MeanSpeed), or null without a storm; the step's own.
+        readonly double[] _gainAt;
+        double _gain = 1;
 
         readonly bool _level;
         readonly Double3 _steady;
@@ -428,12 +443,21 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The same with a preset of the caller's over a terrain's hills, built for the preset's profile. A setup that
         /// says OneScale flies that preset's one-scale field (WindPreset.OneScale, model 98's).</summary>
-        public WindField(in WindSetup setup, FlightRandom random, in WindPreset given, HillFlow hills)
+        public WindField(in WindSetup setup, FlightRandom random, in WindPreset given, HillFlow hills) : this(setup, random, given, hills, null) { }
+
+        /// <summary>A pilot's level over a terrain's hills (null over a plane) in the Severe thunderstorm (StormWind, with the
+        /// storm's preset), or without one (storm null): what a flight builds (FlightCore, from its rain).</summary>
+        public WindField(in WindSetup setup, FlightRandom random, HillFlow hills, StormPreset storm) : this(setup, random, PresetFor(setup.Level), hills, storm) { }
+
+        /// <summary>The same with a preset of the caller's and a storm of the caller's (null for none); a storm needs a pilot's
+        /// level.</summary>
+        public WindField(in WindSetup setup, FlightRandom random, in WindPreset given, HillFlow hills, StormPreset storm)
         {
             bool level = setup.Level != WindLevel.Still && setup.Level != WindLevel.Steady;
             WindPreset preset = setup.OneScale && level ? given.OneScale() : given;
             Setup = setup;
             Preset = preset;
+            if (storm != null && !level) throw new ArgumentException("a storm needs a pilot's level", nameof(storm));
             _front = setup.Front?.Checked();
             if ((setup.Wakes != null || setup.Canopies != null || setup.Cuts != null) && (setup.Level == WindLevel.Still || setup.Level == WindLevel.Steady))
                 throw new ArgumentException("wakes, a canopy and cuts need a pilot's level", nameof(setup));
@@ -479,10 +503,24 @@ namespace Fpv450.Sim.Wind
             _cx = new double[n];
             _cz = new double[n];
             double[] deviation = Deviation(random, preset, setup.StartSecond);
+            if (storm != null)
+            {
+                // The Severe thunderstorm (w23-storm-and-rain design 2): its slow speed in place of the drawn strength and its
+                // turn on the bearing, second by second; the fluctuations' gain is that speed over the strength.
+                Storm = new StormWind(storm, random, MeanSpeed, setup.StartSecond, preset.Horizon);
+                _gainAt = new double[n];
+            }
             for (int i = 0; i < n; i++)
             {
                 _fromDeg[i] = FromDeg + deviation[i];
-                Double3 v = Toward(_fromDeg[i], MeanSpeed);
+                double speed = MeanSpeed;
+                if (Storm != null)
+                {
+                    _fromDeg[i] += Storm.TurnDegAt(i);
+                    speed = Storm.SpeedAt(i);
+                    _gainAt[i] = speed / MeanSpeed;
+                }
+                Double3 v = Toward(_fromDeg[i], speed);
                 _vx[i] = v.X;
                 _vz[i] = v.Z;
                 if (i == 0) continue;
@@ -666,6 +704,7 @@ namespace Fpv450.Sim.Wind
             double ax = _vx[k] - _vx[j], az = _vz[k] - _vz[j];
             _mean = new Double3(_vx[j] + ax * f, 0, _vz[j] + az * f);
             _drift = new Double3(_cx[j] + (_vx[j] + 0.5 * ax * f) * f, 0, _cz[j] + (_vz[j] + 0.5 * az * f) * f);
+            if (_gainAt != null) _gain = _gainAt[j] + (_gainAt[k] - _gainAt[j]) * f; // a storm's (1 without one)
             for (int m = 0; m < _wave.Length; m++)
                 _offset[m] = _phase[m] - (_wave[m].X * _drift.X + _wave[m].Z * _drift.Z);
             if (_canopies != null) foreach (CanopyFlow c in _canopies) c.Begin(_drift);
@@ -693,7 +732,7 @@ namespace Fpv450.Sim.Wind
                 return;
             }
             var at = new Double3(origin.X, _ground + h, origin.Z);
-            double lambda = Log(h), profile = lambda / _logRef, taper = DetMath.Min(1, (h - _d) / Preset.TaperHeight), speed;
+            double lambda = Log(h), profile = lambda / _logRef, taper = _gain * DetMath.Min(1, (h - _d) / Preset.TaperHeight), speed;
             _cutLambda = lambda; // the open modes' scales at the drive's height, as their shares
             _cutStrip = null;
             _cutOpen = taper;
@@ -736,6 +775,22 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The field's drift since the flight's start in the step's frame, world m.</summary>
         public Double3 Drift => _drift;
+
+        /// <summary>The mean wind's speed at the reference height at second i of the flight's history, m/s: a storm's slow
+        /// speed, else the flight's drawn strength.</summary>
+        public double StrengthAt(int second) => Storm != null ? Storm.SpeedAt(second) : MeanSpeed;
+
+        /// <summary>The fluctuations' gain at time t (s from the flight's start): a storm's slow speed over the drawn strength,
+        /// linear between seconds as Begin's; 1 without a storm. For a reader off the flight thread (the drawn plants).</summary>
+        public double GainAt(double t)
+        {
+            if (_gainAt == null) return 1;
+            int last = _gainAt.Length - 1;
+            if (!(t > 0)) return _gainAt[0];
+            if (t >= last) return _gainAt[last];
+            int i = (int)t;
+            return _gainAt[i] + (_gainAt[i + 1] - _gainAt[i]) * (t - i);
+        }
 
         /// <summary>
         /// The wind's velocity at a world point in the step's frame, world m/s, over the step's own ground (Begin's): every
@@ -847,7 +902,8 @@ namespace Fpv450.Sim.Wind
             double h = point.Y - ground;
             if (!(h - _d > _z0) || !(h < double.PositiveInfinity)) return default; // in the cover, or with no ground under it
             double lambda = Log(h), profile = lambda / _logRef;
-            double taper = DetMath.Min(1, (h - _d) / Preset.TaperHeight);
+            // The fluctuations' factor: the taper over the ground times the step's gain (a storm's; exactly 1 without one).
+            double taper = _gain * DetMath.Min(1, (h - _d) / Preset.TaperHeight);
             if (_canopies != null)
             {
                 // The strip whose layer holds the point (CanopyFlow; a map's strips never overlap): its mean blended in by
