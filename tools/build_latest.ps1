@@ -122,6 +122,14 @@ $log | Select-String -Pattern "Build Finished|Build completed|Build succeeded|Bu
 Write-Host "Unity exit code: $unityExit"
 if ($unityExit -ne 0 -or $errors.Count -gt 0) { Fail "Unity build failed (exit $unityExit); full log: $UnityLog" }
 
+Step "Shader variants"
+# The build's shader variants and their compile cost (r1-build-time 1.03): a warning when over tools/shader_budget.json, never a failure.
+$report = Join-Path $Worktree "tools\shader_report.py"
+if (Test-Path $report) {
+    & python $report $UnityLog --top 15 @(if (Test-Path ($budget = Join-Path $Worktree "tools\shader_budget.json")) { "--budget", $budget }) | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Host "warning: the shader report flagged this build (above); the build goes on" -ForegroundColor Yellow }
+} else { Write-Host "no tools\shader_report.py in this tree: no report" }
+
 Step "Copy to $OutRoot"
 $built = Join-Path $Worktree "unity\$($plan.output_dir)"
 if (-not (Test-Path (Join-Path $built $plan.exe))) { Fail "no $($plan.exe) in $built" }
