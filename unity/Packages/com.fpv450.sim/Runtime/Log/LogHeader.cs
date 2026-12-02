@@ -2641,9 +2641,10 @@ namespace Fpv450.Sim.Log
 
         /// <summary>
         /// A host state as the host state entry and the close block hold it (format 73): the power source (u8), plan and mode
-        /// (texts), the CPU's clock and its maximum (MHz, i32), the process's priority (text), the logical processors it may use and
-        /// the machine's (i32), the flight thread's CPU time and time alive (µs, i64), the pacing (text), and the wind's workers,
-        /// the wake grid's threads and the plants' threads (i32); −1 unknown. Every text through HostState.Clean (LOG-05).
+        /// (texts), the CPU's clock and its maximum (MHz, i32), the process's priority (text), the machine's logical processors (the
+        /// host's) and those the runtime gives the process (the core's; i32), the flight thread's CPU time and time alive (µs, i64),
+        /// the pacing (text), and the wind's workers, the wake grid's threads and the plants' threads (i32); −1 unknown. Every text
+        /// through HostState.Clean (LOG-05).
         /// </summary>
         internal static void WriteHost(BinaryWriter w, HostState s)
         {
@@ -2653,8 +2654,8 @@ namespace Fpv450.Sim.Log
             w.Write(s.CpuMhz);
             w.Write(s.CpuMaxMhz);
             Text(w, HostState.Clean(s.Priority));
-            w.Write(s.ProcessorsUsable);
-            w.Write(s.Processors);
+            w.Write(s.MachineProcessors);
+            w.Write(s.UsableProcessors);
             w.Write(s.FlightThreadCpuUs);
             w.Write(s.FlightThreadWallUs);
             Text(w, HostState.Clean(s.Pacing));
@@ -2671,8 +2672,8 @@ namespace Fpv450.Sim.Log
             CpuMhz = r.ReadInt32(),
             CpuMaxMhz = r.ReadInt32(),
             Priority = Text(r),
-            ProcessorsUsable = r.ReadInt32(),
-            Processors = r.ReadInt32(),
+            MachineProcessors = r.ReadInt32(),
+            UsableProcessors = r.ReadInt32(),
             FlightThreadCpuUs = r.ReadInt64(),
             FlightThreadWallUs = r.ReadInt64(),
             Pacing = Text(r),

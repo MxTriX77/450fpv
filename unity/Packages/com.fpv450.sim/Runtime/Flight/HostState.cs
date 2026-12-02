@@ -46,9 +46,11 @@ namespace Fpv450.Sim.Flight
         /// <summary>This process's priority class, by name.</summary>
         public string Priority = Unknown;
 
-        /// <summary>The logical processors this process may use (its affinity), the host's; and the machine's, the core's
-        /// (Environment.ProcessorCount, which WakeGridWorker.DefaultHelpers reads); −1 unknown.</summary>
-        public int ProcessorsUsable = -1, Processors = -1;
+        /// <summary>The machine's logical processors, all of them, the host's (on Windows GetActiveProcessorCount of every group);
+        /// and the logical processors the runtime gives this process as the flight starts, the core's (Environment.ProcessorCount:
+        /// on .NET it follows the process's affinity mask), which sized the wake grid's helpers (WakeGridWorker.DefaultHelpers);
+        /// −1 unknown. A process held to part of the machine shows as the second under the first.</summary>
+        public int MachineProcessors = -1, UsableProcessors = -1;
 
         /// <summary>The flight thread's own CPU time and its time alive, µs, summed over the flight's threads (one a pause);
         /// −1 unknown. Their ratio tells a thread that ran slowly (near 1) from one that was not running (well under 1). Read at
@@ -64,12 +66,12 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>Whether the host reported any of its readings (the core's own values aside).</summary>
         public bool Reported => Power != PowerSource.Unknown || PowerPlan != Unknown || PowerMode != Unknown || CpuMhz >= 0 || CpuMaxMhz >= 0
-            || Priority != Unknown || ProcessorsUsable >= 0 || FlightThreadCpuUs >= 0 || FlightThreadWallUs >= 0 || PlantThreads >= 0;
+            || Priority != Unknown || MachineProcessors >= 0 || FlightThreadCpuUs >= 0 || FlightThreadWallUs >= 0 || PlantThreads >= 0;
 
         /// <summary>The core's own values for a flight, every host reading unknown: what LogHeader.For starts from.</summary>
         public static HostState Of(FlightCore core) => new HostState
         {
-            Processors = Environment.ProcessorCount,
+            UsableProcessors = Environment.ProcessorCount,
             Pacing = Spin,
             WindWorkers = core.WindBatch != null ? 1 : 0,
             WakeThreads = core.Wind.Wakes != null ? 1 + WakeGridWorker.DefaultHelpers : 0,
@@ -78,7 +80,7 @@ namespace Fpv450.Sim.Flight
         /// <summary>A new state with this one's core values and every host reading unknown: what the close block starts from.</summary>
         public HostState CoreValues() => new HostState
         {
-            Processors = Processors,
+            UsableProcessors = UsableProcessors,
             Pacing = Pacing,
             WindWorkers = WindWorkers,
             WakeThreads = WakeThreads,
@@ -91,6 +93,7 @@ namespace Fpv450.Sim.Flight
         public static string Clean(string text)
         {
             if (string.IsNullOrEmpty(text)) return Unknown;
+            if (text == Unknown || text == Spin) return text; // the core's own texts, the same on every machine (the pin's)
             if (text.Length > MaxText || text.IndexOf('/') >= 0 || text.IndexOf('\\') >= 0) return Withheld;
             if (Holds(text, MachineName()) || Holds(text, UserName())) return Withheld;
             return text;

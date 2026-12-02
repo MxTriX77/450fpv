@@ -604,11 +604,12 @@ namespace Fpv450.Sim.Log
         static string HostLine(HostState s, bool close)
         {
             string core = "pacing " + s.Pacing + "; threads beside the flight's: wind " + Count(s.WindWorkers) + ", wake grid " + Count(s.WakeThreads)
-                + ", plants " + Count(s.PlantThreads) + "; logical processors " + Count(s.Processors);
+                + ", plants " + Count(s.PlantThreads) + "; logical processors: the process may use " + Count(s.UsableProcessors)
+                + (s.MachineProcessors >= 0 ? " of the machine's " + Count(s.MachineProcessors) : "");
             if (!s.Reported) return "the host did not report (its readings unknown); " + core;
             string line = "power " + (s.Power == PowerSource.Ac ? "AC" : s.Power == PowerSource.Battery ? "battery, not evidence (PLT-07)" : "unknown")
                 + ", plan " + s.PowerPlan + ", mode " + s.PowerMode + ", CPU " + Count(s.CpuMhz) + " of " + Count(s.CpuMaxMhz) + " MHz, priority "
-                + s.Priority + " on " + Count(s.ProcessorsUsable) + " logical processors; " + core;
+                + s.Priority + "; " + core;
             if (!close) return line;
             if (s.FlightThreadCpuUs < 0 || s.FlightThreadWallUs <= 0) return line + "; the flight thread's time unknown";
             CultureInfo c = CultureInfo.InvariantCulture;
@@ -624,7 +625,7 @@ namespace Fpv450.Sim.Log
         {
             if (rows.Length == 0)
             {
-                w.WriteLine("  phase times: none (the core's phase timer was off)");
+                w.WriteLine("  phase times: none in this log (the timer was off, or the host did not pass its times)");
                 return;
             }
             double step = 0;

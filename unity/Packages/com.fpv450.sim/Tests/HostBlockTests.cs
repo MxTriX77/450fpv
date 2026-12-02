@@ -32,7 +32,7 @@ namespace Fpv450.Sim.Tests
                 s.CpuMhz = 3187;
                 s.CpuMaxMhz = 4600;
                 s.Priority = "Normal";
-                s.ProcessorsUsable = 16;
+                s.MachineProcessors = 32;
                 s.PlantThreads = 3;
                 s.FlightThreadCpuUs = 380000;
                 s.FlightThreadWallUs = 400000;
@@ -147,14 +147,14 @@ namespace Fpv450.Sim.Tests
 
             HostState start = s.Header.Host;
             Assert.That(start, Is.Not.Null, "the host state entry");
-            Assert.That((start.Power, start.PowerPlan, start.PowerMode, start.CpuMhz, start.CpuMaxMhz, start.Priority, start.ProcessorsUsable, start.PlantThreads),
-                Is.EqualTo((PowerSource.Ac, "Balanced", "best performance", 3187, 4600, "Normal", 16, 3)));
-            Assert.That((start.Processors, start.Pacing, start.WindWorkers, start.WakeThreads), Is.EqualTo((Environment.ProcessorCount, HostState.Spin, 0, 0)),
+            Assert.That((start.Power, start.PowerPlan, start.PowerMode, start.CpuMhz, start.CpuMaxMhz, start.Priority, start.MachineProcessors, start.PlantThreads),
+                Is.EqualTo((PowerSource.Ac, "Balanced", "best performance", 3187, 4600, "Normal", 32, 3)));
+            Assert.That((start.UsableProcessors, start.Pacing, start.WindWorkers, start.WakeThreads), Is.EqualTo((Environment.ProcessorCount, HostState.Spin, 0, 0)),
                 "the core's own values: no line, so no wind worker; the floor has no wakes");
 
             Assert.That(s.Closing, Is.Not.Null, "the close block");
             HostState close = s.Closing.Host;
-            Assert.That((close.Power, close.CpuMhz, close.FlightThreadCpuUs, close.FlightThreadWallUs, close.Processors, close.Pacing),
+            Assert.That((close.Power, close.CpuMhz, close.FlightThreadCpuUs, close.FlightThreadWallUs, close.UsableProcessors, close.Pacing),
                 Is.EqualTo((PowerSource.Ac, 3187, 380000L, 400000L, Environment.ProcessorCount, HostState.Spin)));
             Assert.That(s.Closing.Phases.Length, Is.EqualTo(PhaseTimes.Count));
             for (int p = 0; p < PhaseTimes.Count; p++)
@@ -168,8 +168,9 @@ namespace Fpv450.Sim.Tests
 
             string text = Printed(s);
             TestContext.WriteLine(text);
-            StringAssert.Contains("host at the start: power AC, plan Balanced, mode best performance, CPU 3187 of 4600 MHz, priority Normal on 16 logical "
-                + "processors; pacing spin; threads beside the flight's: wind 0, wake grid 0, plants 3; logical processors " + Environment.ProcessorCount, text);
+            StringAssert.Contains("host at the start: power AC, plan Balanced, mode best performance, CPU 3187 of 4600 MHz, priority Normal; pacing spin; "
+                + "threads beside the flight's: wind 0, wake grid 0, plants 3; logical processors: the process may use " + Environment.ProcessorCount
+                + " of the machine's 32", text);
             StringAssert.Contains("the flight thread ran 0.380 s of CPU in 0.400 s alive (95.0 %)", text);
             StringAssert.Contains("phase times over " + Steps + " steps", text);
             foreach (StepPhase p in Enum.GetValues(typeof(StepPhase))) StringAssert.Contains(" " + p + " ", text);
@@ -190,15 +191,15 @@ namespace Fpv450.Sim.Tests
             foreach (HostState h in new[] { s.Header.Host, s.Closing.Host })
             {
                 Assert.That(h.Reported, Is.False);
-                Assert.That((h.Power, h.PowerPlan, h.PowerMode, h.CpuMhz, h.CpuMaxMhz, h.Priority, h.ProcessorsUsable, h.FlightThreadCpuUs, h.FlightThreadWallUs, h.PlantThreads),
+                Assert.That((h.Power, h.PowerPlan, h.PowerMode, h.CpuMhz, h.CpuMaxMhz, h.Priority, h.MachineProcessors, h.FlightThreadCpuUs, h.FlightThreadWallUs, h.PlantThreads),
                     Is.EqualTo((PowerSource.Unknown, HostState.Unknown, HostState.Unknown, -1, -1, HostState.Unknown, -1, -1L, -1L, -1)));
-                Assert.That((h.Pacing, h.Processors), Is.EqualTo((HostState.Spin, Environment.ProcessorCount)), "the core's own values all the same");
+                Assert.That((h.Pacing, h.UsableProcessors), Is.EqualTo((HostState.Spin, Environment.ProcessorCount)), "the core's own values all the same");
             }
             Assert.That(s.Closing.Phases, Is.Empty, "the timer off: no rows");
             string text = Printed(s);
             StringAssert.Contains("host at the start: the host did not report (its readings unknown); pacing spin", text);
             StringAssert.Contains("host at the close: the host did not report", text);
-            StringAssert.Contains("phase times: none (the core's phase timer was off)", text);
+            StringAssert.Contains("phase times: none in this log (the timer was off, or the host did not pass its times)", text);
 
             byte[] reported = Fly(new ReportingHost(), true, out _);
             List<byte[]> a = Records(silent), b = Records(reported);

@@ -176,9 +176,9 @@ namespace Fpv450.Sim.Tests
                 h.Build = "pinned build";
                 h.Runtime = "pinned runtime";
                 h.Isa = "pinned isa";
-                // The host state's counts that follow the machine's logical processors are fixed as the strings are; whether the
-                // flight has the wind's worker and the wake grid stays the core's.
-                h.Host.Processors = 16;
+                // The host state's counts that follow the logical processors the runtime gives the process are fixed as the strings
+                // are; whether the flight has the wind's worker and the wake grid stays the core's.
+                h.Host.UsableProcessors = 16;
                 if (h.Host.WakeThreads > 0) h.Host.WakeThreads = 1 + 3;
                 input?.Invoke(h);
                 return h;
