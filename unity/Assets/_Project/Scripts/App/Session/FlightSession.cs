@@ -491,7 +491,7 @@ namespace Fpv450.App.Session
                 Propulsion = spec.BuildPropulsion(),
                 Aero = spec.BuildAero(),
                 Wind = world.Query is MapWorld map ? WindSetup.ForMap(map, c.Wind) : WindSetup.Of(c.Wind),
-                Rain = c.Rain == Rain.SevereRain ? RainLevel.SevereRain : c.Rain == Rain.Rain ? RainLevel.Rain : RainLevel.Sunny,
+                Rain = c.Rain == Rain.SevereThunderstorm ? RainLevel.SevereThunderstorm : c.Rain == Rain.Rain ? RainLevel.Rain : RainLevel.Sunny,
                 CameraPosition = spec.CameraPosition,
                 Contacts = contacts,
                 // The airframe's effects, as the powered golden flies them (GoldenFlights.PoweredSetup): the motors'

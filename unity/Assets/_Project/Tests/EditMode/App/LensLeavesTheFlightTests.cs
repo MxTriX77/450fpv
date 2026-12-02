@@ -87,7 +87,7 @@ namespace Fpv450.Tests.App
                 Reader = new RadioReader(() => null), KeyboardAllowed = true, Clock = clock, Threaded = false,
             };
             FlightWorlds.Farmland(root).ApplyTo(inputs);
-            inputs.Choices = new FlightChoices { StartPoint = "village", Legs = true, Payload = 1.0, Wind = WindLevel.Windy, Rain = Rain.SevereRain, TimeOfDay = 12 };
+            inputs.Choices = new FlightChoices { StartPoint = "village", Legs = true, Payload = 1.0, Wind = WindLevel.Windy, Rain = Rain.SevereThunderstorm, TimeOfDay = 12 };
             inputs.NewSeed = () => 0x1630;
             var session = new FlightSession(inputs);
             int frames = 0;

@@ -9,7 +9,7 @@ using Fpv450.Sim.Wind;
 namespace Fpv450.App.Session
 {
     /// <summary>The setup's rain (APP-03). The look's (p4-feed, the weather); the G7 physics has no rain.</summary>
-    public enum Rain { Sunny, Rain, SevereRain }
+    public enum Rain { Sunny, Rain, SevereThunderstorm }
 
     /// <summary>
     /// The setup screen's choices (APP-03), and nothing else: the payload, the legs (off: the launch stand), the time of
@@ -45,7 +45,7 @@ namespace Fpv450.App.Session
             if (Math.Abs(Payload / PayloadStep - Math.Round(Payload / PayloadStep)) > 1e-9) return "the payload is not in 0.1 kg steps";
             if (!(TimeOfDay >= 0 && TimeOfDay < 24)) return "the time of day is outside 0–24 h";
             if (Wind != WindLevel.Calm && Wind != WindLevel.Windy && Wind != WindLevel.Severe) return "the wind is not Calm, Windy or Severe";
-            if (Rain != Rain.Sunny && Rain != Rain.Rain && Rain != Rain.SevereRain) return "the rain is not Sunny, Rain or Severe rain";
+            if (Rain != Rain.Sunny && Rain != Rain.Rain && Rain != Rain.SevereThunderstorm) return "the rain is not Sunny, Rain or Severe thunderstorm";
             return null;
         }
     }
@@ -62,7 +62,11 @@ namespace Fpv450.App.Session
         const string Format = "fpv450 setup 1";
 
         /// <summary>The rain's saved names, by Rain: the one place the rain maps to and from its saved string.</summary>
-        static readonly string[] RainNames = { "Sunny", "Rain", "SevereRain" };
+        static readonly string[] RainNames = { "Sunny", "Rain", "SevereThunderstorm" };
+
+        /// <summary>The Severe thunderstorm's saved name before D-146: a setup that holds it still loads, and the next save
+        /// writes the new one.</summary>
+        const string OldSevereName = "SevereRain";
 
         static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
@@ -113,6 +117,7 @@ namespace Fpv450.App.Session
 
         static Rain RainOf(string name)
         {
+            if (name == OldSevereName) return Rain.SevereThunderstorm;
             int i = Array.IndexOf(RainNames, name);
             return i >= 0 ? (Rain)i : throw new FormatException("'rain' is not one of " + string.Join(", ", RainNames));
         }
