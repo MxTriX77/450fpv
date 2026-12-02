@@ -1,6 +1,8 @@
 using System;
 using System.Buffers.Binary;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
 
@@ -42,7 +44,9 @@ namespace Fpv450.Sim.Log
     ///   - a step record (StepBlock) after every step: the integrated state, the stick sample in force during the step,
     ///     and the step's trace (StepFields, StepSize bytes)
     ///   - the step's events after its record, hitches before the steps they delayed (EventBlock, EventFields)
-    ///   - the end block (EndBlock, EndFields) when the log is closed; a log without one was cut
+    ///   - the close block (CloseBlock, format 73) when the log is closed: the host's state then and the step's phase times
+    ///     (EncodeClose; not a fixed layout, it holds texts)
+    ///   - the end block (EndBlock, EndFields) when the log is closed, after the close block; a log without one was cut
     /// Every number is little-endian, a double as its IEEE 754 bits, so a record replays bit for bit. The layouts are
     /// fixed for a format version: a field a later task fills is zero until then, and a new field is a new version
     /// that appends it (the flight controller's state, 1.4; the contact anchors, 1.6). A body without propulsion
@@ -312,8 +316,16 @@ namespace Fpv450.Sim.Log
         ///    past 1 ms, the p50, p99 and p99.9 and the max of each step's advance on the host clock (StepTimeSummary; 48 bytes, 96
         ///    in all). The record, the header and the events are 69's, so this build still reads and replays a format-69 log
         ///    (Format69: its end block is Format69EndSize bytes, without the times).
+        /// 73: r1-measurements 1.07, the host and the step's phases (on 72; assigned by the refactor's plan, D-130): the header's
+        ///    host state entry (tag 37: the host's state as the flight starts, HostState) after the tips' entry, and the close
+        ///    block (CloseBlock) before the end block: the host's state as the log closes and each of the step's phases' mean,
+        ///    p50, p99 and max (PhaseTimes). The record, the events, the end block and every other header entry are 72's, so this
+        ///    build still reads and replays a format-72 log (Format72: neither the entry nor the block) and a format-69 one.
         /// </summary>
-        public const int Version = 72;
+        public const int Version = 73;
+
+        /// <summary>The format before the host state and the phases, read as well (73's layouts; no host state entry, no close block).</summary>
+        public const int Format72 = 72;
 
         /// <summary>The format before the step times, read as well (72's layouts, its end block the first Format69EndSize bytes).</summary>
         public const int Format69 = 69;
@@ -1090,6 +1102,10 @@ namespace Fpv450.Sim.Log
 
         /// <summary>The side record's period, steps: 50 Hz.</summary>
         public const int LooseSteps = 20;
+
+        /// <summary>The close block (format 73): written once as the log closes, before the end block (EncodeClose). A format-72 log
+        /// has none, and neither has a log cut before its close.</summary>
+        public const ushort CloseBlock = 5;
 
         /// <summary>A block's kind and payload length, u16 each.</summary>
         public const int BlockHeaderSize = 4;
@@ -1873,6 +1889,52 @@ namespace Fpv450.Sim.Log
             };
         }
 
+        /// <summary>
+        /// The close block's payload (format 73): the host's state as the log closes, as the header's host state entry holds it;
+        /// then the step's phases (PhaseTimes): the steps timed (i64), the rows (u16), and each row's phase by name (StepPhase, a
+        /// text) and its mean, p50, p99 and max µs a step (f64 each), in StepPhase's order; no rows when the timer was off. A field
+        /// added later is appended, and a reader stops where the block ends. Written once, after the flight thread has stopped.
+        /// </summary>
+        public static byte[] EncodeClose(HostState host, PhaseTimes phases)
+        {
+            var payload = new MemoryStream();
+            var w = new BinaryWriter(payload, new UTF8Encoding(false));
+            LogHeader.WriteHost(w, host);
+            w.Write(phases?.Steps ?? 0L);
+            int rows = phases == null ? 0 : PhaseTimes.Count;
+            w.Write((ushort)rows);
+            for (int p = 0; p < rows; p++)
+            {
+                PhaseTime t = phases.Summary((StepPhase)p);
+                LogHeader.WriteText(w, ((StepPhase)p).ToString());
+                w.Write(t.MeanUs);
+                w.Write(t.P50Us);
+                w.Write(t.P99Us);
+                w.Write(t.MaxUs);
+            }
+            w.Flush();
+            if (payload.Length > ushort.MaxValue) throw new InvalidOperationException("the close block is longer than a block holds");
+            return payload.ToArray();
+        }
+
+        /// <summary>A close block's payload; EndOfStreamException when it runs past its end.</summary>
+        public static LogClose DecodeClose(ReadOnlySpan<byte> src)
+        {
+            var r = new BinaryReader(new MemoryStream(src.ToArray()), new UTF8Encoding(false));
+            var close = new LogClose { Host = LogHeader.ReadHost(r) };
+            long steps = r.ReadInt64();
+            close.Phases = new PhaseRow[r.ReadUInt16()];
+            for (int i = 0; i < close.Phases.Length; i++)
+            {
+                string name = LogHeader.ReadText(r);
+                close.Phases[i] = new PhaseRow(name, new PhaseTime
+                {
+                    Steps = steps, MeanUs = r.ReadDouble(), P50Us = r.ReadDouble(), P99Us = r.ReadDouble(), MaxUs = r.ReadDouble(),
+                });
+            }
+            return close;
+        }
+
         /// <summary>A block's kind and length, before its payload.</summary>
         public static void EncodeBlockHeader(Span<byte> dst, ushort kind, int length)
         {
@@ -2063,5 +2125,25 @@ namespace Fpv450.Sim.Log
     {
         public long Steps, Events, Hitches, LogWaits, SticksDropped, EventsLost;
         public StepTimeSummary Times;
+    }
+
+    /// <summary>The close block (format 73): the host's state as the log closed, and the step's phases (none when the timer was off).</summary>
+    public sealed class LogClose
+    {
+        public HostState Host = new HostState();
+        public PhaseRow[] Phases = new PhaseRow[0];
+    }
+
+    /// <summary>One of the step's phases as the close block holds it: its name (StepPhase's) and its times.</summary>
+    public readonly struct PhaseRow
+    {
+        public readonly string Name;
+        public readonly PhaseTime Time;
+
+        public PhaseRow(string name, PhaseTime time)
+        {
+            Name = name;
+            Time = time;
+        }
     }
 }

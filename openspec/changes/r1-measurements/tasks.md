@@ -31,9 +31,9 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** none
   - **Proof:** the matrix of the design's decision 7 (Sunny against Severe rain first; plants on against `-plants 0`; Performance against the quiet mode), 4 to 8 one-minute scripted runs back to back, each run's "[Flight] … step times" line pasted. Flown on today's build; repeated on the first build with 1.07 if it does not separate
   - **Waits:** nothing but a GPU slot
-- [ ] 1.07 [physics-engineer] Make the log carry the phase histograms and one host block, as log format 73, and replace the header's sort lambda with a static comparer. Verify: P-sim passes with no re-record, 1.02's pin is re-recorded once and its difference is the new entries only, a format-72 flight still replays, and `StaticInitTests` names no lambda ordinal.
+- [x] 1.07 [physics-engineer] Make the log carry the phase times and one host block, as log format 73, and replace the header's sort lambda with a static comparer. Verify: P-sim passes with no re-record, 1.02's pin is re-recorded once and its difference is the new entries only, a format-72 flight still replays, and `StaticInitTests` names no lambda ordinal.
   - **Who:** O · Standard · M · group 1B
-  - **Files:** `sim/Log/{LogFormat,LogHeader,FlightLogReader}.cs` ⛓, a host-state interface in `sim/Flight/`, `tools/replay` (the summary), `simtests/StaticInitTests.cs`
+  - **Files:** `sim/Log/{LogFormat,LogHeader,FlightLogReader}.cs` ⛓, the host-state interface `sim/Flight/HostState.cs`, `tools/replay` (the summary), `simtests/StaticInitTests.cs`; added with the orchestrator's yes: `sim/Log/FlightRecorder.cs` (Close writes the close block), `tools/replay/ScriptedFlight.cs` (one line: `--record` closes with the core's phases), new `simtests/HostBlockTests.cs`, `simtests/StepPurityTests.cs` (one allowed row: `Flight/HostState.cs`'s LOG-05 guard), `simtests/LogHeaderPinTests.cs` (the re-record)
   - **Risk:** step records bit-identical; **log format 72 → 73**
   - **Proof:** P-sim · the pin's decoded difference · `tools/replay` on a format-72 log and its `--summary` on a format-73 one
   - **Waits:** 1.02, 1.04

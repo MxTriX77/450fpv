@@ -29,9 +29,10 @@ namespace Fpv450.Sim.Log
     /// <summary>
     /// Reads a flight log block by block (design 10, LOG-02). A log cut anywhere (the game killed, the disk full) reads
     /// to its last whole block: Next then returns false with CutAt at the first byte it could not use and CutReason
-    /// saying why. A log closed properly ends with its end block (Complete, End). A block kind this build does not know
-    /// is skipped by its length. The header must be whole and of this format version or of format 69 (LogFormat.Format69,
-    /// its end block without the step times), or the constructor throws FlightLogException.
+    /// saying why. A log closed properly ends with its close block (format 73: Closing) and its end block (Complete, End). A
+    /// block kind this build does not know is skipped by its length. The header must be whole and of this format version, of
+    /// format 72 (LogFormat.Format72, without the host state and the close block) or of format 69 (LogFormat.Format69, its end
+    /// block without the step times as well), or the constructor throws FlightLogException.
     /// </summary>
     public sealed class FlightLogReader : IDisposable
     {
@@ -81,6 +82,10 @@ namespace Fpv450.Sim.Log
 
         public LogEnd End { get; private set; }
 
+        /// <summary>The close block (format 73), once read: the host's state as the log closed and the step's phases. Null before
+        /// it, in a log cut before its close (a crash that never closed it), and in a format-72 or 69 log, which have none.</summary>
+        public LogClose Closing { get; private set; }
+
         /// <summary>−1, or where a log without its end block stops being readable (its length if it ends between blocks).</summary>
         public long CutAt { get; private set; } = -1;
 
@@ -122,6 +127,19 @@ namespace Fpv450.Sim.Log
                     Complete = true;
                     return false;
                 }
+                // Format 73's close block, taken here like the end block; an older log's kind 5 is not this one, and is skipped.
+                if (kind == LogFormat.CloseBlock && Header.FormatVersion == LogFormat.Version)
+                {
+                    try
+                    {
+                        Closing = LogFormat.DecodeClose(Payload);
+                    }
+                    catch (EndOfStreamException)
+                    {
+                        return Cut(start, "a close block of " + length + " bytes that runs past its end");
+                    }
+                    continue;
+                }
                 if (expected < 0)
                 {
                     UnknownBlocks++;
@@ -157,7 +175,7 @@ namespace Fpv450.Sim.Log
 
         static string KindName(ushort kind) =>
             kind == LogFormat.StepBlock ? "step" : kind == LogFormat.EventBlock ? "event" : kind == LogFormat.EndBlock ? "end"
-            : kind == LogFormat.LooseBlock ? "loose piece" : "kind " + kind;
+            : kind == LogFormat.LooseBlock ? "loose piece" : kind == LogFormat.CloseBlock ? "close" : "kind " + kind;
     }
 
     /// <summary>
@@ -195,6 +213,9 @@ namespace Fpv450.Sim.Log
         /// <summary>The log ended with its end block; End holds its counts.</summary>
         public bool Complete;
         public LogEnd End;
+
+        /// <summary>The close block (format 73): the host's state as the log closed and the step's phases; null without one.</summary>
+        public LogClose Closing;
 
         /// <summary>−1 for a complete log; else the byte where it stops being readable, and why.</summary>
         public long CutAt = -1;
@@ -259,6 +280,7 @@ namespace Fpv450.Sim.Log
             }
             s.Complete = reader.Complete;
             s.End = reader.End;
+            s.Closing = reader.Closing;
             s.CutAt = reader.CutAt;
             s.CutReason = reader.CutReason;
             return s;
@@ -383,6 +405,7 @@ namespace Fpv450.Sim.Log
                 + V(h.StartBodyRate, "0.000") + " rad/s");
             w.WriteLine("  input: " + InputLine(h));
             if (h.InputLatency != null) w.WriteLine("  latency test: " + LatencyLine(h.InputLatency));
+            w.WriteLine("  host at the start: " + (h.Host != null ? HostLine(h.Host, false) : "not in a format-" + h.FormatVersion + " log"));
             foreach (string u in h.Unknown) w.WriteLine("  not known to this reader: " + u);
 
             string length = Steps + " step records, " + Seconds.ToString("0.000", c) + " s";
@@ -395,6 +418,15 @@ namespace Fpv450.Sim.Log
             else
                 w.WriteLine("flight: " + length + "; CUT at byte " + CutAt + ": " + CutReason + "; read to the last whole record"
                     + (HasSteps ? ", step " + Last.State.Step : ""));
+            if (h.Host == null)
+                w.WriteLine("  host at the close and phase times: not in a format-" + h.FormatVersion + " log");
+            else if (Closing == null)
+                w.WriteLine("  host at the close and phase times: none, the log has no close block (it was never closed)");
+            else
+            {
+                w.WriteLine("  host at the close: " + HostLine(Closing.Host, true));
+                PhaseLines(w, Closing.Phases);
+            }
             if (Gaps > 0) w.WriteLine("  " + Gaps + " steps are missing between records");
 
             if (HasSteps)
@@ -566,6 +598,65 @@ namespace Fpv450.Sim.Log
         static string Spread(in LatencySpread s) =>
             "p50 " + Ms(s.P50Us) + ", p99 " + Ms(s.P99Us) + " ms (min " + Ms(s.MinUs) + ", max " + Ms(s.MaxUs) + ", mean "
             + (s.MeanUs / 1000).ToString("0.000", CultureInfo.InvariantCulture) + ")";
+
+        // The host block (r1-measurements 1.07): the host's readings, or that it reported none, then the core's own values; at the
+        // close, the flight thread's CPU time against its time alive.
+        static string HostLine(HostState s, bool close)
+        {
+            string core = "pacing " + s.Pacing + "; threads beside the flight's: wind " + Count(s.WindWorkers) + ", wake grid " + Count(s.WakeThreads)
+                + ", plants " + Count(s.PlantThreads) + "; logical processors: the process may use " + Count(s.UsableProcessors)
+                + (s.MachineProcessors >= 0 ? " of the machine's " + Count(s.MachineProcessors) : "");
+            if (!s.Reported) return "the host did not report (its readings unknown); " + core;
+            string line = "power " + (s.Power == PowerSource.Ac ? "AC" : s.Power == PowerSource.Battery ? "battery, not evidence (PLT-07)" : "unknown")
+                + ", plan " + s.PowerPlan + ", mode " + s.PowerMode + ", CPU " + Count(s.CpuMhz) + " of " + Count(s.CpuMaxMhz) + " MHz, priority "
+                + s.Priority + "; " + core;
+            if (!close) return line;
+            if (s.FlightThreadCpuUs < 0 || s.FlightThreadWallUs <= 0) return line + "; the flight thread's time unknown";
+            CultureInfo c = CultureInfo.InvariantCulture;
+            return line + "; the flight thread ran " + (s.FlightThreadCpuUs / 1e6).ToString("0.000", c) + " s of CPU in "
+                + (s.FlightThreadWallUs / 1e6).ToString("0.000", c) + " s alive (" + (100.0 * s.FlightThreadCpuUs / s.FlightThreadWallUs).ToString("0.0", c) + " %)";
+        }
+
+        static string Count(long n) => n >= 0 ? n.ToString(CultureInfo.InvariantCulture) : "unknown";
+
+        // The step's phases as the close block holds them: Advance's own, each with its parts under it (PhaseTimes.End's sums),
+        // and the share of each of the step's mean (the sum of Advance's own); a phase this build does not name, last.
+        static void PhaseLines(TextWriter w, PhaseRow[] rows)
+        {
+            if (rows.Length == 0)
+            {
+                w.WriteLine("  phase times: none in this log (the timer was off, or the host did not pass its times)");
+                return;
+            }
+            double step = 0;
+            foreach (PhaseRow r in rows)
+                if (Phase(r, out StepPhase p) && (int)p < PhaseTimes.Rows)
+                    step += r.Time.MeanUs;
+            w.WriteLine("  phase times over " + rows[0].Time.Steps + " steps, us a step (the share is of the step's mean, "
+                + step.ToString("0.0", CultureInfo.InvariantCulture) + " us):");
+            w.WriteLine("    phase            |    mean |     p50 |     p99 |      max | share");
+            foreach (PhaseRow r in rows)
+            {
+                if (!Phase(r, out StepPhase p) || (int)p >= PhaseTimes.Rows) continue;
+                WritePhase(w, r, "", step);
+                foreach (PhaseRow part in rows)
+                    if (Phase(part, out StepPhase q) && (int)q >= PhaseTimes.Rows
+                        && (q <= StepPhase.LineTrail ? StepPhase.Line : StepPhase.Strikes) == p)
+                        WritePhase(w, part, "  ", step);
+            }
+            foreach (PhaseRow r in rows)
+                if (!Phase(r, out _))
+                    WritePhase(w, r, "", step);
+        }
+
+        static bool Phase(in PhaseRow r, out StepPhase p) => Enum.TryParse(r.Name, out p) && p.ToString() == r.Name;
+
+        static void WritePhase(TextWriter w, in PhaseRow r, string indent, double step)
+        {
+            PhaseTime t = r.Time;
+            w.WriteLine(string.Format(CultureInfo.InvariantCulture, "    {0,-16} | {1,7:F1} | {2,7:F1} | {3,7:F1} | {4,8:F1} | {5,5:F1} %",
+                indent + r.Name, t.MeanUs, t.P50Us, t.P99Us, t.MaxUs, step > 0 ? 100 * t.MeanUs / step : 0));
+        }
 
         string ByKind()
         {

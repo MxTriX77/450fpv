@@ -54,6 +54,7 @@ namespace Fpv450.Sim.Tests
             { "Flight/StepTimes.cs", "wall-clock", "the phase timer's marks: how long a phase took, never what it computed" },
             { "Math/DetMath.cs", "system-math", "System.Math is called only inside DetMath" },
             { "Log/LogStore.cs", "process-environment", "the logs' folder under the user's profile (LOG-05), found at a flight's start, never by a step" },
+            { "Flight/HostState.cs", "process-environment", "the host block's LOG-05 guard (the machine's and user's names, never logged) and the logical processors, read when the header is made and the log closes, never by a step" },
             { "Wind/WindBatch.cs", "wall-clock", "the wind worker's 3 ms spin before it sleeps: when the worker sleeps, never what a point's wind is" },
         };
 

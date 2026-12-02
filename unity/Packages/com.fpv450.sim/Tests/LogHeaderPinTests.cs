@@ -176,6 +176,10 @@ namespace Fpv450.Sim.Tests
                 h.Build = "pinned build";
                 h.Runtime = "pinned runtime";
                 h.Isa = "pinned isa";
+                // The host state's counts that follow the logical processors the runtime gives the process are fixed as the strings
+                // are; whether the flight has the wind's worker and the wake grid stays the core's.
+                h.Host.UsableProcessors = 16;
+                if (h.Host.WakeThreads > 0) h.Host.WakeThreads = 1 + 3;
                 input?.Invoke(h);
                 return h;
             }
@@ -308,16 +312,16 @@ namespace Fpv450.Sim.Tests
             "", "flight", "host", "world", "drone", "body", "settings", "randomness", "start", "layouts", "propulsion", "aero", "wind",
             "contacts", "runtime objects", "input", "asymmetry", "vortex ring", "ground effect", "flapping", "modes", "rain",
             "interference", "rotor wake", "placement", "tether", "drone internals", "stems", "ground", "crown", "hull", "stem air",
-            "hanging", "members", "part stems", "tips", "flat",
+            "hanging", "members", "part stems", "tips", "flat", "host state",
         };
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length ? TagNames[tag] : "a tag this pin does not name";
 
-        // ---- the pins: LogFormat.Version 72, ModelVersion 109 ----
+        // ---- the pins: LogFormat.Version 73, ModelVersion 109 ----
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 72, 109, 79919, 0xB4650666F2E3EF2DUL,
+            new Pin("golden powered", 73, 109, 80003, 0x08E472E3C6B6BF90UL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -353,8 +357,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    109, 0x17116E7C5D1ABF50UL)), // tips
-            new Pin("golden rain", 72, 109, 80336, 0x4A206E2D9B53212EUL,
+                E(35,    109, 0x17116E7C5D1ABF50UL), // tips
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state
+            new Pin("golden rain", 73, 109, 80420, 0x6F383479C2255F3CUL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -390,8 +395,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    109, 0x17116E7C5D1ABF50UL)), // tips
-            new Pin("golden contact", 72, 109, 89038, 0x0285C9A747EA5F1EUL,
+                E(35,    109, 0x17116E7C5D1ABF50UL), // tips
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state
+            new Pin("golden contact", 73, 109, 89122, 0x1F1C14838FD772ACUL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -427,8 +433,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    421, 0x71272CAC83975DB5UL)), // tips
-            new Pin("golden tether", 72, 109, 94906, 0x37B083310C459F2FUL,
+                E(35,    421, 0x71272CAC83975DB5UL), // tips
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state
+            new Pin("golden tether", 73, 109, 94990, 0x2E49A8F4320B05D1UL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -464,8 +471,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    421, 0x71272CAC83975DB5UL)), // tips
-            new Pin("golden range", 72, 109, 94858, 0xE06909BA0A99B14FUL,
+                E(35,    421, 0x71272CAC83975DB5UL), // tips
+                E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
+            new Pin("golden range", 73, 109, 94942, 0xD6BBEEE91588E7A0UL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
@@ -501,8 +509,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    109, 0x17116E7C5D1ABF50UL)), // tips
-            new Pin("golden tumble", 72, 109, 48198, 0x93853FA508F5D678UL,
+                E(35,    109, 0x17116E7C5D1ABF50UL), // tips
+                E(37,     78, 0xA75E833F5964E09CUL)), // host state
+            new Pin("golden tumble", 73, 109, 48282, 0x57A06B525D9BA5CBUL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -538,8 +547,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      1, 0xAF63BD4C8601B7DFUL), // members
                 E(34,      1, 0xAF63BD4C8601B7DFUL), // part stems
                 E(36,      1, 0xAF63BD4C8601B7DFUL), // flat
-                E(35,      1, 0xAF63BD4C8601B7DFUL)), // tips
-            new Pin("pilot test-range", 72, 109, 113047, 0xE5148BDF3201E469UL,
+                E(35,      1, 0xAF63BD4C8601B7DFUL), // tips
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state
+            new Pin("pilot test-range", 73, 109, 113131, 0x6A0900E7E711ABA5UL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
@@ -575,8 +585,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    421, 0x71272CAC83975DB5UL)), // tips
-            new Pin("pilot farmland", 72, 109, 287431, 0x0EFBD3F092B64F27UL,
+                E(35,    421, 0x71272CAC83975DB5UL), // tips
+                E(37,     78, 0xA539D8BA3322E14DUL)), // host state
+            new Pin("pilot farmland", 73, 109, 287515, 0x0CA8047382D500C6UL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
@@ -612,8 +623,9 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    421, 0x71272CAC83975DB5UL)), // tips
-            new Pin("pilot hunter-09", 72, 109, 135008, 0xFBE5E642ED35F9B7UL,
+                E(35,    421, 0x71272CAC83975DB5UL), // tips
+                E(37,     78, 0xA539D8BA3322E14DUL)), // host state
+            new Pin("pilot hunter-09", 73, 109, 135092, 0x6B0549D07426D805UL,
                 E( 1,     12, 0x37AA619E58247320UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
@@ -649,7 +661,8 @@ namespace Fpv450.Sim.Tests
                 E(33,      4, 0xB5D0E0774C7D7499UL), // members
                 E(34,      2, 0x082F2307B4E88E77UL), // part stems
                 E(36,      2, 0x082F2307B4E88E77UL), // flat
-                E(35,    421, 0x71272CAC83975DB5UL)), // tips
+                E(35,    421, 0x71272CAC83975DB5UL), // tips
+                E(37,     78, 0xA539D8BA3322E14DUL)), // host state
         };
     }
 }

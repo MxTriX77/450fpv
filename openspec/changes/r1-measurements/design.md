@@ -41,6 +41,13 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
 
 **3. One host block and one format step.** Four proposals asked for header fields (the power state, the phase times, the thread policy, the pacing). All land in one block and one step, 72 → 73, holding today's values: the pacing is today's spin and the worker counts are today's. Later units fill the block; none adds a format step before the header becomes a table in phase 2.
 
+Where each value sits (1.07, for D-133; 2.21's tag table starts from these numbers):
+- **Header entry 37, "host state"**, the last entry: the host block as the flight starts (`HostState`): the power source, plan and mode, the CPU's clock and its maximum, the process's priority, the machine's logical processors (the host's) and those the runtime gives the process (the core's `Environment.ProcessorCount`, which follows the affinity mask on .NET and sized the wake grid's helpers), the pacing, and the threads beside the flight thread (the wind's worker, the wake grid's worker and helpers, the app's plant helpers). The flight thread's CPU and wall time are −1 there. So a log cut by a crash still says what the machine was doing. No other header entry moves: 1.02's pin re-records as the format number and entry 37 only.
+- **Block kind 5, "the close block"**, written once by `FlightRecorder.Close` just before the end block: the same host block read again as the log closes, now with the flight thread's own CPU time and its time alive, then each of the step's 21 phases (`StepPhase`) by name with its mean, p50, p99 and max. These are each phase's histogram summarised the way the end block summarises the whole step's; the bins themselves (21 × 448) would not fit a block's 64 KiB. The end block keeps format 72's layout, so the layouts entry does not move.
+- **Defaults:** a host that reports nothing leaves every reading "unknown" or −1; the core fills its own values (the pacing, the threads it starts, the logical processors). A format-72 or 69 log has neither the entry nor the block, and a format-73 log cut before its close has no close block; the summary says which, and all of them replay.
+- **LOG-05:** every text of the block passes `HostState.Clean`, which withholds one that holds a path separator, the machine's or the user's name, or runs past 64 characters. A host gives names from fixed lists (the OS's own plan names, "custom" for one the user named).
+- **Not on a step's path:** the host is read when the header is made and when the log closes, never on the flight thread; the phase rows are read once the flight thread has stopped. The CPU's clock "once a second" (the physics audit's P8) is not logged: two readings, at the start and at the close, are what this step carries.
+
 **4. The core stays engine-free.** It takes the host's readings through an interface in the sim's `Flight/` folder. The Windows host fills it (1.10) with the readings flightbench's `Power.cs` already takes. A host that reports nothing leaves stated defaults. The CPU's clock is read off the flight thread.
 
 **5. The host block is machine state only** (LOG-05): no machine name, user name, path or serial.
@@ -72,5 +79,5 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
 
 ## Open Questions
 
-- Where each host value sits (the header, the end block, or once a second) is 1.07's to state; a decision entry records the log contract with it (planned as D-133). It does not change the tasks.
+- Where each host value sits: stated by 1.07 under decision 3 (the header's entry 37 and the close block, no once-a-second reading); the decision entry that records the log contract (planned as D-133) is the orchestrator's.
 - Play now has three maps and the graphics audit's M1 names two. Whether the third joins 1.16's runs is the orchestrator's call; it adds runs, not tasks.
