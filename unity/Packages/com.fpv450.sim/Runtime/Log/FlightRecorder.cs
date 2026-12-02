@@ -175,7 +175,14 @@ namespace Fpv450.Sim.Log
                 if (_fault == null)
                 {
                     HostState state = _host.CoreValues();
-                    host?.Read(state);
+                    try
+                    {
+                        host?.Read(state);
+                    }
+                    catch (Exception)
+                    {
+                        state = _host.CoreValues(); // a host's failed reading leaves the core's own values, never the log without its end
+                    }
                     byte[] payload = LogFormat.EncodeClose(state, phases);
                     var close = new byte[LogFormat.BlockHeaderSize + payload.Length];
                     LogFormat.EncodeBlockHeader(close, LogFormat.CloseBlock, payload.Length);

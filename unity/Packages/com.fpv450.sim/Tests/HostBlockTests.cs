@@ -39,6 +39,18 @@ namespace Fpv450.Sim.Tests
             }
         }
 
+        // A host whose readings succeed as the flight starts and fail as its log closes (a power API that fails, 1.10's kind).
+        sealed class FailingAtCloseHost : IHostState
+        {
+            int _reads;
+
+            public void Read(HostState s)
+            {
+                if (_reads++ > 0) throw new InvalidOperationException("the power API failed");
+                new ReportingHost().Read(s);
+            }
+        }
+
         // A host whose readings name the machine, the user and a path, and one text past the longest.
         sealed class LeakyHost : IHostState
         {
@@ -192,6 +204,22 @@ namespace Fpv450.Sim.Tests
             List<byte[]> a = Records(silent), b = Records(reported);
             Assert.That(a.Count, Is.EqualTo(b.Count));
             for (int i = 0; i < a.Count; i++) Assert.That(a[i], Is.EqualTo(b[i]), "block " + i);
+        }
+
+        // A host that throws as the log closes costs the log nothing but its readings at the close: the close block holds the core's
+        // own values, the end block follows, and the flight replays whole.
+        [Test]
+        public void AHostThatThrowsAtTheCloseKeepsTheEnd()
+        {
+            byte[] log = Fly(new FailingAtCloseHost(), true, out _);
+            FlightSummary s = FlightSummary.Read(new MemoryStream(log));
+            Assert.That(s.Complete, s.CutReason);
+            Assert.That(s.Header.Host.Reported, Is.True, "the start's readings");
+            Assert.That(s.Closing.Host.Reported, Is.False, "the close's: none");
+            Assert.That((s.Closing.Host.Pacing, s.Closing.Host.WindWorkers), Is.EqualTo((HostState.Spin, 0)), "the core's own values");
+            Assert.That(s.Closing.Phases.Length, Is.EqualTo(PhaseTimes.Count));
+            ReplayResult r = FlightReplay.Run(new MemoryStream(log), OpenWorld, BootstrapDrone.Spec().ContentHash);
+            Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
         }
 
         // "No personal data": a host that hands the machine's name, the user's and a path, and an over-long text, has each withheld

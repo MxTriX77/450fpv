@@ -128,7 +128,8 @@ namespace Fpv450.Sim.Flight
     /// The host's readings (r1-measurements 1.07): what a host fills a HostState with. Read is called when the flight's header
     /// is made (LogHeader.For) and when its log closes (FlightRecorder.Close), on the host's thread, never on the flight thread
     /// nor in a step, so a CPU's clock is read off the flight thread. It fills what the host knows and leaves the rest as it
-    /// finds it: the defaults, and the core's own values.
+    /// finds it: the defaults, and the core's own values. Read must not throw; the recorder survives it (the close block then
+    /// holds the core's own values and every reading unknown, and the end block follows).
     /// </summary>
     public interface IHostState
     {
