@@ -19,13 +19,17 @@ namespace Fpv450.FlightBench
     // log) and this machine's conditions (Power: a shared machine, or this process at idle priority, makes no evidence). The
     // pilot's worst stretch so far is the laid line over the ruin (w9 step budget): the model 100 log 86cdca27 from 19.4 s.
     // A log of an older QueryVersion is replayed with a note: a query answer that changed would show as a diverging record.
+    // Both passes fly with the core's phase timer off (FlightCore.Phases null). `--phases` adds a third with it on over the
+    // window (r1-measurements 1.04): every record checked again, so the flight replays bit for bit with either setting; each
+    // phase's mean, p50, p99 and share of the step; the phases' sum against the step timed around Advance in the same pass
+    // (within 1 %); the step's p50 with it on beside the first pass's; and 0 B allocated with it on.
     internal static class ReplayStepCase
     {
-        public static bool Run(string path, double fromS, double toS)
+        public static bool Run(string path, double fromS, double toS, bool phases = false)
         {
             Console.WriteLine($"flightbench: the timed replay of {Path.GetFileName(path)}, flight seconds {fromS:F1} to {(toS < double.MaxValue ? toS.ToString("F1") : "the end")}; " + Power.Describe());
-            if (!Pass(path, fromS, toS, false, out long[] steps, out int n, out long allocated, out string note)) return false;
-            if (!Pass(path, fromS, toS, true, out long[] queries, out int nq, out _, out _)) return false;
+            if (!Pass(path, fromS, toS, false, null, out long[] steps, out int n, out long allocated, out string note)) return false;
+            if (!Pass(path, fromS, toS, true, null, out long[] queries, out int nq, out _, out _)) return false;
             if (n == 0)
             {
                 Console.WriteLine("  the window holds no step");
@@ -42,11 +46,50 @@ namespace Fpv450.FlightBench
             Console.WriteLine($"  the window's {n} steps: the step p50 {steps[n / 2] * us:F1} µs, p99 {p99:F1} µs, max {steps[n - 1] * us:F1} µs, "
                 + $"{100.0 * over / n:F1} % over 1 ms; its world queries p50 {queries[nq / 2] * us:F1} µs, p99 {q99:F1} µs, max {queries[nq - 1] * us:F1} µs; "
                 + $"allocated {allocated} B: " + (ok ? "PASS" : "FAIL") + " (PLT-04: the step's p99 ≤ 300 µs, its world queries < 60 µs at p99, 0 B)");
-            return ok;
+            if (!phases) return ok;
+            var timer = new PhaseTimes();
+            if (!Pass(path, fromS, toS, false, timer, out long[] on, out int np, out long allocatedOn, out _)) return false;
+            double step = 0;
+            for (int i = 0; i < np; i++) step += on[i] * us;
+            step /= np;
+            Array.Sort(on, 0, np);
+            double sum = PhaseTable(timer);
+            double apart = 100 * Math.Abs(sum - step) / step;
+            bool pok = np == n && timer.Steps == np && apart <= 1 && allocatedOn == 0;
+            Console.WriteLine($"  the phases' means sum to {sum:F2} µs and the step around Advance in the same pass took {step:F2} µs: {apart:F3} % apart; "
+                + $"the step's p50 with the timer on {on[np / 2] * us:F1} µs, off {steps[n / 2] * us:F1} µs; "
+                + $"{np} records equal the log's with the timer on, allocated {allocatedOn} B: " + (pok ? "PASS" : "FAIL")
+                + " (the phases sum to the step within 1 %, 0 B, bit for bit on and off)");
+            return ok && pok;
+        }
+
+        /// <summary>A timer's table: each of the step's phases, the line's and the strikes' parts under them, as the mean, p50,
+        /// p99 and max µs a step and the mean's share of the step's; returns the step's mean, the phases' sum.</summary>
+        internal static double PhaseTable(PhaseTimes timer)
+        {
+            double sum = 0;
+            for (int p = 0; p < PhaseTimes.Rows; p++) sum += timer.Summary((StepPhase)p).MeanUs;
+            Console.WriteLine($"  the phases over {timer.Steps} steps, µs a step (the share is of the step's mean, {sum:F1} µs):");
+            Console.WriteLine("    phase            |    mean |     p50 |     p99 |      max | share");
+            for (int p = 0; p < PhaseTimes.Rows; p++)
+            {
+                Row((StepPhase)p, "", timer, sum);
+                for (int q = PhaseTimes.Rows; q < PhaseTimes.Count; q++)
+                    if (p == (int)StepPhase.Line && q <= (int)StepPhase.LineTrail || p == (int)StepPhase.Strikes && q > (int)StepPhase.LineTrail)
+                        Row((StepPhase)q, "  ", timer, sum);
+            }
+            return sum;
+        }
+
+        static void Row(StepPhase phase, string indent, PhaseTimes timer, double step)
+        {
+            PhaseTime t = timer.Summary(phase);
+            Console.WriteLine($"    {indent + phase,-16} | {t.MeanUs,7:F1} | {t.P50Us,7:F1} | {t.P99Us,7:F1} | {t.MaxUs,8:F1} | {100 * t.MeanUs / step,5:F1} %");
         }
 
         // One pass over the log: every step replayed and checked; the window's step times (or, timed, its queries' times).
-        static bool Pass(string path, double fromS, double toS, bool timed, out long[] times, out int count, out long allocated, out string note)
+        // timer: the core's phase timer over the window's steps, or null for none; outside the window it is off either way.
+        static bool Pass(string path, double fromS, double toS, bool timed, PhaseTimes timer, out long[] times, out int count, out long allocated, out string note)
         {
             times = Array.Empty<long>();
             count = 0;
@@ -87,6 +130,8 @@ namespace Fpv450.FlightBench
             {
                 if (log.Kind != LogFormat.StepBlock) continue;
                 LogFormat.DecodeStick(log.Payload, out StickSample stick);
+                long next = core.State.Step + 1;
+                core.Phases = next >= first && next <= last && count < times.Length ? timer : null;
                 long a = AllocProbe.Before(), q = timed ? clock.Ticks : 0, t0 = Stopwatch.GetTimestamp();
                 core.Advance(stick);
                 long dt = Stopwatch.GetTimestamp() - t0, b = a + AllocProbe.After(a);
