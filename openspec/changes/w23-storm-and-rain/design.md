@@ -52,11 +52,11 @@ Today's map holds, per texel, the distance to the contact line and the surface's
 A steep lens's map holds, per cell, the cap whose outline is nearest: its sphere. The pass then meets that sphere with each ray, so no height, slope or curvature is stored or interpolated.
 
 - **A cell** is two texels side by side (94 × 47 µm, 96 × 192 cells over the clear square; numerical). The map stays `LensMap.Size` square RGBA floats, so its texture and upload do not change.
-  - Texel A: the cap's centre from the cell's centre (X, Y, mm), the sphere's centre over the glass (mm), the sphere's radius (mm; 0 for dry glass).
+  - Texel A: the cap's centre from the cell's centre (X, Y, mm), the sphere's centre over the glass (mm), the patch's radius (mm; 0 for dry glass). The patch's radius is held and not the sphere's: a sheet an impact has just spread is a cap of a sphere metres across, and R² less the centre's height squared would lose the patch in single precision. The pass takes R as √(patch² + centre²) and the ray's quadratic from the contact line (numerical).
   - Texel B: the cap's stretch (three numbers, below), and the distance from the cell's centre to the cap's outline (mm, + inside), which decides between two caps reaching one cell.
 - **A sliding drop's cap** is today's: the round cap's surface over an elliptical patch e times as long as wide, which is an ellipsoid with half-axes R·√e, R/√e and R. Under the stretch S = a·aᵀ/√e + (1 − a·aᵀ)·√e of the glass's two directions (a the long axis; S symmetric, det 1) it is the sphere of radius R again. The pass intersects in the stretched frame, where the ray stays a line, and takes the true surface's normal as S·(p − c). A round drop has S = 1.
 - **The outline** is the cap's widest circle: the contact line under 90°, the equator past it.
-- **The reach:** a ray leaning α toward a cap can meet it from up to (R + z_c·sin α)/cos α − outline past the outline (derived; z_c the centre's height). The map writes each cap that far out, at α = 30° (numerical: over the steepest 28.74°), plus a ray's share of the pupil (0.131 mm) and half a cell's diagonal (52 µm). Hand: 0.018 R at 50°, 0.063 R at 79°, 0.225 R at 97°, 0.343 R at 109°.
+- **The reach:** a ray leaning α toward a cap can meet it from up to (R + z_c·sin α)/cos α − outline past the outline (derived; z_c the centre's height). The map writes each cap that far out, at α = 30° (numerical: over the steepest 28.74°), plus a ray's share of the pupil (0.131 mm) and half a cell's diagonal (52 µm). It is none for a cap under 90° − α, whose surface nowhere faces the ray. Hand: none at 50°, 0.063 R at 79°, 0.225 R at 97°, 0.343 R at 109°.
 - **Laid over the dome as today:** the cap's place along the glass and its centre's height are taken in the glass's own axes at each ray's point (its normal and its two directions along X and Y), so the contact angle is against the local glass, as the height field's slope was.
 - **A trail's pearls** follow from the same laws at any angle: the rivulet's section (θ − sin θ·cos θ)/(4 sin²θ)·w² and the cap's V/r³ hold past 90°. Hand: a 4 µm film 2 mm wide gathers into 0.297 mm pearls 1.36 mm apart at 29°, and into 0.123 mm pearls 0.59 mm apart at 97°.
 
@@ -99,7 +99,7 @@ Seen along the glass's normal, in the sphere's radii R:
 | 109°, r 0.65 mm | 0.687 mm | 2.06 mm | −1.02 (−1.18) | upside down at 0.98 |
 
 - **The pupil is as large as the beads** (1.05 mm across; the glass's scale 15.0° per mm, the pupil's blur ±7.9°). A bead whose sphere lies inside the pupil's footprint (R under 0.525 mm: every drop under about 0.4 mm³) is crossed whole by each picture point's bundle, so the point takes the bead's light from all of its ±41° at once. Hand, the light's mean direction through a 97° bead: 0.1 mm³ follows the picture point (−4.0° gives −3.0°: no picture inside, the scene's light gathered); 1 mm³ is upside down (−4.0° gives +2.7°); 10 mm³ shows one direction over its whole middle (−4.0° gives +0.1°).
-- **So a small bead is drawn** as a soft patch as wide as the pupil's blur plus its own ±5°, the scene behind it dimmed by the pupil's share it covers, and in its place the scene's light from a wide cone less the reflected part. Hand, a 0.1 mm³ bead at 97° at its centre: 40.6 % of the pupil meets it, 21.5 % of the light comes through it, 47 % of what meets it is lost; the picture there is at 0.807 of a white scene.
+- **So a small bead is drawn** as a soft patch as wide as the pupil's blur plus its own ±5°, the scene behind it dimmed by the pupil's share it covers, and in its place the scene's light from a wide cone less the reflected part. Hand, a 97° bead of r 0.33 mm (0.09 mm³) at its centre: 40.6 % of the pupil meets it, 21.5 % of the light comes through it, 47 % of what meets it is lost; the picture there is at 0.807 of a white scene.
 
 All of this falls out of step 1 to 4 per ray; none of it is a parameter.
 
@@ -115,7 +115,7 @@ The pass keeps its 16 rays (a Vogel spiral), each standing for a disc of the pup
 
 - **A share** of a circle is the feather's ramp, ½ + s/(2 × 0.131 mm) for the edge s inside the ray, as today's contact line, and never more than the circle's own area over the share's (a bead smaller than a share).
 - **Wet** is the share inside the cap: the limb's when the cap is ahead of the ray, else the contact line's. **Lit through the middle** is the smaller of the reflection edge's and the contact line's shares. **Lit through the ring over dry glass** is the limb's share less the contact line's. The rest of the wet share is dark.
-- **Each lit part is traced once, at its middle:** the cap is brought toward the ray by half of the part that lies outside it, and steps 1 to 4 run there. One scene read for the middle, one more for the ring where it has a share.
+- **Each lit part is traced once, at its middle:** the cap is slid along the glass toward the ray by half of the part that lies outside it, and steps 1 to 4 run there. One scene read for the middle, one more for the ring where it has a share.
 - **The blur** is the mip of the spread the ray's share stands for, as today, with the surface's own turning rate in place of (n − 1)·curvature: (n/cos θ_t − 1/cos θ_i)/R at the leaving surface, which is (n − 1)/R at the axis, and 2·(1/cos θ_i − 1/(n·cos θ_t))/R across the ring.
 - **A stretched cap** takes the same circles in its stretched frame (numerical: its reflection's edge is the stretched sphere's).
 
@@ -123,9 +123,9 @@ Hand, the pass against a plain trace of 1500 rays, a white scene, along a row of
 
 | Cap | Darkest, traced / drawn | Off by, rms / at most | Largest step, drawn / traced |
 |---|---|---|---|
-| 97°, r 0.33 mm | 0.807 / 0.803 | 1.3 % / 3.4 % | 4.1 % / 3.3 % |
+| 97°, r 0.33 mm | 0.807 / 0.803 | 1.3 % / 3.5 % | 4.1 % / 3.3 % |
 | 97°, r 0.15 mm | 0.958 / 0.951 | 0.5 % / 1.2 % | 1.8 % / 1.1 % |
-| 109°, r 0.60 mm | 0.743 / 0.752 | 1.7 % / 3.9 % | 4.2 % / 4.4 % |
+| 109°, r 0.60 mm | 0.743 / 0.752 | 1.7 % / 3.8 % | 4.2 % / 4.4 % |
 | 79°, r 1.00 mm | 0.671 / 0.666 | 1.5 % / 4.7 % | 7.7 % / 6.9 % |
 | 29°, r 1.00 mm | 0.979 / 0.979 | 0.0 % / 0.1 % | 0.2 % / 0.2 % |
 | 60°, r 0.60 mm, twice as long as wide | 0.733 / 0.790 | 2.9 % / 6.7 % | 6.0 % / 4.8 % |
@@ -138,15 +138,15 @@ Rows 0.03 half-widths lower give 1.5 %, 0.5 %, 2.2 %, 1.5 %, 0.0 % and 2.7 % rms
 - **At the changeover the two descriptions agree** (hand, the new rule against today's on the same caps): the light within 0.01 % and its mean direction within 0.28° on 20° caps, 0.09 % and 0.60° on 27.46° caps, the worst of each toward the picture's edge.
 - **A bare lens draws byte for byte as today, by construction:**
   1. `LensMap` with a receding angle under `SteepFrom` runs the lines it ran before: `Clear` and `Cap` branch away for a steep lens first and are otherwise untouched, so its texels are the same floats.
-  2. The Lens pass gets a local keyword, `FEED_LENS_STEEP` (`multi_compile_local`, since a keyword set from script must survive the player's stripping). All new shader code sits inside that pass's own `HLSLPROGRAM` under `#if defined(FEED_LENS_STEEP)`. Without the keyword the pass's source is today's, token for token, and no other pass's source changes at all (the ported field pass, D-026, among them).
+  2. The Lens pass gets a local keyword of its fragment stage, `FEED_LENS_STEEP` (`multi_compile_local_fragment`: `multi_compile`, since a keyword set from script must survive the player's stripping, and the fragment stage alone, as URP's own post-processing passes declare theirs). All new shader code sits inside that pass's own `HLSLPROGRAM` under `#if defined(FEED_LENS_STEEP)`. Without the keyword the pass's source is today's, token for token, and no other pass's source changes at all (the ported field pass, D-026, among them).
   3. `FeedFeature` sets the keyword only from `LensMap.Steep` (through `FpvCamera.ShowLens` and `FeedOutput.LensSteep`).
-- **Shader variants:** 8 before (Encode 1, Field 4, Output 1, LensScene 1, Lens 1), 9 after (Lens 2).
+- **Shader variants:** 8 fragment programs before (Encode 1, Field 4, Output 1, LensScene 1, Lens 1), 9 after (Lens 2). The vertex stage's 8 do not change.
 - **Not changed by this task:** a bare lens's own steeper caps. With 1.1's drops a bare lens holds caps up to its advancing 50°, still drawn by the height field. Hand: at 50° the height field is off the traced cap by up to 3.6 % of a point's light and 2.1°, the new rule by 3.6 % and 1.2°. There is little to gain, and moving bare glass to the new rule would change the picture the pilot flew.
 
 ### 8. Files, tests and the proofs owed
 
 - **Files:** `Scripts/Feed/Core/LensMap.cs`; the Lens pass of `Shaders/Feed.shader`; `Tests/EditMode/Feed/LensMapTests.cs`; this hand calculation. Outside the task's first fence, with the orchestrator's yes: `Scripts/Feed/FeedOutput.cs` (one flag), `Scripts/Feed/FpvCamera.cs` (`ShowLens` passes it), `Scripts/Feed/FeedFeature.cs` (the keyword), `Editor/Stills/RainFields.cs` (its glass image reads either kind of map through `LensMap.Water`). `App/LensView.cs` needs no change.
-- **Tests** (`LensMapTests`, engine-free): which lens is steep and that 97° and 109° are accepted; a bead's cells holding its sphere, under its overhang and out to its reach; a flat cap on a steep lens keeping its contact line as its outline; a stretched cap being the sphere in its own frame; the nearer of two caps keeping a cell; a steep trail's pearls holding its water; `Water` reading either kind of map; a steep map saved and loaded. The bare lens's tests stand as they were.
+- **Tests** (`LensMapTests`, engine-free): a lens being steep from the angle found again from the picture's steepest ray, and 97° and 109° accepted; a dry steep map; a bead's cells holding its sphere, under its overhang and out to its reach; a cap under 90° on a steep lens keeping its contact line as its outline; a stretched cap being the sphere in its own frame; the nearer of two caps keeping a cell; a steep trail's pearls holding its water; `Water` reading either kind of map; a steep map saved and loaded. The bare lens's tests stand as they were.
 - **The pass itself** is proved by pictures and its cost, all owed: the PC was on battery and nothing was built or run but the hand calculation. The commands are in the task's row and the PR.
 
 ### 9. Limits

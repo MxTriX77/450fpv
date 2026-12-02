@@ -105,25 +105,28 @@ def leave(dw, p, S, R):
 
 
 def through(dl, cs, S, R):
-    """From wet glass: into the water through the glass (the glass keeps the dry ray's part along it), out of the cap."""
-    c = dot(cs, cs) - R * R
+    """From wet glass: into the water through the glass (the glass keeps the dry ray's part along it), out of the cap. The
+    quadratic's last term is taken from the contact line, x^2 + y^2 - contact^2, and its root in the form that loses nothing
+    when the sphere is large against the cap (a flat sheet), as the shader takes them."""
+    c = cs[0] * cs[0] + cs[1] * cs[1] - (R * R - cs[2] * cs[2])
     if c >= 0:
         return None
     tw = (dl[0] / N_W, dl[1] / N_W)
     dw = (tw[0], tw[1], math.sqrt(max(1 - tw[0] ** 2 - tw[1] ** 2, 0.0)))
     u = stretch(S, dw)
     a, b = dot(u, u), dot(u, cs)
-    return leave(dw, sub(mul(u, (b + math.sqrt(b * b - a * c)) / a), cs), S, R)
+    root = math.sqrt(b * b - a * c)
+    return leave(dw, sub(mul(u, (b + root) / a if b > 0 else -c / (root - b)), cs), S, R)
 
 
 def across(dl, cs, S, R):
     """From dry glass: the ray meets the cap's surface from the air, crosses the water and leaves it again."""
     u = stretch(S, dl)
-    a, b, c = dot(u, u), dot(u, cs), dot(cs, cs) - R * R
+    a, b, c = dot(u, u), dot(u, cs), cs[0] * cs[0] + cs[1] * cs[1] - (R * R - cs[2] * cs[2])
     disc = b * b - a * c
     if c < 0 or b <= 0 or disc <= 0:
         return None
-    p1 = sub(mul(u, (b - math.sqrt(disc)) / a), cs)
+    p1 = sub(mul(u, c / (b + math.sqrt(disc))), cs)
     n1 = unit(stretch(S, p1))
     ci = -dot(dl, n1)
     if ci <= 0:
@@ -209,9 +212,9 @@ def drawn(px, py, c, depth):
         p_core = min(share(s_core, R / N_W), p_con)
         outs = []
         if p_core > 0:
-            # The middle of the lit part of the share: the cap brought toward the ray by half of what lies outside.
+            # The middle of the lit part of the share: the cap slid along the glass toward the ray by half of what lies outside.
             if s_core < s_con:
-                node = sub(cs, mul(unit(pw), max(0.5 * (FEATHER - s_core), 0.0)))
+                node = sub(cs, mul(unit((pw[0], pw[1], 0.0)), max(0.5 * (FEATHER - s_core), 0.0)))
             else:
                 node = sub(cs, mul(unit((cs[0], cs[1], 0.0)), max(0.5 * (FEATHER - s_con), 0.0)))
             outs.append((p_core, through(dl, node, S, R)))
@@ -219,7 +222,7 @@ def drawn(px, py, c, depth):
         if p_ring > 1e-4:
             # The part of the share between the contact line and the limb, at its middle.
             mid = 0.5 * (max(-s_cap, -FEATHER) + min(-s_con, FEATHER))
-            outs.append((p_ring, across(dl, sub(cs, mul(unit(pa), mid)), S, R)))
+            outs.append((p_ring, across(dl, sub(cs, mul(unit((pa[0], pa[1], 0.0)), mid)), S, R)))
         for p, out in outs:
             if out is not None:
                 lit += p * out[1]
@@ -411,8 +414,10 @@ def main():
     for th in (50, 79, 97, 109):
         t = math.radians(th)
         outline = 1.0 if th >= 90 else math.sin(t)
-        print(f"   {th:3d} deg: a ray leaning 30 deg meets the cap from up to {max(0.0, (1 - math.cos(t) * math.sin(lean)) / math.cos(lean) - outline):.3f} R "
-              f"past its outline")
+        # The line passes the centre at R from (R + zc sin a)/cos a out; that point of the line is ahead of the glass only
+        # for a cap steeper than 90 deg less the lean.
+        past = max(0.0, (1 - math.cos(t) * math.sin(lean)) / math.cos(lean) - outline) if math.sin(lean) - math.cos(t) > 0 else 0.0
+        print(f"   {th:3d} deg: a ray leaning 30 deg meets the cap from up to {past:.3f} R past its outline")
     texel = 2 * A_CLEAR / MAP
     print(f"   a cell is two texels, {2 * texel * 1e3:.0f} x {texel * 1e3:.0f} um; its centre lies at most {math.hypot(texel, texel / 2) * 1e3:.0f} um from a ray in it")
     for th in (29, 97):

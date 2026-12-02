@@ -69,3 +69,11 @@ Each flight SHALL draw its lens as bare glass or a water-repellent coating at a 
 - **WHEN** a drop's edge is steeper than total internal reflection allows
 - **THEN** its rim is drawn dark by the computed reflection, and a bare lens's flat caps draw no rim
 
+#### Scenario: A bead is drawn as its sphere
+- **WHEN** a drop on a coated lens stands past a hemisphere
+- **THEN** each ray of the pupil meets the bead's sphere by Snell's and Fresnel's laws: the scene through its middle gathered from 41° around, upside down where the bead is larger than the pupil, and the rays from the dry glass under its overhang crossing it
+
+#### Scenario: A bare lens draws as before
+- **WHEN** a flight's lens is bare glass
+- **THEN** its map's texels and the lens pass's compiled code are the ones before steep drops were drawn, and its pictures are the same byte for byte
+
