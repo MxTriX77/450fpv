@@ -169,7 +169,7 @@ a = D/2, w the drop's speed across the ray, σ at the depth of the closest appro
 | Drawn from the rate and the spectrum | the bins carry the rate; the counts are 3.4's |
 | By a published method | the drop's field of view 165.6°, k0 = 1; the clear sky's 80 015 and 757 lux; the exposures of 3.5; a drop's α summed over a grid of pixels is πa², still and moving |
 
-`RainAirTests` (EditMode, Unity): the probe's packing against `SphericalHarmonicsL2.Evaluate`; Begin and End leave no hook behind.
+`RainAirTests` (EditMode, Unity): Sunny begins nothing, a rain begins its classes and End leaves none; the probe's packing against `SphericalHarmonicsL2.Evaluate`; a drop in a uniform sky is as bright as the sky, and level over a sky and a ground it is their mean; the shader compiles and `WetShaders.asset` carries it.
 
 **Owed** (the PC was on battery when this was built; nothing here has been compiled or run):
 - the Unity compile and both test sets;
@@ -181,7 +181,7 @@ a = D/2, w the drop's speed across the ray, σ at the depth of the closest appro
 
 - **The sensor's sensitivity** (ISO 100 at unity gain, p7e-camera-feel's assumption) sets every exposure here. A Starlight sensor is likely stops more sensitive: its exposures would be shorter, the drops sharper and visible further, most of all at dusk.
 - **The props and the shutter track still read the stub's 1/8 192 s**, so in rain the drops are exposed longer than the props' blur. Both agree once `SceneLuminance` is live.
-- **The environment is the ambient probe:** a drop does not see a wall beside it, or the sun. Looking straight up or down, band 2's cut misplaces about 17 % of the sky-to-ground difference (estimated for a two-tone sky and ground).
+- **The environment is the ambient probe:** a drop does not see a wall beside it, or the sun. A probe with a point source baked in would ring (band 2 is scaled by 2.5): a ghost of it opposite. The looks' probes hold the sky and the ground's bounce, no sun. Looking straight up or down, band 2's cut misplaces about 17 % of the sky-to-ground difference (estimated for a two-tone sky and ground).
 - **No shelter:** drops are drawn under roofs and inside rooms (as the wet look wets them); walls hide what is behind them.
 - **No oscillations** (GN06): under an overcast a streak's inner pattern is weak, and near drops are defocused (GN07 note 29).
 - **A resolved, frozen drop** nearer than about 0.4 m is a Gaussian clipped at 1 and loses up to 15 % of its weight.

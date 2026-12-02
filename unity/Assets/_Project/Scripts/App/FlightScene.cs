@@ -89,6 +89,10 @@ namespace Fpv450.App
         /// <summary>The third-person chase view (V), behind and above the drone; false: the FPV camera at the lens.</summary>
         public bool Chase;
 
+        /// <summary>The FPV view on the field latch: the scene drawn once a PAL field, each row at its own read (the rain in
+        /// the air exposes its drops row by row then, w23-storm-and-rain 1.3).</summary>
+        public bool FieldLatched => _driving && !Chase;
+
         /// <summary>This frame's interpolated pose, and the current flight's first (rest) pose; Flights 0 before any.</summary>
         public PoseFrame Pose;
         public PoseFrame RestPose;
@@ -190,6 +194,7 @@ namespace Fpv450.App
             flight.Host = go.AddComponent<FlightSessionHost>();
             flight.Rig();
             flight.WorldMap = MapPanel.Add(go, () => flight.Host.Inputs?.WorldId, flight._body, () => flight.Covered); // M, w11-world-map 1.2
+            go.AddComponent<RainView>(); // w23-storm-and-rain 1.3: the flight's rain in the air; a Sunny flight draws none
             if (own != null)
             {
                 UniversalAdditionalCameraData theirs = own.GetUniversalAdditionalCameraData();
