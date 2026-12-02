@@ -144,3 +144,95 @@ Hand, at 90 %: in still air a drop of 0.05 mm patch radius lasts 6 s, 0.1 mm 31 
 | Bounds, books and 0 B | w21's test with the new books |
 
 `flightbench --lens` flies the repository's drone on the floor with the simulated pilot: a hover into the wind, forward flight at 8, 14, 20 and 26 m/s, and 14 m/s with sharp yaws and with sharp rolls, in Rain with the Windy wind and in Severe rain with the Severe wind (the storm's wind until task 1.2 lands). It prints the drops, the share of the time wet, the water, and, after the rain stops, what is left at 10, 30 and 60 s and how long the last drops lived.
+
+## 1.5 The lens drawn per flight: bare glass or a water-repellent coating (physics engineer)
+
+D-147, FEED-13. Stacked on 1.1. The pilot does not know whether their lenses are treated: some drones are, some are not. So the glass is a named physical parameter drawn per flight. The lens's water stays 1.1's model and **no law is new**: the draw sets the two angles every law already reads. This section gives the draw, where it is recorded, what the laws give at a coating's angles, and what the drawn side reads.
+
+- **Sources:** [lens-drops.md](../../../docs/reference-notes/lens-drops.md) §13 (cited "note §13"), every number labelled there.
+- **Hand numbers:** `tools/flightbench/handcalc/lens_water.py` (`coating()`), independent arithmetic, quoted below as "hand".
+- **Labels:** pilot / measured / published / derived / assumed / numerical.
+
+### 1. What is published
+
+| | Value | Label |
+|---|---|---|
+| A fresh silicone repellent on glass (the Rain-X kind) | advancing 109°, receding 97°; a 10 µL drop slides at a tilt of 12° | measured (Teisala et al. 2020) |
+| The same after 1, 2 and 3 months under water | 98° / 59°, 86° / 31°, 79° / 29° | measured (the same) |
+| The same stored 6 months in the dark, or 5 days under UV-A | unchanged | measured (the same) |
+| The same applied briefly (2 h, 15 min) | 106° / 80°, 97° / 65°: a thin coat reads as a worn one | measured (the same) |
+| Rain-X on glass | 92–108°; static 92° falling to 68° and 45° with washing | measured (a maker's patent) |
+| A fluorinated factory coating | static 111–115° fresh; 103° after rubbing; under 90° after 2000 h of xenon arc | measured |
+| How many FPV lenses carry one | no maker of an analog FPV camera states one; action cameras' cover glass does; pilots wipe one on | nothing published |
+
+### 2. The draw
+
+- **When:** once, when the flight's lens is made. `new LensWater(spec, airframe, rate, seed)` with no glass given takes `LensSpec.Draw(seed)`. A glass passed in (a test's, a bench's row, a log's) is used as it is.
+- **Stream:** "lens.glass", keyed by `FlightRandom.StreamKey(seed, "lens.glass")`. It is the lens's own and new, so "lens.rain"'s field draws stay where they were (a bare lens's drops are 1.1's bit for bit) and the flight's own `FlightRandom` never opens it.
+- **Draw 0, "lens.coating":** uniform over 0–1. The lens is coated when it is under `LensSpec.CoatedShare`, **0.25 (assumed:** nothing is published; the pilot's "from time to time").
+- **Draw 1, "lens.coating_wear":** uniform over 0–1 (assumed), read only for a coated lens. 0 is fresh, 1 is worn.
+- **The wear's angles** (measured, note §13): the water series at wear 0, ⅓, ⅔ and 1, read piecewise linearly: advancing 109°, 98°, 86°, 79°; receding 97°, 59°, 31°, 29°.
+- **The sliding slope follows the angles** (derived, as w21's own derivation of it): `SlideSlope` = 0.006·(θ_A + θ_R)/70°, 0.018 fresh and 0.009 worn. Bare glass keeps 0.006 exactly.
+- **Nothing else moves:** k, C_D, the humidity and every other number of `LensSpec` are the bare lens's.
+- **Bare glass** is `new LensSpec()`, w21's: 50° and 20°.
+
+Of all flights (hand, 4000 seeds): 25 % coated; a receding angle over 49°, where a resting drop's rim reflects (1.6), in 11 %; adhesion under bare glass's (wear under 0.2) in 5 %; a receding angle over 90° in 2 %.
+
+### 3. What 1.1's laws give at the drawn angles
+
+Each law reads `LensSpec.AdvancingAngle` and `RecedingAngle` as before; hand numbers are for the fresh coat unless said.
+
+| Law (1.1, w21) | Reads | On a fresh coat (109° / 97°) | On bare glass (50° / 20°) |
+|---|---|---|---|
+| A drop at rest: the cap at θ_R | θ_R | 1 mm³ is a 0.73 mm patch, 0.83 mm high | 1.53 mm, 0.27 mm |
+| Adhesion k·γ·w·(cos θ_R − cos θ_A) | both | 22 µN for 1 mm³ | 67 µN |
+| The air's drag on the cap's side silhouette | θ (the drop's own) | the bead stands through the sublayer | most of the cap lies in it |
+| An edge-on stream moves the drop at | both | 25, 12, 7.2 and 5.2 m/s for 0.01, 0.1, 1 and 5 mm³ | 92, 43, 21 and 14 m/s |
+| Gravity alone slides drops over | both | 3.4 mm³ | 17.7 mm³ |
+| The line's receding speed, a sheet's gathering | θ_R | 2.3 m/s: within one field | 2 cm/s: 6–9 fields |
+| A trail's onset Ca* = θ_R³/(9·ln(b/a)) | θ_R | never reached: a bead lays no film | from 2 cm/s |
+| A slow impact's cap at θ_A; rebound over θ_R 100° | θ_A, θ_R | no rebound (97°) | no rebound |
+| Splash, spread, the edge's share, the water met | neither | as bare glass (assumed: note §13) | 1.1's |
+| Drying in still air, Hu and Larson at the drop's angle | θ | 0.01 mm³ lasts 474 s | 361 s |
+
+- **By wear** (hand, note §13's table): the hysteresis grows faster than the drop stands up. A 1 mm³ drop goes at 7.2 m/s edge-on at wear 0, 10 at 0.1, 13 at 0.2, 16 at ⅓ and 24–25 from ⅔, against bare glass's 21. So only a fresh coat sheds; past a wear of 0.2 the coated lens holds its drops as bare glass does or harder, as steep narrow drops.
+- **The spec's scenario** (hand): at 25 m/s pitched 30°, a 1 mm³ drop 1 mm above the axis feels 72 µN against 22 on the fresh coat and 40 against 67 on bare glass; a 0.3 mm³ drop, 23 against 15 and 12 against 45. In a hover in a 3 m/s headwind both glasses hold both (10 against 22 at most).
+- **Against the source's tilt test** (hand, note §13): the law with k = 1 holds 10 µL on the fresh coat to 26° where 12 ± 2° was measured. Wind pins 1.75 times as hard as gravity (note §9), so k = 1 is within 18 % for the air's push and twice too firm for gravity and the manoeuvres on a fresh coat. A month under water the source's drops slid at 19 ± 8°, where the law holds them at any tilt. **k and C_D stay 1** (assumed): the sources' spans (k 0.47–1, a bead's C_D 0.36–1) move a shedding speed by 0.69–1.67 times.
+
+### 4. The log
+
+- **Header entry 39, "lens"** (38 is 1.2's): coated or bare, the wear, the advancing and receding angles (rad), and the draws as the randomness entry writes one (stream, parameter, bounds, value, index).
+- **Written** for every flight by `LogHeader.For`, from the seed: `LensSpec.Draw(setup.Seed)`, the same pure function the lens takes. `FlightCore` is untouched.
+- **Read** as `LogHeader.Lens`. A log without the entry flew bare glass (`Lens` null): a recorded flight keeps the lens it flew.
+- **No format and no model change;** no step record moves, so no flight golden moves. The nine header pins gain an entry each and are re-recorded once after 1.2 and this have both landed.
+- **Replay:** `flightbench --lens-log` makes the lens from the header's glass and names it.
+
+### 5. The public shape (the drawn side's, 1.6)
+
+- `LensSpec` adds `Coated`, `CoatingWear` (0–1) and `Draws`; `LensSpec.Draw(seed)` (the flight's glass), `LensSpec.Coating(wear)` (a coated glass at a wear), `LensSpec.Recorded(...)` (a log's); the constants `GlassStream` and `CoatedShare`.
+- `LensWater.Spec.RecedingAngle` and `AdvancingAngle` are the flight's drawn angles, where the drawn side reads them today. `LensView` needs no change.
+- **A drop's cap is still `Radius` and `Height`,** tan(θ/2) = Height/Radius, anywhere from θ_R to θ_A. On a coated lens Height can pass Radius (θ over 90°): the drop overhangs its patch, its widest circle Radius/sin θ.
+- **A trail's pearls** take the receding angle as before; a fresh coat lays none.
+- **Order of landing:** `LensMap` rejects a receding angle of 90° and over today, and 2 % of flights draw one. This lands after 1.6.
+
+### 6. Left out, with reasons
+
+- **A splash's lower threshold on a repellent, a receding lamella's break-up, a partial bounce:** published in kind, with no law for the water left (note §13). The coated lens splashes as bare glass.
+- **A bead's drying in the stream:** Stone's law is a flat patch's; a bead stands above the sublayer and may dry about 3 times faster (hand: a transfer of 51 against 16 for 0.1 mm³ at 15 m/s). No law for a sessile bead in a wall's shear was found.
+- **Hu and Larson's fit past 90°:** under Popov's exact form by 2.8 % at 97° and 6.3 % at 109° (hand).
+- **A retention that differs for wind and for gravity** (White and Schmucker's 1.75): one k serves both, as on bare glass.
+- **A fluorinated factory coating as a second kind,** and **the coating wearing during a flight:** one kind, one state a flight.
+
+### 7. The spec's scenarios as tests (`tools/simtests`, `LensWaterTests`)
+
+| Scenario | Test |
+|---|---|
+| Each flight draws its lens | the same seed draws the same glass and another seed its own; over 4000 seeds the coated share is 0.25 and the mean wear 0.5 (an always-bare or always-fresh draw fails); every coated glass lies inside the published angles; seeds 0x450F (bare) and 3 (coated, wear 0.031) are pinned; a lens made with no glass has its seed's |
+| The wear's angles | wear 0, ⅓, ⅔ and 1 give the published pairs and the halfway wears their means; the sliding slope follows; bare glass is `new LensSpec()` unchanged |
+| A coated lens sheds beads at speed | at 25 m/s pitched 30° the fresh coat sheds its 1 and 0.3 mm³ drops and lays no trail; bare glass keeps both; in a hover both keep both; a 5 mm³ drop runs off the fresh coat under gravity alone and stays on bare glass |
+| The laws follow the drawn angles | a resting drop's cap and adhesion at the coat's angles against the law written again; a flooding impact's sheet gathers within one field (bare glass: 5–12); a 0.1 mm bead dries in still air at the closed form's time for its angle (hand: 182 s) |
+| The draw is logged and replayable | `LogHeader.For` holds the seed's glass; written and read back it is the same, draws and all; a header without the entry reads as bare glass |
+| Steep drops draw a dark rim | the drawn side's (1.6) |
+| The flight is unchanged | 1.1's test stands (its lens is now its seed's); `flightbench --golden`, `worldbench --golden` |
+
+`flightbench --lens` adds, before its flights, the airspeed that sheds a drop of each size from each glass (bare, and coated at wear 0, 0.1, 0.2, ⅓, ⅔ and 1), found on the model itself; and flies each flight once with four lenses on its poses (bare, and coated at wear 0, ⅓ and 1), a row each: the time wet, the water, and the stubborn drops' lives after the rain stops.
