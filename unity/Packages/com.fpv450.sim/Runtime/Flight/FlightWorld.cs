@@ -11,14 +11,14 @@ namespace Fpv450.Sim.Flight
     public sealed class FlightWorld
     {
         readonly IWorldQuery _query;
-        readonly MapWorld _terrain; // the map whose terrain's hills the wind carries (Hills), or null
+        readonly MapWorld _terrain; // the map whose terrain's hills the wind carries (Hills) and whose wires the blades read (WirePoints), or null
         Wind.HillFlow _hills;
         bool _hillsBuilt;
 
         public FlightWorld(IWorldQuery query) : this(query, query as MapWorld) { }
 
-        /// <summary>A world whose queries go through `query` (a bench's timer over a map) and whose wind's hills are
-        /// `terrain`'s (the same map; null for none).</summary>
+        /// <summary>A world whose queries go through `query` (a bench's timer over a map) and whose wind's hills and wires'
+        /// chains are `terrain`'s (the same map; null for none).</summary>
         public FlightWorld(IWorldQuery query, MapWorld terrain)
         {
             _query = query ?? throw new ArgumentNullException(nameof(query));
@@ -88,8 +88,9 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>A placed wire's chain (MapWorld.WirePoints: its point list in world space), or empty for any other shape and
         /// on a world without wires (the stub). The blade strikes read a conductor's segments here (p7f-damage 1.3); the
-        /// interface gives only its chord (IWorldQuery.Geometry).</summary>
-        public ReadOnlySpan<Double3> WirePoints(int obj, int shape) => _query is MapWorld map ? map.WirePoints(obj, shape) : ReadOnlySpan<Double3>.Empty;
+        /// interface gives only its chord (IWorldQuery.Geometry). Read from the terrain's map, not the query, so a world
+        /// wrapped for timing answers the same wires (r2-step-speed 2.48).</summary>
+        public ReadOnlySpan<Double3> WirePoints(int obj, int shape) => _terrain != null ? _terrain.WirePoints(obj, shape) : ReadOnlySpan<Double3>.Empty;
 
         /// <summary>The soil ray's reach, m (assumed: past any flight's height over a map and the wind profile's 100 m top).</summary>
         public const double SoilReach = 10000;
