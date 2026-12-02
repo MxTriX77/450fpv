@@ -26,6 +26,9 @@ namespace Fpv450.FlightBench
     // in that window of flight seconds against PLT-04 (w3-farmland-ground 2.1); `--phases` adds the step's time by phase from the
     // core's own timer (r1-measurements 1.04). `--ground [seeds] [--nominal-legs]` flies the liftoff harness on
     // Village's and House's grounds with its known-wrong models and Village's ground rows (w9-village-physics 2.9).
+    // `--lens` flies rain flights (a hover, four airspeeds, sharp yaws and rolls, in Rain and in Severe rain) and prints the
+    // lens's water in them and after the rain stops; `--lens-log <log> [seconds a row]` replays a flight log bit for bit and
+    // prints its lens's water and each drop size's forces against its adhesion (w23-storm-and-rain 1.1).
     internal static class Program
     {
         private static int Main(string[] args)
@@ -236,13 +239,27 @@ namespace Fpv450.FlightBench
                 if (good)
                     return ReplayStepCase.Run(args[1], from, to, phases) ? 0 : 1;
             }
+            if (args.Length == 1 && args[0] == "--lens")
+            {
+                Console.WriteLine("flightbench: the lens's water in flown rain flights, and after the rain stops (w23-storm-and-rain 1.1)");
+                return LensCase.Run() ? 0 : 1;
+            }
+            if (args.Length >= 2 && args.Length <= 3 && args[0] == "--lens-log")
+            {
+                double every = 5;
+                if (args.Length == 2 || double.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out every) && every >= 0.1)
+                {
+                    Console.WriteLine("flightbench: the lens's water on a recorded flight, replayed bit for bit (w23-storm-and-rain 1.1)");
+                    return LensCase.RunLog(args[1], every) ? 0 : 1;
+                }
+            }
             if (args.Length >= 1 && args[0] == "--probe")
             {
                 var piece = ContactProbeCase.Break.None;
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }
