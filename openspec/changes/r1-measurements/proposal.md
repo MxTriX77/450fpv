@@ -11,7 +11,7 @@ The physics falls behind real time in some of the pilot's flights, and the log c
 
 - **Per-phase step timing in the core** (unit 1.04): always compiled, switched at run time, on in the player. The lag tool reads the same marks instead of patching source text.
 - **The header's bytes pinned** (1.02, Quick, beside this change): a test that fails on any change to the log header, for the golden setups and one full pilot setup per map.
-- **The log explains its own timing** (1.07, with 1.10 Quick beside): the phase histograms and one host block (power source, power plan, power mode, CPU clock, the flight thread's CPU time, pacing, worker counts). **Log format 72 → 73.** Step records stay bit-identical and a format-72 flight still replays.
+- **The log explains its own timing** (1.07, with 1.10 Quick beside): the phase times and one host block (power source, power plan, power mode, CPU clock, the flight thread's CPU time, pacing, worker counts). **Log format 72 → 73.** Step records stay bit-identical and a format-72 flight still replays.
 - **The rain-session A/B** (1.05): a scripted matrix in the player that finds which condition reproduces the slowdown, or closes it as that session's machine state. One page.
 - **The heavy case as a scripted bench** (1.09): a start in grass and a low pass along buildings on a long line, so every later speed claim has a public target, read against this laptop's budgets and against the floor phone's (D-130).
 - **Simbench** (1.11): a small headless player that runs the goldens, replays a folder of logs and runs the heavy bench in the player's compiler.
@@ -37,7 +37,7 @@ The physics falls behind real time in some of the pilot's flights, and the log c
 ### Modified Capabilities
 
 - `step-budget`: adds the split of each step's time by phase. The build branch holds this capability since `p7h-step-budget` was archived there; the trunk does not hold it yet. The delta only adds a requirement.
-- `physics-log`: adds the host block and the phase histograms of log format 73, and the pinned header. It is still a delta of the open change `p6-flight-core`. The delta only adds requirements.
+- `physics-log`: adds the host block and the phase times of log format 73, and the pinned header. It is still a delta of the open change `p6-flight-core`. The delta only adds requirements.
 
 ## Impact
 

@@ -7,11 +7,11 @@ Defines the flight log: what one binary log per flight records, so that the flig
 ## ADDED Requirements
 
 ### Requirement: The log says where its time went
-From log format 73 the log SHALL carry the per-phase step-time histograms beside the whole step's, and one host block: the power source, the power plan, the power mode, the CPU's clock, the flight thread's own CPU time, the pacing policy and the worker counts. The host block SHALL hold machine state only: no machine name, user name, path or serial (LOG-05). The core SHALL take the host's readings through an interface the host fills, and SHALL stay engine-free. The summary reader SHALL print the histograms and the block. The format step SHALL change no step record and no event.
+From log format 73 the log SHALL carry each step phase's mean, p50, p99 and max time a step, summarised from the core's per-phase histograms the way the end block summarises the whole step's, and one host block, written as the flight starts and again as the log closes: the power source, the power plan, the power mode, the CPU's clock, the flight thread's own CPU time (in the copy at the close), the pacing policy and the worker counts. The host block SHALL hold machine state only: no machine name, user name, path or serial (LOG-05). The core SHALL take the host's readings through an interface the host fills, and SHALL stay engine-free. The summary reader SHALL print the phase times and both copies of the host block. The format step SHALL change no step record and no event.
 
 #### Scenario: A new flight explains itself
 - **WHEN** `tools/replay --summary` reads a flight flown on the Windows build
-- **THEN** it prints each phase's p50, p99 and share of the step, and the host block with every value filled
+- **THEN** it prints each phase's p50, p99 and share of the step, and the host block at the close with every value filled
 
 #### Scenario: The step records do not move
 - **WHEN** the golden flights and saved format-72 flights are replayed by the format-73 tools
