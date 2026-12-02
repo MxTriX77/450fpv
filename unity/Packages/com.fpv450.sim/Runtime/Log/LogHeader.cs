@@ -131,6 +131,7 @@ namespace Fpv450.Sim.Log
             "TetherEdgeIntact",
             "TetherLiftoffPhysical",
             "StemAir", "StemWash",
+            "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
         };
 
         /// <summary>The tether table's fields the header records (its rows whole, and the file's hash), checked by the suite.</summary>
@@ -304,7 +305,7 @@ namespace Fpv450.Sim.Log
             TagRuntimeObjects = 14, TagInput = 15, TagAsymmetry = 16, TagVortexRing = 17, TagGroundEffect = 18, TagFlapping = 19,
             TagModes = 20, TagRain = 21, TagInterference = 22, TagRotorWake = 23, TagPlacement = 24, TagTether = 25, TagDroneInternals = 26,
             TagStems = 27, TagGround = 28, TagCrown = 29, TagHull = 30, TagStemAir = 31, TagHanging = 32, TagMembers = 33, TagPartStems = 34, TagTips = 35, TagFlat = 36,
-            TagHostState = 37;
+            TagHostState = 37, TagStorm = 38;
 
         public int FormatVersion = LogFormat.Version;
         public int ModelVersion = LogFormat.ModelVersion;
@@ -348,6 +349,12 @@ namespace Fpv450.Sim.Log
         public RainLevel Rain;
         public NamedValue[] RainParameters = new NamedValue[0];
         public Double3 CameraPosition;
+
+        /// <summary>The Severe thunderstorm's wind (w23-storm-and-rain 1.2, model 110; its own entry, TagStorm): the switch that
+        /// flies its rain alone (FlightSetup.RainWithoutStorm; a log without the entry flew model 109's Severe rain, so it reads
+        /// as set), and the storm's preset by name when the flight carried the storm (StormPreset.Named; empty otherwise).</summary>
+        public bool RainWithoutStorm;
+        public NamedValue[] StormParameters = new NamedValue[0];
 
         /// <summary>The contacts; null for none.</summary>
         public ContactSpec Contacts;
@@ -493,6 +500,8 @@ namespace Fpv450.Sim.Log
                 WindParameters = PresetOf(setup.Wind.Level, setup.Wind.OneScale),
                 Rain = setup.Rain,
                 RainParameters = RainPreset.Named(setup.Rain),
+                RainWithoutStorm = setup.RainWithoutStorm,
+                StormParameters = core.Wind.Storm != null ? core.Wind.Storm.Preset.Named() : new NamedValue[0],
                 CameraPosition = setup.CameraPosition,
                 Contacts = setup.Contacts?.Clone(),
                 Asymmetry = setup.Asymmetry?.Clone(),
@@ -641,6 +650,7 @@ namespace Fpv450.Sim.Log
                 Aero = Aero?.Clone(),
                 Wind = Wind,
                 Rain = Rain,
+                RainWithoutStorm = RainWithoutStorm,
                 CameraPosition = CameraPosition,
                 Contacts = Contacts?.Clone(),
                 Asymmetry = Asymmetry?.Clone(),
@@ -1531,6 +1541,19 @@ namespace Fpv450.Sim.Log
                 e.Write(c.Legs.Play.Min);
                 e.Write(c.Legs.Play.Max);
             });
+            // The Severe thunderstorm's wind since w23-storm-and-rain 1.2 (model 110), an entry of its own (no format change): the
+            // switch that flies its rain alone, and the storm's preset by name when the flight carried the storm. A log without
+            // it flew model 109's Severe rain, the rain alone.
+            Entry(w, TagStorm, e =>
+            {
+                e.Write(RainWithoutStorm);
+                e.Write((ushort)StormParameters.Length);
+                foreach (NamedValue v in StormParameters)
+                {
+                    Text(e, v.Name);
+                    e.Write(v.Value);
+                }
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1589,7 +1612,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1733,6 +1756,12 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagHostState:
                         Host = ReadHost(r);
+                        break;
+                    case TagStorm:
+                        sawStorm = true;
+                        RainWithoutStorm = r.ReadBoolean();
+                        StormParameters = new NamedValue[r.ReadUInt16()];
+                        for (int i = 0; i < StormParameters.Length; i++) StormParameters[i] = new NamedValue(Text(r), r.ReadDouble());
                         break;
                     case TagTips:
                         if (r.ReadBoolean())
@@ -2216,6 +2245,8 @@ namespace Fpv450.Sim.Log
             if (!sawPartStems && Contacts != null) Contacts.PartStems = false;
             // Before w20-hunter-track design 11's addendum no blade met a face inside its root (model 108).
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
+            // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
+            if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)
                 throw new FlightLogException("the header is malformed: its blade and motor tables are of drone.json 0x"
                     + tablesHash.ToString("X16", CultureInfo.InvariantCulture) + ", its drone of 0x" + DroneHash.ToString("X16", CultureInfo.InvariantCulture));

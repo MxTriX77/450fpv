@@ -69,8 +69,15 @@ namespace Fpv450.Sim.Flight
         public WindSetup Wind;
 
         /// <summary>The rain (RainField, p7c-wind 1.7): the pilot's own setting, independent of the wind. Sunny by default.
-        /// Rain needs the airframe's drag (Aero), whose silhouettes it falls on.</summary>
+        /// Rain needs the airframe's drag (Aero), whose silhouettes it falls on. The Severe thunderstorm at a pilot's wind
+        /// level also flies the storm's wind (StormWind, w23-storm-and-rain design 2, D-146).</summary>
         public RainLevel Rain;
+
+        /// <summary>The Severe thunderstorm's rain without its wind: model 109's Severe rain, the rain alone on the chosen wind
+        /// (w23-storm-and-rain design 2.6). The switch of the kept audits of older models and the storm's known-wrong; read only
+        /// when Rain is the Severe thunderstorm at a pilot's level. The header's storm entry records it (a log without the
+        /// entry flew the rain alone).</summary>
+        public bool RainWithoutStorm;
 
         /// <summary>The camera's lens, body m (drone.json's camera block, DroneSpec.CameraPosition): where the feed's air
         /// velocity at the camera is taken. The body's origin by default.</summary>
@@ -360,7 +367,10 @@ namespace Fpv450.Sim.Flight
             }
             // A pilot's level over a terrain carries its hills (HillFlow, w7-farmland-wind 1.1), derived from the world.
             bool level = setup.Wind.Level == WindLevel.Calm || setup.Wind.Level == WindLevel.Windy || setup.Wind.Level == WindLevel.Severe;
-            _wind = new WindField(setup.Wind, Random, level ? World.Hills : null);
+            // The Severe thunderstorm's wind on top of the chosen level's (w23-storm-and-rain design 2, D-146): the rain's own
+            // choice carries it, bench air (Still, Steady) never, and the kept audits' switch flies the rain alone.
+            bool storm = level && setup.Rain == RainLevel.SevereThunderstorm && !setup.RainWithoutStorm;
+            _wind = new WindField(setup.Wind, Random, level ? World.Hills : null, storm ? new StormPreset() : null);
             _camera = setup.CameraPosition;
 
             // The rain (a Sunny flight builds none and opens no stream): its draws, then its film as the mass model's

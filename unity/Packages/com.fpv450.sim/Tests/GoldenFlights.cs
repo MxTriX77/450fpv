@@ -2145,12 +2145,15 @@ namespace Fpv450.Sim.Tests
             bool asymmetry = true, bool ring = true, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null,
             Action<byte[]> onRecord = null, RainLevel rain = RainLevel.Sunny, bool interference = true, bool wake = true, bool motors = true,
             int layout = LogFormat.StepSize, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
-            bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? hull = null, bool? heightScaled = null)
+            bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? hull = null, bool? heightScaled = null, bool storm = false)
         {
             FlightSetup setup = PoweredSetup(spec);
             if (!interference) setup.Interference = null;
             if (wind != null) setup.Wind = wind.Value;
             setup.Rain = rain;
+            // Model 109's rain, the rain alone on the chosen wind (w23-storm-and-rain design 2.8): the rain golden and every kept
+            // audit of an older model fly it; storm flies the Severe thunderstorm's wind with its rain (the storm's own golden).
+            setup.RainWithoutStorm = !storm;
             if (!modes) setup.Modes = null;
             if (!flapping) setup.Flapping = null;
             if (!contacts) setup.Contacts = null;
@@ -2293,6 +2296,7 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = ContactScenarios.Setup(spec, materials, mh, true, new Double3(0, stand, 0));
             if (soil) setup.Contacts = spec.BuildContacts(spec.Nominal, materials, mh, table ?? SoilScenarios.Table()); // p7a-ground 1.10
             setup.Rain = rain;
+            setup.RainWithoutStorm = true; // model 109's rain, the rain alone (w23-storm-and-rain design 2.8), as FlyPowered's
             setup.Wind = wind ?? WindSetup.Of(WindLevel.Calm);
             if (asymmetry) setup.Asymmetry = spec.BuildAsymmetry();
             if (ring) setup.VortexRing = spec.BuildVortexRing();
@@ -2449,6 +2453,7 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = ContactScenarios.Setup(spec, materials, mh, true, foot + new Double3(0, stand, 0));
             if (table != null) setup.Contacts = spec.BuildContacts(spec.Nominal, materials, mh, table); // 1.13's audit: wet straw needs the table
             setup.Rain = rain;
+            setup.RainWithoutStorm = true; // model 109's rain, the rain alone (w23-storm-and-rain design 2.8), as FlyPowered's
             setup.World = new FlightWorld(RangeScenarios.World);
             setup.Wind = wind ?? WindSetup.ForMap(RangeScenarios.World, WindLevel.Calm);
             Wakes(setup, wakes2, layout, airmode);

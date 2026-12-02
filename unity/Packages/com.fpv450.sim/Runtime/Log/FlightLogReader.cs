@@ -318,7 +318,9 @@ namespace Fpv450.Sim.Log
                 + " m, inertia xx " + G(i.XX) + " yy " + G(i.YY) + " zz " + G(i.ZZ) + " xy " + G(i.XY) + " xz " + G(i.XZ) + " yz " + G(i.YZ) + " kg.m2");
             w.WriteLine("  settings: " + h.Settings.Length + " FcSettings fields by CLI name");
             w.WriteLine("  wind: " + WindLine(h));
-            w.WriteLine("  rain: " + h.Rain.ToString().ToLowerInvariant() + (h.RainParameters.Length > 0 ? " (" + h.RainParameters.Length + " preset values)" : "")
+            w.WriteLine("  rain: " + RainLevels.Name(h.Rain).ToLowerInvariant() + (h.RainParameters.Length > 0 ? " (" + h.RainParameters.Length + " preset values)" : "")
+                + (h.StormParameters.Length > 0 ? ", the storm's wind (" + h.StormParameters.Length + " preset values)"
+                    : h.Rain == RainLevel.SevereThunderstorm ? ", the rain alone (no storm's wind)" : "")
                 + "; camera lens at " + h.CameraPosition.X.ToString("R", CultureInfo.InvariantCulture) + ", "
                 + h.CameraPosition.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + h.CameraPosition.Z.ToString("R", CultureInfo.InvariantCulture) + " m");
             if (h.Aero != null)

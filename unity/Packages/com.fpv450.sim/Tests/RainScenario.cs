@@ -24,7 +24,8 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = GoldenFlights.PoweredSetup(spec);
             setup.Seed = seed;
             setup.Wind = WindSetup.Of(WindLevel.Calm);
-            setup.Rain = RainLevel.SevereRain;
+            setup.Rain = RainLevel.SevereThunderstorm;
+            setup.RainWithoutStorm = true; // the drops' force on Calm's own wind (model 109's rain, w23-storm-and-rain design 2.8)
             setup.CameraPosition = spec.CameraPosition;
             FlightSetup dry = GoldenFlights.PoweredSetup(spec);
             dry.Seed = seed;
