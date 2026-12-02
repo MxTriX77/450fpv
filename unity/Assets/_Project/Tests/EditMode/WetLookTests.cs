@@ -120,6 +120,14 @@ namespace Fpv450.Tests.EditMode
                 Assert.That(variants.Contains(new ShaderVariantCollection.ShaderVariant(shaders.lit, PassType.ScriptableRenderPipeline, keywords)), Is.True,
                     $"the wet Lit with [{string.Join(" ", keywords)}]: run Fpv450.Feed.WetVariants.Write");
             Assert.That(variants.Contains(new ShaderVariantCollection.ShaderVariant(shaders.terrain, PassType.ScriptableRenderPipeline, "_NORMALMAP", "_MASKMAP")), Is.True);
+            Assert.That(variants.name, Is.EqualTo("WetVariants"));
+            // rain-pink: the farmland's terrains draw instanced; without an instanced material per wet terrain shader the build
+            // strips their instancing variants and the wet ground draws nothing.
+            foreach (Shader s in new[] { shaders.terrain, shaders.terrainAdd, shaders.terrainBase })
+            {
+                var instanced = AssetDatabase.LoadAssetAtPath<Material>(WetVariants.InstancingPath(s));
+                Assert.That(instanced != null && instanced.shader == s && instanced.enableInstancing, Is.True, $"{WetVariants.InstancingPath(s)}: run Fpv450.Feed.WetVariants.Write");
+            }
         }
     }
 }

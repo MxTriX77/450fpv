@@ -14,7 +14,12 @@ namespace Fpv450.Feed
     /// <list type="bullet">
     /// <item>the wet Lit's: each distinct keyword set of the project's URP/Lit materials (the twins keep their originals');</item>
     /// <item>the wet terrain's three shaders': every set of the keywords a terrain turns on from its layers and template
-    /// (_NORMALMAP, _MASKMAP, _TERRAIN_INSTANCED_PERPIXEL_NORMAL), eight sets.</item>
+    /// (_NORMALMAP, _MASKMAP, _TERRAIN_INSTANCED_PERPIXEL_NORMAL), eight sets;</item>
+    /// <item>for each of the wet terrain's shaders, a material with GPU instancing on (<see cref="InstancingPath"/>): the
+    /// farmland's terrains draw instanced, and the build strips a shader's instancing variants unless a material in the
+    /// build turns instancing on with it (Instancing Variants: Strip Unused; a collection's INSTANCING_ON entries do not
+    /// count), and the twins are made at runtime, so without them the wet ground drew nothing in the player (rain-pink).
+    /// No flight draws these materials.</item>
     /// </list>
     /// <c>-batchmode -quit -executeMethod Fpv450.Feed.WetVariants.Write</c> writes them alone; WetVariantsTests holds the
     /// committed collection to the project's materials.
@@ -26,6 +31,9 @@ namespace Fpv450.Feed
         public const string VariantsPath = Folder + "/WetVariants.shadervariants";
 
         static readonly string[] TerrainKeywords = { "_NORMALMAP", "_MASKMAP", "_TERRAIN_INSTANCED_PERPIXEL_NORMAL" };
+
+        /// <summary>The material that keeps a wet terrain shader's instancing variants in the build.</summary>
+        public static string InstancingPath(Shader shader) => Folder + "/Instancing " + shader.name.Substring(shader.name.LastIndexOf('/') + 1) + ".mat";
 
         public int callbackOrder => 0;
 
@@ -53,6 +61,16 @@ namespace Fpv450.Feed
                     AssetDatabase.CreateFolder("Assets/_Project/Settings", "Wet");
                 AssetDatabase.CreateFolder("Assets/_Project/Settings/Wet", "Resources");
             }
+            foreach (Shader s in new[] { terrain, add, basePass })
+            {
+                var instanced = AssetDatabase.LoadAssetAtPath<Material>(InstancingPath(s));
+                if (instanced == null)
+                    AssetDatabase.CreateAsset(instanced = new Material(s), InstancingPath(s));
+                instanced.shader = s;
+                instanced.enableInstancing = true;
+                EditorUtility.SetDirty(instanced);
+            }
+            collection.name = System.IO.Path.GetFileNameWithoutExtension(VariantsPath); // CopySerialized carries the name too
             var existing = AssetDatabase.LoadAssetAtPath<ShaderVariantCollection>(VariantsPath);
             if (existing == null)
                 AssetDatabase.CreateAsset(collection, VariantsPath);
