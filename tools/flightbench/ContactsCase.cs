@@ -99,7 +99,7 @@ namespace Fpv450.FlightBench
                 if (row.Dry.Rigid) continue;
                 string line = "";
                 bool pass = true;
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                 {
                     SoilScenarios.Rest r = SoilScenarios.Resting(spec, SoilScenarios.Floor(row.Name), default, rain);
                     SoilSet set = row.Set(SurfaceTable.MoistureOf(rain));
@@ -188,7 +188,7 @@ namespace Fpv450.FlightBench
             foreach (var place in places)
             {
                 double hover = SoilScenarios.HoverThrottle(spec, place.World, place.At);
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                 {
                     int held = 0, soil = 0, stuck = 0;
                     double hold = 0, sink = 0, pull = 0, down = 0;
@@ -230,7 +230,7 @@ namespace Fpv450.FlightBench
             Console.WriteLine("wet ground (p7a-ground 1.13): a wet groove's cohesive pull as its half-skid lifts, wet straw, the cover's wet sets");
 
             Console.WriteLine("a wet skid is held as it lifts (belt_straw, pressed to the weight, lifted at 10 mm/s; each corner's pull against σ_a·S_m, its work against ½·σ_a·δ_a·S_m):");
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 SoilSet set = Array.Find(table.Surfaces, x => x.Name == "belt_straw").Set(SurfaceTable.MoistureOf(rain));
                 SoilScenarios.Unstick u = SoilScenarios.Unsticking(spec, SoilScenarios.Floor("belt_straw"), default, rain);
@@ -248,7 +248,7 @@ namespace Fpv450.FlightBench
             MaterialRow straw = Array.Find(materials, m => m.Name == "straw");
             Double3 top = new Double3(0, SoilScenarios.MatDepth, 0);
             SoilScenarios.Unstick dryMat = SoilScenarios.Unsticking(spec, SoilScenarios.MatFloor(), top, RainLevel.Sunny, place: SoilScenarios.PlaceMat);
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 SoilScenarios.Unstick u = SoilScenarios.Unsticking(spec, SoilScenarios.MatFloor(), top, rain, place: SoilScenarios.PlaceMat);
                 bool pass = Held(u, straw.WetAdhesion, straw.WetAdhesionRelease, 2 * R * L, out string detail);
@@ -259,7 +259,7 @@ namespace Fpv450.FlightBench
             Row("dry straw: no cling", Math.Max(Math.Max(dryMat.Peak[0], dryMat.Peak[1]), Math.Max(dryMat.Peak[2], dryMat.Peak[3])) == 0, "the pull at most 0 N");
             // The same lift on S04's own tiles on the range, where the skids cross overlapping tiles (model 38's buried face).
             var range = new FlightWorld(SoilScenarios.Range());
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 SoilScenarios.Unstick u = SoilScenarios.Unsticking(spec, range, RangeScenarios.Straw, rain);
                 Row("S04's overlapping tiles, " + rain, Held(u, straw.WetAdhesion, straw.WetAdhesionRelease, 2 * R * L, out string detail) && u.EndForce.Length() == 0,
@@ -272,7 +272,7 @@ namespace Fpv450.FlightBench
                 double last = 0;
                 bool pass = true;
                 string line = "";
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                 {
                     SoilScenarios.Rest r = SoilScenarios.Resting(spec, SoilScenarios.Floor(name), default, rain);
                     double sink = Math.Max(Math.Max(r.Skids[0].Sink1, r.Skids[1].Sink1), Math.Max(r.Skids[2].Sink1, r.Skids[3].Sink1));

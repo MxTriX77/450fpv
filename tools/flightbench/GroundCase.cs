@@ -40,7 +40,7 @@ namespace Fpv450.FlightBench
             }
         }
 
-        static readonly RainLevel[] Weathers = { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain };
+        static readonly RainLevel[] Weathers = { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm };
 
         // --nominal-legs: every leg the nominal tube (no leg.stiffness spread), the model before 2.9 for the before-and-after.
         static Action<FlightSetup> _edit;
@@ -210,7 +210,7 @@ namespace Fpv450.FlightBench
                 return g;
             }
             Cell df = Group(true, RainLevel.Sunny), ds = Group(false, RainLevel.Sunny), rf = Group(true, RainLevel.Rain), rs = Group(false, RainLevel.Rain),
-                ss = Group(false, RainLevel.SevereRain), sf = Group(true, RainLevel.SevereRain);
+                ss = Group(false, RainLevel.SevereThunderstorm), sf = Group(true, RainLevel.SevereThunderstorm);
             Console.WriteLine("  the account (lone corner):");
             Console.WriteLine($"    dry firm {Rates(df)}");
             Console.WriteLine($"    dry soft {Rates(ds)}");
@@ -257,7 +257,7 @@ namespace Fpv450.FlightBench
                 {
                     if (p.Firm) continue;
                     d.Add(Fly(spec, p, RainLevel.Rain, seeds, dry));
-                    e.Add(Fly(spec, p, RainLevel.SevereRain, seeds, dry));
+                    e.Add(Fly(spec, p, RainLevel.SevereThunderstorm, seeds, dry));
                 }
                 Verdict v = Judge(df, ds, rf, d, e);
                 Print("known-wrong 2, the dry rows in rain", v, df, ds, rf, d, e);

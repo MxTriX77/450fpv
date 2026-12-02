@@ -242,7 +242,6 @@ namespace Fpv450.Sim.Tests
         public void TheOldNameReadsAsTheSevereThunderstorm()
         {
             Assert.That((byte)RainLevel.SevereThunderstorm, Is.EqualTo(2), "the log's byte");
-            Assert.That(RainLevel.SevereRain, Is.EqualTo(RainLevel.SevereThunderstorm), "the name to model 109 is the same level");
             foreach (string name in new[] { "SevereRain", "severerain", "SevereThunderstorm", "severethunderstorm" })
             {
                 Assert.That(RainLevels.TryParse(name, out RainLevel level), Is.True, name);

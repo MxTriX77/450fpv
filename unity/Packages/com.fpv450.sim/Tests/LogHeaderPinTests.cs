@@ -55,7 +55,7 @@ namespace Fpv450.Sim.Tests
             {
                 case "golden powered": return Golden(spec, edit => GoldenFlights.FlyPowered(spec, out _, edit: edit), "floor");
                 case "golden rain":
-                    return Golden(spec, edit => GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain,
+                    return Golden(spec, edit => GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm,
                         edit: edit), "floor");
                 case "golden contact": return Golden(spec, edit => GoldenFlights.FlyContact(spec, out _, edit: edit), "floor");
                 case "golden tether":
@@ -126,7 +126,7 @@ namespace Fpv450.Sim.Tests
                 Propulsion = spec.BuildPropulsion(),
                 Aero = spec.BuildAero(),
                 Wind = WindSetup.ForMap(map, WindLevel.Severe),
-                Rain = RainLevel.SevereRain,
+                Rain = RainLevel.SevereThunderstorm,
                 CameraPosition = spec.CameraPosition,
                 Contacts = contacts,
                 Asymmetry = spec.BuildAsymmetry(),

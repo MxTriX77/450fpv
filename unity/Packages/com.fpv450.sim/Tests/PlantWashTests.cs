@@ -214,7 +214,7 @@ namespace Fpv450.Sim.Tests
             }
             // Bare loam in rain: a hover 0.25 m up lifts nothing anywhere (the wet topsoil's cohesion holds its grains, design.md
             // §5), where the same loam dry lifts dust over the whole footprint and from 6 m up (above).
-            foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 PlantWash low = Grid("belt_bare", rain, new PlantMechanics[0], out _, 32);
                 low.Advance(Pose(0, 0.25));

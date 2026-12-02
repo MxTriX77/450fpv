@@ -138,7 +138,7 @@ namespace Fpv450.Sim.Tests
             double d = t.Number("fiber.coating_diameter_m"), mu = t.Number("fiber.mass_per_m_kg"), rho = t.Number("fiber.water_density_kg_m3");
             TetherScenarios.Wet dry = TetherScenarios.Cruise(Spec, RainLevel.Sunny);
             TetherScenarios.Wet rain = TetherScenarios.Cruise(Spec, RainLevel.Rain);
-            TetherScenarios.Wet severe = TetherScenarios.Cruise(Spec, RainLevel.SevereRain);
+            TetherScenarios.Wet severe = TetherScenarios.Cruise(Spec, RainLevel.SevereThunderstorm);
             foreach ((string name, TetherScenarios.Wet w, double film) in new[]
             {
                 ("dry", dry, 0.0), ("rain", rain, t.Number("fiber.wet_film_rain_m")), ("severe", severe, t.Number("fiber.wet_film_severe_m")),

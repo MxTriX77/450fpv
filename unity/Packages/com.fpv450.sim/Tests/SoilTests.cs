@@ -150,7 +150,7 @@ namespace Fpv450.Sim.Tests
             foreach (string name in new[] { "dirt_track", "belt_straw", "tilled", "crater_spoil" })
             {
                 double last = 0;
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                 {
                     SoilScenarios.Rest r = SoilScenarios.Resting(spec, SoilScenarios.Floor(name), default, rain);
                     double sink = 0;

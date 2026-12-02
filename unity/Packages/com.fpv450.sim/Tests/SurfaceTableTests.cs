@@ -102,7 +102,7 @@ namespace Fpv450.Sim.Tests
             }
             Assert.That(SurfaceTable.MoistureOf(RainLevel.Sunny), Is.EqualTo(Moisture.Dry), "D-021: Sunny means dry");
             Assert.That(SurfaceTable.MoistureOf(RainLevel.Rain), Is.EqualTo(Moisture.Wet));
-            Assert.That(SurfaceTable.MoistureOf(RainLevel.SevereRain), Is.EqualTo(Moisture.Saturated));
+            Assert.That(SurfaceTable.MoistureOf(RainLevel.SevereThunderstorm), Is.EqualTo(Moisture.Saturated));
 
             // One value's label removed: refused, naming the surface, the field and the missing label.
             string noLabel = Edit(Text(), "\"belt_straw\"|\"wet\"|\"bearing_n_per_m3\"", "\"label\": \"derived\", ", "");

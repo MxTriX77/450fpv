@@ -20,7 +20,7 @@ namespace Fpv450.FlightBench
             DroneSpec spec = PoweredFlightCase.Drone();
             double low = WindHarness.BeltHeightOf(2, 5);
             FlightSetup setup = WindHarness.Setup(spec, WindLevel.Severe, 1, low, belt: true, drag: true, out double courseDeg, out _);
-            setup.Rain = RainLevel.SevereRain;
+            setup.Rain = RainLevel.SevereThunderstorm;
             var core = new FlightCore(setup);
             CrosswindScenario.Arm(core);
             var pilot = new HarnessPilot(core.Controller) { Course = courseDeg * 0.017453292519943295, Height = low };

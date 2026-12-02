@@ -142,7 +142,7 @@ namespace Fpv450
 
                 // The stills as the flight draws them: fog, extinction (the class's middle rate) and the camera's post.
                 float rainBeta = WetSurfaces.ExtinctionPerM(RainLevel.Rain, WetSurfaces.ClassMiddle(RainLevel.Rain));
-                float severeBeta = WetSurfaces.ExtinctionPerM(RainLevel.SevereRain, WetSurfaces.ClassMiddle(RainLevel.SevereRain));
+                float severeBeta = WetSurfaces.ExtinctionPerM(RainLevel.SevereThunderstorm, WetSurfaces.ClassMiddle(RainLevel.SevereThunderstorm));
                 Color[] sunny = Still(camera, ldr, Path.Combine(folder, v.Id + "-sunny.png"));
                 WetLook.Apply(WetState.Wet, rainBeta, hard);
                 Still(camera, ldr, Path.Combine(folder, v.Id + "-rain.png"));
@@ -151,7 +151,7 @@ namespace Fpv450
                 WetLook.Restore();
                 Outline(sunny, v.PatchRect, Path.Combine(folder, v.Id + "-patch.png"));
                 Debug.Log($"{Tag} {v.Id}: stills Sunny, Rain ({rainBeta * 1000f:0.000}/km at {WetSurfaces.ClassMiddle(RainLevel.Rain):0.0} mm/h) and Severe rain " +
-                          $"({severeBeta * 1000f:0.000}/km at {WetSurfaces.ClassMiddle(RainLevel.SevereRain):0.0} mm/h) in {folder}");
+                          $"({severeBeta * 1000f:0.000}/km at {WetSurfaces.ClassMiddle(RainLevel.SevereThunderstorm):0.0} mm/h) in {folder}");
 
                 // The law's check: no fog, no extinction, no post.
                 bool fog = RenderSettings.fog;

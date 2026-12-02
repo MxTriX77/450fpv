@@ -8,14 +8,13 @@ namespace Fpv450.Sim.Wind
     /// The rain of a flight (D-021, PHY-17, D-146): the pilot's own setting, chosen independently of the wind level, never drawn.
     /// Sunny is dry (no rain on the body; the rain-rate signal reads 0). SevereThunderstorm is the heavy class's rain (to model
     /// 109 "Severe rain", the same value and the same rain) and, at a pilot's wind level, the storm's wind on top of the chosen
-    /// wind (StormWind, w23-storm-and-rain design 2; FlightSetup.RainWithoutStorm flies the rain alone). SevereRain is the
-    /// old name of that value, kept until the app moves off it (w23-storm-and-rain 1.4); RainLevels has the one name to write
-    /// and reads both.
+    /// wind (StormWind, w23-storm-and-rain design 2; FlightSetup.RainWithoutStorm flies the rain alone). Its old name,
+    /// "SevereRain", is text only now (w23-storm-and-rain 1.4); RainLevels has the one name to write and reads both.
     /// </summary>
-    public enum RainLevel : byte { Sunny = 0, Rain = 1, SevereThunderstorm = 2, SevereRain = SevereThunderstorm }
+    public enum RainLevel : byte { Sunny = 0, Rain = 1, SevereThunderstorm = 2 }
 
-    /// <summary>The rain levels' names (D-146): one fixed name out, both of the Severe thunderstorm's names in. An enum with two
-    /// names for a value prints either, so nothing that is kept or compared prints the enum itself.</summary>
+    /// <summary>The rain levels' names (D-146): one fixed name out, both of the Severe thunderstorm's names in. Nothing that
+    /// is kept or compared prints the enum itself.</summary>
     public static class RainLevels
     {
         /// <summary>The level's identifier, as a setup, a command line and a log's dump write it: "Sunny", "Rain",
