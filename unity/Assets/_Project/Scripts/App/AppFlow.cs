@@ -90,6 +90,10 @@ namespace Fpv450.App
             ReadProfile();
             Debug.Log("[App] menu: Play, Calibrate, Exit (" + (AppData.Review ? "a review build" : "the pilot's build")
                       + "); data under " + AppData.Root + "; profile folder " + Application.persistentDataPath);
+            // A scripted run goes on with another window in front. The player pauses there (runInBackground is off), which holds
+            // the script's last keys while the physics flies on.
+            if (Array.Exists(Environment.GetCommandLineArgs(), a => a == "-smoketest" || a == "-farmbench" || a == "-plantbench"))
+                Application.runInBackground = true;
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-smoketest") >= 0) StartCoroutine(Smoke());
             else if (AppData.Review && Array.IndexOf(Environment.GetCommandLineArgs(), "-farmbench") >= 0) StartCoroutine(Bench());
             else if (AppData.Review && Array.IndexOf(Environment.GetCommandLineArgs(), "-plantbench") is int plants && plants >= 0 && plants + 1 < Environment.GetCommandLineArgs().Length)

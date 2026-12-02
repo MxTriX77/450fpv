@@ -114,6 +114,9 @@ namespace Fpv450.App
         /// <summary>The OSD's content (p4-feed 1.5), as the feed draws it.</summary>
         public FlightOsd Osd => _signals.Osd;
 
+        /// <summary>The feed's signals in this flight (the scene's luminance the camera's exposure reads; the pieces', 1.4).</summary>
+        public FlightFeedSignals Signals => _signals;
+
         /// <summary>The props' drawing (w13-props-in-frame): the current flight's rotors, turning.</summary>
         public PropView Props => _props;
 
@@ -130,6 +133,9 @@ namespace Fpv450.App
         FiberView _fiber;
         readonly LegView _legs = new LegView();
         readonly PropView _props = new PropView();
+        readonly LensView _lens = new LensView();
+        bool _lensShown;
+        FeedOutput _lensFeed;
         readonly FlightFeedSignals _signals = new FlightFeedSignals();
         GameObject _model, _stand;
         DroneSpec _spec;
@@ -332,10 +338,45 @@ namespace Fpv450.App
             }
             PlaceCamera(_camera.transform, _body, CameraMount, Chase);
             Latch(session, thisFlight);
+            if (thisFlight) Lens(session, pair.Signals);
             NearTerrain(_body.position);
             if (_look != null) _look.UpdateFog(_camera);
             Cursor.visible = session.State != SessionState.Flying || Covered;
             Summarise(session);
+        }
+
+        /// <summary>The water on the FPV camera's lens (w21-rain-on-camera 1.2): the current flight's, from its physics.</summary>
+        public LensView LensWater => _lens;
+
+        // The water on the lens (w21-rain-on-camera 1.2, FEED-13): the flight's LensWater from its first pose's rain rate (0 when
+        // Sunny: the lens stays dry), stepped on the published poses every frame, and its drops drawn through the feed in the FPV
+        // view only (the chase camera has no glass). The map is uploaded when its water moved, the view changed or the feed restarted.
+        void Lens(FlightSession session, in FeedSignals signals)
+        {
+            if (_rig == null || !_rig.Running || _spec == null) return;
+            if (_lens.Flight != session.Flights)
+            {
+                if ((signals.Live & FeedSignalSet.RainRate) == 0) return;
+                _lens.Begin(session.Flights, _spec, session.Setup.Mass, signals.RainRateMmPerHour, session.Seed);
+                _lensShown = false;
+                Debug.Log($"[Flight] lens: {signals.RainRateMmPerHour:0.0} mm/h of rain from the physics, the lens's water drawn from its LensWater " +
+                          (signals.RainRateMmPerHour > 0 ? "(drops, trails' pearls)" : "(Sunny: dry)"));
+            }
+            bool changed = _lens.Advance(session.Poses);
+            bool show = !Chase && _lens.Map.Wet;
+            if (changed || show != _lensShown || _rig.Feed != _lensFeed)
+            {
+                _rig.ShowLens(show ? _lens.Map : null);
+                _lensShown = show;
+                _lensFeed = _rig.Feed;
+            }
+        }
+
+        // No water drawn until the next flight's lens begins.
+        void DryLens()
+        {
+            if (_rig != null && _rig.Running) _rig.ShowLens(null);
+            _lensShown = false;
         }
 
         /// <summary>The view (D-055): the camera, a child of the drone's body, at the lens (the mount, looking along +z),
@@ -466,6 +507,7 @@ namespace Fpv450.App
         void Show(FlightSession session)
         {
             Unlatch();
+            DryLens(); // the last flight's water goes with its drone; this one's begins at its first pose
             ShownFlight = session.Flights;
             _previewed = null; // the next wait for the radio previews again
             _armedOnce = false;
@@ -514,7 +556,7 @@ namespace Fpv450.App
             _signals.Osd.Reset(); // a fresh pack: the filters and the charge used start again
             _signals.Osd.MinCheck = setup.Settings.min_check; // the throttle element's 0 %
             if (_rig != null && _rig.Running) NewFlightFeed(_rig.Events); // a whole line: the last flight's loss ends (D-087)
-            Look(session.Choices);
+            Look(session.Choices, session.Core.Rain?.RateMmPerHour ?? 0);
         }
 
         // A prefab's instance, drawn only: its colliders go, since PhysX stays out of the flight, whose contacts are
@@ -526,14 +568,17 @@ namespace Fpv450.App
             return go;
         }
 
-        void Look(FlightChoices c)
+        // The look of the choices; rateMmPerHour is the flight's rain rate (RainField's draw), or its class's middle before one.
+        void Look(FlightChoices c, double rateMmPerHour)
         {
             _signals.Stub.TimeOfDayHours = (float)c.TimeOfDay;
             if (_look == null)
             {
                 // The farmland keeps the friend's light (D-088, w3-farmland-ground design 3.1): its sun, sky, fog and volume
-                // as the scene has them. The setup's time of day and rain go to the log and the physics, not to the look.
-                Debug.Log($"[Flight] look: the scene's own light; the setup's {SetupScreen.Clock(c.TimeOfDay)} and {c.Rain} leave it as it is");
+                // as the scene has them. The setup's time of day goes to the log and the physics, not to the look; the rain
+                // wets its surfaces (w21-rain-on-camera 1.3) under that light.
+                Debug.Log($"[Flight] look: the scene's own light; the setup's {SetupScreen.Clock(c.TimeOfDay)} leaves it as it is, {c.Rain} wets it");
+                Wet(c, rateMmPerHour);
                 return;
             }
             LookPreset sky = Preset(c.Rain == Rain.Sunny ? "day" : "overcast");
@@ -545,8 +590,17 @@ namespace Fpv450.App
                 _look.fogScaleHeightM = sky.fog_scale_height_m;
             }
             _look.Apply();
+            Wet(c, rateMmPerHour); // after the light: the rain's extinction takes the fog's colour
             Debug.Log($"[Flight] look: {SetupScreen.Clock(c.TimeOfDay)}, {c.Rain} as the {(sky != null ? sky.name : "scene's")} sky, cover {_look.cloudCover:0.##}, " +
                       $"sun {_look.State.SunElevationDeg:0.0}° up");
+        }
+
+        // The wet look (w21-rain-on-camera 1.3, VIS-03): the sim's moisture for the rain, its drops' extinction at the rate, and
+        // the sim's rigid surfaces for Severe rain's standing water. Sunny restores what a rain changed, and nothing else.
+        void Wet(FlightChoices c, double rateMmPerHour)
+        {
+            SessionInputs inputs = Host.Inputs;
+            WetSurfaces.Apply(WetSurfaces.LevelOf(c.Rain), rateMmPerHour, inputs?.Materials, inputs?.Surfaces);
         }
 
         // While the radio is awaited (before the first flight, or after a Fly or a Restart): the view from the chosen
@@ -557,6 +611,7 @@ namespace Fpv450.App
             FlightChoices c = inputs.Choices;
             if (ReferenceEquals(c, _previewed)) return;
             _previewed = c;
+            DryLens();
             _fiber.End();
             _legs.Bind(null, null);
             _props.Bind(null, null);
@@ -569,7 +624,7 @@ namespace Fpv450.App
             _body.SetPositionAndRotation(new Vector3((float)at.X, ground + PreviewHeightM, (float)at.Z), Quaternion.Euler(0f, (float)(at.Yaw * 180 / Math.PI), 0f));
             _signals.Osd.Reset(); // the OSD as before the first flight, disarmed, not the last flight's end
             _signals.Update(default, false, 0, 0, 0);
-            Look(c);
+            Look(c, WetSurfaces.ClassMiddle(WetSurfaces.LevelOf(c.Rain)));
         }
 
         LookPreset Preset(string name)
@@ -737,7 +792,11 @@ namespace Fpv450.App
             ? "Arm: Enter, with the throttle down (S)"
             : "Arm: switch off, then on, with the throttle down";
 
-        void OnDisable() => Cursor.visible = true;
+        void OnDisable()
+        {
+            Cursor.visible = true;
+            WetLook.Restore(); // the rain's twins and keyword go with the flight
+        }
 
         static Vector3 V(in Double3 v) => new Vector3((float)v.X, (float)v.Y, (float)v.Z);
         static Quaternion Q(in Quat q) => new Quaternion((float)q.X, (float)q.Y, (float)q.Z, (float)q.W);
