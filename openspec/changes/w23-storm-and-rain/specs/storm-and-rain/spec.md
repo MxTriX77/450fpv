@@ -57,3 +57,15 @@ The Severe thunderstorm SHALL keep Severe rain's rain and add a storm wind on to
 #### Scenario: Old names still read
 - **WHEN** a saved setup or a log names "SevereRain"
 - **THEN** it reads as the Severe thunderstorm's rain, and the old log still replays bit for bit on its own model
+
+### Requirement: Each flight draws its lens
+Each flight SHALL draw its lens as bare glass or a water-repellent coating at a drawn wear, from the flight's seed in the lens's own stream, with the coating's angles and hysteresis from published measurements; the draw SHALL be logged and replayable, and the lens's water and its drawing SHALL follow the drawn angles.
+
+#### Scenario: A coated lens sheds beads at speed
+- **WHEN** a flight's lens is drawn coated and flown at the speeds the published shedding gives
+- **THEN** beads run off the lens, and a bare lens at the same speed keeps its small drops
+
+#### Scenario: Steep drops draw a dark rim
+- **WHEN** a drop's edge is steeper than total internal reflection allows
+- **THEN** its rim is drawn dark by the computed reflection, and a bare lens's flat caps draw no rim
+

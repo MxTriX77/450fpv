@@ -21,6 +21,9 @@ Each task is its own branch off the build branch (`unity/physics/physics-integra
   - Proof: captures in Rain and Severe thunderstorm, hover and forward flight, through the feed; the frame cost on AC.
 - [ ] 1.4 [game-developer] **The setup says "Severe thunderstorm"** (D-146). Opus, Quick. The label, the saved string (the old one still loads, through `JsonStore`'s rain names), the summary and the OSD where they name the rain. Waits 1.2's names.
 
+- [ ] 1.5 [physics-engineer] **The lens drawn per flight: bare or coated** (D-147). Fable, Complex. Stacked on 1.1 (PR 310). Research: water-repellent coatings on small camera lenses (silicone and fluoro coatings of the Rain-X kind, factory hydrophobic coatings): static, advancing and receding angles, hysteresis, wear with time, UV and abrasion; how common they are on FPV cameras (assumed and labelled if unpublished). Design in `design.md` (§1.5) first. The lens's spec drawn per flight in the lens's own stream (bare glass, or a coating at a drawn wear), logged and replayable; shedding, impacts and drying follow the drawn angles by 1.1's laws. The flight unchanged.
+- [ ] 1.6 [tech-artist] **Steep drops drawn** (D-147, FEED-13). Fable, Complex. `Feed/Core/LensMap` and the lens passes in `Shaders/Feed.shader` take caps at the drawn receding angle up to the coating's (today they reject 90° and over), with the rim's total internal reflection from Snell's law (`lens-drops.md` §8: a drop steeper than 49° at its edge reflects and draws a dark band), never by eye. `App/LensView` passes the flight's drawn angle. GPU proofs owed.
+
 ## 2. Close
 
 - [ ] 2.1 [qa-engineer] **Review** against the spec's scenarios; a build of the build branch with all four, smoke test PASS.
