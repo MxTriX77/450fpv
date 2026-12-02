@@ -120,6 +120,11 @@ namespace Fpv450.App
         readonly ComputeShader _cs;
         readonly int _kernel;
         readonly ComputeBuffer _noWash, _bandBuf, _openWave, _openRate, _openAmp, _stripWave, _stripAmp, _wakeWave, _wakeAmp, _wakeFrame;
+
+        // The bands' rows as uploaded, each band's wake eddies' share without a storm's gain, and the gain the rows carry.
+        readonly float[] _bands;
+        readonly double[] _bandWake;
+        double _bandGain = 1;
         readonly ComputeBuffer[] _dispatchBands = new ComputeBuffer[Dispatches.Length];
         readonly RenderTexture[] _out = new RenderTexture[Levels];
         readonly Vector4[] _boxes = new Vector4[Levels];
@@ -195,19 +200,21 @@ namespace Fpv450.App
 
             _noWash = new ComputeBuffer(1, 16);
             _bandBuf = new ComputeBuffer(PlantBands.Count, 13 * sizeof(float));
-            var bands = new float[PlantBands.Count * 13];
+            _bands = new float[PlantBands.Count * 13];
+            _bandWake = new double[PlantBands.Count];
             for (int b = 0; b < PlantBands.Count; b++)
             {
                 PlantMechanics m = mechanics[b];
                 // The wake eddies' share over √(T² − 1) at the band's load height, outside a strip: σ_u times the profile's taper
-                // there (WindField.PlantOpen's).
+                // there (WindField.PlantOpen's), without a storm's gain: Draw scales it by the frame's.
                 double h = PlantBands.Elevation(b) + m.LoadPoint, wake = wind.HasProfile && h - wind.Preset.Displacement > wind.Preset.Roughness
                     ? wind.SigmaH * Math.Min(1, (h - wind.Preset.Displacement) / wind.Preset.TaperHeight) : 0;
+                _bandWake[b] = Math.Max(0, wake);
                 double[] row = { m.Stiffness, m.Inertia, m.Weight, m.Damping, m.StemDrag, m.FoliageDrag, m.Reconfigure, m.Vogel,
-                    m.DragFrom, m.DragTo, m.LoadPoint, PlantBands.Elevation(b), Math.Max(0, wake) };
-                for (int k = 0; k < 13; k++) bands[b * 13 + k] = (float)row[k];
+                    m.DragFrom, m.DragTo, m.LoadPoint, PlantBands.Elevation(b), _bandWake[b] };
+                for (int k = 0; k < 13; k++) _bands[b * 13 + k] = (float)row[k];
             }
-            _bandBuf.SetData(bands);
+            _bandBuf.SetData(_bands);
             _openWave = new ComputeBuffer(_openWaveData.Length, 16);
             _openRate = new ComputeBuffer(_openRateData.Length, 4);
             _openAmp = new ComputeBuffer(amp.Length, 16);
@@ -385,6 +392,16 @@ namespace Fpv450.App
             _stripWave.SetData(_stripWaveData);
             _stripAmp.SetData(_stripAmpData);
             _wakeFrame.SetData(_wakeFrameData);
+
+            // The bands' wake eddies at the frame's storm gain (WindField.GainAt, as PlantOpen's taper carries it); 1 without a
+            // storm, so the rows stay as built.
+            double gain = _wind.GainAt(t);
+            if (gain != _bandGain)
+            {
+                for (int b = 0; b < _bandWake.Length; b++) _bands[b * 13 + 12] = (float)(_bandWake[b] * gain);
+                _bandBuf.SetData(_bands);
+                _bandGain = gain;
+            }
 
             _cs.SetVector("_Origin", new Vector4((float)o.X, 0, (float)o.Z, 0));
             _cs.SetInt("_OpenCount", _open.Length);
