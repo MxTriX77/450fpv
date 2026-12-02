@@ -104,8 +104,8 @@ namespace Fpv450.Sim.Wind
         /// <summary>Air's kinematic viscosity, m²/s (published, 15–20 °C; DustLaw's).</summary>
         public double AirViscosity = 1.5e-5;
 
-        /// <summary>A drop's drag coefficient on its side silhouette: 1 (assumed; it gives the published depinning thresholds in a
-        /// boundary layer and in a jet, lens-drops.md §5).</summary>
+        /// <summary>A drop's drag coefficient on its side silhouette: 1 (assumed; it gives the published depinning threshold in
+        /// impinging jets and under a third of a plate's, the mobile end of what the sources support: lens-drops.md §9).</summary>
         public double DragCoefficient = 1;
 
         /// <summary>Le Grand et al.'s slope s in Ca = s·(F − F_ret)/(γ·V^⅓): 0.006 (derived from their 0.0067–0.0113, scaled to
