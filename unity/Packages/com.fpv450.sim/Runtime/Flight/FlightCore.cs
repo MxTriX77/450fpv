@@ -483,6 +483,7 @@ namespace Fpv450.Sim.Flight
                 if (setup.Propulsion != null)
                     for (int i = 0; i < 4; i++) _tetherHubs[i] = setup.Propulsion.Motors[i].Position;
             }
+            Phases = new PhaseTimes();
         }
 
         /// <summary>The pieces the legs dropped (p7g-legs 1.3), or null without the legs' law.</summary>
@@ -580,9 +581,27 @@ namespace Fpv450.Sim.Flight
         /// or ContactSpec.BladeStrikes off.</summary>
         public Contact.PropStrikes Strikes => _strikes;
 
+        PhaseTimes _phases;
+
+        /// <summary>
+        /// The step's phase timer (r1-measurements 1.04, PLT-04): on from the core's build, in the player and in every tool;
+        /// null switches it off. Set it between steps. No result depends on it (PhaseTimes).
+        /// </summary>
+        public PhaseTimes Phases
+        {
+            get => _phases;
+            set
+            {
+                _phases = value;
+                if (_tether != null) _tether.Phases = value;
+                if (_strikes != null) _strikes.Phases = value;
+            }
+        }
+
         /// <summary>One 1 ms step with the stick sample in force (StickSample, "the timing contract").</summary>
         public void Advance(in StickSample stick)
         {
+            _phases?.Begin();
             ref FlightState s = ref _state;
             _events.Clear();
             // After the line's break no frame reaches the controller: it flies its failsafe's sample (p7d-tether 1.8).
@@ -590,12 +609,14 @@ namespace Fpv450.Sim.Flight
             _stick = flown;
             s.BladeStrikes = default;
             Corners angles = s.RotorAngle; // where the blades start the step, for their passes (PropStrikes)
+            _phases?.Mark(StepPhase.Wind);
             _windBatch?.Join(); // nothing evaluates the wind while its frame changes
             BeginWind(s);
             PostWind(s); // the step's points on the worker, from the frame just begun
 
             // The net force (world, N) and the net moment about the CoM (body, N·m), weight aside; the air's share
             // of them in body axes.
+            _phases?.Mark(StepPhase.Propulsion);
             ref readonly MassProperties body = ref _mass.Properties;
             Double3 force = default;
             Double3 moment = default;
@@ -603,13 +624,16 @@ namespace Fpv450.Sim.Flight
             if (_fc == null) s.Armed = flown.Arm;
             else Propel(ref s, flown, body, ref force, ref moment, ref airForce, ref airMoment);
             Guard(force, moment, s, "propulsion");
+            _phases?.Mark(StepPhase.Drag);
             if (_aero != null) Drag(s, body, ref airForce, ref airMoment);
             Guard(airForce, airMoment, s, "aerodynamics");
             Double3 airWorld = s.Attitude.Rotate(airForce);
             force = force + airWorld;
             moment = moment + airMoment;
+            _phases?.Mark(StepPhase.Forces);
             if (_contacts != null) _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
             Guard(force, moment, s, "contacts");
+            _phases?.Mark(StepPhase.Rest);
             if (_tether != null) TetherForce(s, body, ref force, ref moment);
             Guard(force, moment, s, "tether");
 
@@ -633,17 +657,20 @@ namespace Fpv450.Sim.Flight
                 _loose.Step(_wind);
                 if (_contacts.RestructurePending) Rebuild(_contacts.Restructure(s, _events), ref s, true);
             }
+            _phases?.Mark(StepPhase.Sweeps);
             if (_contacts != null) _contacts.Sense(was, ref s, _events);
             Guard(default, default, s, "contact sense");
             // The blades' passes across what the discs cut: their work off the rotors, their impulses on the body, the damage
             // they leave (p7f-damage design 6), after the move as the strikes are sensed.
             if (_strikes != null)
             {
+                _phases?.Mark(StepPhase.Passes);
                 _strikes.Apply(angles, ref s, body, _events, _rotorThrust);
                 // Each strike's push along its rotor's axis loads its arm at the tip in this step (w9-village-physics 2.2, G8).
                 if (_modes != null && ModesSpec.StrikeLoad) _modes.Strike(ref s.ModeRate, ref _modeAccel, _strikes.TipImpulse, Dt);
                 Guard(default, default, s, "prop strikes");
             }
+            _phases?.Mark(StepPhase.Rest);
             _contacts?.Shafts?.Trace(s, ref _trace); // the shafts after the strikes that bend them (p7f-damage 1.6)
             if (_vibration != null) _vibration.Add(CameraAcceleration(was, s), FieldSteps);
 
@@ -651,10 +678,12 @@ namespace Fpv450.Sim.Flight
             // mass and the airframe's modes follow, the body's motion kept (RigidBody: the state is the body origin's).
             if (_tether != null)
             {
+                _phases?.Mark(StepPhase.LineCore);
                 _tether.Ground(_contacts != null && _trace.ContactsTouching > 0,
                     _contacts != null ? _trace.LegLoad.RearRight + _trace.LegLoad.FrontRight + _trace.LegLoad.RearLeft + _trace.LegLoad.FrontLeft : 0,
                     _mass.Properties.Mass * -Gravity.Y);
                 _tether.Step(s, _tetherHubs, _rotorThrust, _wind, _events, ref _trace.Tether, angles);
+                _phases?.Mark(StepPhase.LineCore);
                 if (_tether.MassChanged)
                 {
                     _mass.SetPartMass(_tether.CoilPart, _tether.CoilMass);
@@ -664,14 +693,19 @@ namespace Fpv450.Sim.Flight
                 if (_tether.Link != null) LinkField();
             }
 
+            _phases?.Mark(StepPhase.Wind);
             if (_windBatch != null) TraceWind();
 
             // The film takes the water the drops brought this step; the next step flies its mass.
-            if (_rain == null) return;
-            _rain.Fill(_rainMassRate, Dt);
-            if (!Finite(_rain.FilmMass)) throw new NonFiniteStateException("the rain film's mass", "rain", s.Step);
-            _mass.SetPartMass(_filmPart, _rain.FilmMass);
-            _trace.FilmMass = _rain.FilmMass;
+            if (_rain != null)
+            {
+                _phases?.Mark(StepPhase.Drag);
+                _rain.Fill(_rainMassRate, Dt);
+                if (!Finite(_rain.FilmMass)) throw new NonFiniteStateException("the rain film's mass", "rain", s.Step);
+                _mass.SetPartMass(_filmPart, _rain.FilmMass);
+                _trace.FilmMass = _rain.FilmMass;
+            }
+            _phases?.End();
         }
 
         static bool Finite(double x) => x - x == 0; // false for NaN and ±∞ (basic operations only)

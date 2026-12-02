@@ -151,6 +151,9 @@ namespace Fpv450.Sim.Contact
         /// <summary>The soil passes that drew for a stone so far ("soil.stones": the next draw's index).</summary>
         public ulong StoneDraws => _stoneDraws;
 
+        /// <summary>The step's phase timer, whose strikes' parts Apply marks (FlightCore.Phases sets it), or null for none.</summary>
+        public PhaseTimes Phases;
+
         public PropStrikes(ContactModel contacts, FlightWorld world, Propulsion propulsion, PropulsionSpec propulsionSpec, FlightRandom random)
         {
             _contacts = contacts ?? throw new ArgumentNullException(nameof(contacts));
@@ -278,9 +281,12 @@ namespace Fpv450.Sim.Contact
         {
             Double3 axis = now.Attitude.Rotate(Up), impulse = default, angular = default;
             int changed = 0, passed = 0;
+            Phases?.Mark(StepPhase.StemsBegin);
             StemsBegin(now, thrust);
             // What the parts fly through (w16 1.5): the stems they push, before the discs meet them, and a crown's leaves.
+            Phases?.Mark(StepPhase.PartStems);
             PartStems(now, body, ref impulse, ref angular);
+            Phases?.Mark(StepPhase.Passes);
             PartLeaves(now, body, ref impulse, ref angular);
             for (int n = 0; n < _discs.Length; n++)
             {
