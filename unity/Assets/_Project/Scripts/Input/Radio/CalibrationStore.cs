@@ -37,22 +37,40 @@ namespace Fpv450.Input.Radio
             Active = profile.Name;
         }
 
-        /// <summary>The store in directory; empty when it has no file yet. A file that is not one throws.</summary>
-        public static CalibrationStore Load(string directory)
+        /// <summary>
+        /// The store in directory, through JsonStore, never throwing: empty when it has no file yet or the file cannot be
+        /// read; a profile that cannot be read in full is left out (a calibration has no default to stand in for a stick),
+        /// and an "active" that cannot be read is none. error says why, or is null.
+        /// </summary>
+        public static CalibrationStore Load(string directory, out string error)
         {
-            var store = new CalibrationStore(directory);
-            if (File.Exists(store.FilePath)) store.Read(File.ReadAllText(store.FilePath, Encoding.UTF8));
+            var problems = new List<string>();
+            CalibrationStore store = Load(directory, problems, out bool whole);
+            error = JsonStore.Message(FileName, problems, whole, whole
+                ? "no profile is in use, and a new calibration replaces it."
+                : "those are left out, and a new calibration replaces them.");
             return store;
         }
 
-        public void Save()
+        /// <summary>The store in directory, as its callers before the tolerant load expect: empty when it has no file yet,
+        /// and a FormatException with the reasons when anything in the file cannot be read.</summary>
+        public static CalibrationStore Load(string directory)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-            string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, ToJson(), new UTF8Encoding(false));
-            if (File.Exists(FilePath)) File.Replace(temp, FilePath, null);
-            else File.Move(temp, FilePath);
+            var problems = new List<string>();
+            CalibrationStore store = Load(directory, problems, out _);
+            return problems.Count == 0 ? store : throw new FormatException(string.Join("; ", problems));
         }
+
+        static CalibrationStore Load(string directory, List<string> problems, out bool whole)
+        {
+            var store = new CalibrationStore(directory);
+            Dictionary<string, object> root = JsonStore.Load(store.FilePath, problems, Format);
+            whole = root == null;
+            if (root != null) store.Read(root, problems);
+            return store;
+        }
+
+        public void Save() => JsonStore.Save(FilePath, ToJson());
 
         public string ToJson()
         {
@@ -93,28 +111,39 @@ namespace Fpv450.Input.Radio
                 .Append(", \"index\": ").Append(I(a.Index)).Append(", \"threshold\": ").Append(I(a.Threshold))
                 .Append(", \"on_high\": ").Append(a.OnHigh ? "true" : "false").Append(" }");
 
-        void Read(string json)
+        void Read(Dictionary<string, object> root, List<string> problems)
         {
-            Dictionary<string, object> root = JsonRead.Object(MiniJson.Parse(json), FileName);
-            if (JsonRead.Text(root, "format") != Format) throw new FormatException(FileName + " is not " + Format);
-            Active = JsonRead.Text(root, "active");
-            if (!(JsonRead.Member(root, "profiles") is List<object> list)) throw new FormatException("'profiles' is not a list");
-            foreach (object item in list)
+            Active = JsonStore.Field(problems, "", () => JsonRead.Text(root, "active"));
+            List<object> list = JsonStore.Field(problems, new List<object>(),
+                () => JsonRead.Member(root, "profiles") as List<object> ?? throw new FormatException("'profiles' is not a list"));
+            for (int i = 0; i < list.Count; i++)
             {
-                Dictionary<string, object> o = JsonRead.Object(item, "a profile");
-                Profiles.Add(new CalibrationProfile
+                try
                 {
-                    Name = JsonRead.Text(o, "name"),
-                    Device = JsonRead.Text(o, "device"),
-                    Roll = Stick(o, "roll"),
-                    Pitch = Stick(o, "pitch"),
-                    Yaw = Stick(o, "yaw"),
-                    Throttle = Stick(o, "throttle"),
-                    Arm = Switch(o, "arm"),
-                    // A profile saved before the restart switch (2026-11-25) has none.
-                    Restart = o.ContainsKey("restart") ? Switch(o, "restart") : new ArmCalibration(),
-                });
+                    Profiles.Add(Profile(list[i]));
+                }
+                catch (FormatException e)
+                {
+                    problems.Add("profile " + (i + 1) + ": " + e.Message);
+                }
             }
+        }
+
+        static CalibrationProfile Profile(object item)
+        {
+            Dictionary<string, object> o = JsonRead.Object(item, "a profile");
+            return new CalibrationProfile
+            {
+                Name = JsonRead.Text(o, "name"),
+                Device = JsonRead.Text(o, "device"),
+                Roll = Stick(o, "roll"),
+                Pitch = Stick(o, "pitch"),
+                Yaw = Stick(o, "yaw"),
+                Throttle = Stick(o, "throttle"),
+                Arm = Switch(o, "arm"),
+                // A profile saved before the restart switch (2026-11-25) has none.
+                Restart = o.ContainsKey("restart") ? Switch(o, "restart") : new ArmCalibration(),
+            };
         }
 
         static ArmCalibration Switch(Dictionary<string, object> profile, string key)
@@ -122,7 +151,8 @@ namespace Fpv450.Input.Radio
             Dictionary<string, object> o = JsonRead.Object(JsonRead.Member(profile, key), "'" + key + "'");
             return new ArmCalibration
             {
-                Control = (ArmControl)Enum.Parse(typeof(ArmControl), JsonRead.Text(o, "control"), true),
+                Control = Enum.TryParse(JsonRead.Text(o, "control"), true, out ArmControl control) ? control
+                    : throw new FormatException("'control' is not one of " + string.Join(", ", Enum.GetNames(typeof(ArmControl)))),
                 Index = JsonRead.Int(o, "index"),
                 Threshold = JsonRead.Int(o, "threshold"),
                 OnHigh = JsonRead.Bool(o, "on_high"),
