@@ -1,0 +1,14 @@
+# The sim suite's known-red tests at the refactor's base commit 978373b6 (unit 1.01, D-130, D-131).
+# Suite: dotnet test tools/simtests -c Release --logger trx (1,080 tests: 1,046 run, 1,039 pass, 7 fail, 34 Explicit).
+# Two runs failed exactly these 7 with the same values; none is unstable. Evidence: docs/reviews/refactor-baseline.md.
+# One fully qualified NUnit name a line (TRX: TestMethod className + "." + UnitTest name). Lines starting with # are comments.
+# "The same as before" compares the failing names with this list, never the count: a name here that passes, or a
+# failing name not here, is a difference to explain. Nobody edits this list except a unit whose own files fix or break
+# one of these tests, and its handoff says so.
+Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
+Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
+Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
+Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
+Fpv450.Sim.Tests.TipTests.ALandingOnSodHasTheDronesWeight
+Fpv450.Sim.Tests.TipTests.TipsInTheSoilHoldAPushAcross
+Fpv450.Sim.Tests.TipTests.TwoSeedsStartDifferentlyAndOneReplays
