@@ -73,6 +73,31 @@ namespace Fpv450.Feed.Tests
             }
         }
 
+        // w23-storm-and-rain design 3b.5: the light as drawn sets the exposure. Sunlight with the sun 45° up is the stand-in's
+        // to 2.4 %; under a rain cloud the same sun is 0.78 ms, and a 300 °/s turn sweeps 4 taps a row.
+        [Test]
+        public void TheDrawnLightSetsTheExposure()
+        {
+            Assert.That(RollingShutter.SceneLuminance(45, 1), Is.EqualTo(4000.8).Within(0.5));
+            Assert.That(RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(45, 1)), Is.EqualTo(125.0e-6).Within(0.1e-6));
+            Assert.That(RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(20, 1)), Is.EqualTo(327.8e-6).Within(0.2e-6));
+            double rain = RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(45, 0.16));
+            Assert.That(rain, Is.EqualTo(781.1e-6).Within(0.2e-6));
+            var shutter = new RollingShutter();
+            shutter.Build(Turning(300 * DegToRad), rain, PixelsPerRad);
+            for (int r = 0; r < RollingShutter.Rows; r += 13) Assert.That(shutter.TapsOf(r), Is.EqualTo(4), "row " + r);
+
+            // The shutter's end, 1/50 s under 25 cd/m²: the clear sky's with the sun 0.65° under the horizon.
+            Assert.That(RollingShutter.ExposureS(25.1f), Is.LessThan(RollingShutter.MaxExposureS));
+            Assert.That(RollingShutter.ExposureS(24.9f), Is.EqualTo(RollingShutter.MaxExposureS));
+            Assert.That(RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(-0.6, 1)), Is.LessThan(RollingShutter.MaxExposureS));
+            Assert.That(RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(-0.7, 1)), Is.EqualTo(RollingShutter.MaxExposureS));
+
+            // A night is never 0, which would read as unmeasured and take the daylight's exposure.
+            Assert.That((float)RollingShutter.SceneLuminance(-40, 1), Is.GreaterThan(0f));
+            Assert.That(RollingShutter.ExposureS((float)RollingShutter.SceneLuminance(-40, 0.16)), Is.EqualTo(RollingShutter.MaxExposureS));
+        }
+
         // fpv-camera's "A still drone shows a still picture".
         [Test]
         public void AStillCameraReadsTheReference()

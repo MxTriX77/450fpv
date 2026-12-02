@@ -26,6 +26,7 @@ namespace Fpv450.App
         LookSetup _look;
         Light _sun;
         PlantAir _air;
+        double _rate;
         Terrain[] _terrains = new Terrain[0];
         int _built = -1;
         readonly Vector3[] _wind = new Vector3[RainAir.WindCorners];
@@ -92,7 +93,7 @@ namespace Fpv450.App
             }
 
             float measured = _flight.Signals.SceneLuminance;
-            ExposureS = measured > 0f ? RollingShutter.ExposureS(measured) : RainStreaks.ExposureS(SunElevationDeg());
+            ExposureS = measured > 0f ? RollingShutter.ExposureS(measured) : RainStreaks.ExposureS(_rate, SunElevationDeg());
             FpvCamera rig = eye.GetComponent<FpvCamera>();
             bool feed = rig != null && rig.Running;
             RainAir.Frame(new RainAirFrame
@@ -128,13 +129,14 @@ namespace Fpv450.App
                 return;
             }
             RainPreset p = rain.Preset;
+            _rate = rain.RateMmPerHour;
             if (!RainAir.Begin(rain.RateMmPerHour, p.DropScale, p.DropExponent, p.FallA, p.FallB, p.FallC, session.Seed, FeedSettings.Load()))
                 return;
             _air = new PlantAir(core.Wind);
             _terrains = Terrain.activeTerrains;
             Debug.Log($"[Rain] flight {session.Flights}: {rain.RateMmPerHour:0.0} mm/h in the air, {RainAir.Drops} drops in {RainAir.Bins.Length} windows " +
-                      $"(the largest {RainAir.Bins[RainAir.Bins.Length - 1].Side:0.0} m across), exposed {RainStreaks.ExposureS(SunElevationDeg()) * 1e3:0.00} ms " +
-                      $"under the rain's cloud with the sun {SunElevationDeg():0.0}° up");
+                      $"(the largest {RainAir.Bins[RainAir.Bins.Length - 1].Side:0.0} m across), exposed {RainStreaks.ExposureS(_rate, SunElevationDeg()) * 1e3:0.00} ms " +
+                      $"under the rain's own cloud with the sun {SunElevationDeg():0.0}° up");
         }
 
         void Stop()
@@ -151,7 +153,7 @@ namespace Fpv450.App
         {
             if (_look != null) return _look.State.SunElevationDeg;
             if (_sun != null) return Mathf.Asin(Mathf.Clamp(-_sun.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
-            return (float)RainStreaks.AssumedSunDeg;
+            return (float)RollingShutter.AssumedSunDeg;
         }
 
         // The drawn ground's height under a point, m: the terrain there (the farmland's hills, the sim's heightfield), or the
