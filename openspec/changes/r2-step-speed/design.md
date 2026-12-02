@@ -1,0 +1,108 @@
+# Design: r2-step-speed
+
+## Context
+
+See proposal.md for why. The evidence, by audit and section name (the audits and the plan of works are the orchestrator's local planning files in `.claude/refactor/`, not in the repository, so they are cited and not copied):
+
+- **Physics audit:** §1.2 "Where a step's time goes", §1.3 "Steady or spiky", §1.4 (its last part: the generated code), §1.5 "The threading model"; problems 2 and 8; proposals P2 (the IL2CPP code-quality pass), P6 (its parts P6b and P6c), P10 (the line's hot paths), P11 (the stems' rebuild) and P12d (the line cut along its phases; its first part is here); "Held back: these change results"; "Phones, in numbers".
+- **Progress notes of the plan:** the quiet-machine replay of `r1-measurements` 1.04, and its follow-up on `FlightWorld.WirePoints`.
+
+| Fact | Value | Label |
+|---|---|---|
+| The slow flight replayed headless on a quiet machine, .NET as shipped | step mean 193 µs, p50 190 to 253 µs, p99 936 µs | measured (1.04) |
+| The same replay on a loaded machine | mean 583 µs, p50 556 µs, p99 1,638 µs | measured (the audit's run) |
+| The step's shares | the line 59 %, prop strikes and stems 17 %, propulsion 10 %, contact sweeps 7 % | measured (1.04; the audit's shares hold) |
+| The biggest phases | the line's prepare 17 %, the line's loads 11 %, the stems' begin 10 %, the line's solve 9.5 % | measured (1.04) |
+| The stems on the parts | p50 2.5 µs, p99 112 µs on the quiet machine; p99.9 above 1 ms on the loaded one | measured (1.04; the audit) |
+| World queries a step in the slow flight | 160 shape contacts, 41 static contacts, 13 ground samples, 2 rays, 116 geometry reads | measured (the audit) |
+| The wind at points | 60 points a step at 2.6 µs each, up to 233 cosines a point; about 52 of the points are line nodes | measured (the audit) |
+| The player's IL2CPP flags | null checks and array bounds checks on: 5 of each per wind mode in the inner loop | measured (the build's own files) |
+| The player's C++ configuration | Release, without link-time code generation: nothing inlines across the sim's 17 generated files | measured (the same files) |
+| Methods marked for inlining | 18 | measured (the code) |
+| Interface calls to the world a step | about 350 | measured (the audit) |
+| PLT-04's line | p99 ≤ 300 µs; today's 936 µs misses it 3.1 times | the requirement; the ratio derived |
+| The floor phone's core against this laptop's | about 0.8; a warm phone holds 68 to 83 % of its peak | published scores, the ratio derived (D-130) |
+| A 1 ms step on the floor phone, as a time on this laptop | 0.80 ms at the phone's peak, 0.55 to 0.66 ms once it is warm | derived (D-130) |
+| Today's p50 against those lines | 0.19 to 0.25 ms: under both | derived |
+| Today's p99 against those lines | 0.94 ms: over both. × 0.85 reaches the peak line, × 0.59 the warm line's low end | derived |
+| The batch runner's gain | the step at × 0.80 of one thread with one worker and × 0.70 with three, against × 0.87 today: × 0.92 and × 0.80 of today's step | derived (the audit's shares) |
+| The line's hot paths | 10 to 25 % of the line's time: 6 to 15 % of the step | assumed (the physics audit's guess); the second figure derived |
+| The player's generated code | 1.1 to 1.3 times | assumed (the physics audit's guess); the player only |
+| The three together | × 0.60 to × 0.79 of today's step with one worker; × 0.52 at best with three | derived from the two assumed gains above |
+| The floor phone's fast cores | 2, so at most one worker beside the flight thread | published; the limit derived |
+| Physics model | 109, unchanged | measured (the code) |
+
+## Goals / Non-Goals
+
+**Goals:** the heavy case's tail comes down far enough that the weakest phone the pilot named can hold its 1 ms step, with not one result changed; the pilot gets a smoother flight at gate R2.
+
+**Non-Goals:** see the proposal. In addition, this change adds no physics. The model and its equations, the 1 kHz step, the randomness with its seeded streams and logged draws, and what is logged per step are as they are.
+
+## Decisions
+
+**1. R2's bar is the floor phone's core.** The pilot named the iPhone 11 as the phone the game must work fine on, with the full physics (D-130). The step is single-thread work, so that phone runs it at its single-core ratio to this laptop. The bar is therefore read here, on this laptop:
+
+- **Where:** the scripted heavy bench (`r1-measurements` 1.09) in simbench, the player's compiler (1.11), on a quiet machine with its load printed, with one worker; the figure with no worker is printed beside it, because the floor phone has two fast cores.
+- **The bar:** p99 ≤ 0.80 ms and p50 ≤ 0.30 ms. Then the floor phone at its peak holds its 1 ms step at p99.
+- **The warm line:** p99 ≤ 0.55 ms. Then the floor phone still holds it once it is warm. The gate reports the distance to this line; it is the target, and missing it is named, not hidden.
+- **Labels:** the two lines are **derived** from D-130's ratios. Today's distance to them is **derived** from 1.04's quiet-machine figures, which are .NET's: the player's own figures come from simbench's first run. The whole bar is **assumed** until then, and until a device is measured. Which share of the steps must fit, and the final figures, are QA's to set (planned as D-136).
+- **PLT-04's own line** (p99 ≤ 300 µs on the dev machine) stays as written. The gate reports the distance to it too.
+
+**2. What the lane can promise against that bar.** By the derived and assumed gains in the table, the step with one worker comes to × 0.60 to × 0.79 of today's. The peak line needs × 0.85: inside that range. The warm line needs × 0.59: at the range's hopeful end, or just past it. The tail is also where these units act most: in the audit's start in grass the stems were half the step, and in its low stretch the line was 60 % (**measured**, on the loaded machine).
+
+**3. If the warm line is missed.** Nothing here changes a result to reach it. A phone that is too slow in the heavy stretches flies them with hitches, and past the scheduler's cap in slow motion with exact physics, never with wrong physics. The held-back levers stay the pilot's decision, as a new model.
+
+**4. Bit-identical or not merged.** Every unit proves the goldens, the floor run, the sim suite against the frozen baseline by name, and the replays of the newest local flight logs. A unit that uses the runner proves them with 0, 1 and 3 workers.
+
+**5. A gain is shown by an interleaved A/B.** Old and new run alternately in one process run, on the replay of a logged flight and on the heavy bench, and from 1.11 on in simbench too. Shares and ratios are compared: absolute microseconds moved threefold between the audit's loaded machine and 1.04's quiet one. "Not worse" means the new mean is no more than 1.03 times the old (**assumed** tolerance; each handoff states the spread of its repeated pairs). Three of these A/Bs can share the machine in one group, which is why a run before and a run after are never taken at different times.
+
+**6. The line's contact pass in three stages** (2.07, 2.08, 2.09), all in `FiberContacts.cs`, one unit at a time:
+- **2.07 cuts it:** gather which segment and shape pairs need asking; ask the world; apply the answers in the fixed order. No speed is expected: the bar is "not worse".
+- **2.08 batches the asks** on the runner of `r2-flight-threads` 2.03. An ask is a pure world query, and the world's own rules already make a query reentrant, with the same bits from any thread (**measured**: the query interface's rules and the map's region caches). The answers are stored by index and applied by the flight thread in the fixed order.
+- **2.09 stops asking twice:** a shape's geometry is kept with the near list, since it never changes; and a segment and a shape that are both bit for bit where they were last step keep last step's answer. Each of these is a memo keyed on the exact bits of the inputs: a hit returns what the call would return. Each has a switch for a differential test that must give the same bits with the memo on and off, as the near lists and the certificates already have. Each item is A/B'd alone.
+
+**7. Node wind and drag as one batch over arrays** (2.10). Today the line takes the wind a node at a time. The batch keeps, for each point, the same operations in the same order; only the loop around them changes. Reordering a point's sum, or SIMD that does, is held back.
+
+**8. The cuts' pass only where its inputs changed** (2.11). The pass runs every step for every section today. A skipped section must make the same draws from the same streams in the same order as before: every draw is logged, so the goldens and `flightbench --cuts` catch a slip.
+
+**9. The wind's ground samples in one batch** (2.12): one ask for the step's points in place of one call a point.
+
+**10. The stems' rebuild, only on a proof** (2.13). First the unit establishes whether the stems' cache is a pure acceleration structure, whose contents never change a result. If it is, the cache is built ahead on a worker and swapped in at a fixed step, the protocol the line's caches and the wake grid already use, so the result does not depend on when the worker finishes. If it is not, the unit ends there and its report says why. The bar: the stems on the parts at p99.9 under 200 µs in the heavy bench's grass stretch (**assumed** bar, the physics audit's). Earlier in-place attempts are recorded in `w16-plants-in-the-air`'s design and did not pay.
+
+**11. Contact sweeps and the rotors' rays in batches** (2.14), on the same runner, applied in the fixed order.
+
+**12. The player's compiled code, one step at a time,** each measured alone in simbench:
+- **2.15, the Master configuration:** link-time code generation, so calls inline across the generated files. It is still precise floating point with no wider instruction set, and the scan of `r1-measurements` 1.14 must pass. Its build time is measured beside its step time, because gate R1 just shortened the build (planned as D-138).
+- **2.17, the world without interface dispatch:** in a flight `FlightWorld` holds the sealed map or floor world directly. A wrapped world, as the tools use to time queries, keeps the interface path, and both paths give the same bits.
+- **2.16, checks off and inlining on, in the measured loops only:** the wind, `DetMath`, the chain, the world's queries, the shape math and the stems. The attribute is a plain C# file the engine-free core carries; .NET ignores it, so the tools and the whole suite keep every check. It runs last, when the lane's files are idle.
+- Their gain is unknown until simbench measures it (**assumed**, from the audit's guess: 1.1 to 1.3 times). They are an efficiency item, not the cure for the slow session.
+
+**13. 2.19 ◇ follows the rain-session A/B** (`r1-measurements` 1.05, with 1.16's per-pass times):
+
+| The A/B reproduces the slowdown with | Owner | The unit becomes |
+|---|---|---|
+| Severe rain alone | tech-artist | cut or defer what the rain's drawing costs beside the step; the look unchanged, or the change named |
+| the plants on | physics-engineer | the plants' helpers' count and priority, in the thread policy of `r2-flight-threads` 2.02 |
+| the quiet power mode | none in code | closed: the host block says so in every log |
+| nothing | none | closed as that session's machine state; the next one is caught by the log |
+
+**14. A wrapped world answers its wires** (2.48, Quick). `FlightWorld.WirePoints` asks whether its query is the map itself, so a world wrapped by flightbench's query pass or by the lag tool's timer answers no wire. It reads the terrain's map it already holds. The player never wraps its world, so only the tools change, and a wrapped run then equals the bare one. It lands before 2.17, which holds the same file.
+
+**15. The order on the shared files.** `FiberContacts.cs`: 2.07, 2.08, 2.09. `FiberLine.cs`: `r2-law-switches` 2.04, then 2.07, 2.08, 2.10, 2.11, then `r2-step-phases` 2.30. `FiberCuts.cs`: `r2-law-switches` 2.04, then 2.11. `WindField.cs`: `r2-law-switches` 2.06, then 2.10, 2.12. `FlightCore.cs`: `r2-flight-threads` 2.03, then 2.14, 2.12, then `r2-step-phases` 2.29. The contact model: `r2-law-switches` 2.05, then 2.14; the stems and strikes: 2.05, then 2.13. `FlightWorld.cs`: 2.48, then 2.17. `Build.cs`: `r1-measurements` 1.14, then 2.15, then `r2-app-seams` 2.38. The hot files' attributes: 2.16 after every unit above.
+
+## Risks / Trade-offs
+
+- [The gains are guesses, and the warm line may be missed] → The gate reports the measured distance to both lines. Decision 3 says what a phone does then; no result is changed to reach it.
+- [.NET's figures are not the player's] → The bar is read in simbench, and QA sets its final figures from the first run.
+- [A memo returns a stale answer] → Its key is the exact bits of its inputs; a differential test flies it on and off; the local logs replay.
+- [With checks off, a bug in the hot loops corrupts memory in the player] → 2.16 touches the measured loops only; the tools keep every check; the goldens run in simbench.
+- [Master lengthens the build that gate R1 just shortened] → 2.15 measures both, and the decision weighs them.
+- [Three step-time A/Bs at once disturb each other] → Interleaved runs only, with the machine's load printed.
+- [Bit-identical proofs reach only what the goldens fly] → The heavy bench is public, and the newest local flight logs are replayed in every proof.
+- [The rain-session A/B finds nothing] → Gate R2 then promises margin, not a cure; the host block names the machine's state in every later log.
+- [Feature work lands in the same files] → The order above; units on shared files rebase as features land.
+
+## Open Questions
+
+- The bar's final figures and the share of steps it covers: QA's, from simbench's first run. It does not change the tasks.
+- Whether 2.13 goes past its first step depends on the proof it starts with.
