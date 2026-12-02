@@ -19,6 +19,7 @@ Each task is its own branch off the build branch (`unity/physics/physics-integra
   - Research: a published rain-rendering method (for example Garg and Nayar's streak model, the drops' appearance by size, distance, exposure and light), the drop spectrum from the flight's rate (as the lens and the extinction use it), the camera's exposure from the feed.
   - The drops carried by the flight's wind at their position; through the analog feed; Sunny draws nothing.
   - Proof: captures in Rain and Severe thunderstorm, hover and forward flight, through the feed; the frame cost on AC.
+  - **Built, not proven** (2026-12-02, the PC on battery: nothing compiled or run): the research and the design (design.md §3), `Core/RainStreaks` with its tests, `Shaders/RainAir.shader`, `RainAir`, the app's `RainView`, and the capture and cost run `Fpv450.RainAirStills.Run`. Owed before this is ticked (design.md §3.9): the Unity compile and both test sets, the goldens, the captures through the feed, the frame cost on AC.
 - [ ] 1.4 [game-developer] **The setup says "Severe thunderstorm"** (D-146). Opus, Quick. The label, the saved string (the old one still loads, through `JsonStore`'s rain names), the summary and the OSD where they name the rain. Waits 1.2's names.
 
 ## 2. Close
