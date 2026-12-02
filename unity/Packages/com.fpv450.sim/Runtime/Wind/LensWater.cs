@@ -9,7 +9,9 @@ namespace Fpv450.Sim.Wind
     ///   +X to the right and +Y up as the pilot sees the picture, measured in the plane across the axis (the front glass's dome is
     ///   below them: LensWater.Sag). A drop at (0, 0) sits on the axis; the glass ends at LensWater.ClearRadius.
     /// - **Its size:** the water's Volume, and the contact patch on the glass: an ellipse of equal-area radius Radius, Elongation
-    ///   times as long (along Axis) as it is wide, under a spherical cap of apex Height (the refracting surface).
+    ///   times as long (along Axis) as it is wide, under a spherical cap of apex Height (the refracting surface). The cap is the
+    ///   one that holds the water over the patch: at rest its angle lies between the receding and the advancing angle; a sheet an
+    ///   impact has just spread is flatter, and gathers (w23-storm-and-rain 1.1).
     /// - **Its motion:** Velocity on the lens; Sliding while the forces on it beat its adhesion this field (it then lays Trail
     ///   points behind it). The long axis is the way it was last pushed.
     /// - **Its identity:** Id is unique over the flight; a merged drop keeps the larger one's.
@@ -29,7 +31,8 @@ namespace Fpv450.Sim.Wind
         /// <summary>The contact patch's equal-area radius, m: the patch is π·Radius² m² whatever its Elongation.</summary>
         public double Radius;
 
-        /// <summary>The cap's apex over the glass, m (with Radius, the cap's curvature: the drop's refraction).</summary>
+        /// <summary>The cap's apex over the glass, m (with Radius, the cap's curvature: the drop's refraction): the spherical
+        /// cap of Volume over the patch of Radius.</summary>
         public double Height;
 
         /// <summary>The contact patch's length over its width, 1 or more (1: round, at rest).</summary>
@@ -43,6 +46,11 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The forces on it beat its adhesion this field: it moves, and lays trail points while it does.</summary>
         public bool Sliding;
+
+        /// <summary>The field's forces along the glass, N, for the forensics (why a drop stayed or went): the air's drag, the
+        /// weight and the frame's forces (gravity at the tilt, less the lens's acceleration and the rotation's terms), and the
+        /// adhesion they must beat together.</summary>
+        public double AirForce, BodyForce, Hold;
 
         /// <summary>The trail's points in LensWater.Trail, from TrailStart, TrailCount of them, oldest first (the newest at the
         /// drop's rear): LensWater.TrailOf(i) reads them.</summary>
@@ -115,14 +123,33 @@ namespace Fpv450.Sim.Wind
         /// assumed).</summary>
         public double FilmCoefficient = 0.94;
 
-        /// <summary>The splashed share We/(We + this) of an impact (published: Brown, Jepsen and Yoon 2008, water).</summary>
-        public double SplashWeber = 1e6;
+        /// <summary>A drop rebounds whole off a glass that water recedes from at over this angle: 100° (published: Antonini et
+        /// al. 2013). The default glass, receding at 20°, keeps every drop.</summary>
+        public double ReboundAngle = 100 * Deg;
+
+        /// <summary>The air's mean free path, m, in Riboux and Gordillo's splash parameter: 68 nm at 1 atm (published).</summary>
+        public double MeanFreePath = 68e-9;
 
         /// <summary>Laan et al.'s A in the spread D_max/D = Re^⅕·√P/(A + √P) (published, 1.24 ± 0.01).</summary>
         public double SpreadFit = 1.24;
 
-        /// <summary>The smallest drop kept, as its patch radius: 25 µm (numerical: under it the drop has gone into its trail).</summary>
+        /// <summary>The smallest drop kept, as its patch radius at the receding angle: 25 µm (numerical: under it the drop has
+        /// gone into its trail, or dried).</summary>
         public double MinRadius = 25e-6;
+
+        /// <summary>The air's relative humidity in the rain, 0–1: 0.90 (assumed; measured near the ground during rain: 85–90 % in
+        /// a front's rain, 80–90 % in short rain, 93 % in long rain; lens-drops.md §11). At 1 nothing evaporates.</summary>
+        public double Humidity = 0.90;
+
+        /// <summary>The air's temperature, °C: 15, the sim's ISA air (published).</summary>
+        public double AirTemperature = 15;
+
+        /// <summary>The front glass's temperature over the air's, K: 0 (assumed: no measurement of an FPV camera's lens was
+        /// found; the camera's own watt would warm it, and a warmer glass dries faster).</summary>
+        public double GlassWarmth = 0;
+
+        /// <summary>Water vapour's diffusivity in air, m²/s: 2.34e-5 at 15 °C (published).</summary>
+        public double VapourDiffusivity = 2.34e-5;
 
         const double Deg = 3.141592653589793 / 180;
     }
@@ -138,12 +165,18 @@ namespace Fpv450.Sim.Wind
     /// - **Arriving** (design §3.1–3.2): Marshall–Palmer's drops in 12 bins, carrying the flight's rate, at the air's velocity
     ///   relative to the lens plus their fall; onto 19 facets of the domed glass; a ray back from each facet past the airframe's
     ///   parts (shade) and the props' disks (their blades' hit share). Poisson arrivals by field.
-    /// - **An impact** (§3.3) leaves its water less the splash, spread over Laan et al.'s radius (merging what it covers), then a
-    ///   cap at the receding angle.
-    /// - **A drop** (§3.4–3.8): the specific force g − a_L − ω̇×ρ − ω×(ω×ρ) − 2ω×v and the air's drag over the glass (potential
+    /// - **An impact** (w23-storm-and-rain design 1.1 §3.2, D-144): off a glass receding at over 100° the drop rebounds; else
+    ///   it loses Burzynski et al.'s ejected share of Riboux and Gordillo's splash parameter, spreads over Laan et al.'s radius,
+    ///   carries the momentum's share of the water it meets, and leaves the glass's share of that as a sheet; the rest has
+    ///   passed the glass's edge.
+    /// - **A drop** (w21 §3.4–3.8): the specific force g − a_L − ω̇×ρ − ω×(ω×ρ) − 2ω×v and the air's drag over the glass (potential
     ///   flow onto the barrel's face, Homann's and Blasius's sublayers) against its retention k·γ·w·(cos θ_R − cos θ_A): pinned,
     ///   or sliding at Le Grand et al.'s speed, elongating and laying an LLD film past Cox–Voinov's dewetting speed; merging when
     ///   patches touch; shed past the glass's edge or when pulled off.
+    /// - **Its patch** (w23 §3.1): a cap between the receding and the advancing angle; a wider patch recedes at Cox–Voinov's
+    ///   speed, so a sheet gathers into its drop.
+    /// - **Evaporation** (w23 §3.5): each drop by Hu and Larson's still-air law or Stone's under the air's wall shear, at the
+    ///   rain's humidity; a trail's film at the wetted wall's rate. So the drops the forces never move fade.
     /// </summary>
     public sealed class LensWater
     {
@@ -164,13 +197,31 @@ namespace Fpv450.Sim.Wind
         const double Homann = 1.312, Blasius = 0.332; // axisymmetric stagnation's f''(0) and the flat plate's (published)
         const double Hit = 0.75;                       // the radius on the blade where a disk's hit share is taken, R (numerical)
 
+        // Riboux and Gordillo 2014 (published): the ejection time's 1.21, √3/2 and √12/π, the lift's 6/tan² 60° = 2 over 19.2
+        // mean free paths, the suction's 0.3. Burzynski et al. 2020 (published): the ejected share 3.5β² − 0.7β + 0.02 over β 0.19.
+        const double EjectionFit = 1.21, Root3Half = 0.8660254037844386, Root12OverPi = 1.1026577908435842;
+        const double WedgeLift = 2, SlipLengths = 19.2, Suction = 0.3;
+        const double EjectedOnset = 0.19, Ejected2 = 3.5, Ejected1 = -0.7, Ejected0 = 0.02;
+        const int Bisections = 64; // the ejection time's (numerical)
+
+        // Hu and Larson 2002 (published): a still drop's 1.30 + 0.27θ². Stone 1989 (published): a wet disc under a wall shear,
+        // 2.157·Pe^⅓ + 3.55·Pe^(−1/6) from Pe 10. Sibulkin 1952 (published): the stagnation point's 0.763.
+        const double StillFit = 1.30, StillAngle = 0.27, ShearFit = 2.157, ShearEdge = 3.55, ShearFrom = 10, Sibulkin = 0.763;
+
+        // Bolton 1980 (published): saturation pressure 611.2·e^(17.67·T/(T + 243.5)) Pa, T in °C; water vapour's gas constant.
+        const double BoltonA = 611.2, BoltonB = 17.67, BoltonC = 243.5, VapourGas = 461.5, Kelvin = 273.15;
+
+        // How a drop left the glass.
+        enum Fate { Shed, Spent, Dried }
+
         // The bins' diameter edges, mm (numerical: 0.1–6 mm, note §2), and the facets' rings: a centre disc, 6 and 12 sectors.
         readonly double[] _edges = { 0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.3, 1.7, 2.2, 2.8, 3.5, 4.5, 6.0 };
         readonly int[] _rings = { 1, 6, 12 };
 
         readonly LensSpec _lens;
         readonly Double3 _apex;
-        readonly double _rate, _airDensity, _dcos, _tanHalf, _capShape, _frontal, _caStar, _minVolume;
+        readonly double _rate, _airDensity, _dcos, _tanHalf, _capShape, _capAdvancing, _caStar, _recede, _minVolume;
+        readonly double _airViscosity, _drive, _vapour, _wallStagnation, _wallPlate, _shearOnset;
         readonly SeedStream _stream;
 
         // The rain's bins: number density (m⁻³), diameter bounds (mm), the geometric mid's fall speed (m/s), the mean drop (m³).
@@ -219,9 +270,25 @@ namespace Fpv450.Sim.Wind
             _dcos = cosR - DetMath.Cos(_lens.AdvancingAngle);
             _tanHalf = sinR / (1 + cosR);
             _capShape = Pi / 6 * _tanHalf * (3 + _tanHalf * _tanHalf); // V = shape·r³
-            _frontal = (_lens.RecedingAngle - sinR * cosR) / (sinR * sinR); // A_f = frontal·r²
+            DetMath.SinCos(_lens.AdvancingAngle, out double sinA, out double cosA);
+            double tanAdvancing = sinA / (1 + cosA);
+            _capAdvancing = Pi / 6 * tanAdvancing * (3 + tanAdvancing * tanAdvancing);
             _caStar = _lens.RecedingAngle * _lens.RecedingAngle * _lens.RecedingAngle / (9 * _lens.ContactLineLog);
+            _recede = _caStar * _lens.SurfaceTension / _lens.WaterViscosity; // the receding line's speed at most, m/s
             _minVolume = _capShape * _lens.MinRadius * _lens.MinRadius * _lens.MinRadius;
+            _airViscosity = _lens.AirViscosity * _airDensity;
+
+            // The vapour's drive (w23 design 1.1 §3.5): the glass's saturated vapour less the air's, over water's density; the
+            // wetted wall's transfer per √(m/s) onto the face and along it; Stone's law where its range starts.
+            double vapour = _lens.VapourDiffusivity, schmidt = _lens.AirViscosity / vapour;
+            _drive = DetMath.Max(Saturation(_lens.AirTemperature + _lens.GlassWarmth) - _lens.Humidity * Saturation(_lens.AirTemperature), 0)
+                / RainPreset.WaterDensity;
+            _vapour = vapour * _drive;
+            _wallStagnation = Sibulkin * DetMath.Exp(0.4 * DetMath.Log(schmidt)) * vapour
+                * DetMath.Sqrt(2 / (Pi * _lens.BarrelRadius * _lens.AirViscosity));
+            _wallPlate = Blasius * DetMath.Cbrt(schmidt) * vapour / DetMath.Sqrt(_lens.AirViscosity * _lens.BarrelRadius);
+            double onset = DetMath.Cbrt(ShearFrom);
+            _shearOnset = ShearFit * onset + ShearEdge / DetMath.Sqrt(onset);
 
             // The rain's bins: Marshall–Palmer's slope, the intercept set so the bins carry the rate (design §3.1).
             _bins = _edges.Length - 1;
@@ -371,17 +438,22 @@ namespace Fpv450.Sim.Wind
         /// props' disks) took first, 0–1.</summary>
         public double Sheltered { get; private set; }
 
-        /// <summary>The flight's drops so far: arrived on the glass, merged into another, and shed (off the glass's edge or
-        /// pulled off it).</summary>
+        /// <summary>The flight's drops so far: struck the glass, merged into another (or carried off whole by a lamella), shed
+        /// (off the glass's edge or pulled off it), and dried (evaporated away).</summary>
         public int Arrived { get; private set; }
         public int Merged { get; private set; }
         public int Shed { get; private set; }
+        public int Dried { get; private set; }
 
-        /// <summary>The water's books, m³: what the impacts left on the glass (and Place set), what was shed, what went into
-        /// trails; with Water, on the glass now, arrived = on the glass + shed + in trails.</summary>
+        /// <summary>The water's books, m³: the drops that struck the glass, whole (and what Place set); what their impacts
+        /// threw off as secondary droplets (or a rebound took whole); what passed the glass's edge (an impact's lamella, a drop
+        /// slid or pulled off); what went into trails; what evaporated from the drops. With Water, on the glass now:
+        /// arrived = on the glass + splashed + shed + in trails + evaporated.</summary>
         public double ArrivedWater { get; private set; }
+        public double SplashedWater { get; private set; }
         public double ShedWater { get; private set; }
         public double TrailWater { get; private set; }
+        public double EvaporatedWater { get; private set; }
 
         /// <summary>The water on the glass now, m³.</summary>
         public double Water
@@ -395,17 +467,29 @@ namespace Fpv450.Sim.Wind
         }
 
         /// <summary>
-        /// A drop set on the glass at rest, at lens (x, y) with volume m³ (a test's or a bench's start; the flight's drops come
-        /// from the rain); it merges with any it touches at the next field. Its water joins ArrivedWater; Arrived counts rain only.
+        /// A drop set on the glass at rest (its cap at the receding angle), at lens (x, y) with volume m³ (a test's or a bench's
+        /// start; the flight's drops come from the rain); it merges with any it touches at the next field. Its water joins
+        /// ArrivedWater; Arrived counts strikes only.
         /// </summary>
         public int Place(double x, double y, double volume)
         {
             if (!(volume > 0) || !(x * x + y * y < _lens.ClearRadius * _lens.ClearRadius))
                 throw new ArgumentException("a drop needs water, on the glass");
             if (_count == Capacity) throw new InvalidOperationException("the lens holds Capacity drops");
-            int i = Add(x, y, volume);
+            int i = Add(x, y, volume, Rest(volume));
             ArrivedWater += volume;
             return _drops[i].Id;
+        }
+
+        /// <summary>
+        /// One raindrop of diameter (m) striking the glass at lens (x, y) at normalSpeed (m/s onto the glass), as the rain's own
+        /// do (w23 design 1.1 §3.2): a test's or a bench's impact. It counts in Arrived and the books.
+        /// </summary>
+        public void Strike(double x, double y, double diameter, double normalSpeed)
+        {
+            if (!(diameter > 0 && normalSpeed > 0) || !(x * x + y * y < _lens.ClearRadius * _lens.ClearRadius))
+                throw new ArgumentException("a strike needs a drop, moving onto the glass, on the glass");
+            Impact(x, y, diameter, normalSpeed);
         }
 
         /// <summary>
@@ -456,6 +540,17 @@ namespace Fpv450.Sim.Wind
             double layer = double.PositiveInfinity;
             if (un > 0) layer = DetMath.Sqrt(_lens.AirViscosity * _lens.BarrelRadius * Pi / (2 * un)) / Homann;
             if (ut > 0) layer = DetMath.Min(layer, DetMath.Sqrt(_lens.AirViscosity * _lens.BarrelRadius / ut) / Blasius);
+
+            // The trails' film thins at the wetted wall's rate (w23 design 1.1 §3.5): the stagnation point's or the plate's,
+            // the larger.
+            double wall = un > 0 ? _wallStagnation * DetMath.Sqrt(un) : 0;
+            if (ut > 0) wall = DetMath.Max(wall, _wallPlate * DetMath.Sqrt(ut));
+            double thinned = wall * _drive * dt;
+            if (thinned > 0)
+                for (int i = 0; i < _count; i++)
+                    for (int p = _drops[i].TrailStart, last = p + _drops[i].TrailCount; p < last; p++)
+                        _trail[p].Film = DetMath.Max(_trail[p].Film - thinned, 0);
+
             for (int i = 0; i < _count; i++)
             {
                 if (Move(i, lens, w, wdot, un, utx, uty, layer, dt, end.Step)) continue;
@@ -525,55 +620,174 @@ namespace Fpv450.Sim.Wind
             }
         }
 
-        // One raindrop of diameter D (m) striking the glass at (x, y) at normal speed un (design §3.3).
+        // One raindrop of diameter D (m) striking the glass at (x, y) at normal speed un (w23 design 1.1 §3.2).
         void Impact(double x, double y, double diameter, double un)
         {
             LensSpec s = _lens;
-            double we = RainPreset.WaterDensity * diameter * un * un / s.SurfaceTension;
-            double re = RainPreset.WaterDensity * un * diameter / s.WaterViscosity;
-            double volume = Pi / 6 * diameter * diameter * diameter * (1 - we / (we + s.SplashWeber));
-            double root = DetMath.Sqrt(we * DetMath.Exp(-0.4 * DetMath.Log(re)));
-            double spread = 0.5 * diameter * DetMath.Exp(0.2 * DetMath.Log(re)) * root / (s.SpreadFit + root);
+            double volume = Pi / 6 * diameter * diameter * diameter;
             Arrived++;
             ArrivedWater += volume;
-            int keep;
-            if (_count < Capacity) keep = Add(x, y, volume);
-            else
+
+            // Rebound: off a glass that water recedes from at over ReboundAngle the drop leaves whole.
+            if (s.RecedingAngle > s.ReboundAngle)
             {
-                // A full lens: the water joins the nearest drop.
-                keep = 0;
-                double best = double.PositiveInfinity;
-                for (int i = 0; i < _count; i++)
-                {
-                    double dx = _drops[i].X - x, dy = _drops[i].Y - y, d2 = dx * dx + dy * dy;
-                    if (d2 < best)
-                    {
-                        best = d2;
-                        keep = i;
-                    }
-                }
-                Combine(keep, x, y, volume, 0, 0);
-                Merged++;
+                SplashedWater += volume;
                 return;
             }
-            // The lamella runs over every drop within its spread: they merge into it.
+
+            // Splash: Burzynski et al.'s share of the drop leaves as secondary droplets, by Riboux and Gordillo's parameter.
+            double beta = SplashParameter(0.5 * diameter, un);
+            double ejected = beta > EjectedOnset ? DetMath.Min((Ejected2 * beta + Ejected1) * beta + Ejected0, 1) : 0;
+            double deposit = volume * (1 - ejected);
+            SplashedWater += volume - deposit;
+            if (!(deposit > 0)) return;
+
+            // The lamella: Laan et al.'s spread on the normal speed, not under the cap at the advancing angle.
+            double we = RainPreset.WaterDensity * diameter * un * un / s.SurfaceTension;
+            double re = RainPreset.WaterDensity * un * diameter / s.WaterViscosity;
+            double root = DetMath.Sqrt(we * DetMath.Exp(-0.4 * DetMath.Log(re)));
+            double reach = DetMath.Max(0.5 * diameter * DetMath.Exp(0.2 * DetMath.Log(re)) * root / (s.SpreadFit + root),
+                DetMath.Cbrt(deposit / _capAdvancing));
+
+            // The water it meets: each drop its disc reaches gives it the momentum's share of its water (an inelastic merge)
+            // and keeps the rest where it is; a drop left under the smallest kept is carried whole.
+            double met = 0;
+            for (int i = 0; i < _count; i++)
+                if (Reaches(i, x, y, reach)) met += _drops[i].Volume;
+            double carried = deposit;
+            if (met > 0)
+            {
+                double share = deposit / (deposit + met);
+                for (int i = _count - 1; i >= 0; i--) // downward: a removed drop's slot takes the last, already seen
+                {
+                    if (!Reaches(i, x, y, reach)) continue;
+                    ref LensDrop d = ref _drops[i];
+                    double taken = share * d.Volume;
+                    if (d.Volume - taken < _minVolume) taken = d.Volume;
+                    carried += taken;
+                    d.Volume -= taken;
+                    if (d.Volume > 0) Shape(ref d);
+                    else
+                    {
+                        Merged++;
+                        Remove(i);
+                    }
+                }
+            }
+
+            // The share over the glass: the lamella's disc and the clear glass's, two circles. Their shared part's centroid lies
+            // the lamella's segment's share of the way from the axis to the impact (the two segments' moments about their chord
+            // cancel). The rest has passed the glass's edge.
+            double clear = s.ClearRadius, off = DetMath.Sqrt(x * x + y * y), area, along;
+            if (reach <= clear - off)
+            {
+                area = Pi * reach * reach;
+                along = 1;
+            }
+            else if (reach >= clear + off)
+            {
+                area = Pi * clear * clear;
+                along = 0;
+            }
+            else
+            {
+                double chord = (off * off + clear * clear - reach * reach) / (2 * off);
+                double lamella = Segment(reach, off - chord);
+                area = Segment(clear, chord) + lamella;
+                along = lamella / area;
+            }
+            double kept = carried * (area / (Pi * reach * reach));
+            ShedWater += carried - kept;
+
+            // What stays is a sheet over the shared part, at its centroid; it gathers and merges in the fields after.
+            double cx = x * along, cy = y * along, patch = DetMath.Sqrt(area / Pi);
+            if (_count < Capacity)
+            {
+                Add(cx, cy, kept, patch);
+                return;
+            }
+            // A full lens: the water joins the nearest drop.
+            int near = 0;
+            double best = double.PositiveInfinity;
             for (int i = 0; i < _count; i++)
             {
-                if (i == keep) continue;
-                double dx = _drops[i].X - x, dy = _drops[i].Y - y, reach = spread + _drops[i].Radius;
-                if (dx * dx + dy * dy >= reach * reach) continue;
-                keep = MergeInto(keep, i);
-                i = -1; // the slots moved: look again from the start
+                double dx = _drops[i].X - cx, dy = _drops[i].Y - cy, d2 = dx * dx + dy * dy;
+                if (d2 < best)
+                {
+                    best = d2;
+                    near = i;
+                }
             }
+            Combine(near, cx, cy, kept, patch, 0, 0);
+            Merged++;
         }
 
-        // Moves drop i over the field (design §3.4–3.6, §3.8); false when it is gone (shed or spent into its trail).
+        // Whether a lamella of radius reach about (x, y) reaches drop i's patch.
+        bool Reaches(int i, double x, double y, double reach)
+        {
+            double dx = _drops[i].X - x, dy = _drops[i].Y - y, r = reach + _drops[i].Radius;
+            return dx * dx + dy * dy < r * r;
+        }
+
+        // Riboux and Gordillo's splash parameter β for a drop of radius (m) at normal speed (m/s) (w23 design 1.1 §3.2): the
+        // ejection time t from (√3/2)/(Re·√t) + 1/We = 1.21·t^(3/2) by bisection, the sheet's speed and thickness there, and
+        // the air's lift on it (the lubrication under its edge and the suction over it) against the surface tension.
+        double SplashParameter(double radius, double speed)
+        {
+            LensSpec s = _lens;
+            double re = RainPreset.WaterDensity * speed * radius / s.WaterViscosity;
+            double we = RainPreset.WaterDensity * speed * speed * radius / s.SurfaceTension;
+            double lo = 1e-12, hi = 1e3, t = 1, root = 1;
+            for (int k = 0; k < Bisections; k++)
+            {
+                t = DetMath.Sqrt(lo * hi);
+                root = DetMath.Sqrt(t);
+                if (EjectionFit * t * root - Root3Half / (re * root) - 1 / we > 0) hi = t;
+                else lo = t;
+            }
+            double sheetSpeed = Root3Half * speed / root, sheetHeight = Root12OverPi * radius * t * root;
+            double lift = WedgeLift * DetMath.Log(1 + sheetHeight / (SlipLengths * s.MeanFreePath));
+            return DetMath.Sqrt((lift * _airViscosity * sheetSpeed + Suction * _airDensity * sheetSpeed * sheetSpeed * sheetHeight)
+                / (2 * s.SurfaceTension));
+        }
+
+        // The circular segment a chord cuts off a disc of radius, the chord at distance (signed) from the disc's centre toward
+        // the segment: R²·(α − sin α·cos α) with cos α = distance/R.
+        static double Segment(double radius, double distance)
+        {
+            double cos = distance / radius;
+            cos = cos > 1 ? 1 : cos < -1 ? -1 : cos;
+            return radius * radius * (DetMath.Acos(cos) - DetMath.Sqrt(1 - cos * cos) * cos);
+        }
+
+        // Moves drop i over the field (w21 design §3.4–3.6, §3.8; w23 design 1.1 §3.1, §3.5); false when it is gone (shed,
+        // spent into its trail or dried).
         bool Move(int i, in Double3 lens, in Double3 w, in Double3 wdot, double un, double utx, double uty, double layer, double dt,
             long step)
         {
             ref LensDrop d = ref _drops[i];
             LensSpec s = _lens;
             Double3 n = Normal(d.X, d.Y);
+
+            // The air over the glass at the drop (potential flow onto the barrel's face plus the edge-on stream).
+            double radial = d.X * d.X + d.Y * d.Y, barrel = s.BarrelRadius;
+            double stagnation = un > 0 ? 2 / Pi * un / DetMath.Sqrt(barrel * barrel - radial) : 0;
+            Double3 ue = new Double3(utx + stagnation * d.X, uty + stagnation * d.Y, 0);
+            ue = ue - n * Double3.Dot(ue, n);
+            double wind = ue.Length();
+
+            // Evaporating: the wall shear under the patch (the air outside the sublayer over its thickness, the stagnation
+            // flow's spread over the patch with it), the Péclet number's transfer; then the patch recedes to the water left.
+            if (_vapour > 0)
+            {
+                double shear = DetMath.Sqrt(wind * wind + 0.5 * stagnation * stagnation * d.Radius * d.Radius) / layer;
+                double lost = Transfer(shear * d.Radius * d.Radius / s.VapourDiffusivity, d.Height / d.Radius) * _vapour * d.Radius * dt;
+                if (!(d.Volume - lost > _minVolume)) return Gone(i, Fate.Dried);
+                d.Volume -= lost;
+                EvaporatedWater += lost;
+            }
+            Recede(ref d, dt);
+
             double sag = Sag(d.X, d.Y);
             Double3 rho = new Double3(d.X, d.Y, -sag);
             // The drop's velocity along the glass: its X, Y and the dome's slope under them (the glass at z = −sag).
@@ -585,19 +799,18 @@ namespace Fpv450.Sim.Wind
             double mass = RainPreset.WaterDensity * d.Volume;
 
             // Pulled off the glass: past the contact line's whole tension.
-            if (mass * fn > 2 * Pi * d.Radius * s.SurfaceTension) return Gone(i, false);
+            if (mass * fn > 2 * Pi * d.Radius * s.SurfaceTension) return Gone(i, Fate.Shed);
 
-            // The air over the glass at the drop (potential flow onto the barrel's face plus the edge-on stream), its sublayer.
-            double radial = d.X * d.X + d.Y * d.Y, barrel = s.BarrelRadius;
-            double stagnation = un > 0 ? 2 / Pi * un / DetMath.Sqrt(barrel * barrel - radial) : 0;
-            Double3 ue = new Double3(utx + stagnation * d.X, uty + stagnation * d.Y, 0);
-            ue = ue - n * Double3.Dot(ue, n);
+            // The air's drag on the cap's side silhouette, inside the sublayer.
             double x = d.Height / layer, share = x <= 1 ? x * x / 3 : 1 - 2 / (3 * x);
-            double drag = 0.5 * _airDensity * s.DragCoefficient * _frontal * d.Radius * d.Radius * share * ue.Length();
+            double drag = 0.5 * _airDensity * s.DragCoefficient * Silhouette(d.Height / d.Radius) * d.Radius * d.Radius * share * wind;
             Double3 push = ft * mass + ue * drag;
             double force = push.Length();
             double width = 2 * d.Radius / DetMath.Sqrt(d.Elongation);
             double hold = s.RetentionFactor * s.SurfaceTension * width * _dcos;
+            d.AirForce = drag * wind;
+            d.BodyForce = mass * ft.Length();
+            d.Hold = hold;
             if (force > 0)
             {
                 Double3 way = push * (1 / force);
@@ -644,10 +857,33 @@ namespace Fpv450.Sim.Wind
                     Film = laid / (track * path),
                     Step = step,
                 });
-                if (d.Volume < _minVolume) return Gone(i, true);
+                if (d.Volume < _minVolume) return Gone(i, Fate.Spent);
             }
-            if (d.X * d.X + d.Y * d.Y > s.ClearRadius * s.ClearRadius) return Gone(i, false);
+            if (d.X * d.X + d.Y * d.Y > s.ClearRadius * s.ClearRadius) return Gone(i, Fate.Shed);
             return true;
+        }
+
+        // A wet patch's transfer number, Q = Nu·D_v·Δc·r (w23 design 1.1 §3.5), for its Péclet number γ̇·r²/D_v and its cap's
+        // tan(θ/2): Hu and Larson's still drop at its angle; Stone's disc under a wall shear from Pe 10; a straight bridge between.
+        double Transfer(double peclet, double slope)
+        {
+            if (peclet >= ShearFrom)
+            {
+                double third = DetMath.Cbrt(peclet);
+                return ShearFit * third + ShearEdge / DetMath.Sqrt(third);
+            }
+            double angle = 2 * DetMath.Atan2(slope, 1);
+            double still = Pi * (StillFit + StillAngle * angle * angle);
+            return still + (_shearOnset - still) * peclet / ShearFrom;
+        }
+
+        // The cap's side silhouette over its patch radius squared, for its tan(θ/2): (θ − sin θ·cos θ)/sin² θ, a circular
+        // segment over the chord 2r; 4t/3 for a flat cap, where the difference loses its digits.
+        static double Silhouette(double slope)
+        {
+            if (slope < 1e-3) return 4 * slope / 3;
+            double sin = 2 * slope / (1 + slope * slope), cos = (1 - slope * slope) / (1 + slope * slope);
+            return (2 * DetMath.Atan2(slope, 1) - sin * cos) / (sin * sin);
         }
 
         // Merges every pair of drops whose patches touch, until none do (design §3.7).
@@ -683,28 +919,33 @@ namespace Fpv450.Sim.Wind
                 Array.Copy(_trail, gone * TrailPoints, _trail, keep * TrailPoints, g.TrailCount);
                 k.TrailCount = g.TrailCount;
             }
-            Combine(keep, g.X, g.Y, g.Volume, g.VelocityX, g.VelocityY);
+            Combine(keep, g.X, g.Y, g.Volume, g.Radius, g.VelocityX, g.VelocityY);
             Merged++;
             int last = _count - 1;
             Remove(gone);
             return keep == last ? gone : keep;
         }
 
-        // Adds water (at x, y, moving at vx, vy) into drop i: the volume-weighted place and velocity.
-        void Combine(int i, double x, double y, double volume, double vx, double vy)
+        // Adds water (at x, y, over a patch of radius, moving at vx, vy) into drop i: the volume-weighted place and velocity;
+        // both patches' area, or the larger patch when the smaller lay inside it (w23 design 1.1 §3.3).
+        void Combine(int i, double x, double y, double volume, double radius, double vx, double vy)
         {
             ref LensDrop d = ref _drops[i];
+            double dx = x - d.X, dy = y - d.Y, apart = DetMath.Sqrt(dx * dx + dy * dy);
+            double large = DetMath.Max(d.Radius, radius), small = DetMath.Min(d.Radius, radius);
+            double patch = apart + small <= large ? large : DetMath.Sqrt(d.Radius * d.Radius + radius * radius);
             double total = d.Volume + volume, a = d.Volume / total, b = volume / total;
             d.X = a * d.X + b * x;
             d.Y = a * d.Y + b * y;
             d.VelocityX = a * d.VelocityX + b * vx;
             d.VelocityY = a * d.VelocityY + b * vy;
             d.Volume = total;
+            d.Radius = patch;
             Shape(ref d);
         }
 
-        // A new drop at rest; returns its slot.
-        int Add(double x, double y, double volume)
+        // A new drop at rest over a patch of radius; returns its slot.
+        int Add(double x, double y, double volume, double radius)
         {
             int i = _count++;
             _drops[i] = new LensDrop
@@ -713,6 +954,7 @@ namespace Fpv450.Sim.Wind
                 X = x,
                 Y = y,
                 Volume = volume,
+                Radius = radius,
                 Elongation = 1,
                 AxisX = 0,
                 AxisY = -1,
@@ -722,13 +964,19 @@ namespace Fpv450.Sim.Wind
             return i;
         }
 
-        // Drop i leaves: shed off the glass, or spent into its trail.
-        bool Gone(int i, bool spent)
+        // Drop i leaves: shed off the glass, spent into its trail, or dried.
+        bool Gone(int i, Fate fate)
         {
-            if (spent) TrailWater += _drops[i].Volume;
+            double water = _drops[i].Volume;
+            if (fate == Fate.Spent) TrailWater += water;
+            else if (fate == Fate.Dried)
+            {
+                EvaporatedWater += water;
+                Dried++;
+            }
             else
             {
-                ShedWater += _drops[i].Volume;
+                ShedWater += water;
                 Shed++;
             }
             Remove(i);
@@ -758,12 +1006,42 @@ namespace Fpv450.Sim.Wind
             _trail[start + d.TrailCount++] = point;
         }
 
-        // The cap at the receding angle for the drop's volume.
+        // The drop's cap for its water over its patch (w23 design 1.1 §3.1): a patch too small for its water advances at once
+        // to the cap at the advancing angle; the height is the cap's.
         void Shape(ref LensDrop d)
         {
-            d.Radius = DetMath.Cbrt(d.Volume / _capShape);
-            d.Height = d.Radius * _tanHalf;
+            double least = DetMath.Cbrt(d.Volume / _capAdvancing);
+            if (d.Radius < least) d.Radius = least;
+            d.Height = d.Radius * Slope(d.Volume, d.Radius);
         }
+
+        // A patch too wide for its water recedes at Cox–Voinov's speed, (γ/μ)·Ca*·(1 − (t/t_R)³), never past the cap at the
+        // receding angle.
+        void Recede(ref LensDrop d, double dt)
+        {
+            double rest = Rest(d.Volume);
+            if (d.Radius > rest)
+            {
+                double x = Slope(d.Volume, d.Radius) / _tanHalf;
+                d.Radius = DetMath.Max(rest, d.Radius - _recede * (1 - x * x * x) * dt);
+            }
+            Shape(ref d);
+        }
+
+        // The patch radius of a volume's cap at the receding angle.
+        double Rest(double volume) => DetMath.Cbrt(volume / _capShape);
+
+        // tan(θ/2) of the spherical cap that holds volume over a patch of radius: t·(3 + t²) = 6V/(π·r³), by the cubic's
+        // closed form.
+        static double Slope(double volume, double radius)
+        {
+            double q = 3 * volume / (Pi * radius * radius * radius), s = DetMath.Sqrt(q * q + 1);
+            return DetMath.Cbrt(s + q) - DetMath.Cbrt(s - q);
+        }
+
+        // Saturated water vapour's density at a temperature (°C), kg/m³: Bolton's pressure over the gas law.
+        static double Saturation(double celsius) =>
+            BoltonA * DetMath.Exp(BoltonB * celsius / (celsius + BoltonC)) / (VapourGas * (celsius + Kelvin));
 
         // The glass's outward normal at lens (x, y), camera axes.
         Double3 Normal(double x, double y)
