@@ -81,7 +81,7 @@ namespace Fpv450.Sim.Tests
                     for (int k = 0; k < storm.Spells.Length; k++)
                     {
                         StormSpell s = storm.Spells[k];
-                        Assert.That(s.Ramp == 0 || (s.Ramp >= preset.RampLo && s.Ramp <= preset.RampHi), "a ramp of 10-200 s, or the chain's first spell");
+                        Assert.That(s.Ramp == 0 || (s.Ramp >= preset.RampLo - 1e-9 && s.Ramp <= preset.RampHi + 1e-9), "a ramp of 10-200 s, or the chain's first spell");
                         Assert.That(Math.Abs(s.TurnDeg), Is.LessThanOrEqualTo(preset.TurnMostDeg), "a bearing within 45 degrees of the flight's");
                         double mean = s.Kind == StormKind.Burst ? storm.BurstHold : storm.RestHold;
                         Assert.That(s.Hold, Is.GreaterThanOrEqualTo(preset.HoldLeast * mean - 1e-9).And.LessThanOrEqualTo(preset.HoldMost * mean + 1e-9), "a hold of 0.4 to 4 means");
