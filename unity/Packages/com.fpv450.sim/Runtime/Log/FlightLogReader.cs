@@ -379,6 +379,12 @@ namespace Fpv450.Sim.Log
                 + ", " + h.Draws.Length + " per-flight draws");
             foreach (ParameterDraw d in h.Draws)
                 w.WriteLine("    " + d.Stream + " / " + d.Parameter + " = " + G(d.Value) + " in [" + G(d.Lo) + ", " + G(d.Hi) + "] (draw " + d.Index + ")");
+            w.WriteLine("  lens: " + (h.Lens == null ? "bare glass (no entry: flown before the glass was drawn)"
+                : (h.Lens.Coated ? "coated, wear " + G(h.Lens.CoatingWear) : "bare glass") + ", water advancing at "
+                    + G(h.Lens.AdvancingAngle * 180 / Math.PI) + " deg and receding at " + G(h.Lens.RecedingAngle * 180 / Math.PI) + " deg"));
+            if (h.Lens != null)
+                foreach (ParameterDraw d in h.Lens.Draws)
+                    w.WriteLine("    " + d.Stream + " / " + d.Parameter + " = " + G(d.Value) + " in [" + G(d.Lo) + ", " + G(d.Hi) + "] (draw " + d.Index + ")");
             w.WriteLine("  start: position " + V(h.StartPosition, "0.000") + " m, velocity " + V(h.StartVelocity, "0.000") + " m/s, body rate "
                 + V(h.StartBodyRate, "0.000") + " rad/s");
             w.WriteLine("  input: " + InputLine(h));
