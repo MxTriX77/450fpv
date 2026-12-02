@@ -37,7 +37,7 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** step records bit-identical; **log format 72 → 73**
   - **Proof:** P-sim · the pin's decoded difference · `tools/replay` on a format-72 log and its `--summary` on a format-73 one
   - **Waits:** 1.02, 1.04
-- [ ] 1.09 [physics-engineer] Script the heavy case as a seeded bench: a start standing in grass, then a low pass along buildings with 50 to 60 line nodes, in Severe wind and Severe rain at 1.5 kg with legs. Verify: two runs give the same hash, its phase shares match the physics audit's §1.2 within 5 points, and it prints two budget lines, the tools' and the player's.
+- [ ] 1.09 [physics-engineer] Script the heavy case as a seeded bench: a start standing in grass, then a low pass along buildings with 50 to 60 line nodes, in Severe wind and Severe rain at 1.5 kg with legs. Verify: two runs give the same hash, its phase shares match the physics audit's §1.2 within 5 points, and it prints three budget lines: the tools', the player's and the floor phone's (D-130), the last marked as derived.
   - **Who:** O · Standard · S–M · group 1B
   - **Files:** `tools/flightbench/FarmlandLineCase.cs`, `tools/replay` (`--record`)
   - **Risk:** none

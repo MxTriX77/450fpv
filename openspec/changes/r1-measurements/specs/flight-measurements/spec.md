@@ -7,11 +7,15 @@ The measuring tools around the flight core: a public heavy case, a bench in the 
 ## ADDED Requirements
 
 ### Requirement: The heavy case is a scripted bench
-flightbench SHALL hold a scripted, seeded heavy case that needs no private log: a start standing in grass, then a low pass through grass along buildings with 50 to 60 line nodes, in Severe wind and Severe rain, at 1.5 kg with legs on. It SHALL print the per-phase table and two budget lines, the tools' and the player's.
+flightbench SHALL hold a scripted, seeded heavy case that needs no private log: a start standing in grass, then a low pass through grass along buildings with 50 to 60 line nodes, in Severe wind and Severe rain, at 1.5 kg with legs on. It SHALL print the per-phase table and three budget lines: the tools', the player's, and the floor phone's. The floor phone's line SHALL be the time on the dev laptop that equals a 1 ms step on the weakest supported phone, derived from the two machines' single-core speeds.
 
 #### Scenario: The case repeats
 - **WHEN** the heavy case runs twice with its seed
 - **THEN** both runs give the same step-record hash
+
+#### Scenario: The floor phone's line says what it is
+- **WHEN** the heavy case prints its budget lines
+- **THEN** the floor phone's line names the phone class, the speed ratio it was derived from for a phone at its peak and for a warm one, and that it is an estimate until a device is measured
 
 #### Scenario: The case is heavy where the flights were
 - **WHEN** the heavy case runs on .NET as shipped, with the wind worker on
