@@ -4,7 +4,9 @@ Each task is its own branch off the build branch (`unity/physics/physics-integra
 
 ## 1. Build
 
-- [ ] 1.1 [physics-engineer] **The lens's water at speed and its impacts** (D-144, FEED-13). Fable, Complex. No GPU.
+- [x] 1.1 [physics-engineer] **The lens's water at speed and its impacts** (D-144, FEED-13). Fable, Complex. No GPU.
+  - Done in design.md 1.1: an impact's splash, its lamella past the glass's edge and the standing water it carries off; the sheet gathering; evaporation. The air's and the manoeuvres' forces were found right against the published thresholds and stand. Left out for want of a published law: receding break-up's satellite drops.
+  - Owed before the merge (written with the machine on battery, never built or run): `dotnet test tools/simtests -c Release`, `flightbench -- --golden`, `-- --floor`, `worldbench -- --golden`, `flightbench -- --lens` (the headless table) and `-- --lens-log <log>` on a rain flight.
   - Evidence first: why a drop stays on the lens in forward flight and through sharp yaws and rolls (the shear the model applies at a vertical lens, the adhesion it holds against, the frame forces), shown on recorded rain flights replayed headlessly.
   - Research: air shear on a small protruding lens or dome at 5-30 m/s (boundary layer, stagnation flow on a vertical face), drop shedding under shear (published critical Weber or Bond numbers for drops on glass), drop impact on glass at the relative speed (deposition, spreading, splashing, rebound by the impact Weber and Reynolds numbers), and arrivals on a vertical lens at the camera's 0° uptilt.
   - The pilot's addition: drops that the physics holds stay (small drops resist the shear more, by their size; any other computed cause), and the Severe thunderstorm wets the lens more often by its rate and wind. Both must fall out of the physics, not be added.

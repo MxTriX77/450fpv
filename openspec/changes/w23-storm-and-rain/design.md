@@ -84,7 +84,7 @@ Two drops whose patches touch coalesce as before (volume, volume-weighted place 
 
 w21's law is unchanged: the specific force in the lens's frame and the air's drag against k·γ·w·(cos θ_R − cos θ_A). Two things follow the drop's own shape now: the side silhouette is the cap's at its own angle, r²·(θ − sin θ·cos θ)/sin² θ, and its height is its own.
 
-- **C_D stays 1** (assumed). The new sources bound it: the model gives a critical Weber number 3k·Δcos/(C_D·Φ) of 1.6–2.3 for White and Schmucker's surface against their measured 7.9 on a plate, and Zhang et al.'s 2–4 in impinging jets, the lens's kind of flow. Their drops stood at 60° and more, where form drag is all; a 20° cap's friction over its patch about equals a form drag of C_D 0.36 at the lens's speeds (hand, note §9). So 1 is at the mobile end of the published range, and the model does not hold drops the published thresholds would move.
+- **C_D stays 1** (assumed). The new sources bound it: the model gives a critical Weber number 3k·Δcos/(C_D·Φ) of 1.6–2.3 for White and Schmucker's surface against their measured 7.9 on a plate, and Zhang et al.'s 2–4 in impinging jets, the lens's kind of flow. Their drops stood at 60° and more, where form drag is all; a 20° cap's friction over its patch is 0.6–1 of a form drag at C_D 0.36 (hand, note §9), an effective 0.6–0.7. So 1 is at the mobile end of what the sources support: the model does not hold drops the published thresholds would move, and lowering it would hold more.
 - **Published per drop** for the forensics: `AirForce`, `BodyForce` and `Hold`, N, of the newest field.
 
 #### 3.5 Evaporation
@@ -113,7 +113,7 @@ Hand, at 90 %: in still air a drop of 0.05 mm patch radius lasts 6 s, 0.1 mm 31 
 - **The lamella's rim:** the water is taken as a uniform disc (the published residual film agrees within 20 %); a rim's share on glass was not found.
 - **Condensation** (a glass colder than the dew point): Δc is not taken below 0.
 - **The humidity as a draw:** one assumed value for every rain; the storm's drier outflow (published 65–97 %) would dry the lens faster.
-- **A water-repellent lens:** the default glass is w21's weathered, untreated one. On a treated lens (θ over 90°) drops bead and run off from about 10 m/s, and the feed's `LensMap` cannot draw them (it takes a receding angle under 90°). Which the pilot's camera has is a question about their kit, raised in the handoff.
+- **A water-repellent lens:** the default glass is w21's weathered, untreated one. On a treated lens (θ over 90°) drops bead and run off: hand, a 1 mm³ bead at 8–13 m/s edge-on and a 0.01 mm³ bead at 16–27 m/s (note §12). The feed's `LensMap` cannot draw them (it takes a receding angle under 90°). Which the pilot's camera has is a question about their kit, raised in the handoff.
 
 ### 5. Determinism, cost and bounds
 
@@ -132,7 +132,7 @@ Hand, at 90 %: in still air a drop of 0.05 mm patch radius lasts 6 s, 0.1 mm 31 
 
 | Scenario | Test |
 |---|---|
-| Speed clears the lens | a hover's water (5, 0.3 and 0.05 mm³) holds in a level hover in a 3 m/s headwind; at 25 m/s pitched 30° the 5 mm³ drop is driven down and off (hand: 257 µN against 114) and the lens holds less |
+| Speed clears the lens | a hover's water (5, 0.3 and 0.05 mm³) holds in a level hover in a 3 m/s headwind; at 25 m/s pitched 30° the 5 mm³ drop is driven down and off (hand: 245 µN against 114) and the lens holds less |
 | Small drops hold on longer | the same flight: the 0.3 and 0.05 mm³ drops stay (hand: 12 µN against 45); w21's fast-flight test stands |
 | The storm wets the lens more often | `ArrivalRate` by the law at Rain's and the Severe class's middle rates, and with 3 m/s more wind onto the lens: each more |
 | A sharp yaw or roll moves the drops | a yaw gaining 3 rad/s in a field (150 rad/s², 17 m/s² at the lens): a 10 mm³ drop slides across (hand: 198 µN against 144), away from the lens's acceleration; a 1 mm³ drop stays (20 against 67) |
