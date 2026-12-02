@@ -14,7 +14,7 @@ namespace Fpv450.Sim.Tests
     {
         // The step's folders. World/ joins when the flight core consumes p6-world-query-gallery's queries (task 1.6);
         // until then the world lane's own determinism suite covers it.
-        static readonly string[] StepFolders = { "Flight", "Control", "Contact", "Wind", "Tether", "Log", "Math" };
+        static readonly string[] StepFolders = { "Flight", "Control", "Contact", "Wind", "Tether", "Log", "Math", "Data" };
 
         sealed class Rule
         {
@@ -165,7 +165,7 @@ namespace Fpv450.Sim.Tests
 
         // Comments become nothing and string or character literals become empty ones; line breaks stay, so line
         // numbers hold.
-        static string StripCommentsAndLiterals(string s)
+        internal static string StripCommentsAndLiterals(string s)
         {
             var b = new StringBuilder(s.Length);
             int i = 0;
