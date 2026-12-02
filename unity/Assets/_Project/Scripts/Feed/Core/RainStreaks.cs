@@ -66,6 +66,11 @@ namespace Fpv450.Feed
         /// <summary>The ground's albedo under the cloud (assumed: the look's ground, Settings/Sky/sky_model.json's luminance).</summary>
         public const double GroundAlbedo = 0.13;
 
+        /// <summary>The nearest a drop is drawn, m (assumed: nearer, a drop is on the lens or its barrel, whose face is 7 mm in
+        /// radius and whose glass stands 3.8 mm ahead of the pupil; the lens's own water is LensWater's). The shader's
+        /// RAIN_NEAREST_M: a drop between this and the render's near plane is drawn at that plane's depth.</summary>
+        public const double NearestM = 0.01;
+
         /// <summary>The box the wind is read on about the camera, m across and tall, and its floor's least height over the
         /// ground (numerical).</summary>
         public const double WindBoxM = 12, WindFloorM = 0.5;

@@ -150,6 +150,21 @@ namespace Fpv450.Feed.Tests
         }
 
         [Test]
+        public void ADropNearTheLensIsAsWideAsThePupilsBlur()
+        {
+            // Design 3b.8: focused far, the lens blurs a drop over the pupil's width in the drop's own plane, at any distance.
+            // A 0.5 mm drop 3 cm off: a footprint of 0.295 mm, 5.9 field lines wide at half its height, and still 0.36 of a
+            // sample. The drops are drawn from RainStreaks.NearestM, inside the render's near plane (FlightScene's 5 cm).
+            double sigma = Math.Sqrt(RainStreaks.Sigma2(0.5e-3, 0.03, Sigma));
+            Assert.That(sigma, Is.EqualTo(0.2947e-3).Within(1e-7));
+            Assert.That(sigma, Is.GreaterThan(RainStreaks.PupilDiameterM / 4.0), "never under the pupil's own blur");
+            Assert.That(2.355 * sigma / 0.03 / RainStreaks.LineRad(Focal, Aspect), Is.EqualTo(5.9).Within(0.05));
+            Assert.That(RainStreaks.Peak(0.5e-3, 0.03, 0.0, 0.0, Sigma), Is.EqualTo(0.360).Within(0.001));
+            Assert.That(RainStreaks.NearestM, Is.EqualTo(0.01));
+            Assert.That(RainStreaks.Reach(0.5e-3, 0.0, 0.0, Sigma), Is.GreaterThan(RainStreaks.NearestM), "the nearest drops are over the cut");
+        }
+
+        [Test]
         public void ADropsShareOfThePictureIsItsSolidAngle()
         {
             // Summed over a grid of pixels across the ray, the drop's coverage is its disc, πa², still or moving: the

@@ -52,6 +52,7 @@ Shader "Hidden/Fpv450/RainAir"
             #define RAIN_LINE_S 64e-6        // RollingShutter.LineUs
             #define RAIN_REFERENCE_ROW 143.0 // RollingShutter.Rows / 2: the row read at the field's reference instant
             #define RAIN_WIDE 3.0            // the quad's half width, sigmas
+            #define RAIN_NEAREST_M 0.01      // RainStreaks.NearestM: nearer, a drop is the lens's own water
             #define RAIN_ROUNDS 3
             #define RAIN_SQRT_PI_2 0.88622693 // sqrt(pi) / 2
             #define RAIN_INV_SQRT_6 0.40824829
@@ -207,8 +208,8 @@ Shader "Hidden/Fpv450/RainAir"
                     t0 = -RAIN_REFERENCE_ROW * RAIN_LINE_S - exposure;
                     t1 = (_RainLens.w - 1.0 - RAIN_REFERENCE_ROW) * RAIN_LINE_S;
                 }
-                // In front of the near plane: z(t) = c0.z + v.z t <= -nearest.
-                float nearest = _ProjectionParams.y * 1.02;
+                // In front of the lens: z(t) = c0.z + v.z t <= -nearest (design 3b.8: the render's near plane is not the lens).
+                float nearest = RAIN_NEAREST_M;
                 if (abs(v.z) > 1e-6)
                 {
                     float crossing = (-nearest - c0.z) / v.z;
@@ -288,7 +289,10 @@ Shader "Hidden/Fpv450/RainAir"
                 float2 corner = farEnd ? s1 + (way + across * turn) * wide1 : s0 + (across * turn - way) * wide0;
                 float4 clipEnd = farEnd ? clip1 : clip0;
                 float2 ndc = corner / halfScreen;
-                o.positionCS = float4(ndc * clipEnd.w, clipEnd.z, clipEnd.w);
+                // At its own depth, or at the render's near plane when it is nearer (nothing of the scene is): the fragment's
+                // ray is the pixel's whatever the depth it is drawn at.
+                float4 clipDrawn = mul(UNITY_MATRIX_P, float4(0.0, 0.0, -max(clipEnd.w, _ProjectionParams.y * 1.02), 1.0));
+                o.positionCS = float4(ndc * clipDrawn.w, clipDrawn.z, clipDrawn.w);
 
                 float2 slopes = float2((ndc.x + UNITY_MATRIX_P._m02) / UNITY_MATRIX_P._m00, (ndc.y + UNITY_MATRIX_P._m12) / UNITY_MATRIX_P._m11);
                 o.read = float3(slopes, rowTimed ? ReadOfRay(slopes) : 0.0);
@@ -316,7 +320,7 @@ Shader "Hidden/Fpv450/RainAir"
 
                 // The footprint where the drop is nearest the ray inside the row's exposure.
                 float depth = (alongC + alongV * clamp(closest, ta, tb)) * -ray.z;
-                clip(depth - _ProjectionParams.y);
+                clip(depth - RAIN_NEAREST_M);
                 float sigmaM = Footprint(i.size.x, i.size.y, depth);
                 float twoSigma2 = 2.0 * sigmaM * sigmaM;
                 float scale = sqrt(qa / twoSigma2);
