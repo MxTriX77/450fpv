@@ -88,6 +88,39 @@ namespace Fpv450.Sim.Tests
             Assert.That(World.SurfaceName(ground.Surface), Is.EqualTo("belt_straw"), "the plane's surface, from the file");
         }
 
+        // r2-map-catalog 2.39: the loader reads only through the reader it is given (a host whose data is not files), and the
+        // path version is that reader over a folder. Each Play map's files, as the path version tells them, served from memory
+        // (the text decoded as File.ReadAllText does), are read in the same order and make the same world.
+        [TestCase("test-range")]
+        [TestCase("farmland")]
+        [TestCase("hunter-09")]
+        public void Load_ThroughAReaderIsThePathLoad(string mapId)
+        {
+            var told = new List<string>();
+            MapWorld byPath = MapWorld.Load(Root, mapId, told.Add);
+            var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+            foreach (string file in told)
+                files[file] = File.ReadAllBytes(Path.Combine(Root, file));
+            var read = new List<string>();
+            MapWorld byReader = MapWorld.Load(mapId,
+                relative =>
+                {
+                    read.Add(relative);
+                    using (var text = new StreamReader(new MemoryStream(files[relative])))
+                        return text.ReadToEnd();
+                },
+                relative =>
+                {
+                    read.Add(relative);
+                    return files[relative];
+                },
+                files.ContainsKey);
+            Assert.That(read, Is.EqualTo(told), "the same files in the same order");
+            Assert.That(byReader.MapId, Is.EqualTo(mapId));
+            Assert.That(byReader.ContentHash, Is.EqualTo(byPath.ContentHash), "the same world");
+            Assert.That(byReader.PlacedObjects, Is.EqualTo(byPath.PlacedObjects));
+        }
+
         // ---- The swept arm (the spec's scenario) ----------------------------------------------------------------------
 
         [Test]
