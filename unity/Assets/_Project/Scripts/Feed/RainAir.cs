@@ -282,7 +282,7 @@ namespace Fpv450.Feed
                     data.Material = Material;
                     data.Blocks = Blocks;
                     data.Classes = Classes;
-                    builder.SetRenderAttachment(resources.activeColorTexture, 0);
+                    builder.SetRenderAttachment(resources.activeColorTexture, 0, AccessFlags.ReadWrite); // blended over the render
                     builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.Read);
                     builder.SetRenderFunc(static (Data d, RasterGraphContext ctx) =>
                     {

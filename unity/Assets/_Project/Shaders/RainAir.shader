@@ -43,7 +43,7 @@ Shader "Hidden/Fpv450/RainAir"
             Blend One OneMinusSrcAlpha, Zero One
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex RainVertex
             #pragma fragment RainFragment
 
