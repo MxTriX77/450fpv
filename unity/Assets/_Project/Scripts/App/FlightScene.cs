@@ -584,6 +584,7 @@ namespace Fpv450.App
                 // wets its surfaces (w21-rain-on-camera 1.3) under that light.
                 Debug.Log($"[Flight] look: the scene's own light; the setup's {SetupScreen.Clock(c.TimeOfDay)} leaves it as it is, {c.Rain} wets it");
                 Wet(c, rateMmPerHour);
+                Expose(c, rateMmPerHour, SceneSunDeg());
                 return;
             }
             LookPreset sky = Preset(c.Rain == Rain.Sunny ? "day" : "overcast");
@@ -598,6 +599,30 @@ namespace Fpv450.App
             Wet(c, rateMmPerHour); // after the light: the rain's extinction takes the fog's colour
             Debug.Log($"[Flight] look: {SetupScreen.Clock(c.TimeOfDay)}, {c.Rain} as the {(sky != null ? sky.name : "scene's")} sky, cover {_look.cloudCover:0.##}, " +
                       $"sun {_look.State.SunElevationDeg:0.0}° up");
+            Expose(c, rateMmPerHour, _look.State.SunElevationDeg);
+        }
+
+        // The scene's light on the camera's meter (w23-storm-and-rain design 3b.5): the clear sky's with the sun as high as the
+        // scene draws it, under the rain's own cloud in a rain (its rate's, 3b.6). One light a flight, so the props, the
+        // plants' pieces, the shutter's track and the rain's drops are exposed alike. It stays the stub's signal: the drawn
+        // light's by that law, not the render's measure (the AE loop, p4-feed 1.7).
+        void Expose(FlightChoices c, double rateMmPerHour, float sunDeg)
+        {
+            bool rain = c.Rain != Rain.Sunny;
+            _signals.Stub.SceneLuminance = (float)RollingShutter.SceneLuminance(sunDeg, rain ? RainStreaks.CloudShare(rateMmPerHour, sunDeg) : 1.0);
+            string sky = rain ? $"under the cloud of {rateMmPerHour:0.0} mm/h" : "under a clear sky";
+            Debug.Log($"[Flight] light: the sun {sunDeg:0.0}° up {sky}, {_signals.SceneLuminance:0.0} cd/m² on the camera's meter " +
+                      $"(the stub's signal, from the drawn light), exposed {RollingShutter.ExposureS(_signals.SceneLuminance) * 1e3:0.000} ms");
+        }
+
+        /// <summary>The sun's height as a scene with its own light draws it, degrees: its sun light's, else assumed.</summary>
+        public static float SceneSunDeg()
+        {
+            Light sun = RenderSettings.sun;
+            if (sun == null)
+                foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    if (l.type == LightType.Directional && (sun == null || l.intensity > sun.intensity)) sun = l;
+            return sun != null ? Mathf.Asin(Mathf.Clamp(-sun.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg : (float)RollingShutter.AssumedSunDeg;
         }
 
         // The wet look (w21-rain-on-camera 1.3, VIS-03): the sim's moisture for the rain, its drops' extinction at the rate, and

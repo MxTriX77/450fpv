@@ -12,8 +12,9 @@ namespace Fpv450.App
     /// begun with the flight's rain (RainField's rate and its preset's drop spectrum, none when Sunny) and seed; each drawn
     /// frame, the drops at the frame's flight time (the PAL field's reference instant in the FPV view, FlightScene.DrawnStep)
     /// with the flight's wind at the corners of a box about the camera (PlantAir on the flight's own field, as the plants read
-    /// it), the camera's velocity from the pose drawn, and the camera's exposure under the rain's cloud at the sun's height as
-    /// drawn (the feed's own signal once it is measured). Render side only: nothing here reaches the flight.
+    /// it), the camera's velocity from the pose drawn, and the camera's exposure by the scene's light (the feed's signal, which
+    /// the flight sets for the rain's cloud at the sun's height as drawn: FlightScene.Expose, design 3b.5), as the props and
+    /// the shutter's track take it. Render side only: nothing here reaches the flight.
     /// <c>-rainair 0</c> draws no drop in the air (the frame rate's A/B: its before).
     /// </summary>
     [DefaultExecutionOrder(110)] // after FlightScene has placed the drone and the camera for the frame
@@ -23,10 +24,7 @@ namespace Fpv450.App
         public static readonly bool On = Arg("-rainair");
 
         FlightScene _flight;
-        LookSetup _look;
-        Light _sun;
         PlantAir _air;
-        double _rate;
         Terrain[] _terrains = new Terrain[0];
         int _built = -1;
         readonly Vector3[] _wind = new Vector3[RainAir.WindCorners];
@@ -35,15 +33,7 @@ namespace Fpv450.App
         /// <summary>The exposure the last drawn frame's drops took, s (the captures' and the tests').</summary>
         public double ExposureS { get; private set; }
 
-        void Start()
-        {
-            _flight = GetComponent<FlightScene>();
-            _look = FindFirstObjectByType<LookSetup>(FindObjectsInactive.Include);
-            _sun = RenderSettings.sun;
-            if (_sun == null)
-                foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
-                    if (l.type == LightType.Directional && (_sun == null || l.intensity > _sun.intensity)) _sun = l;
-        }
+        void Start() => _flight = GetComponent<FlightScene>();
 
         void LateUpdate()
         {
@@ -92,8 +82,7 @@ namespace Fpv450.App
                 windAtCamera = V(_air.Air(new Double3(at.x, at.y, at.z), Ground(at.x, at.z)));
             }
 
-            float measured = _flight.Signals.SceneLuminance;
-            ExposureS = measured > 0f ? RollingShutter.ExposureS(measured) : RainStreaks.ExposureS(_rate, SunElevationDeg());
+            ExposureS = RollingShutter.ExposureS(_flight.Signals.SceneLuminance);
             FpvCamera rig = eye.GetComponent<FpvCamera>();
             bool feed = rig != null && rig.Running;
             RainAir.Frame(new RainAirFrame
@@ -129,14 +118,13 @@ namespace Fpv450.App
                 return;
             }
             RainPreset p = rain.Preset;
-            _rate = rain.RateMmPerHour;
             if (!RainAir.Begin(rain.RateMmPerHour, p.DropScale, p.DropExponent, p.FallA, p.FallB, p.FallC, session.Seed, FeedSettings.Load()))
                 return;
             _air = new PlantAir(core.Wind);
             _terrains = Terrain.activeTerrains;
             Debug.Log($"[Rain] flight {session.Flights}: {rain.RateMmPerHour:0.0} mm/h in the air, {RainAir.Drops} drops in {RainAir.Bins.Length} windows " +
-                      $"(the largest {RainAir.Bins[RainAir.Bins.Length - 1].Side:0.0} m across), exposed {RainStreaks.ExposureS(_rate, SunElevationDeg()) * 1e3:0.00} ms " +
-                      $"under the rain's own cloud with the sun {SunElevationDeg():0.0}° up");
+                      $"(the largest {RainAir.Bins[RainAir.Bins.Length - 1].Side:0.0} m across), exposed {RollingShutter.ExposureS(_flight.Signals.SceneLuminance) * 1e3:0.00} ms " +
+                      $"by the scene's {_flight.Signals.SceneLuminance:0.0} cd/m²");
         }
 
         void Stop()
@@ -147,14 +135,6 @@ namespace Fpv450.App
         }
 
         void OnDisable() => Stop();
-
-        // The sun's height as the scene draws it, degrees: the look's, else the scene's sun light's, else assumed.
-        float SunElevationDeg()
-        {
-            if (_look != null) return _look.State.SunElevationDeg;
-            if (_sun != null) return Mathf.Asin(Mathf.Clamp(-_sun.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
-            return (float)RollingShutter.AssumedSunDeg;
-        }
 
         // The drawn ground's height under a point, m: the terrain there (the farmland's hills, the sim's heightfield), or the
         // plane at 0 (the test range's ground), as FlightScene's preview takes it.

@@ -140,6 +140,12 @@ namespace Fpv450
             FeedSettings settings = Object.Instantiate(FeedSettings.Load());
             settings.hideFlags = HideFlags.DontSave;
             var signals = new StubFeedSignals();
+            // The scene's light as a flight has it (FlightScene.Expose, w23-storm-and-rain design 3b.5): noon is Sunny's clear
+            // sky, overcast a Rain's cloud at its class's middle.
+            float sunDeg = look != null ? look.State.SunElevationDeg : FlightScene.SceneSunDeg();
+            signals.SceneLuminance = c.Light == "noon"
+                ? (float)RollingShutter.SceneLuminance(sunDeg, 1.0)
+                : (float)RainStreaks.SceneLuminance(WetSurfaces.ClassMiddle(WetSurfaces.LevelOf(Rain.Rain)), sunDeg);
             FpvCamera rig = eye.AddComponent<FpvCamera>();
             rig.settings = settings;
             rig.Signals = signals;
