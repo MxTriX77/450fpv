@@ -73,4 +73,4 @@ No change folder covers them (D-033); they are listed so nothing is lost. The or
 | Unit | Who | Files | Risk | Proof | Waits | Group |
 |---|---|---|---|---|---|---|
 | [x] **1.02** Pin the header's bytes for the golden setups and one full pilot setup per map | physics-engineer · O · Quick · S | `simtests/` (one new file) | none | it passes at the base; a planted one-byte change fails | nothing | 1A |
-| **1.10** The Windows host fills the host block | game-developer · O · Quick · S | `app/App/Session/FlightSession.cs` ⛓, a host-readings file (from `tools/flightbench/Power.cs`) | none | `dotnet test tools/inputtests`; `replay --summary` of a new flight prints the block | 1.07 | 1C |
+| [x] **1.10** The Windows host fills the host block | game-developer · O · Quick · S | `app/App/Session/FlightSession.cs` ⛓, a host-readings file (from `tools/flightbench/Power.cs`), `app/App/Plants/FarmlandPlants.cs` (the plant threads), and the whole-log comparisons in `AppTests.cs`, `PlantsLeaveTheFlightTests.cs` and `LensLeavesTheFlightTests.cs` | none | `dotnet test tools/inputtests`; `replay --summary` of a new flight prints the block | 1.07 | 1C |
