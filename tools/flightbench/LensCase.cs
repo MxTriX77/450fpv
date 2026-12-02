@@ -18,22 +18,52 @@ namespace Fpv450.FlightBench
     // Severe wind (the storm's rate; its own wind is task 1.2's). Each flight has RainSeconds of rain; then the rain stops (the
     // same water set on a lens with no rain, the flight going on) for DrySeconds. A row is the lens over the rain's last
     // MeasuredSeconds, and what was left after the stop.
+    // The glass (w23-storm-and-rain 1.5, D-147): `--lens` first prints the airspeed that sheds a drop of each size from bare
+    // glass and from a coated one by its wear, found on the lens itself; then each flight is flown once and its poses step a
+    // lens on each of RowWear's glasses (the lens never feeds back, and every glass meets the same raindrops), a row each.
+    // `--lens-log` makes the lens from the glass the log's header recorded (bare glass for a log without the entry).
     internal static class LensCase
     {
         const double RainSeconds = 60, MeasuredSeconds = 45, DrySeconds = 60, Height = 30, LegSeconds = 1.5;
 
+        // The coated glasses a flight's rows are flown on, by wear (after bare glass): fresh, a third worn, worn.
+        static readonly double[] RowWear = { 0, 1.0 / 3, 1 };
+
+        // The shedding table's coated glasses by wear, its drops (m³), its flight's pitch (deg), how long a drop has to leave
+        // (s) and the fastest flight tried (m/s).
+        static readonly double[] TableWear = { 0, 0.1, 0.2, 1.0 / 3, 2.0 / 3, 1 };
+        static readonly double[] TableVolume = { 0.01e-9, 0.1e-9, 1e-9, 5e-9 };
+        const double TablePitch = 20, TableSeconds = 1, TableMost = 60;
+
         // What the simulated pilot flies.
         enum Flown { Hover, Forward, Yaws, Rolls }
+
+        // One glass's lens on a flight's poses, and its row's sums.
+        sealed class GlassRow
+        {
+            public string Name;
+            public LensSpec Glass;
+            public LensWater Lens, After;
+            public int Wet, Most, Stopped, HalfAt = -1, LastAt = -1;
+            public double Drops, Water;
+            public readonly int[] Left = new int[3];
+            public readonly double[] LeftWater = new double[3];
+        }
+
+        static string GlassName(LensSpec glass) => glass.Coated ? $"coat {glass.CoatingWear:F2}" : "bare";
 
         public static bool Run()
         {
             DroneSpec spec = PoweredFlightCase.Drone();
+            Shedding(spec);
+            Console.WriteLine("  each flight is flown once; its poses step a lens on each glass (bare, and coated at wear "
+                + string.Join(", ", Array.ConvertAll(RowWear, w => w.ToString("F2"))) + "), every glass meeting the same raindrops");
             Console.WriteLine($"  each flight: {RainSeconds:F0} s of rain, nose into the wind at {Height:F0} m, then {DrySeconds:F0} s with the rain stopped; the lens over the rain's last "
                 + $"{MeasuredSeconds:F0} s: the air onto the glass and along it (mean, m/s), the tilt (mean, deg), the rain arriving by the law (drops/s), the drops on "
                 + "the glass (mean, most), the share of the time wet, the water on it (mean, mm3); the whole rain's drops struck, shed and dried, and its water's "
                 + "shares splashed, past the edge (a lamella or a drop), evaporated; after the stop: the drops and the water left at 10, 30 and 60 s, the time "
                 + "to half the drops and to the last one (- : some still there)");
-            Console.WriteLine("  rain mm/h | flight            | onto along tilt | arr/s | drops most  wet | water | struck shed dried | splash edge evap | "
+            Console.WriteLine("  rain mm/h | flight            | glass     | onto along tilt | arr/s | drops most  wet | water | struck shed dried | splash edge evap | "
                 + "+10 s        +30 s        +60 s        | half   last");
             foreach ((RainLevel rain, WindLevel wind) in new[] { (RainLevel.Rain, WindLevel.Windy), (RainLevel.SevereRain, WindLevel.Severe) })
             {
@@ -45,7 +75,68 @@ namespace Fpv450.FlightBench
             return true;
         }
 
-        // One flight and its row.
+        // The airspeed from which a drop leaves the glass, by its size and the glass (design 1.5 §3): forward flight pitched
+        // TablePitch nose-down through still air at 100 % (the forces alone), the drop set at rest on the axis; the lowest
+        // speed, by bisection on the lens itself, at which it is gone within TableSeconds.
+        static void Shedding(DroneSpec spec)
+        {
+            Console.WriteLine($"  the airspeed that drives a drop set on the axis off the glass within {TableSeconds:F0} s, m/s (and its part along the glass), in forward "
+                + $"flight pitched {TablePitch:F0} deg through still air at 100 %; by the glass (water advancing and receding on it, deg) and the drop's "
+                + $"size; 0: gravity alone; - : it stays to {TableMost:F0} m/s");
+            Console.WriteLine("  glass     |   adv   rec | " + string.Join(" | ", Array.ConvertAll(TableVolume, v => $"{v * 1e9,5:F2} mm3  ")));
+            var glasses = new List<LensSpec> { new LensSpec() };
+            foreach (double wear in TableWear) glasses.Add(LensSpec.Coating(wear));
+            double along = Math.Sin(TablePitch * Math.PI / 180);
+            foreach (LensSpec glass in glasses)
+            {
+                glass.Humidity = 1;
+                string row = $"  {GlassName(glass),-9} | {glass.AdvancingAngle * 180 / Math.PI,5:F1} {glass.RecedingAngle * 180 / Math.PI,5:F1}";
+                foreach (double volume in TableVolume)
+                {
+                    double speed = SheddingSpeed(spec, glass, volume);
+                    row += double.IsNaN(speed) ? " |     -      " : $" | {speed,4:F1} ({speed * along,4:F1})";
+                }
+                Console.WriteLine(row);
+            }
+        }
+
+        // The lowest airspeed at which the glass sheds the drop (NaN: it stays to TableMost), to 0.02 m/s.
+        static double SheddingSpeed(DroneSpec spec, LensSpec glass, double volume)
+        {
+            if (!Sheds(spec, glass, volume, TableMost)) return double.NaN;
+            double lo = 0, hi = TableMost;
+            for (int i = 0; i < 12; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Sheds(spec, glass, volume, mid)) hi = mid;
+                else lo = mid;
+            }
+            return hi < 0.02 ? 0 : hi;
+        }
+
+        // Whether a drop set at rest on the axis has left the glass after TableSeconds of the table's flight at speed.
+        static bool Sheds(DroneSpec spec, LensSpec glass, double volume, double speed)
+        {
+            var lens = new LensWater(spec, null, 0, 0, glass);
+            lens.Place(0, 0, volume);
+            double half = 0.5 * TablePitch * Math.PI / 180;
+            var attitude = new Quat(Math.Sin(half), 0, 0, Math.Cos(half)); // nose down about the body's x
+            Double3 velocity = new Double3(0, 0, speed), air = attitude.InverseRotate(new Double3(0, 0, -speed));
+            long fields = (long)(TableSeconds * 1000) / FlightCore.FieldSteps;
+            for (long k = 0; k < fields && lens.Drops.Length > 0; k++)
+            {
+                long s = k * FlightCore.FieldSteps;
+                lens.Advance(Steady(s, attitude, velocity, air), Steady(s + FlightCore.FieldSteps / 2, attitude, velocity, air),
+                    Steady(s + FlightCore.FieldSteps, attitude, velocity, air));
+            }
+            return lens.Drops.Length == 0;
+        }
+
+        // A steady flight's pose at a step: the attitude, the velocity and the air relative to the lens in the camera's axes.
+        static PoseFrame Steady(long step, Quat attitude, Double3 velocity, Double3 air) =>
+            new PoseFrame { Step = step, Attitude = attitude, Velocity = velocity, AirVelocityAtCamera = air, Armed = true };
+
+        // One flight and its rows, one a glass.
         static void Fly(DroneSpec spec, RainLevel rain, WindLevel wind, Flown flown, double airspeed)
         {
             FlightSetup setup = CrosswindScenario.Setup(spec, WindSetup.Of(wind));
@@ -75,15 +166,18 @@ namespace Fpv450.FlightBench
             core.GetSignals(out FeedSignals signals);
             poses.Begin(0, pose, signals);
             double rate = signals.RainRateMmPerHour;
-            var lens = new LensWater(spec, setup.Mass, rate, setup.Seed);
-            LensWater after = null;
+            var rows = new List<GlassRow> { new GlassRow { Glass = new LensSpec() } };
+            foreach (double wear in RowWear) rows.Add(new GlassRow { Glass = LensSpec.Coating(wear) });
+            foreach (GlassRow row in rows)
+            {
+                row.Name = GlassName(row.Glass);
+                row.Lens = new LensWater(spec, setup.Mass, rate, setup.Seed, row.Glass);
+            }
 
             long rainSteps = (long)(RainSeconds * 1000), steps = rainSteps + (long)(DrySeconds * 1000), lastField = -1;
             long measuredFrom = (long)((RainSeconds - MeasuredSeconds) * 1000), legSteps = (long)(LegSeconds * 1000);
-            int fields = 0, wet = 0, most = 0, stopped = 0, halfAt = -1, lastAt = -1;
-            double onto = 0, along = 0, tilt = 0, arrival = 0, drops = 0, water = 0;
-            var left = new int[3];
-            var leftWater = new double[3];
+            int fields = 0;
+            double onto = 0, along = 0, tilt = 0, arrival = 0;
             for (long k = 0; k < steps; k++)
             {
                 // The sharp yaws and rolls: every leg the nose swings 60 degrees to the other side of the wind, or the pilot
@@ -102,52 +196,62 @@ namespace Fpv450.FlightBench
 
                 if (k < rainSteps)
                 {
-                    lens.Advance(poses);
+                    foreach (GlassRow row in rows) row.Lens.Advance(poses);
                     if (k < measuredFrom) continue;
                     Double3 a = pose.AirVelocityAtCamera, up = pose.Attitude.Rotate(new Double3(0, 1, 0));
-                    int n = lens.Drops.Length;
                     fields++;
                     onto += -a.Z;
                     along += Math.Sqrt(a.X * a.X + a.Y * a.Y);
                     tilt += Math.Acos(Math.Max(-1, Math.Min(1, up.Y))) * 180 / Math.PI;
-                    arrival += lens.ArrivalRate;
-                    drops += n;
-                    water += lens.Water;
-                    most = Math.Max(most, n);
-                    if (n > 0) wet++;
+                    arrival += rows[0].Lens.ArrivalRate; // the rain arriving is the same on every glass
+                    foreach (GlassRow row in rows)
+                    {
+                        int n = row.Lens.Drops.Length;
+                        row.Drops += n;
+                        row.Water += row.Lens.Water;
+                        row.Most = Math.Max(row.Most, n);
+                        if (n > 0) row.Wet++;
+                    }
                     continue;
                 }
 
-                // The rain has stopped: the water as it lies, on a lens with no rain.
-                if (after == null)
-                {
-                    after = new LensWater(spec, setup.Mass, 0, setup.Seed);
-                    ReadOnlySpan<LensDrop> lying = lens.Drops;
-                    double clear = lens.ClearRadius;
-                    for (int i = 0; i < lying.Length; i++)
-                        if (lying[i].X * lying[i].X + lying[i].Y * lying[i].Y < clear * clear) after.Place(lying[i].X, lying[i].Y, lying[i].Volume);
-                    stopped = after.Drops.Length;
-                }
-                after.Advance(poses);
+                // The rain has stopped: the water as it lies, on a lens of the same glass with no rain.
                 int gone = (int)(k - rainSteps) / 1000;
-                int count = after.Drops.Length;
-                if (halfAt < 0 && 2 * count <= stopped) halfAt = gone;
-                if (lastAt < 0 && count == 0) lastAt = gone;
-                for (int m = 0; m < 3; m++)
-                    if (k - rainSteps < Marks[m] * 1000)
+                foreach (GlassRow row in rows)
+                {
+                    if (row.After == null)
                     {
-                        left[m] = count;
-                        leftWater[m] = after.Water;
+                        row.After = new LensWater(spec, setup.Mass, 0, setup.Seed, row.Glass);
+                        ReadOnlySpan<LensDrop> lying = row.Lens.Drops;
+                        double clear = row.Lens.ClearRadius;
+                        for (int i = 0; i < lying.Length; i++)
+                            if (lying[i].X * lying[i].X + lying[i].Y * lying[i].Y < clear * clear) row.After.Place(lying[i].X, lying[i].Y, lying[i].Volume);
+                        row.Stopped = row.After.Drops.Length;
                     }
+                    row.After.Advance(poses);
+                    int count = row.After.Drops.Length;
+                    if (row.HalfAt < 0 && 2 * count <= row.Stopped) row.HalfAt = gone;
+                    if (row.LastAt < 0 && count == 0) row.LastAt = gone;
+                    for (int m = 0; m < 3; m++)
+                        if (k - rainSteps < Marks[m] * 1000)
+                        {
+                            row.Left[m] = count;
+                            row.LeftWater[m] = row.After.Water;
+                        }
+                }
             }
 
-            double arrivedWater = Math.Max(lens.ArrivedWater, 1e-30);
             string name = flown == Flown.Hover ? "hover" : flown == Flown.Forward ? $"{airspeed:F0} m/s" : flown == Flown.Yaws ? $"{airspeed:F0} m/s, yaws" : $"{airspeed:F0} m/s, rolls";
             int f = Math.Max(fields, 1);
-            Console.WriteLine($"  {rain,-10} {rate,4:F1} | {name,-17} | {onto / f,4:F1} {along / f,5:F1} {tilt / f,4:F0} | {arrival / f,5:F2} | {drops / f,5:F1} {most,4} {100.0 * wet / f,3:F0} % | "
-                + $"{water / f * 1e9,5:F2} | {lens.Arrived,6} {lens.Shed,4} {lens.Dried,5} | {100 * lens.SplashedWater / arrivedWater,4:F0} % {100 * lens.ShedWater / arrivedWater,3:F0} % "
-                + $"{100 * lens.EvaporatedWater / arrivedWater,3:F0} % | {left[0],3} ({leftWater[0] * 1e9,5:F2})  {left[1],3} ({leftWater[1] * 1e9,5:F2})  {left[2],3} ({leftWater[2] * 1e9,5:F2}) | "
-                + $"{(halfAt < 0 ? "-" : halfAt.ToString()),4} {(lastAt < 0 ? "-" : lastAt.ToString()),6}");
+            foreach (GlassRow row in rows)
+            {
+                LensWater lens = row.Lens;
+                double arrivedWater = Math.Max(lens.ArrivedWater, 1e-30);
+                Console.WriteLine($"  {rain,-10} {rate,4:F1} | {name,-17} | {row.Name,-9} | {onto / f,4:F1} {along / f,5:F1} {tilt / f,4:F0} | {arrival / f,5:F2} | {row.Drops / f,5:F1} {row.Most,4} {100.0 * row.Wet / f,3:F0} % | "
+                    + $"{row.Water / f * 1e9,5:F2} | {lens.Arrived,6} {lens.Shed,4} {lens.Dried,5} | {100 * lens.SplashedWater / arrivedWater,4:F0} % {100 * lens.ShedWater / arrivedWater,3:F0} % "
+                    + $"{100 * lens.EvaporatedWater / arrivedWater,3:F0} % | {row.Left[0],3} ({row.LeftWater[0] * 1e9,5:F2})  {row.Left[1],3} ({row.LeftWater[1] * 1e9,5:F2})  {row.Left[2],3} ({row.LeftWater[2] * 1e9,5:F2}) | "
+                    + $"{(row.HalfAt < 0 ? "-" : row.HalfAt.ToString()),4} {(row.LastAt < 0 ? "-" : row.LastAt.ToString()),6}");
+            }
         }
 
         // The seconds after the stop at which a row reads what is left.
@@ -204,8 +308,12 @@ namespace Fpv450.FlightBench
             core.GetPose(out PoseFrame pose);
             core.GetSignals(out FeedSignals signals);
             poses.Begin(0, pose, signals);
-            var lens = new LensWater(spec, setup.Mass, signals.RainRateMmPerHour, setup.Seed);
+            // The glass the flight drew, as its header recorded it; a log without the entry flew bare glass.
+            LensSpec glass = h.Lens ?? new LensSpec();
+            var lens = new LensWater(spec, setup.Mass, signals.RainRateMmPerHour, setup.Seed, glass);
             Console.WriteLine($"  model {h.ModelVersion}, world '{h.WorldId}', {setup.Wind.Level} wind, {setup.Rain} at {signals.RainRateMmPerHour:F1} mm/h");
+            Console.WriteLine($"  the lens: {(h.Lens == null ? "bare glass (no entry in the log)" : glass.Coated ? $"coated, wear {glass.CoatingWear:F2}" : "bare glass")}, "
+                + $"water advancing at {glass.AdvancingAngle * 180 / Math.PI:F1} deg and receding at {glass.RecedingAngle * 180 / Math.PI:F1} deg");
             Console.WriteLine("  rows of " + every.ToString("F0") + " s: the flight's speed (mean, max, m/s), tilt (mean, deg), the fastest yaw and roll (deg/s), the air onto the"
                 + " glass (mean) and along it (max, m/s); the rain arriving by the law (drops/s); the drops arrived, merged and shed in the row;"
                 + " on the glass at its end: drops, their median and largest patch radius (mm), the water (mm3); drop-fields sliding");
