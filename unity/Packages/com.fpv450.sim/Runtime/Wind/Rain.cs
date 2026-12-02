@@ -5,17 +5,54 @@ using Fpv450.Sim.Log;
 namespace Fpv450.Sim.Wind
 {
     /// <summary>
-    /// The rain of a flight (D-021, PHY-17): the pilot's own setting, chosen independently of the wind level, never drawn.
-    /// Sunny is dry (no rain on the body; the rain-rate signal reads 0).
+    /// The rain of a flight (D-021, PHY-17, D-146): the pilot's own setting, chosen independently of the wind level, never drawn.
+    /// Sunny is dry (no rain on the body; the rain-rate signal reads 0). SevereThunderstorm is the heavy class's rain (to model
+    /// 109 "Severe rain", the same value and the same rain) and, at a pilot's wind level, the storm's wind on top of the chosen
+    /// wind (StormWind, w23-storm-and-rain design 2; FlightSetup.RainWithoutStorm flies the rain alone). SevereRain is the
+    /// old name of that value, kept until the app moves off it (w23-storm-and-rain 1.4); RainLevels has the one name to write
+    /// and reads both.
     /// </summary>
-    public enum RainLevel : byte { Sunny = 0, Rain = 1, SevereRain = 2 }
+    public enum RainLevel : byte { Sunny = 0, Rain = 1, SevereThunderstorm = 2, SevereRain = SevereThunderstorm }
+
+    /// <summary>The rain levels' names (D-146): one fixed name out, both of the Severe thunderstorm's names in. An enum with two
+    /// names for a value prints either, so nothing that is kept or compared prints the enum itself.</summary>
+    public static class RainLevels
+    {
+        /// <summary>The level's identifier, as a setup, a command line and a log's dump write it: "Sunny", "Rain",
+        /// "SevereThunderstorm" (a value that is no level as its number).</summary>
+        public static string Name(RainLevel level) =>
+            level == RainLevel.Sunny ? "Sunny" : level == RainLevel.Rain ? "Rain" : level == RainLevel.SevereThunderstorm ? "SevereThunderstorm"
+            : ((int)level).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>The level as the pilot reads it: "Sunny", "Rain", "Severe thunderstorm".</summary>
+        public static string Label(RainLevel level) => level == RainLevel.SevereThunderstorm ? "Severe thunderstorm" : Name(level);
+
+        /// <summary>Reads a level's identifier, case ignored: Name's own, and "SevereRain", the Severe thunderstorm's to model
+        /// 109 (a saved setup, an old command line). False for anything else, the level then Sunny.</summary>
+        public static bool TryParse(string name, out RainLevel level)
+        {
+            level = RainLevel.Sunny;
+            if (string.Equals(name, "Sunny", StringComparison.OrdinalIgnoreCase)) return true;
+            if (string.Equals(name, "Rain", StringComparison.OrdinalIgnoreCase))
+            {
+                level = RainLevel.Rain;
+                return true;
+            }
+            if (string.Equals(name, "SevereThunderstorm", StringComparison.OrdinalIgnoreCase) || string.Equals(name, "SevereRain", StringComparison.OrdinalIgnoreCase))
+            {
+                level = RainLevel.SevereThunderstorm;
+                return true;
+            }
+            return false;
+        }
+    }
 
     /// <summary>
     /// A rain level's numbers, each labelled; the log header records them by name (RainPreset.Named).
     /// - The rate is a per-flight draw, uniform inside the level's rainfall-intensity class (published: WMO-No. 8's
     ///   classes, recalled, not re-read here: light under 2.5 mm/h, moderate 2.5–10, heavy 10–50, violent over 50).
-    ///   Rain is the moderate class and Severe rain the heavy one (assumed: a pilot's "severe rain" is heavy, not a
-    ///   cloudburst); the uniform spread inside the class is assumed. The rate holds for the flight (assumed: a flight's
+    ///   Rain is the moderate class and the Severe thunderstorm's rain the heavy one (assumed: a pilot's "severe rain" is
+    ///   heavy, not a cloudburst; D-146 keeps it for the storm); the uniform spread inside the class is assumed. The rate holds for the flight (assumed: a flight's
     ///   10–20 min under one shower).
     /// - The drops' fall speed is the median-volume drop's: Marshall–Palmer (1948, published) Λ = 4.1·R^−0.21 per mm, so
     ///   D0 = 3.67/Λ = 0.895·R^0.21 mm (derived for the exponential spectrum), and Atlas, Srivastava and Sekhon (1973,
@@ -58,7 +95,7 @@ namespace Fpv450.Sim.Wind
             switch (level)
             {
                 case RainLevel.Rain: return new RainPreset { RateLo = 2.5, RateHi = 10 };
-                case RainLevel.SevereRain: return new RainPreset { RateLo = 10, RateHi = 50 };
+                case RainLevel.SevereThunderstorm: return new RainPreset { RateLo = 10, RateHi = 50 };
                 default: throw new ArgumentException("Sunny has no rain preset", nameof(level));
             }
         }
