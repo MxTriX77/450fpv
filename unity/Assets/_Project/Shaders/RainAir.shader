@@ -259,12 +259,13 @@ Shader "Hidden/Fpv450/RainAir"
                 float depthM = -pm.z, distanceM = length(pm);
                 float sampleRad = FeedSpacingPx(clipM.xy / clipM.w) * RAIN_INV_SQRT_6 * pixelRad * sqrt(depthM / distanceM);
 
-                // The cut: the drop's greatest share of a sample against the feed's grain.
-                float3 line0 = pm / distanceM;
-                float3 vAcross = v - line0 * dot(v, line0);
-                float sigmaM = Footprint(radius, sampleRad, depthM);
-                float halfWindow = length(vAcross) * exposure * 0.35355339 / sigmaM; // w T / (2 sqrt(2) sigma)
-                float peak = radius * radius / (2.0 * sigmaM * sigmaM) * TimeShare(-halfWindow, halfWindow);
+                // The cut, where the stretch is nearest: the drop's greatest share of a sample against the feed's grain.
+                float3 pn = clip0.w < clip1.w ? p0 : p1;
+                float3 lineN = pn / length(pn);
+                float3 vAcross = v - lineN * dot(v, lineN);
+                float sigmaN = Footprint(radius, sampleRad, min(clip0.w, clip1.w));
+                float halfWindow = length(vAcross) * exposure * 0.35355339 / sigmaN; // w T / (2 sqrt(2) sigma)
+                float peak = radius * radius / (2.0 * sigmaN * sigmaN) * TimeShare(-halfWindow, halfWindow);
                 if (peak < _RainRead.z)
                     return o;
 
@@ -320,7 +321,7 @@ Shader "Hidden/Fpv450/RainAir"
                 float twoSigma2 = 2.0 * sigmaM * sigmaM;
                 float scale = sqrt(qa / twoSigma2);
                 float alpha = saturate(i.size.x * i.size.x / twoSigma2 * exp(-miss2 / twoSigma2) * TimeShare(scale * (ta - closest), scale * (tb - closest)));
-                clip(alpha - 0.001);
+                clip(alpha - 0.0001); // the quad's own edge: 3 sigmas off the path a drop at the cut is at 1.2e-4
                 return float4(i.light * alpha, alpha);
             }
             ENDHLSL
