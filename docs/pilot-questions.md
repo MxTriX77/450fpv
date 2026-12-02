@@ -70,6 +70,10 @@ The pilot's words: "why tf are you asking me these questions if it's you whos go
 | **The OSD's path** | the video goes over the analog channel together with the OSD, so the channel's look applies to the OSD too | 2026-11-17, D-117 |
 | **The laid fiber** | it lies under its own weight; laid round a house's corner, the tension goes from that corner on; a prop that winds up its own fiber breaks it at once | 2026-11-17, D-117 |
 | **Menu** | no Explore; no small describing labels on the screens | 2026-11-17, D-117 |
+| **The phones it must run on** | "starting from iPhone 12 going upwards it should work, same for Android"; "aiming to be great with iPhone 14-15ish and higher"; "we also expect to work fine on iPhone 11, hence the optimizations". So the floor is the iPhone 11, and Android phones count by the same classes of speed | 2026-12-02, D-130 |
+| **iPhone or Android** | both: "same for Android" | 2026-12-02, D-130 |
+| **A lighter physics for weaker phones** | none: "we expect people to understand that such physics require a top-notch hardware". Every supported device flies the full physics | 2026-12-02, D-130 |
+| **Weaker PCs** | "should work on weaker laptops too"; "our development so far has been overly agile in our approach, so there is plenty of room for optimizations" | 2026-12-02, D-130 |
 
 ## Dropped as computable: the team calculates these (D-024)
 - **Landing-bounce height:** from leg compliance and residual thrust.
@@ -101,3 +105,6 @@ Ask new questions only under the rule above, at the matching gate.
 | Play build (D-100) | The cards' stills show the feed's first field: its grain, but no interference bars. Do you want more of the feed's character on the cards? | a look preference | `w10-play-maps` 1.2 |
 | Next build (the fiber) | The fiber's exit on your canister: what is it (a bare metal hole, a plastic or ceramic eyelet, a short tube), and is its edge sharp or rounded? | their own kit; whether the fiber can tear at the exit depends on the exit's material and edge, and no reference shows it closely | `p7d-tether` 1.11, design 18 |
 | Next build (the hover) | Could you share one Betaflight blackbox log of a plain hover from your own quad, made anywhere harmless? It stays on this machine and is never committed. | their own kit; the log shows how much of a hover's heading motion is the hand on the yaw stick, which no public source sizes for this pilot | `p7c-wind` 1.5d, D-110 |
+| R1 | May new features wait a few days at a time while the busiest files are cleaned up? Asked with the device questions and not answered; the working default is yes, each pause announced | their priorities: what waits for what | D-130 |
+| R2 | On hardware too weak for the full picture, what should go first through the goggles: far sharpness, shadows or smoothness? Asked with the device questions and not answered; the working default is far sharpness, then shadows, smoothness last | a preference about what they see | D-130 |
+| R2 | Which TX12 is yours: the ExpressLRS one or the 4-in-1 one? | their own kit; it decides whether the radio can ever reach an iPhone | D-130 |

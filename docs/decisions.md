@@ -1075,3 +1075,46 @@ The pilot, 2026-12-02, starting the refactor for speed, scalability and a possib
 - **Fable 5.2** (`claude-fable-5-2`) for planning (audits, designs, plans of work, OpenSpec proposals) and for hard tasks (determinism across platforms, the physics' hot paths, architecture changes that cross subsystems).
 - **Opus 5.5** (`claude-opus-5-5`) for implementation units, reviews and everything else, as before.
 - Every subagent still runs at extra-high effort, one per logical task (D-029), at most 4 at a time (D-036).
+
+## D-130 The refactor: three goals, three phases, three gates, and no result changes · Accepted
+The pilot, 2026-12-02: "we need a big task - refactor the project to make the code optimized", with three goals:
+1. "make the physics be as optimized for different hardware types as possible WITHOUT losing our quality"
+2. "make the code more scalable. further changes into physics, into map, or graphics must implementable easier after the refactor"
+3. "we MAY port the game to iOS/Android. maybe with TX, but at first on-screen sticks will be used, and the refactoring must be a starting ground for this in advance too"
+
+- **The hard constraints ("our quality"):**
+  - **Physics results do not change.** The sim core keeps its rules: IEEE basic operations only, `DetMath`, no implicit FMA, seeded named streams with every draw logged, 0 B of managed allocation in steady state, a 1 kHz fixed step on its own thread, PhysX out of the flight loop, engine-free. The goldens, the floor run, the sim suite and replays of flown logs are the proof. A speed-up that is bit-identical is free; anything that would change a result is listed as such and never slipped in.
+  - **The look does not change where it copies the references** (REAL-01…05, D-028; the feed is D-026's port). A lower tier may drop only what cannot be seen at the feed's resolution, and each drop is named.
+  - **A flight replays bit for bit.** Determinism, the replay tool and the flight logs are features of the product.
+- **No results-changing lever is taken.** The levers the physics audit found and held back stay held: the wind at the line's nodes sampled every fourth step and held, fewer wind modes, a cap on the line's nodes, a coarser stem pass, SIMD that reorders a sum, fused multiply-add, single precision. Any of them is a new model number, with every golden audited, and the pilot's decision.
+- **The hardware it is for.** The pilot, 2026-12-02, asked which devices: "let's say starting from iPhone 12 going upwards it should work, same for Android. like we're aiming to be great with iPhone 14-15ish and higher, but we also expect to work fine on iPhone 11, hence the optimizations. At the same time we expect people to understand that such physics require a top-notch hardware. for PC, we are also doing optimizations - i believe our development so far has been overly agile in our approach, so there is plenty of room for optimizations. should work on weaker laptops too". Read as:
+  - **Phones:** the floor is the iPhone 11, where it works fine; from the iPhone 12 up it should work; from the iPhone 14 and 15 up it should be great. Android phones count by the same classes of single-core speed, not by year (assumed, to be measured).
+  - **Both iPhone and Android** are in scope for the later port, so a Mac and Apple's developer account are needed then.
+  - **Full physics on every supported device.** There is no lighter physics tier: the pilot accepts that this physics needs strong hardware. So the held-back levers stay held on phones too.
+  - **PCs:** laptops weaker than the dev machine are a target too.
+  - **In numbers** (published single-core benchmark scores; the ratios derived, and assumed until a device is measured): the iPhone 11's chip is at about 0.8 of the dev laptop per core, the iPhone 12's about level with it, the iPhone 14 and 15 families at 1.05 to 1.35. A warm phone holds 68 to 83 % of its peak (published). The step is single-thread work, so a step that must fit 1 ms on the floor phone may take about 0.8 ms on the dev laptop at the phone's peak, and 0.55 to 0.66 ms once the phone is warm.
+  - **Not answered, and taken as working defaults until the pilot says otherwise:** on hardware too weak for the full picture, far sharpness goes first, then shadows, and smoothness last; feature work pauses for a few days at a time, announced, while the busiest files are cleaned up. Which TX12 the pilot has is still unknown.
+- **Three phases, 87 units, 8 of them conditional** (the orchestrator's plan of works, merged from four audits: physics, architecture, graphics, mobile):
+
+| Phase | Holds | Units | Its gate, and what the pilot gets |
+|---|---|---|---|
+| **1 Nets and measurements** | the frozen red baseline, the log header pinned, a test loop that finishes, the rain-session A/B, per-phase step timing in the log, a headless bench player, the build-time cuts | 18 | **R1, a faster build.** The pilot runs the build script: the shader stage falls from 68 min (measured) toward about 5 (derived; assumed until measured). Every new flight's log says where its time went, and one page says what slowed the rain session |
+| **2 Speed-ups and seams** | the physics step's speed lane; the seams in the sim, the log, the tests, the app, the maps and the rendering | 47, 6 conditional | **R2, a smoother flight,** once the speed lane is in a build. The seams end in nothing to feel: QA only |
+| **3 Tiers and phone groundwork** | one tier table with each drop named, a weak-GPU bench; the stick-source seam, host seams, portable determinism, the log's size | 22, 2 conditional | **R3, the lower settings side by side.** The pilot accepts or rejects each named drop. No phone build |
+
+- **Pixels:** the High setting is today's look exactly. One conditional unit of phase 3 may move it by less than can be seen, and only with its own decision entry; the phone tier's named drops are the pilot's to accept at R3.
+- **Not in it:** the port itself (touch sticks, a radio on a phone, the mobile build targets), any new feature, and fixing the tests that are red today (17 known): "the same as the baseline" is the bar.
+- **How it runs:** D-129's models, D-033's tiers, one fresh subagent per unit (D-029), at most 4 at once (D-036), and a fresh-context gap review of the plan at each gate (D-034). A unit's file list is its fence: if it must edit outside it, it stops and hands back.
+- **Where it is written:** OpenSpec changes named `r1-…`, `r2-…` and `r3-…` carry the units. Phase 1's are `r1-test-loop`, `r1-measurements` and `r1-build-time`. The decisions the plan already expects (the retired old-law switches, the log's format step, the rendering path, how PLT-02 and PLT-04 are measured, flight pacing, the tiers) get their own entries when their units report.
+
+## D-131 The refactor lands on the build branch, with its OpenSpec changes; decisions on the trunk · Accepted
+The orchestrator, 2026-12-02, before the refactor's first unit.
+- **Checked the same day:**
+  - The trunk does not hold the code being refactored: none of `FiberLine.cs`, `WindBatch.cs` or `AppFlow.cs` is on `unity/main`.
+  - The audited rain build (`unity/physics/physics-integration-2--raw-rain`, cc81bb50) is 1,531 commits ahead of the trunk.
+  - The build branch (`unity/physics/physics-integration-2--w3-preview`, the build pointer's base, at 13c0ef3c) does not hold the rain build yet.
+- **The rain build goes into the build branch first.**
+- **Units branch from the build branch** once that merge is in, and open their PRs into it, not into `unity/main`, as the feature work already does (D-122).
+- **The baseline is frozen at that merge commit:** the red list and the test counts that "the same as before" is checked against are taken there.
+- **Its OpenSpec changes (`r1-*`, `r2-*`, `r3-*`) live on the build branch,** as the feature work's changes already do there: a unit's code, its docs (reviews, `docs/environment.md`, reports) and its task ticks land in one PR into the build branch. Only `docs/decisions.md` and `docs/pilot-questions.md` go to the trunk, as today. The trunk's and the build line's `openspec/` trees have diverged (15 changes and four main specs exist only on the build line); they are reconciled when the build line reaches the trunk.
+- **The cost, known:** the refactor shares a moving branch and its busiest files with feature work. The plan orders the units on each of those files, and the units on them rebase as features land.
