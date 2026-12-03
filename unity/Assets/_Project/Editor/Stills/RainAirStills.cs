@@ -130,15 +130,18 @@ namespace Fpv450
                     look.hour = hour;
                     look.Apply();
                     look.UpdateFog(camera);
-                    frame.ExposureS = RainStreaks.ExposureS(look.State.SunElevationDeg);
                     camera.Render();
                     Shoot(rig, target, bare, Path.Combine(folder, light + "_sunny.png"));
-                    lines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the sun {1:0.0}° up, {2:0.0} cd/m² under the rain's cloud, exposure {3:0.000} ms",
-                        light, look.State.SunElevationDeg, RainStreaks.SceneLuminance(look.State.SunElevationDeg), frame.ExposureS * 1e3));
                     foreach ((string name, RainLevel level) in new[] { ("rain", RainLevel.Rain), ("severe", RainLevel.SevereThunderstorm) })
                     {
                         double rate = WetSurfaces.ClassMiddle(level);
                         RainPreset p = RainPreset.Of(level);
+                        float sun = look.State.SunElevationDeg;
+                        double metered = RainStreaks.SceneLuminance(rate, sun) * RollingShutter.OvercastFrame(-PitchDeg); // as FlightScene.Meter
+                        frame.ExposureS = RollingShutter.ExposureS((float)metered);
+                        lines.Add(string.Format(CultureInfo.InvariantCulture,
+                            "{0}, {1}: the sun {2:0.0}° up, the cloud of {3:0.00} mm/h passes {4:0.000} of the clear sky's light, {5:0.0} cd/m² in the frame, exposure {6:0.000} ms",
+                            light, name, sun, rate, RainStreaks.CloudShare(rate, sun), metered, frame.ExposureS * 1e3));
                         WetLook.Apply(WetSurfaces.StateOf(level), WetSurfaces.ExtinctionPerM(level, rate), null); // after the light: the fog's colour
                         RainAir.End();
                         camera.Render();
@@ -169,12 +172,13 @@ namespace Fpv450
                 look.hour = 12f;
                 look.Apply();
                 look.UpdateFog(camera);
-                frame.ExposureS = RainStreaks.ExposureS(look.State.SunElevationDeg);
                 foreach ((string name, RainLevel level, double rate) in new[]
                          { ("rain", RainLevel.Rain, WetSurfaces.ClassMiddle(RainLevel.Rain)), ("severe", RainLevel.SevereThunderstorm, WetSurfaces.ClassMiddle(RainLevel.SevereThunderstorm)),
                            ("severe's most", RainLevel.SevereThunderstorm, RainPreset.Of(RainLevel.SevereThunderstorm).RateHi) })
                     foreach (float speed in new[] { 0f, 20f })
                     {
+                        frame.ExposureS = RollingShutter.ExposureS(
+                            (float)(RainStreaks.SceneLuminance(rate, look.State.SunElevationDeg) * RollingShutter.OvercastFrame(-PitchDeg)));
                         frame.CameraVelocity = nose * speed;
                         lines.Add(Cost(rig, camera, target, frame, calm, settings, name, level, rate, speed));
                         Debug.Log($"{Tag} {lines[lines.Count - 1]}");

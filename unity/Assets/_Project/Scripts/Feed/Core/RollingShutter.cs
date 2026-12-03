@@ -29,11 +29,21 @@ namespace Fpv450.Feed
         /// The Ratel 2's PAL shutter, s: 1/100 000 to 1/50 (published).
         public const double MinExposureS = 1e-5, MaxExposureS = 0.02;
         /// The reflected-light meter's K, cd·s/m² (published, ISO 2720); the lens's f-number (assumed: the 2.1 mm M8
-        /// lens class's f/2.0) and the sensor's base sensitivity (assumed: ISO 100 at unity gain).
+        /// lens class's f/2.0) and the sensor's sensitivity on that meter at unity gain (derived, w23-storm-and-rain
+        /// design 3b.3: 105, within 63–176, from the Starlight class's published sensitivity and saturation and the
+        /// level the camera's AE holds; the Ratel 2's own sensor is not published).
         public const double MeterK = 12.5, FNumber = 2.0, Sensitivity = 100;
         /// Sunlight's scene luminance, cd/m²: sunny-16 at EV 15 and ISO 100, 2^15 × 12.5 / 100 (derived). The exposure's
         /// stand-in while the scene's light is unmeasured (the AE loop, p4-feed 1.7).
         public const double DaylightLuminance = 4096;
+        /// The incident-light meter's C, lux·s (published, ISO 2720; recalled): with K, the surface that meter stands
+        /// for has the luminance E·K/C.
+        public const double MeterC = 250;
+        /// The sun's height where a scene draws none, degrees (assumed), and the least scene luminance, cd/m²
+        /// (numerical: a night's light is not modelled; 0 would read as unmeasured).
+        public const double AssumedSunDeg = 45, LeastLuminance = 1e-6;
+        /// The picture's half height at its middle, degrees (derived, lens-drops.md §8: the feed's lens and 16:9).
+        public const double PictureHalfHeightDeg = 31.7;
 
         /// Row r's read, µs after its field starts.
         public static double RowReadUs(int row) => (BlankingLines + row + 0.5) * LineUs;
@@ -43,12 +53,51 @@ namespace Fpv450.Feed
         public static readonly double ReferenceUs = RowReadUs(Rows / 2);
 
         /// The exposure for the scene's mean luminance (cd/m²), s: K·N²/(L·S), clamped to the shutter's range; 0 (or less)
-        /// is unmeasured and takes <see cref="DaylightLuminance"/>.
+        /// is unmeasured and takes <see cref="DaylightLuminance"/>. The shutter first (assumed, w23-storm-and-rain design
+        /// 3b.4): the gain stays at unity until the shutter is at its end, 1/50 s under 25 cd/m², and takes the rest.
         public static double ExposureS(float luminance)
         {
             double l = luminance > 0 ? luminance : DaylightLuminance;
             double t = MeterK * FNumber * FNumber / (l * Sensitivity);
             return t < MinExposureS ? MinExposureS : t > MaxExposureS ? MaxExposureS : t;
+        }
+
+        /// The sun's and the clear sky's illuminance on the ground with the sun this high, lux (published: Janiczek and
+        /// DeYoung 1987, US Naval Observatory Circular 171; day to twilight). 80 015 at 45°, 757 at 0°.
+        public static double ClearSkyLux(double sunElevationDeg)
+        {
+            const double x = 753.66156;
+            double h = sunElevationDeg * Math.PI / 180.0, u = Math.Sin(h);
+            double s = Math.Asin(x * Math.Cos(h) / (x + 1.0));
+            double m = x * (Math.Cos(s) - u) + Math.Cos(s);
+            return 133775.0 * (Math.Exp(-0.21 * m) * u + 0.0289 * Math.Exp(-0.042 * m) * (1.0 + (sunElevationDeg + 90.0) * u / 57.29577951));
+        }
+
+        /// The scene's luminance on the camera's meter from the light as drawn, cd/m² (w23-storm-and-rain design 3b.5):
+        /// the cloud's share of the clear sky's light (1 under a clear sky) on the meter's surface, E·K/C (derived);
+        /// never under <see cref="LeastLuminance"/>. 4 001 under a clear sky with the sun 45° up, 640 under a cloud passing 0.16 of it.
+        public static double SceneLuminance(double sunElevationDeg, double cloudShare)
+        {
+            double l = cloudShare * ClearSkyLux(sunElevationDeg) * MeterK / MeterC;
+            return l > LeastLuminance ? l : LeastLuminance;
+        }
+
+        /// The frame's mean luminance over the meter's surface's under an overcast, for a camera pitched up by this many
+        /// degrees (w23-storm-and-rain design 3b.9): the AE meters its frame, and under a cloud the sky is several times
+        /// the ground. The sky's share of the picture, ½ + pitch/(2·half height) (numerical: the rows as equal steps of
+        /// elevation over a level horizon, no roll; assumed: nothing hides the sky), at the CIE overcast sky's luminance
+        /// (published: Lz·(1 + 2·sin e)/3 with E = 7π·Lz/9) averaged over the sky's band in the picture; the rest at the
+        /// meter's surface. 2.60 level, 1.56 with the nose 17° down, 1 with the horizon at the picture's top.
+        public static double OvercastFrame(double pitchUpDeg)
+        {
+            double share = 0.5 + pitchUpDeg / (2.0 * PictureHalfHeightDeg);
+            share = share < 0.0 ? 0.0 : share > 1.0 ? 1.0 : share;
+            double low = Math.Max(0.0, pitchUpDeg - PictureHalfHeightDeg), high = Math.Min(90.0, pitchUpDeg + PictureHalfHeightDeg);
+            if (share <= 0.0 || high <= low)
+                return 1.0;
+            double e0 = low * Math.PI / 180.0, e1 = high * Math.PI / 180.0;
+            double sky = MeterC / MeterK * 9.0 / (7.0 * Math.PI) / 3.0 * (1.0 + 2.0 * (Math.Cos(e0) - Math.Cos(e1)) / (e1 - e0));
+            return 1.0 + share * (sky - 1.0);
         }
 
         /// The track: per row (top first), <see cref="Taps"/> rotations (x, y, z, w; camera at the tap against the camera

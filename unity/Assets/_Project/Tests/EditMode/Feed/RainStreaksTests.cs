@@ -38,23 +38,40 @@ namespace Fpv450.Feed.Tests
         [Test]
         public void TheRainCloudsLightSetsTheExposure()
         {
-            // Janiczek and DeYoung's clear sky; Kasten and Czeplak's nimbostratus; the meter's surface; the shutter's range.
-            Assert.That(RainStreaks.ClearSkyLux(45.0), Is.EqualTo(80015.0).Within(0.1).Percent);
-            Assert.That(RainStreaks.ClearSkyLux(0.0), Is.EqualTo(757.0).Within(1.0));
-            Assert.That(RainStreaks.SceneLuminance(45.0), Is.EqualTo(640.1).Within(0.5));
-            Assert.That(RainStreaks.ExposureS(45.0), Is.EqualTo(0.781e-3).Within(2e-6));
-            Assert.That(RainStreaks.ExposureS(10.0), Is.EqualTo(5.641e-3).Within(2e-5));
-            Assert.That(RainStreaks.ExposureS(0.0), Is.EqualTo(RollingShutter.MaxExposureS));
-            Assert.That(RainStreaks.ExposureS(-30.0), Is.EqualTo(RollingShutter.MaxExposureS));
-            Assert.That(RainStreaks.ExposureS(3.9), Is.EqualTo(RollingShutter.MaxExposureS), "the shutter's end from 3.97° down");
-            Assert.That(RainStreaks.ExposureS(4.1), Is.LessThan(RollingShutter.MaxExposureS));
-            double last = RollingShutter.MaxExposureS;
-            for (int sun = -10; sun <= 90; sun++)
+            // Janiczek and DeYoung's clear sky; the rain's own cloud (design 3b.6); the meter's surface; the shutter's range.
+            Assert.That(RollingShutter.ClearSkyLux(45.0), Is.EqualTo(80015.0).Within(0.1).Percent);
+            Assert.That(RollingShutter.ClearSkyLux(0.0), Is.EqualTo(757.0).Within(1.0));
+            // A heavier rain's cloud is darker, and a lower sun passes it less (tools/feedbench/handcalc/camera_exposure.py).
+            Assert.That(RainStreaks.CloudShare(2.5, 45.0), Is.EqualTo(0.1652).Within(0.0005));
+            Assert.That(RainStreaks.CloudShare(6.25, 45.0), Is.EqualTo(0.1229).Within(0.0005));
+            Assert.That(RainStreaks.CloudShare(30.0, 45.0), Is.EqualTo(0.0671).Within(0.0005));
+            Assert.That(RainStreaks.CloudShare(50.0, 45.0), Is.EqualTo(0.0540).Within(0.0005));
+            Assert.That(RainStreaks.CloudShare(6.25, 20.0), Is.EqualTo(0.0902).Within(0.0005));
+            Assert.That(RainStreaks.CloudShare(6.25, -10.0), Is.EqualTo(RainStreaks.CloudShare(6.25, 0.0)), "under the horizon the sun adds nothing");
+            // The published overcasts lie on it: a nimbostratus's 0.16 at 2.8 mm/h, dark stratus's 0.10 at 11.
+            Assert.That(RainStreaks.CloudShare(2.8, 45.0), Is.EqualTo(0.16).Within(0.002));
+            Assert.That(RainStreaks.CloudShare(11.0, 45.0), Is.EqualTo(0.10).Within(0.002));
+            Assert.That(RainStreaks.SceneLuminance(6.25, 45.0), Is.EqualTo(491.5).Within(0.5));
+            Assert.That(RainStreaks.SceneLuminance(30.0, 45.0), Is.EqualTo(268.6).Within(0.5));
+            Assert.That(RainStreaks.ExposureS(6.25, 45.0), Is.EqualTo(1.017e-3).Within(2e-6));
+            Assert.That(RainStreaks.ExposureS(30.0, 45.0), Is.EqualTo(1.861e-3).Within(3e-6));
+            Assert.That(RainStreaks.ExposureS(30.0, 20.0), Is.EqualTo(6.650e-3).Within(2e-5));
+            Assert.That(RainStreaks.ExposureS(6.25, 0.0), Is.EqualTo(RollingShutter.MaxExposureS));
+            Assert.That(RainStreaks.ExposureS(6.25, -30.0), Is.EqualTo(RollingShutter.MaxExposureS));
+            Assert.That(RainStreaks.ExposureS(6.25, 7.3), Is.EqualTo(RollingShutter.MaxExposureS), "the shutter's end from 7.40° down");
+            Assert.That(RainStreaks.ExposureS(6.25, 7.5), Is.LessThan(RollingShutter.MaxExposureS));
+            foreach (double rate in new[] { 2.5, 6.25, 30.0, 50.0 })
             {
-                double t = RainStreaks.ExposureS(sun);
-                Assert.That(t, Is.LessThanOrEqualTo(last), $"sun {sun}°: a higher sun never lengthens the exposure");
-                last = t;
+                double last = RollingShutter.MaxExposureS;
+                for (int sun = -10; sun <= 90; sun++)
+                {
+                    double t = RainStreaks.ExposureS(rate, sun);
+                    Assert.That(t, Is.LessThanOrEqualTo(last), $"{rate} mm/h, sun {sun}°: a higher sun never lengthens the exposure");
+                    last = t;
+                }
             }
+            for (double rate = 3.0; rate <= 50.0; rate += 1.0)
+                Assert.That(RainStreaks.ExposureS(rate, 45.0), Is.GreaterThan(RainStreaks.ExposureS(rate - 0.5, 45.0)), $"{rate} mm/h: a heavier rain's cloud is darker");
         }
 
         [Test]
@@ -116,7 +133,10 @@ namespace Fpv450.Feed.Tests
             // A 2 mm drop 45° off the nose: its fall across the line of sight, plus the flight's speed times sin 45°.
             double fall = FallA - FallB * Math.Exp(-FallC * 2.0);
             double hover = fall, fast = Math.Sqrt(fall * fall + 200.0);
-            double day = RainStreaks.ExposureS(45.0), dusk = RainStreaks.ExposureS(0.0);
+            // 0.781 ms: a 2.8 mm/h rain's cloud with the sun 45° up, on the meter's surface (the hand numbers' day); 1/50 s: dusk.
+            const double day = 0.781e-3;
+            double dusk = RainStreaks.ExposureS(6.25, 0.0);
+            Assert.That(RainStreaks.ExposureS(2.8, 45.0), Is.EqualTo(day).Within(3e-6));
 
             Assert.That(RainStreaks.Peak(2e-3, 1.0, hover, day, Sigma), Is.EqualTo(0.1256).Within(0.002));
             Assert.That(RainStreaks.Peak(2e-3, 1.0, fast, day, Sigma), Is.EqualTo(0.0607).Within(0.002));
@@ -127,6 +147,21 @@ namespace Fpv450.Feed.Tests
             Assert.That(RainStreaks.Peak(2e-3, 1.0, hover, dusk, Sigma), Is.LessThan(RainStreaks.Grain));
             Assert.That(RainStreaks.Reach(2e-3, hover, dusk, Sigma), Is.EqualTo(0.41).Within(0.03));
             Assert.That(RainStreaks.Reach(2e-3, fast, dusk, Sigma), Is.LessThan(0.1));
+        }
+
+        [Test]
+        public void ADropNearTheLensIsAsWideAsThePupilsBlur()
+        {
+            // Design 3b.8: focused far, the lens blurs a drop over the pupil's width in the drop's own plane, at any distance.
+            // A 0.5 mm drop 3 cm off: a footprint of 0.295 mm, 5.9 field lines wide at half its height, and still 0.36 of a
+            // sample. The drops are drawn from RainStreaks.NearestM, inside the render's near plane (FlightScene's 5 cm).
+            double sigma = Math.Sqrt(RainStreaks.Sigma2(0.5e-3, 0.03, Sigma));
+            Assert.That(sigma, Is.EqualTo(0.2947e-3).Within(1e-7));
+            Assert.That(sigma, Is.GreaterThan(RainStreaks.PupilDiameterM / 4.0), "never under the pupil's own blur");
+            Assert.That(2.355 * sigma / 0.03 / RainStreaks.LineRad(Focal, Aspect), Is.EqualTo(5.9).Within(0.05));
+            Assert.That(RainStreaks.Peak(0.5e-3, 0.03, 0.0, 0.0, Sigma), Is.EqualTo(0.360).Within(0.001));
+            Assert.That(RainStreaks.NearestM, Is.EqualTo(0.01));
+            Assert.That(RainStreaks.Reach(0.5e-3, 0.0, 0.0, Sigma), Is.GreaterThan(RainStreaks.NearestM), "the nearest drops are over the cut");
         }
 
         [Test]

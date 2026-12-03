@@ -32,9 +32,9 @@ namespace Fpv450.Feed
     /// <item><b>A drop's light</b>, Garg and Nayar 2007 (Int. J. Comput. Vis. 75, eq. 5-14, published): a sphere of water
     /// refracts 165° of what lies behind it toward the camera and reflects a little. Its disc's mean is a kernel round the
     /// line of sight, whose Legendre factors are <see cref="Transfer0"/> to <see cref="Transfer2"/>.</item>
-    /// <item><b>The exposure</b> under a rain cloud by the sun's height (<see cref="ExposureS"/>): the clear sky's
-    /// illuminance (Janiczek and DeYoung 1987), a nimbostratus's share of it (Kasten and Czeplak 1980), the meter's
-    /// surface (ISO 2720), then <see cref="RollingShutter.ExposureS"/>.</item>
+    /// <item><b>The exposure</b> under the rain's cloud by its rate and the sun's height (<see cref="ExposureS"/>): the
+    /// cloud's share (<see cref="CloudShare"/>) of the clear sky's light on the camera's meter
+    /// (<see cref="RollingShutter.SceneLuminance"/>), then <see cref="RollingShutter.ExposureS"/>.</item>
     /// <item><b>The drops</b> (<see cref="Bins"/>): the lens's 12 size classes carrying the flight's rate, each drawn as
     /// far as its largest drop can take the feed's grain of a sample.</item>
     /// <item><b>A drop's share of a pixel</b> (<see cref="Coverage"/>, their eq. 17 and 21-24 per pixel): its disc, the
@@ -54,20 +54,26 @@ namespace Fpv450.Feed
         /// daylight exposure): a drop outside the frustum at the reference instant is drawn where its row reads it.</summary>
         public const double WindowMarginM = 0.5;
 
-        /// <summary>A nimbostratus overcast's global irradiance over the clear sky's (published: Kasten and Czeplak 1980);
-        /// taken for the light and for both rain classes (assumed).</summary>
-        public const double RainCloud = 0.16;
+        /// <summary>The liquid water over a rain, g/m²: 180·(1 + √(H·R)) with R in mm/h and H the rain column's height in
+        /// km (published: Wentz and Spencer 1998, as Roebeling and Holleman 2008 quote it); H is the standard atmosphere's
+        /// freezing level, 15 °C over 6.5 K/km (derived; assumed for the flight's day).</summary>
+        public const double CloudWater = 180, RainColumnKm = 2.3;
 
-        /// <summary>The incident-light meter's constant C, lux·s (published, ISO 2720; recalled): with the reflected-light
-        /// K the meter's surface has the luminance E·K/C.</summary>
-        public const double MeterC = 250;
+        /// <summary>The cloud's drops: their effective radius, m (published: raining water clouds have over 16 µm, Roebeling
+        /// and Holleman 2008; taken for the whole column, assumed) and their asymmetry in the visible (published, recalled).</summary>
+        public const double CloudDropRadiusM = 16e-6, CloudAsymmetry = 0.86;
+
+        /// <summary>The ground's albedo under the cloud (assumed: the look's ground, Settings/Sky/sky_model.json's luminance).</summary>
+        public const double GroundAlbedo = 0.13;
+
+        /// <summary>The nearest a drop is drawn, m (assumed: nearer, a drop is on the lens or its barrel, whose face is 7 mm in
+        /// radius and whose glass stands 3.8 mm ahead of the pupil; the lens's own water is LensWater's). The shader's
+        /// RAIN_NEAREST_M: a drop between this and the render's near plane is drawn at that plane's depth.</summary>
+        public const double NearestM = 0.01;
 
         /// <summary>The box the wind is read on about the camera, m across and tall, and its floor's least height over the
         /// ground (numerical).</summary>
         public const double WindBoxM = 12, WindFloorM = 0.5;
-
-        /// <summary>The sun's height where the scene draws none, degrees (assumed).</summary>
-        public const double AssumedSunDeg = 45;
 
         /// <summary>The entrance pupil's diameter, m: the lens's blur in a near drop's plane, focused far (assumed: at infinity).</summary>
         public const double PupilDiameterM = 2.0 * LensMap.PupilRadiusM;
@@ -129,28 +135,30 @@ namespace Fpv450.Feed
         public static double ProbeGain(int band) =>
             band == 0 ? 1.0 : band == 1 ? 1.5 * Transfer1 / Transfer0 : 4.0 * Transfer2 / Transfer0;
 
-        /// <summary>The sun's and the clear sky's illuminance on the ground with the sun this high, lux (published:
-        /// Janiczek and DeYoung 1987, US Naval Observatory Circular 171; day to twilight). 80 015 at 45°, 757 at 0°.</summary>
-        public static double ClearSkyLux(double sunElevationDeg)
+        /// <summary>
+        /// The share of the clear sky's light that the cloud of a rain at this rate passes to the ground with the sun this
+        /// high (w23-storm-and-rain design 3b.6, derived): the liquid water over the rain (<see cref="CloudWater"/>) as an
+        /// optical depth τ = 3·L/(2·ρ·r_e), through Eddington's two-stream transmittance of a cloud that absorbs nothing,
+        /// (2 + 3·sin h)/(4 + 3·(1 − g)·τ), and the light the ground sends back up and the cloud returns. A heavier rain's
+        /// cloud is darker: 0.165 at 2.5 mm/h, 0.123 at 6.25, 0.067 at 30 and 0.054 at 50 with the sun 45° up.
+        /// </summary>
+        public static double CloudShare(double rateMmPerHour, double sunElevationDeg)
         {
-            const double x = 753.66156;
-            double h = sunElevationDeg * Math.PI / 180.0, u = Math.Sin(h);
-            double s = Math.Asin(x * Math.Cos(h) / (x + 1.0));
-            double m = x * (Math.Cos(s) - u) + Math.Cos(s);
-            return 133775.0 * (Math.Exp(-0.21 * m) * u + 0.0289 * Math.Exp(-0.042 * m) * (1.0 + (sunElevationDeg + 90.0) * u / 57.29577951));
+            double water = CloudWater * (1.0 + Math.Sqrt(RainColumnKm * Math.Max(0.0, rateMmPerHour)));
+            double depth = 1.5 * water * 1e-3 / (1000.0 * CloudDropRadiusM);
+            double loss = 4.0 + 3.0 * (1.0 - CloudAsymmetry) * depth;
+            double sun = Math.Max(0.0, Math.Sin(sunElevationDeg * Math.PI / 180.0));
+            return (2.0 + 3.0 * sun) / loss / (1.0 - GroundAlbedo * (1.0 - 4.0 / loss));
         }
 
-        /// <summary>The scene's luminance for the camera's meter under a rain cloud, cd/m²: the cloud's share of the clear
-        /// sky's light on the meter's surface, E·K/C (derived). 640 at 45°.</summary>
-        public static double SceneLuminance(double sunElevationDeg) =>
-            RainCloud * ClearSkyLux(sunElevationDeg) * RollingShutter.MeterK / MeterC;
+        /// <summary>The scene's luminance on the camera's meter under a rain's cloud, cd/m²: the cloud's share of the clear
+        /// sky's light (<see cref="RollingShutter.SceneLuminance"/>). 491 at 6.25 mm/h and 268 at 30 with the sun 45° up.</summary>
+        public static double SceneLuminance(double rateMmPerHour, double sunElevationDeg) =>
+            RollingShutter.SceneLuminance(sunElevationDeg, CloudShare(rateMmPerHour, sunElevationDeg));
 
-        /// <summary>The camera's exposure under a rain cloud, s: 0.78 ms with the sun 45° up, 1/50 s from 3.97° down.</summary>
-        public static double ExposureS(double sunElevationDeg)
-        {
-            double luminance = SceneLuminance(sunElevationDeg);
-            return luminance > 1e-6 ? RollingShutter.ExposureS((float)luminance) : RollingShutter.MaxExposureS;
-        }
+        /// <summary>The camera's exposure under a rain's cloud, s: 1.02 ms at 6.25 mm/h and 1.86 ms at 30 with the sun 45° up.</summary>
+        public static double ExposureS(double rateMmPerHour, double sunElevationDeg) =>
+            RollingShutter.ExposureS((float)SceneLuminance(rateMmPerHour, sunElevationDeg));
 
         /// <summary>A field line's angle at the picture's centre, rad, and the feed's sample there as a Gaussian: a tent of
         /// that radius has the variance R²/6 (the thin-wire rule's filter, p7d-tether 1.14). 3.914 and 1.598 mrad.</summary>
