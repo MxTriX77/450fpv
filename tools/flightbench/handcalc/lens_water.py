@@ -5,8 +5,9 @@ drop's adhesion against gravity and the air's shear at the lens, its sliding spe
 the drops crossing it. Then w23-storm-and-rain 1.1's (D-144): an impact's splash by Riboux and Gordillo's parameter and
 Burzynski et al.'s ejected share, the lamella's share over the glass, the sheet gathering at the dewetting speed, the momentum
 share of the water it meets, a drop's evaporation (still air and in the lens's shear), a trail film's, the frame forces of a
-sharp yaw and the vibration a drop would need. Independent arithmetic: nothing here is read from the C#; the drone's numbers
-are drone.json's, the lens's are lens-drops.md's."""
+sharp yaw and the vibration a drop would need. Then w23-storm-and-rain 1.5's (D-147): a water-repellent coating by its wear,
+what holds and what sheds a drop on it, its trails, its drying, and the per-flight draw. Independent arithmetic: nothing here
+is read from the C#; the drone's numbers are drone.json's, the lens's are lens-drops.md's."""
 import json
 import math
 import os
@@ -49,6 +50,11 @@ T_AIR = 15.0            # the sim's ISA air, C (published)
 HUMIDITY = 0.90         # relative humidity in rain (assumed; measured 80-97 %)
 D_V = 2.34e-5           # water vapour's diffusivity in air at 15 C, m2/s (published)
 R_V = 461.5             # water vapour's gas constant, J/(kg K) (published)
+
+# w23-storm-and-rain 1.5 (lens-drops.md section 13)
+COATED_SHARE = 0.25     # the share of flights whose lens carries the coating (assumed)
+WEAR_ADV = (109.0, 98.0, 86.0, 79.0)   # Teisala et al. 2020: silicone on glass after 0, 1, 2 and 3 months under water, deg (published)
+WEAR_REC = (97.0, 59.0, 31.0, 29.0)
 
 
 def fall(d_mm):
@@ -372,6 +378,177 @@ def storm():
         print(f"  {vol_mm3:4.2f} mm3: r {r * 1e3:4.2f} mm, h {r * math.tan(th / 2) * 1e3:4.2f} mm, held by {hold * 1e6:5.1f} uN; goes at {speeds}")
 
 
+def coating_angles(wear):
+    """The coated glass's advancing and receding angles at a wear of 0 (fresh) to 1 (worn): the published series, read
+    piecewise linearly."""
+    at = wear * (len(WEAR_ADV) - 1)
+    i = min(int(at), len(WEAR_ADV) - 2)
+    f = at - i
+    return (math.radians(WEAR_ADV[i] + f * (WEAR_ADV[i + 1] - WEAR_ADV[i])),
+            math.radians(WEAR_REC[i] + f * (WEAR_REC[i + 1] - WEAR_REC[i])))
+
+
+def popov(theta, n=20000, span=40.0):
+    """Popov 2005: a still sessile drop's evaporation, -dm/dt = pi R D dc f(theta), exact for any angle."""
+    dt = span / n
+    total = 0.0
+    for i in range(n):
+        t = (i + 0.5) * dt
+        total += (1 + math.cosh(2 * theta * t)) / math.sinh(2 * math.pi * t) * math.tanh((math.pi - theta) * t) * dt
+    return math.sin(theta) / (1 + math.cos(theta)) + 4 * total
+
+
+MASK = (1 << 64) - 1
+
+
+def mix64(z):
+    z &= MASK
+    z = ((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9) & MASK
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & MASK
+    return z ^ (z >> 31)
+
+
+def glass_draw(seed):
+    """The flight's glass: draws 0 and 1 of the stream "lens.glass" (FlightRandom's key and SplitMix64, written again)."""
+    h = 0xCBF29CE484222325
+    for c in "lens.glass":
+        h = ((h ^ ord(c)) * 0x100000001B3) & MASK
+    key = mix64(seed + mix64(h))
+    unit = lambda i: (mix64(key + (i + 1) * 0x9E3779B97F4A7C15) >> 11) / 9007199254740992.0
+    return unit(0), unit(1)
+
+
+def coating():
+    glasses = [("bare glass", TH_A, TH_R)] + [(f"coated, wear {w:4.2f}", *coating_angles(w)) for w in (0, 0.1, 0.2, 1 / 3, 0.5, 2 / 3, 1)]
+
+    def hold(r, tha, thr):
+        return K_RET * GAMMA * 2 * r * (math.cos(thr) - math.cos(tha))
+
+    def patch(vol, thr):
+        r = (vol / cap_shape(thr)) ** (1 / 3)
+        return r, r * math.tan(thr / 2)
+
+    def edge_on(vol, tha, thr, cd=CD, layer=True):
+        """The edge-on stream that depins a drop at rest at the receding angle (no gravity), by bisection."""
+        r, h = patch(vol, thr)
+        lo, hi = 0.01, 1000.0
+        for _ in range(100):
+            u = math.sqrt(lo * hi)
+            x = h / (math.sqrt(NU_A * A_BARREL / u) / BLASIUS)
+            share = (x * x / 3 if x <= 1 else 1 - 2 / (3 * x)) if layer else 1.0
+            if 0.5 * RHO_A * cd * frontal(r, thr) * share * u * u > hold(r, tha, thr):
+                hi = u
+            else:
+                lo = u
+        return u
+
+    print("== 1.5: a water-repellent coating by its wear: the angles, the hysteresis, a cap's water over its patch radius cubed")
+    for name, tha, thr in glasses:
+        ca = thr ** 3 / (9 * ELL)
+        print(f"  {name:18s} advancing {math.degrees(tha):5.1f} receding {math.degrees(thr):5.1f}  dcos {math.cos(thr) - math.cos(tha):.3f}  "
+              f"cap {cap_shape(thr):.3f}  Ca* {ca:.2e}: the line recedes at {ca * GAMMA / MU_W * 100:6.1f} cm/s  "
+              f"slide slope {SLOPE * (tha + thr) / (TH_A + TH_R):.4f}")
+
+    print("== 1.5: a drop at rest on each glass: patch radius, height, adhesion; the edge-on stream that depins it in the rim's "
+          "layer at C_D 1, in a uniform stream at C_D 1 and at 0.36; the steady g that depins it")
+    for name, tha, thr in glasses:
+        for vol_mm3 in (0.01, 0.1, 1.0, 5.0):
+            vol = vol_mm3 * 1e-9
+            r, h = patch(vol, thr)
+            f = hold(r, tha, thr)
+            print(f"  {name:18s} {vol_mm3:5.2f} mm3: r {r * 1e3:4.2f} h {h * 1e3:4.2f} mm, held by {f * 1e6:6.1f} uN; goes at "
+                  f"{edge_on(vol, tha, thr):5.1f} / {edge_on(vol, tha, thr, layer=False):5.1f} / {edge_on(vol, tha, thr, cd=0.36, layer=False):5.1f} m/s; "
+                  f"{f / (RHO_W * vol) / G:6.1f} g")
+        v = (2 * K_RET * GAMMA * (math.cos(thr) - math.cos(tha)) / (RHO_W * G * cap_shape(thr) ** (1 / 3))) ** 1.5
+        print(f"  {name:18s} gravity alone slides a drop over {v * 1e9:5.1f} mm3 down a vertical glass")
+
+    print("== 1.5: the source's tilt test: the tilt at which the law (k 1) lets a 10 uL drop go, against the measured sliding angle")
+    for months, static, measured in ((0, 106.0, "12 +- 2"), (1, 96.0, "19 +- 8")):
+        tha, thr = coating_angles(months / 3)
+        r_static = (10e-9 / cap_shape(math.radians(static))) ** (1 / 3)   # the drop as the source set it, at its static angle
+        r_rest = patch(10e-9, thr)[0]                                     # as the model rests it, at the receding angle
+        weight = RHO_W * 10e-9 * G
+        tilt = lambda r: math.degrees(math.asin(min(1.0, hold(r, tha, thr) / weight)))
+        k_fit = weight * math.sin(math.radians(float(measured.split()[0]))) / hold(r_static, tha, thr)
+        print(f"  {months} months under water: the law {tilt(r_static):4.1f} deg (at its static angle) or {tilt(r_rest):4.1f} deg (at rest at the "
+              f"receding angle), measured {measured} deg: a retention factor of {k_fit:.2f} would give the measured; "
+              f"times the wind's 1.75 (White and Schmucker) {k_fit * 1.75:.2f}")
+
+    # The source's other states with a sliding angle (tables 2 and 6): static, advancing, receding, sliding, deg.
+    states = (("grafted 5 d", 107, 109, 99, 7), ("10 d", 108, 109, 97, 11), ("30 d", 107, 110, 92, 18), ("at 10 C", 106, 109, 93, 22),
+              ("at 100 C", 105, 108, 95, 13), ("in dry air", 106, 109, 100, 11), ("at 90 % humidity", 106, 108, 94, 11),
+              ("1 h in water", 107, 109, 99, 11), ("24 h in water", 105, 109, 97, 12), ("1 h in acid", 101, 104, 88, 40))
+    fits = []
+    for name, static, adv, rec, slid in states:
+        r = (10e-9 / cap_shape(math.radians(static))) ** (1 / 3)
+        fits.append((name, RHO_W * 10e-9 * G * math.sin(math.radians(slid)) / hold(r, math.radians(adv), math.radians(rec))))
+    print("  the factor that would give each of the source's other sliding angles: " + ", ".join(f"{n} {k:.2f}" for n, k in fits))
+
+    print("== 1.5: the spec's scenario: the forces on a drop against its adhesion, by glass (the model's law, written again)")
+    drops = ((1.0, 1.2e-3, 1.2e-3), (0.3, -2.2e-3, 2.2e-3), (0.05, 3.0e-3, 2.0e-3))   # the test's two, and a smaller one
+    for case, speed, pitch in (("hover, 3 m/s headwind", 3.0, 0.0), ("14 m/s pitched 20", 14.0, 20.0), ("25 m/s pitched 30", 25.0, 30.0)):
+        un, ut = speed * math.cos(math.radians(pitch)), speed * math.sin(math.radians(pitch))
+        k = 2 / math.pi * un / A_BARREL
+        layer = min(math.sqrt(NU_A / k) / HOMANN, math.sqrt(NU_A * A_BARREL / ut) / BLASIUS if ut > 0 else math.inf)
+        grav = (0.0, -G * math.cos(math.radians(pitch)), G * math.sin(math.radians(pitch)))
+        for name, tha, thr in (glasses[0], glasses[1], glasses[3], glasses[4], glasses[7]):
+            row = []
+            for vol_mm3, x, y in drops:
+                vol = vol_mm3 * 1e-9
+                r, h = patch(vol, thr)
+                n = (x / R_CURV, y / R_CURV, math.sqrt(R_CURV ** 2 - x * x - y * y) / R_CURV)
+                fn = sum(grav[i] * n[i] for i in range(3))
+                ft = [grav[i] - n[i] * fn for i in range(3)]
+                stag = 2 / math.pi * un / math.sqrt(A_BARREL ** 2 - x * x - y * y)
+                ue = [stag * x, -ut + stag * y, 0.0]
+                dot = sum(ue[i] * n[i] for i in range(3))
+                ue = [ue[i] - n[i] * dot for i in range(3)]
+                wind = math.sqrt(sum(c * c for c in ue))
+                xi = h / layer
+                share = xi * xi / 3 if xi <= 1 else 1 - 2 / (3 * xi)
+                drag = 0.5 * RHO_A * CD * frontal(r, thr) * share * wind
+                push = math.sqrt(sum((RHO_W * vol * ft[i] + drag * ue[i]) ** 2 for i in range(3)))
+                row.append(f"{vol_mm3} mm3 {push * 1e6:6.1f} uN of {hold(r, tha, thr) * 1e6:6.1f} ({push / hold(r, tha, thr):4.2f})")
+            print(f"  {case:22s} {name:18s} " + ";  ".join(row))
+
+    print("== 1.5: drying in still air at 90 %: a drop's life from its patch radius, and from its water, by glass (Hu and Larson at the "
+          "receding angle); Popov's exact form against Hu and Larson's fit")
+    dc = saturation(T_AIR) * (1 - HUMIDITY)
+    for name, tha, thr in (glasses[0], glasses[1], glasses[4], glasses[7]):
+        nu = math.pi * (1.30 + 0.27 * thr * thr)
+        by_radius = "  ".join(f"r {r_mm} mm {3 * cap_shape(thr) * RHO_W * ((r_mm * 1e-3) ** 2 - 25e-6 ** 2) / (2 * nu * D_V * dc):7.1f} s" for r_mm in (0.1, 0.3))
+        by_water = "  ".join(f"{v} mm3 {3 * cap_shape(thr) * RHO_W * ((v * 1e-9 / cap_shape(thr)) ** (2 / 3) - 25e-6 ** 2) / (2 * nu * D_V * dc):7.1f} s"
+                             for v in (0.001, 0.01, 0.1))
+        print(f"  {name:18s} {by_radius};  {by_water}")
+    for deg in (20, 60, 90, 97, 109):
+        th = math.radians(deg)
+        print(f"  at {deg:3d} deg: Popov {popov(th):.4f}, Hu and Larson {1.30 + 0.27 * th * th:.4f} ({((1.30 + 0.27 * th * th) / popov(th) - 1) * 100:+.1f} %)")
+
+    print("== 1.5, left out: a bead taller than the air's sublayer at 15 m/s (edge-on): Stone's wet disc against a sphere's cap in the stream")
+    tha, thr = coating_angles(0)
+    for vol_mm3 in (0.01, 0.1, 1.0):
+        r, h = patch(vol_mm3 * 1e-9, thr)
+        u = 15.0
+        layer = math.sqrt(NU_A * A_BARREL / u) / BLASIUS
+        stone = nusselt(u / layer * r * r / D_V, thr)
+        d = 2 * r / math.sin(thr)
+        sherwood = 2 + 0.552 * math.sqrt(u * d / NU_A) * (NU_A / D_V) ** (1 / 3)   # Frossling's sphere
+        area = 2 * math.pi * (d / 2) * h                                       # the cap's surface
+        sphere = sherwood / d * area / r                                       # as Q / (D dc r)
+        print(f"  {vol_mm3:4.2f} mm3: h {h * 1e3:4.2f} mm over a layer of {layer * 1e3:4.2f} mm; Stone {stone:5.1f}, a sphere's cap {sphere:5.1f} "
+              f"({sphere / stone:3.1f} times)")
+
+    print("== 1.5: the draw: draws 0 and 1 of \"lens.glass\" (coated under the share; the wear), by seed")
+    for seed in (0x450F, 3, 5):
+        c, w = glass_draw(seed)
+        print(f"  seed {seed:#x}: {c!r} {'coated, wear ' + repr(w) if c < COATED_SHARE else 'bare glass'}")
+    drawn = [glass_draw(seed) for seed in range(1, 4001)]
+    wears = [w for c, w in drawn if c < COATED_SHARE]
+    print(f"  seeds 1-4000: {len(wears) / 4000:.4f} coated, their mean wear {sum(wears) / len(wears):.4f}; "
+          f"receding over 90 deg in {sum(1 for w in wears if coating_angles(w)[1] > math.pi / 2) / 4000 * 100:.1f} % of all flights, "
+          f"over 49 deg in {sum(1 for w in wears if math.degrees(coating_angles(w)[1]) > 49) / 4000 * 100:.1f} %")
+
+
 def main():
     print("== the spectrum: Marshall-Palmer's slope, the intercept that carries the rate (vs 8000 m^-3 mm^-1)")
     for rate in (2.5, 5, 10, 25, 50):
@@ -472,3 +649,4 @@ def main():
 if __name__ == "__main__":
     main()
     storm()
+    coating()

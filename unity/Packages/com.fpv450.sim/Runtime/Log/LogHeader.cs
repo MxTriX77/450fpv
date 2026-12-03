@@ -85,6 +85,8 @@ namespace Fpv450.Sim.Log
     ///   wakes' obstacles, the gust front and the canopy strips when the flight has them
     /// - the rain (p7c-wind 1.7): its level and its preset by name (its per-flight draws, the rate and the film's
     ///   thickness, are the randomness's), and the camera's lens position the feed's air velocity is taken at
+    /// - the lens's glass (w23-storm-and-rain 1.5): bare or coated, its wear, water's angles on it and its draws, from the
+    ///   lens's own stream (render-side: the flight never reads it)
     /// - the flight controller's settings, every field by its CLI name
     /// - the contacts (1.6): drone.json's contact shapes at the loadout with their thresholds, the legs' spring, and the
     ///   physics materials' rows (with what a blade meets, p7f-damage 1.1a) with physics_materials.json's hash, and
@@ -424,6 +426,13 @@ namespace Fpv450.Sim.Log
         public string[] Streams = new string[0];
         public ParameterDraw[] Draws = new ParameterDraw[0];
 
+        /// <summary>The lens's glass as the flight drew it (w23-storm-and-rain 1.5, D-147; its own entry, TagLens): bare, or
+        /// carrying a water repellent at a drawn wear, with water's angles on it and the draws that made it (LensSpec.Draw of
+        /// the seed, in the lens's own stream; render-side: the flight never reads it, and its draws are not in Draws). Null
+        /// for a log without the entry: it flew bare glass (`new LensSpec()`).</summary>
+        public LensSpec Lens;
+        const ushort TagLens = 39;
+
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
         public double StartPackCharge = 1;
@@ -564,6 +573,8 @@ namespace Fpv450.Sim.Log
             h.Draws = new ParameterDraw[core.Random.Draws.Count];
             for (int i = 0; i < h.Draws.Length; i++)
                 h.Draws[i] = core.Random.Draws[i];
+            // The lens's glass: the seed's, by the function the drawn side's LensWater takes it from.
+            h.Lens = LensSpec.Draw(setup.Seed);
             return h;
         }
 
@@ -1336,6 +1347,27 @@ namespace Fpv450.Sim.Log
                     e.Write(d.Index);
                 }
             });
+            // The lens's glass since w23-storm-and-rain 1.5 (D-147), an entry of its own (no format change): coated or bare, the
+            // wear, water's advancing and receding angles on it (rad), and the draws that made it, each as the randomness
+            // entry writes one. A log without it flew bare glass.
+            if (Lens != null)
+                Entry(w, TagLens, e =>
+                {
+                    e.Write(Lens.Coated);
+                    e.Write(Lens.CoatingWear);
+                    e.Write(Lens.AdvancingAngle);
+                    e.Write(Lens.RecedingAngle);
+                    e.Write((ushort)Lens.Draws.Length);
+                    foreach (ParameterDraw d in Lens.Draws)
+                    {
+                        Text(e, d.Stream);
+                        Text(e, d.Parameter);
+                        e.Write(d.Lo);
+                        e.Write(d.Hi);
+                        e.Write(d.Value);
+                        e.Write(d.Index);
+                    }
+                });
             Entry(w, TagStart, e =>
             {
                 V3(e, StartPosition);
@@ -2166,6 +2198,9 @@ namespace Fpv450.Sim.Log
                         for (int i = 0; i < Draws.Length; i++)
                             Draws[i] = new ParameterDraw(Text(r), Text(r), r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadUInt64());
                         break;
+                    case TagLens:
+                        Lens = ReadLens(r);
+                        break;
                     case TagStart:
                         StartPosition = V3(r);
                         StartAttitude = new Quat(r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
@@ -2250,6 +2285,19 @@ namespace Fpv450.Sim.Log
             if (sawTables && tablesHash != DroneHash)
                 throw new FlightLogException("the header is malformed: its blade and motor tables are of drone.json 0x"
                     + tablesHash.ToString("X16", CultureInfo.InvariantCulture) + ", its drone of 0x" + DroneHash.ToString("X16", CultureInfo.InvariantCulture));
+        }
+
+        // The lens's glass (TagLens), in the order Encode writes it.
+        static LensSpec ReadLens(BinaryReader r)
+        {
+            bool coated = r.ReadBoolean();
+            double wear = r.ReadDouble(), advancing = r.ReadDouble(), receding = r.ReadDouble();
+            var draws = new ParameterDraw[r.ReadUInt16()];
+            for (int i = 0; i < draws.Length; i++)
+                draws[i] = new ParameterDraw(Text(r), Text(r), r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadUInt64());
+            if (!(receding > 0 && advancing >= receding && advancing < Math.PI))
+                throw new FlightLogException("the header is malformed: its lens's angles are not water's on a glass");
+            return LensSpec.Recorded(coated, wear, advancing, receding, draws);
         }
 
         static ContactSpec ReadContacts(BinaryReader r)
