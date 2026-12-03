@@ -29,7 +29,7 @@ namespace Fpv450.App
         public static WetState StateOf(RainLevel rain) => (WetState)(int)SurfaceTable.MoistureOf(rain);
 
         public static RainLevel LevelOf(Rain rain) =>
-            rain == Rain.SevereRain ? RainLevel.SevereRain : rain == Rain.Rain ? RainLevel.Rain : RainLevel.Sunny;
+            rain == Rain.SevereThunderstorm ? RainLevel.SevereThunderstorm : rain == Rain.Rain ? RainLevel.Rain : RainLevel.Sunny;
 
         /// <summary>The middle of the rain's class, mm/h: the rate the setup's preview draws before a flight has drawn its own.</summary>
         public static double ClassMiddle(RainLevel rain)

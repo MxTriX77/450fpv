@@ -111,7 +111,7 @@ namespace Fpv450.Sim.Tests
             var world = new FlightWorld(farm);
             GroundSample g = SlopeScenarios.Ground(farm, 715.970, 105.470);
             var foot = new Double3(715.970, g.Height, 105.470);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, foot + new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereRain, 3);
+            FlightSetup setup = SoilScenarios.Setup(spec, world, foot + new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereThunderstorm, 3);
             FiberCutScenarios.SessionAirframe(spec, setup);
             setup.Contacts.AnchorReach = reach;
             var core = new FlightCore(setup);
@@ -215,7 +215,7 @@ namespace Fpv450.Sim.Tests
             int lone = 0;
             for (ulong seed = 1; seed <= 10; seed++)
             {
-                LiftoffScenarios.Liftoff r = LiftoffScenarios.Fly(spec, new FlightWorld(SoilScenarios.Range()), foot, hover, RainLevel.SevereRain, seed, seed % 2 == 0);
+                LiftoffScenarios.Liftoff r = LiftoffScenarios.Fly(spec, new FlightWorld(SoilScenarios.Range()), foot, hover, RainLevel.SevereThunderstorm, seed, seed % 2 == 0);
                 TestContext.WriteLine($"  seed {seed}: off {r.Off:F3} s at {r.OffThrottle:F3}; lone {r.Lone} {r.LoneHold * 1000:F0} ms {r.LoneTurn:F2}° {r.LonePeak:F1} N; " +
                     $"group {r.Group} {r.GroupHold * 1000:F0} ms {r.GroupTurn:F2}°");
                 Assert.That(r.Off, Is.Not.NaN, "the drone leaves the ground");
@@ -236,7 +236,7 @@ namespace Fpv450.Sim.Tests
             MapWorld farm = SlopeScenarios.Farmland();
             GroundSample g = SlopeScenarios.Ground(farm, 715.970, 105.470);
             FlightSetup setup = SoilScenarios.Setup(spec, new FlightWorld(farm), new Double3(715.970, g.Height + SoilScenarios.Standing(spec), 105.470),
-                RainLevel.SevereRain, 3);
+                RainLevel.SevereThunderstorm, 3);
             FiberCutScenarios.SessionAirframe(spec, setup);
             var core = new FlightCore(setup);
             for (int k = 0; k < 1000; k++) core.Advance(new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 8 });

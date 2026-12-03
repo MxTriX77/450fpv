@@ -182,7 +182,7 @@ namespace Fpv450.Tests.Session
         {
             foreach (bool legs in new[] { true, false })
             {
-                Rig rig = Make(i => i.Choices = new FlightChoices { Payload = 1.5, Legs = legs, Wind = WindLevel.Windy, TimeOfDay = 21.5, Rain = Rain.SevereRain });
+                Rig rig = Make(i => i.Choices = new FlightChoices { Payload = 1.5, Legs = legs, Wind = WindLevel.Windy, TimeOfDay = 21.5, Rain = Rain.SevereThunderstorm });
                 rig.Session.Start();
                 FlightSetup s = rig.Session.Setup;
                 Loadout l = rig.Session.Loadout;
@@ -191,7 +191,7 @@ namespace Fpv450.Tests.Session
                 Assert.That(s.Mass.Properties.Mass, Is.EqualTo(_spec.BuildMass(l).Properties.Mass));
                 Assert.That(s.Settings.roll_srate, Is.EqualTo(FcSettings.Default.roll_srate));
                 Assert.That(rig.Session.Choices.TimeOfDay, Is.EqualTo(21.5), "the scene's time of day");
-                Assert.That(rig.Session.Choices.Rain, Is.EqualTo(Rain.SevereRain), "the scene's rain");
+                Assert.That(rig.Session.Choices.Rain, Is.EqualTo(Rain.SevereThunderstorm), "the scene's rain");
                 if (legs)
                 {
                     Assert.That(s.RuntimeObjects, Is.Empty);
@@ -257,7 +257,7 @@ namespace Fpv450.Tests.Session
             FlightWorldChoice range = FlightWorlds.TestRange(RepositoryRoot());
             CutSpec[] cuts = WindSetup.ForMap((MapWorld)range.Open().Query, WindLevel.Windy).Cuts;
             Assert.That(cuts, Is.Not.Null.And.Not.Empty, "the test range has its cuts");
-            foreach ((bool legs, Rain rain, Moisture moisture) in new[] { (true, Rain.Sunny, Moisture.Dry), (false, Rain.Rain, Moisture.Wet), (true, Rain.SevereRain, Moisture.Saturated) })
+            foreach ((bool legs, Rain rain, Moisture moisture) in new[] { (true, Rain.Sunny, Moisture.Dry), (false, Rain.Rain, Moisture.Wet), (true, Rain.SevereThunderstorm, Moisture.Saturated) })
             {
                 string where = "legs " + (legs ? "on" : "off") + ", " + rain;
                 Rig rig = Make(i =>

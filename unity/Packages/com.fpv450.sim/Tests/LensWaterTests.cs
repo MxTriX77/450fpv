@@ -223,12 +223,12 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = GoldenFlights.PoweredSetup(Drone);
             setup.Seed = 0x450F;
             setup.Wind = WindSetup.Of(WindLevel.Windy);
-            setup.Rain = RainLevel.SevereRain;
+            setup.Rain = RainLevel.SevereThunderstorm;
             setup.CameraPosition = Drone.CameraPosition;
             FlightSetup bare = GoldenFlights.PoweredSetup(Drone);
             bare.Seed = 0x450F;
             bare.Wind = WindSetup.Of(WindLevel.Windy);
-            bare.Rain = RainLevel.SevereRain;
+            bare.Rain = RainLevel.SevereThunderstorm;
             bare.CameraPosition = Drone.CameraPosition;
             var withLens = new FlightCore(setup);
             var without = new FlightCore(bare);

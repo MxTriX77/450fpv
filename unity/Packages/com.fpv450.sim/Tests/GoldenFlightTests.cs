@@ -39,7 +39,7 @@ namespace Fpv450.Sim.Tests
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong mh);
             Assert.That(spec.BuildContacts(spec.Nominal, materials, mh, SoilScenarios.Table()).LegTips, Is.False, "a drone on skids flies them");
             Assert.That(GoldenFlights.FlyPowered(spec, out _), Is.EqualTo(GoldenFlights.Model105PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm),
                 Is.EqualTo(GoldenFlights.Model105RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _), Is.EqualTo(GoldenFlights.Model105ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _), Is.EqualTo(GoldenFlights.Model105RangeHash), "range");
@@ -80,7 +80,7 @@ namespace Fpv450.Sim.Tests
             const int m73 = GoldenFlights.Model73Layout; // since model 75 over model 73's 3360 bytes, the clean sensors
             Audit("powered", "model 70", (air, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, airmode: air, layout: m73), c),
                 GoldenFlights.Model70PoweredHash, GoldenFlights.Model73PoweredHash);
-            Audit("rain", "model 70", (air, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, airmode: air, layout: m73), c),
+            Audit("rain", "model 70", (air, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, airmode: air, layout: m73), c),
                 GoldenFlights.Model70RainPoweredHash, GoldenFlights.Model73RainPoweredHash);
             Audit("contact", "model 70", (air, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, airmode: air, layout: m73), c),
                 GoldenFlights.Model70ContactHash, GoldenFlights.Model73ContactHash);
@@ -105,7 +105,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(FcSettings.Default.airmode, Is.False);
             Audit("powered", "model 65", (air, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, airmode: air, layout: m63), c),
                 GoldenFlights.Model65PoweredHash, GoldenFlights.Model69PoweredHash);
-            Audit("rain", "model 65", (air, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, airmode: air, layout: m63), c),
+            Audit("rain", "model 65", (air, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, airmode: air, layout: m63), c),
                 GoldenFlights.Model65RainPoweredHash, GoldenFlights.Model69RainPoweredHash);
             Audit("contact", "model 65", (air, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, airmode: air, layout: m63), c),
                 GoldenFlights.Model65ContactHash, GoldenFlights.Model69ContactHash);
@@ -141,7 +141,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "the clean sensors";
             Audit("powered", "model 77", (clean, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: Zero(clean, keep), layout: Layout(clean)), c),
                 GoldenFlights.Model73PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 77", (clean, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: Zero(clean, keep), layout: Layout(clean)), c),
+            Audit("rain", "model 77", (clean, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Zero(clean, keep), layout: Layout(clean)), c),
                 GoldenFlights.Model73RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 77", (clean, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: Zero(clean, keep), layout: Layout(clean)), c),
                 GoldenFlights.Model73ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -170,7 +170,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "no edgewise flow";
             Audit("powered", "model 75", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, edgewise: !old), c),
                 GoldenFlights.Model75PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 75", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, edgewise: !old), c),
+            Audit("rain", "model 75", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, edgewise: !old), c),
                 GoldenFlights.Model75RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 75", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, edgewise: !old), c),
                 GoldenFlights.Model75ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -193,7 +193,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "no edgewise thrust";
             Audit("powered", "model 78", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, edgewise: !old), c),
                 GoldenFlights.Model75PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 78", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, edgewise: !old), c),
+            Audit("rain", "model 78", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, edgewise: !old), c),
                 GoldenFlights.Model75RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 78", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, edgewise: !old), c),
                 GoldenFlights.Model75ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -242,7 +242,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "airmode on and the heat off";
             Audit("powered", "model 72", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, At(old), Skip(old), onRecord: Zero(old, keep), heat: !old, airmode: old, ownWake: !old), c),
                 GoldenFlights.Model72PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 72", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, At(old), Skip(old), wind: calm, rain: RainLevel.SevereRain, onRecord: Zero(old, keep),
+            Audit("rain", "model 72", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, At(old), Skip(old), wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Zero(old, keep),
                 heat: !old, airmode: old), c), GoldenFlights.Model72RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 72", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, At(old), Skip(old), onRecord: Zero(old, keep), heat: !old, airmode: old, ownWake: !old), c),
                 GoldenFlights.Model72ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -389,7 +389,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "model 90's own wake";
             Audit("powered", "model 90", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, ownWake: !old), c),
                 GoldenFlights.Model90PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 90", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, ownWake: !old), c),
+            Audit("rain", "model 90", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, ownWake: !old), c),
                 GoldenFlights.Model90RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 90", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, ownWake: !old), c),
                 GoldenFlights.Model90ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -412,7 +412,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "model 92's own-wake level";
             Audit("powered", "model 93", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, wakeLevel: !old), c),
                 GoldenFlights.Model92PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 93", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, wakeLevel: !old), c),
+            Audit("rain", "model 93", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, wakeLevel: !old), c),
                 GoldenFlights.Model92RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 93", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, wakeLevel: !old), c),
                 GoldenFlights.Model92ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -434,7 +434,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "model 94's clipped descent branch";
             Audit("powered", "model 94", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, descentBranch: !old), c),
                 GoldenFlights.Model94PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 94", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, descentBranch: !old), c),
+            Audit("rain", "model 94", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, descentBranch: !old), c),
                 GoldenFlights.Model94RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 94", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, descentBranch: !old), c),
                 GoldenFlights.Model94ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -504,7 +504,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec Model37() => GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel37Legs(DroneSpec.Parse(Model63Drone.Text())));
             const int at = GoldenFlights.Model37Layout;
             Assert.That(GoldenFlights.FlyPowered(Model37(), out _, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model37PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(Model37(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(Model37(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model37RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(Model37(), out _, layout: at, soil: false, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model37ContactHash), "contact");
             Assert.That(GoldenFlights.FlyTumble(Model37(), out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model37TumbleHash), "tumble");
@@ -513,7 +513,7 @@ namespace Fpv450.Sim.Tests
             // With them, the flights that touch nothing are model 37's too.
             DroneSpec now = GoldenFlights.WithoutTheBlade(DroneSpec.Parse(Model63Drone.Text()));
             Assert.That(GoldenFlights.FlyPowered(now, out _, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model37PoweredHash), "powered, with the law");
-            Assert.That(GoldenFlights.FlyPowered(now, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(now, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model37RainPoweredHash), "rain, with the law");
             Assert.That(GoldenFlights.FlyTumble(now, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model37TumbleHash), "tumble, with the law");
         }
@@ -528,7 +528,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec now = GoldenFlights.WithoutTheBlade(DroneSpec.Parse(Model63Drone.Text()));
             const int at = GoldenFlights.Model28Layout, skip = GoldenFlights.Model41Skip, end = GoldenFlights.Model39Layout;
             Assert.That(GoldenFlights.FlyPowered(now, out _, at, skip, layout: end, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model39PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(now, out _, at, skip, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: end, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(now, out _, at, skip, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: end, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model39RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyTumble(now, out _, out _, at, skip, end), Is.EqualTo(GoldenFlights.Model39TumbleHash), "tumble");
         }
@@ -543,7 +543,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec Model26() => GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel26Legs(DroneSpec.Parse(Model63Drone.Text())));
             const int at = GoldenFlights.Model37Layout;
             Assert.That(GoldenFlights.FlyPowered(Model26(), out _, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model26PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(Model26(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(Model26(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model26RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(Model26(), out _, layout: at, soil: false, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model26ContactHash), "contact");
             Assert.That(GoldenFlights.FlyTumble(Model26(), out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model26TumbleHash), "tumble");
@@ -569,7 +569,7 @@ namespace Fpv450.Sim.Tests
                 for (int i = at; i < at + 8; i++) states |= record[i]; // each leg's state byte and each corner's
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: at, onRecord: Legs, airmode: true), Is.EqualTo(GoldenFlights.Model44PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, onRecord: Legs, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, onRecord: Legs, airmode: true),
                 Is.EqualTo(GoldenFlights.Model44RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out FlightCore contact, layout: at, onRecord: Legs, airmode: true), Is.EqualTo(GoldenFlights.Model44ContactHash), "contact, on the soil");
             Assert.That(contact.Contacts.Legs, Is.Null, "no failure law on model 26's legs");
@@ -619,7 +619,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyContact(spec, out _, tether: true, fiberContacts: false, coulomb: false, layout: at, onRecord: Lean, edit: off, airmode: true), Is.EqualTo(GoldenFlights.Model48TetherHash), "tether, with the fountain");
             Assert.That(nonZero, Is.EqualTo(0), "the lean off the lever");
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: at, onRecord: Lean, airmode: true), Is.EqualTo(GoldenFlights.Model46PoweredHash), "powered, on the lever");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, onRecord: Lean, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, onRecord: Lean, airmode: true),
                 Is.EqualTo(GoldenFlights.Model46RainPoweredHash), "rain, on the lever");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model46TumbleHash), "tumble, on the lever");
             Assert.That(nonZero, Is.EqualTo(0), "the lean of a flight that touches nothing");
@@ -657,7 +657,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(line.Tether.Contacts, Is.Null, "no fiber contacts");
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m50, onRecord: Whole, airmode: true), Is.EqualTo(GoldenFlights.Model50PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m50, onRecord: Whole, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m50, onRecord: Whole, airmode: true),
                 Is.EqualTo(GoldenFlights.Model50RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: m50), Is.EqualTo(GoldenFlights.Model50TumbleHash), "tumble");
             Assert.That(corners, Is.EqualTo(0), "no golden parts a leg: no hanging half, no stub");
@@ -752,7 +752,7 @@ namespace Fpv450.Sim.Tests
                 Action<FlightSetup> edit = rest ? GoldenFlights.WithoutTheFrame : GoldenFlights.WithoutTheFrame + GoldenFlights.WithoutTheRest;
                 string on = rest ? " (at rest)" : " (passing through)";
                 Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: at, onRecord: Rest, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model50PoweredHash), "powered" + on);
-                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, onRecord: Rest, edit: edit, airmode: true),
+                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, onRecord: Rest, edit: edit, airmode: true),
                     Is.EqualTo(GoldenFlights.Model50RainPoweredHash), "rain" + on);
                 Assert.That(GoldenFlights.FlyContact(spec, out _, layout: at, onRecord: Rest, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model50ContactHash), "contact" + on);
                 Assert.That(GoldenFlights.FlyRange(spec, out _, layout: at, onRecord: Rest, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model50RangeHash), "range" + on);
@@ -801,7 +801,7 @@ namespace Fpv450.Sim.Tests
             {
                 string how = edit == GoldenFlights.WithoutTheFrame ? "with the hanging give" : "without it";
                 Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: GoldenFlights.Model63Layout, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model63PoweredHash), "powered, " + how);
-                Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: GoldenFlights.Model63Layout, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: edit, airmode: true),
+                Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: GoldenFlights.Model63Layout, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: edit, airmode: true),
                     Is.EqualTo(GoldenFlights.Model63RainPoweredHash), "rain, " + how);
                 Assert.That(GoldenFlights.FlyContact(spec, out _, edit: edit, layout: GoldenFlights.Model57Layout, airmode: true), Is.EqualTo(GoldenFlights.Model59ContactHash), "contact, " + how);
                 Assert.That(GoldenFlights.FlyRange(spec, out _, edit: edit, layout: GoldenFlights.Model57Layout, airmode: true), Is.EqualTo(GoldenFlights.Model59RangeHash), "range, " + how);
@@ -863,7 +863,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(spec.Coil.Housing, Is.EqualTo(-1), "model 63's coil has no housing");
             const int m63 = GoldenFlights.Model63Layout;
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m63, airmode: true), Is.EqualTo(GoldenFlights.Model63PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m63, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m63, airmode: true),
                 Is.EqualTo(GoldenFlights.Model63RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, layout: m63, airmode: true), Is.EqualTo(GoldenFlights.Model63ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, layout: m63, airmode: true), Is.EqualTo(GoldenFlights.Model63RangeHash), "range");
@@ -958,7 +958,7 @@ namespace Fpv450.Sim.Tests
             {
                 string how = edit == GoldenFlights.WithoutTheFrame ? "with the bells" : "without them";
                 Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m57, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model57PoweredHash), "powered, " + how);
-                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m57, edit: edit, airmode: true),
+                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m57, edit: edit, airmode: true),
                     Is.EqualTo(GoldenFlights.Model57RainPoweredHash), "rain, " + how);
                 Assert.That(GoldenFlights.FlyContact(spec, out _, layout: m57, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model57ContactHash), "contact, " + how);
                 Assert.That(GoldenFlights.FlyRange(spec, out _, layout: m57, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model57RangeHash), "range, " + how);
@@ -988,7 +988,7 @@ namespace Fpv450.Sim.Tests
             {
                 string how = edit == null ? "with the bells" : "without them";
                 Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m57, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model60PoweredHash), "powered, " + how);
-                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m57, onRecord: Zero, edit: edit, airmode: true),
+                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m57, onRecord: Zero, edit: edit, airmode: true),
                     Is.EqualTo(GoldenFlights.Model60RainPoweredHash), "rain, " + how);
                 Assert.That(GoldenFlights.FlyContact(spec, out _, layout: m57, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model60ContactHash), "contact, " + how);
                 Assert.That(GoldenFlights.FlyRange(spec, out _, layout: m57, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model60RangeHash), "range, " + how);
@@ -1021,7 +1021,7 @@ namespace Fpv450.Sim.Tests
             {
                 string how = edit == null ? "with the shafts" : "without them";
                 Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m63, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model65PoweredHash), "powered, " + how);
-                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m63, onRecord: Zero, edit: edit, airmode: true),
+                Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m63, onRecord: Zero, edit: edit, airmode: true),
                     Is.EqualTo(GoldenFlights.Model65RainPoweredHash), "rain, " + how);
                 Assert.That(GoldenFlights.FlyContact(spec, out _, layout: m63, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model65ContactHash), "contact, " + how);
                 Assert.That(GoldenFlights.FlyRange(spec, out _, layout: m63, onRecord: Zero, edit: edit, airmode: true), Is.EqualTo(GoldenFlights.Model65RangeHash), "range, " + how);
@@ -1047,7 +1047,7 @@ namespace Fpv450.Sim.Tests
             Action<FlightSetup> edit = GoldenFlights.WithoutTheBladeRoot;
             const int m68 = GoldenFlights.Model68Layout; // since model 70 over model 68's 3168 bytes, the motors' heat off
             Assert.That(GoldenFlights.FlyPowered(spec, out _, edit: edit, layout: m68, airmode: true), Is.EqualTo(GoldenFlights.Model66PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: edit, layout: m68, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: edit, layout: m68, airmode: true),
                 Is.EqualTo(GoldenFlights.Model66RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, edit: edit, layout: m68, airmode: true), Is.EqualTo(GoldenFlights.Model66ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, edit: edit, layout: m68, airmode: true), Is.EqualTo(GoldenFlights.Model66RangeHash), "range");
@@ -1071,7 +1071,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = Model70Drone.Spec();
             const int m73 = GoldenFlights.Model73Layout; // since model 78 over model 70's 3360 bytes, the clean sensors
             Assert.That(GoldenFlights.FlyPowered(spec, out _, airmode: true, layout: m73), Is.EqualTo(GoldenFlights.Model70PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, airmode: true, layout: m73),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, airmode: true, layout: m73),
                 Is.EqualTo(GoldenFlights.Model70RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, airmode: true, layout: m73), Is.EqualTo(GoldenFlights.Model70ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, airmode: true, layout: m73), Is.EqualTo(GoldenFlights.Model70RangeHash), "range");
@@ -1228,7 +1228,7 @@ namespace Fpv450.Sim.Tests
             const string sw = "the one-scale field";
             Audit("powered", "model 98", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, heightScaled: !old), c),
                 GoldenFlights.Model98PoweredHash, GoldenFlights.Model105PoweredHash, sw);
-            Audit("rain", "model 98", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereRain, onRecord: keep, heightScaled: !old), c),
+            Audit("rain", "model 98", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep, heightScaled: !old), c),
                 GoldenFlights.Model98RainPoweredHash, GoldenFlights.Model105RainPoweredHash, sw);
             Audit("contact", "model 98", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, heightScaled: !old), c),
                 GoldenFlights.Model98ContactHash, GoldenFlights.Model105ContactHash, sw);
@@ -1258,7 +1258,7 @@ namespace Fpv450.Sim.Tests
                 for (int i = m68; i < LogFormat.StepSize; i++) if (record[i] != 0) block++;
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m68, onRecord: Zero, airmode: true), Is.EqualTo(GoldenFlights.Model68PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m68, onRecord: Zero, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m68, onRecord: Zero, airmode: true),
                 Is.EqualTo(GoldenFlights.Model68RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, layout: m68, onRecord: Zero, airmode: true), Is.EqualTo(GoldenFlights.Model68ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, layout: m68, onRecord: Zero, airmode: true), Is.EqualTo(GoldenFlights.Model68RangeHash), "range");
@@ -1281,7 +1281,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = Model63Drone.Spec();
             Action<FlightSetup> edit = GoldenFlights.WithoutTheFrame;
             Assert.That(GoldenFlights.FlyPowered(spec, out _, edit: edit, layout: GoldenFlights.Model63Layout, airmode: true), Is.EqualTo(GoldenFlights.Model58PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: edit, layout: GoldenFlights.Model63Layout, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: edit, layout: GoldenFlights.Model63Layout, airmode: true),
                 Is.EqualTo(GoldenFlights.Model58RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, edit: edit, layout: GoldenFlights.Model63Layout, airmode: true), Is.EqualTo(GoldenFlights.Model58ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, edit: edit, layout: GoldenFlights.Model63Layout, airmode: true), Is.EqualTo(GoldenFlights.Model58RangeHash), "range");
@@ -1403,7 +1403,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyRange(spec, out _, layout: GoldenFlights.Model63Layout, onRecord: Intact, airmode: true), Is.EqualTo(GoldenFlights.Model63RangeHash), "range, with it");
             Assert.That(GoldenFlights.FlyContact(spec, out _, layout: GoldenFlights.Model63Layout, tether: true, coulomb: false, body: false, onRecord: Intact, airmode: true), Is.EqualTo(GoldenFlights.Model63TetherHash), "tether, with it");
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: GoldenFlights.Model63Layout, onRecord: Intact, airmode: true), Is.EqualTo(GoldenFlights.Model63PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: GoldenFlights.Model63Layout, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, onRecord: Intact, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: GoldenFlights.Model63Layout, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, onRecord: Intact, airmode: true),
                 Is.EqualTo(GoldenFlights.Model63RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: GoldenFlights.Model63Layout), Is.EqualTo(GoldenFlights.Model63TumbleHash), "tumble");
             Assert.That(states, Is.EqualTo(0), "every leg intact in every golden");
@@ -1455,7 +1455,7 @@ namespace Fpv450.Sim.Tests
             }
             const int end = GoldenFlights.Model46Layout; // since model 49 the record before the legs' lean, the lever off (1.3's softening)
             Assert.That(GoldenFlights.FlyPowered(spec, out _, at, skip, layout: end, onRecord: Line, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model41PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, at, skip, layout: end, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, onRecord: Line, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, at, skip, layout: end, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, onRecord: Line, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model41RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, at, skip, layout: end, onRecord: Line, soil: false, yawI: false, edit: GoldenFlights.WithoutTheLever, airmode: true),
                 Is.EqualTo(GoldenFlights.Model41ContactOnTheSectionsYieldHash), "contact, on the rigid floor (since 2.6 on the section's yield)");
@@ -1477,7 +1477,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec Model22() => GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel22Drone(DroneSpec.Parse(Model63Drone.Text())));
             const int at = GoldenFlights.Model28Layout; // since model 31 the record's end is the fiber's block, since model 40 then the strikes
             Assert.That(GoldenFlights.FlyPowered(Model22(), out _, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model25PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(Model22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(Model22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model25RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(Model22(), out _, soil: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model25ContactHash), "contact");
             Assert.That(GoldenFlights.FlyTumble(Model22(), out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model25TumbleHash), "tumble");
@@ -1496,7 +1496,7 @@ namespace Fpv450.Sim.Tests
             const int at = GoldenFlights.Model19Layout;
             Assert.That(GoldenFlights.FlyPowered(spec, out _, interference: false, wake: false, motors: false, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.PowerPoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, interference: false, wake: false,
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, interference: false, wake: false,
                 motors: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.PowerRainHash), "rain");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.PowerTumbleHash), "tumble");
         }
@@ -1533,7 +1533,7 @@ namespace Fpv450.Sim.Tests
             const int at = GoldenFlights.Model19Layout;
             Assert.That(GoldenFlights.FlyPowered(spec, out _, interference: false, wake: false, motors: false, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model19PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, interference: false, wake: false,
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, interference: false, wake: false,
                 motors: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model19RainHash), "rain");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model19TumbleHash), "tumble");
         }
@@ -1549,7 +1549,7 @@ namespace Fpv450.Sim.Tests
             const int at = GoldenFlights.Model28Layout; // since model 31 the record's end is the fiber's block
             Assert.That(GoldenFlights.FlyPowered(spec, out _, InterferenceAt, InterferenceBytes, interference: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.MicroPoweredHash), "powered");
             Assert.That(GoldenFlights.FlyContact(spec, out _, InterferenceAt, InterferenceBytes, interference: false, soil: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.MicroContactHash), "contact");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, InterferenceAt, InterferenceBytes, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain,
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, InterferenceAt, InterferenceBytes, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm,
                 interference: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.MicroRainHash), "rain");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, InterferenceAt, InterferenceBytes, at), Is.EqualTo(GoldenFlights.MicroTumbleHash), "tumble");
         }
@@ -1569,7 +1569,7 @@ namespace Fpv450.Sim.Tests
                 for (int i = at; i < GoldenFlights.Model38Layout; i++) if (record[i] != 0) nonZero++;
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: at, onRecord: Tail, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model28PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, onRecord: Tail, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, onRecord: Tail, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model28RainHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, layout: at, onRecord: Tail, soil: false, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model28ContactHash), "contact");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model28TumbleHash), "tumble");
@@ -1639,7 +1639,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel26Legs(DroneSpec.Parse(Model63Drone.Text()))); // since model 46 on model 26's legs
             const int at = GoldenFlights.Model38Layout; // since model 40 the record's end is the blade strikes
             Assert.That(GoldenFlights.FlyPowered(spec, out _, yawI: false, layout: at, airmode: true), Is.EqualTo(GoldenFlights.Model34PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, yawI: false, layout: at, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, yawI: false, layout: at, airmode: true),
                 Is.EqualTo(GoldenFlights.Model34RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, yawI: false, layout: at, airmode: true), Is.EqualTo(GoldenFlights.Model34ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, yawI: false, layout: at, airmode: true), Is.EqualTo(GoldenFlights.Model34RangeOn38Hash), "range, with model 38's buried face");
@@ -1710,7 +1710,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyPowered(spec, out FlightCore core, edit: model26, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model26PoweredHash), "powered");
             Assert.That(core.Propulsion.Rotor(0), Is.Not.Null, "the blades as elements, sound");
             Assert.That(core.Propulsion.Damaged, Is.EqualTo(0));
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: model26, layout: at, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: model26, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model26RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, edit: model26, layout: at, soil: false, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model26ContactHash), "contact");
             Assert.That(GoldenFlights.FlyRange(spec, out _, edit: model26, layout: at, materials: GoldenFlights.WithoutTheAreaLaws(), yawI: false, airmode: true),
@@ -1736,7 +1736,7 @@ namespace Fpv450.Sim.Tests
             };
             System.Action<FlightSetup> off = s => { if (s.Contacts != null) s.Contacts.BladeStrikes = false; };
             Assert.That(GoldenFlights.FlyPowered(spec, out _, onRecord: strikes, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model29PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, onRecord: strikes, layout: at, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, onRecord: strikes, layout: at, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model29RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out FlightCore contact, onRecord: strikes, layout: at, soil: false, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model29ContactHash), "contact");
             Assert.That(contact.Strikes, Is.Not.Null, "the strikes on");
@@ -1768,7 +1768,7 @@ namespace Fpv450.Sim.Tests
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out FlightCore p, layout: at, onRecord: Tail, airmode: true), Is.EqualTo(GoldenFlights.Model38PoweredHash), "powered");
             Assert.That(p.Strikes, Is.Null, "no strikes without the blade's table");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: at, onRecord: Tail, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: at, onRecord: Tail, airmode: true),
                 Is.EqualTo(GoldenFlights.Model38RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, layout: at, onRecord: Tail, airmode: true), Is.EqualTo(GoldenFlights.Model38ContactHash), "contact, on the soil");
             Assert.That(GoldenFlights.FlyRange(spec, out _, layout: at, onRecord: Tail, airmode: true), Is.EqualTo(GoldenFlights.Model38RangeHash), "range, with the area laws");
@@ -1792,7 +1792,7 @@ namespace Fpv450.Sim.Tests
                 for (int i = at; i < at + skip; i++) if (record[i] != 0) nonZero++;
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out _, at, skip, layout: end, onRecord: Fiber, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model35PoweredHash), "powered");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, at, skip, layout: end, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, onRecord: Fiber, yawI: false, airmode: true),
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, at, skip, layout: end, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, onRecord: Fiber, yawI: false, airmode: true),
                 Is.EqualTo(GoldenFlights.Model35RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(spec, out _, at, skip, layout: end, onRecord: Fiber, soil: false, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model35ContactHash),
                 "contact, on the rigid floor");

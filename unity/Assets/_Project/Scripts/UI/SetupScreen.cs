@@ -23,7 +23,7 @@ namespace Fpv450.UI
         public static readonly string[] Legs = { "On", "Off" };
         static readonly string[] Winds = { "Calm", "Windy", "Severe" };
         static readonly WindLevel[] WindLevels = { WindLevel.Calm, WindLevel.Windy, WindLevel.Severe };
-        static readonly string[] Rains = { "Sunny", "Rain", "Severe rain" };
+        static readonly string[] Rains = { RainLevels.Label(RainLevel.Sunny), RainLevels.Label(RainLevel.Rain), RainLevels.Label(RainLevel.SevereThunderstorm) };
 
         /// <summary>The heading: the chosen map's name.</summary>
         public string Heading = "Play";

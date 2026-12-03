@@ -383,7 +383,7 @@ namespace Fpv450.FlightBench
             // The known-wrong: rain as denser air (½(ρ + W)·C_d·A·v²) puts no drops on a drone at rest in still air.
             FlightSetup stillRain = GoldenFlights.PoweredSetup(spec);
             stillRain.Wind = WindSetup.Of(WindLevel.Still);
-            stillRain.Rain = RainLevel.SevereRain;
+            stillRain.Rain = RainLevel.SevereThunderstorm;
             var atRest = new FlightCore(stillRain);
             atRest.Advance(new StickSample());
             // The coil's top silhouette is its housing's cylinder seen from above, L·D·√(1 − a_y²) + (π/4)·D²·|a_y| for its axis a

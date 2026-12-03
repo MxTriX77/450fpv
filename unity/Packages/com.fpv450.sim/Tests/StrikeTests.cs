@@ -498,7 +498,7 @@ namespace Fpv450.Sim.Tests
             foreach (var face in faces)
             {
                 double first2 = 0;
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                 {
                     SoilSet set = Array.Find(table.Surfaces, s => s.Name == face.Surface).Set(SurfaceTable.MoistureOf(rain));
                     double p = set.Cohesion * nc;

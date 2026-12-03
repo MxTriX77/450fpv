@@ -114,7 +114,7 @@ namespace Fpv450.FlightBench
             {
                 WindSetup calm = WindSetup.Of(WindLevel.Calm);
                 ulong p90 = GoldenFlights.FlyPowered(Skids(), out _, ownWake: false),
-                    r90 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereRain, ownWake: false),
+                    r90 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereThunderstorm, ownWake: false),
                     c90 = GoldenFlights.FlyContact(Skids(), out _, ownWake: false), g90 = GoldenFlights.FlyRange(Skids(), out _, ownWake: false),
                     t90 = GoldenFlights.FlyContact(Skids(), out _, tether: true, ownWake: false);
                 bool ok90 = p90 == GoldenFlights.Model90PoweredHash && r90 == GoldenFlights.Model90RainPoweredHash && c90 == GoldenFlights.Model90ContactHash
@@ -129,7 +129,7 @@ namespace Fpv450.FlightBench
             {
                 WindSetup calm = WindSetup.Of(WindLevel.Calm);
                 ulong p92 = GoldenFlights.FlyPowered(Skids(), out _, wakeLevel: false),
-                    r92 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereRain, wakeLevel: false),
+                    r92 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereThunderstorm, wakeLevel: false),
                     c92 = GoldenFlights.FlyContact(Skids(), out _, wakeLevel: false), g92 = GoldenFlights.FlyRange(Skids(), out _, wakeLevel: false),
                     t92 = GoldenFlights.FlyContact(Skids(), out _, tether: true, wakeLevel: false);
                 bool ok92 = p92 == GoldenFlights.Model92PoweredHash && r92 == GoldenFlights.Model92RainPoweredHash && c92 == GoldenFlights.Model92ContactHash
@@ -144,7 +144,7 @@ namespace Fpv450.FlightBench
             {
                 WindSetup calm = WindSetup.Of(WindLevel.Calm);
                 ulong p94 = GoldenFlights.FlyPowered(Skids(), out _, descentBranch: false),
-                    r94 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereRain, descentBranch: false),
+                    r94 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereThunderstorm, descentBranch: false),
                     c94 = GoldenFlights.FlyContact(Skids(), out _, descentBranch: false), g94 = GoldenFlights.FlyRange(Skids(), out _, descentBranch: false),
                     t94 = GoldenFlights.FlyContact(Skids(), out _, tether: true, descentBranch: false);
                 bool ok94 = p94 == GoldenFlights.Model94PoweredHash && r94 == GoldenFlights.Model94RainPoweredHash && c94 == GoldenFlights.Model94ContactHash
@@ -159,7 +159,7 @@ namespace Fpv450.FlightBench
             {
                 WindSetup calm = WindSetup.Of(WindLevel.Calm);
                 ulong p98 = GoldenFlights.FlyPowered(Skids(), out _, heightScaled: false),
-                    r98 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereRain, heightScaled: false),
+                    r98 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereThunderstorm, heightScaled: false),
                     c98 = GoldenFlights.FlyContact(Skids(), out _, heightScaled: false), g98 = GoldenFlights.FlyRange(Skids(), out _, heightScaled: false),
                     t98 = GoldenFlights.FlyContact(Skids(), out _, tether: true, heightScaled: false, beforeDesign21: true); // p7d-tether design 21's line is newer
                 bool ok98 = p98 == GoldenFlights.Model98PoweredHash && r98 == GoldenFlights.Model98RainPoweredHash && c98 == GoldenFlights.Model98ContactHash
@@ -188,7 +188,7 @@ namespace Fpv450.FlightBench
             bool cutOk = cuts > 0 && rc == GoldenFlights.RangeHash;
             rangeOk &= cutOk;
             Console.WriteLine($"range-flight without its map's {cuts} cuts: 0x{rc:X16} ({(rc == GoldenFlights.RangeHash ? "the same bits" : "DIFFERENT")}): {(cutOk ? "PASS" : "FAIL")}");
-            ulong rain = GoldenFlights.FlyPowered(Drone(), out FlightCore r, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain);
+            ulong rain = GoldenFlights.FlyPowered(Drone(), out FlightCore r, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm);
             bool rok = rain == GoldenFlights.RainPoweredHash && r.Rain.FilmMass > 0;
             Console.WriteLine($"rain-flight: {GoldenFlights.PoweredSteps} steps in Calm and Severe rain, hash 0x{rain:X16} "
                 + $"({(rain == GoldenFlights.RainPoweredHash ? "matches" : $"golden 0x{GoldenFlights.RainPoweredHash:X16}")}), "
@@ -197,7 +197,7 @@ namespace Fpv450.FlightBench
             // off) each golden is model 105's pin, every record and event (GoldenFlightTests.OnTheSkidsEachGoldenIsModel105s).
             {
                 WindSetup calm = WindSetup.Of(WindLevel.Calm);
-                ulong p105 = GoldenFlights.FlyPowered(Skids(), out _), r105 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereRain),
+                ulong p105 = GoldenFlights.FlyPowered(Skids(), out _), r105 = GoldenFlights.FlyPowered(Skids(), out _, wind: calm, rain: RainLevel.SevereThunderstorm),
                     c105 = GoldenFlights.FlyContact(Skids(), out _), g105 = GoldenFlights.FlyRange(Skids(), out _),
                     l105 = GoldenFlights.FlyContact(Skids(), out _, tether: true), t105 = GoldenFlights.FlyTumble(Skids(), out _, out _);
                 bool ok105 = p105 == GoldenFlights.Model105PoweredHash && r105 == GoldenFlights.Model105RainPoweredHash && c105 == GoldenFlights.Model105ContactHash
@@ -221,7 +221,7 @@ namespace Fpv450.FlightBench
             // landing's merge's model 25 here (the merge at model 26), every record and event.
             ulong p22 = GoldenFlights.FlyPowered(M22(), out _, layout: m28, yawI: false, airmode: true), c22 = GoldenFlights.FlyContact(M22(), out _, soil: false, layout: m28, yawI: false, airmode: true),
                 g22 = GoldenFlights.FlyRange(M22(), out _, materials: GoldenFlights.WithoutTheAreaLaws(), layout: m28, yawI: false, airmode: true);
-            ulong w22 = GoldenFlights.FlyPowered(M22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m28, yawI: false, airmode: true);
+            ulong w22 = GoldenFlights.FlyPowered(M22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m28, yawI: false, airmode: true);
             ulong t22 = GoldenFlights.FlyTumble(M22(), out _, out _, layout: m28);
             bool m22 = p22 == GoldenFlights.Model25PoweredHash && c22 == GoldenFlights.Model25ContactHash && g22 == GoldenFlights.Model25RangeHash
                 && w22 == GoldenFlights.Model25RainPoweredHash && t22 == GoldenFlights.Model25TumbleHash;
@@ -244,7 +244,7 @@ namespace Fpv450.FlightBench
             // p7b-airframe 1.3d's and D-064's audits (model 24): without the interference and D-064's sources, over model 19's
             // 1808 bytes, the powered, rain and tumble goldens are model 19's (the contact and range flights' wash has no switch).
             ulong p19 = GoldenFlights.FlyPowered(M22(), out _, interference: false, wake: false, motors: false, layout: m19, yawI: false, airmode: true);
-            ulong r19 = GoldenFlights.FlyPowered(M22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, interference: false, wake: false,
+            ulong r19 = GoldenFlights.FlyPowered(M22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, interference: false, wake: false,
                 motors: false, layout: m19, yawI: false, airmode: true);
             ulong t19 = GoldenFlights.FlyTumble(M22(), out _, out _, layout: m19);
             bool aok = p19 == GoldenFlights.Model19PoweredHash && r19 == GoldenFlights.Model19RainHash && t19 == GoldenFlights.Model19TumbleHash;
@@ -256,7 +256,7 @@ namespace Fpv450.FlightBench
             const int at = GoldenFlights.Model19Layout, skip = 64;
             ulong mp = GoldenFlights.FlyPowered(M22(), out _, at, skip, interference: false, layout: m28, yawI: false, airmode: true);
             ulong mc = GoldenFlights.FlyContact(M22(), out _, at, skip, interference: false, soil: false, layout: m28, yawI: false, airmode: true);
-            ulong mr = GoldenFlights.FlyPowered(M22(), out _, at, skip, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, interference: false, layout: m28,
+            ulong mr = GoldenFlights.FlyPowered(M22(), out _, at, skip, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, interference: false, layout: m28,
                 yawI: false, airmode: true);
             ulong mt = GoldenFlights.FlyTumble(M22(), out _, out _, at, skip, m28);
             bool uok = mp == GoldenFlights.MicroPoweredHash && mc == GoldenFlights.MicroContactHash && mr == GoldenFlights.MicroRainHash
@@ -267,7 +267,7 @@ namespace Fpv450.FlightBench
             // sources, over model 19's 1808 bytes, the powered, rain and tumble goldens are its pins.
             DroneSpec bare = Bare(); // since model 46 on model 26's legs
             ulong pp = GoldenFlights.FlyPowered(bare, out _, interference: false, wake: false, motors: false, layout: m19, yawI: false, airmode: true);
-            ulong pr = GoldenFlights.FlyPowered(bare, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, interference: false, wake: false,
+            ulong pr = GoldenFlights.FlyPowered(bare, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, interference: false, wake: false,
                 motors: false, layout: m19, yawI: false, airmode: true);
             ulong pt = GoldenFlights.FlyTumble(bare, out _, out _, layout: m19);
             bool pok = pp == GoldenFlights.PowerPoweredHash && pr == GoldenFlights.PowerRainHash && pt == GoldenFlights.PowerTumbleHash;
@@ -286,7 +286,7 @@ namespace Fpv450.FlightBench
             ulong g28 = GoldenFlights.FlyRange(Bare(), out _, layout: m28, onRecord: Tail, materials: GoldenFlights.WithoutTheAreaLaws(), yawI: false, airmode: true);
             ulong c33 = GoldenFlights.FlyContact(Bare(), out _, layout: m28, onRecord: Tail, yawI: false, airmode: true);
             ulong g33 = GoldenFlights.FlyRange(Bare(), out _, layout: m28, onRecord: Tail, yawI: false, airmode: true);
-            ulong r28 = GoldenFlights.FlyPowered(Bare(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m28, onRecord: Tail, yawI: false, airmode: true);
+            ulong r28 = GoldenFlights.FlyPowered(Bare(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m28, onRecord: Tail, yawI: false, airmode: true);
             ulong t28 = GoldenFlights.FlyTumble(Bare(), out _, out _, layout: m28);
             bool k28 = a28 == GoldenFlights.Model28PoweredHash && c28 == GoldenFlights.Model28ContactHash && g28 == GoldenFlights.Model28RangeHash
                 && r28 == GoldenFlights.Model28RainHash && t28 == GoldenFlights.Model28TumbleHash && tail == 0;
@@ -337,7 +337,7 @@ namespace Fpv450.FlightBench
             // airmode on (GoldenFlights' airmode); with it model 65's pins over model 63's 3040 bytes are 69's own audit (the shafts' row).
             const int m73a = GoldenFlights.Model73Layout; // since model 75 over model 73's 3360 bytes, the clean sensors
             ulong a70p = GoldenFlights.FlyPowered(Skids(), out FlightCore ap, airmode: true, layout: m73a),
-                a70r = GoldenFlights.FlyPowered(Skids(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, airmode: true, layout: m73a),
+                a70r = GoldenFlights.FlyPowered(Skids(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, airmode: true, layout: m73a),
                 a70c = GoldenFlights.FlyContact(Skids(), out FlightCore ac, airmode: true, layout: m73a), a70g = GoldenFlights.FlyRange(Skids(), out FlightCore ag, airmode: true, layout: m73a),
                 a70l = GoldenFlights.FlyContact(Skids(), out FlightCore al, tether: true, airmode: true, layout: m73a);
             // Since model 77 (74's bent nozzle on the line) the drone.json is 74's, so with airmode on each golden is its model 74 pin
@@ -351,7 +351,7 @@ namespace Fpv450.FlightBench
                 + $"{(l.State.Position - al.State.Position).Length() * 1e3:F1} mm: {(k70 ? "PASS" : "FAIL")}");
             const int m63h = GoldenFlights.Model63Layout;
             ulong h69p = GoldenFlights.FlyPowered(Skids(), out _, layout: m63h),
-                h69r = GoldenFlights.FlyPowered(Skids(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m63h),
+                h69r = GoldenFlights.FlyPowered(Skids(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m63h),
                 h69c = GoldenFlights.FlyContact(Skids(), out _, layout: m63h), h69g = GoldenFlights.FlyRange(Skids(), out _, layout: m63h),
                 h69l = GoldenFlights.FlyContact(M70(), out _, tether: true, layout: m63h); // since model 77 the straight nozzle (Model70Drone)
             bool k69 = h69p == GoldenFlights.Model69PoweredHash && h69r == GoldenFlights.Model69RainPoweredHash && h69c == GoldenFlights.Model69ContactHash
@@ -372,7 +372,7 @@ namespace Fpv450.FlightBench
                 + (l64.Tether.Broken ? $"breaks at step {l64.Tether.BrokenAt} by {l64.Tether.LastBreak.Mechanism}" : $"holds, {l64.Tether.PaidOut:F3} m paid out") + $", {l64.Tether.Chain.SafeSteps} safe steps, {l64.Tether.Chain.Wedges} wedges; with the rules the line "
                 + (l.Tether.Broken ? $"breaks at step {l.Tether.BrokenAt} by {l.Tether.LastBreak.Mechanism} at {(Fpv450.Sim.Tether.FiberMember)l.Tether.LastBreak.Kind} {l.Tether.LastBreak.Member}" : $"holds, {l.Tether.PaidOut:F3} m paid out")
                 + $", {l.Tether.Chain.SafeSteps} safe steps, {l.Tether.Chain.Corrections} corrections (64's {l64.Tether.Chain.Corrections}): {(k64 ? "PASS" : "FAIL")}");
-            ulong o63p = GoldenFlights.FlyPowered(Old(), out _, layout: m63, airmode: true), o63r = GoldenFlights.FlyPowered(Old(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m63, airmode: true),
+            ulong o63p = GoldenFlights.FlyPowered(Old(), out _, layout: m63, airmode: true), o63r = GoldenFlights.FlyPowered(Old(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m63, airmode: true),
                 o63c = GoldenFlights.FlyContact(Old(), out _, layout: m63, airmode: true), o63g = GoldenFlights.FlyRange(Old(), out _, layout: m63, airmode: true), o63t = GoldenFlights.FlyTumble(Old(), out _, out _, layout: m63),
                 o63l = GoldenFlights.FlyContact(Old(), out FlightCore ol, tether: true, coulomb: false, body: false, layout: m63, airmode: true),
                 o63b = GoldenFlights.FlyContact(Old(), out FlightCore ob, tether: true, coulomb: false, layout: m63, airmode: true);
@@ -497,7 +497,7 @@ namespace Fpv450.FlightBench
             // an earlier model flies it too; the tumble has no rotors and keeps its hash.
             ulong y34p = GoldenFlights.FlyPowered(Bare(), out _, yawI: false, layout: m38, airmode: true), y34c = GoldenFlights.FlyContact(Bare(), out _, yawI: false, layout: m38, airmode: true),
                 y34g = GoldenFlights.FlyRange(Bare(), out _, yawI: false, layout: m38, airmode: true),
-                y34r = GoldenFlights.FlyPowered(Bare(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, yawI: false, layout: m38, airmode: true),
+                y34r = GoldenFlights.FlyPowered(Bare(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, yawI: false, layout: m38, airmode: true),
                 y34l = GoldenFlights.FlyContact(Bare(), out _, tether: true, fiberContacts: false, coulomb: false, yawI: false, layout: m38, recirculation: false, airmode: true);
             bool y34 = y34p == GoldenFlights.Model34PoweredHash && y34c == GoldenFlights.Model34ContactHash && y34g == GoldenFlights.Model34RangeOn38Hash
                 && y34r == GoldenFlights.Model34RainPoweredHash && y34l == GoldenFlights.Model34TetherHash;
@@ -511,7 +511,7 @@ namespace Fpv450.FlightBench
             ulong a26 = GoldenFlights.FlyPowered(d, out _, edit: both, layout: m29, yawI: false, airmode: true),
                 b26 = GoldenFlights.FlyContact(d, out _, edit: both, layout: m29, soil: false, yawI: false, airmode: true),
                 c26 = GoldenFlights.FlyRange(d, out _, edit: both, layout: m29, materials: layerless, yawI: false, airmode: true);
-            ulong r26 = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: both, layout: m29, yawI: false, airmode: true);
+            ulong r26 = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: both, layout: m29, yawI: false, airmode: true);
             bool sok26 = a26 == GoldenFlights.Model26PoweredHash && b26 == GoldenFlights.Model26ContactHash && c26 == GoldenFlights.Model26RangeHash
                 && r26 == GoldenFlights.Model26RainPoweredHash;
             Console.WriteLine($"the blades' pitch off and the rod's inertia: powered 0x{a26:X16}, contact 0x{b26:X16}, range 0x{c26:X16}, rain 0x{r26:X16} "
@@ -519,11 +519,11 @@ namespace Fpv450.FlightBench
             ulong ip = GoldenFlights.FlyPowered(d, out _, edit: nopitch, layout: m29, yawI: false, airmode: true),
                 ic = GoldenFlights.FlyContact(d, out _, edit: nopitch, layout: m29, soil: false, yawI: false, airmode: true),
                 ig = GoldenFlights.FlyRange(d, out _, edit: nopitch, layout: m29, materials: layerless, yawI: false, airmode: true);
-            ulong ir = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: nopitch, layout: m29, yawI: false, airmode: true);
+            ulong ir = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: nopitch, layout: m29, yawI: false, airmode: true);
             ulong qp = GoldenFlights.FlyPowered(d, out _, edit: rod, layout: m29, yawI: false, airmode: true),
                 qc = GoldenFlights.FlyContact(d, out _, edit: rod, layout: m29, soil: false, yawI: false, airmode: true),
                 qg = GoldenFlights.FlyRange(d, out _, edit: rod, layout: m29, materials: layerless, yawI: false, airmode: true);
-            ulong qr = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: rod, layout: m29, yawI: false, airmode: true);
+            ulong qr = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: rod, layout: m29, yawI: false, airmode: true);
             Console.WriteLine($"  the flapping's blade inertia alone (pitch off): powered 0x{ip:X16}, contact 0x{ic:X16}, range 0x{ig:X16}, rain 0x{ir:X16}");
             Console.WriteLine($"  the blades' pitch alone (the rod's inertia): powered 0x{qp:X16}, contact 0x{qc:X16}, range 0x{qg:X16}, rain 0x{qr:X16}");
             // p7f-damage 1.3's audit (model 35), kept: the goldens' discs cut nothing, so over model 29's 1904 bytes every golden is
@@ -533,7 +533,7 @@ namespace Fpv450.FlightBench
                 c29 = GoldenFlights.FlyContact(d, out FlightCore cc, layout: m29, soil: false, yawI: false, airmode: true);
             ulong g29 = GoldenFlights.FlyRange(d, out FlightCore gc, layout: m29, materials: layerless, yawI: false, airmode: true),
                 t29 = GoldenFlights.FlyTumble(d, out _, out _, layout: m29);
-            ulong r29 = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m29, yawI: false, airmode: true);
+            ulong r29 = GoldenFlights.FlyPowered(d, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m29, yawI: false, airmode: true);
             Action<FlightSetup> off = s => { if (s.Contacts != null) s.Contacts.BladeStrikes = false; };
             ulong coff = GoldenFlights.FlyContact(Skids(), out _, edit: off, airmode: true, layout: GoldenFlights.Model73Layout),
                 goff = GoldenFlights.FlyRange(Skids(), out _, edit: off, airmode: true, layout: GoldenFlights.Model73Layout),
@@ -559,7 +559,7 @@ namespace Fpv450.FlightBench
                 for (int i = m28; i < m38; i++) if (record[i] != 0) fiber++;
             }
             ulong b38p = GoldenFlights.FlyPowered(Bare(), out _, layout: m38, onRecord: Strikes, airmode: true),
-                b38r = GoldenFlights.FlyPowered(Bare(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m38, onRecord: Strikes, airmode: true),
+                b38r = GoldenFlights.FlyPowered(Bare(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m38, onRecord: Strikes, airmode: true),
                 b38c = GoldenFlights.FlyContact(Bare(), out _, layout: m38, onRecord: Strikes, airmode: true), b38g = GoldenFlights.FlyRange(Bare(), out _, layout: m38, onRecord: Strikes, airmode: true),
                 b38l = GoldenFlights.FlyContact(Bare(), out _, tether: true, fiberContacts: false, coulomb: false, layout: m38, onRecord: Strikes, recirculation: false, airmode: true),
                 b38t = GoldenFlights.FlyTumble(Bare(), out _, out _, layout: m38);
@@ -570,7 +570,7 @@ namespace Fpv450.FlightBench
                 + $"strikes' block: {(k38 ? "PASS" : "FAIL")}");
             const int fiberBytes = GoldenFlights.Model35Skip;
             ulong l35p = GoldenFlights.FlyPowered(d, out _, m28, fiberBytes, layout: m44, onRecord: Fiber, yawI: false, airmode: true),
-                l35r = GoldenFlights.FlyPowered(d, out _, m28, fiberBytes, layout: m44, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, onRecord: Fiber, yawI: false, airmode: true),
+                l35r = GoldenFlights.FlyPowered(d, out _, m28, fiberBytes, layout: m44, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, onRecord: Fiber, yawI: false, airmode: true),
                 l35c = GoldenFlights.FlyContact(d, out _, m28, fiberBytes, layout: m44, onRecord: Fiber, soil: false, yawI: false, airmode: true),
                 l35g = GoldenFlights.FlyRange(d, out _, m28, fiberBytes, layout: m44, onRecord: Fiber, materials: layerless, yawI: false, airmode: true),
                 l35t = GoldenFlights.FlyTumble(d, out _, out _, m28, fiberBytes, m44);
@@ -583,7 +583,7 @@ namespace Fpv450.FlightBench
             // model 34's yaw I; no line, no cut). 1.1's (model 37): on model 26's legs every golden is model 26's over 1904 bytes.
             ulong q26 = GoldenFlights.FlyPowered(M26(), out _, layout: m28, yawI: false, airmode: true), x26 = GoldenFlights.FlyContact(M26(), out _, layout: m28, soil: false, yawI: false, airmode: true),
                 h26 = GoldenFlights.FlyRange(M26(), out _, layout: m28, materials: layerless, yawI: false, airmode: true);
-            ulong v26 = GoldenFlights.FlyPowered(M26(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m28, yawI: false, airmode: true);
+            ulong v26 = GoldenFlights.FlyPowered(M26(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m28, yawI: false, airmode: true);
             ulong u26 = GoldenFlights.FlyTumble(M26(), out _, out _, layout: m28);
             bool m26 = q26 == GoldenFlights.Model26PoweredHash && x26 == GoldenFlights.Model26ContactHash && h26 == GoldenFlights.Model26RangeHash
                 && v26 == GoldenFlights.Model26RainPoweredHash && u26 == GoldenFlights.Model26TumbleHash;
@@ -592,7 +592,7 @@ namespace Fpv450.FlightBench
             // 1.2's (model 39): without the legs' side give and their law, over model 37's 1904 bytes, every golden is model 37's.
             ulong p37 = GoldenFlights.FlyPowered(M37(), out _, layout: m28, yawI: false, airmode: true), c37 = GoldenFlights.FlyContact(M37(), out _, layout: m28, soil: false, yawI: false, airmode: true),
                 g37 = GoldenFlights.FlyRange(M37(), out _, layout: m28, materials: layerless, yawI: false, airmode: true);
-            ulong w37 = GoldenFlights.FlyPowered(M37(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m28, yawI: false, airmode: true);
+            ulong w37 = GoldenFlights.FlyPowered(M37(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m28, yawI: false, airmode: true);
             ulong t37 = GoldenFlights.FlyTumble(M37(), out _, out _, layout: m28);
             bool m37 = p37 == GoldenFlights.Model37PoweredHash && c37 == GoldenFlights.Model37ContactHash && g37 == GoldenFlights.Model37RangeHash
                 && w37 == GoldenFlights.Model37RainPoweredHash && t37 == GoldenFlights.Model37TumbleHash;
@@ -602,7 +602,7 @@ namespace Fpv450.FlightBench
             DroneSpec legsNow = GoldenFlights.WithoutTheBlade(Old());
             const int legSkip = GoldenFlights.Model41Skip, m39 = GoldenFlights.Model39Layout;
             ulong p39 = GoldenFlights.FlyPowered(legsNow, out _, m28, legSkip, layout: m39, yawI: false, airmode: true),
-                w39 = GoldenFlights.FlyPowered(legsNow, out _, m28, legSkip, layout: m39, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, yawI: false, airmode: true),
+                w39 = GoldenFlights.FlyPowered(legsNow, out _, m28, legSkip, layout: m39, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, yawI: false, airmode: true),
                 t39 = GoldenFlights.FlyTumble(legsNow, out _, out _, m28, legSkip, m39);
             bool k39 = p39 == GoldenFlights.Model39PoweredHash && w39 == GoldenFlights.Model39RainPoweredHash && t39 == GoldenFlights.Model39TumbleHash;
             Console.WriteLine($"over model 39's record, the flights that touch nothing: powered 0x{p39:X16}, rain 0x{w39:X16}, tumble 0x{t39:X16} "
@@ -618,7 +618,7 @@ namespace Fpv450.FlightBench
             }
             DroneSpec l26 = GoldenFlights.WithModel26Legs(Old());
             ulong e44p = GoldenFlights.FlyPowered(l26, out _, layout: m44, onRecord: LegStates, airmode: true),
-                e44r = GoldenFlights.FlyPowered(l26, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m44, onRecord: LegStates, airmode: true),
+                e44r = GoldenFlights.FlyPowered(l26, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m44, onRecord: LegStates, airmode: true),
                 e44c = GoldenFlights.FlyContact(l26, out _, layout: m44, onRecord: LegStates, airmode: true), e44g = GoldenFlights.FlyRange(l26, out _, layout: m44, onRecord: LegStates, airmode: true),
                 e44l = GoldenFlights.FlyContact(l26, out _, tether: true, fiberContacts: false, coulomb: false, layout: m44, onRecord: LegStates, recirculation: false, airmode: true),
                 e47l = GoldenFlights.FlyContact(l26, out _, tether: true, fiberContacts: false, coulomb: false, layout: m44, onRecord: LegStates, airmode: true),
@@ -642,7 +642,7 @@ namespace Fpv450.FlightBench
             // Since model 49 over the record before the legs' lean, and the lever off (1.3's softening, model 41's).
             Action<FlightSetup> noLever = GoldenFlights.WithoutTheLever;
             ulong l41p = GoldenFlights.FlyPowered(legsNow, out _, m28, legSkip, layout: m46, onRecord: LineBlocks, yawI: false, airmode: true),
-                l41r = GoldenFlights.FlyPowered(legsNow, out _, m28, legSkip, layout: m46, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, onRecord: LineBlocks, yawI: false, airmode: true),
+                l41r = GoldenFlights.FlyPowered(legsNow, out _, m28, legSkip, layout: m46, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, onRecord: LineBlocks, yawI: false, airmode: true),
                 l41c = GoldenFlights.FlyContact(legsNow, out _, m28, legSkip, layout: m46, onRecord: LineBlocks, soil: false, yawI: false, edit: noLever, airmode: true),
                 l41g = GoldenFlights.FlyRange(legsNow, out _, m28, legSkip, layout: m46, onRecord: LineBlocks, materials: layerless, yawI: false, edit: noLever, airmode: true),
                 l41t = GoldenFlights.FlyTumble(legsNow, out _, out _, m28, legSkip, m46);
@@ -664,7 +664,7 @@ namespace Fpv450.FlightBench
                 n46g = GoldenFlights.FlyRange(now, out _, layout: m46, onRecord: Lean, edit: noLever, airmode: true),
                 n46l = GoldenFlights.FlyContact(now, out _, tether: true, fiberContacts: false, coulomb: false, layout: m46, onRecord: Lean, edit: noLever, airmode: true),
                 n46p = GoldenFlights.FlyPowered(now, out _, layout: m46, onRecord: Lean, airmode: true),
-                n46r = GoldenFlights.FlyPowered(now, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m46, onRecord: Lean, airmode: true),
+                n46r = GoldenFlights.FlyPowered(now, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m46, onRecord: Lean, airmode: true),
                 n46t = GoldenFlights.FlyTumble(now, out _, out _, layout: m46);
             bool k46 = n46c == GoldenFlights.Model46ContactHash && n46g == GoldenFlights.Model46RangeHash && n46l == GoldenFlights.Model48TetherHash
                 && n46p == GoldenFlights.Model46PoweredHash && n46r == GoldenFlights.Model46RainPoweredHash && n46t == GoldenFlights.Model46TumbleHash && lean == 0;
@@ -722,7 +722,7 @@ namespace Fpv450.FlightBench
             Action<FlightSetup> rootless = GoldenFlights.WithoutTheBladeRoot;
             const int m68 = GoldenFlights.Model68Layout; // since model 70 over model 68's 3168 bytes, the motors' heat off
             ulong s66p = GoldenFlights.FlyPowered(now, out _, edit: rootless, layout: m68, airmode: true),
-                s66r = GoldenFlights.FlyPowered(now, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edit: rootless, layout: m68, airmode: true),
+                s66r = GoldenFlights.FlyPowered(now, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edit: rootless, layout: m68, airmode: true),
                 s66c = GoldenFlights.FlyContact(now, out _, edit: rootless, layout: m68, airmode: true), s66g = GoldenFlights.FlyRange(now, out _, edit: rootless, layout: m68, airmode: true),
                 s66l = GoldenFlights.FlyContact(now, out FlightCore l66, tether: true, coulomb: false, body: false, edit: rootless, layout: m68, airmode: true),
                 s66t = GoldenFlights.FlyTumble(now, out _, out _, layout: m68);
@@ -734,7 +734,7 @@ namespace Fpv450.FlightBench
             // p7f-damage 1.6b (model 70), its audit against model 68: without the motors' heat and dirt every golden on the canister over
             // model 68's 3168 bytes is model 68's pin (the kept test WithoutTheHeatEachGoldenIsModel68s also checks the block zero).
             ulong h68p = GoldenFlights.FlyPowered(canister, out _, layout: m68, airmode: true),
-                h68r = GoldenFlights.FlyPowered(canister, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m68, airmode: true),
+                h68r = GoldenFlights.FlyPowered(canister, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m68, airmode: true),
                 h68c = GoldenFlights.FlyContact(canister, out _, layout: m68, airmode: true), h68g = GoldenFlights.FlyRange(canister, out _, layout: m68, airmode: true),
                 h68l = GoldenFlights.FlyContact(canister, out _, tether: true, layout: m68, airmode: true), h68t = GoldenFlights.FlyTumble(canister, out _, out _, layout: m68);
             bool k68 = h68p == GoldenFlights.Model68PoweredHash && h68r == GoldenFlights.Model68RainPoweredHash && h68c == GoldenFlights.Model68ContactHash
@@ -748,7 +748,7 @@ namespace Fpv450.FlightBench
             // 176, the heat's block skipped), every golden is model 72's pin (WithAirmodeAndWithoutTheHeatEachGoldenIsModel72s).
             const int m73 = GoldenFlights.Model73Layout;
             ulong c73p = GoldenFlights.FlyPowered(canister, out _, layout: m73),
-                c73r = GoldenFlights.FlyPowered(canister, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m73),
+                c73r = GoldenFlights.FlyPowered(canister, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m73),
                 c73c = GoldenFlights.FlyContact(canister, out _, layout: m73), c73g = GoldenFlights.FlyRange(canister, out _, layout: m73),
                 c73l = GoldenFlights.FlyContact(canister, out _, tether: true, layout: m73), c73t = GoldenFlights.FlyTumble(canister, out _, out _, layout: m73);
             bool k73 = c73p == GoldenFlights.Model73PoweredHash && c73r == GoldenFlights.Model73RainPoweredHash && c73c == GoldenFlights.Model73ContactHash
@@ -757,7 +757,7 @@ namespace Fpv450.FlightBench
                 + $"tether 0x{c73l:X16}, tumble 0x{c73t:X16} ({(k73 ? "model 73's, bit for bit" : "NOT model 73's")}): {(k73 ? "PASS" : "FAIL")}");
             const int at72 = GoldenFlights.Model68Layout, skip72 = GoldenFlights.HeatSkip;
             ulong a72p = GoldenFlights.FlyPowered(canister, out _, at72, skip72, heat: false, airmode: true),
-                a72r = GoldenFlights.FlyPowered(canister, out _, at72, skip72, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, heat: false, airmode: true),
+                a72r = GoldenFlights.FlyPowered(canister, out _, at72, skip72, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, heat: false, airmode: true),
                 a72c = GoldenFlights.FlyContact(canister, out _, at72, skip72, heat: false, airmode: true),
                 a72g = GoldenFlights.FlyRange(canister, out _, at72, skip72, heat: false, airmode: true),
                 a72l = GoldenFlights.FlyContact(canister, out _, at72, skip72, tether: true, heat: false, airmode: true),
@@ -773,7 +773,7 @@ namespace Fpv450.FlightBench
             // linear step (with the edgewise flow, model 76's tether pin).
             DroneSpec d76 = Skids(); // w17-four-legs 1.3: model 105's drone on its skids
             ulong e75p = GoldenFlights.FlyPowered(d76, out _, edgewise: false),
-                e75r = GoldenFlights.FlyPowered(d76, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edgewise: false),
+                e75r = GoldenFlights.FlyPowered(d76, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edgewise: false),
                 e75c = GoldenFlights.FlyContact(d76, out _, edgewise: false), e75g = GoldenFlights.FlyRange(d76, out _, edgewise: false, wakes2: false),
                 e75l = GoldenFlights.FlyContact(M70(), out _, tether: true, linearStep: true, edgewise: false);
             bool k75 = e75p == GoldenFlights.Model75PoweredHash && e75r == GoldenFlights.Model75RainPoweredHash && e75c == GoldenFlights.Model75ContactHash
@@ -785,7 +785,7 @@ namespace Fpv450.FlightBench
             // Since model 77 (73's controller on the line) flown with airmode on, as model 70 flew; since model 78 over model 73's
             // 3360 bytes (model 70's record), the clean sensors.
             ulong e70p = GoldenFlights.FlyPowered(canister, out _, airmode: true, layout: m73),
-                e70r = GoldenFlights.FlyPowered(canister, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, airmode: true, layout: m73),
+                e70r = GoldenFlights.FlyPowered(canister, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, airmode: true, layout: m73),
                 e70c = GoldenFlights.FlyContact(canister, out _, airmode: true, layout: m73), e70g = GoldenFlights.FlyRange(canister, out _, airmode: true, layout: m73),
                 e70l = GoldenFlights.FlyContact(canister, out FlightCore l70, tether: true, airmode: true, layout: m73), e70t = GoldenFlights.FlyTumble(canister, out _, out _, layout: m73);
             bool k70e = e70p == GoldenFlights.Model70PoweredHash && e70r == GoldenFlights.Model70RainPoweredHash && e70c == GoldenFlights.Model70ContactHash
@@ -801,7 +801,7 @@ namespace Fpv450.FlightBench
             // move against 75 and 75's arms and gyro range the whole against 77 (GoldenFlightTests.WithTheCleanSensorsEachGoldenIsModel77s,
             // WithTheLinearStepAndTheOldExitTheTetherGoldenIsModel75s).
             ulong n77p = GoldenFlights.FlyPowered(Skids(), out _, layout: m73),
-                n77r = GoldenFlights.FlyPowered(Skids(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, layout: m73),
+                n77r = GoldenFlights.FlyPowered(Skids(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m73),
                 n77c = GoldenFlights.FlyContact(Skids(), out _, layout: m73), n77g = GoldenFlights.FlyRange(Skids(), out _, layout: m73),
                 n77l = GoldenFlights.FlyContact(Skids(), out FlightCore l77n, tether: true, layout: m73, linearStep: false),
                 n77t = GoldenFlights.FlyTumble(Skids(), out _, out _, layout: m73);
@@ -824,7 +824,7 @@ namespace Fpv450.FlightBench
             // (GoldenFlightTests.WithoutTheEdgewiseThrustEachGoldenIsModel78s, WithTheLinearStepAndTheOldExitEachGoldenIsModel76s).
             DroneSpec d79 = Skids(); // w17-four-legs 1.3: model 105's drone on its skids
             ulong w78p = GoldenFlights.FlyPowered(d79, out _, edgewise: false),
-                w78r = GoldenFlights.FlyPowered(d79, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereRain, edgewise: false),
+                w78r = GoldenFlights.FlyPowered(d79, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, edgewise: false),
                 w78c = GoldenFlights.FlyContact(d79, out _, edgewise: false), w78g = GoldenFlights.FlyRange(d79, out _, edgewise: false, wakes2: false),
                 w78l = GoldenFlights.FlyContact(d79, out FlightCore l78w, tether: true, edgewise: false);
             bool k78w = w78p == GoldenFlights.Model75PoweredHash && w78r == GoldenFlights.Model75RainPoweredHash && w78c == GoldenFlights.Model75ContactHash

@@ -9,7 +9,7 @@ namespace Fpv450.Tests.Session
 {
     // setup.json through the one JSON store (refactor 2.44, APP-03, APP-05): a file as today's builds write it, written
     // here as a sample (never the pilot's own), loads unchanged and writes back the same; the rain's three saved names map
-    // both ways in one place; an empty, broken or foreign file gives the default setup, and a partly broken one keeps every
+    // both ways in one place, and the Severe thunderstorm's old name loads and saves as the new one (D-146); an empty, broken or foreign file gives the default setup, and a partly broken one keeps every
     // choice it can read, each time with a message and without a throw.
     public sealed class SetupStoreTests
     {
@@ -48,10 +48,10 @@ namespace Fpv450.Tests.Session
         [Test]
         public void TodaysSetupFileLoadsUnchangedAndWritesBackTheSame()
         {
-            string text = Write(Setup("1.7", "\"Severe\"", "\"SevereRain\""));
+            string text = Write(Setup("1.7", "\"Severe\"", "\"SevereThunderstorm\""));
             FlightChoices c = SetupStore.Load(_dir, out string error);
             Assert.IsNull(error);
-            Assert.AreEqual((1.7, false, 5.25, WindLevel.Severe, Rain.SevereRain, "origin"), (c.Payload, c.Legs, c.TimeOfDay, c.Wind, c.Rain, c.StartPoint));
+            Assert.AreEqual((1.7, false, 5.25, WindLevel.Severe, Rain.SevereThunderstorm, "origin"), (c.Payload, c.Legs, c.TimeOfDay, c.Wind, c.Rain, c.StartPoint));
             Assert.AreEqual(text, SetupStore.ToJson(c), "read field for field");
             SetupStore.Save(_dir, c);
             Assert.AreEqual(text, File.ReadAllText(SetupStore.PathIn(_dir)), "saved, the same file");
@@ -61,7 +61,7 @@ namespace Fpv450.Tests.Session
         [Test]
         public void TheRainsSavedNamesMapBothWays()
         {
-            foreach ((Rain rain, string name) in new[] { (Rain.Sunny, "Sunny"), (Rain.Rain, "Rain"), (Rain.SevereRain, "SevereRain") })
+            foreach ((Rain rain, string name) in new[] { (Rain.Sunny, "Sunny"), (Rain.Rain, "Rain"), (Rain.SevereThunderstorm, "SevereThunderstorm") })
             {
                 SetupStore.Save(_dir, new FlightChoices { Rain = rain });
                 StringAssert.Contains("\"rain\": \"" + name + "\"", File.ReadAllText(SetupStore.PathIn(_dir)), name);
@@ -69,6 +69,18 @@ namespace Fpv450.Tests.Session
                 Assert.AreEqual(rain, SetupStore.Load(_dir, out string error).Rain, name);
                 Assert.IsNull(error, name);
             }
+        }
+
+        [Test]
+        public void ASetupWithSevereRainLoadsAsTheSevereThunderstorm()
+        {
+            string old = Write(Setup("1.7", "\"Severe\"", "\"SevereRain\""));
+            FlightChoices c = SetupStore.Load(_dir, out string error);
+            Assert.IsNull(error, "the old name is no error");
+            Assert.AreEqual(Rain.SevereThunderstorm, c.Rain);
+            Assert.AreEqual(old, File.ReadAllText(SetupStore.PathIn(_dir)), "loading writes nothing");
+            SetupStore.Save(_dir, c);
+            Assert.AreEqual(old.Replace("\"SevereRain\"", "\"SevereThunderstorm\""), File.ReadAllText(SetupStore.PathIn(_dir)), "saved under the new name");
         }
 
         [Test]
@@ -80,7 +92,7 @@ namespace Fpv450.Tests.Session
             var d = new FlightChoices();
             Assert.AreEqual((d.Payload, false, 5.25, d.Wind, d.Rain, "origin"), (c.Payload, c.Legs, c.TimeOfDay, c.Wind, c.Rain, c.StartPoint));
             Assert.AreEqual("setup.json could not be read in part (the payload is outside 0–2.0 kg; 'wind' is not one of Still, Calm, Windy, Severe, Steady; "
-                + "'rain' is not one of Sunny, Rain, SevereRain): those take their defaults, and the next flight replaces it.", error);
+                + "'rain' is not one of Sunny, Rain, SevereThunderstorm): those take their defaults, and the next flight replaces it.", error);
             Assert.AreEqual(text, File.ReadAllText(SetupStore.PathIn(_dir)), "loading writes nothing");
 
             // Each choice is checked as Check checks the whole: a wind the sim has but the setup does not offer, too.
