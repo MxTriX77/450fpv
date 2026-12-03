@@ -50,7 +50,8 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The field's forces along the glass, N, for the forensics (why a drop stayed or went): the air's drag, the
         /// weight and the frame's forces (gravity at the tilt, less the lens's acceleration and the rotation's terms), and the
-        /// adhesion they must beat together.</summary>
+        /// adhesion they must beat together (on a coated glass the one along their push: the body forces meet only its tilt
+        /// tests' share, LensSpec.BodyHoldShare).</summary>
         public double AirForce, BodyForce, Hold;
 
         /// <summary>The trail's points in LensWater.Trail, from TrailStart, TrailCount of them, oldest first (the newest at the
@@ -82,7 +83,8 @@ namespace Fpv450.Sim.Wind
     /// tunable here. Angles in rad, lengths in m.
     /// - **The glass** (w23-storm-and-rain 1.5, D-147; lens-drops.md §13): `new LensSpec()` is bare, weathered glass. A flight
     ///   draws its glass, bare or carrying a water repellent at a drawn wear (Draw); Coating is a coated glass at a given wear.
-    ///   Both set water's two angles, which every law of LensWater reads, and nothing else but the sliding slope.
+    ///   Both set water's two angles, which every law of LensWater reads, and nothing else but the sliding slope and, on a
+    ///   coated glass, the hold against the body forces its tilt tests measured (w24-flight-fixes 1.6, D-148).
     /// </summary>
     public sealed class LensSpec
     {
@@ -95,8 +97,14 @@ namespace Fpv450.Sim.Wind
         public const double CoatedShare = 0.25;
 
         // A silicone repellent on glass after 0, 1, 2 and 3 months under water (measured: Teisala et al. 2020, Langmuir 36,
-        // 4416): water's advancing and receding angles on it, deg, at wear 0, 1/3, 2/3 and 1.
-        static readonly double[] WornAdvancing = { 109, 98, 86, 79 }, WornReceding = { 97, 59, 31, 29 };
+        // 4416), at wear 0, 1/3, 2/3 and 1: water's advancing and receding angles on it, deg (Coating reads them by ByWear).
+        // The share of Furmidge's retention that held the source's 10 µL drops against their weight, set at their static angle
+        // (106° fresh, 96° at a month), in its tilt tests (w24-flight-fixes 1.6, D-148; lens-drops.md §13): 0.47 fresh (derived
+        // from the measured 12 ± 2°) and 0.21 at a month (derived from 19 ± 8°); past a month the month's (assumed: the source
+        // gives no sliding angle after it, and its angles there hold the hysteresis's cos within 1.20 times the month's).
+        const double FreshAdvancing = 109, MonthAdvancing = 98, TwoMonthsAdvancing = 86, WornAdvancing = 79;
+        const double FreshReceding = 97, MonthReceding = 59, TwoMonthsReceding = 31, WornReceding = 29;
+        const double FreshBodyShare = 0.47, MonthBodyShare = 0.21;
 
         /// <summary>The front glass's clear radius: 4.5 mm (assumed: an M12 2.1 mm wide-angle front element, 8–10 mm across).</summary>
         public double ClearRadius = 0.0045;
@@ -123,6 +131,12 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The retention's shape factor k: 1 (published, measured 0.98 ± 0.08 for sessile water drops).</summary>
         public double RetentionFactor = 1;
+
+        /// <summary>The share of the retention that holds a drop against the body forces (its weight and the frame's), over 0:
+        /// 1 on bare glass (White and Schmucker's tilt tests give 1.02); a coated glass's from its tilt tests by its wear
+        /// (Coating, Recorded): 0.47 fresh, 0.21 at a month (derived), 0.21 past a month (assumed) (w24-flight-fixes 1.6,
+        /// D-148). The air's drag meets the whole retention (assumed).</summary>
+        public double BodyHoldShare = 1;
 
         /// <summary>Water's surface tension, N/m, and viscosity, Pa·s, at 15 °C (published).</summary>
         public double SurfaceTension = 0.0735, WaterViscosity = 1.138e-3;
@@ -198,24 +212,22 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>
         /// A glass carrying a silicone water repellent at wear, 0 (fresh) to 1 (worn): water's angles on it from the measured
-        /// series (109° and 97° fresh; 98° and 59°; 86° and 31°; 79° and 29° worn), read piecewise linearly.
+        /// series (109° and 97° fresh; 98° and 59°; 86° and 31°; 79° and 29° worn), read piecewise linearly; its hold against
+        /// the body forces by its wear (Recorded).
         /// </summary>
         public static LensSpec Coating(double wear)
         {
             if (!(wear >= 0 && wear <= 1)) throw new ArgumentOutOfRangeException(nameof(wear));
-            int last = WornAdvancing.Length - 1;
-            double at = wear * last;
-            int i = at < last ? (int)at : last - 1;
-            double f = at - i;
-            return Recorded(true, wear, (WornAdvancing[i] + f * (WornAdvancing[i + 1] - WornAdvancing[i])) * Deg,
-                (WornReceding[i] + f * (WornReceding[i + 1] - WornReceding[i])) * Deg, null);
+            return Recorded(true, wear, ByWear(wear, FreshAdvancing, MonthAdvancing, TwoMonthsAdvancing, WornAdvancing) * Deg,
+                ByWear(wear, FreshReceding, MonthReceding, TwoMonthsReceding, WornReceding) * Deg, null);
         }
 
         /// <summary>
         /// A glass as it was recorded (the log header's lens entry): coated or bare, its wear, and water's advancing and
         /// receding angles on it, rad, with the draws that made it (null: none). The sliding slope follows the angles by its
         /// own derivation's scaling, the bare slope times (θ_A + θ_R) over bare glass's (derived; exactly the bare slope on
-        /// bare glass).
+        /// bare glass). A coated glass's hold against the body forces is its wear's (BodyHoldShare: 0.47 fresh to 0.21 at a
+        /// month, read linearly, then 0.21, assumed).
         /// </summary>
         public static LensSpec Recorded(bool coated, double wear, double advancing, double receding, ParameterDraw[] draws)
         {
@@ -227,8 +239,19 @@ namespace Fpv450.Sim.Wind
             glass.CoatingWear = wear;
             glass.AdvancingAngle = advancing;
             glass.RecedingAngle = receding;
+            if (coated) glass.BodyHoldShare = ByWear(wear, FreshBodyShare, MonthBodyShare, MonthBodyShare, MonthBodyShare);
             if (draws != null) glass.Draws = draws;
             return glass;
+        }
+
+        // A series measured at wear 0, 1/3, 2/3 and 1 (the source's 0, 1, 2 and 3 months), read piecewise linearly at wear.
+        static double ByWear(double wear, double fresh, double month, double twoMonths, double worn)
+        {
+            double at = wear * 3;
+            int i = at < 3 ? (int)at : 2;
+            double f = at - i;
+            double from = i == 0 ? fresh : i == 1 ? month : twoMonths, to = i == 0 ? month : i == 1 ? twoMonths : worn;
+            return from + f * (to - from);
         }
 
         const double Deg = 3.141592653589793 / 180;
@@ -252,8 +275,9 @@ namespace Fpv450.Sim.Wind
     ///   carries the momentum's share of the water it meets, and leaves the glass's share of that as a sheet; the rest has
     ///   passed the glass's edge.
     /// - **A drop** (w21 §3.4–3.8): the specific force g − a_L − ω̇×ρ − ω×(ω×ρ) − 2ω×v and the air's drag over the glass (potential
-    ///   flow onto the barrel's face, Homann's and Blasius's sublayers) against its retention k·γ·w·(cos θ_R − cos θ_A): pinned,
-    ///   or sliding at Le Grand et al.'s speed, elongating and laying an LLD film past Cox–Voinov's dewetting speed; merging when
+    ///   flow onto the barrel's face, Homann's and Blasius's sublayers) against its retention k·γ·w·(cos θ_R − cos θ_A), of which
+    ///   a coated glass holds the specific force by its tilt tests' share (w24-flight-fixes 1.6, D-148): pinned, or sliding at
+    ///   Le Grand et al.'s speed, elongating and laying an LLD film past Cox–Voinov's dewetting speed; merging when
     ///   patches touch; shed past the glass's edge or when pulled off.
     /// - **Its patch** (w23 §3.1): a cap between the receding and the advancing angle; a wider patch recedes at Cox–Voinov's
     ///   speed, so a sheet gathers into its drop. While its line recedes its water runs as a film under the specific force and
@@ -566,6 +590,23 @@ namespace Fpv450.Sim.Wind
             int i = Add(x, y, volume, Rest(volume));
             ArrivedWater += volume;
             return _drops[i].Id;
+        }
+
+        /// <summary>
+        /// The same, its cap standing at angle, rad, between the receding and the advancing angle: a drop set down as a tilt
+        /// test sets it, at its static angle (w24-flight-fixes 1.6). It keeps that patch until it moves or gathers.
+        /// </summary>
+        public int Place(double x, double y, double volume, double angle)
+        {
+            if (!(angle >= _lens.RecedingAngle && angle <= _lens.AdvancingAngle))
+                throw new ArgumentOutOfRangeException(nameof(angle), "a drop at rest stands between the receding and the advancing angle");
+            int id = Place(x, y, volume);
+            DetMath.SinCos(angle, out double sin, out double cos);
+            double t = sin / (1 + cos);
+            ref LensDrop d = ref _drops[_count - 1];
+            d.Radius = DetMath.Cbrt(volume / (Pi / 6 * t * (3 + t * t)));
+            Shape(ref d);
+            return id;
         }
 
         /// <summary>
@@ -906,6 +947,10 @@ namespace Fpv450.Sim.Wind
             double force = push.Length();
             double width = 2 * d.Radius / DetMath.Sqrt(d.Elongation);
             double hold = s.RetentionFactor * s.SurfaceTension * width * _dcos;
+            // A coated glass holds the body forces by its tilt tests' share of that (w24-flight-fixes 1.6, D-148): each force
+            // over its own hold, the two beat it when their sum, as vectors, passes 1 (assumed); the hold along the push is then
+            // the one the sliding speed reads.
+            if (s.BodyHoldShare != 1 && force > 0) hold *= force / (ft * (mass / s.BodyHoldShare) + ue * drag).Length();
             d.AirForce = drag * wind;
             d.BodyForce = mass * ft.Length();
             d.Hold = hold;

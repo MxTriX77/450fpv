@@ -18,7 +18,8 @@ namespace Fpv450.Sim.Tests
     /// published series, a fresh coat shedding at speed what bare glass keeps, the laws at the drawn angles, and the draw in
     /// the log's header. And w24-flight-fixes 1.4's (D-148): a gathering sheet runs as a film, a flood down a vertical lens to
     /// the low line it holds, on a lens facing up at its centroid, a 1 mm raindrop's sheet near where it landed, and a patch
-    /// past the glass's edge giving its share to the barrel, each against the law written again here.
+    /// past the glass's edge giving its share to the barrel, each against the law written again here. And 1.6's: a coat's
+    /// drops going at its tilt tests' sliding angles.
     /// </summary>
     public class LensWaterTests
     {
@@ -318,6 +319,18 @@ namespace Fpv450.Sim.Tests
             Fields(lens, 6010, 100, pitched);
             long bytes = AllocProbe.After(before);
             Print($"{bytes} B over 100 fields");
+            Assert.That(bytes, Is.Zero, AllocProbe.Report());
+
+            // A worn coat (w24 1.6: its body forces against the share's hold) after 20 s of the same hover: 0 B too.
+            LensWater coat = Lens(50, LensSpec.Coating(0.61));
+            for (int k = 0; k < 1000; k++) Steady(coat, k, Quat.Identity, default, new Double3(0, 0, -6));
+            Fields(coat, 1000, 10, pitched);
+            Assert.That(coat.Spec.BodyHoldShare, Is.EqualTo(0.21));
+            Assert.That(coat.Drops.Length, Is.GreaterThan(0), "drops for the coat's hold to weigh");
+            before = AllocProbe.Before();
+            Fields(coat, 1010, 100, pitched);
+            bytes = AllocProbe.After(before);
+            Print($"a worn coat: {bytes} B over 100 fields with {coat.Drops.Length} drops");
             Assert.That(bytes, Is.Zero, AllocProbe.Report());
             var clock = System.Diagnostics.Stopwatch.StartNew();
             Fields(lens, 6110, 500, pitched);
@@ -882,7 +895,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(half.RecedingAngle / Deg, Is.EqualTo(0.5 * (receding[i] + receding[i + 1])).Within(1e-9));
             }
 
-            // Bare glass is w21's, untouched; a coat moves nothing but the angles and the sliding slope.
+            // Bare glass is w21's, untouched; a coat moves nothing but the angles, the sliding slope and the body's hold (1.6).
             LensSpec bare = new LensSpec(), fresh = LensSpec.Coating(0);
             Assert.That(bare.Coated, Is.False);
             Assert.That(bare.AdvancingAngle == 50 * Deg && bare.RecedingAngle == 20 * Deg && bare.SlideSlope == 0.006 && bare.Draws.Length == 0);
@@ -931,15 +944,13 @@ namespace Fpv450.Sim.Tests
             Assert.That(coatFast.ShedWater, Is.EqualTo(1.3e-9).Within(1e-9).Percent);
             Assert.That(coatFast.TrailWater, Is.Zero, "a bead lays no film: its line recedes faster than it slides");
 
-            // Gravity alone, level in still air: a 5 mm³ bead runs down and off the fresh coat (hand: 49 µN against 38); bare
-            // glass holds it (against 114).
+            // Gravity alone, level in still air: a 5 mm³ bead runs down and off the fresh coat within a field (hand: 49 µN
+            // against the coat's 0.47 of 38, w24 1.6: Le Grand's 0.28 m/s, 5.7 mm in the field); bare glass holds it (against 114).
             LensWater coat = Lens(0, Coated(0)), glass = Lens(0, Saturated());
             coat.Place(0, 0, 5e-9);
             glass.Place(0, 0, 5e-9);
             Steady(coat, 0, Quat.Identity, default, default);
-            Assert.That(coat.Drops[0].Sliding, Is.True);
-            Assert.That(coat.Drops[0].AirForce, Is.Zero);
-            Assert.That(coat.Drops[0].VelocityY, Is.LessThan(0), "down the glass");
+            Assert.That(coat.Shed, Is.EqualTo(1), "off within the field");
             for (int k = 0; k < 25; k++)
             {
                 if (k > 0) Steady(coat, k, Quat.Identity, default, default);
@@ -955,7 +966,8 @@ namespace Fpv450.Sim.Tests
         public void ADropsCapItsAdhesionItsGatheringAndItsDryingFollowTheDrawnAngles()
         {
             // 1 mm³ at rest on a fresh coat (109° and 97°), level in still air: its cap is the one at the receding angle, its
-            // adhesion Furmidge's at both angles, written again. Hand: a 0.73 mm patch standing 0.83 mm, held by 22 µN.
+            // adhesion Furmidge's at both angles, written again, of which its weight meets the coat's tilt-test share (w24 1.6).
+            // Hand: a 0.73 mm patch standing 0.83 mm, Furmidge's 22 µN, 10.3 against its weight's 9.8.
             LensWater lens = Lens(0, Coated(0));
             lens.Place(0, 0, 1e-9);
             Steady(lens, 0, Quat.Identity, default, default);
@@ -968,7 +980,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(d.Radius, Is.EqualTo(radius).Within(1e-6).Percent);
             Assert.That(d.Height, Is.EqualTo(radius * Math.Tan(48.5 * Deg)).Within(1e-6).Percent);
             Assert.That(d.Height, Is.GreaterThan(d.Radius), "past 90° a drop stands higher than its patch's radius");
-            Assert.That(d.Hold, Is.EqualTo(hold).Within(1e-6).Percent);
+            Assert.That(d.Hold, Is.EqualTo(0.47 * hold).Within(1e-6).Percent);
             Assert.That(d.BodyForce, Is.EqualTo(1e-9 * Rho * 9.80665).Within(1e-6).Percent);
             Assert.That(d.Sliding, Is.False);
 
@@ -994,6 +1006,81 @@ namespace Fpv450.Sim.Tests
             Assert.That(StillLife(1e-4, 97 * Deg), Is.EqualTo(182.2).Within(0.5));
             Assert.That(life, Is.EqualTo(StillLife(1e-4, 97 * Deg)).Within(3).Percent);
             Assert.That(drying.Dried, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ACoatLetsItsDropsGoAtItsTiltTestsSlidingAngles()
+        {
+            // Teisala et al. 2020's tilt tests (w24-flight-fixes 1.6, D-148; lens-drops.md §13): 10 µL drops set down at their
+            // static angle, 106° on the fresh coat and 96° after a month under water, slid at 12 ± 2° and 19 ± 8°. On a flat
+            // glass tilted from level in still air at 100 %, the model's drop goes where its weight along the glass passes the
+            // coat's share of Furmidge's retention, written again: hand (lens_water.py, coating()) 12.0° and 19.2°. The whole
+            // retention (w23's law, the known-wrong) held the fresh coat's to 26.2° and the month's at any tilt.
+            double[] wear = { 0, 1.0 / 3 }, statics = { 106, 96 }, measured = { 12, 19 }, spread = { 2, 8 }, share = { 0.47, 0.21 };
+            for (int c = 0; c < 2; c++)
+            {
+                LensSpec coat = Coated(wear[c]);
+                Assert.That(coat.BodyHoldShare, Is.EqualTo(share[c]).Within(1e-12));
+                double radius = Math.Pow(10e-9 / Cap(statics[c] * Deg), 1.0 / 3);
+                double law = Gamma * 2 * radius * (Math.Cos(coat.RecedingAngle) - Math.Cos(coat.AdvancingAngle));
+                double weight = 10e-9 * Rho * 9.80665, expected = Math.Asin(share[c] * law / weight) / Deg;
+                double tilt = SlidingTilt(coat, statics[c] * Deg, out LensDrop held);
+                coat.BodyHoldShare = 1;
+                double whole = SlidingTilt(coat, statics[c] * Deg, out _);
+                Print($"{(c == 0 ? "fresh" : "a month")}: a 10 µL drop at {statics[c]}° goes at {tilt:F2}° (the law {expected:F2}°, measured "
+                    + $"{measured[c]} ± {spread[c]}°; held by {held.Hold * 1e6:F1} µN, Furmidge's {law * 1e6:F1}); on the whole retention at "
+                    + $"{(double.IsNaN(whole) ? "no tilt" : whole.ToString("F2") + "°")}");
+                Assert.That(held.Radius, Is.EqualTo(radius).Within(1e-6).Percent, "set down at its static angle");
+                Assert.That(tilt, Is.EqualTo(expected).Within(0.02), "the law, written again");
+                Assert.That(tilt, Is.EqualTo(measured[c]).Within(0.5), "the source's sliding angle");
+                Assert.That(double.IsNaN(whole) || Math.Abs(whole - measured[c]) > spread[c], "the whole retention misses the measured");
+            }
+
+            // Between the fresh coat and a month read linearly; past a month the month's (assumed); bare glass all of it.
+            Assert.That(LensSpec.Coating(1.0 / 6).BodyHoldShare, Is.EqualTo(0.34).Within(1e-12));
+            Assert.That(LensSpec.Coating(2.0 / 3).BodyHoldShare, Is.EqualTo(0.21));
+            Assert.That(LensSpec.Coating(1).BodyHoldShare, Is.EqualTo(0.21));
+            Assert.That(new LensSpec().BodyHoldShare, Is.EqualTo(1));
+            Assert.That(LensSpec.Recorded(false, 0, 50 * Deg, 20 * Deg, null).BodyHoldShare, Is.EqualTo(1));
+
+            // The air meets the whole retention: 1 mm³ on the fresh coat facing up, an edge-on 3 m/s stream along the glass.
+            LensWater blown = Lens(0, Coated(0));
+            blown.Place(0, 0, 1e-9);
+            Steady(blown, 0, Turn(0, -90 * Deg), default, new Double3(3, 0, 0));
+            LensDrop b = blown.Drops[0];
+            double r = Math.Pow(1e-9 / Cap(97 * Deg), 1.0 / 3);
+            Assert.That(b.AirForce, Is.GreaterThan(1e3 * b.BodyForce), "the air alone pushes it");
+            Assert.That(b.Hold, Is.EqualTo(Gamma * 2 * r * (Math.Cos(97 * Deg) - Math.Cos(109 * Deg))).Within(1e-6).Percent);
+        }
+
+        // The tilt from level, deg, at which a 10 µL drop set on a flat glass's centre at its cap's angle slides within a field
+        // (NaN: it holds at 90°), to 0.005°; and the drop as it was held under it.
+        static double SlidingTilt(LensSpec glass, double angle, out LensDrop held)
+        {
+            glass.CurvatureRadius = double.PositiveInfinity;
+            glass.Humidity = 1;
+            held = default;
+            bool Slides(double tilt, out LensDrop drop)
+            {
+                var lens = new LensWater(Drone, Airframe, 0, 0x450F, glass);
+                lens.Place(0, 0, 10e-9, angle);
+                Steady(lens, 0, Turn(0, -(90 - tilt) * Deg), default, default);
+                drop = lens.Drops.Length > 0 ? lens.Drops[0] : default;
+                return lens.Drops.Length == 0 || drop.Sliding; // gone: it slid off the glass within the field
+            }
+            if (!Slides(90, out _)) return double.NaN;
+            double lo = 0, hi = 90;
+            while (hi - lo > 0.005)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Slides(mid, out LensDrop d)) hi = mid;
+                else
+                {
+                    lo = mid;
+                    held = d;
+                }
+            }
+            return 0.5 * (lo + hi);
         }
 
         [Test]
