@@ -6,7 +6,9 @@ the drops crossing it. Then w23-storm-and-rain 1.1's (D-144): an impact's splash
 Burzynski et al.'s ejected share, the lamella's share over the glass, the sheet gathering at the dewetting speed, the momentum
 share of the water it meets, a drop's evaporation (still air and in the lens's shear), a trail film's, the frame forces of a
 sharp yaw and the vibration a drop would need. Then w23-storm-and-rain 1.5's (D-147): a water-repellent coating by its wear,
-what holds and what sheds a drop on it, its trails, its drying, and the per-flight draw. Independent arithmetic: nothing here
+what holds and what sheds a drop on it, its trails, its drying, and the per-flight draw. Then w24-flight-fixes 1.4's (D-148):
+a gathering sheet running as a film, where a flood and a 1 mm raindrop leave their drop, and a sheet past the glass's edge.
+Independent arithmetic: nothing here
 is read from the C#; the drone's numbers are drone.json's, the lens's are lens-drops.md's."""
 import json
 import math
@@ -549,6 +551,89 @@ def coating():
           f"over 49 deg in {sum(1 for w in wears if math.degrees(coating_angles(w)[1]) > 49) / 4000 * 100:.1f} %")
 
 
+def film():
+    """w24-flight-fixes 1.4 (D-148): a gathering sheet's water runs as a film at its depth-mean speed rho f h^2 / (3 mu) (the
+    air's shear adds tau h / (2 mu); none here), h the patch's mean thickness at the field's start, its downstream line
+    holding: the centre moves by min(the film's run in the field, the radius the receding line gave up). A patch past the
+    glass's edge after its run is cut by the lamella's two circles (overlap), the rest going to the barrel. The lens is
+    vertical unless said (the film along its vertical meridian, at 1 - y^2/R_c^2 of g in the glass's plane), the air still
+    and saturated (nothing dries)."""
+    dt = 0.02
+    u_rec = TH_R ** 3 / (9 * ELL) * GAMMA / MU_W
+
+    def speed(h, g=G):
+        return RHO_W * g * h * h / (3 * MU_W)
+
+    def strike(d, v, off=0.0):
+        """What an impact off m under the axis leaves: the sheet's centre (y, m), patch radius and water."""
+        vol = math.pi / 6 * d ** 3
+        rm = max(laan_radius(d, v), (vol / cap_shape(TH_A)) ** (1 / 3))
+        kept = vol * (1 - ejected(splash_beta(d, v)))
+        area, along = overlap(off, rm)
+        return -off * along, math.sqrt(area / math.pi), kept * area / (math.pi * rm * rm)
+
+    def settle(y, r, vol, g=G, most=100):
+        """Field by field until the patch is its cap: the end (y, r, vol), the water shed, the first field whose downstream
+        line held (0: none), and the film's speed in each gathering field (m/s)."""
+        shed, held, runs = 0.0, 0, []
+        for k in range(1, most + 1):
+            rest = (vol / cap_shape(TH_R)) ** (1 / 3)
+            if not r > rest:
+                break
+            before = r
+            x = slope(vol, before) / math.tan(TH_R / 2)
+            r = max(rest, before - u_rec * (1 - x ** 3) * dt)
+            run = speed(vol / (math.pi * before * before), g * (1 - y * y / (R_CURV * R_CURV)))
+            runs.append(run)
+            if run * dt >= before - r and held == 0:
+                held = k
+            y -= min(run * dt, before - r)
+            if abs(y) + r > A_CLEAR + 1e-9:
+                area, along = overlap(abs(y), r)
+                kept = vol * area / (math.pi * r * r)
+                shed += vol - kept
+                vol, y, r = kept, y * along, math.sqrt(area / math.pi)
+        return y, r, vol, shed, held, runs
+
+    print(f"== w24 1.4: a gathering sheet runs as a film; the receding line at up to {u_rec * 1e3:.1f} mm/s "
+          f"({u_rec * dt * 1e3:.3f} mm a field)")
+    print("  the film on vertical glass: " + "  ".join(f"{h_um} um {speed(h_um * 1e-6) * 1e3:5.2f} mm/s" for h_um in (10, 20, 30, 50, 100)))
+    r1, _ = cap(1e-9)
+    print(f"  a 1 mm3 cap at rest: r {r1 * 1e3:.3f} mm, mean thickness {1e-9 / (math.pi * r1 * r1) * 1e6:.0f} um, "
+          f"its film {speed(1e-9 / (math.pi * r1 * r1)) * 1e3:.1f} mm/s (a drying drop's lower line holds)")
+
+    print("== a sheet over the whole glass on a vertical lens: where its low line ends and its drop rests (a lens facing up: on the axis)")
+    for label, (y0, r0, vol) in (("0.50 mm3", (0.0, A_CLEAR, 0.5e-9)),
+                                 ("2.5 mm at 15 m/s", strike(2.5e-3, 15)),
+                                 ("2.5 mm at 8 m/s", strike(2.5e-3, 8)),
+                                 ("4.06 mm3", (0.0, A_CLEAR, 4.06e-9)),
+                                 ("5.00 mm3", (0.0, A_CLEAR, 5.0e-9))):
+        y, r, v, shed, held, runs = settle(y0, r0, vol)
+        yu, _, _, _, _, up = settle(y0, r0, vol, g=0.0)
+        print(f"  {label:16s} {vol * 1e9:5.2f} mm3 over r {r0 * 1e3:4.2f} mm ({vol / (math.pi * r0 * r0) * 1e6:4.1f} um): "
+              f"rests at y {y * 1e3:6.3f} mm, r {r * 1e3:5.3f} mm, low line {(y - r) * 1e3:6.3f} mm "
+              f"(held from field {held} of {len(runs)}), shed {shed / vol * 100:4.1f} %; "
+              f"facing up y {yu * 1e3:6.3f} mm in {len(up)} fields")
+        print("    the film a field (mm/s): " + " ".join(f"{u * 1e3:.1f}" for u in runs))
+
+    print("== a 1 mm raindrop on the axis of a vertical lens: how far its drop rests under where it landed")
+    for v in (3, 5, 10, 15):
+        y0, r0, vol = strike(1e-3, v)
+        y, r, v_end, shed, held, runs = settle(y0, r0, vol)
+        print(f"  at {v:2d} m/s: sheet r {r0 * 1e3:6.4f} mm ({vol / (math.pi * r0 * r0) * 1e6:4.1f} um, {vol * 1e9:5.3f} mm3), "
+              f"drop r {r * 1e3:6.4f} mm at y {y * 1e3:6.3f} mm in {len(runs)} fields (held from field {held}); "
+              f"the sheet's radius fell {(r0 - r) * 1e3:5.3f} mm")
+
+    print("== 1 mm at 15 m/s, 3.5 mm under the axis of a vertical lens: the patch past the glass's edge gives its share to the barrel")
+    y0, r0, vol = strike(1e-3, 15, 3.5e-3)
+    print(f"  the sheet: y {y0 * 1e3:6.3f} mm, r {r0 * 1e3:5.3f} mm, reach {(abs(y0) + r0) * 1e3:5.3f} mm, {vol * 1e9:5.3f} mm3")
+    y, r, v_end, shed, held, runs = settle(y0, r0, vol, most=1)
+    print(f"  field 1: y {y * 1e3:6.3f} mm, r {r * 1e3:5.3f} mm, shed {shed / vol * 100:4.2f} %")
+    y, r, v_end, shed, held, runs = settle(y0, r0, vol)
+    print(f"  at rest: y {y * 1e3:6.3f} mm, r {r * 1e3:5.3f} mm, low line {(y - r) * 1e3:6.3f} mm, {v_end * 1e9:5.3f} mm3, "
+          f"shed {shed / vol * 100:4.2f} % in {len(runs)} fields")
+
+
 def main():
     print("== the spectrum: Marshall-Palmer's slope, the intercept that carries the rate (vs 8000 m^-3 mm^-1)")
     for rate in (2.5, 5, 10, 25, 50):
@@ -650,3 +735,4 @@ if __name__ == "__main__":
     main()
     storm()
     coating()
+    film()
