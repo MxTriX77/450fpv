@@ -42,7 +42,12 @@ function Invoke-Link([switch]$Unlink) {
     if ($LASTEXITCODE -ne 0) { Fail "tools/vendor/link.ps1 $(if ($Unlink) { '-Unlink ' })exited $LASTEXITCODE in $Worktree" }
 }
 
-$Worktree = Join-Path (Split-Path $Repo -Parent) "450fpv-latest"
+# The worktree sits beside the checkout that really holds the vendor store, on its drive: link.ps1 hard-links the store's
+# files into the worktree, and a hard link can't cross drives ("cannot move the file to a different disk drive" when the
+# store moved to D: behind a junction while the worktree stayed on C:).
+$storeItem = Get-Item -LiteralPath (Join-Path $Repo "vendor") -Force -ErrorAction SilentlyContinue
+$storeHome = if ($storeItem -and $storeItem.LinkType -eq "Junction") { Split-Path (Split-Path ([string]$storeItem.Target) -Parent) -Parent } else { Split-Path $Repo -Parent }
+$Worktree = Join-Path $storeHome "450fpv-latest"
 $OutRoot = if ($Out) { $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out) } else { Join-Path $Repo "unity\Builds\Latest" }
 $LogDir = Join-Path $Repo "unity\Logs"
 $stamp = $started.ToString("yyyyMMdd-HHmmss")
