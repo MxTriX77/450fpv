@@ -481,6 +481,11 @@ namespace Fpv450.Sim.Tests
         // p7c-wind design 16: re-recorded, audited as the powered flight (the one-scale field: model 98's pin, 0xB99BBA8B544EE74B); the
         // Calm air moves from step 0, at most 86 mm and 0.21° apart, ends 142.3443 m up against 142.2677.
         // w17-four-legs 1.3 (the four legs on their tips, photo W's aluminium legs in printed sockets): re-recorded once; was model 105's 0xA90B2AC7DB9DE1DF (Model105RainPoweredHash, kept with the skids' fixture and the switch, OnTheSkidsEachGoldenIsModel105s). It moves by as the powered golden: the mass and inertia alone.
+        // w23-storm-and-rain 1.2 (model 110, design 2.8): the same flight with the Severe thunderstorm's wind (FlyPowered's storm: true),
+        // pinned from StormWindTests.TheStormMovesTheRainGoldenAndReplays' print, audited there: without the storm it is RainPoweredHash;
+        // with it the records part at step 0 (the storm's slow speed, 0.524 m/s in a lull at the start, turned -13.3°, replaces Calm's
+        // 1.449 m/s from the first step), it ends 9.11 m from the rain golden, 144.09 m up, not crashed, and repeats bit for bit.
+        public const ulong StormPoweredHash = 0x35C5184274AEB6BDUL;
         public const ulong RainPoweredHash = 0xCE112CE607AD956AUL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
 
         /// <summary>The merge's audit against unity/main (GoldenFlightTests.InStillAirTheGoldenFlightsAreModel15s): main's

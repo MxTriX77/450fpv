@@ -276,6 +276,11 @@ No golden is re-recorded by this task. The plan for each:
 | the header's pins (`LogHeaderPinTests`, 9 cases) | headers only | three pilot cases | every case moves by the model number (the flight entry) and gains entry 38; the three pilot cases (Severe wind, the Severe thunderstorm) also gain the stream `wind.storm` and the preset in entry 38. **Owed:** paste each printed block; the diff must be those entries only |
 | the lens's tests (`LensWaterTests`, task 1.1's) | Windy, Severe rain | flies | not touched here; their flight now has the storm's wind, which is what 1.1's "the storm wets the lens more often" reads |
 
+**Re-recorded at the w23 build** (tasks 1.1-1.6 merged, the orchestrator's audit, case by case; every `flightbench --golden` hash and every `worldbench --golden` hash case unchanged):
+- **`worldbench` version lines:** `farmland_wind.version` 1.109 → 1.110 and `farmland_shelter.version` 2.109 → 2.110. Each line is the grid's version and the model number, so model 110 moves them and nothing else (as every model bump has).
+- **The header's pins (`LogHeaderPinTests`, 9 cases):** entry 1 (flight) moves by model 110 in each; entry 38 (storm) is new, 3 bytes in the six golden cases (the switch, no preset) and 346 in the three pilot cases (the preset); entry 39 (lens, task 1.5) is new, 85 bytes in each; entry 7 (randomness) gains 12 bytes in the three pilot cases, the stream name `wind.storm`. No other entry moved.
+- **`GoldenFlights.StormPoweredHash` = 0x35C5184274AEB6BD**, from the storm test's print: Calm (1.449 m/s) and the Severe thunderstorm; the records part at step 0 (the storm's slow speed, 0.524 m/s in a lull at the start, turned −13.3°, replaces the drawn strength from the first step; top 8.449, mean 4.449 m/s); the flight ends 9.11 m from the rain golden, 144.09 m up, not crashed, and repeats bit for bit. Without the storm the same flight is `RainPoweredHash`.
+
 ### 2.9 Proofs owed (the PC was on battery: nothing was built or run)
 
 1. `dotnet build tools/simtests -c Release` (the code was reviewed by reading only).

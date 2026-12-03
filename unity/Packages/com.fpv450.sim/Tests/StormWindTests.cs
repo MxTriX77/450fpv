@@ -284,6 +284,7 @@ namespace Fpv450.Sim.Tests
                 + $"(top {F(s.Top)}, mean {F(s.Mean)}), its turn {F(s.TurnDegAt(0), "0.0")} degrees; the ends {F((a.State.Position - b.State.Position).Length(), "0.00")} m apart, "
                 + $"the storm's flight {F(b.State.Position.Y, "0.00")} m up, crashed {b.State.Crashed}");
             Assert.That(again, Is.EqualTo(storm), "the storm's flight repeats bit for bit from its seed");
+            Assert.That(storm, Is.EqualTo(GoldenFlights.StormPoweredHash), "the storm golden is pinned");
             Assert.That(storm, Is.Not.EqualTo(rain), "the storm's wind moves the flight");
             Assert.That(first, Is.LessThan(stormy.Count), "and the records part");
         }
