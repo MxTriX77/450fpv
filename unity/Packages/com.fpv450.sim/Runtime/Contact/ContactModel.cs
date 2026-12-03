@@ -1510,6 +1510,17 @@ namespace Fpv450.Sim.Contact
                         continue;
                     }
                     _soilPoint[c].On = false;
+                    if (_restHeld != null && _restHeld[c] && !hanging)
+                    {
+                        // The start's rest on a firm surface (SetDown): the tip's fresh ground anchor as the rest stretched it.
+                        ref Pair g = ref _ground[_tips[c].Support];
+                        if (g.Touching && !g.Anchored)
+                        {
+                            g.Stretch = _restStretch[c];
+                            g.Anchored = true;
+                            g.Sliding = false;
+                        }
+                    }
                 }
                 double deepest = 0, sum = 0, closing = 0;
                 int deepShape = -1, deepPair = -1;
@@ -1692,6 +1703,7 @@ namespace Fpv450.Sim.Contact
                 }
                 CapCrown(c, s);
             }
+            _restHeld = null; // the start's rest is the first step's alone
         }
 
         // A leg on a crown's twigs (2.3): what its points push on them is at most what the twigs it bears on carry, the leg one part

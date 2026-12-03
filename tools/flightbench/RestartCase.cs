@@ -15,8 +15,8 @@ namespace Fpv450.FlightBench
     // the map's Severe wind, the Severe thunderstorm with its storm, the line on, the legs' stiffness drawn; each restart a new core
     // on its own seed (FlightSession.Restart), two unarmed seconds with the sticks at rest. Printed: how each was set down, the first
     // bad event (a leg's or a tip's, an impact, a crash, a tunnel) and when, a leg lost before 0.05 s, and how far each moved. PASS
-    // needs no start to throw, none to lose a leg or make a bad event, and every start the set-down made (on the frame, or refused
-    // and settled) to move less than 0.5 mm and 0.1°. `--restarts [N]`, 30 by default (the gate's 30 presses).
+    // needs no start to throw, none to lose a leg or make a bad event, and every start to move less than 0.5 mm and 0.1°.
+    // `--restarts [N]`, 30 by default (the gate's 30 presses).
     internal static class RestartCase
     {
         const double Payload = 1.7, Seconds = 2, Early = 0.05, StillMove = 0.5e-3, StillTurn = 0.1, RadToDeg = 57.29577951308232;
@@ -79,8 +79,7 @@ namespace Fpv450.FlightBench
                 outcomes[(int)outcome]++;
                 move[(int)outcome] = Math.Max(move[(int)outcome], moved);
                 turn[(int)outcome] = Math.Max(turn[(int)outcome], turned);
-                bool made = outcome == SetDownOutcome.Frame || outcome == SetDownOutcome.Refused;
-                bool good = bad == null && outcome != SetDownOutcome.None && (!made || moved < StillMove && turned < StillTurn);
+                bool good = bad == null && outcome != SetDownOutcome.None && moved < StillMove && turned < StillTurn;
                 ok &= good;
                 Console.WriteLine($"  restart {i} (seed 0x{seed:X}): {outcome}, moved {moved * 1e3:F3} mm, turned {turned:F4} deg, {bad ?? "no bad event"}"
                     + (good ? "" : ": FAIL"));

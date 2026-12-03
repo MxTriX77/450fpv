@@ -1102,19 +1102,20 @@ namespace Fpv450.Sim.Log
         /// 111: the start is a rest state (w24-flight-fixes 1.1, D-148, on 110). ContactModel.SetDown judges the four tips' own
         ///    pose by the frame's law (the tips by their soil through their legs as the first step meets them, every other
         ///    shape that reaches the ground by its spring): used when it leaves under 0.5 N along the legs and 0.02 N.m across
-        ///    them, finite, near the placed pose, and nothing else on the ground there or under the press (the bits of 110).
-        ///    Else the drone is set down as a rigid frame: the four leg.setdown loads press together in eight load steps from
+        ///    them, finite, near the placed pose, and nothing else on the ground there or under the press; the drone then comes
+        ///    to rest from it as the frame does below (its anchors stretched, the legs' play taken up), used when that rest
+        ///    passes the same law. Else the drone is set down as a rigid frame: the four leg.setdown loads press together in eight load steps from
         ///    the placed pose against each tip's virgin line in series with its leg and every other shape that reaches the
         ///    ground (the canister's nozzle, cone and body in saturated sod), then the weight alone, each tip from its hole,
         ///    its anchor stretched so its foot holds no friction (the leg's sideways push taken up by its give and play, so
-        ///    the first steps do not sway the body on them); each balance in rounds of the law's switches (a capsule's deeper end, SameSupport's carry), each round a Newton
+        ///    the first steps do not sway the body on them; a tip on a firm surface its ground anchor, which the first step
+        ///    takes for its fresh one); each balance in rounds of the law's switches (a capsule's deeper end, SameSupport's carry), each round a Newton
         ///    that cannot run away (a floored difference Jacobian, a 5 mm step cap, halving on the merit, steepest descent
         ///    where it stalls). A frame the law does not accept is refused: the drone settles by its own physics for up to
         ///    5 s before t = 0. Both log
         ///    EventKind.SetDown (44) in the first step. FiberLine.Launch's spacing stops where a step no longer lowers the
-        ///    material coordinate (a launch far from the origin threw). Starts whose four-tip pose balanced clear of every
-        ///    other shape step as 110 did; legs-on starts on wet or saturated soil that met the canister or did not balance
-        ///    move.
+        ///    material coordinate (a launch far from the origin threw). Every legs-on start moves: its play is taken up at
+        ///    the start instead of in its first steps.
         /// </summary>
         public const int ModelVersion = 111;
 

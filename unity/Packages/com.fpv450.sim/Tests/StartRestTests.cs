@@ -15,10 +15,9 @@ namespace Fpv450.Sim.Tests
     /// thunderstorm, with 0, 1, 1.7 or 2 kg of bottle and the seed's draws (leg.setdown), still air, unarmed: the set-down never
     /// throws and always sets the drone down; a pose it uses leaves less than 0.5 N along the legs and 0.02 N·m across them at the
     /// first step (no shape below the ground beyond its rest compression); a start it refuses settles by its own physics before
-    /// t = 0. Two unarmed seconds: no leg, tip, impact, crash or tunnel event, the body no lower or higher than 0.5 mm, and a start
-    /// the set-down made (on the frame, or settled) moves less than 0.5 mm and 0.1°. A start on the four tips' own pose keeps model
-    /// 110's bits, the sway on its legs' play with them (printed, not held: the legs' own law). Known-wrong: model 110's four-tip
-    /// pose, judged by the same law, does not balance storm starts. The fiber's launch never throws.
+    /// t = 0. Two unarmed seconds: no leg, tip, impact, crash or tunnel event, and the body moves less than 0.5 mm and 0.1° (on its
+    /// four tips too: their legs' play is taken up at the start). Known-wrong: model 110's four-tip pose, judged by the same law,
+    /// does not balance storm starts. The fiber's launch never throws.
     /// </summary>
     public class StartRestTests
     {
@@ -122,8 +121,8 @@ namespace Fpv450.Sim.Tests
         // The population's report and its checks, by rain: the outcomes; for the poses the set-down used, the first step's worst force
         // along the legs and moment across them (the set-down's balance) and its force across them and yaw (the legs' own law's); the
         // frames' largest other load; the steepest start; model 110's four-tip pose failing (the known-wrong). Moving, by outcome:
-        // the most the body went down or up, across and turned; no bad event anywhere, the body within StillDrop, and a start the
-        // set-down made (Frame, Refused) within StillSway and StillTurn.
+        // the most the body went down or up, across and turned; no bad event anywhere, and the body within StillDrop, StillSway and
+        // StillTurn.
         static List<string> Check(Start[] all, string[] surfaces, RainLevel[] rains, double[] payloads, int seeds, bool moving)
         {
             int perRain = payloads.Length * seeds;
@@ -169,8 +168,7 @@ namespace Fpv450.Sim.Tests
                         if (used && (!(r.Force < ContactModel.SetDownForce) || !(r.Moment < ContactModel.SetDownMoment)))
                             errors.Add(where + ": " + r.Outcome + ", the first step leaves " + r.Force.ToString("G4") + " N along the legs, " + r.Moment.ToString("G4") + " N.m across them");
                         if (!moving) continue;
-                        bool made = r.Outcome == SetDownOutcome.Frame || r.Outcome == SetDownOutcome.Refused;
-                        if (r.Bad == null && r.Drop < StillDrop && (!made || r.Sway < StillSway && r.Turn < StillTurn)) continue;
+                        if (r.Bad == null && r.Drop < StillDrop && r.Sway < StillSway && r.Turn < StillTurn) continue;
                         errors.Add(where + ": " + r.Outcome + ", moved " + (r.Drop * 1e3).ToString("G4") + " mm down or up, " + (r.Sway * 1e3).ToString("G4")
                             + " mm across, " + r.Turn.ToString("G4") + " deg" + (r.Bad != null ? ", " + r.Bad : ""));
                     }
@@ -221,12 +219,19 @@ namespace Fpv450.Sim.Tests
         }
 
         [Test]
-        public void ADryStartKeepsTheFourTipsPose()
+        public void ADryStartRestsOnItsFourTips()
         {
-            // A start whose four tips balance clear of every other shape is model 110's, bit for bit: the four tips' outcome, no event.
+            // A start whose four tips balance clear of every other shape rests on them: the four tips' outcome, no event, and two
+            // unarmed seconds move it less than 0.5 mm and 0.1° (model 110's pose swayed on the legs' play).
             DroneSpec spec = RepositoryDrone.Spec();
             foreach (ulong seed in new ulong[] { 1, 0x450F })
             {
+                Start r = Fly(spec, "meadow_sod", RainLevel.Sunny, 1, seed, 2);
+                Print($"seed {seed}: unarmed {r.Drop * 1e3:G3} mm down or up, {r.Sway * 1e3:G3} mm across, {r.Turn:G3} deg, {r.Bad ?? "no bad event"}");
+                Assert.That(r.Bad, Is.Null);
+                Assert.That(r.Drop, Is.LessThan(StillDrop));
+                Assert.That(r.Sway, Is.LessThan(StillSway));
+                Assert.That(r.Turn, Is.LessThan(StillTurn));
                 var core = new FlightCore(Setup(spec, "meadow_sod", RainLevel.Sunny, 1, seed));
                 Print($"seed {seed}: {core.Contacts.StartOutcome}, the four tips' pose {core.Contacts.TipsAloneForce:G4} N, {core.Contacts.TipsAloneMoment:G4} N.m, "
                     + $"other {core.Contacts.TipsAloneOther * 1e3:G4} mm, event {core.Contacts.SetDownEvent.Index}");

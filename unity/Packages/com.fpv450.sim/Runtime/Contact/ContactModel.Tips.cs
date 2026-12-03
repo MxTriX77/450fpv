@@ -129,6 +129,10 @@ namespace Fpv450.Sim.Contact
         SetDownOutcome _startOutcome;            // how the set-down left the drone, and its event (Frame, Refused)
         FlightEvent _startEvent;
         double _tipsAloneForce = double.NaN, _tipsAloneMoment = double.NaN, _tipsAloneOther = double.NaN;
+        // A tip at rest on a rigid surface (its leg on the ground's law, not the soil's): its ground anchor's stretch at the rest,
+        // which the flight's first step takes for its fresh anchor (LegTrials); held until then. Allocated at the start.
+        bool[] _restHeld;
+        Double3[] _restStretch;
 
         // The tips (design 1–4) from the spec: each corner's one support, its draw, the face's constants, and the wet sets' checks.
         Tip[] Tips(FlightRandom random)
@@ -688,19 +692,22 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The start's set-down (design 4; w24-flight-fixes 1.1, D-148), once, before the flight's first Sense (FlightCore): when every
         /// tip stands on the ground at the start pose (its sink within SetDownReach), the drone comes to rest on what it stands on.
-        /// - On its four tips (model 106's way, kept bit for bit): each tip on soil is pushed to its drawn set-down load λ·F on its
+        /// - On its four tips (model 106's way, then at rest): each tip on soil is pushed to its drawn set-down load λ·F on its
         ///   loading line (the face and the shaft's grip against it) to its deepest z_m, and comes back to its static share F on the
         ///   way out (the face's unloading line, the grip reversing by its stick and held at −H): its rest sink. F is the weight's share
         ///   on four equal springs under the body's centre of mass (derived); a tip on a rigid surface rests at 0. The body is lowered
         ///   and tilted by Newton on (dy, α, β) until the four tips' forces carry the weight and its moments about their centroid.
-        ///   Used (Tips) when the frame's law (Judge) finds it balanced, finite and near the placed pose, and no other shape of the
-        ///   drone reaches the ground there or would have under the press.
+        ///   When the frame's law (Judge) finds it balanced, finite and near the placed pose, and no other shape of the drone reaches
+        ///   the ground there or would have under the press, the drone comes to rest from there by the frame's law, each tip from its
+        ///   own set, its foot holding no friction (RestFrame, as the frame's rest below): used (Tips) when the law passes that rest
+        ///   and no other shape reaches the ground there.
         /// - Else as a rigid frame (Frame): the four λ·F press together, the body going down as a plane, against each tip's virgin
         ///   loading line in series with its leg (PushForce) and every other shape that reaches the ground by the step's own law (its
         ///   spring on its overlap; the canister's nozzle, cone and body in the storm's soft sod); each tip's hole is as deep as the
         ///   press took it; then the weight alone at the centre of mass, each tip from its hole by its own laws (StartForce), its
         ///   anchor stretched where its leg's push across the soil's normal is taken up, so its foot holds no friction (TipAtRest;
-        ///   assumed: of the rests the stick allows, the one farthest from every foot's slip). Each balance by SolveFrame, which
+        ///   assumed: of the rests the stick allows, the one farthest from every foot's slip; a tip on a firm surface the same on
+        ///   the ground's law, its ground anchor so stretched for the first step, _restHeld). Each balance by SolveFrame, which
         ///   cannot run away; the pose used when the frame's law finds it balanced, finite and near.
         /// - Else refused (Refused): the drone stays as placed, its tips not in the soil, and settles by its own physics before t = 0
         ///   (FlightCore).
@@ -861,12 +868,25 @@ namespace Fpv450.Sim.Contact
             if (why == SetDownWhy.None && (frame.Deepest > 0 || frame.Deepest + back > 0)) why = SetDownWhy.OtherShape;
             if (why == SetDownWhy.None)
             {
-                double mean2 = dy;
-                Quat turn = Turn(new Double3(beta, 0, -alpha));
-                var pivot = new Double3(cx, cy, cz);
-                s.Position = pivot + turn.Rotate(s.Position - pivot) - new Double3(0, mean2, 0);
-                s.Attitude = (turn * s.Attitude).Normalized();
-                return _startOutcome = SetDownOutcome.Tips;
+                // At rest from there by the frame's law, each tip from its own set (the legs' play and the anchors taken up, D-148's
+                // start at rest): used when the frame's law passes it and no other shape reaches the ground there; else the frame's
+                // own set-down from the tips as they were.
+                var sets = (Tip[])_tips.Clone();
+                if (RestFrame(frame, ref dy, ref alpha, ref beta, out FlightState atRest))
+                {
+                    why = Judge(frame, dy, alpha, beta);
+                    if (why == SetDownWhy.None && frame.Deepest > 0) why = SetDownWhy.OtherShape;
+                }
+                else why = SetDownWhy.NotFinite;
+                if (why == SetDownWhy.None)
+                {
+                    s.Position = atRest.Position;
+                    s.Attitude = atRest.Attitude;
+                    return _startOutcome = SetDownOutcome.Tips;
+                }
+                Array.Copy(sets, _tips, _tips.Length);
+                if (_restHeld != null) Array.Clear(_restHeld, 0, _restHeld.Length);
+                frame.Anchored = false;
             }
             return SetDownFrame(ref s, frame, why);
         }
@@ -1018,7 +1038,9 @@ namespace Fpv450.Sim.Contact
                 double d = tip.Radius - Double3.Dot(n, x - f.TipPoint[c]), rate, z;
                 double kn, lean, fc, grip = 0, x0, k0, side, cu;
                 Double3 axis, slip = default;
-                if (f.Anchored && !push && t.Engaged)
+                // A tip on a firm surface (not set into soil) rests on the ground's law, its anchor stretched as a soil tip's.
+                bool firm = f.Anchored && !push && !t.Engaged && d > 0 && !Soft(f.TipSurface[c]);
+                if (f.Anchored && !push && t.Engaged || firm)
                     fc = TipAtRest(c, at, up, n, f.TipSurface[c], d, out axis, out k0, out side, out cu, out kn, out lean, out rate, out z, out grip, out x0, out slip);
                 else
                 {
@@ -1037,7 +1059,7 @@ namespace Fpv450.Sim.Contact
                 f.TipA1[c] = a1;
                 f.TipA2[c] = a2;
                 // On the body at its foot (TipTrial's, at rest); pressed, less the press's λ·F along the leg.
-                Double3 leg = t.Engaged ? TipPush(c, n, axis, k0, side, x0, slip, fc) : axis * (fc / cu);
+                Double3 leg = t.Engaged || firm ? TipPush(c, n, axis, k0, side, x0, slip, fc) : axis * (fc / cu);
                 if (push) leg = leg - axis * (f.Push[c] * f.Load);
                 force = force + leg;
                 moment = moment + Double3.Cross(x - n * tip.Radius - slip - com, leg); // at the foot, where the soil holds it
@@ -1272,23 +1294,60 @@ namespace Fpv450.Sim.Contact
                 t.Max = t.StartMax = t.Sink = t.StartSink = z;
                 t.Grip = TipHold(_soil[t.Surface], z, out _, out _); // the grip against the press, all of it
             }
-            // The rest: the weight alone, each tip from its hole, its foot holding no friction (its anchor stretched where its leg's
-            // sideways push is taken up, TipAtRest); then each tip's state there, its anchor so stretched. A tip the rest pressed past
-            // its hole (or a tip that never went in and lets go) changes its own law there: the rest again from its new state, until
-            // none does (at most SetDownRounds passes).
-            f.Anchored = true;
             FlightState rest = f.Placed;
-            for (int pass = 0; pass < SetDownRounds && finite; pass++)
+            if (finite) finite = RestFrame(f, ref dy, ref alpha, ref beta, out rest);
+            SetDownWhy why = finite ? Judge(f, dy, alpha, beta) : SetDownWhy.NotFinite;
+            if (why == SetDownWhy.None)
+            {
+                s.Position = rest.Position;
+                s.Attitude = rest.Attitude;
+                _startEvent = StartEvent(SetDownOutcome.Frame, tipsWhy, f, s.Position);
+                return _startOutcome = SetDownOutcome.Frame;
+            }
+            for (int c = 0; c < 4; c++)
+            {
+                ref Tip t = ref _tips[c];
+                t.Engaged = t.Anchored = t.Sliding = false;
+                t.X = t.Max = t.StartMax = t.Sink = t.StartSink = t.Grip = t.Wet = 0;
+            }
+            if (_restHeld != null) Array.Clear(_restHeld, 0, _restHeld.Length);
+            _startEvent = StartEvent(SetDownOutcome.Refused, why, f, s.Position);
+            return _startOutcome = SetDownOutcome.Refused;
+        }
+
+        // The rest from q, each tip from its hole: the weight alone, each foot holding no friction (its anchor stretched where its
+        // leg's sideways push is taken up, TipAtRest); then each tip's state there, its anchor so stretched. A tip the rest pressed
+        // past its hole (or a tip that never went in and lets go) changes its own law there: the rest again from its new state, until
+        // none does (at most SetDownRounds passes). False when the rest is not finite; rest the pose, q left at it.
+        bool RestFrame(StartFrame f, ref double dy, ref double alpha, ref double beta, out FlightState rest)
+        {
+            f.Anchored = true;
+            rest = f.Placed;
+            for (int pass = 0; pass < SetDownRounds; pass++)
             {
                 SolveFrame(f, false, ref dy, ref alpha, ref beta);
-                finite = Finite(dy) && Finite(alpha) && Finite(beta) && Evaluate(f, dy, alpha, beta, false);
-                if (!finite) break;
+                if (!(Finite(dy) && Finite(alpha) && Finite(beta) && Evaluate(f, dy, alpha, beta, false))) return false;
                 rest = Posed(f.Placed, f.Pivot, dy, alpha, beta);
                 bool changed = false;
                 for (int c = 0; c < 4; c++)
                 {
                     ref Tip t = ref _tips[c];
-                    if (!t.Engaged) continue;
+                    if (!t.Engaged)
+                    {
+                        // On a firm surface: its ground anchor so stretched, for the first step (LegTrials).
+                        bool held = f.TipF[c] > 0 && !Soft(f.TipSurface[c]);
+                        if (held && _restHeld == null)
+                        {
+                            _restHeld = new bool[4];
+                            _restStretch = new Double3[4];
+                        }
+                        if (_restHeld != null)
+                        {
+                            _restHeld[c] = held;
+                            _restStretch[c] = held ? f.TipSlip[c] : default;
+                        }
+                        continue;
+                    }
                     double z = f.TipZ[c];
                     if (!(z > 0) && !(t.Max > 0))
                     {
@@ -1314,22 +1373,7 @@ namespace Fpv450.Sim.Contact
                 }
                 if (!changed) break;
             }
-            SetDownWhy why = finite ? Judge(f, dy, alpha, beta) : SetDownWhy.NotFinite;
-            if (why == SetDownWhy.None)
-            {
-                s.Position = rest.Position;
-                s.Attitude = rest.Attitude;
-                _startEvent = StartEvent(SetDownOutcome.Frame, tipsWhy, f, s.Position);
-                return _startOutcome = SetDownOutcome.Frame;
-            }
-            for (int c = 0; c < 4; c++)
-            {
-                ref Tip t = ref _tips[c];
-                t.Engaged = t.Anchored = t.Sliding = false;
-                t.X = t.Max = t.StartMax = t.Sink = t.StartSink = t.Grip = t.Wet = 0;
-            }
-            _startEvent = StartEvent(SetDownOutcome.Refused, why, f, s.Position);
-            return _startOutcome = SetDownOutcome.Refused;
+            return true;
         }
 
         // The set-down's event (EventKind.SetDown) from the frame's last evaluation.
@@ -1383,11 +1427,11 @@ namespace Fpv450.Sim.Contact
 
         // The leg's force on the body at its foot (TipTrial's at rest): the soil's normal force fn along n, and off the normal the
         // leg's own push at deflection x along n less its anchor's stretch dt, along its axis (the lever's) and across it past the
-        // socket's play.
+        // socket's play. Its anchor the soil face's (TipTrial's); a tip not in soil the ground's on the leg itself (LegTrials').
         Double3 TipPush(int c, Double3 n, Double3 axis, double k0, double side, double x, Double3 dt, double fn)
         {
             ref Tip t = ref _tips[c];
-            double anchor = _spec.FrictionStiffnessRatio * TipUnload(TipStiffness(_soil[t.Surface]), t.Max);
+            double anchor = _spec.FrictionStiffnessRatio * (t.Engaged ? TipUnload(TipStiffness(_soil[t.Surface]), t.Max) : k0);
             Double3 d = n * x - dt;
             double a = Double3.Dot(axis, d);
             Double3 lat = Played(d - axis * a, PlayRadius(c)), trial;
@@ -1399,6 +1443,9 @@ namespace Fpv450.Sim.Contact
             else trial = axis * (k0 * a) + lat * (side > 0 ? Series(side, anchor) : 0);
             return n * fn + (trial - n * Double3.Dot(n, trial));
         }
+
+        // A surface a tip is set into (TipCorner's soft, the set-down's): known, not rigid, with a tip resistance.
+        bool Soft(byte surface) => surface != WorldIds.NoSurface && _surfaceRow[surface].Known && !_soil[surface].Rigid && _soil[surface].TipResistance > 0;
 
         // A tip at rest with no friction at its foot (the frame's rest, StartFrame.Anchored): its anchor's stretch dt = s·e across n,
         // e the leg's axis off n, where the leg's push on the foot has no part across n, the tube's give and its socket's play taking
