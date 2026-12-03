@@ -557,13 +557,14 @@ namespace Fpv450.Sim.Tests
 
         // ---- w24-flight-fixes 1.4 (D-148): a gathering sheet runs as a film ----
 
-        // One field of a held sheet on the vertical line through the axis of a vertical bare lens, in still air at 100 %, by the
-        // law written again with System.Math (lens-drops.md §10): the line recedes at Cox–Voinov's speed, never past the cap at
-        // the receding angle; the water runs down as a film of the sheet's mean thickness at the field's start, ρ·f·h²/(3μ) with
-        // f gravity along the dome there, no further than the radius fell; what then lies past the glass's edge goes to the
-        // barrel (two circles), the drop the part over the glass. y, radius in m, water in m³; returns the water given to the
-        // barrel.
-        static double SheetField(ref double y, ref double radius, ref double water)
+        // One field of a held sheet on the vertical line through the axis of a vertical bare lens, in air at 100 %, by the law
+        // written again with System.Math (lens-drops.md §10): the line recedes at Cox–Voinov's speed, never past the cap at the
+        // receding angle; the water runs down as a film of the sheet's mean thickness at the field's start (assumed: the slow
+        // end; a paraboloid's water runs twice as fast), ρ·f·h²/(3μ) + τ·h/(2μ) with f gravity and τ the shear of a stream
+        // edge-on down the glass (Pa; none by default), both along the dome there, no further than the radius fell; what then
+        // lies past the glass's edge goes to the barrel (two circles), the drop the part over the glass. y, radius in m, water
+        // in m³; returns the water given to the barrel.
+        static double SheetField(ref double y, ref double radius, ref double water, double tau = 0)
         {
             double before = radius, rest = Math.Pow(water / Cap(20 * Deg), 1.0 / 3);
             if (!(before > rest)) return 0;
@@ -571,8 +572,8 @@ namespace Fpv450.Sim.Tests
             double x = (Math.Pow(s + q, 1.0 / 3) - Math.Pow(s - q, 1.0 / 3)) / Math.Tan(10 * Deg);
             double recede = Math.Pow(20 * Deg, 3) / (9 * 15) * Gamma / Mu, dt = Field * FlightCore.Dt;
             radius = Math.Max(rest, before - recede * (1 - x * x * x) * dt);
-            double h = water / (Math.PI * before * before), along = 9.80665 * (1 - y * y / (0.008 * 0.008));
-            y -= Math.Min(Rho * along * h * h / (3 * Mu) * dt, before - radius);
+            double h = water / (Math.PI * before * before), along = 1 - y * y / (0.008 * 0.008);
+            y -= Math.Min((Rho * 9.80665 * h * h / (3 * Mu) + tau * h / (2 * Mu)) * along * dt, before - radius);
             double off = Math.Abs(y);
             if (off + radius <= Clear + 1e-9) return 0;
             double share = Shared(off, radius, out double toward), shed = water * (1 - share);
@@ -635,6 +636,52 @@ namespace Fpv450.Sim.Tests
             Assert.That(Math.Abs(drop.X) + Math.Abs(drop.Y), Is.LessThan(1e-9), "at the centroid");
             Assert.That(drop.Radius, Is.EqualTo(Math.Pow(water / Cap(20 * Deg), 1.0 / 3)).Within(1e-6).Percent);
             Assert.That(drop.Volume, Is.EqualTo(water));
+        }
+
+        [Test]
+        public void AStreamDownTheGlassRunsAFloodingSheetFurther()
+        {
+            // 2.5 mm at 8 m/s onto the axis of a vertical lens leaves 3.00 mm³ over the whole glass; in still air its drop rests
+            // 1.68 mm under the axis. A stream edge-on down the glass adds the film's Couette run τ·h/(2μ), τ = μ_air·u/δ over
+            // Blasius's sublayer δ = √(ν·R_barrel/u)/0.332: at 0.25 Pa (5.6 m/s along the glass) and 0.5 Pa (8.9 m/s). Hand
+            // (lens_water.py, film()): the drop rests 2.03 and 2.22 mm under the axis, its low line 4.23 and 4.43 mm down. (At
+            // 1 Pa, 14.1 m/s, the law would rest it on the rim, 2.30 mm down, but the forming drop's drag and weight pass its
+            // hold in the fifth field and it slides.) Written again field by field; the same law with half the shear or none
+            // leaves it elsewhere, so the shear's term is what the drop's place checks.
+            LensSpec spec = Saturated();
+            double muAir = spec.AirViscosity * Drone.Aero.AirDensity;
+            foreach ((double pascals, double hand) in new[] { (0.25, -2.026e-3), (0.5, -2.224e-3) })
+            {
+                double u = Math.Pow(pascals * Math.Sqrt(spec.AirViscosity * spec.BarrelRadius) / (0.332 * muAir), 2.0 / 3);
+                double tau = muAir * u / (Math.Sqrt(spec.AirViscosity * spec.BarrelRadius / u) / 0.332);
+                LensWater lens = Lens(0, Saturated());
+                lens.Strike(0, 0, 2.5e-3, 8);
+                LensDrop sheet = lens.Drops[0];
+                double y = sheet.Y, radius = sheet.Radius, water = sheet.Volume;
+                double yHalf = y, radiusHalf = radius, waterHalf = water, yStill = y, radiusStill = radius, waterStill = water;
+                for (int k = 0; k < 30; k++)
+                {
+                    Steady(lens, k, Quat.Identity, default, new Double3(0, -u, 0));
+                    Assert.That(lens.Drops.Length, Is.EqualTo(1));
+                    Assert.That(lens.Drops[0].Sliding, Is.False, $"{pascals} Pa, field {k}: held");
+                    SheetField(ref y, ref radius, ref water, tau);
+                    SheetField(ref yHalf, ref radiusHalf, ref waterHalf, tau / 2);
+                    SheetField(ref yStill, ref radiusStill, ref waterStill);
+                }
+                LensDrop drop = lens.Drops[0];
+                Print($"{sheet.Volume * 1e9:F3} mm³ flooding a vertical lens under {tau:F3} Pa ({u:F2} m/s down the glass): it rests at {drop.Y * 1e3:F4} mm "
+                    + $"(the law {y * 1e3:F4}; half the shear {yHalf * 1e3:F4}, none {yStill * 1e3:F4}), its low line at {(drop.Y - drop.Radius) * 1e3:F4} mm");
+                Assert.That(tau, Is.EqualTo(pascals).Within(1e-9).Percent, "the stream's shear");
+                Assert.That(drop.X, Is.Zero);
+                Assert.That(drop.Y, Is.EqualTo(y).Within(1e-6).Percent, "the law with the stream's shear, written again");
+                Assert.That(drop.Y, Is.EqualTo(hand).Within(0.01e-3), $"{pascals} Pa (hand {hand * 1e3:F3} mm)");
+                Assert.That(yHalf - drop.Y, Is.GreaterThan(0.05e-3), "half the shear runs it less far");
+                Assert.That(yStill - drop.Y, Is.GreaterThan(0.3e-3), "still air runs it less far");
+                Assert.That(drop.Y - drop.Radius, Is.GreaterThanOrEqualTo(-Clear - 1e-9), "its low line on the glass");
+                Assert.That(drop.Volume, Is.EqualTo(water).Within(1e-6).Percent);
+                Assert.That(drop.Radius, Is.EqualTo(radius).Within(1e-6).Percent);
+                Assert.That(lens.Water + lens.SplashedWater + lens.ShedWater, Is.EqualTo(lens.ArrivedWater).Within(1e-9).Percent, "the books balance");
+            }
         }
 
         [Test]
