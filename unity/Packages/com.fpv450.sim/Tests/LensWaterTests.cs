@@ -320,6 +320,18 @@ namespace Fpv450.Sim.Tests
             long bytes = AllocProbe.After(before);
             Print($"{bytes} B over 100 fields");
             Assert.That(bytes, Is.Zero, AllocProbe.Report());
+
+            // A worn coat (w24 1.6: its body forces against the share's hold) after 20 s of the same hover: 0 B too.
+            LensWater coat = Lens(50, LensSpec.Coating(0.61));
+            for (int k = 0; k < 1000; k++) Steady(coat, k, Quat.Identity, default, new Double3(0, 0, -6));
+            Fields(coat, 1000, 10, pitched);
+            Assert.That(coat.Spec.BodyHoldShare, Is.EqualTo(0.21));
+            Assert.That(coat.Drops.Length, Is.GreaterThan(0), "drops for the coat's hold to weigh");
+            before = AllocProbe.Before();
+            Fields(coat, 1010, 100, pitched);
+            bytes = AllocProbe.After(before);
+            Print($"a worn coat: {bytes} B over 100 fields with {coat.Drops.Length} drops");
+            Assert.That(bytes, Is.Zero, AllocProbe.Report());
             var clock = System.Diagnostics.Stopwatch.StartNew();
             Fields(lens, 6110, 500, pitched);
             Print($"{clock.Elapsed.TotalMilliseconds / 500:F3} ms a field with {lens.Drops.Length} drops");

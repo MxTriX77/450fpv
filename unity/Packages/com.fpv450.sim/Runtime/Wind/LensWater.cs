@@ -101,7 +101,7 @@ namespace Fpv450.Sim.Wind
         // The share of Furmidge's retention that held the source's 10 µL drops against their weight, set at their static angle
         // (106° fresh, 96° at a month), in its tilt tests (w24-flight-fixes 1.6, D-148; lens-drops.md §13): 0.47 fresh (derived
         // from the measured 12 ± 2°) and 0.21 at a month (derived from 19 ± 8°); past a month the month's (assumed: the source
-        // gives no sliding angle after it, and its angles there hold the hysteresis's cos within 1.2 times the month's).
+        // gives no sliding angle after it, and its angles there hold the hysteresis's cos within 1.20 times the month's).
         const double FreshAdvancing = 109, MonthAdvancing = 98, TwoMonthsAdvancing = 86, WornAdvancing = 79;
         const double FreshReceding = 97, MonthReceding = 59, TwoMonthsReceding = 31, WornReceding = 29;
         const double FreshBodyShare = 0.47, MonthBodyShare = 0.21;
@@ -134,8 +134,8 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The share of the retention that holds a drop against the body forces (its weight and the frame's), over 0:
         /// 1 on bare glass (White and Schmucker's tilt tests give 1.02); a coated glass's from its tilt tests by its wear
-        /// (Coating, Recorded): 0.47 fresh, 0.21 from a month (w24-flight-fixes 1.6, D-148). The air's drag meets the whole
-        /// retention.</summary>
+        /// (Coating, Recorded): 0.47 fresh, 0.21 at a month (derived), 0.21 past a month (assumed) (w24-flight-fixes 1.6,
+        /// D-148). The air's drag meets the whole retention (assumed).</summary>
         public double BodyHoldShare = 1;
 
         /// <summary>Water's surface tension, N/m, and viscosity, Pa·s, at 15 °C (published).</summary>
@@ -227,7 +227,7 @@ namespace Fpv450.Sim.Wind
         /// receding angles on it, rad, with the draws that made it (null: none). The sliding slope follows the angles by its
         /// own derivation's scaling, the bare slope times (θ_A + θ_R) over bare glass's (derived; exactly the bare slope on
         /// bare glass). A coated glass's hold against the body forces is its wear's (BodyHoldShare: 0.47 fresh to 0.21 at a
-        /// month, read linearly, then 0.21).
+        /// month, read linearly, then 0.21, assumed).
         /// </summary>
         public static LensSpec Recorded(bool coated, double wear, double advancing, double receding, ParameterDraw[] draws)
         {

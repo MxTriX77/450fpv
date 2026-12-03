@@ -59,7 +59,7 @@ WEAR_ADV = (109.0, 98.0, 86.0, 79.0)   # Teisala et al. 2020: silicone on glass 
 WEAR_REC = (97.0, 59.0, 31.0, 29.0)
 # w24-flight-fixes 1.6 (D-148): the share of Furmidge's retention that holds a coat's drops against body forces, by the
 # same wear: 0.47 fresh and 0.21 at a month (derived from the source's tilt tests, coating() below), the month's after it
-# (assumed: no sliding angle is given past a month). The air meets the whole retention.
+# (assumed: no sliding angle is given past a month). The air meets the whole retention (assumed).
 WEAR_BODY = (0.47, 0.21, 0.21, 0.21)
 
 
@@ -527,7 +527,7 @@ def coating():
                 share = xi * xi / 3 if xi <= 1 else 1 - 2 / (3 * xi)
                 drag = 0.5 * RHO_A * CD * frontal(r, thr) * share * wind
                 push = math.sqrt(sum((RHO_W * vol * ft[i] + drag * ue[i]) ** 2 for i in range(3)))
-                held = math.sqrt(sum((RHO_W * vol * ft[i] / body + drag * ue[i]) ** 2 for i in range(3)))   # each force over its own hold (w24 1.6)
+                held = math.sqrt(sum((RHO_W * vol * ft[i] / body + drag * ue[i]) ** 2 for i in range(3)))   # each force over its own hold, summed as vectors (w24 1.6, assumed)
                 row.append(f"{vol_mm3} mm3 {push * 1e6:6.1f} uN of {hold(r, tha, thr) * 1e6:6.1f} ({held / hold(r, tha, thr):4.2f})")
             print(f"  {case:22s} {name:18s} " + ";  ".join(row))
 
