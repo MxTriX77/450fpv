@@ -286,10 +286,10 @@ namespace Fpv450.Feed
                     builder.SetRenderAttachmentDepth(resources.activeDepthTexture, AccessFlags.Read);
                     builder.SetRenderFunc(static (Data d, RasterGraphContext ctx) =>
                     {
-                        // One strip of 4 vertices per drop, one draw per size class.
+                        // One quad of 6 vertices (two triangles) per drop, one draw per size class.
                         for (int b = 0; b < d.Classes.Length && b < d.Blocks.Length; b++)
                             if (d.Classes[b].Count > 0)
-                                ctx.cmd.DrawProcedural(Matrix4x4.identity, d.Material, 0, MeshTopology.TriangleStrip, 4, d.Classes[b].Count, d.Blocks[b]);
+                                ctx.cmd.DrawProcedural(Matrix4x4.identity, d.Material, 0, MeshTopology.Triangles, 6, d.Classes[b].Count, d.Blocks[b]);
                     });
                 }
             }

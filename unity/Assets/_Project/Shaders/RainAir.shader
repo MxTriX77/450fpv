@@ -1,6 +1,6 @@
 // The rain in the air (w23-storm-and-rain design 3, D-145, VIS-03): the falling drops in front of the camera, by Garg and
 // Nayar's method ("Vision and Rain", Int. J. Comput. Vis. 75, 2007). RainAir.cs draws it on the flight's scene camera
-// before the transparents, one instanced strip of 4 vertices per drop and one draw per size class, into the camera's
+// before the transparents, one instanced quad of 6 vertices per drop and one draw per size class, into the camera's
 // linear colour against its depth; the feed then reads the render, so the drops take its lens, shutter track, sampling,
 // noise and colour with the rest. Nothing here is drawn when it does not rain: the pass is never queued.
 //
@@ -284,8 +284,10 @@ Shader "Hidden/Fpv450/RainAir"
                 float stretch = length(way);
                 way = stretch > 1e-3 ? way / stretch : float2(1.0, 0.0);
                 float2 across = float2(-way.y, way.x);
-                bool farEnd = vertexID >= 2u;
-                float turn = (vertexID & 1u) != 0u ? 1.0 : -1.0;
+                // Six vertices, two triangles: corners 0 1 2 and 3 2 1 (Unity's DrawProcedural has no strip topology).
+                uint cornerID = vertexID < 3u ? vertexID : 6u - vertexID;
+                bool farEnd = cornerID >= 2u;
+                float turn = (cornerID & 1u) != 0u ? 1.0 : -1.0;
                 float2 corner = farEnd ? s1 + (way + across * turn) * wide1 : s0 + (across * turn - way) * wide0;
                 float4 clipEnd = farEnd ? clip1 : clip0;
                 float2 ndc = corner / halfScreen;
