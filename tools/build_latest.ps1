@@ -6,6 +6,7 @@
 # -PlanFile builds from that plan file instead of origin/unity/main's, and -Out puts the build there instead of unity\Builds\Latest:
 # to try a branch without touching the pilot's build.
 # Usage: pwsh -File tools/build_latest.ps1 [-Repo C:\.dev\450fpv] [-NoSmoke] [-DryRun] [-KeepWorktree] [-PlanFile <json>] [-Out <folder>]
+# The pilot double-clicks tools\build_latest.cmd, which fetches the trunk's copy of this script and runs it.
 param(
     [string]$Repo = "C:\.dev\450fpv",
     [switch]$NoSmoke,
@@ -18,7 +19,16 @@ $ErrorActionPreference = "Stop"
 $started = Get-Date
 
 function Step($text) { Write-Host ""; Write-Host "== $text" -ForegroundColor Cyan }
-function Fail($text) { Write-Host ""; Write-Host "BUILD FAILED: $text" -ForegroundColor Red; exit 1 }
+function Fail($text) { Write-Host ""; Write-Host "BUILD FAILED: $text" -ForegroundColor Red; Stop-Hub; exit 1 }
+# A Unity Hub this script started is closed once Unity is done (or the build fails): left running it slows other GPU work.
+# A Hub the pilot had open already is left alone.
+$script:HubStarted = $false
+function Stop-Hub {
+    if (-not $script:HubStarted) { return }
+    Get-Process -Name "Unity Hub" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    $script:HubStarted = $false
+    Write-Host "closed Unity Hub (this script started it)"
+}
 function Invoke-Git { & git -C $script:Here @args; if ($LASTEXITCODE -ne 0) { Fail "git $($args -join ' ') exited $LASTEXITCODE" } }
 # The vendor store's links in the worktree, by the tree's own tools/vendor/link.ps1. Only a script that can unlink (the
 # farmland's, w1-farmland-world) is run: W0's has no parameters, so it would take -Unlink as an extra argument and link.
@@ -95,12 +105,13 @@ if (-not (Test-Path $Unity)) { Fail "Unity not found at $Unity (set `$env:UNITY)
 if (-not (Get-Process -Name "Unity Hub" -ErrorAction SilentlyContinue)) {
     Write-Host "starting Unity Hub (batchmode needs its licence)"
     Start-Process explorer.exe "shell:AppsFolder\UnityTechnologies.UnityHub_2vrhnee42bhxm!UnityHub"
+    $script:HubStarted = $true
     Start-Sleep -Seconds 20
 }
 
 $unityArgs = @("-batchmode", "-quit", "-projectPath", (Join-Path $Worktree "unity"), "-buildTarget", "Win64",
     "-executeMethod", $plan.method, "-stackTraceLogType", "Full", "-logFile", "-") + @($plan.unity_args)
-if ($DryRun) { Step "Dry run"; Write-Host "& `"$Unity`" $($unityArgs -join ' ')"; exit 0 }
+if ($DryRun) { Step "Dry run"; Write-Host "& `"$Unity`" $($unityArgs -join ' ')"; Stop-Hub; exit 0 }
 
 Step "Sim core (dotnet build, detailed)"
 & dotnet build (Join-Path $Worktree "tools\simcore") -c Release -v normal -nologo -clp:Summary | Out-Host
@@ -110,6 +121,7 @@ Step "Unity build (full log: $UnityLog)"
 New-Item -ItemType Directory -Force $LogDir | Out-Null
 & $Unity @unityArgs 2>&1 | Tee-Object -FilePath $UnityLog | Out-Host
 $unityExit = $LASTEXITCODE
+Stop-Hub
 
 Step "Compile summary"
 $log = Get-Content $UnityLog
