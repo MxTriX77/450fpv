@@ -210,6 +210,34 @@ Hand (15 °C water; β 0.659 for 1 mm at 75 m/s against Burzynski et al.'s state
 
 **The sheet gathering (derived).** What stays is a sheet far flatter than its cap (2 mm³ over the whole glass is 31 µm thick, 1.6°). Its line recedes at up to 0.41 mm a field: hand, it gathers into its drop in 6–9 fields (0.12–0.18 s).
 
+**The sheet runs as a film while it gathers (w24 1.4, D-148).** w23 gathered every sheet on its centroid, so a flood on a vertical lens left its drop on the axis, in the middle of the picture. A sheet tens of µm thick is a film, and a film under a body force and the air's shear runs.
+- **The speed (published: lubrication theory, textbook).** The film's depth-mean speed is ρ·f·h²/(3μ) + τ·h/(2μ): Nusselt's film under f, the in-plane force per mass the drop's sliding already reads (gravity and the frame's acceleration), plus a Couette film under τ = μ_air·u_e/δ, the air along the glass over §9's sublayer.
+- **The thickness (assumed; the slow end).** h is the patch's mean thickness V/(π·R²) at the field's start. A paraboloid of the same volume moves its water twice as fast (its ∫h³ over its ∫h is 2·h_mean²), so the sheet's run is the least the law allows.
+- **The downstream line holds (derived).** Moving a line forward needs the advancing angle (50°) and a gathering sheet is under its receding angle (20°), so its water goes only where the patch already is: the centre moves the film's way by min(the film's run in the field, the radius the receding line gave up). While the film is slower than the line (thin sheets) both lines recede; once it is faster, the downstream line stands and the drop forms against it. The drop is pinned throughout: its Velocity stays 0, it does not slide and draws no trail.
+- **Past the joint (assumed, as §6's shedding and the lamella above).** A patch that ends past the glass's edge after its run is cut by the lamella's two-circle law: the water over the barrel leaves the glass (shed to the barrel), the centre moves to the kept part's centroid and the radius to the kept area's. A patch past the edge by under 1 nm is taken as at it (numerical: rounding).
+- **Evaporating drops (derived).** A drop drying below its receding angle gathers too, so on a tilted lens it creeps downstream by what its radius loses: a cap's mean thickness runs far faster than the line (1 mm³: 136 µm, 53 mm/s on vertical glass), so its lower line holds, as on a drying drop on a slope.
+
+Hand (lens_water.py, film(); still saturated air, a vertical lens, the film along the glass's vertical meridian at 1 − y²/R_c² of g):
+
+| A thickness (µm) | 10 | 20 | 30 | 50 | 100 |
+|---|---|---|---|---|---|
+| the film runs (mm/s), against the line's 20.3 | 0.29 | 1.15 | 2.6 | 7.2 | 28.7 |
+
+| A sheet over the whole glass | its cap's radius | the low line ends | the drop's centre |
+|---|---|---|---|
+| 1.88 mm³ (2.5 mm at 15 m/s; 30 µm, the film at 2.5 → 3.7 → 5.5 → 8.8 → 15 → 27 → 51 mm/s a field) | 1.89 mm | −3.19 mm, holding from the sixth field | −1.30 mm |
+| 3.00 mm³ (2.5 mm at 8 m/s) | 2.20 mm | −3.88 mm | −1.68 mm |
+| 4.06 mm³ (about w24 flight 18's drop as it formed) | 2.44 mm | −4.27 mm | −1.83 mm |
+
+| A 1 mm raindrop on the axis | its sheet | its drop | the drop's centre |
+|---|---|---|---|
+| at 3 m/s | 1.57 mm, 68 µm | 1.23 mm | −0.26 mm |
+| at 5 m/s | 1.97 mm, 43 µm | 1.23 mm | −0.37 mm |
+| at 10 m/s | 2.55 mm, 26 µm | 1.23 mm | −0.41 mm |
+| at 15 m/s | 2.90 mm, 19 µm (0.51 mm³ kept) | 1.22 mm | −0.41 mm |
+
+On a lens facing up the film's pull is radial, so a sheet on the axis gathers on its centroid as before. A 1 mm drop at 15 m/s 3.5 mm under the axis leaves 0.646 of its lamella, centred 2.64 mm under the axis with a patch of 2.33 mm: past the glass's edge from the start, so its first field sends 0.69 % to the barrel; its drop rests 2.86 mm under the axis, its low line 0.59 mm inside the edge. So a single flood rests some 1.3–1.8 mm under the axis with its low line 0.2–1.3 mm over the rim, not on the rim: the film starts too slow for the line, and the line has climbed by the time the film outruns it. In forward flight the camera's nose-down tilt sweeps the air down across the glass, and its shear adds its own run: hand, a shear of 0.5–1 Pa (the air along the glass at 13 m/s over its sublayer) takes a 3 mm³ flood's low line to −4.43 to −4.50 mm, and 4 mm³ to the rim (at 1 Pa, 14 m/s along the glass, the forming 3 mm³ drop's drag and weight pass its hold and it slides on, §9); the cap's flux (twice the mean thickness's) takes 3 mm³ to −4.32 mm. Replayed, w24's flight 18 (bare glass, 13–14 m/s) left its drop (most of the 3.3–3.7 mm³ on the glass) at y −2.15 mm with a patch of 2.36 mm, its low line on the rim, covering 26–29 % of the picture; a drop with a patch of 2.54 mm gathered in its hover rested above it, at (−1.40, −1.64) mm, covering 38–39 %.
+
 **Merging (assumed).** A merged drop's patch keeps both patches' area; a merged footprint relaxes slowly, the line pinned where it was (published in kind: Andrieu, Beysens, Nikolayev and Pomeau 2002, J. Fluid Mech. 453, recalled, not re-read). It then recedes to its cap.
 
 ## 11. Evaporation (w23)

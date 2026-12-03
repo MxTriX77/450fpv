@@ -12,7 +12,9 @@ namespace Fpv450.FlightBench
 {
     // The lens's water, headless (w23-storm-and-rain 1.1, D-144, FEED-13). `--lens-log <log> [seconds a row]` replays a recorded
     // flight bit for bit and steps its lens on the published poses as the app does (LensView on PoseBuffer), printing what the
-    // lens held and why: the air at the lens, the rain arriving, the drops by size, and each size's forces against its adhesion.
+    // lens held and why: the air at the lens, the rain arriving, the drops by size, and each size's forces against its adhesion;
+    // and the largest drop's place and the share of the picture it covers, with the time a drop covered 30 % and 50 % of it
+    // (w24-flight-fixes 1.4).
     // `--lens` flies the repository's drone over the floor with the simulated pilot (SimPilot), its nose into the wind: a hover,
     // four airspeeds, and 14 m/s with sharp yaws and with sharp rolls, in Rain with the Windy wind and in Severe rain with the
     // Severe wind (the storm's rate; its own wind is task 1.2's). Each flight has RainSeconds of rain; then the rain stops (the
@@ -271,6 +273,53 @@ namespace Fpv450.FlightBench
         static string ClassName(int c) =>
             c == 0 ? $"under {Classes[0]} mm" : c == Classes.Length ? $"over {Classes[c - 1]} mm" : $"{Classes[c - 1]}-{Classes[c]} mm";
 
+        // The feed's picture on the glass (w24-flight-fixes 1.4), for the share a drop covers: 16:9 through FeedSettings'
+        // defaults, k1 0.33 and a pinhole of 1.005 half-widths, the chief rays from the entrance pupil's centre 3.81 mm behind
+        // the glass's apex (LensMap.PupilDepth at those and the lens's 4.5 mm glass under its 8 mm dome; lens-drops.md §8),
+        // on a grid of CoverColumns × CoverRows. Drops under CoverFrom's patch radius cover under a tenth of it and are not
+        // counted.
+        const double PictureK1 = 0.33, PictureFocal = 1.005, PupilDepth = 3.81e-3, CoverFrom = 1e-3;
+        const int CoverColumns = 160, CoverRows = 90;
+
+        // Where the picture's chief rays leave the glass, lens m: the dome's (LensMap.Dome's intersection), or a flat glass's.
+        static void Grid(double curvature, out double[] x, out double[] y)
+        {
+            x = new double[CoverColumns * CoverRows];
+            y = new double[CoverColumns * CoverRows];
+            for (int j = 0, k = 0; j < CoverRows; j++)
+                for (int i = 0; i < CoverColumns; i++, k++)
+                {
+                    double px = ((i + 0.5) / CoverColumns - 0.5) * 2, py = ((j + 0.5) / CoverRows - 0.5) * 2 * 9 / 16;
+                    double s = 1 + PictureK1 * (px * px + py * py), dx = px * s, dy = -py * s, dz = PictureFocal;
+                    double n = Math.Sqrt(dx * dx + dy * dy + dz * dz);
+                    dx /= n;
+                    dy /= n;
+                    dz /= n;
+                    double t = PupilDepth / dz;
+                    if (!double.IsPositiveInfinity(curvature))
+                    {
+                        double oz = curvature - PupilDepth, b = oz * dz, c = oz * oz - curvature * curvature;
+                        t = -b + Math.Sqrt(b * b - c);
+                    }
+                    x[k] = t * dx;
+                    y[k] = t * dy;
+                }
+        }
+
+        // The share of the picture whose chief ray meets a drop's patch: the ellipse of its Radius, Elongation and Axis.
+        static double Cover(in LensDrop d, double[] gridX, double[] gridY)
+        {
+            double stretch = Math.Sqrt(d.Elongation), a = d.Radius * stretch, b = d.Radius / stretch;
+            int hit = 0;
+            for (int k = 0; k < gridX.Length; k++)
+            {
+                double px = gridX[k] - d.X, py = gridY[k] - d.Y;
+                double u = px * d.AxisX + py * d.AxisY, v = py * d.AxisX - px * d.AxisY;
+                if (u * u / (a * a) + v * v / (b * b) < 1) hit++;
+            }
+            return (double)hit / gridX.Length;
+        }
+
         // One row's sums over its fields.
         sealed class Row
         {
@@ -316,8 +365,10 @@ namespace Fpv450.FlightBench
                 + $"water advancing at {glass.AdvancingAngle * 180 / Math.PI:F1} deg and receding at {glass.RecedingAngle * 180 / Math.PI:F1} deg");
             Console.WriteLine("  rows of " + every.ToString("F0") + " s: the flight's speed (mean, max, m/s), tilt (mean, deg), the fastest yaw and roll (deg/s), the air onto the"
                 + " glass (mean) and along it (max, m/s); the rain arriving by the law (drops/s); the drops arrived, merged and shed in the row;"
-                + " on the glass at its end: drops, their median and largest patch radius (mm), the water (mm3); drop-fields sliding");
-            Console.WriteLine("       t |  speed   max | tilt |  yaw  roll | onto along | arr/s | arrived merged shed | drops  r50  rmax  water | sliding");
+                + " on the glass at its end: drops, their median and largest patch radius (mm), the water (mm3); drop-fields sliding;"
+                + " the largest drop's place (x right, y up, mm) and the share of the picture its patch covers (%)");
+            Console.WriteLine("       t |  speed   max | tilt |  yaw  roll | onto along | arr/s | arrived merged shed | drops  r50  rmax  water | sliding | "
+                + "     x      y cover");
 
             int classes = Classes.Length + 1;
             var dropFields = new long[classes];
@@ -333,6 +384,9 @@ namespace Fpv450.FlightBench
             long records = 0, lastField = -1, rowFields = (long)Math.Round(every * 1000 / FlightCore.FieldSteps);
             int arrived = 0, merged = 0, shed = 0, most = 0;
             double wetFields = 0, fields = 0;
+            // The time a drop covered 30 % and 50 % of the picture, and the most it covered (w24-flight-fixes 1.4).
+            Grid(glass.CurvatureRadius, out double[] gridX, out double[] gridY);
+            double fieldSeconds = FlightCore.FieldSteps * FlightCore.Dt, over30 = 0, over50 = 0, coverMost = 0, coverMostAt = 0;
             while (log.Next())
             {
                 if (log.Kind != LogFormat.StepBlock) continue;
@@ -387,13 +441,29 @@ namespace Fpv450.FlightBench
                     bodyMost[c] = Math.Max(bodyMost[c], d.BodyForce / d.Hold);
                     driveMost[c] = Math.Max(driveMost[c], (d.AirForce + d.BodyForce) / d.Hold);
                 }
+                double covered = 0;
+                for (int i = 0; i < drops.Length; i++)
+                    if (drops[i].Radius >= CoverFrom) covered = Math.Max(covered, Cover(drops[i], gridX, gridY));
+                if (covered >= 0.3) over30 += fieldSeconds;
+                if (covered >= 0.5) over50 += fieldSeconds;
+                if (covered > coverMost)
+                {
+                    coverMost = covered;
+                    coverMostAt = mid.TimeS;
+                }
                 if (row.Fields < rowFields) continue;
-                int n = drops.Length;
-                for (int i = 0; i < n; i++) radii[i] = drops[i].Radius;
+                int n = drops.Length, big = -1;
+                for (int i = 0; i < n; i++)
+                {
+                    radii[i] = drops[i].Radius;
+                    if (big < 0 || drops[i].Volume > drops[big].Volume) big = i;
+                }
                 Array.Sort(radii, 0, n);
+                string largest = big < 0 ? "     -      -     -"
+                    : $"{drops[big].X * 1e3,6:F2} {drops[big].Y * 1e3,6:F2} {100 * Cover(drops[big], gridX, gridY),3:F0} %";
                 Console.WriteLine($"  {mid.TimeS,6:F1} | {row.Speed / row.Fields,6:F1} {row.SpeedMax,5:F1} | {row.Tilt / row.Fields,4:F0} | {row.YawMax,4:F0} {row.RollMax,5:F0} | "
                     + $"{row.Onto / row.Fields,4:F1} {row.AlongMax,5:F1} | {row.Arrival / row.Fields,5:F2} | {lens.Arrived - arrived,7} {lens.Merged - merged,6} {lens.Shed - shed,4} | "
-                    + $"{n,5} {(n > 0 ? radii[n / 2] * 1e3 : 0),4:F2} {(n > 0 ? radii[n - 1] * 1e3 : 0),5:F2} {lens.Water * 1e9,6:F2} | {row.SlidingDropFields,7}");
+                    + $"{n,5} {(n > 0 ? radii[n / 2] * 1e3 : 0),4:F2} {(n > 0 ? radii[n - 1] * 1e3 : 0),5:F2} {lens.Water * 1e9,6:F2} | {row.SlidingDropFields,7} | {largest}");
                 arrived = lens.Arrived;
                 merged = lens.Merged;
                 shed = lens.Shed;
@@ -402,6 +472,8 @@ namespace Fpv450.FlightBench
             Console.WriteLine($"  {records} step records equal the log's bit for bit; {fields:F0} fields, wet in {100 * wetFields / Math.Max(1, fields):F0} % of them; "
                 + $"{lens.Arrived} drops arrived, {lens.Merged} merged, {lens.Shed} shed, {lens.Drops.Length} on the glass at the end (at most {most}), "
                 + $"{lens.Water * 1e9:F2} mm3 on the glass of {lens.ArrivedWater * 1e9:F2} arrived");
+            Console.WriteLine($"  a drop covered 30 % of the picture or more for {over30:F2} s, 50 % or more for {over50:F2} s (the share of the picture whose "
+                + $"chief rays meet its patch, drops of {CoverFrom * 1e3:F0} mm and more); the most {100 * coverMost:F0} % at {coverMostAt:F2} s");
             Console.WriteLine("  the drops' forces against their adhesion, by patch radius (each drop each field; the share of the adhesion the air's drag and the"
                 + " weight-and-frame force reached, mean and most; the most they reached together, taken as aligned):");
             Console.WriteLine("    patch radius    | drop-fields | sliding | air/hold mean  most | body/hold mean  most | both most");

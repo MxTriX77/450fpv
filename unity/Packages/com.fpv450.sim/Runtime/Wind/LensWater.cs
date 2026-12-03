@@ -11,7 +11,8 @@ namespace Fpv450.Sim.Wind
     /// - **Its size:** the water's Volume, and the contact patch on the glass: an ellipse of equal-area radius Radius, Elongation
     ///   times as long (along Axis) as it is wide, under a spherical cap of apex Height (the refracting surface). The cap is the
     ///   one that holds the water over the patch: at rest its angle lies between the receding and the advancing angle; a sheet an
-    ///   impact has just spread is flatter, and gathers (w23-storm-and-rain 1.1).
+    ///   impact has just spread is flatter, and gathers (w23-storm-and-rain 1.1), its water running along the glass as a film
+    ///   while it does (w24-flight-fixes 1.4): its centre moves, its Velocity stays 0.
     /// - **Its motion:** Velocity on the lens; Sliding while the forces on it beat its adhesion this field (it then lays Trail
     ///   points behind it). The long axis is the way it was last pushed.
     /// - **Its identity:** Id is unique over the flight; a merged drop keeps the larger one's.
@@ -255,7 +256,9 @@ namespace Fpv450.Sim.Wind
     ///   or sliding at Le Grand et al.'s speed, elongating and laying an LLD film past Cox–Voinov's dewetting speed; merging when
     ///   patches touch; shed past the glass's edge or when pulled off.
     /// - **Its patch** (w23 §3.1): a cap between the receding and the advancing angle; a wider patch recedes at Cox–Voinov's
-    ///   speed, so a sheet gathers into its drop.
+    ///   speed, so a sheet gathers into its drop. While its line recedes its water runs as a film under the specific force and
+    ///   the air's shear, the line downstream holding (w24-flight-fixes 1.4, D-148), and what of it lies past the glass's edge
+    ///   goes to the barrel: on a vertical lens a flooding sheet gathers low on the glass, not on the axis.
     /// - **Evaporation** (w23 §3.5): each drop by Hu and Larson's still-air law or Stone's under the air's wall shear, at the
     ///   rain's humidity; a trail's film at the wetted wall's rate. So the drops the forces never move fade.
     /// </summary>
@@ -277,6 +280,7 @@ namespace Fpv450.Sim.Wind
         const double Pi = 3.141592653589793;
         const double Homann = 1.312, Blasius = 0.332; // axisymmetric stagnation's f''(0) and the flat plate's (published)
         const double Hit = 0.75;                       // the radius on the blade where a disk's hit share is taken, R (numerical)
+        const double Joint = 1e-9;                     // m: a patch past the glass's edge by less is at the joint (numerical)
 
         // Riboux and Gordillo 2014 (published): the ejection time's 1.21, √3/2 and √12/π, the lift's 6/tan² 60° = 2 over 19.2
         // mean free paths, the suction's 0.3. Burzynski et al. 2020 (published): the ejected share 3.5β² − 0.7β + 0.02 over β 0.19.
@@ -758,27 +762,9 @@ namespace Fpv450.Sim.Wind
                 }
             }
 
-            // The share over the glass: the lamella's disc and the clear glass's, two circles. Their shared part's centroid lies
-            // the lamella's segment's share of the way from the axis to the impact (the two segments' moments about their chord
-            // cancel). The rest has passed the glass's edge.
-            double clear = s.ClearRadius, off = DetMath.Sqrt(x * x + y * y), area, along;
-            if (reach <= clear - off)
-            {
-                area = Pi * reach * reach;
-                along = 1;
-            }
-            else if (reach >= clear + off)
-            {
-                area = Pi * clear * clear;
-                along = 0;
-            }
-            else
-            {
-                double chord = (off * off + clear * clear - reach * reach) / (2 * off);
-                double lamella = Segment(reach, off - chord);
-                area = Segment(clear, chord) + lamella;
-                along = lamella / area;
-            }
+            // The share over the glass: the lamella's disc and the clear glass's, two circles (Over). The rest has passed the
+            // glass's edge.
+            double off = DetMath.Sqrt(x * x + y * y), area = Over(off, reach, out double along);
             double kept = carried * (area / (Pi * reach * reach));
             ShedWater += carried - kept;
 
@@ -803,6 +789,33 @@ namespace Fpv450.Sim.Wind
             }
             Combine(near, cx, cy, kept, patch, 0, 0);
             Merged++;
+        }
+
+        // The part of a disc of radius about a centre off from the glass's axis that lies over the clear glass, two circles: its
+        // area, and how far along the way from the axis to the disc's centre its centroid lies, the disc's segment's share of it
+        // (the two circular segments share their chord, so their moments about it cancel). None for a disc wholly past the edge.
+        double Over(double off, double radius, out double along)
+        {
+            double clear = _lens.ClearRadius;
+            if (radius <= clear - off)
+            {
+                along = 1;
+                return Pi * radius * radius;
+            }
+            if (radius >= clear + off)
+            {
+                along = 0;
+                return Pi * clear * clear;
+            }
+            if (radius <= off - clear)
+            {
+                along = 1;
+                return 0;
+            }
+            double chord = (off * off + clear * clear - radius * radius) / (2 * off);
+            double disc = Segment(radius, off - chord), area = Segment(clear, chord) + disc;
+            along = disc / area;
+            return area;
         }
 
         // Whether a lamella of radius reach about (x, y) reaches drop i's patch.
@@ -869,7 +882,9 @@ namespace Fpv450.Sim.Wind
                 d.Volume -= lost;
                 EvaporatedWater += lost;
             }
+            double before = d.Radius;
             Recede(ref d, dt);
+            double gathered = before - d.Radius;
 
             double sag = Sag(d.X, d.Y);
             Double3 rho = new Double3(d.X, d.Y, -sag);
@@ -909,7 +924,7 @@ namespace Fpv450.Sim.Wind
                 d.VelocityX = d.VelocityY = 0;
                 d.Elongation = 1;
                 d.Sliding = false;
-                return true;
+                return !(gathered > 0) || Run(i, ft, ue, layer, before, gathered, dt);
             }
 
             // Sliding (Le Grand et al.'s quasi-steady speed), its elongation, its trail.
@@ -943,6 +958,40 @@ namespace Fpv450.Sim.Wind
                 if (d.Volume < _minVolume) return Gone(i, Fate.Spent);
             }
             if (d.X * d.X + d.Y * d.Y > s.ClearRadius * s.ClearRadius) return Gone(i, Fate.Shed);
+            return true;
+        }
+
+        // A held patch whose line receded this field (w24-flight-fixes 1.4, D-148; lens-drops.md §10): its water runs as a
+        // film of the patch's mean thickness h at the field's start (assumed: the slow end; a paraboloid of the same volume
+        // moves its water twice as fast), ρ·f·h²/(3μ) under the specific force along the glass and
+        // τ·h/(2μ) under the air's shear (τ = μ_air·u_e/δ over the sublayer), the line downstream holding, so the centre moves
+        // that way no further than the radius fell. Then what of the patch lies past the glass's edge is on the barrel, as an
+        // impact's lamella: its share of the water leaves, and the drop is the part over the glass, at its centroid. False when
+        // none is left.
+        bool Run(int i, in Double3 ft, in Double3 ue, double layer, double before, double gathered, double dt)
+        {
+            ref LensDrop d = ref _drops[i];
+            LensSpec s = _lens;
+            double h = d.Volume / (Pi * before * before);
+            Double3 film = ft * (RainPreset.WaterDensity * h * h / (3 * s.WaterViscosity))
+                + ue * (_airViscosity / layer * h / (2 * s.WaterViscosity));
+            double speed = DetMath.Sqrt(film.X * film.X + film.Y * film.Y);
+            if (speed > 0)
+            {
+                double drift = DetMath.Min(speed * dt, gathered);
+                d.X += film.X / speed * drift;
+                d.Y += film.Y / speed * drift;
+            }
+            double off = DetMath.Sqrt(d.X * d.X + d.Y * d.Y);
+            if (!(off + d.Radius > s.ClearRadius + Joint)) return true;
+            double area = Over(off, d.Radius, out double along), kept = d.Volume * (area / (Pi * d.Radius * d.Radius));
+            if (!(kept > _minVolume)) return Gone(i, Fate.Shed);
+            ShedWater += d.Volume - kept;
+            d.Volume = kept;
+            d.X *= along;
+            d.Y *= along;
+            d.Radius = DetMath.Sqrt(area / Pi);
+            Shape(ref d);
             return true;
         }
 
