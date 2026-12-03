@@ -147,6 +147,7 @@ namespace Fpv450.Feed
                           $"entrance pupil {2e3f * LensMap.PupilRadiusM:0.00} mm across at {pupilDepth * 1e3f:0.00} mm behind the apex (the picture's corner at the clear radius)");
             }
             Feed.LensGlass = new Vector4(map.ClearRadius * 1e3f, map.CurvatureRadius * 1e3f, LensMap.PupilRadiusM * 1e3f, pupilDepth * 1e3f);
+            Feed.LensSteep = map.Steep;
             Feed.LensWet = true;
         }
 

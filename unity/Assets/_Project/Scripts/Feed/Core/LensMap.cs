@@ -41,6 +41,17 @@ namespace Fpv450.Feed
     /// Quéré). Its water is drawn as the pearls it gathers into: the rivulet the stretch's water makes at the receding angle,
     /// broken at Plateau–Rayleigh's wavelength (assumed for a rivulet), each pearl a cap at the receding angle holding its
     /// wavelength's water. They image as small drops do, so a trail is a row of soft, smeared spots.</para>
+    /// <para><b>Steep lenses</b> (w23-storm-and-rain 1.6, design.md §1.6; D-147's coated lens). A cap past a hemisphere overhangs
+    /// its contact line: its surface is no height over the glass, and under 90° a ray's shift in a tall cap and the rays that
+    /// meet it from dry glass are not in a slope either. So a lens whose receding angle is <see cref="SteepFrom"/> or more is
+    /// <see cref="Steep"/>, and its map holds each cap itself, a segment of a sphere, for the pass to meet with every ray. A
+    /// cell is two texels side by side, and keeps the cap whose outline (its widest circle: the contact line under 90°, the
+    /// equator past it) is the nearest. Texel A: the cap's centre from the cell's centre (X, Y, mm), its sphere's centre over
+    /// the glass (mm, under the glass for a cap under 90°) and its patch's radius (mm; 0 for dry glass). Texel B: the cap's
+    /// stretch S (m11, m12, m22) and the cell centre's distance inside the outline (mm). A sliding drop's cap, the round cap
+    /// over an elliptical patch, is an ellipsoid; under S = a·aᵀ/√e + (1 − a·aᵀ)·√e of the glass's two directions (a its long
+    /// axis, e its elongation) it is the round cap's sphere again, so one description holds every cap. A bare lens (20°) is not
+    /// steep: its map and its drawing are as they were.</para>
     /// </remarks>
     public sealed class LensMap
     {
@@ -72,14 +83,28 @@ namespace Fpv450.Feed
         /// A pearl under this patch radius is left undrawn (numerical: half a texel, under it the map cannot hold its slope).
         public const float MinPearlRadiusM = 0.0045f / Size;
 
+        /// The receding angle from which a lens is steep, rad: 27.46° (derived, w23-storm-and-rain design.md §1.6: the critical
+        /// angle 48.61° less the steepest ray of the picture in the water, 21.15°, so from it a resting cap's rim can reflect a
+        /// ray). Bare glass's 20° is under it, every coating's (29° worn out to 97° fresh) over it.
+        public const float SteepFrom = 27.46f * (float)(Math.PI / 180);
+
+        // A steep lens's cap is written out to where a ray leaning 30° toward it can still meet it (numerical: over the
+        // steepest ray's 28.74° from the glass's normal).
+        const float LeanSin = 0.5f, LeanCos = 0.8660254f;
+
         /// The texels: Size × Size × 4 floats, row-major from (−ClearRadius, −ClearRadius): the signed distance to the contact
-        /// line (mm, + in water), the slope ∂h/∂X and ∂h/∂Y, the curvature (1/mm).
+        /// line (mm, + in water), the slope ∂h/∂X and ∂h/∂Y, the curvature (1/mm). A <see cref="Steep"/> lens's are its caps'
+        /// spheres, two texels a cell (see the class's remarks).
         public readonly float[] Texels = new float[Size * Size * 4];
 
         /// The glass's clear radius and radius of curvature, m (the physics' LensSpec), and water's receding angle on it, rad.
         public readonly float ClearRadius, CurvatureRadius, RecedingAngle;
 
-        readonly float _texel, _tanHalf, _capShape, _rivulet;
+        /// The lens is steep (a receding angle of <see cref="SteepFrom"/> or more): the map holds its caps as spheres and the
+        /// feed's lens pass draws them by its FEED_LENS_STEEP variant (see the class's remarks).
+        public readonly bool Steep;
+
+        readonly float _texel, _tanHalf, _capShape, _rivulet, _tanReceding;
 
         /// Any water drawn since <see cref="Clear"/>.
         public bool Wet { get; private set; }
@@ -90,14 +115,17 @@ namespace Fpv450.Feed
 
         /// <param name="clearRadius">The front glass's clear radius, m (LensSpec.ClearRadius).</param>
         /// <param name="curvatureRadius">Its radius of curvature, m (LensSpec.CurvatureRadius; +∞ for flat glass).</param>
-        /// <param name="recedingAngle">Water's receding angle on it, rad (LensSpec.RecedingAngle): the pearls' angle.</param>
+        /// <param name="recedingAngle">Water's receding angle on it, rad (LensSpec.RecedingAngle, the flight's drawn lens): the
+        /// pearls' angle, and whether the lens is <see cref="Steep"/>.</param>
         public LensMap(float clearRadius, float curvatureRadius, float recedingAngle)
         {
-            if (!(clearRadius > 0 && curvatureRadius > clearRadius && recedingAngle > 0 && recedingAngle < Math.PI / 2))
-                throw new ArgumentException("the glass needs a clear radius under its curvature and a receding angle in (0, 90°)");
+            if (!(clearRadius > 0 && curvatureRadius > clearRadius && recedingAngle > 0 && recedingAngle < Math.PI))
+                throw new ArgumentException("the glass needs a clear radius under its curvature and a receding angle in (0, 180°)");
             ClearRadius = clearRadius;
             CurvatureRadius = curvatureRadius;
             RecedingAngle = recedingAngle;
+            Steep = recedingAngle >= SteepFrom;
+            _tanReceding = (float)Math.Tan(recedingAngle);
             _texel = 2f * clearRadius / Size;
             _tanHalf = (float)Math.Tan(recedingAngle / 2);
             _capShape = (float)(Math.PI / 6 * _tanHalf * (3 + _tanHalf * _tanHalf)); // a cap at θ: V = shape·r³
@@ -109,6 +137,13 @@ namespace Fpv450.Feed
         /// Dries the map.
         public void Clear()
         {
+            if (Steep)
+            {
+                Array.Clear(Texels, 0, Texels.Length); // a dry cell holds no cap: a patch of no radius
+                Wet = false;
+                Drops = Pearls = 0;
+                return;
+            }
             float dry = -1f; // mm: well past the feather, so a dry texel covers nothing
             for (int i = 0; i < Texels.Length; i += 4)
             {
@@ -153,6 +188,11 @@ namespace Fpv450.Feed
         // contact line its slope is the rim's, so the pass's bilinear read is right up to the line.
         void Cap(float cx, float cy, float r, float h, float e, float ax, float ay)
         {
+            if (Steep)
+            {
+                Sphere(cx, cy, r, h, e, ax, ay);
+                return;
+            }
             float norm = (float)Math.Sqrt(ax * ax + ay * ay);
             if (norm > 0) { ax /= norm; ay /= norm; } else { ax = 1f; ay = 0f; }
             float se = (float)Math.Sqrt(e), a = r * se, b = r / se;
@@ -189,6 +229,77 @@ namespace Fpv450.Feed
                 }
             }
             Wet = true;
+        }
+
+        // A steep lens's cap (see the class's remarks): the same cap, a segment of the sphere of radius R = (r² + h²)/2h whose
+        // centre lies h − R over the glass, at any angle (tan(θ/2) = h/r; past 90° the centre is over the glass and h > r).
+        // Every cell within its reach keeps it where its outline is the nearer (the larger signed distance): the reach is the
+        // outline, how far past it a ray leaning α can still meet the cap, (R + (h − R)·sin α)/cos α − outline for a cap
+        // steeper than 90° − α, a ray's share of the pupil and half a cell's diagonal. The patch's radius is held, not the
+        // sphere's: a flat sheet's sphere is metres across, and its radius less its centre's height would lose the patch in
+        // single precision.
+        void Sphere(float cx, float cy, float r, float h, float e, float ax, float ay)
+        {
+            float norm = (float)Math.Sqrt(ax * ax + ay * ay);
+            if (norm > 0) { ax /= norm; ay /= norm; } else { ax = 1f; ay = 0f; }
+            float se = (float)Math.Sqrt(e);
+            float R = (r * r + h * h) / (2f * h), zc = h - R;
+            float outline = zc > 0 ? R : r;
+            float m11 = ax * ax / se + ay * ay * se, m12 = ax * ay * (1f / se - se), m22 = ay * ay / se + ax * ax * se;
+            float lean = R * LeanSin + zc > 0 ? Math.Max(0f, (R + zc * LeanSin) / LeanCos - outline) : 0f; // none under 90° − α
+            float margin = lean + SampleRadiusM + 1.12f * _texel;
+            float reach = (outline + margin) * se;
+            int c0 = Math.Max(0, (int)Math.Floor((cx - reach + ClearRadius) / (2f * _texel))), c1 = Math.Min(Size / 2 - 1, (int)Math.Floor((cx + reach + ClearRadius) / (2f * _texel)));
+            int j0 = Math.Max(0, (int)Math.Floor((cy - reach + ClearRadius) / _texel)), j1 = Math.Min(Size - 1, (int)Math.Floor((cy + reach + ClearRadius) / _texel));
+            for (int j = j0; j <= j1; j++)
+            {
+                float y = -ClearRadius + (j + 0.5f) * _texel - cy;
+                for (int c = c0; c <= c1; c++)
+                {
+                    float x = -ClearRadius + (2 * c + 1) * _texel - cx;
+                    // The cell's centre from the cap's, in the cap's stretched frame, where the outline is a circle; its radius
+                    // there over its gradient is first order to the outline over the glass (a round cap's outline − ρ exactly), m.
+                    float sx = m11 * x + m12 * y, sy = m12 * x + m22 * y, rho = (float)Math.Sqrt(sx * sx + sy * sy);
+                    float gx = m11 * sx + m12 * sy, gy = m12 * sx + m22 * sy;
+                    float sd = rho > 1e-9f ? Math.Min(outline / se, (outline - rho) * rho / (float)Math.Sqrt(gx * gx + gy * gy)) : outline / se;
+                    if (sd < -margin) continue;
+                    int at = (j * Size + 2 * c) * 4;
+                    if (Texels[at + 3] > 0 && sd * 1e3f <= Texels[at + 7]) continue;
+                    Texels[at] = -x * 1e3f;
+                    Texels[at + 1] = -y * 1e3f;
+                    Texels[at + 2] = zc * 1e3f;
+                    Texels[at + 3] = r * 1e3f;
+                    Texels[at + 4] = m11;
+                    Texels[at + 5] = m12;
+                    Texels[at + 6] = m22;
+                    Texels[at + 7] = sd * 1e3f;
+                }
+            }
+            Wet = true;
+        }
+
+        /// <summary>
+        /// Whether texel (i, j)'s centre lies in the water, and how steep the water's surface is over it, 0 level to 1,
+        /// whichever way the map holds its caps (a bench's picture of the glass, the tests): on a bare lens inside the contact
+        /// line, the slope over the receding angle's; on a <see cref="Steep"/> lens inside the cap's outline, the sine of the
+        /// surface's tilt (1 upright, at a bead's equator).
+        /// </summary>
+        public bool Water(int i, int j, out float steepness)
+        {
+            steepness = 0f;
+            if (!Steep)
+            {
+                int t = (j * Size + i) * 4;
+                if (!(Texels[t] > 0)) return false;
+                steepness = Math.Min(1f, (float)Math.Sqrt(Texels[t + 1] * Texels[t + 1] + Texels[t + 2] * Texels[t + 2]) / _tanReceding);
+                return true;
+            }
+            int at = (j * Size + (i & ~1)) * 4;
+            if (!(Texels[at + 3] > 0 && Texels[at + 7] > 0)) return false;
+            float sx = Texels[at + 4] * Texels[at] + Texels[at + 5] * Texels[at + 1], sy = Texels[at + 5] * Texels[at] + Texels[at + 6] * Texels[at + 1];
+            float radius2 = Texels[at + 3] * Texels[at + 3] + Texels[at + 2] * Texels[at + 2];
+            steepness = Math.Min(1f, (float)Math.Sqrt((sx * sx + sy * sy) / radius2));
+            return true;
         }
 
         /// <summary>A map as a file (a bench's lens: RainFields' -dump, NoclipFeed's -feedlens): the glass, the counts and the texels.</summary>
