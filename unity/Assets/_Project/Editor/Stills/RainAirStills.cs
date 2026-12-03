@@ -135,7 +135,7 @@ namespace Fpv450
                     Shoot(rig, target, bare, Path.Combine(folder, light + "_sunny.png"));
                     lines.Add(string.Format(CultureInfo.InvariantCulture, "{0}: the sun {1:0.0}° up, {2:0.0} cd/m² under the rain's cloud, exposure {3:0.000} ms",
                         light, look.State.SunElevationDeg, RainStreaks.SceneLuminance(look.State.SunElevationDeg), frame.ExposureS * 1e3));
-                    foreach ((string name, RainLevel level) in new[] { ("rain", RainLevel.Rain), ("severe", RainLevel.SevereRain) })
+                    foreach ((string name, RainLevel level) in new[] { ("rain", RainLevel.Rain), ("severe", RainLevel.SevereThunderstorm) })
                     {
                         double rate = WetSurfaces.ClassMiddle(level);
                         RainPreset p = RainPreset.Of(level);
@@ -171,8 +171,8 @@ namespace Fpv450
                 look.UpdateFog(camera);
                 frame.ExposureS = RainStreaks.ExposureS(look.State.SunElevationDeg);
                 foreach ((string name, RainLevel level, double rate) in new[]
-                         { ("rain", RainLevel.Rain, WetSurfaces.ClassMiddle(RainLevel.Rain)), ("severe", RainLevel.SevereRain, WetSurfaces.ClassMiddle(RainLevel.SevereRain)),
-                           ("severe's most", RainLevel.SevereRain, RainPreset.Of(RainLevel.SevereRain).RateHi) })
+                         { ("rain", RainLevel.Rain, WetSurfaces.ClassMiddle(RainLevel.Rain)), ("severe", RainLevel.SevereThunderstorm, WetSurfaces.ClassMiddle(RainLevel.SevereThunderstorm)),
+                           ("severe's most", RainLevel.SevereThunderstorm, RainPreset.Of(RainLevel.SevereThunderstorm).RateHi) })
                     foreach (float speed in new[] { 0f, 20f })
                     {
                         frame.CameraVelocity = nose * speed;
