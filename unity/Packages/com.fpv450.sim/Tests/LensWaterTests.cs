@@ -616,7 +616,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(drop.Radius, Is.EqualTo(rest).Within(1e-6).Percent, "at its cap");
             Assert.That(drop.Volume, Is.EqualTo(sheet.Volume), "nothing passed the edge");
             Assert.That(drop.Y, Is.EqualTo(y).Within(1e-6).Percent, "the law, written again");
-            Assert.That(drop.Y, Is.InRange(-1.6e-3, -1.0e-3), "low on the glass, not on the axis (hand -1.31 mm)");
+            Assert.That(drop.Y, Is.InRange(-1.6e-3, -1.0e-3), "low on the glass, not on the axis (hand -1.30 mm)");
             Assert.That(drop.Y - drop.Radius, Is.InRange(-3.5e-3, -2.9e-3), "its low line (hand -3.19 mm)");
             Assert.That(lens.Water + lens.SplashedWater + lens.ShedWater, Is.EqualTo(lens.ArrivedWater).Within(1e-9).Percent);
         }

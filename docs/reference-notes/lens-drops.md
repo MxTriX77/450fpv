@@ -225,7 +225,7 @@ Hand (lens_water.py, film(); still saturated air, a vertical lens, the film alon
 
 | A sheet over the whole glass | its cap's radius | the low line ends | the drop's centre |
 |---|---|---|---|
-| 1.88 mm³ (2.5 mm at 15 m/s; 30 µm, the film at 2.5 → 3.7 → 5.6 → 8.9 → 15 → 27 mm/s a field) | 1.89 mm | −3.19 mm, holding from the sixth field | −1.31 mm |
+| 1.88 mm³ (2.5 mm at 15 m/s; 30 µm, the film at 2.5 → 3.7 → 5.5 → 8.8 → 15 → 27 → 51 mm/s a field) | 1.89 mm | −3.19 mm, holding from the sixth field | −1.30 mm |
 | 3.00 mm³ (2.5 mm at 8 m/s) | 2.20 mm | −3.88 mm | −1.68 mm |
 | 4.06 mm³ (about w24 flight 18's drop as it formed) | 2.44 mm | −4.27 mm | −1.83 mm |
 
@@ -236,7 +236,7 @@ Hand (lens_water.py, film(); still saturated air, a vertical lens, the film alon
 | at 10 m/s | 2.55 mm, 26 µm | 1.23 mm | −0.41 mm |
 | at 15 m/s | 2.90 mm, 19 µm (0.51 mm³ kept) | 1.22 mm | −0.41 mm |
 
-On a lens facing up the film's pull is radial, so a sheet on the axis gathers on its centroid as before. A 1 mm drop at 15 m/s 3.5 mm under the axis leaves 0.646 of its lamella, centred 2.64 mm under the axis with a patch of 2.33 mm: past the glass's edge from the start, so its first field sends about 0.7 % to the barrel and it gathers against the edge. So a single flood rests some 1.3–1.8 mm under the axis with its low line 0.2–1.3 mm over the rim, not on the rim: the film starts too slow for the line, and the line has climbed by the time the film outruns it. In flight the frame's forces and the air's shear, outward from the stagnation point, add their own run.
+On a lens facing up the film's pull is radial, so a sheet on the axis gathers on its centroid as before. A 1 mm drop at 15 m/s 3.5 mm under the axis leaves 0.646 of its lamella, centred 2.64 mm under the axis with a patch of 2.33 mm: past the glass's edge from the start, so its first field sends 0.69 % to the barrel; its drop rests 2.86 mm under the axis, its low line 0.59 mm inside the edge. So a single flood rests some 1.3–1.8 mm under the axis with its low line 0.2–1.3 mm over the rim, not on the rim: the film starts too slow for the line, and the line has climbed by the time the film outruns it. In flight the frame's forces and the air's shear, outward from the stagnation point, add their own run.
 
 **Merging (assumed).** A merged drop's patch keeps both patches' area; a merged footprint relaxes slowly, the line pinned where it was (published in kind: Andrieu, Beysens, Nikolayev and Pomeau 2002, J. Fluid Mech. 453, recalled, not re-read). It then recedes to its cap.
 
