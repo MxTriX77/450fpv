@@ -2,8 +2,11 @@
 Palmer's shape, its intercept set so the drops carry the flight's rate), the drops reaching the lens's dome by their velocity
 relative to the camera (hover, into and away from a wind, forward flight), what an impact leaves and how far it spreads, a
 drop's adhesion against gravity and the air's shear at the lens, its sliding speed and its trail, and a prop disk's share of
-the drops crossing it. Independent arithmetic: nothing here is read from the C#; the drone's numbers are drone.json's, the
-lens's are lens-drops.md's."""
+the drops crossing it. Then w23-storm-and-rain 1.1's (D-144): an impact's splash by Riboux and Gordillo's parameter and
+Burzynski et al.'s ejected share, the lamella's share over the glass, the sheet gathering at the dewetting speed, the momentum
+share of the water it meets, a drop's evaporation (still air and in the lens's shear), a trail film's, the frame forces of a
+sharp yaw and the vibration a drop would need. Independent arithmetic: nothing here is read from the C#; the drone's numbers
+are drone.json's, the lens's are lens-drops.md's."""
 import json
 import math
 import os
@@ -36,6 +39,16 @@ HOMANN = 1.312          # axisymmetric stagnation flow's f''(0) (published)
 BLASIUS = 0.332         # flat plate (published)
 
 EDGES = [0.1, 0.2, 0.3, 0.5, 0.7, 1.0, 1.3, 1.7, 2.2, 2.8, 3.5, 4.5, 6.0]   # mm
+
+# w23-storm-and-rain 1.1 (lens-drops.md sections 9-12)
+MEAN_FREE_PATH = 68e-9  # air's mean free path at 1 atm, m (published)
+RG_ONSET = 0.14         # Riboux and Gordillo 2014: splash from this beta (published)
+EJECT_ONSET = 0.19      # Burzynski et al. 2020: the ejected share's fit holds above this beta (published)
+REBOUND = math.radians(100)   # Antonini et al. 2013: rebound only above this receding angle (published)
+T_AIR = 15.0            # the sim's ISA air, C (published)
+HUMIDITY = 0.90         # relative humidity in rain (assumed; measured 80-97 %)
+D_V = 2.34e-5           # water vapour's diffusivity in air at 15 C, m2/s (published)
+R_V = 461.5             # water vapour's gas constant, J/(kg K) (published)
 
 
 def fall(d_mm):
@@ -124,6 +137,239 @@ def bl_share(h, u_n, u_t):
     d = min(d1, d2)
     x = h / d
     return x * x / 3 if x <= 1 else 1 - 2 / (3 * x)
+
+
+def splash_beta(d, v):
+    """Riboux and Gordillo 2014's splash parameter for a water drop of diameter d (m) at normal speed v (m/s) in air:
+    the ejection time from sqrt(3)/2 / (Re sqrt(t)) + 1/We = 1.21 t^(3/2) (radius-based Re, We), the sheet's speed and
+    thickness there, the lift's lubrication and suction terms."""
+    r = d / 2
+    re = RHO_W * v * r / MU_W
+    we = RHO_W * v * v * r / GAMMA
+    lo, hi = 1e-12, 1e3
+    for _ in range(200):
+        t = math.sqrt(lo * hi)
+        if 1.21 * t ** 1.5 - math.sqrt(3) / 2 / (re * math.sqrt(t)) - 1 / we > 0:
+            hi = t
+        else:
+            lo = t
+    vt = math.sqrt(3) / 2 * v / math.sqrt(t)
+    ht = math.sqrt(12) / math.pi * r * t ** 1.5
+    kl = 6 / math.tan(math.radians(60)) ** 2 * math.log(1 + ht / (19.2 * MEAN_FREE_PATH))
+    mu_g = NU_A * RHO_A
+    return math.sqrt((kl * mu_g * vt + 0.3 * RHO_A * vt * vt * ht) / (2 * GAMMA))
+
+
+def ejected(beta):
+    """Burzynski, Roisman and Bansmer 2020, eq. 4.5: the share of the drop's volume ejected as secondary droplets."""
+    return min(1.0, 3.5 * beta * beta - 0.7 * beta + 0.02) if beta > EJECT_ONSET else 0.0
+
+
+def laan_radius(d, v):
+    we = RHO_W * d * v * v / GAMMA
+    re = RHO_W * v * d / MU_W
+    root = math.sqrt(we * re ** -0.4)
+    return 0.5 * d * re ** 0.2 * root / (LAAN_A + root)
+
+
+def overlap(dist, radius):
+    """The lamella's disc (radius, its centre dist from the glass's axis) over the clear glass: the area, and how far along
+    the way from the axis to the impact the shared part's centroid lies (0-1)."""
+    a = A_CLEAR
+    if radius <= a - dist:
+        return math.pi * radius * radius, 1.0
+    if radius >= a + dist:
+        return math.pi * a * a, 0.0
+    xc = (dist * dist + a * a - radius * radius) / (2 * dist)
+    ag, al = math.acos(xc / a), math.acos((dist - xc) / radius)
+    seg_g = a * a * (ag - math.sin(ag) * math.cos(ag))
+    seg_l = radius * radius * (al - math.sin(al) * math.cos(al))
+    return seg_g + seg_l, seg_l / (seg_g + seg_l)
+
+
+def cap_shape(theta):
+    t = math.tan(theta / 2)
+    return math.pi / 6 * t * (3 + t * t)
+
+
+def slope(volume, radius):
+    """tan(theta/2) of the cap holding volume over a patch of radius: t (3 + t^2) = 6 V / (pi r^3)."""
+    q = 3 * volume / (math.pi * radius ** 3)
+    s = math.sqrt(q * q + 1)
+    return (s + q) ** (1 / 3) - (s - q) ** (1 / 3)
+
+
+def saturation(t_c):
+    """Bolton 1980: saturated vapour's density, kg/m3."""
+    return 611.2 * math.exp(17.67 * t_c / (t_c + 243.5)) / (R_V * (t_c + 273.15))
+
+
+def nusselt(peclet, theta):
+    """A wet patch's mass transfer, Q = Nu D dc r: Hu and Larson's still-air cap, Stone 1989's patch in a shear above
+    Pe 10, a straight bridge between."""
+    still = math.pi * (1.30 + 0.27 * theta * theta)
+    def stone(pe):
+        return 2.157 * pe ** (1 / 3) + 3.55 * pe ** (-1 / 6)
+    return stone(peclet) if peclet >= 10 else still + (stone(10) - still) * peclet / 10
+
+
+def life(r0, shear, humidity=HUMIDITY, warmth=0.0, theta=TH_R):
+    """Seconds for a drop resting at theta (then receding at the receding angle) to evaporate in a wall shear (1/s)."""
+    dc = saturation(T_AIR + warmth) - humidity * saturation(T_AIR)
+    v, r, t, dt = cap_shape(theta) * r0 ** 3, r0, 0.0, 0.02
+    while v > cap_shape(TH_R) * 25e-6 ** 3:
+        th = 2 * math.atan(slope(v, r))
+        v -= nusselt(shear * r * r / D_V, th) * D_V * dc / RHO_W * r * dt
+        if v <= 0:
+            break
+        r = min(r, (v / cap_shape(TH_R)) ** (1 / 3))
+        t += dt
+    return t
+
+
+def storm():
+    print("== w23 1.1: an impact's splash (Riboux and Gordillo's beta; Burzynski et al.'s ejected share)")
+    print(f"  check: 1 mm at 75 m/s beta {splash_beta(1e-3, 75):.3f} (Burzynski et al. state 0.64)")
+    for d_mm in (0.3, 1.0, 2.5):
+        lo, hi = 0.5, 80.0
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            if splash_beta(d_mm * 1e-3, mid) > RG_ONSET:
+                hi = mid
+            else:
+                lo = mid
+        row = "  ".join(f"{v:2d} m/s beta {splash_beta(d_mm * 1e-3, v):.3f} ejected {ejected(splash_beta(d_mm * 1e-3, v)) * 100:4.1f} %"
+                        for v in (5, 10, 15, 20, 30))
+        print(f"  D {d_mm} mm: splashes from {lo:4.1f} m/s;  {row}")
+
+    print("== the lamella on the glass: spread radius, mean thickness (Roisman's 0.79 D Re^-0.4), time to spread (Lagubeau),")
+    print("   the share over the glass for an impact on the axis and 3 mm off it, the water kept (less the ejected share)")
+    for d_mm, v in ((0.3, 5), (0.3, 15), (0.7, 15), (1.0, 5), (1.0, 15), (1.5, 15), (2.5, 8), (2.5, 15), (2.5, 25), (4.0, 15)):
+        d = d_mm * 1e-3
+        vol = math.pi / 6 * d ** 3
+        re = RHO_W * v * d / MU_W
+        we = RHO_W * d * v * v / GAMMA
+        rm = max(laan_radius(d, v), (vol / cap_shape(TH_A)) ** (1 / 3))
+        tau = (0.42 * re ** 0.1 * we ** 0.25 - 0.25) * d / v
+        kept = vol * (1 - ejected(splash_beta(d, v)))
+        a0, _ = overlap(0.0, rm)
+        a3, f3 = overlap(3e-3, rm)
+        print(f"  D {d_mm} mm at {v:2d} m/s: R {rm * 1e3:5.2f} mm  film {vol / (math.pi * rm * rm) * 1e6:5.1f} um ({0.79 * d * re ** -0.4 * 1e6:5.1f})  "
+              f"in {tau * 1e3:4.2f} ms  share {a0 / (math.pi * rm * rm):4.2f} / {a3 / (math.pi * rm * rm):4.2f}  "
+              f"kept {kept * a0 / (math.pi * rm * rm) * 1e9:6.3f} / {kept * a3 / (math.pi * rm * rm) * 1e9:6.3f} of {vol * 1e9:6.3f} mm3  "
+              f"(sheet radius {math.sqrt(a0 / math.pi) * 1e3:4.2f} / {math.sqrt(a3 / math.pi) * 1e3:4.2f} mm, centroid {f3 * 3:4.2f} mm out)")
+
+    print("== the sheet gathering: the receding line's speed (Cox-Voinov), a sheet over the whole glass to its cap")
+    ca_star = TH_R ** 3 / (9 * ELL)
+    u_rec = ca_star * GAMMA / MU_W
+    print(f"  the line recedes at up to {u_rec * 100:.2f} cm/s ({u_rec * 0.02 * 1e3:.2f} mm a field)")
+    for vol_mm3 in (0.5, 2.0, 5.0):
+        vol = vol_mm3 * 1e-9
+        r, t, steps = A_CLEAR, 0.0, 0
+        r_r = (vol / cap_shape(TH_R)) ** (1 / 3)
+        while r > r_r and steps < 1000:
+            x = slope(vol, r) / math.tan(TH_R / 2)
+            r = max(r_r, r - u_rec * (1 - x ** 3) * 0.02)
+            steps += 1
+        print(f"  {vol_mm3} mm3 over the whole glass (film {vol / (math.pi * A_CLEAR ** 2) * 1e6:4.1f} um, {math.degrees(2 * math.atan(slope(vol, A_CLEAR))):4.2f} deg) "
+              f"gathers to r {r_r * 1e3:4.2f} mm in {steps} fields ({steps * 0.02:.2f} s)")
+
+    print("== the water a lamella meets: the share it carries with it (momentum of an inelastic merge)")
+    for d_mm, met in ((0.3, 1.0), (1.0, 1.0), (2.5, 1.0), (2.5, 0.1), (4.0, 2.0)):
+        vol = math.pi / 6 * d_mm ** 3
+        print(f"  D {d_mm} mm ({vol:6.3f} mm3) meeting {met} mm3 at rest carries {vol / (vol + met) * 100:5.1f} % of it")
+
+    print("== evaporation: the vapour's drive, a drop's life in still air (Hu and Larson; Picknett and Bexon's modes)")
+    dc = saturation(T_AIR) * (1 - HUMIDITY)
+    print(f"  saturated vapour at {T_AIR} C {saturation(T_AIR) * 1e3:.3f} g/m3; at {HUMIDITY * 100:.0f} % the drive is {dc * 1e3:.3f} g/m3; "
+          f"D dc / rho_w {D_V * dc / RHO_W:.3e} m2/s")
+    for r_mm in (0.05, 0.1, 0.3, 0.5, 1.0, 1.5):
+        r0 = r_mm * 1e-3
+        closed = 3 * cap_shape(TH_R) * RHO_W * r0 * r0 / (2 * math.pi * (1.30 + 0.27 * TH_R ** 2) * D_V * dc)
+        print(f"  r {r_mm:4.2f} mm ({cap_shape(TH_R) * r0 ** 3 * 1e9:8.5f} mm3): closed form {closed:7.1f} s; stepped to the 25 um cap "
+              f"{life(r0, 0):7.1f} s; landed at the advancing angle {life(r0, 0, theta=TH_A):7.1f} s; 85 % {life(r0, 0, 0.85):7.1f} s, "
+              f"95 % {life(r0, 0, 0.95):7.1f} s, 97 % {life(r0, 0, 0.97):7.1f} s; glass 1 K warm {life(r0, 0, warmth=1.0):7.1f} s")
+
+    print("== evaporation in the lens's shear (Stone's patch): the wall shear 2 mm off the axis, a drop's life there")
+    for speed, pitch in ((5, 8), (10, 15), (15, 20), (20, 25), (25, 30)):
+        un, ut = speed * math.cos(math.radians(pitch)), speed * math.sin(math.radians(pitch))
+        k = 2 / math.pi * un / A_BARREL
+        layer = min(math.sqrt(NU_A / k) / HOMANN, math.sqrt(NU_A * A_BARREL / ut) / BLASIUS)
+        ue = math.hypot(ut, 2 / math.pi * un * 2e-3 / math.sqrt(A_BARREL ** 2 - 4e-6))
+        shear = ue / layer
+        h_wall = max(0.763 * (NU_A / D_V) ** 0.4 * D_V * math.sqrt(k / NU_A), BLASIUS * (NU_A / D_V) ** (1 / 3) * D_V * math.sqrt(ut / (NU_A * A_BARREL)))
+        lives = "  ".join(f"r {r_mm} mm Pe {shear * (r_mm * 1e-3) ** 2 / D_V:7.1f} {life(r_mm * 1e-3, shear):6.1f} s" for r_mm in (0.1, 0.3, 1.0))
+        print(f"  {speed:2d} m/s pitched {pitch:2d}: layer {layer * 1e6:5.1f} um, shear {shear:8.0f} 1/s;  {lives};  "
+              f"wall {h_wall:.3f} m/s, a 4 um trail film {4e-6 * RHO_W / (h_wall * dc):5.1f} s")
+
+    print("== a sharp yaw: the lens's acceleration at its arm, the force on a drop against its adhesion")
+    arm = DRONE["camera"]["lens_m"]["value"][2]
+    for rate_deg, ramp in ((600, 0.05), (math.degrees(3.0), 0.02), (400, 0.1)):
+        alpha = math.radians(rate_deg) / ramp
+        acc = alpha * arm
+        for vol_mm3 in (0.5, 1.0, 5.0, 10.0):
+            vol = vol_mm3 * 1e-9
+            r, _ = cap(vol)
+            side, down = RHO_W * vol * acc, RHO_W * vol * G
+            print(f"  to {rate_deg:.0f} deg/s in {ramp} s ({alpha:5.1f} rad/s2, {acc:5.1f} m/s2 at the lens): {vol_mm3:4.1f} mm3 feels "
+                  f"{side * 1e6:6.1f} uN across and {down * 1e6:5.1f} down = {math.hypot(side, down) * 1e6:6.1f} uN against {retention(r) * 1e6:6.1f}")
+
+    print("== vibration, left out: the steady acceleration that alone would depin a drop")
+    for vol_mm3 in (0.01, 0.1, 1.0, 5.0):
+        vol = vol_mm3 * 1e-9
+        r, _ = cap(vol)
+        print(f"  {vol_mm3:5.2f} mm3: {retention(r) / (RHO_W * vol) / G:6.1f} g")
+
+    print("== how often: drops a second onto the clear glass at 15 m/s onto it, by size (Marshall-Palmer carrying the rate)")
+    for rate in (6.25, 30.0):
+        lam = 4.1 * rate ** -0.21
+        _, n0 = spectrum(rate)
+        row = "  ".join(f"over {d} mm {n0 / lam * (math.exp(-lam * d) - math.exp(-lam * 6.0)) * 15 * math.pi * A_CLEAR ** 2:5.3f}/s"
+                        for d in (0.1, 1.0, 1.5, 2.5))
+        print(f"  R {rate:5.2f} mm/h: {row}")
+
+    print("== the air on a drop at 25 m/s pitched 30 deg and in a level hover in 3 m/s (the spec's speed scenario)")
+    for name, speed, pitch in (("25 m/s pitched 30", 25.0, 30.0), ("hover, 3 m/s headwind", 3.0, 0.0)):
+        un, ut = speed * math.cos(math.radians(pitch)), speed * math.sin(math.radians(pitch))
+        k = 2 / math.pi * un / A_BARREL
+        layer = min(math.sqrt(NU_A / k) / HOMANN, math.sqrt(NU_A * A_BARREL / ut) / BLASIUS if ut > 0 else math.inf)
+        grav = (0.0, -G * math.cos(math.radians(pitch)), G * math.sin(math.radians(pitch)))
+        for vol_mm3, x, y in ((5.0, 0.0, -1.5e-3), (0.3, -2.2e-3, 2.2e-3), (0.05, 3.0e-3, 2.0e-3)):
+            vol = vol_mm3 * 1e-9
+            r, h = cap(vol)
+            n = (x / R_CURV, y / R_CURV, math.sqrt(R_CURV ** 2 - x * x - y * y) / R_CURV)
+            fn = sum(grav[i] * n[i] for i in range(3))
+            ft = [grav[i] - n[i] * fn for i in range(3)]
+            stag = 2 / math.pi * un / math.sqrt(A_BARREL ** 2 - x * x - y * y)
+            ue = [stag * x, -ut + stag * y, 0.0]
+            dot = sum(ue[i] * n[i] for i in range(3))
+            ue = [ue[i] - n[i] * dot for i in range(3)]
+            wind = math.sqrt(sum(c * c for c in ue))
+            xi = h / layer
+            share = xi * xi / 3 if xi <= 1 else 1 - 2 / (3 * xi)
+            drag = 0.5 * RHO_A * CD * frontal(r) * share * wind
+            push = [RHO_W * vol * ft[i] + drag * ue[i] for i in range(3)]
+            print(f"  {name}: {vol_mm3:4.2f} mm3 at ({x * 1e3:4.1f}, {y * 1e3:4.1f}) mm: air {drag * wind * 1e6:6.1f} uN, weight "
+                  f"{RHO_W * vol * math.sqrt(sum(c * c for c in ft)) * 1e6:5.1f}, together {math.sqrt(sum(c * c for c in push)) * 1e6:6.1f} against {retention(r) * 1e6:6.1f}")
+
+    print("== C_D: the published thresholds against the model's 3 k dcos / (C_D share), and a flat cap's friction")
+    for share in (0.7, 1.0):
+        print(f"  White and Schmucker's surface (dcos 0.543), share {share}: model {3 * K_RET * 0.543 / (CD * share):.2f} against their 7.9 on a plate; "
+              f"Zhang et al.'s impinging jets 2-4")
+    for vol_mm3, u in ((1.0, 12.0), (5.0, 12.0), (5.0, 20.0)):
+        r, h = cap(vol_mm3 * 1e-9)
+        q = 0.5 * RHO_A * u * u
+        friction = q * 1.328 / math.sqrt(u * 2 * r / NU_A) * math.pi * r * r
+        print(f"  a {vol_mm3} mm3 cap at {u:.0f} m/s: Blasius friction over its patch {friction * 1e6:5.1f} uN; form drag at C_D 0.36 "
+              f"{q * 0.36 * frontal(r) * 1e6:5.1f} uN, at C_D 1 {q * frontal(r) * 1e6:5.1f} uN")
+
+    print("== a water-repellent lens, not the default: a bead at 100 deg (110 advancing, 90 receding) in an edge-on stream")
+    th, dcos = math.radians(100), math.cos(math.radians(90)) - math.cos(math.radians(110))
+    for vol_mm3 in (0.01, 0.1, 1.0):
+        r = (vol_mm3 * 1e-9 / cap_shape(th)) ** (1 / 3)
+        hold = K_RET * GAMMA * 2 * r * dcos
+        speeds = "  ".join(f"C_D {cd}: {math.sqrt(hold / (0.5 * RHO_A * cd * frontal(r, th))):4.1f} m/s" for cd in (1.0, 0.36))
+        print(f"  {vol_mm3:4.2f} mm3: r {r * 1e3:4.2f} mm, h {r * math.tan(th / 2) * 1e3:4.2f} mm, held by {hold * 1e6:5.1f} uN; goes at {speeds}")
 
 
 def main():
@@ -225,3 +471,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+    storm()

@@ -2,6 +2,8 @@
 
 New for w21-rain-on-camera 1.1 (D-126, FEED-13). The numbers behind `LensWater` (`Runtime/Wind/LensWater.cs`): what reaches the lens, what an impact leaves, what holds a drop, what moves it, and how it merges, trails and sheds. Every number is labelled **published** (a source's value), **measured** (a source's measurement), **derived** (computed here from labelled inputs), **assumed** (a named, tunable parameter in `LensSpec`) or **numerical** (a discretisation). The hand numbers are `tools/flightbench/handcalc/lens_water.py`; its output is quoted below as "hand".
 
+§9–§13 are w23-storm-and-rain 1.1's (D-144): what the published physics says about a drop the air should drive off, what an impact leaves, and how the drops that stay fade. Where they supersede a line of §3, §5 or §7, that line says so.
+
 ## 1. The lens and the airframe around it
 
 | Number | Value | Label | Source / reasoning |
@@ -43,11 +45,11 @@ On a flat lens the forward flight's rate over a headwind hover's is the ratio of
 
 | Number | Value | Label | Source |
 |---|---|---|---|
-| Splashed share (water) | We/(We + 10⁶), We = ρ_w·D·u_n²/γ on the normal speed | published | Brown, Jepsen and Yoon 2008, ILASS Americas ([Sandia SAND2008-2023C](https://www.osti.gov/servlets/purl/1146266)): "only minor amounts" separate below We 10⁴ |
-| Spread | D_max/D = Re^(1/5)·√P/(A + √P), P = We·Re^(−2/5), A = 1.24 ± 0.01 | published | Laan et al. 2014, Phys. Rev. Applied 2, 044018 ([pdf](https://yakari.polytechnique.fr/people/josserand/papier/Radius.pdf)); fitted at 0.5–6 m/s, extrapolated to 20 m/s here |
-| Resting angle of a deposit | the receding angle | derived | the spread lamella's angle is far under θ_R, so its line recedes until the angle reaches θ_R |
+| Splashed share (water) | superseded by §10 (w21 used We/(We + 10⁶), We on the normal speed) | published | Brown, Jepsen and Yoon 2008, ILASS Americas ([Sandia SAND2008-2023C](https://www.osti.gov/servlets/purl/1146266)): "only minor amounts" separate below We 10⁴; a fit in We alone, to large drops and slugs |
+| Spread | D_max/D = Re^(1/5)·√P/(A + √P), P = We·Re^(−2/5), A = 1.24 ± 0.01 | published | Laan et al. 2014, Phys. Rev. Applied 2, 044018 ([pdf](https://yakari.polytechnique.fr/people/josserand/papier/Radius.pdf)); valid for 10 < We < 1700 and 70 < Re < 17 000 (glass at 20° among its surfaces), extrapolated above that here; an inclined impact takes the speed's normal part |
+| Resting angle of a deposit | between the receding and the advancing angle | derived | a lamella spread flatter than θ_R recedes until the angle reaches θ_R (§10); a gentle impact's stops steeper, within the hysteresis |
 
-Hand: a 1.5 mm drop at 18 m/s splashes 0.7 % of itself and spreads to 5 mm, over the whole clear radius; it rests as a 1.8 mm cap. A 1 mm drop at 5 m/s spreads to 2 mm. The spread lamella runs over every drop within it: they merge into the new one.
+Hand: a 1 mm drop at 5 m/s spreads to 2 mm. What the lamella leaves, and what becomes of the drops it runs over, is §10.
 
 ## 4. What holds a drop
 
@@ -76,7 +78,7 @@ A drop at rest is a spherical cap at θ_R. Hand: 0.1 mm³ is a 0.71 mm patch rad
 | Drag | ½·ρ_air·C_D·A_f·⟨u²⟩ over the drop's height, A_f the cap's side silhouette | derived | ⟨u²⟩ = U²(h/δ)²/3 under δ, U²(1 − 2δ/3h) over it |
 | C_D | 1.0 | assumed | see the check below; sessile drops drag more than like-shaped solids (Milne and Amirfazli, published in kind) |
 
-**The check on C_D (derived).** With A_f ≈ ⅔·w·h, the balance ½ρC_D A_f U² = kγw·Δcos gives a depinning Weber number We_h = ρU²h/γ = 3kΔcos/C_D for a drop in a uniform stream and 9kΔcos/C_D inside a linear boundary layer. The published thresholds for one surface are 7.5 ± 0.5 in a flat plate's boundary layer and 2–4 in impinging jets (anodised aluminium, [Phys. Rev. Fluids 9, 034004](https://journals.aps.org/prfluids/abstract/10.1103/PhysRevFluids.9.034004)). C_D = 1 and k = 1 give both for Δcos ≈ 0.83 (7.5 and 2.5), a plausible hysteresis for water on anodised aluminium (assumed: not given in the abstract). The 3 : 1 ratio between the two flows is the law's, not a fit.
+**The check on C_D (derived; revised in §9).** With A_f ≈ ⅔·w·h, the balance ½ρC_D A_f U² = kγw·Δcos gives a depinning Weber number We_h = ρU²h/γ = 3kΔcos/C_D for a drop in a uniform stream and 9kΔcos/C_D inside a linear boundary layer. The published thresholds are 7.5 ± 0.5 in a flat plate's boundary layer and 2–4 in impinging jets (anodised aluminium, [Phys. Rev. Fluids 9, 034004](https://journals.aps.org/prfluids/abstract/10.1103/PhysRevFluids.9.034004)). w21 read C_D = 1 as giving both, by taking the plate's drops as deep in a linear layer on a surface of Δcos ≈ 0.83 (assumed). §9's second source measured the hysteresis and found the plate's drops taller than the layer, so C_D = 1 gives the jets' threshold and under a third of the plate's.
 
 Hand, forward flight at 20 m/s pitched 25° (u_t 8.5 m/s down the glass, u_n 18 m/s onto it, δ ≈ 0.07 mm at the centre): the air pushes a 1 mm³ drop at the centre with 20 µN and gravity with 9, against 67: it stays. A 10 mm³ drop takes 103 + 89 against 144: it slides down and off. The edge-on air alone moves 0.1 mm³ at 21 m/s, 1 mm³ at 14, 10 mm³ at 9.6. So small drops stay in fast flight and the large ones, mostly merged, travel with the air, as FEED-13 asks.
 
@@ -97,9 +99,9 @@ Hand: a 3 mm³ drop with 20 µN of excess force slides at 7 cm/s (Ca 1.1·10⁻�
 
 ## 7. Left out, with reasons
 
-- **Evaporation:** rain's air is near saturation; at 95 % humidity (assumed) a 10 µm trail film lasts about 100 s in fast flight's flow onto the lens and 180 s at 5 m/s (hand: Sibulkin's stagnation mass transfer, h_m = 0.763·Sc^0.4·D_v·√(k/ν), D_v 2.5·10⁻⁵ m²/s and saturated vapour 12.8 g/m³ at 15 °C, published), and a drop far longer. Drops and trails keep their water; a trail standing for minutes is the model's known excess.
+- **Evaporation:** left out in w21 (a 10 µm trail film was put at about 100 s at 95 % humidity, and a drop far longer). Modelled since w23: §11.
 - **The rotors' own air at the lens:** `AirVelocityAtCamera` is the field's air relative to the camera; the props' induced flow at the nose (between the front slipstreams) is not in it. Drops passing through the disks are taken by the shelter (§1), not deflected.
-- **The camera's vibration:** a shaking mount lowers a drop's effective hysteresis; the model uses the field's mean force, not `CameraVibration`'s bands.
+- **The camera's vibration:** a shaking mount lowers a drop's effective hysteresis; the model uses the field's mean force, not `CameraVibration`'s bands. §12 has the published thresholds: too high for the lens's drops.
 - **Oblique impacts:** the spread is taken round about the impact point; an oblique lamella runs further downstream.
 - **Water on the barrel's rim, drops sliding back onto the glass, a drop crossing an old trail:** none tracked.
 - **Rain hitting the props and flung off them:** flung in the disk's plane, above the lens.
@@ -147,3 +149,107 @@ What the feed draws from `LensWater`'s drops and trails (`Scripts/Feed/Core/Lens
 - **Light the drop scatters in from outside the bundle (glare):** not modelled.
 - **The film's dewetting time:** about 0.1 s for a 2 mm track (a rim speed of about 1 cm/s at θ 20°). The pearls are drawn as the film is laid.
 - **Trails' lifetimes:** a trail goes when its drop is shed or merges into a larger one (1.1's books). It is drawn as the physics publishes it.
+
+## 9. The air on a pinned drop: the published thresholds (w23)
+
+| Number | Value | Label | Source |
+|---|---|---|---|
+| Critical Weber number on the drop's height, plate | We_crit = ρ_a·U²·h/γ = 7.9, U the free stream, the drops taller than the boundary layer | measured | White and Schmucker 2021, Phys. Rev. Fluids 6, 023601 ([arXiv 2009.04059](https://arxiv.org/abs/2009.04059)), read in the source: roughened aluminium, θ_A 63.5°, θ_R 8.2° (Δcos 0.543), 15–425 µL |
+| The same, another plate; impinging jets at 30–90° | 7.5 ± 0.5; 2–4 | measured | Zhang, Newton, Yarusevych and Peterson 2024, Phys. Rev. Fluids 9, 034004 (abstract): anodised aluminium, 75–120 µL; a drop model's drag coefficient about 0.36 |
+| Against wind the pinning is | 1.75 times gravity's Δcos·γ·w | measured | White and Schmucker's fitted coefficients (2.338 against 1.323); on the drop's shape before the wind |
+| Size law | U_crit ∝ V^(−1/6) for a drop taller than the layer, V^(−1/3) inside it | published | Hooshanginejad and Lee 2022, Phys. Rev. Fluids 7, 033601 (abstract); Roisman et al. 2015, Phys. Rev. E 92, 023007 (as quoted by White and Schmucker) |
+| A drop centred under a face-on stream | does not depin; it hangs, or splits above a threshold (a 200 µL drop at 13 m/s) | measured | Chen et al. 2022, J. Fluid Mech. 943, A32 (read in the source) |
+| The stagnation flow's gradient on a disc | about 0.89 of potential flow's 2U/(πa) | derived | Sparrow and Geiger 1985, J. Heat Transfer 107, 321 (abstract): the theory's heat transfer 6 % over the measured, which goes as the gradient's root |
+
+**What they say about this lens (derived; hand).** Scaled by the hysteresis to this glass's Δcos 0.297, the plate's threshold is a Weber number of about 4.3: an edge-on stream of 26–35 m/s for a 1 mm³ drop and 20–27 m/s for 5 mm³ (17 m/s with gravity along it), and far more for smaller drops. So at a drone's speeds the air drives off only drops of several mm³, and a drop near the axis of a face-on stream never goes. The model's law, 3k·Δcos/(C_D·Φ) with C_D = 1, gives 1.6–2.3 for White and Schmucker's surface against their 7.9, and lies in Zhang et al.'s 2–4 for impinging jets, the lens's kind of flow.
+
+**C_D stays 1 (assumed).** The measured drops stood at 60° and more, where form drag is all. A 20° cap lies flat: Blasius friction over its patch is 0.6–1 of a form drag at C_D 0.36 (hand: 17 against 18 µN for 1 mm³ at 12 m/s, 39 against 51 for 5 mm³), an effective C_D of 0.6–0.7 on the silhouette. So C_D = 1 is at the mobile end of what the sources support: the model does not hold a drop the published thresholds would drive off, and lowering C_D would hold more.
+
+## 10. An impact, by its numbers (w23)
+
+| Number | Value | Label | Source |
+|---|---|---|---|
+| Splash on smooth dry glass | β = [(K_l·μ_g·V_t + K_u·ρ_g·V_t²·H_t)/(2γ)]^(1/2) ≥ 0.14; the ejection time from (√3/2)/(Re·√t_e) + 1/We = 1.21·t_e^(3/2) (Re, We on the drop's radius); V_t = (√3/2)·V/√t_e; H_t = (√12/π)·R·t_e^(3/2); K_l = −(6/tan² α)·[ln(19.2λ/H_t) − ln(1 + 19.2λ/H_t)], α 60°; K_u 0.3 | published | Riboux and Gordillo 2014, Phys. Rev. Lett. 113, 024507 ([arXiv 1401.6943](https://arxiv.org/abs/1401.6943)), read in the preprint and in de Goede et al. ([arXiv 1701.02504](https://arxiv.org/abs/1701.02504)); 8 liquids on glass at 1 atm |
+| Air's mean free path λ | 68 nm | published | 1 atm, 20 °C |
+| Ejected share of the drop's volume | 3.5β² − 0.7β + 0.02 for β over 0.19 | published (measured) | Burzynski, Roisman and Bansmer 2020, J. Fluid Mech. 892, A2 ([doi](https://doi.org/10.1017/jfm.2020.168)), eq. 4.5, read in the source: smooth dry glass, water of 3–4 mm at 8–26 m/s |
+| Under β 0.19 | none | assumed | between Riboux and Gordillo's 0.14 and Burzynski's 0.19 the splash is seen but its volume is not fitted (1.3 % at 0.19) |
+| The secondary droplets | about 1.5·D·Re^(−1/2) across (10–30 µm), rarely over 2 % of D; ejected at 28° (prompt) to 47° (corona), at the impact's speed or more | published | Burzynski et al. 2020; so they leave the glass |
+| Rebound | only above a receding angle of 100° | published | Antonini et al. 2013, Langmuir 29, 16045 ([doi](https://doi.org/10.1021/la4012372)), abstract: surfaces of θ_R 89–161° |
+| Time to the largest spread | (0.42·Re^(1/10)·We^(1/4) − 0.25)·D/V | published | Lagubeau et al. 2012, J. Fluid Mech. 713, 50 (read in the source) |
+| The lamella's residual film | 0.79·D·Re^(−2/5) | published | Roisman 2009, Phys. Fluids 21, 052104 (as quoted in [arXiv 2210.04501](https://arxiv.org/abs/2210.04501)) |
+| The lamella's thickness used | the deposit over π·R_m² | derived | volume kept; hand: within 20 % of Roisman's film above 8 m/s |
+| Fingers at the rim | N = 1.14·We^(1/2) | published | Mehdizadeh, Chandra and Mostaghimi 2004, J. Fluid Mech. 510, 353 (as quoted by Brown et al. 2008); not used: the water they leave is not published |
+| The contact line's receding speed | Ca = (θ_R³ − θ³)/(9·ln(b/a)), at most Ca* = θ_R³/(9·ln(b/a)): 2.03 cm/s | published | Cox–Voinov (§6); a dewetting film's rim runs at the same law, constant and independent of its thickness (Redon, Brochard-Wyart and Rondelez 1991, Phys. Rev. Lett. 66, 715; Snoeijer and Eggers 2010, Phys. Rev. E 82, 056314, eq. 46) |
+| A thin film on this glass | cannot stay: the rain's supply is some 300 times under the least wetting rate, and a film under 0.95 mm dewets | derived / published | the critical thickness 2κ⁻¹·sin(θ/2) (de Gennes, Brochard-Wyart and Quéré); Hartley and Murgatroyd's balance at a dry patch |
+
+**Compared and not used (published).** Mundo, Sommerfeld and Tropea's K = Oh·Re^1.25 = 57.7 (rough and wetted walls) puts the threshold 3.5 times lower than Riboux and Gordillo's on glass; Cossali, Coghe and Marengo's We·Oh^(−0.4) = 2100 + 5880·δ^1.44 is a wetted wall's. The spray-wall models (O'Rourke and Amsden; Bai and Gosman) eject 20–80 % of the drop: fits to sprays on wetted walls with the film entrained, two orders over a single drop on glass.
+
+Hand (15 °C water; β 0.659 for 1 mm at 75 m/s against Burzynski et al.'s stated 0.64):
+
+| Drop | splashes from | ejected at 10 / 15 / 20 / 30 m/s |
+|---|---|---|
+| 0.3 mm | 15.0 m/s | 0 / 0 / 0 / 3.1 % |
+| 1.0 mm | 7.9 m/s | 0 / 2.1 / 5.6 / 15.7 % |
+| 2.5 mm | 5.0 m/s | 2.5 / 8.4 / 16.6 / 39.3 % |
+
+**The lamella over a 4.5 mm glass (derived).** A lamella wider than the glass leaves it only its share: the two discs' shared area over π·R_m², the water taken as a uniform disc. The shared part's centroid lies the lamella's segment's share of the way from the axis to the impact (the two circular segments share their chord, so their moments about it cancel). The rest lands on the barrel's face, past the joint (assumed, as §6's shedding).
+
+| Drop, on the axis | spread radius (in) | the glass's share | kept |
+|---|---|---|---|
+| 0.3 mm at 15 m/s | 0.65 mm (0.10 ms) | 1 | 0.014 of 0.014 mm³ |
+| 1.0 mm at 15 m/s | 2.90 mm (0.52 ms) | 1 | 0.51 of 0.52 |
+| 1.5 mm at 15 m/s | 4.79 mm (0.90 ms) | 0.88 | 1.49 of 1.77 |
+| 2.5 mm at 8 m/s | 7.43 mm (2.3 ms) | 0.37 | 3.00 of 8.18 |
+| 2.5 mm at 15 m/s | 8.99 mm (1.8 ms) | 0.25 | 1.88 of 8.18 |
+| 2.5 mm at 25 m/s | 10.3 mm (1.5 ms) | 0.19 | 1.14 of 8.18 |
+| 4.0 mm at 15 m/s | 16.0 mm (3.4 ms) | 0.08 | 2.27 of 33.5 |
+
+**The water the lamella meets (derived; assumed uniform).** No published law for a lamella running over sessile drops was found; on a wetted wall the film's liquid is swept outward into the crown (published in kind: Yarin and Weiss 1995, as described by Burzynski et al.). The model takes the momentum of an inelastic merge: water of volume V_met at rest, met by a lamella of volume V_dep, moves with it in the share V_dep/(V_dep + V_met), and the rest stays. Hand: a 2.5 mm drop carries 89 % of 1 mm³ and a 1 mm drop 34 %; a 0.3 mm drop 1.4 %, so a small drop into a large one only merges.
+
+**How often (derived).** Drops a second onto the clear glass at 15 m/s onto it, hand: in 6.25 mm/h 1.8 of all sizes, 0.14 over 1 mm, 0.035 over 1.5 mm; in 30 mm/h 2.8, 0.46 and 0.17. So in the Severe class a lamella of 3 mm and more sweeps the glass every 2 s at that speed, and one wider than the glass every 6 s; in Rain every 7 s and 28 s.
+
+**The sheet gathering (derived).** What stays is a sheet far flatter than its cap (2 mm³ over the whole glass is 31 µm thick, 1.6°). Its line recedes at up to 0.41 mm a field: hand, it gathers into its drop in 6–9 fields (0.12–0.18 s).
+
+**Merging (assumed).** A merged drop's patch keeps both patches' area; a merged footprint relaxes slowly, the line pinned where it was (published in kind: Andrieu, Beysens, Nikolayev and Pomeau 2002, J. Fluid Mech. 453, recalled, not re-read). It then recedes to its cap.
+
+## 11. Evaporation (w23)
+
+| Number | Value | Label | Source |
+|---|---|---|---|
+| Relative humidity in rain, near the ground | 0.90 | assumed | measured: 85–90 % during and after a front's rain of 3–10 mm/h (Graf et al. 2019, Atmos. Chem. Phys. 19, 747, [doi](https://doi.org/10.5194/acp-19-747-2019)); 80–90 % in short rain and about 93 % in long rain (Sun, Wan and Zhou 2022, Front. Environ. Sci. 10, 948318); a thunderstorm's outflow is drier, a downdraught "almost always unsaturated", 3 K colder (Kirsch, Ament and Hohenegger 2021, Mon. Wea. Rev.): 65–97 %. No climatology by rain rate was found |
+| Air temperature | 15 °C | published | the sim's ISA air |
+| Saturated vapour | e_s = 611.2·e^(17.67·T/(T + 243.5)) Pa, ρ_v = e_s/(461.5·T_K): 12.81 g/m³ at 15 °C | published | Bolton 1980, Mon. Wea. Rev. 108, 1046 |
+| Vapour's diffusivity in air | 2.34·10⁻⁵ m²/s at 15 °C | published | 0.211·10⁻⁴·(T/273)^1.94 m²/s (Seinfeld and Pandis 2006, as quoted) |
+| A still drop | −dm/dt = π·R·D_v·Δc·(0.27θ² + 1.30) | published | Hu and Larson 2002, J. Phys. Chem. B 106, 1334; within 1.6 % of Popov 2005's exact form at 20° (Phys. Rev. E 71, 036313) |
+| A wet disc under a wall shear γ̇ | Q/(D_v·Δc·a) = 2.157·Pe^(1/3) + 3.55·Pe^(−1/6), Pe = γ̇·a²/D_v over 10 | published | Stone 1989, Phys. Fluids A 1, 1112, as quoted by Landel et al. 2016 ([arXiv 1511.09248](https://arxiv.org/abs/1511.09248)). Its leading term is Lévêque's 0.8075·Pe_L^(1/3) over the disc's chords, 0.8075·2^(2/3)·B(½, 4/3) = 2.157 (derived here) |
+| Under Pe 10 | a straight bridge in Pe from the still drop to Stone's value at 10 | numerical | Stone's fit does not reach the still limit (its least is 5.7; the still disc is 4) |
+| The wall shear under a drop | the air outside the sublayer over the sublayer's thickness, γ̇ = √(U_e² + k_s²·r²/2)/δ | derived | §5's sublayers; the second term is the stagnation flow's mean square over the patch |
+| The modes | the patch stays while the angle is over θ_R, then recedes at θ_R | published | Picknett and Bexon 1977; here from §10's receding law |
+| The drop's temperature | the glass's | published | Dunn et al. 2009, J. Fluid Mech. 623, 329 (a glass-ceramic within 6 % of aluminium); Schofield et al. 2021, Fluids 6, 141 (weak at small angles) |
+| The glass over the air | 0 K | assumed | an analog FPV camera draws 0.7–1.4 W (the class's listings: 140–270 mA at 5 V); no measured lens temperature was found. Hand: 1 K takes 40 % off a drop's life |
+| A wetted wall (a trail's film) | h_w the larger of 0.763·Sc^0.4·D_v·√(k/ν) and 0.332·Sc^(1/3)·D_v·√(u_t/(ν·a_b)) | published | Sibulkin 1952, J. Aeronaut. Sci. 19, 570 (as quoted); the laminar plate's local law at the barrel's radius |
+
+Hand, a drop at the receding angle, 90 % and 15 °C (the drive 1.28 g/m³):
+
+| Patch radius | still air | 5 m/s | 15 m/s | 25 m/s |
+|---|---|---|---|---|
+| 0.05 mm | 6 s | | | |
+| 0.1 mm | 31 s | 28 s | 18 s | 14 s |
+| 0.3 mm | 299 s | 177 s | 108 s | 82 s |
+| 0.5 mm | 14 min | | | |
+| 1.0 mm | 56 min | 19 min | 10 min | 7.5 min |
+
+- The flight's columns are 2 mm off the axis at the cruise's pitch (8°, 20°, 30°).
+- A drop that landed gently and rests at the advancing angle holds 2.8 times the water over the same patch and lasts about 2.1 times as long.
+- At 85 % every time is two thirds of the table's, at 95 % twice, at 97 % 3.3 times.
+- A 4 µm trail film lasts 38 s at 5 m/s, 23 s at 15 m/s and 18 s at 25 m/s.
+
+## 12. Weighed and left out (w23)
+
+| Mechanism | Numbers | Label | Source |
+|---|---|---|---|
+| Vibration depinning a drop | a steady 147 g for 0.01 mm³, 32 g for 0.1, 6.8 g for 1, 2.3 g for 5 (hand: the adhesion over the mass). Measured: sliding starts at 0.2·(2πf₀)²·V^(1/3), about 5 g for 2 µL at its 70 Hz mode, and only below 1.5·f₀; a drop's rocking mode goes as V^(−1/2), near 90 Hz at 1 mm³ and 280 Hz at 0.1 mm³ | published / derived | Sartori et al. 2015, New J. Phys. 17, 113017; Brunet, Eggers and Deegan 2007, Phys. Rev. Lett. 99, 144501; Costalonga and Brunet 2020, Phys. Rev. Fluids 5, 023601. A camera mount's 1–5 g at 150–300 Hz (assumed) is above a large drop's mode and far under a small drop's threshold |
+| Creep under a sub-critical force | none: the sliding and dewetting laws start at the threshold | published | Le Grand et al. 2005; Cox–Voinov |
+| Receding break-up's satellites | an outcome on wettable surfaces; no size or count law found | published in kind | Rioboo, Tropea and Marengo 2001, Atomization and Sprays 11, 155 (as described by Burzynski et al.) |
+| A water-repellent lens | drops bead (θ over 90°) and run off: hand, a 1 mm³ bead at 100° goes at 8 m/s edge-on at C_D 1 and 13 m/s at 0.36, a 0.1 mm³ bead at 11 and 19 m/s, a 0.01 mm³ bead at 16 and 27 m/s | derived | the default glass is untreated (§4). No maker states a hydrophobic coating on these cameras' lenses; pilots apply sprays. The feed's `LensMap` draws only receding angles under 90° |
+

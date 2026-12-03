@@ -9,7 +9,10 @@ namespace Fpv450.Sim.Tests
     /// <summary>
     /// The lens's water (w21-rain-on-camera 1.1, FEED-13, D-126): the spec's scenarios. The arrivals against the law written again
     /// here with System.Math; the drops held, slid and shed by the forces in the lens's frame; the flight unchanged with the lens
-    /// stepping beside it; determinism, bounds, the water's books and 0 B.
+    /// stepping beside it; determinism, bounds, the water's books and 0 B. And w23-storm-and-rain 1.1's (D-144): speed driving
+    /// the large drops off while the small ones stay, the storm's arrivals, a sharp yaw, an impact's splash, its lamella past
+    /// the glass's edge and the water it carries off, the sheet gathering, and the drops drying, each against its published law
+    /// written again here.
     /// </summary>
     public class LensWaterTests
     {
@@ -20,6 +23,12 @@ namespace Fpv450.Sim.Tests
         static MassModel Airframe => Drone.BuildMass(Drone.Nominal);
 
         static LensWater Lens(double rate, LensSpec spec = null, ulong seed = 0x450F) => new LensWater(Drone, Airframe, rate, seed, spec);
+
+        // The air at 100 %: nothing evaporates, so a test of the forces or of an impact keeps every drop's water.
+        static LensSpec Saturated() => new LensSpec { Humidity = 1 };
+
+        // Water at 15 °C, LensSpec's and RainPreset's: density, viscosity, surface tension.
+        const double Rho = 1000, Mu = 1.138e-3, Gamma = 0.0735, Clear = 0.0045;
 
         // A body turned by angle about one of its axes (0 x, 1 y, 2 z): R·(0, 0, 1) = (0, −sin a, cos a) about x, nose down.
         static Quat Turn(int axis, double angle)
@@ -163,7 +172,7 @@ namespace Fpv450.Sim.Tests
             // A 30° bank held at a steady drift with the air, so the lens feels gravity at the tilt and no air.
             Quat bank = Turn(2, 30 * Deg);
             Double3 g = bank.InverseRotate(FlightCore.Gravity), drift = bank.Rotate(new Double3(3, 0, 0));
-            LensWater large = Lens(0), small = Lens(0), level = Lens(0);
+            LensWater large = Lens(0, Saturated()), small = Lens(0, Saturated()), level = Lens(0, Saturated());
             large.Place(0, 0, 20e-9);
             small.Place(0, 0, 1e-9);
             level.Place(0, 0, 20e-9);
@@ -191,7 +200,7 @@ namespace Fpv450.Sim.Tests
         {
             Quat pitched = Turn(0, 25 * Deg);
             Double3 v = new Double3(0, 0, 20), air = pitched.InverseRotate(new Double3(0, 0, -20));
-            LensWater small = Lens(0), large = Lens(0), still = Lens(0);
+            LensWater small = Lens(0, Saturated()), large = Lens(0, Saturated()), still = Lens(0, Saturated());
             small.Place(0, 0, 0.1e-9);
             large.Place(0, 0, 10e-9);
             still.Place(0, 0, 10e-9);
@@ -207,7 +216,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(t.Sliding, Is.False, "gravity alone holds it: the air drives it");
 
             // Flown on, the large drop crosses the glass and is shed; the small one stays.
-            LensWater both = Lens(0);
+            LensWater both = Lens(0, Saturated());
             both.Place(0.003, 0.0025, 0.1e-9);
             both.Place(0, -0.0005, 10e-9);
             for (int k = 0; k < 50; k++) Steady(both, k, pitched, v, air);
@@ -287,10 +296,10 @@ namespace Fpv450.Sim.Tests
                 for (int i = 0; i < lens.Drops.Length; i++) longest = Math.Max(longest, lens.Drops[i].TrailCount);
                 if (k == 2999) Print($"after 60 s of hover: {lens.Drops.Length} drops, {lens.Water * 1e9:F2} mm³ on the glass");
             }
-            double books = lens.Water + lens.ShedWater + lens.TrailWater;
-            Print($"then 60 s of cruise: {lens.Arrived} arrived, {lens.Merged} merged, {lens.Shed} shed; most drops {most}, longest trail "
-                + $"{longest}; water {lens.ArrivedWater * 1e9:F2} mm³ = {lens.Water * 1e9:F2} on + {lens.ShedWater * 1e9:F2} shed + "
-                + $"{lens.TrailWater * 1e9:F2} trails");
+            double books = lens.Water + lens.SplashedWater + lens.ShedWater + lens.TrailWater + lens.EvaporatedWater;
+            Print($"then 60 s of cruise: {lens.Arrived} arrived, {lens.Merged} merged, {lens.Shed} shed, {lens.Dried} dried; most drops {most}, "
+                + $"longest trail {longest}; water {lens.ArrivedWater * 1e9:F2} mm³ = {lens.Water * 1e9:F2} on + {lens.SplashedWater * 1e9:F2} splashed + "
+                + $"{lens.ShedWater * 1e9:F2} past the edge + {lens.TrailWater * 1e9:F2} trails + {lens.EvaporatedWater * 1e9:F2} evaporated");
             Assert.That(most, Is.LessThanOrEqualTo(LensWater.Capacity));
             Assert.That(longest, Is.LessThanOrEqualTo(LensWater.TrailPoints));
             Assert.That(books, Is.EqualTo(lens.ArrivedWater).Within(1e-9).Percent);
@@ -305,6 +314,281 @@ namespace Fpv450.Sim.Tests
             var clock = System.Diagnostics.Stopwatch.StartNew();
             Fields(lens, 6110, 500, pitched);
             Print($"{clock.Elapsed.TotalMilliseconds / 500:F3} ms a field with {lens.Drops.Length} drops");
+        }
+
+        // Riboux and Gordillo's splash parameter (w23 design 1.1 §3.2), written again with System.Math.
+        static double Beta(double diameter, double speed)
+        {
+            double air = Drone.Aero != null ? Drone.Aero.AirDensity : 1.225, r = diameter / 2;
+            double re = Rho * speed * r / Mu, we = Rho * speed * speed * r / Gamma, lo = 1e-12, hi = 1e3, t = 1;
+            for (int k = 0; k < 200; k++)
+            {
+                t = Math.Sqrt(lo * hi);
+                if (1.21 * Math.Pow(t, 1.5) - Math.Sqrt(3) / 2 / (re * Math.Sqrt(t)) - 1 / we > 0) hi = t;
+                else lo = t;
+            }
+            double vt = Math.Sqrt(3) / 2 * speed / Math.Sqrt(t), ht = Math.Sqrt(12) / Math.PI * r * Math.Pow(t, 1.5);
+            double lift = 6 / Math.Pow(Math.Tan(60 * Deg), 2) * Math.Log(1 + ht / (19.2 * 68e-9));
+            return Math.Sqrt((lift * 1.5e-5 * air * vt + 0.3 * air * vt * vt * ht) / (2 * Gamma));
+        }
+
+        // Burzynski et al.'s ejected share of the drop's volume.
+        static double Ejected(double beta) => beta > 0.19 ? Math.Min(1, 3.5 * beta * beta - 0.7 * beta + 0.02) : 0;
+
+        // Laan et al.'s spread radius on the normal speed.
+        static double Spread(double diameter, double speed)
+        {
+            double we = Rho * diameter * speed * speed / Gamma, re = Rho * speed * diameter / Mu, root = Math.Sqrt(we * Math.Pow(re, -0.4));
+            return 0.5 * diameter * Math.Pow(re, 0.2) * root / (1.24 + root);
+        }
+
+        // The share of a disc of radius reach, its centre off the glass's axis, that lies over the clear glass (two circles), and
+        // how far along the way from the axis to its centre the shared part's centroid lies.
+        static double Shared(double off, double reach, out double along)
+        {
+            along = 1;
+            if (reach <= Clear - off) return 1;
+            along = 0;
+            if (reach >= Clear + off) return Clear * Clear / (reach * reach);
+            double chord = (off * off + Clear * Clear - reach * reach) / (2 * off);
+            double ag = Math.Acos(chord / Clear), al = Math.Acos((off - chord) / reach);
+            double glass = Clear * Clear * (ag - Math.Sin(ag) * Math.Cos(ag)), lamella = reach * reach * (al - Math.Sin(al) * Math.Cos(al));
+            along = lamella / (glass + lamella);
+            return (glass + lamella) / (Math.PI * reach * reach);
+        }
+
+        // A cap's volume over its patch radius cubed, at a contact angle.
+        static double Cap(double angle)
+        {
+            double t = Math.Tan(angle / 2);
+            return Math.PI / 6 * t * (3 + t * t);
+        }
+
+        [Test]
+        public void SpeedDrivesTheLargeDropOffAndTheSmallOnesStay()
+        {
+            // A hover's standing water, with no rain and the air at 100 % (the forces alone): 5 mm³ low on the glass, 0.3 and
+            // 0.05 mm³ apart from it. One lens stays in a level hover in a 3 m/s headwind, the other flies at 25 m/s pitched 30°.
+            LensWater hover = Lens(0, Saturated()), fast = Lens(0, Saturated());
+            foreach (LensWater lens in new[] { hover, fast })
+            {
+                lens.Place(0, -0.0015, 5e-9);
+                lens.Place(-0.0022, 0.0022, 0.3e-9);
+                lens.Place(0.0030, 0.0020, 0.05e-9);
+            }
+            Quat pitched = Turn(0, 30 * Deg);
+            Double3 v = new Double3(0, 0, 25), air = pitched.InverseRotate(new Double3(0, 0, -25));
+            for (int k = 0; k < 25; k++)
+            {
+                Steady(hover, k, Quat.Identity, default, new Double3(0, 0, -3));
+                Steady(fast, k, pitched, v, air);
+            }
+            Print($"after 0.5 s: the hover holds {hover.Drops.Length} drops, {hover.Water * 1e9:F3} mm³; at 25 m/s pitched 30° (air {air.Y:F1} along, "
+                + $"{-air.Z:F1} onto) {fast.Drops.Length} drops, {fast.Water * 1e9:F3} mm³, {fast.Shed} shed, {fast.TrailWater * 1e9:F3} mm³ in its trail");
+            Assert.That(hover.Drops.Length, Is.EqualTo(3), "a hover moves none of them");
+            Assert.That(hover.Shed, Is.Zero);
+            Assert.That(hover.Water, Is.EqualTo(5.35e-9).Within(1e-9).Percent);
+            Assert.That(fast.Shed, Is.EqualTo(1), "the 5 mm³ drop is driven down and off");
+            Assert.That(fast.Drops.Length, Is.EqualTo(2));
+            Assert.That(fast.Water, Is.EqualTo(0.35e-9).Within(1e-9).Percent, "the small drops keep their water");
+            for (int i = 0; i < fast.Drops.Length; i++) Assert.That(fast.Drops[i].Sliding, Is.False);
+            Assert.That(fast.Water, Is.LessThan(0.1 * hover.Water));
+        }
+
+        [Test]
+        public void TheStormWetsTheLensMoreOftenByItsRateAndItsWind()
+        {
+            // The same cruise, 14 m/s pitched 20°, in Rain's middle rate, in the Severe class's, and with 3 m/s more wind onto the nose.
+            Quat pitched = Turn(0, 20 * Deg);
+            Double3 v = new Double3(0, 0, 14), air = pitched.InverseRotate(new Double3(0, 0, -14)), stronger = pitched.InverseRotate(new Double3(0, 0, -17));
+            LensWater rain = Lens(6.25), severe = Lens(30), storm = Lens(30);
+            Steady(rain, 0, pitched, v, air);
+            Steady(severe, 0, pitched, v, air);
+            Steady(storm, 0, pitched, v, stronger);
+            Print($"14 m/s pitched 20°: Rain 6.25 mm/h {rain.ArrivalRate:F3} drops/s ({rain.WaterRate * 1e9:F3} mm³/s); 30 mm/h {severe.ArrivalRate:F3} "
+                + $"({severe.WaterRate * 1e9:F3}); 30 mm/h with 3 m/s more onto the nose {storm.ArrivalRate:F3} ({storm.WaterRate * 1e9:F3})");
+            Assert.That(severe.ArrivalRate, Is.GreaterThan(1.3 * rain.ArrivalRate));
+            Assert.That(severe.WaterRate, Is.GreaterThan(3 * rain.WaterRate));
+            Assert.That(storm.ArrivalRate, Is.GreaterThan(1.15 * severe.ArrivalRate));
+            Assert.That(storm.WaterRate, Is.GreaterThan(1.15 * severe.WaterRate));
+        }
+
+        // One field of a yaw gaining `gained` rad/s about the body's up, level and at rest in still air.
+        static void Yaw(LensWater lens, long k, double gained)
+        {
+            long s = k * Field;
+            PoseFrame a = Pose(s, Quat.Identity, default, default), m = Pose(s + Field / 2, Quat.Identity, default, default);
+            PoseFrame b = Pose(s + Field, Quat.Identity, default, default);
+            m.BodyRate = new Double3(0, 0.5 * gained, 0);
+            b.BodyRate = new Double3(0, gained, 0);
+            lens.Advance(a, m, b);
+        }
+
+        [Test]
+        public void ASharpYawSlidesALargeDropAcrossAndASmallOneStays()
+        {
+            // A yaw gaining 3 rad/s in a field: 150 rad/s², so the lens, 0.115 m ahead, accelerates at 17 m/s² to its +x.
+            LensWater large = Lens(0, Saturated()), small = Lens(0, Saturated());
+            large.Place(0, 0, 10e-9);
+            small.Place(0, 0, 1e-9);
+            Yaw(large, 0, 3);
+            Yaw(small, 0, 3);
+            double accel = 3 * Drone.CameraPosition.Z / (Field * FlightCore.Dt);
+            LensDrop l = large.Drops[0], s = small.Drops[0];
+            Print($"the lens accelerates at {accel:F1} m/s²; 10 mm³: {l.BodyForce * 1e6:F1} µN against {l.Hold * 1e6:F1}, at ({l.VelocityX * 100:F1}, "
+                + $"{l.VelocityY * 100:F1}) cm/s; 1 mm³: {s.BodyForce * 1e6:F1} µN against {s.Hold * 1e6:F1}");
+            Assert.That(accel, Is.GreaterThan(15));
+            Assert.That(l.Sliding, Is.True);
+            Assert.That(l.VelocityX, Is.LessThan(0), "away from the lens's acceleration");
+            Assert.That(Math.Abs(l.VelocityX), Is.GreaterThan(Math.Abs(l.VelocityY)), "more across than down");
+            Assert.That(l.BodyForce, Is.EqualTo(10e-9 * Rho * Math.Sqrt(accel * accel + 9.80665 * 9.80665)).Within(1e-6).Percent);
+            Assert.That(s.Sliding, Is.False);
+            Assert.That(s.BodyForce, Is.LessThan(0.5 * s.Hold));
+        }
+
+        [Test]
+        public void ASlowImpactStaysWholeAndAFastOneSplashesAndPassesTheEdge()
+        {
+            // 1 mm at 3 m/s on the axis: under the splash's threshold, its lamella inside the glass.
+            double small = Math.PI / 6 * 1e-9;
+            LensWater slow = Lens(0, Saturated());
+            slow.Strike(0, 0, 1e-3, 3);
+            Print($"1 mm at 3 m/s: β {Beta(1e-3, 3):F3}, spread {Spread(1e-3, 3) * 1e3:F2} mm, {slow.Water * 1e9:F4} of {small * 1e9:F4} mm³ kept");
+            Assert.That(Beta(1e-3, 3), Is.LessThan(0.14));
+            Assert.That(slow.SplashedWater, Is.Zero);
+            Assert.That(slow.ShedWater, Is.Zero);
+            Assert.That(slow.Water, Is.EqualTo(small).Within(1e-9).Percent);
+            Assert.That(slow.Drops.Length, Is.EqualTo(1));
+            Assert.That(slow.Drops[0].Radius, Is.EqualTo(Spread(1e-3, 3)).Within(1e-4).Percent);
+
+            // 2.5 mm at 20 m/s on the axis: it splashes, and its lamella is over twice the glass's radius.
+            double large = Math.PI / 6 * Math.Pow(2.5e-3, 3), beta = Beta(2.5e-3, 20), reach = Spread(2.5e-3, 20);
+            double deposit = large * (1 - Ejected(beta)), kept = deposit * Shared(0, reach, out _);
+            LensWater fast = Lens(0, Saturated());
+            fast.Strike(0, 0, 2.5e-3, 20);
+            Print($"2.5 mm at 20 m/s: β {beta:F3}, {Ejected(beta) * 100:F1} % ejected, spread {reach * 1e3:F2} mm, {fast.Water * 1e9:F3} of "
+                + $"{large * 1e9:F3} mm³ kept, {fast.ShedWater * 1e9:F3} past the edge");
+            Assert.That(beta, Is.GreaterThan(0.19));
+            Assert.That(reach, Is.GreaterThan(2 * Clear));
+            Assert.That(fast.SplashedWater, Is.EqualTo(large - deposit).Within(1e-4).Percent);
+            Assert.That(fast.Water, Is.EqualTo(kept).Within(1e-4).Percent);
+            Assert.That(fast.ShedWater, Is.EqualTo(deposit - kept).Within(1e-4).Percent);
+            Assert.That(fast.Drops[0].Radius, Is.EqualTo(Clear).Within(1e-9).Percent, "a sheet over the whole glass");
+            Assert.That(fast.Water + fast.SplashedWater + fast.ShedWater, Is.EqualTo(fast.ArrivedWater).Within(1e-9).Percent);
+
+            // 1 mm at 15 m/s, 3 mm off the axis: part of its lamella lies past the edge, and what stays sits nearer the axis.
+            double share = Shared(0.003, Spread(1e-3, 15), out double along), offAxis = small * (1 - Ejected(Beta(1e-3, 15))) * share;
+            LensWater edge = Lens(0, Saturated());
+            edge.Strike(0.003, 0, 1e-3, 15);
+            Print($"1 mm at 15 m/s, 3 mm off the axis: the glass's share {share:F3}, {edge.Water * 1e9:F4} mm³ kept at {edge.Drops[0].X * 1e3:F2} mm");
+            Assert.That(share, Is.InRange(0.5, 0.95));
+            Assert.That(edge.Water, Is.EqualTo(offAxis).Within(1e-4).Percent);
+            Assert.That(edge.Drops[0].X, Is.EqualTo(0.003 * along).Within(1e-9));
+            Assert.That(edge.Drops[0].Y, Is.Zero);
+
+            // A glass that water recedes from at 110° (a repellent's): the drop rebounds whole.
+            LensWater repellent = Lens(0, new LensSpec { AdvancingAngle = 120 * Deg, RecedingAngle = 110 * Deg, Humidity = 1 });
+            repellent.Strike(0, 0, 1e-3, 5);
+            Assert.That(repellent.Drops.Length, Is.Zero);
+            Assert.That(repellent.Arrived, Is.EqualTo(1));
+            Assert.That(repellent.SplashedWater, Is.EqualTo(repellent.ArrivedWater));
+        }
+
+        [Test]
+        public void ALaterImpactCarriesTheStandingWaterOverTheEdge()
+        {
+            // 1 mm³ at rest on the axis, then 2.5 mm at 15 m/s onto it: the lamella takes the momentum's share of the standing
+            // water, and the glass keeps only its share of what the lamella carries.
+            const double standing = 1e-9;
+            LensWater lens = Lens(0, Saturated());
+            lens.Place(0, 0, standing);
+            lens.Strike(0, 0, 2.5e-3, 15);
+            double deposit = Math.PI / 6 * Math.Pow(2.5e-3, 3) * (1 - Ejected(Beta(2.5e-3, 15)));
+            double carried = deposit / (deposit + standing), glass = Shared(0, Spread(2.5e-3, 15), out _);
+            double expected = (deposit + carried * standing) * glass + (1 - carried) * standing;
+            Print($"2.5 mm at 15 m/s onto 1 mm³: the lamella carries {carried * 100:F1} % of it, the glass keeps {glass * 100:F1} % of the lamella; "
+                + $"{lens.Water * 1e9:F3} mm³ left (the law {expected * 1e9:F3}), of {(deposit + standing) * 1e9:F3}");
+            Assert.That(lens.Drops.Length, Is.EqualTo(2));
+            Assert.That(lens.Water, Is.EqualTo(expected).Within(1e-4).Percent);
+            Assert.That(lens.Water, Is.LessThan(standing + deposit * glass), "the standing water went with the lamella");
+            Steady(lens, 0, Quat.Identity, default, default);
+            Assert.That(lens.Drops.Length, Is.EqualTo(1), "the sheet takes what was left");
+            Assert.That(lens.Water, Is.EqualTo(expected).Within(1e-4).Percent);
+            Assert.That(lens.Water + lens.SplashedWater + lens.ShedWater, Is.EqualTo(lens.ArrivedWater).Within(1e-9).Percent);
+        }
+
+        [Test]
+        public void ASheetGathersIntoItsDropAtTheRecedingLinesSpeed()
+        {
+            LensWater lens = Lens(0, Saturated());
+            lens.Strike(0, 0, 2.5e-3, 15);
+            LensDrop sheet = lens.Drops[0];
+            double water = sheet.Volume, rest = Math.Pow(water / Cap(20 * Deg), 1.0 / 3);
+            // Cox–Voinov's receding speed at most, θ_R³/(9·ln(b/a))·γ/μ, over a field.
+            double most = Math.Pow(20 * Deg, 3) / (9 * 15) * Gamma / Mu * Field * FlightCore.Dt;
+            Assert.That(sheet.Radius, Is.EqualTo(Clear).Within(1e-9).Percent);
+            Assert.That(sheet.Height, Is.LessThan(0.2 * Clear * Math.Tan(10 * Deg)), "far flatter than its cap");
+            double radius = sheet.Radius;
+            int fields = 0;
+            for (int k = 0; k < 30; k++)
+            {
+                Steady(lens, k, Quat.Identity, default, default);
+                double now = lens.Drops[0].Radius;
+                Assert.That(radius - now, Is.InRange(0.0, most * (1 + 1e-9)), $"field {k}");
+                if (now < radius) fields++;
+                radius = now;
+            }
+            LensDrop drop = lens.Drops[0];
+            Print($"a sheet of {water * 1e9:F3} mm³ over the whole glass ({sheet.Height * 1e6:F1} µm at its apex) gathers at up to {most * 1e3:F3} mm a "
+                + $"field into a drop of {drop.Radius * 1e3:F3} mm in {fields} fields");
+            Assert.That(fields, Is.InRange(5, 12));
+            Assert.That(drop.Radius, Is.EqualTo(rest).Within(1e-6).Percent);
+            Assert.That(drop.Height, Is.EqualTo(rest * Math.Tan(10 * Deg)).Within(1e-6).Percent);
+            Assert.That(drop.Volume, Is.EqualTo(water));
+        }
+
+        // A drop of patch radius `radius` set at (x, y) at the receding angle, flown steadily until it has dried: the fields.
+        static int FieldsToDry(LensWater lens, double x, double y, double radius, Quat attitude, Double3 velocity, Double3 air)
+        {
+            lens.Place(x, y, Cap(20 * Deg) * radius * radius * radius);
+            int k = 0;
+            while (lens.Drops.Length > 0 && k < 20000) Steady(lens, k++, attitude, velocity, air);
+            return k;
+        }
+
+        // A drop's life in still air at 90 % and 15 °C, s, from its patch radius down to the smallest kept (25 µm): at the
+        // receding angle r² falls at 2·Nu·D_v·Δc/(3·c·ρ) (Hu and Larson's Nu; Bolton's vapour).
+        static double StillLife(double radius)
+        {
+            double drive = 0.10 * 611.2 * Math.Exp(17.67 * 15 / (15 + 243.5)) / (461.5 * 288.15);
+            double nu = Math.PI * (1.30 + 0.27 * Math.Pow(20 * Deg, 2));
+            return 3 * Cap(20 * Deg) * Rho * (radius * radius - 25e-6 * 25e-6) / (2 * nu * 2.34e-5 * drive);
+        }
+
+        [Test]
+        public void TheStubbornDropsFadeByTheStillAirLawAndFasterInFlight()
+        {
+            LensWater small = Lens(0), large = Lens(0), flown = Lens(0), wet = Lens(0, Saturated());
+            int smallFields = FieldsToDry(small, 0, 0, 1e-4, Quat.Identity, default, default);
+            int largeFields = FieldsToDry(large, 0, 0, 2e-4, Quat.Identity, default, default);
+            Quat pitched = Turn(0, 20 * Deg);
+            int flownFields = FieldsToDry(flown, 0.002, 0, 1e-4, pitched, new Double3(0, 0, 15), pitched.InverseRotate(new Double3(0, 0, -15)));
+            double dt = Field * FlightCore.Dt;
+            Print($"at 90 %: a 0.1 mm drop dries in {smallFields * dt:F1} s of still air (the law {StillLife(1e-4):F1}), a 0.2 mm drop in "
+                + $"{largeFields * dt:F1} s ({StillLife(2e-4):F1}); the 0.1 mm drop at 15 m/s pitched 20°, 2 mm off the axis, in {flownFields * dt:F1} s");
+            Assert.That(smallFields * dt, Is.EqualTo(StillLife(1e-4)).Within(3).Percent);
+            Assert.That(largeFields * dt, Is.EqualTo(StillLife(2e-4)).Within(3).Percent);
+            Assert.That(largeFields, Is.GreaterThan(3 * smallFields), "the larger drop holds on longer");
+            Assert.That((double)flownFields, Is.InRange(0.3 * smallFields, 0.85 * smallFields), "the air's shear dries it faster");
+            Assert.That(small.Dried, Is.EqualTo(1));
+            Assert.That(small.EvaporatedWater, Is.EqualTo(small.ArrivedWater).Within(1e-9).Percent);
+
+            // At 100 % nothing is lost.
+            double water = Cap(20 * Deg) * 1e-12;
+            wet.Place(0, 0, water);
+            for (int k = 0; k < 500; k++) Steady(wet, k, Quat.Identity, default, default);
+            Assert.That(wet.Drops[0].Volume, Is.EqualTo(water));
+            Assert.That(wet.EvaporatedWater, Is.Zero);
         }
 
         static void Fields(LensWater lens, long from, int count, Quat attitude)
