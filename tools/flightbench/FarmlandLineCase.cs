@@ -1,10 +1,13 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
+using Fpv450.Replay;
 using Fpv450.Sim;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
 using Fpv450.Sim.Tests;
 using Fpv450.Sim.Tether;
 using Fpv450.Sim.Wind;
@@ -29,6 +32,7 @@ namespace Fpv450.FlightBench
     //   `--bench farmland-line-step calm` (or windy) flies it in that wind instead (w3-farmland-ground 2.4).
     // Its world is MapWorld.Load(root, "farmland"): once 1.2 loads the farmland's trees, bushes and ruins, the same flight's
     // line lies through them and this case times that (task 2.1's re-run after 1.2). Unpaced: the wind has no worker here.
+    // This file also holds HeavyStepCase (r1-measurements 1.09), this case's heavier sibling, which flies hunter-09, not the farmland.
     internal static class FarmlandLineCase
     {
         public const string Name = "farmland-line-step";
@@ -299,5 +303,216 @@ namespace Fpv450.FlightBench
         static double Axis(double v) => Math.Round(Math.Clamp(v, -1, 1) * 500) / 500;
 
         static double Distance(XZ a, XZ b) => Math.Sqrt((b.X - a.X) * (b.X - a.X) + (b.Z - a.Z) * (b.Z - a.Z));
+    }
+
+    // The heavy case as a bench (r1-measurements 1.09, design decision 8; the physics audit's P9 and §1.2). Not the farmland: it
+    // flies hunter-09, the world of every slow flight the pilot flew, from the script tools/replay/HeavyFlight.cs, which
+    // `replay --record <log> --heavy` logs too; it sits in this file as the farmland line case's heavier sibling (the fence of
+    // 1.09). A warm-up (the flight's first 10 s, so the timed flights run compiled code and the map's wake grid is built and
+    // cached), then the whole flight twice, unpaced, as shipped (the core's phase timer on, the wind's batch worker on):
+    // - the first flight under the core's own timer: the phase table over the flight (ReplayStepCase.PhaseTable), the line's
+    //   and the strikes' shares against §1.2's as shipped (flight A headless: 60 % and 17 %, measured; within 5 points,
+    //   assumed, design 8), the step's times and the three budget lines;
+    // - the second with one timer a stretch (HeavyFlight.Stretch), switched between steps: each stretch's step p50 and p99,
+    //   its mean, its main shares and the chain's nodes;
+    // - both: every step record and event hashed as GoldenFlights hashes them (the same hash twice), 0 B after the first step,
+    //   the line whole and the drone up, and the machine's load over the flight (qa-1.04: the line's share falls as the machine
+    //   fills, 60 → 54 %), with Power's state printed before (PLT-07).
+    // It fails unless both hashes match, nothing allocates, the line stays whole and the drone up, the chain holds 50–60 nodes on
+    // the mean along the buildings (flight A's low stretches: 57–61, measured) and both shares are within their 5 points. The
+    // budget lines are printed, not judged: which share of the heavy steps must fit is QA's to set (D-136).
+    internal static class HeavyStepCase
+    {
+        public const string Name = "heavy-step";
+
+        // §1.2's shares as shipped (measured; 1.04's quiet-machine replay of flight A: 59 and 17) and design 8's tolerance (assumed).
+        const double LineShare = 60, StrikesShare = 17, Tolerance = 5;
+
+        // The chain along the buildings, nodes (the spec's 50 to 60; flight A's low stretches held 57–61, measured).
+        const double NodesLo = 50, NodesHi = 60;
+
+        // The budget lines, µs. The tools': PLT-04's p99 (the requirement). The player's: the 1 ms step, and R2's bar for the heavy
+        // case in the player's compiler (assumed, the plan's §2, until simbench's first run sets it, D-136). The floor phone's
+        // (D-130, the design's table): Geekbench 6 single-core of the dev laptop, 2,100–2,150 (published; its middle), and of the
+        // iPhone 11's chip, about 1,750 (published), and a warm phone at 68–83 % of its own peak (published).
+        const double ToolsP99 = 300, PlayerP50 = 300, PlayerP99 = 800;
+        const double LaptopScore = 2125, PhoneScore = 1750, WarmLo = 0.68, WarmHi = 0.83;
+
+        const int Warmup = 10000;
+
+        // One flight's numbers.
+        sealed class Flown
+        {
+            public long[] Ticks;              // each step's time around Advance
+            public byte[] Stretch;            // each step's stretch
+            public PhaseTimes Whole;          // the core's own timer over the flight, or null
+            public PhaseTimes[] Stretches;    // one a stretch, or null
+            public ulong Hash = 0xCBF29CE484222325UL;
+            public long Allocated;
+            public readonly int[] NodesMin = { int.MaxValue, int.MaxValue, int.MaxValue, int.MaxValue }, NodesMax = new int[4];
+            public readonly long[] NodesSum = new long[4], NodesSteps = new long[4];
+            public bool Intact;               // the line whole and the drone up at the end
+            public string Outcome, Load;
+        }
+
+        public static bool Run()
+        {
+            MapWorld map = MapWorld.Load(RangeScenarios.Root, HeavyFlight.Map);
+            DroneSpec spec = PoweredFlightCase.Drone();
+            var plan = new HeavyFlight(spec, map);
+            int steps = plan.Steps;
+            Console.WriteLine($"{Name}: {HeavyFlight.Map} ({map.PlacedObjects} placed objects), {HeavyFlight.Stand:F0} s standing armed in the spawn's grass, "
+                + $"a climb to {HeavyFlight.Height:F1} m, then {plan.Length:F0} m of route at {HeavyFlight.Height:F1} m over the ground and {HeavyFlight.Speed:F0} m/s, "
+                + $"its last part along the three houses; {HeavyFlight.Payload:F1} kg, legs on, Severe wind (the map's own), "
+                + $"Severe rain, the line on, seed {HeavyFlight.Seed}; {steps} steps unpaced, as shipped (the phase timer and the wind's worker on), "
+                + $"flown twice after a {Warmup / 1000} s warm-up");
+            Fly(map, spec, Warmup, false);
+            Flown first = Fly(map, spec, steps, false), second = Fly(map, spec, steps, true);
+            double us = 1e6 / Stopwatch.Frequency;
+
+            Console.WriteLine($"  flight 1: {first.Outcome}; {first.Load}");
+            Console.WriteLine($"  flight 2: {second.Outcome}; {second.Load}");
+            double sum = ReplayStepCase.PhaseTable(first.Whole);
+            double line = 100 * first.Whole.Summary(StepPhase.Line).MeanUs / sum, strikes = 100 * first.Whole.Summary(StepPhase.Strikes).MeanUs / sum;
+
+            Console.WriteLine("  by stretch (flight 2, a timer each; the shares are of the stretch's mean step):");
+            for (int s = 0; s < 4; s++)
+            {
+                PhaseTimes t = second.Stretches[s];
+                double total = 0;
+                for (int p = 0; p < PhaseTimes.Rows; p++) total += t.TotalUs((StepPhase)p);
+                double[] times = Sorted(second.Ticks, second.Stretch, s, us);
+                Console.WriteLine($"    {HeavyFlight.StretchNames[s]}: {t.Steps} steps, the step p50 {times[times.Length / 2]:F1} µs, p99 {times[times.Length * 99 / 100]:F1} µs, "
+                    + $"mean {total / t.Steps:F1} µs; the line {Share(t, StepPhase.Line, total):F1} %, strikes {Share(t, StepPhase.Strikes, total):F1} %, "
+                    + $"propulsion {Share(t, StepPhase.Propulsion, total):F1} %, sweeps {Share(t, StepPhase.Sweeps, total):F1} %; "
+                    + $"the chain {second.NodesMin[s]}–{second.NodesMax[s]} nodes, {(double)second.NodesSum[s] / second.NodesSteps[s]:F1} on the mean");
+            }
+
+            // The budget lines, on the first flight's steps after its first.
+            double[] all = Sorted(first.Ticks, null, -1, us);
+            double[] along = Sorted(first.Ticks, first.Stretch, (int)HeavyFlight.Stretch.Buildings, us);
+            double p50 = all[all.Length / 2], p99 = all[all.Length * 99 / 100], ratio = PhoneScore / LaptopScore;
+            double peak = 1000 * ratio, warmLo = peak * WarmLo, warmHi = peak * WarmHi;
+            Console.WriteLine($"  the tools' line (PLT-04, the requirement: the step's p99 ≤ {ToolsP99:F0} µs, here on .NET): p99 {p99:F1} µs over the flight, "
+                + $"{along[along.Length * 99 / 100]:F1} µs along the buildings: {(p99 <= ToolsP99 ? "under" : "over")}");
+            Console.WriteLine($"  the player's line (the 1 ms step; R2's bar p50 ≤ {PlayerP50:F0} µs and p99 ≤ {PlayerP99:F0} µs in the player's compiler, assumed until "
+                + $"simbench's first run sets it, D-136): here on .NET p50 {p50:F1} µs, p99 {p99:F1} µs, {Over(all, 1000)} over 1 ms; the player's own compiler is simbench's to time (1.11)");
+            Console.WriteLine($"  the floor phone's line (D-130: the iPhone 11 class; derived, an estimate until a device runs simbench): a 1 ms step there is "
+                + $"{peak:F0} µs on the dev laptop at the phone's peak (Geekbench 6 single-core {PhoneScore:F0} against the laptop's {LaptopScore:F0}, published: ×{ratio:F3}) "
+                + $"and {warmLo:F0}–{warmHi:F0} µs once it is warm ({WarmLo * 100:F0}–{WarmHi * 100:F0} % of its peak, published); here {Over(all, peak)} over {peak:F0} µs "
+                + $"and {Over(all, warmLo)} over {warmLo:F0} µs");
+
+            int b = (int)HeavyFlight.Stretch.Buildings;
+            double nodes = (double)first.NodesSum[b] / first.NodesSteps[b];
+            bool same = first.Hash == second.Hash, whole = first.Intact && second.Intact, zero = first.Allocated == 0 && second.Allocated == 0;
+            bool heavy = nodes >= NodesLo && nodes <= NodesHi;
+            bool shares = Math.Abs(line - LineShare) <= Tolerance && Math.Abs(strikes - StrikesShare) <= Tolerance;
+            bool ok = same && whole && zero && heavy && shares;
+            Console.WriteLine($"{Name}: {(ok ? "PASS" : "FAIL")} (the step records' hash 0x{first.Hash:X16} and 0x{second.Hash:X16}: {(same ? "the same" : "DIFFERENT")}; "
+                + $"the line whole and the drone up in both: {(whole ? "yes" : "NO")}; after the first step {first.Allocated} and {second.Allocated} B; "
+                + $"the chain along the buildings {nodes:F1} nodes on the mean ({NodesLo:F0}–{NodesHi:F0} asked); the line {line:F1} % of the step and the strikes "
+                + $"{strikes:F1} % against §1.2's {LineShare:F0} and {StrikesShare:F0} within {Tolerance:F0} points, assumed; a loaded machine moves them)");
+            return ok;
+        }
+
+        // One flight of `steps` (HeavyFlight's script): with byStretch the core's timer is the step's stretch's own, switched
+        // between steps; else the core's own over the flight. Nothing is timed but Advance; the hash, the nodes and the probe
+        // are outside it.
+        static Flown Fly(MapWorld map, DroneSpec spec, int steps, bool byStretch)
+        {
+            var flight = new HeavyFlight(spec, map);
+            var core = new FlightCore(flight.Setup);
+            flight.Begin(core);
+            var run = new Flown { Ticks = new long[steps], Stretch = new byte[steps], Whole = byStretch ? null : core.Phases };
+            if (byStretch) run.Stretches = new[] { new PhaseTimes(), new PhaseTimes(), new PhaseTimes(), new PhaseTimes() };
+            var record = new byte[LogFormat.StepSize];
+            var e = new byte[LogFormat.EventSize];
+            var bugs = new int[16];
+            MachineLoad load = MachineLoad.Start();
+            for (int k = 0; k < steps; k++)
+            {
+                int s = (int)flight.StretchOf(core.State.Step);
+                if (byStretch && core.Phases != run.Stretches[s]) core.Phases = run.Stretches[s];
+                StickSample stick = flight.Sticks(core);
+                long a = AllocProbe.Before(), t0 = Stopwatch.GetTimestamp();
+                core.Advance(stick);
+                long dt = Stopwatch.GetTimestamp() - t0;
+                if (k >= 1) run.Allocated += AllocProbe.After(a);
+                run.Ticks[k] = dt;
+                run.Stretch[k] = (byte)s;
+                LogFormat.EncodeStep(record, core.State, stick, core.Trace);
+                run.Hash = GoldenFlights.Fnv(run.Hash, record, 0, record.Length);
+                for (int i = 0; i < core.Events.Count; i++)
+                {
+                    LogFormat.EncodeEvent(e, core.State.Step, core.Events[i]);
+                    run.Hash = GoldenFlights.Fnv(run.Hash, e, 0, e.Length);
+                    if (core.Events[i].Kind == EventKind.WorldBug && core.Events[i].Index < bugs.Length) bugs[core.Events[i].Index]++;
+                }
+                int n = core.Tether.Chain.Count;
+                if (n < run.NodesMin[s]) run.NodesMin[s] = n;
+                if (n > run.NodesMax[s]) run.NodesMax[s] = n;
+                run.NodesSum[s] += n;
+                run.NodesSteps[s]++;
+            }
+            run.Load = load.Stop();
+            run.Intact = HeavyFlight.Whole(core);
+            run.Outcome = HeavyFlight.Outcome(core) + "; world bugs: " + FarmlandLineCase.Bugs(bugs);
+            core.Wind.Dispose();
+            return run;
+        }
+
+        // The steps' times in µs, sorted: those of the stretch (or every one after the first, for -1).
+        static double[] Sorted(long[] ticks, byte[] stretch, int s, double us)
+        {
+            int n = 0;
+            for (int k = 1; k < ticks.Length; k++) n += s < 0 || stretch[k] == s ? 1 : 0;
+            var times = new double[n];
+            n = 0;
+            for (int k = 1; k < ticks.Length; k++)
+                if (s < 0 || stretch[k] == s) times[n++] = ticks[k] * us;
+            Array.Sort(times);
+            return times;
+        }
+
+        static double Share(PhaseTimes t, StepPhase phase, double total) => 100 * t.TotalUs(phase) / total;
+
+        static string Over(double[] sorted, double line)
+        {
+            int n = 0;
+            foreach (double t in sorted) n += t > line ? 1 : 0;
+            return $"{n} steps ({100.0 * n / sorted.Length:F2} %)";
+        }
+
+        // The machine's load over a flight: the busy share of all its logical processors (GetSystemTimes, Windows) and this
+        // process's own share of the processors it may use, in the same time.
+        sealed class MachineLoad
+        {
+            [DllImport("kernel32.dll")]
+            static extern bool GetSystemTimes(out long idle, out long kernel, out long user);
+
+            long _idle, _kernel, _user, _wall;
+            TimeSpan _cpu;
+            bool _known;
+
+            public static MachineLoad Start()
+            {
+                var l = new MachineLoad();
+                l._known = OperatingSystem.IsWindows() && GetSystemTimes(out l._idle, out l._kernel, out l._user);
+                using (Process p = Process.GetCurrentProcess()) l._cpu = p.TotalProcessorTime;
+                l._wall = Stopwatch.GetTimestamp();
+                return l;
+            }
+
+            public string Stop()
+            {
+                double wall = (double)(Stopwatch.GetTimestamp() - _wall) / Stopwatch.Frequency;
+                TimeSpan cpu;
+                using (Process p = Process.GetCurrentProcess()) cpu = p.TotalProcessorTime;
+                string own = $"this process {100 * (cpu - _cpu).TotalSeconds / (wall * Environment.ProcessorCount):F0} % of its {Environment.ProcessorCount} logical processors";
+                if (!_known || !GetSystemTimes(out long idle, out long kernel, out long user)) return "the machine's load unknown, " + own;
+                long total = kernel - _kernel + user - _user; // the kernel's time holds the idle time
+                return $"the machine {(total > 0 ? 100.0 * (total - (idle - _idle)) / total : 0):F0} % busy over the flight's {wall:F1} s, " + own;
+            }
+        }
     }
 }

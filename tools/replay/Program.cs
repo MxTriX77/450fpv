@@ -21,6 +21,9 @@ namespace Fpv450.Replay
             + "  replay --record <log> --graze [--drone <drone.json>]\n"
             + "                                         fly the test range's wall graze (p7f-damage 1.3: a blade strike\n"
             + "                                         that chips the front-left blades, the drone flying on) and log it\n"
+            + "  replay --record <log> --heavy [--drone <drone.json>]\n"
+            + "                                         fly the heavy case (r1-measurements 1.09: the slow flights' setup on\n"
+            + "                                         hunter-09, standing in grass, then low along the houses) and log it\n"
             + "  replay --record <log> --tip [--disarm] [--rain sunny|rain|severethunderstorm] [--drone <drone.json>]\n"
             + "                                         fly a landing tipped over onto the test range's S04 soil (p7f-damage\n"
             + "                                         1.3's soil carve: the lower props dig into it) and log it\n"
@@ -192,6 +195,16 @@ namespace Fpv450.Replay
                 Console.WriteLine("  " + outcome);
                 if (g.Fault == null) return 0;
                 Console.WriteLine("  the log failed: " + g.Fault.Message);
+                return 1;
+            }
+            if (Array.IndexOf(args, "--heavy") >= 0)
+            {
+                ScriptedFlight.Recorded h = ScriptedFlight.FlyHeavy(path, drone);
+                Console.WriteLine($"record {Path.GetFileName(path)}: the heavy case on '{HeavyFlight.Map}' (r1-measurements 1.09), {h.Counts.Steps} steps, "
+                    + $"{h.Counts.Events} events, {h.Bytes} bytes; seed 0x{h.Seed:X16}, drone.json 0x{h.DroneHash:X16}; {h.WallSeconds:F2} s of wall time");
+                Console.WriteLine("  " + h.Line);
+                if (h.Fault == null) return 0;
+                Console.WriteLine("  the log failed: " + h.Fault.Message);
                 return 1;
             }
             if (Array.IndexOf(args, "--tip") >= 0)

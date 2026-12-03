@@ -62,4 +62,9 @@
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LossScenarios.cs" Link="LossScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/World/WakeGridFixture.cs" Link="WakeGridFixture.cs" />
   </ItemGroup>
+
+  <!-- The heavy case's script (r1-measurements 1.09), which replay's record mode logs too: one copy, compiled by both. -->
+  <ItemGroup>
+    <Compile Include="../replay/HeavyFlight.cs" Link="HeavyFlight.cs" />
+  </ItemGroup>
 </Project>
