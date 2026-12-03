@@ -29,7 +29,7 @@ A sheet a flooding raindrop leaves on the lens SHALL move as a film while its li
 
 #### Scenario: The middle clears in still air
 - **WHEN** a raindrop wider than the glass floods a vertical bare lens in still air
-- **THEN** the drop it leaves rests below the axis on its lower line (1.3–1.8 mm below for 1.9–4 mm³), not on the axis
+- **THEN** the drop it leaves rests below the axis on its lower line (1.3–1.8 mm below for 1.9–4 mm³, on the sheet's mean thickness, assumed), not on the axis
 
 #### Scenario: Forward flight carries it to the rim
 - **WHEN** the same flood happens in forward flight, with the air sweeping down the glass
