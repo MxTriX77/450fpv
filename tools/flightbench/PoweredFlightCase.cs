@@ -304,11 +304,12 @@ namespace Fpv450.FlightBench
                 + $"{l.Tether.Chain.Count} nodes, trail {l.Tether.TrailCount}, {l.Tether.Chain.Clips} clips, {l.Tether.Chain.SafeSteps} safe steps, "
                 + $"{l.Tether.Chain.Wedges} wedges, {l.Tether.Chain.NewtonSolves} Newton solves ({l.Tether.Chain.NewtonUnconverged} steps past their budget), "
                 + $"ends {l.State.Position.Y:F4} m up: {(lok ? "PASS" : "FAIL")}");
-            // p7d-tether designs 25 and 26's audit: with their known-wrongs the tether golden is model 107's, every record and event.
+            // p7d-tether designs 25 and 26's audit: with their known-wrongs the tether golden is model 107's, every record and event (since
+            // model 111 on its start at rest, GoldenFlights.Model107OnTheRestTetherHash).
             ulong line107 = GoldenFlights.FlyContact(Drone(), out _, tether: true, beforeDesign25: true);
-            bool ok107 = line107 == GoldenFlights.Model107TetherHash;
+            bool ok107 = line107 == GoldenFlights.Model107OnTheRestTetherHash;
             lok &= ok107;
-            Console.WriteLine($"tether-flight without the edge's Weibull and the liftoff law: 0x{line107:X16} ({(ok107 ? "model 107's, bit for bit" : "NOT model 107's")}): "
+            Console.WriteLine($"tether-flight without the edge's Weibull and the liftoff law: 0x{line107:X16} ({(ok107 ? "model 107's on the start at rest, bit for bit" : "NOT model 107's")}): "
                 + $"{(ok107 ? "PASS" : "FAIL")}");
             // w3-farmland-ground 2.4 (the laid line rests and freezes), its audit against model 79's pin, which 80–84 kept: with the
             // known-wrong sliding trail (FlightSetup.TetherSlidingTrail) the tether golden is 79's, every record and event.
