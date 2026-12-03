@@ -962,7 +962,8 @@ namespace Fpv450.Sim.Wind
         }
 
         // A held patch whose line receded this field (w24-flight-fixes 1.4, D-148; lens-drops.md §10): its water runs as a
-        // film of the patch's mean thickness h at the field's start, ρ·f·h²/(3μ) under the specific force along the glass and
+        // film of the patch's mean thickness h at the field's start (assumed: the slow end; a paraboloid of the same volume
+        // moves its water twice as fast), ρ·f·h²/(3μ) under the specific force along the glass and
         // τ·h/(2μ) under the air's shear (τ = μ_air·u_e/δ over the sublayer), the line downstream holding, so the centre moves
         // that way no further than the radius fell. Then what of the patch lies past the glass's edge is on the barrel, as an
         // impact's lamella: its share of the water leaves, and the drop is the part over the glass, at its centroid. False when
