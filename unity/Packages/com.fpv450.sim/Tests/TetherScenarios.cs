@@ -38,7 +38,8 @@ namespace Fpv450.Sim.Tests
             {
                 Seed = seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(loadout), Propulsion = spec.BuildPropulsion(), Aero = spec.BuildAero(),
                 Contacts = contacts, StartPosition = new Double3(0, stand, 0), StartPackCharge = 0.9, CameraPosition = spec.CameraPosition,
-                Wind = WindSetup.Of(wind), Rain = rain, Tether = GoldenFlights.TetherFor(spec, Table()), TetherCoilPart = spec.Coil.Part, TetherSpoolMass = spec.Coil.SpoolMass,
+                Wind = WindSetup.Of(wind), Rain = rain, RainWithoutStorm = true, // the wet line on the level's own wind (model 109's rain, w23-storm-and-rain design 2.8)
+                Tether = GoldenFlights.TetherFor(spec, Table()), TetherCoilPart = spec.Coil.Part, TetherSpoolMass = spec.Coil.SpoolMass,
                 TetherTwoWay = twoWay, TetherLayout = layout,
                 // 1.5–1.7's scenarios each watch their own mechanism on a line that never breaks (1.8's cuts off); 1.8's own
                 // scenarios fly them on (cuts).

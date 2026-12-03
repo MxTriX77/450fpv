@@ -15,6 +15,7 @@ Each task is its own branch off the build branch (`unity/physics/physics-integra
   - Design: the storm on top of the chosen wind, inside the pilot's bounds (mean +3 m/s, gusts up to 7 m/s); seeded named streams, every draw logged; the wind field's sheltering, height scaling and the hills unchanged in law.
   - A new model number; every golden with the storm audited case by case; flights without the storm byte for byte. The sim's rain choice renamed with the old name still read (setups and logs).
   - Waits: `r1-measurements` 1.07's merge if it adds a header entry.
+  - **Built, not yet proven** (the PC was on battery: nothing was built or run): design 2, the storm in the sim (model 110, header entry 38), its tests and `flightbench --storm` are written and reviewed by reading. The task is ticked when design 2.9's proofs pass (the build, the suite, the goldens, `--storm`, the phase timer, the storm golden's pin and the header's pasted blocks).
 - [ ] 1.3 [tech-artist] **Rain in the air** (D-145, VIS-03). Fable, Complex. GPU, on AC, the pilot away.
   - Research: a published rain-rendering method (for example Garg and Nayar's streak model, the drops' appearance by size, distance, exposure and light), the drop spectrum from the flight's rate (as the lens and the extinction use it), the camera's exposure from the feed.
   - The drops carried by the flight's wind at their position; through the analog feed; Sunny draws nothing.

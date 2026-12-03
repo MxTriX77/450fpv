@@ -61,20 +61,21 @@ namespace Fpv450.Sim.Wind
             parts = default;
             if (_level)
             {
-                if (_hills != null && _hills.Steps > 0 && _hills.Lee(point.X, point.Z, mean, out LeeFrame lee)) PlantLee(point, ground, mean, lee, ref parts);
-                else PlantOpen(point, ground, mean, ref parts);
+                double gain = GainAt(t); // a storm's (1 without one), as At's taper carries it
+                if (_hills != null && _hills.Steps > 0 && _hills.Lee(point.X, point.Z, mean, out LeeFrame lee)) PlantLee(point, ground, mean, lee, gain, ref parts);
+                else PlantOpen(point, ground, mean, gain, ref parts);
             }
             else parts.Mean = mean;
             if (_front != null) parts.Mean = parts.Mean + _front.At(point, t);
         }
 
-        // Open's layers, its mean and shares (the same arithmetic, read at the given reference mean).
-        void PlantOpen(in Double3 point, double ground, in Double3 reference, ref PlantParts parts)
+        // Open's layers, its mean and shares (the same arithmetic, read at the given reference mean and a storm's gain).
+        void PlantOpen(in Double3 point, double ground, in Double3 reference, double gain, ref PlantParts parts)
         {
             double h = point.Y - ground;
             if (!(h - _d > _z0) || !(h < double.PositiveInfinity)) return;
             double lambda = Log(h), profile = lambda / _logRef;
-            double taper = DetMath.Min(1, (h - _d) / Preset.TaperHeight);
+            double taper = gain * DetMath.Min(1, (h - _d) / Preset.TaperHeight);
             parts.Lambda = lambda;
             if (_canopies != null)
             {
@@ -125,9 +126,9 @@ namespace Fpv450.Sim.Wind
         }
 
         // InLee's mean over the floor's layers (its fluctuation the floor's).
-        void PlantLee(in Double3 point, double ground, in Double3 reference, in LeeFrame lee, ref PlantParts parts)
+        void PlantLee(in Double3 point, double ground, in Double3 reference, in LeeFrame lee, double gain, ref PlantParts parts)
         {
-            PlantOpen(point, ground, reference, ref parts);
+            PlantOpen(point, ground, reference, gain, ref parts);
             Double3 floorMean = parts.Mean;
             double depth = lee.Lip - ground;
             if (!(depth - _d > _z0) || !(point.Y - ground - _d > _z0)) return;
@@ -136,12 +137,12 @@ namespace Fpv450.Sim.Wind
             if (!(point.Y < lee.Lip))
             {
                 var above = new PlantParts();
-                PlantOpen(point, lee.Lip, reference, ref above);
+                PlantOpen(point, lee.Lip, reference, gain, ref above);
                 parts.Mean = above.Mean * share + floorMean * (1 - share);
                 return;
             }
             var drive = new PlantParts();
-            PlantOpen(new Double3(point.X, lee.Lip + Cavity.DriveHeightOverDepth * depth, point.Z), lee.Lip, reference, ref drive);
+            PlantOpen(new Double3(point.X, lee.Lip + Cavity.DriveHeightOverDepth * depth, point.Z), lee.Lip, reference, gain, ref drive);
             double u0 = drive.Mean.X * lee.NX + drive.Mean.Z * lee.NZ;
             if (!(u0 > 0)) return;
             double eta = lee.Lip - point.Y, a = Cavity.CellStrength * u0;

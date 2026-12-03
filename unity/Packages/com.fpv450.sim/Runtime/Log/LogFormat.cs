@@ -1091,8 +1091,16 @@ namespace Fpv450.Sim.Log
         ///    root; the carve takes the face's share of the frontal height in closed form, the bend is k_f*p/sin(beta), and the
         ///    body takes sin(alpha)/alpha of the drag's impulse. Flat on a timber floor at full throttle the props jam and
         ///    break in about 0.6 s. A log without ContactSpec.FlatFaces (header entry 36) flies 108.
+        /// 110: the Severe thunderstorm's wind (w23-storm-and-rain 1.2, design 2, D-146, on 109). The rain level Severe rain is
+        ///    the Severe thunderstorm (RainLevel.SevereThunderstorm, the same value and the same rain); at a pilot's wind level
+        ///    it flies the storm's wind on top of the chosen wind (StormWind): the field's mean is the storm's slow speed,
+        ///    bursts of U + 5 to U + 7 m/s, half-strength spells and lulls to near calm joined by ramps of 10-200 s, its
+        ///    long-run mean U + 3 m/s (the pilot's bounds), each burst from within 45 degrees of the flight's direction history,
+        ///    and the field's fluctuations follow that speed (stream wind.storm). FlightSetup.RainWithoutStorm (header entry
+        ///    38, with the storm's preset; a log without the entry reads it as set) flies 109's rain alone for the kept audits.
+        ///    No golden pin moved: a flight without the storm steps as 109 did; the storm's own golden is new.
         /// </summary>
-        public const int ModelVersion = 109;
+        public const int ModelVersion = 110;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
