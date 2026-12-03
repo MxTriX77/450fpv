@@ -552,12 +552,14 @@ def coating():
 
 
 def film():
-    """w24-flight-fixes 1.4 (D-148): a gathering sheet's water runs as a film at its depth-mean speed rho f h^2 / (3 mu) (the
-    air's shear adds tau h / (2 mu); none here), h the patch's mean thickness at the field's start, its downstream line
-    holding: the centre moves by min(the film's run in the field, the radius the receding line gave up). A patch past the
-    glass's edge after its run is cut by the lamella's two circles (overlap), the rest going to the barrel. The lens is
-    vertical unless said (the film along its vertical meridian, at 1 - y^2/R_c^2 of g in the glass's plane), the air still
-    and saturated (nothing dries)."""
+    """w24-flight-fixes 1.4 (D-148): a gathering sheet's water runs as a film at its depth-mean speed rho f h^2 / (3 mu) plus
+    tau h / (2 mu) under the air's shear, h the patch's mean thickness at the field's start (assumed: the slow end; a
+    paraboloid of the same volume moves its water twice as fast, the "cap's flux" below), its downstream line holding: the
+    centre moves by min(the film's run in the field, the radius the receding line gave up). A patch past the glass's edge
+    after its run is cut by the lamella's two circles (overlap), the rest going to the barrel. The lens is vertical unless
+    said (the film along its vertical meridian, g and an edge-on stream down the glass both at 1 - y^2/R_c^2 in the glass's
+    plane), the air saturated (nothing dries) and still unless a shear is named: tau = mu_air u / delta over Blasius's
+    sublayer delta = sqrt(nu R_barrel / u) / 0.332."""
     dt = 0.02
     u_rec = TH_R ** 3 / (9 * ELL) * GAMMA / MU_W
 
@@ -572,9 +574,10 @@ def film():
         area, along = overlap(off, rm)
         return -off * along, math.sqrt(area / math.pi), kept * area / (math.pi * rm * rm)
 
-    def settle(y, r, vol, g=G, most=100):
+    def settle(y, r, vol, g=G, most=100, tau=0.0, flux=1.0):
         """Field by field until the patch is its cap: the end (y, r, vol), the water shed, the first field whose downstream
-        line held (0: none), and the film's speed in each gathering field (m/s)."""
+        line held (0: none), and the film's speed in each gathering field (m/s). tau: an edge-on stream's shear down the
+        glass, Pa; flux: the film's speed over the mean thickness's (2: a paraboloid's)."""
         shed, held, runs = 0.0, 0, []
         for k in range(1, most + 1):
             rest = (vol / cap_shape(TH_R)) ** (1 / 3)
@@ -583,7 +586,8 @@ def film():
             before = r
             x = slope(vol, before) / math.tan(TH_R / 2)
             r = max(rest, before - u_rec * (1 - x ** 3) * dt)
-            run = speed(vol / (math.pi * before * before), g * (1 - y * y / (R_CURV * R_CURV)))
+            h = vol / (math.pi * before * before)
+            run = (flux * speed(h, g) + tau * h / (2 * MU_W)) * (1 - y * y / (R_CURV * R_CURV))
             runs.append(run)
             if run * dt >= before - r and held == 0:
                 held = k
@@ -615,6 +619,19 @@ def film():
               f"(held from field {held} of {len(runs)}), shed {shed / vol * 100:4.1f} %; "
               f"facing up y {yu * 1e3:6.3f} mm in {len(up)} fields")
         print("    the film a field (mm/s): " + " ".join(f"{u * 1e3:.1f}" for u in runs))
+
+    print("== the same floods in forward flight: a stream edge-on down the glass (the nose-down camera's air), and the cap's flux")
+    mu_air = NU_A * RHO_A
+    for tau in (0.5, 1.0):
+        u = (tau * math.sqrt(NU_A * A_BARREL) / (BLASIUS * mu_air)) ** (2 / 3)
+        print(f"  {tau} Pa: {u:5.2f} m/s along the glass over a sublayer of {math.sqrt(NU_A * A_BARREL / u) / BLASIUS * 1e6:4.0f} um")
+    for label, (y0, r0, vol) in (("2.5 mm at 15 m/s", strike(2.5e-3, 15)),
+                                 ("2.5 mm at 8 m/s", strike(2.5e-3, 8)),
+                                 ("4.06 mm3", (0.0, A_CLEAR, 4.06e-9))):
+        cases = [("still", 0.0, 1.0), ("0.25 Pa", 0.25, 1.0), ("0.5 Pa", 0.5, 1.0), ("1 Pa", 1.0, 1.0), ("cap's flux", 0.0, 2.0)]
+        print(f"  {label:16s} {vol * 1e9:5.2f} mm3: " + "; ".join(
+            f"{name} y {e[0] * 1e3:6.3f} low line {(e[0] - e[1]) * 1e3:6.3f} mm" + (f" shed {e[3] / vol * 100:.2f} %" if e[3] > 0 else "")
+            for name, tau, flux in cases for e in [settle(y0, r0, vol, tau=tau, flux=flux)]))
 
     print("== a 1 mm raindrop on the axis of a vertical lens: how far its drop rests under where it landed")
     for v in (3, 5, 10, 15):
