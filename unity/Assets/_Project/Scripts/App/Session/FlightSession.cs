@@ -135,7 +135,8 @@ namespace Fpv450.App.Session
     /// - **logs its host** (r1-measurements 1.10): the host's readings (HostReadings) fill the log's host block as the flight
     ///   starts and again as it closes, the close with the flight threads' own time and the core's phase times
     /// The session never starts or stops the app's radio (the app does, on quit and on a domain reload); it sets the
-    /// reader's inbox for each flight and clears it at the end.
+    /// reader's inbox for each flight and clears it at the end, and its map and restart switch (the profile's) at each
+    /// start on the radio.
     /// </summary>
     public sealed class FlightSession : IDisposable
     {
@@ -220,6 +221,11 @@ namespace Fpv450.App.Session
         /// flight starts): Flights, End, StepTimes and LogPath are the ended flight's.</summary>
         public Action Ended;
 
+        /// <summary>Called with each start's seed before its flight is built (w24-flight-fixes 1.7), so a start that throws
+        /// or hangs has its seed in the host's log. A start that throws leaves the session as it was: after a flight, Ended
+        /// with that flight's seed, log and summary.</summary>
+        public Action<ulong> Starting;
+
         /// <summary>How the last flight ended (None while one flies).</summary>
         public FlightEnd End { get; private set; }
 
@@ -245,6 +251,7 @@ namespace Fpv450.App.Session
             if (!radio && !_in.KeyboardAllowed) return false;
 
             ulong seed = _in.NewSeed != null ? _in.NewSeed() : RandomSeed();
+            Starting?.Invoke(seed);
             FlightSetup setup = SessionSetup.Build(_in, seed, out Loadout loadout, out StartPoint start);
             var core = new FlightCore(setup);
             var host = new HostReadings();
@@ -269,6 +276,7 @@ namespace Fpv450.App.Session
             if (radio)
             {
                 reader.Map = _in.Calibration != null ? new CalibratedStickMap(_in.Calibration) : null;
+                reader.RestartSwitch = _in.Calibration?.Restart; // counted on every report, through the summary too
                 reader.HoldArm();
                 reader.Inbox = _inbox;
             }
