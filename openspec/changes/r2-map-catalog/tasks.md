@@ -18,15 +18,18 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
 
 ## 2. Phase 2 units
 
-- [ ] 2.39 [world-builder] Put the packaged data behind one reader: three functions in the app's data class (a file's text, its bytes, whether it exists), used by the session's host, and an overload of the sim's map loader that takes them, which the path version calls. Verify: P-world passes, the player-files test passes, and a search finds no other file read of packaged data in the app.
+- [ ] 2.39 [world-builder] Put the packaged data behind one reader: three functions in the app's data class (a file's text, its bytes, whether it exists), used by the session's host, and an overload of the sim's map loader that takes them, which the path version calls. Verify: P-world passes, the player-files test passes, and every remaining packaged-data read in the app is listed with its owning unit.
   - **Who:** O · Standard · S · free slot · U (the EditMode player-files test)
-  - **Files:** `app/App/{AppData,FlightSessionHost}.cs`, `sim/World/{MapWorldLoad,Terrain}.cs`
+  - **Files:** `app/App/{AppData,FlightSessionHost}.cs`, `sim/World/{MapWorldLoad,Terrain}.cs`, plus tests; this change's `tasks.md`, `design.md` and `proposal.md` (the reads left to 2.40 and 2.49)
   - **Risk:** bit-identical (the same bytes; no hash moves)
   - **Proof:** P-world · the player-files test in the app's EditMode tests · `dotnet test tools/inputtests`
   - **Waits:** nothing
-- [ ] 2.40 [game-developer] Add the map catalog, `maps/catalog.json`, and make every map list read it: the Play screen's cards, one function that opens a world by id, the player's file list, the build's and the project setup's scene lists and the stills; the flight scene and the plants' drawing read an entry's features in place of scene names. Verify: P-world passes, the Play tests pass, the catalog test passes (every entry's package and scene exist, and every package folder is listed or named as left out), the map stills match, and a search finds no scene-name comparison that decides a map's feature.
+  - **Reads left after 2.39** (the player's code, `app/`; the editor's and the tests' reads of the repository are not packaged data):
+    - **2.40**, the worlds: `FlightWorlds.{TestRange,Farmland,Hunter}` and `FlightWorlds.TestRangeFiles` (`app/App/Session/FlightWorlds.cs`), through the sim's path loader or file calls; `PlayMaps`' world opening (`World`, `Starts`); `AppFlow.cs:140` (the setup's starts) and `:959` (the bench's farmland); the host's `map.World(AppData.Root)` (`FlightSessionHost.cs:69`).
+    - **2.49**: `MapGround.cs:51, 81` (a package's heights and grass counts), `PlayMaps.cs:62-64` (the cards' stills), `UI/MapPanel.cs:89-103` (the top-down map's json and image) and `FlightScene.cs:290` (`drone.json`).
+- [ ] 2.40 [game-developer] Add the map catalog, `maps/catalog.json`, and make every map list read it: the Play screen's cards, one function that opens a world by id, the player's file list, the build's and the project setup's scene lists and the stills; the flight scene and the plants' drawing read an entry's features in place of scene names. The worlds take 2.39's reader: `FlightWorlds.{TestRange,Farmland,Hunter}` and `FlightWorlds.TestRangeFiles` (or the one function by id that replaces them), `PlayMaps`' world opening, `AppFlow.cs:140` and `:959` and the host's `map.World(AppData.Root)` read through AppData's reader and the sim's reader overload of `MapWorld.Load`. Verify: P-world passes, the Play tests pass, the catalog test passes (every entry's package and scene exist, and every package folder is listed or named as left out), the map stills match, and a search finds no scene-name comparison that decides a map's feature.
   - **Who:** O · Standard · M · group 2H · U · GPU
-  - **Files:** new `maps/catalog.json` (never a block in a hashed `map.json`), `app/App/{PlayMaps,AppData}.cs`, `app/App/FlightScene.cs` ⛓, `app/App/Session/FlightWorlds.cs`, `app/App/Plants/FarmlandPlantDrawing.cs` (its one scene-name branch), `editor/Build.cs` ⛓, `editor/ProjectSetup.cs` (the scene list), `editor/Stills/`, the Play tests
+  - **Files:** new `maps/catalog.json` (never a block in a hashed `map.json`), `app/App/{PlayMaps,AppData}.cs`, `app/App/FlightScene.cs` ⛓, `app/App/Session/FlightWorlds.cs`, `app/App/Plants/FarmlandPlantDrawing.cs` (its one scene-name branch), `app/App/FlightSessionHost.cs` (its world line), `app/App/AppFlow.cs` ⛓ (its two world calls), `editor/Build.cs` ⛓, `editor/ProjectSetup.cs` (the scene list), `editor/Stills/`, the Play tests
   - **Risk:** bit-identical
   - **Proof:** P-world · the Play tests and the catalog test in the app's EditMode tests · the map stills before and after · `Fpv450.Build.Windows` builds with the same scenes as before · the world builder's reading of the diff
   - **Waits:** `r2-step-speed` 2.15, `r2-app-seams` 2.38, 2.39
@@ -36,6 +39,12 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** look-identical
   - **Proof:** `git diff --stat` after regenerating the scene (no change) · the map stills before and after · P-world
   - **Waits:** 2.40
+- [ ] 2.49 [game-developer] Read the app's last packaged files through AppData's reader (2.39): a package's heights and grass counts (`MapGround`), the cards' stills (`PlayMaps.LoadStill`), the top-down map's json and image (`UI/MapPanel`) and the flight scene's `drone.json` (`FlightScene`). Verify: P-world passes, the player-files test passes, and a search finds no other file read of packaged data in the app.
+  - **Who:** O · Quick · S · free slot · U (the player-files test)
+  - **Files:** `app/App/{MapGround,PlayMaps}.cs`, `app/App/FlightScene.cs` ⛓, `app/UI/MapPanel.cs`
+  - **Risk:** bit-identical (the same bytes)
+  - **Proof:** P-world · the player-files test · the search, its command and output in the handoff
+  - **Waits:** 2.40, and `FlightScene.cs`'s order (after `r2-app-seams` 2.42), so it lands last on those files
 
 ## 9. Close
 

@@ -41,6 +41,20 @@ namespace Fpv450.App
         public static string File(string relative) => Path.Combine(Root, relative);
 
         /// <summary>
+        /// The packaged data's one reader (r2-map-catalog 2.39): a file's text, by its path under the root (PlayerFiles' paths).
+        /// With ReadBytes and Exists it is what the sim's map loader takes (MapWorld.Load's reader overload). Today it reads the
+        /// root's files, byte for byte as the tools do; a player whose data is not files (an Android package's StreamingAssets,
+        /// inside its archive) gets its own reader here, and nothing else changes.
+        /// </summary>
+        public static string ReadText(string relative) => System.IO.File.ReadAllText(File(relative));
+
+        /// <summary>A packaged file's bytes, by its path under the root (ReadText's reader).</summary>
+        public static byte[] ReadBytes(string relative) => System.IO.File.ReadAllBytes(File(relative));
+
+        /// <summary>Whether a packaged file is there, by its path under the root (ReadText's reader).</summary>
+        public static bool Exists(string relative) => System.IO.File.Exists(File(relative));
+
+        /// <summary>
         /// A review build (PRD-05): the flight has its review key (F the feed off and on; V's view is every build's, D-055),
         /// and tooling may open the farmland in noclip (<c>-farmbench</c>, the smoke test's world checks); its menu is the
         /// pilot's build's (w18-menu-cleanup). <c>Fpv450.Build</c> makes one with <c>-review</c>; every development build and

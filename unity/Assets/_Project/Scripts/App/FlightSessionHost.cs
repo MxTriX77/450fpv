@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
 using Fpv450.App.Session;
 using Fpv450.Input;
@@ -61,11 +60,11 @@ namespace Fpv450.App
             Problems.Clear();
             try
             {
-                DroneSpec drone = DroneSpec.Parse(File.ReadAllText(AppData.File(AppData.DroneFile)));
-                MaterialRow[] materials = PhysicsMaterials.Parse(File.ReadAllText(AppData.File(PhysicsMaterials.RelativePath)), out ulong hash);
+                DroneSpec drone = DroneSpec.Parse(AppData.ReadText(AppData.DroneFile));
+                MaterialRow[] materials = PhysicsMaterials.Parse(AppData.ReadText(PhysicsMaterials.RelativePath), out ulong hash);
                 SessionInputs inputs = SessionInputs.FromProfile(Application.persistentDataPath, drone, materials, hash, Problems);
-                inputs.Surfaces = SurfaceTable.Parse(File.ReadAllText(AppData.File(SurfaceTable.RelativePath)));
-                inputs.Tether = TetherTable.Parse(File.ReadAllText(AppData.File(TetherTable.RelativePath)));
+                inputs.Surfaces = SurfaceTable.Parse(AppData.ReadText(SurfaceTable.RelativePath));
+                inputs.Tether = TetherTable.Parse(AppData.ReadText(TetherTable.RelativePath));
                 PlayMap map = PlayMaps.ForScene(gameObject.scene.name) ?? throw new InvalidOperationException("no map flies in the scene '" + gameObject.scene.name + "'");
                 map.World(AppData.Root).ApplyTo(inputs);
                 inputs.Reader = AppRadio.Reader;

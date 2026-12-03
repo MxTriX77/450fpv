@@ -80,6 +80,24 @@ namespace Fpv450.Tests.App
             }
         }
 
+        // r2-map-catalog 2.39: AppData's reader (a file's text, its bytes, whether it is there) reads the flight's tables byte
+        // for byte, and a Play map loaded through it by the sim's reader overload is the map the path loader reads: what any
+        // other reader put behind it (an Android package's) must also pass.
+        [Test]
+        public void TheReaderReadsThePackagedFilesAsTheyAre()
+        {
+            foreach (string table in new[] { AppData.DroneFile, PhysicsMaterials.RelativePath, SurfaceTable.RelativePath, TetherTable.RelativePath })
+            {
+                Assert.That(AppData.Exists(table), table);
+                Assert.That(AppData.ReadBytes(table), Is.EqualTo(File.ReadAllBytes(AppData.File(table))), table + " byte for byte");
+                Assert.That(AppData.ReadText(table), Is.EqualTo(File.ReadAllText(AppData.File(table))), table + " as text");
+            }
+            Assert.That(AppData.Exists("maps/no-such-map/map.json"), Is.False);
+            foreach (string map in new[] { FlightWorlds.TestRangeMap, FlightWorlds.HunterMap })
+                Assert.That(Fpv450.Sim.World.MapWorld.Load(map, AppData.ReadText, AppData.ReadBytes, AppData.Exists).ContentHash,
+                    Is.EqualTo(Fpv450.Sim.World.MapWorld.Load(AppData.Root, map).ContentHash), map + ": the same world");
+        }
+
         // p5-drone's bottle and stand as the flight draws them: the build carries both prefabs; the bottle sits at its seat,
         // drone.json's payload underside, scaled as the mass build scales the part (none at 0 kg); D02, drawn at foot 0 and
         // yaw 0, stands with every shape of the physics' stand where the flight put it.
