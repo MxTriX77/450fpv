@@ -17,6 +17,8 @@ namespace Fpv450.Input.Radio
     ///   until a report shows it off, so it must be turned off and on again to arm, as Betaflight refuses a switch left
     ///   on through a failsafe or a power-up. The log's stick is the switch as the controller may see it.
     /// - **Latest:** the last report for a live display, read from any thread; Tap, every report, for the calibration.
+    /// - **The restart switch** (w24-flight-fixes 1.7): RestartSwitch read on every report with its arrival stamp
+    ///   (SwitchFlip), its flips counted in RestartFlips, so a tap shorter than a frame is never lost; a loss forgets it.
     /// Steady state allocates nothing. Pump is one pass of the thread, for tests that drive it on a virtual clock.
     /// </summary>
     public sealed class RadioReader : IDisposable
@@ -41,6 +43,12 @@ namespace Fpv450.Input.Radio
         // Latest, under a sequence lock: odd while the input thread writes it.
         RadioReport _latest = new RadioReport(0);
         int _latestSeq;
+
+        // The restart switch: set from any thread (whole), read by the input thread, which alone owns the flip detector
+        // and the switch it last read; the count is written with Interlocked and read from any thread.
+        ArmCalibration _restart, _restartRead;
+        readonly SwitchFlip _restartFlip = new SwitchFlip();
+        long _restartFlips;
 
         /// <param name="open">Opens a device, or returns null when none is present (WinHid.OpenFirst on a live machine).</param>
         public RadioReader(Func<IRadioDevice> open, IStickMap map = null)
@@ -94,6 +102,21 @@ namespace Fpv450.Input.Radio
 
         /// <summary>The arm switch is held off until it is seen off.</summary>
         public bool ArmHeld => _armHeld;
+
+        /// <summary>
+        /// The restart switch the input thread reads on every report (any thread; a copy is kept): the flight's profile's
+        /// (FlightSession) or the Calibrate screen's. Null or none counts nothing. A new switch must be seen off before
+        /// its first flip.
+        /// </summary>
+        public ArmCalibration RestartSwitch
+        {
+            get => Volatile.Read(ref _restart);
+            set => Volatile.Write(ref _restart, value?.Clone());
+        }
+
+        /// <summary>The restart switch's flips since the reader was made, one per press (any thread): a reader of it
+        /// takes the change since its last look (RestartRule).</summary>
+        public long RestartFlips => Interlocked.Read(ref _restartFlips);
 
         /// <summary>Starts the input thread.</summary>
         public void Start()
@@ -179,6 +202,14 @@ namespace Fpv450.Input.Radio
             report.CopyTo(_latest);
             Volatile.Write(ref _latestSeq, _latestSeq + 1);
 
+            ArmCalibration restart = Volatile.Read(ref _restart);
+            if (restart != _restartRead)
+            {
+                _restartFlip.Reset(); // another switch: seen off before its first flip
+                _restartRead = restart;
+            }
+            if (_restartFlip.Feed(report, restart)) Interlocked.Increment(ref _restartFlips);
+
             Volatile.Read(ref _tap)?.TryWrite(report);
             Volatile.Read(ref _map).Map(report, _device.Axes, out StickSample sample);
             sample.HostUs = report.HostUs;
@@ -194,6 +225,7 @@ namespace Fpv450.Input.Radio
         {
             _connected = false;
             _armHeld = true;
+            _restartFlip.Reset(); // a switch on when the radio is back is no flip
             Interlocked.Increment(ref _losses);
             StickSample failsafe = StickSample.Neutral;
             failsafe.HostUs = hostUs;

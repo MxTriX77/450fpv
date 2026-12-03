@@ -39,6 +39,13 @@ namespace Fpv450.App
         /// <summary>Why no flight could start, or a profile file that could not be read; empty when all is well.</summary>
         public readonly List<string> Problems = new List<string>();
 
+        /// <summary>Why the next flight could not start after the last ended (w24-flight-fixes 1.7): its error and seed,
+        /// shown on the last flight's summary, which stays up with Restart; null once a flight starts.</summary>
+        public string StartError { get; private set; }
+
+        // The seed of the start under way, told before its flight is built (FlightSession.Starting); null before it.
+        ulong? _starting;
+
         // A flight is wanted: the first once enabled, then one for each Fly. It starts when it can.
         bool _wanted;
 
@@ -71,7 +78,7 @@ namespace Fpv450.App
                 inputs.KeyboardAllowed = KeyboardFallback.Allowed;
                 inputs.Build = Application.version;
                 Inputs = inputs;
-                Session = new FlightSession(inputs) { Ended = LogStepTimes };
+                Session = new FlightSession(inputs) { Ended = LogStepTimes, Starting = LogSeed };
                 _prepared = Task.Run(() =>
                 {
                     var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -100,8 +107,8 @@ namespace Fpv450.App
             Session = null;
         }
 
-        /// <summary>A new flight after the last has ended (the summary's Fly again, the setup's Fly): it starts once the
-        /// radio is in, at once when it is (or on the development keyboard).</summary>
+        /// <summary>A new flight after the last has ended (the setup's Fly): it starts once the radio is in, at once when it
+        /// is (or on the development keyboard).</summary>
         public void Fly()
         {
             if (Session == null || Session.State == SessionState.Flying || Session.State == SessionState.Paused) return;
@@ -111,6 +118,7 @@ namespace Fpv450.App
         void Begin()
         {
             _wanted = false;
+            _starting = null;
             try
             {
                 Session.Start();
@@ -118,8 +126,13 @@ namespace Fpv450.App
             }
             catch (Exception e)
             {
+                if (Session.Flights > 0)
+                {
+                    Failed(e); // a Restart that waited for the radio, or the setup's Fly: the last flight's summary stays
+                    return;
+                }
                 Problems.Add(e.Message);
-                Debug.LogError("[FlightSessionHost] " + e.Message);
+                Debug.LogError("[FlightSessionHost] " + e.Message + Seed());
                 Session.Dispose();
                 Session = null;
             }
@@ -129,20 +142,49 @@ namespace Fpv450.App
         public void Resume() => Session?.Resume();
 
         /// <summary>Ends the flight by the pilot and starts a new one from the start point (APP-04); without the radio the
-        /// new one is wanted, as Fly's, and starts once the radio is in.</summary>
+        /// new one is wanted, as Fly's, and starts once the radio is in. A new flight that throws as it starts leaves the
+        /// session Ended with the last flight's summary, StartError set (w24-flight-fixes 1.7).</summary>
         public void Restart()
         {
             if (Session == null) return;
-            if (Session.Restart()) Logged();
-            else _wanted = true;
+            _starting = null;
+            try
+            {
+                if (Session.Restart()) Logged();
+                else _wanted = true;
+            }
+            catch (Exception e)
+            {
+                Failed(e);
+            }
+        }
+
+        // A start that threw after a flight: the session stays, Ended, and the scene shows the error on the last flight's
+        // summary with Restart; Player.log has it with the seed that failed and its stack, for the replay.
+        void Failed(Exception e)
+        {
+            StartError = e.Message + Seed();
+            Debug.LogError("[Flight] the next flight could not start: " + StartError + "\n" + e);
+        }
+
+        string Seed() => _starting is ulong seed ? ", seed 0x" + seed.ToString("X16") : "";
+
+        // Each start's seed in Player.log before its flight is built (FlightSession.Starting).
+        void LogSeed(ulong seed)
+        {
+            _starting = seed;
+            Debug.Log("[Flight] flight " + (Session.Flights + 1) + " starting, seed 0x" + seed.ToString("X16"));
         }
 
         // One line a flight in Player.log once it has ended (p7h-step-budget 1.1): its steps' own times on the host clock.
         void LogStepTimes() => Debug.Log("[Flight] flight " + Session.Flights + " step times: " + Session.StepTimes.Summary());
 
-        void Logged() =>
+        void Logged()
+        {
+            StartError = null;
             Debug.Log("[Flight] flight " + Session.Flights + " at '" + Session.StartPoint.Name + "' on " + Session.Input + ", legs "
                       + (Session.Choices.Legs ? "on" : "off") + ", payload " + Session.Choices.Payload.ToString("0.0") + " kg, wind " + Session.Choices.Wind
                       + ", seed 0x" + Session.Seed.ToString("X16") + ", log " + Session.LogPath);
+        }
     }
 }

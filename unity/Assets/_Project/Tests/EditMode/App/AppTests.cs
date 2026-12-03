@@ -406,6 +406,52 @@ namespace Fpv450.Tests.App
             Assert.That(FlightScene.ArmHint(InputSource.Radio), Is.EqualTo("Arm: switch off, then on, with the throttle down"));
         }
 
+        // w24-flight-fixes 1.7: the summary's primary button is Restart (FlightScene.Restart, as R), and the line above it
+        // names R and the radio's restart switch where the profile has it, or says to set it in Calibrate.
+        [Test]
+        public void TheSummarysRestartNamesRAndTheRadiosSwitch()
+        {
+            Assert.That(System.Enum.GetNames(typeof(SummaryChoice)), Is.EqualTo(new[] { "None", "Restart", "Setup", "Menu" }), "Fly again is Restart");
+            var ch6 = new ArmCalibration { Control = ArmControl.Axis, Index = 5, Threshold = 1023, OnHigh = true };
+            Assert.That(FlightScene.RestartHint(ch6), Is.EqualTo("Restart: R, or the radio's restart switch (channel 6)"));
+            Assert.That(FlightScene.RestartHint(new ArmCalibration { Control = ArmControl.Button, Index = 2 }), Does.Contain("(button 3)"));
+            foreach (ArmCalibration none in new[] { new ArmCalibration(), null })
+                Assert.That(FlightScene.RestartHint(none), Is.EqualTo("Restart: R  ·  set the radio's restart switch in Calibrate"));
+        }
+
+        // w24-flight-fixes 1.7: a frame restarts once whatever asks (the radio's flip, R and the summary's or the pause's
+        // Restart, all in one frame), the next frame again; the switch's count is taken every frame, so a flip made while
+        // the setup covers the flight is dropped, never taken when it closes, and the count before the scene's first frame
+        // is no flip; an unbound switch's count never moves, so it never restarts.
+        [Test]
+        public void OneRestartAFrameAndNoneFromUnderTheSetup()
+        {
+            var rule = new RestartRule();
+            int restarts = 0;
+            // One frame as FlightScene runs it: Keys (the count, then R), then the summary's button (OnGUI).
+            void Frame(int frame, long flips, bool covered, bool r, bool button)
+            {
+                bool restart = rule.Flipped(flips, covered);
+                if (!covered && (restart || r) && rule.Take(frame)) restarts++;
+                if (!covered && button && rule.Take(frame)) restarts++;
+            }
+
+            Frame(1, 7, false, false, false);
+            Assert.That(restarts, Is.EqualTo(0), "the count before the first frame is no flip");
+            Frame(2, 8, false, true, true);
+            Assert.That(restarts, Is.EqualTo(1), "the flip, R and the button in one frame: one restart");
+            Frame(3, 8, false, false, true);
+            Assert.That(restarts, Is.EqualTo(2), "the next frame's button");
+            Frame(4, 9, true, true, true);
+            Frame(5, 9, false, false, false);
+            Frame(6, 9, false, false, false);
+            Assert.That(restarts, Is.EqualTo(2), "a flip under the setup is dropped, not taken when it closes");
+            Frame(7, 11, false, false, false);
+            Assert.That(restarts, Is.EqualTo(3), "two flips in a frame: one restart");
+            for (int f = 8; f < 100; f++) Frame(f, 11, false, false, false);
+            Assert.That(restarts, Is.EqualTo(3), "an unbound switch's count never moves: never a restart");
+        }
+
         // D-055: V switches the view between the FPV camera at the lens and the third-person chase view, in every build, and
         // nothing else. The camera: at the mount, then 2.2 m behind and 0.7 m above the drone on its heading, 14° down. The
         // flight: two exact keyboard flights (the session's steps on the test's clock, a frame a ms, the same seed) fly the

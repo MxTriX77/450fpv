@@ -16,9 +16,11 @@ namespace Fpv450.UI
     /// profile and put into the reader's map at once; one with an axis too narrow is not saved. Profiles are listed to
     /// pick the active one, and renamed with the keyboard if the pilot wants to, after the calibration. The Rates tab
     /// (1.3) edits the rates and the throttle curve (RatesPanel); it is offered whenever the wizard is not running.
-    /// The restart switch (the pilot, 2026-11-25) is chosen on the radio for the active profile (SwitchChoice: flip it on,
-    /// then off), shown beside the channels and the arm switch, and kept by a new calibration of the same radio when it
-    /// is still free.
+    /// The restart switch (the pilot, 2026-11-25) is chosen on the radio for the active profile (SwitchChoice: a tap, or
+    /// flip it on, then off), and kept by a new calibration of the same radio when it is still free. Its row (w24-flight-fixes
+    /// 1.7), under the arm switch's: where it is, its live raw value, ON or off, and the presses the reader has counted
+    /// since it was set here (RadioReader.RestartFlips, as in flight), with Bind; after 5 s with nothing free moving, the
+    /// choice says how to give the switch a channel on the TX12.
     /// </summary>
     public sealed class CalibrateScreen : MonoBehaviour
     {
@@ -38,6 +40,7 @@ namespace Fpv450.UI
         SwitchChoice _switch;
         ReportTap _tap;
         RadioReport _report, _latest = new RadioReport(0);
+        long _flipsFrom; // the reader's restart count when the active profile's switch was set on it
         bool _saved;
         string _rename = "";
         GUIStyle _title, _text, _small;
@@ -92,6 +95,15 @@ namespace Fpv450.UI
         {
             CalibrationProfile active = _store.ActiveProfile;
             if (active != null) Radio.Map = new CalibratedStickMap(active);
+            WatchRestart();
+        }
+
+        // The active profile's restart switch on the reader, counted on its input thread as in flight; the row's count from now.
+        void WatchRestart()
+        {
+            RadioReader r = Radio;
+            r.RestartSwitch = _store.ActiveProfile?.Restart;
+            _flipsFrom = r.RestartFlips;
         }
 
         void OnDisable()
@@ -167,6 +179,7 @@ namespace Fpv450.UI
                 _storeError = "The profile could not be saved: " + e.Message;
             }
             Radio.Map = new CalibratedStickMap(_wizard.Profile);
+            WatchRestart();
             _rename = _wizard.Profile.Name;
             _saved = true;
         }
@@ -180,6 +193,7 @@ namespace Fpv450.UI
             if (_wizard != null && _wizard.Profile.Name == p.Name) _wizard.Profile.Restart = _switch.Result.Clone();
             _switch = null;
             Save();
+            WatchRestart();
         }
 
         // ---- Drawing ----
@@ -249,32 +263,59 @@ namespace Fpv450.UI
 
         void Idle()
         {
-            GUILayout.BeginHorizontal();
             if (GUILayout.Button("Start", GUILayout.Width(160), GUILayout.Height(40))) Begin();
-            SwitchButton(40);
-            GUILayout.EndHorizontal();
+            SwitchRows(Radio);
             Profiles();
         }
 
-        // The restart switch's button, for the active profile (none before the first calibration).
-        void SwitchButton(float height)
+        // The arm switch's row, read-only, and the restart switch's with Bind, for the active profile (none before the
+        // first calibration): where each is, its raw value now and ON or off; the restart's presses counted since it was set.
+        void SwitchRows(RadioReader r)
         {
-            if (_store.ActiveProfile == null) return;
+            CalibrationProfile p = _store.ActiveProfile;
+            if (p == null) return;
+            if (_latest.Axes.Length != r.Axes.Length) _latest = new RadioReport(r.Axes.Length);
+            bool live = r.ReadLatest(_latest);
             GUILayout.Space(12);
-            if (GUILayout.Button("Restart switch", GUILayout.Width(200), GUILayout.Height(height))) ChooseSwitch();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Arm", _text, GUILayout.Width(110));
+            GUILayout.Label(SwitchNow(p.Arm, _latest, live), _text);
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Restart", _text, GUILayout.Width(110));
+            string now = SwitchNow(p.Restart, _latest, live);
+            if (p.Restart.Control != ArmControl.None) now += "  ·  restarts seen: " + (r.RestartFlips - _flipsFrom);
+            GUILayout.Label(now, _text);
+            if (GUILayout.Button("Bind", GUILayout.Width(120), GUILayout.Height(32))) ChooseSwitch();
+            GUILayout.EndHorizontal();
+        }
+
+        // A switch's row: "channel 6  ·  now 2047  ON", or "not set"; where it is alone before the radio's first report.
+        static string SwitchNow(ArmCalibration sw, RadioReport latest, bool live)
+        {
+            if (sw.Control == ArmControl.None) return "not set";
+            if (!live) return sw.Where;
+            string raw = sw.Control == ArmControl.Axis
+                ? (sw.Index < latest.Axes.Length ? latest.Axes[sw.Index].ToString() : "none")
+                : ((latest.Buttons >> sw.Index) & 1) != 0 ? "pressed" : "released";
+            return sw.Where + "  ·  now " + raw + "  " + (CalibratedStickMap.Armed(latest, sw) ? "ON" : "off");
         }
 
         void Choosing()
         {
             GUILayout.Label("Restart switch", _small);
             GUILayout.Label(_switch.Prompt, _title);
-            GUILayout.Label("Only a switch the radio sends on a channel shows here: if yours does nothing, give it a channel in the radio's mixer.", _small);
+            if (_switch.NoSwitch) GUILayout.Label(SwitchChoice.NoSwitchHelp, _text);
+            else GUILayout.Label("Only a switch the radio sends on a channel shows here: if yours does nothing, give it a channel in the radio's mixer.", _small);
             GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
             if (GUILayout.Button("Cancel", GUILayout.Width(160), GUILayout.Height(36)))
             {
                 Stop();
                 _switch = null;
             }
+            if (_switch != null && _switch.NoSwitch && GUILayout.Button("Bind again", GUILayout.Width(160), GUILayout.Height(36))) ChooseSwitch();
+            GUILayout.EndHorizontal();
         }
 
         void Running()
@@ -306,10 +347,8 @@ namespace Fpv450.UI
                 }
                 GUILayout.EndHorizontal();
             }
-            GUILayout.BeginHorizontal();
             if (GUILayout.Button("Calibrate again", GUILayout.Width(200), GUILayout.Height(36))) Begin();
-            if (_saved) SwitchButton(36);
-            GUILayout.EndHorizontal();
+            if (_saved) SwitchRows(Radio);
         }
 
         static string RestartOn(CalibrationProfile p) => p.Restart.Control == ArmControl.None ? "no restart switch" : "restart on " + p.Restart.Where;
@@ -327,6 +366,7 @@ namespace Fpv450.UI
                     _store.Active = p.Name;
                     Radio.Map = new CalibratedStickMap(p);
                     Save();
+                    WatchRestart();
                 }
             }
         }

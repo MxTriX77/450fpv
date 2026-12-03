@@ -27,7 +27,7 @@ namespace Fpv450.App
     /// maps (PlayScreen, D-100: House, the test range, and Village, the farmland), the setup, the Calibrate screen, and the
     /// flight over the chosen map (FlightScene). It lives across scenes: Boot holds the menu, the map's scene (TestRange or
     /// FarmLand) the world. Play → a map → the setup → Fly saves the setup and loads the map, and the flight starts at its
-    /// start once the radio is in, so arming the switch is the only step left. The summary's Fly again and Setup, and R,
+    /// start once the radio is in, so arming the switch is the only step left. The summary's Restart and Setup, and R,
     /// stay on that map. No menu item opens the farmland in noclip (w18-menu-cleanup): only tooling does, in a review build,
     /// through Load (FarmlandExplore): <c>-farmbench</c> (Bench) and the smoke test's world checks.
     /// </summary>
@@ -833,7 +833,7 @@ namespace Fpv450.App
             // loads the test range, whose flight waits for the radio where the keyboard may not fly (a pilot's or a review
             // build). Then the smoke's own keys fly it in every build, the radio unplugged, so the walk writes a House log in
             // the player: armed, climbed and ended from the pause, the summary naming House and the log its world, the log
-            // replayed bit for bit (and left in the smoke's folder for tools/replay); the summary's Fly again and R each start
+            // replayed bit for bit (and left in the smoke's folder for tools/replay); the summary's Restart and R each start
             // the next flight on House, from its start.
             IEnumerator HouseFlights()
             {
@@ -889,9 +889,9 @@ namespace Fpv450.App
                 Debug.Log("[Smoke] House's flight log: " + session.LogPath);
                 yield return Replays(session.LogPath, "over House");
                 int flights = session.Flights;
-                host.Fly(); // the summary's Fly again
+                _flight.Restart(); // the summary's Restart
                 yield return Until(() => session.Flights == flights + 1 && session.State == SessionState.Flying && _flight.ShownFlight == session.Flights, 10);
-                Check(session.Flights == flights + 1 && session.State == SessionState.Flying && OnHouse(), "Fly again stays on House: flight " + session.Flights + ", " + Where());
+                Check(session.Flights == flights + 1 && session.State == SessionState.Flying && OnHouse(), "the summary's Restart stays on House: flight " + session.Flights + ", " + Where());
                 host.Pause();
                 session.EndFlight();
                 yield return Until(() => _flight.Summary != null, 30);

@@ -1209,6 +1209,106 @@ namespace Fpv450.Tests.Session
             }
         }
 
+        // w24-flight-fixes 1.7, the spec's "A tap restarts from the summary": the flight's profile's restart switch is read
+        // by the input thread on every report, through the summary too. With the summary up, a 100 ms tap on channel 6 is one
+        // flip, which the next frame (one each 16 ms, taking the count through RestartRule as FlightScene does) turns into one
+        // new flight, and no more; a profile without a restart switch never restarts from the radio.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ATapRestartsFromTheSummary(bool bound)
+        {
+            Rig rig = Make(i => i.Calibration = Tx12Profile(bound));
+            var rule = new RestartRule();
+            int frame = 0, restarts = 0;
+            void Pass(int ms)
+            {
+                for (int i = 0; i < ms; i++)
+                {
+                    rig.Clock.Now += FlightCore.StepUs;
+                    rig.Reader.Pump(0);
+                    rig.Session.Tick();
+                    if (rig.Clock.Now % 16000 != 0) continue;
+                    frame++;
+                    if (rule.Flipped(rig.Reader.RestartFlips, false) && rule.Take(frame))
+                    {
+                        rig.Session.Restart();
+                        restarts++;
+                    }
+                }
+            }
+
+            rig.Session.Start();
+            Assert.That(rig.Reader.RestartSwitch?.Control ?? ArmControl.None, Is.EqualTo(bound ? ArmControl.Axis : ArmControl.None), "the profile's switch");
+            Pass(300);
+            rig.Session.EndFlight();
+            Pass(300);
+            Assert.That((rig.Session.State, restarts), Is.EqualTo((SessionState.Ended, 0)), "the summary up");
+            long flips = rig.Reader.RestartFlips;
+            rig.Radio.Restart = true;
+            Pass(100);
+            rig.Radio.Restart = false;
+            Pass(500);
+            TestContext.WriteLine((bound ? "bound" : "unbound") + ": " + (rig.Reader.RestartFlips - flips) + " flips, " + restarts + " restarts, flight " + rig.Session.Flights);
+            Assert.That((rig.Reader.RestartFlips - flips, restarts, rig.Session.Flights, rig.Session.State),
+                Is.EqualTo(bound ? (1L, 1, 2, SessionState.Flying) : (0L, 0, 1, SessionState.Ended)));
+            rig.Session.Dispose();
+        }
+
+        // w24-flight-fixes 1.7: a start that throws (the w23 fiber launch's; here the setup's Adjust) leaves the last flight as
+        // it was: Ended by the pilot, with its seed, log and summary. Starting told each start's seed before its flight was
+        // built, the failed one's too, so the host logs it. The next Restart starts a flight.
+        [Test]
+        public void AStartThatThrowsLeavesTheLastFlightAndTellsItsSeed()
+        {
+            int builds = 0;
+            Rig rig = Make(i => i.Adjust = s =>
+            {
+                if (++builds == 2) throw new InvalidOperationException("material coordinates must rise");
+            });
+            var seeds = new List<ulong>();
+            rig.Session.Starting = seeds.Add;
+            rig.Session.Start();
+            rig.Run(100);
+            ulong seed = rig.Session.Seed;
+            string log = rig.Session.LogPath;
+
+            var e = Assert.Throws<InvalidOperationException>(() => rig.Session.Restart());
+            Assert.That(e.Message, Is.EqualTo("material coordinates must rise"));
+            Assert.That(seeds.Count, Is.EqualTo(2), "each start's seed, the failed one's too");
+            Assert.That(seeds[0], Is.EqualTo(seed));
+            Assert.That(seeds[1], Is.Not.EqualTo(seed), "the failed start's own seed");
+            Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Seed, rig.Session.LogPath, rig.Session.End.Kind),
+                Is.EqualTo((SessionState.Ended, 1, seed, log, FlightEndKind.Pilot)), "the last flight, ended by the pilot, as it was");
+            Assert.That(rig.Reader.Inbox, Is.Null, "no flight reads the radio");
+            PostFlight summary = rig.Session.ReadSummary();
+            Assert.That((summary.Log.Complete, summary.End.Kind), Is.EqualTo((true, FlightEndKind.Pilot)), "its summary reads");
+
+            Assert.That(rig.Session.Restart(), Is.True, "the next Restart starts");
+            Assert.That(seeds.Count, Is.EqualTo(3));
+            Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Seed), Is.EqualTo((SessionState.Flying, 2, seeds[2])));
+            rig.Run(50);
+            Assert.That(rig.Session.State, Is.EqualTo(SessionState.Flying));
+            rig.Session.Dispose();
+        }
+
+        // The test radio's layout as a calibration: AETR on channels 1–4, the arm on channel 5, and the restart switch on
+        // channel 6 (on near its top) or none.
+        static CalibrationProfile Tx12Profile(bool restart)
+        {
+            var p = new CalibrationProfile { Name = "TX12", Device = TestRadio.DeviceName };
+            StickCalibration[] sticks = { p.Roll, p.Pitch, p.Throttle, p.Yaw };
+            for (int i = 0; i < sticks.Length; i++)
+            {
+                sticks[i].Axis = i;
+                sticks[i].Min = 0;
+                sticks[i].Centre = 1024;
+                sticks[i].Max = 2047;
+            }
+            p.Arm = new ArmCalibration { Control = ArmControl.Axis, Index = 4, Threshold = 1023, OnHigh = true };
+            if (restart) p.Restart = new ArmCalibration { Control = ArmControl.Axis, Index = 5, Threshold = 1535, OnHigh = true };
+            return p;
+        }
+
         // p7h-step-budget 2.1: a flight 100 ms behind drops 80 ms of it (the 20 ms cap, FlightScheduler.MaxOwedUs), then
         // pauses 200 ms. The pause moves the later steps by the pause alone, from the scheduler's moved time base: the log's
         // Pause hitch and PausedUs are 200 ms, the drop's 80 ms is its own hitch, and the log replays bit for bit.
@@ -2077,6 +2177,7 @@ namespace Fpv450.Tests.Session
             public double Throttle; // 0–1
             public double Pitch; // −1–1; roll and yaw centred
             public bool Arm, Lost;
+            public bool Restart; // channel 6 at its top, else at its middle as before
 
             public TestRadio(ManualClock clock) => _clock = clock;
 
@@ -2096,6 +2197,7 @@ namespace Fpv450.Tests.Session
                 report.Axes[2] = (int)Math.Round(Throttle * 2047);
                 report.Axes[4] = Arm ? 2047 : 0;
                 for (int i = 5; i < 8; i++) report.Axes[i] = 1024;
+                if (Restart) report.Axes[5] = 2047;
                 report.Buttons = 0;
                 return RadioRead.Report;
             }
