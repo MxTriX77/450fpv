@@ -38,7 +38,7 @@ namespace Fpv450.FlightBench
             if (On("rest"))
             {
                 Console.WriteLine("  at rest, disarmed, 3 s on meadow_sod: the move down the fall line (m), in the last second (m), the end speed (m/s), the largest tilt from the normal (deg)");
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                     foreach (double yaw in new[] { 0.0, 90 })
                     {
                         var line = new System.Text.StringBuilder($"    {rain,-10} {(yaw == 0 ? "along" : "across"),6}:");
@@ -51,7 +51,7 @@ namespace Fpv450.FlightBench
                         Console.WriteLine(line);
                     }
                 Console.WriteLine("  the steepest slope it holds on with its skids along the fall line (bisection over the tile's units), at least the friction's atan μk:");
-                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+                foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
                 {
                     double holds = SlopeScenarios.Holds(spec, rain, 0), bound = SlopeScenarios.FrictionBound(rain), stops = SlopeScenarios.FrictionBound(rain, kinetic: true);
                     Row($"{rain}", holds >= stops - 0.5, $"holds to {holds:F2}° (atan μk {stops:F2}°, atan μs {bound:F2}°)");

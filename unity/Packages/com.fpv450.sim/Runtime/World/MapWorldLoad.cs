@@ -34,6 +34,8 @@
 //   _mirrored twin, whose metadata carries the mirror (W4b design §2). A scaled row (the trees and bushes: (w, h, w)):
 //   Scaled; its snag records' radii by w (MapWorldSnags.cs) and its wind volumes per axis (MapWorldWind.cs); it may have no
 //   wires, ports, micro elements or features.
+// - The files (r2-map-catalog 2.39): read through a host's reader (a file's text, its bytes, whether it exists, by path from
+//   the data root); the path version is that reader over a folder, for the tools.
 // Load time only: it allocates and throws FormatException naming the file and the field.
 
 using System;
@@ -77,10 +79,9 @@ namespace Fpv450.Sim.World
             VendorTrack = "assets-src/vendor_track.json";
 
         /// <summary>
-        /// The map maps/&lt;mapId&gt;/ of the repository at `root`, with the material table: a map package (its map.json, the
-        /// terrain, and its placements.json when map.json lists one, the vendor pieces' rows) or a placement file
-        /// (placements.json) with its metadata. `reads`, when given, is told each file the load reads, by its path from the
-        /// root, before it reads it: what a player must carry (FlightWorlds.FarmlandFiles).
+        /// The map maps/&lt;mapId&gt;/ of the repository at `root`: the reader's Load below over the files under the root.
+        /// `reads`, when given, is told each file the load reads, by its path from the root, before it reads it: what a player
+        /// must carry (FlightWorlds.FarmlandFiles).
         /// </summary>
         public static MapWorld Load(string root, string mapId, Action<string> reads = null)
         {
@@ -89,23 +90,35 @@ namespace Fpv450.Sim.World
                 reads?.Invoke(relative);
                 return Path.Combine(root, relative);
             }
-            string Read(string relative) => File.ReadAllText(At(relative));
+            return Load(mapId, relative => File.ReadAllText(At(relative)), relative => File.ReadAllBytes(At(relative)),
+                relative => File.Exists(Path.Combine(root, relative)));
+        }
+
+        /// <summary>
+        /// The map maps/&lt;mapId&gt;/ through a host's reader (r2-map-catalog 2.39), with the material table: a map package (its
+        /// map.json, the terrain, and its placements.json when map.json lists one, the vendor pieces' rows) or a placement
+        /// file (placements.json) with its metadata. `readText` gives a file's text, `readBytes` its bytes and `exists`
+        /// whether it is there, each by its path from the data root; nothing else is read, so a host can serve the files from
+        /// a folder, an archive or a phone's package. The same bytes make the same world and content hash.
+        /// </summary>
+        public static MapWorld Load(string mapId, Func<string, string> readText, Func<string, byte[]> readBytes, Func<string, bool> exists)
+        {
             string folder = "maps/" + mapId + "/";
-            if (File.Exists(Path.Combine(root, folder + "map.json")))
+            if (exists(folder + "map.json"))
             {
-                string manifest = Read(folder + "map.json"); // Terrain.Load's reads, each told
-                var terrain = new Terrain(manifest, relative => File.ReadAllBytes(At(folder + relative)));
+                string manifest = readText(folder + "map.json"); // Terrain.Load's reads
+                var terrain = new Terrain(manifest, relative => readBytes(folder + relative));
                 JsonNode files = DetJson.Parse(manifest).Member("files");
                 if (files.Member("placements.json") == null) // a package of tiles alone (the tests' synthetic ones): no objects
                     return new MapWorld("{\"format\":\"fpv450-map-placements\",\"format_version\":1,\"map\":\"" + terrain.MapId
-                        + "\",\"frame\":\"unity-lh-yup\",\"placements\":[]}", null, MaterialNames(Read(MaterialsFile)), terrain, manifest, null, null);
-                byte[] placements = Terrain.Checked("placements.json", files, relative => File.ReadAllBytes(At(folder + relative)), "map.json");
-                StemField stems = ReadStems(manifest, relative => File.ReadAllBytes(At(folder + relative)), () => Read(PlantNumbers));
-                return new MapWorld(Encoding.UTF8.GetString(placements), model => Read(ModelsRoot + "/" + model), MaterialNames(Read(MaterialsFile)),
-                    terrain, manifest, VendorAssets(Read(VendorPlants), Read(VendorRuins), Read(VendorTrack)), stems);
+                        + "\",\"frame\":\"unity-lh-yup\",\"placements\":[]}", null, MaterialNames(readText(MaterialsFile)), terrain, manifest, null, null);
+                byte[] placements = Terrain.Checked("placements.json", files, relative => readBytes(folder + relative), "map.json");
+                StemField stems = ReadStems(manifest, relative => readBytes(folder + relative), () => readText(PlantNumbers));
+                return new MapWorld(Encoding.UTF8.GetString(placements), model => readText(ModelsRoot + "/" + model), MaterialNames(readText(MaterialsFile)),
+                    terrain, manifest, VendorAssets(readText(VendorPlants), readText(VendorRuins), readText(VendorTrack)), stems);
             }
-            return new MapWorld(Read("maps/" + mapId + "/placements.json"), model => Read(ModelsRoot + "/" + model),
-                MaterialNames(Read(MaterialsFile)));
+            return new MapWorld(readText("maps/" + mapId + "/placements.json"), model => readText(ModelsRoot + "/" + model),
+                MaterialNames(readText(MaterialsFile)));
         }
 
         /// <summary>

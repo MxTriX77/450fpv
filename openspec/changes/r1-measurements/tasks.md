@@ -37,11 +37,11 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** step records bit-identical; **log format 72 → 73**
   - **Proof:** P-sim · the pin's decoded difference · `tools/replay` on a format-72 log and its `--summary` on a format-73 one
   - **Waits:** 1.02, 1.04
-- [ ] 1.09 [physics-engineer] Script the heavy case as a seeded bench: a start standing in grass, then a low pass along buildings with 50 to 60 line nodes, in Severe wind and Severe rain at 1.5 kg with legs. Verify: two runs give the same hash, its phase shares match the physics audit's §1.2 within 5 points, and it prints three budget lines: the tools', the player's and the floor phone's (D-130), the last marked as derived.
+- [x] 1.09 [physics-engineer] Script the heavy case as a seeded bench: a start standing in grass, then a low pass along buildings with 50 to 60 line nodes, in Severe wind and Severe rain at 1.5 kg with legs. Verify: two runs give the same hash, its phase shares match the physics audit's §1.2 within 5 points, and it prints three budget lines: the tools', the player's and the floor phone's (D-130), the last marked as derived.
   - **Who:** O · Standard · S–M · group 1B
-  - **Files:** `tools/flightbench/FarmlandLineCase.cs`, `tools/replay` (`--record`)
+  - **Files:** `tools/flightbench/FarmlandLineCase.cs` (the bench, `HeavyStepCase`), `tools/flightbench/{Program.cs,flightbench.csproj}` (its registration and the script's one link), new `tools/replay/HeavyFlight.cs` (the script, compiled by both tools), `tools/replay/{Program,ScriptedFlight}.cs` (`--record --heavy`)
   - **Risk:** none
-  - **Proof:** the bench run twice, with its phase table · P-sim
+  - **Proof:** the bench run twice, with its phase table · P-sim · `replay --record <log> --heavy`, then `replay <log>` matches. Written on battery power: every run is owed (PR's list)
   - **Waits:** 1.04
 - [ ] 1.11 [physics-engineer] Build simbench: a small headless player that runs the goldens, replays a folder of logs and runs the heavy bench in the player's compiler. Verify: it prints the same hashes as `flightbench --golden` and "Match" wherever `tools/replay` does, and its printed IL2CPP arguments equal the game build's.
   - **Who:** F · Standard · M · group 1C · U
@@ -73,4 +73,4 @@ No change folder covers them (D-033); they are listed so nothing is lost. The or
 | Unit | Who | Files | Risk | Proof | Waits | Group |
 |---|---|---|---|---|---|---|
 | [x] **1.02** Pin the header's bytes for the golden setups and one full pilot setup per map | physics-engineer · O · Quick · S | `simtests/` (one new file) | none | it passes at the base; a planted one-byte change fails | nothing | 1A |
-| **1.10** The Windows host fills the host block | game-developer · O · Quick · S | `app/App/Session/FlightSession.cs` ⛓, a host-readings file (from `tools/flightbench/Power.cs`) | none | `dotnet test tools/inputtests`; `replay --summary` of a new flight prints the block | 1.07 | 1C |
+| [x] **1.10** The Windows host fills the host block | game-developer · O · Quick · S | `app/App/Session/FlightSession.cs` ⛓, a host-readings file (from `tools/flightbench/Power.cs`), `app/App/Plants/FarmlandPlants.cs` (the plant threads), and the whole-log comparisons in `AppTests.cs`, `PlantsLeaveTheFlightTests.cs` and `LensLeavesTheFlightTests.cs` | none | `dotnet test tools/inputtests`; `replay --summary` of a new flight prints the block | 1.07 | 1C |

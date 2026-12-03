@@ -121,7 +121,7 @@ namespace Fpv450.Sim.Tests
         static MemoryStream Record(ulong seed)
         {
             DroneSpec spec = Drone();
-            FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor("meadow_sod"), new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereRain, seed);
+            FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor("meadow_sod"), new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereThunderstorm, seed);
             var core = new FlightCore(setup);
             LogHeader header = LogHeader.For(setup, core);
             header.WorldId = "floor";
@@ -214,8 +214,8 @@ namespace Fpv450.Sim.Tests
             // thrust's excess did work on its climb (nothing stored is given back). Known-wrong: model 105's skids fail it.
             DroneSpec spec = Drone();
             ContactSpec c = Contacts();
-            SoilSet set = Set("meadow_sod", RainLevel.SevereRain);
-            TipScenarios.Start start = TipScenarios.Rest(spec, "meadow_sod", RainLevel.SevereRain, 0x450F, 0.01);
+            SoilSet set = Set("meadow_sod", RainLevel.SevereThunderstorm);
+            TipScenarios.Start start = TipScenarios.Rest(spec, "meadow_sod", RainLevel.SevereThunderstorm, 0x450F, 0.01);
             double most = 0, sum = 0;
             for (int k = 0; k < 4; k++)
             {
@@ -229,8 +229,8 @@ namespace Fpv450.Sim.Tests
                 if (sh.Role == ContactRole.Support) r2 = Math.Max(r2, sh.A.X * sh.A.X + sh.A.Z * sh.A.Z); // a tip's distance from the centre in plan
             double iDiag = (body.Inertia.XX + body.Inertia.ZZ) / 2, share = iDiag / (iDiag + body.Mass * r2);
             double weight = body.Mass * 9.80665, bound = 1 + most / (share * weight) + 0.05;
-            TipScenarios.Liftoff l = TipScenarios.Lift(spec, "meadow_sod", RainLevel.SevereRain, 0.41);
-            TipScenarios.Liftoff skids = TipScenarios.Lift(SkidsDrone.Spec(), "meadow_sod", RainLevel.SevereRain, 0.41);
+            TipScenarios.Liftoff l = TipScenarios.Lift(spec, "meadow_sod", RainLevel.SevereThunderstorm, 0.41);
+            TipScenarios.Liftoff skids = TipScenarios.Lift(SkidsDrone.Spec(), "meadow_sod", RainLevel.SevereThunderstorm, 0.41);
             Print($"the law's most hold {most:F2} N a leg, {sum:F2} N the four; the last corner's share {share:F3}, the bound T/W {bound:F3}");
             Print("tips: " + TipScenarios.Describe(l));
             Print("skids (known-wrong): " + TipScenarios.Describe(skids));
@@ -260,7 +260,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(d.Deepest, Is.Zero, surface + ": no tip enters");
                 Assert.That(d.Crashes + d.Tunnels, Is.Zero);
             }
-            TipScenarios.Liftoff l = TipScenarios.Lift(spec, "asphalt", RainLevel.SevereRain, 0.41);
+            TipScenarios.Liftoff l = TipScenarios.Lift(spec, "asphalt", RainLevel.SevereThunderstorm, 0.41);
             Print("asphalt liftoff: " + TipScenarios.Describe(l));
             Assert.That(l.Pull, Is.LessThan(1e-9), "nothing pulls");
             Assert.That(l.LastTw, Is.LessThanOrEqualTo(1.06), "no leg held");
@@ -369,7 +369,7 @@ namespace Fpv450.Sim.Tests
         {
             // 0 B in steady state on the tips: at rest on wet meadow, a careful liftoff, the holds and the releases, steps alone.
             DroneSpec spec = Drone();
-            var core = new FlightCore(SoilScenarios.Setup(spec, SoilScenarios.Floor("meadow_sod"), new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereRain));
+            var core = new FlightCore(SoilScenarios.Setup(spec, SoilScenarios.Floor("meadow_sod"), new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereThunderstorm));
             for (int k = 0; k < 1000; k++) core.Advance(new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 8 });
             long before = AllocProbe.Before();
             for (int k = 1000; k < 4000; k++)
@@ -386,7 +386,7 @@ namespace Fpv450.Sim.Tests
             // Design 8: one node a corner instead of three. The same rest (armed, idle, Severe rain on meadow) on four legs and on model
             // 105's skids, in blocks of 500 steps taken in turn, each one's block times sorted: their medians and the ratio.
             FlightCore Make(DroneSpec spec) =>
-                new FlightCore(SoilScenarios.Setup(spec, SoilScenarios.Floor("meadow_sod"), new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereRain));
+                new FlightCore(SoilScenarios.Setup(spec, SoilScenarios.Floor("meadow_sod"), new Double3(0, SoilScenarios.Standing(spec), 0), RainLevel.SevereThunderstorm));
             FlightCore a = Make(Drone()), b = Make(SkidsDrone.Spec());
             const int Blocks = 40, Steps = 500;
             var ta = new double[Blocks];
@@ -422,7 +422,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = Drone();
             Print($"powered 0x{GoldenFlights.FlyPowered(spec, out FlightCore p):X16} ({p.State.Position.Y:F4} m up)");
-            Print($"rain 0x{GoldenFlights.FlyPowered(spec, out _, wind: Fpv450.Sim.Wind.WindSetup.Of(Fpv450.Sim.Wind.WindLevel.Calm), rain: RainLevel.SevereRain):X16}");
+            Print($"rain 0x{GoldenFlights.FlyPowered(spec, out _, wind: Fpv450.Sim.Wind.WindSetup.Of(Fpv450.Sim.Wind.WindLevel.Calm), rain: RainLevel.SevereThunderstorm):X16}");
             Print($"contact 0x{GoldenFlights.FlyContact(spec, out FlightCore c):X16} ({c.State.Position.Y:F4} m up, {c.Trace.ContactsTouching} touching, {c.Contacts.ImpactCount} impacts, crashed {c.State.Crashed})");
             Print($"range 0x{GoldenFlights.FlyRange(spec, out FlightCore g):X16} ({g.State.Position.Y:F4} m up, {g.Trace.ContactsTouching} touching, {g.Contacts.ImpactCount} impacts)");
             Print($"tether 0x{GoldenFlights.FlyContact(spec, out FlightCore l, tether: true):X16} (paid {l.Tether.PaidOut:F3} m, broken {l.Tether.Broken}, crashed {l.State.Crashed})");
@@ -443,7 +443,7 @@ namespace Fpv450.Sim.Tests
             foreach (double along in new[] { 0.5, 0.75, 1.0 })
                 Print($"meadow dry 1.5 m/s, {along} along: " + TipScenarios.Describe(TipScenarios.Drop(spec, "meadow_sod", RainLevel.Sunny, 1.5, along)));
             Print("liftoff meadow Sunny: " + TipScenarios.Describe(TipScenarios.Lift(spec, "meadow_sod", RainLevel.Sunny, 0.72)));
-            Print("liftoff tilled Severe rain: " + TipScenarios.Describe(TipScenarios.Lift(spec, "tilled", RainLevel.SevereRain, 0.41)));
+            Print("liftoff tilled Severe rain: " + TipScenarios.Describe(TipScenarios.Lift(spec, "tilled", RainLevel.SevereThunderstorm, 0.41)));
         }
     }
 }

@@ -20,12 +20,19 @@ namespace Fpv450.FlightBench
     // drone and prints the setpoint against the achieved rate and what limits it; `--rate-log <log>...` reads flight logs so.
     // `--turns [calm | windy | severe]` flies turning routes low over the farmland's bushes and judges the laid line's rest
     // (w3-farmland-ground 2.4); `--bench farmland-line-step [calm | windy | severe]` flies the line case in that wind.
+    // `--bench heavy-step` flies the heavy case twice (r1-measurements 1.09: the slow flights' setup on hunter-09, HeavyStepCase):
+    // the same hash, its phase shares against the physics audit's §1.2, and the tools', the player's and the floor phone's lines.
     // `--tether [seeds]` flies the fiber's acceptance harness, the pilot's four causes on 20 seeds a row by default, and judges
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
+    // `--storm [seeds]` holds the Severe thunderstorm's wind to the pilot's bounds and prints it against the published records:
+    // its history on 200 seeds a level by default, a hover and a forward pass in each level (w23-storm-and-rain 1.2).
     // `--replay-step <log> [--from S] [--to S] [--phases]` replays a flight log bit for bit and times its steps and their world queries
     // in that window of flight seconds against PLT-04 (w3-farmland-ground 2.1); `--phases` adds the step's time by phase from the
     // core's own timer (r1-measurements 1.04). `--ground [seeds] [--nominal-legs]` flies the liftoff harness on
     // Village's and House's grounds with its known-wrong models and Village's ground rows (w9-village-physics 2.9).
+    // `--lens` flies rain flights (a hover, four airspeeds, sharp yaws and rolls, in Rain and in Severe rain) and prints the
+    // lens's water in them and after the rain stops; `--lens-log <log> [seconds a row]` replays a flight log bit for bit and
+    // prints its lens's water and each drop size's forces against its adhesion (w23-storm-and-rain 1.1).
     internal static class Program
     {
         private static int Main(string[] args)
@@ -81,6 +88,13 @@ namespace Fpv450.FlightBench
                 }
                 Console.WriteLine("flightbench: " + FarmlandLineCase.Name + " alone; " + Power.Describe());
                 bool ok = FarmlandLineCase.Bench(level);
+                if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
+                return ok ? 0 : 1;
+            }
+            if (args.Length == 2 && args[0] == "--bench" && args[1] == HeavyStepCase.Name)
+            {
+                Console.WriteLine("flightbench: " + HeavyStepCase.Name + " alone; " + Power.Describe());
+                bool ok = HeavyStepCase.Run();
                 if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
                 return ok ? 0 : 1;
             }
@@ -217,6 +231,15 @@ namespace Fpv450.FlightBench
                     return CutsCase.Run(seeds) ? 0 : 1;
                 }
             }
+            if (args.Length >= 1 && args.Length <= 2 && args[0] == "--storm")
+            {
+                int seeds = 200;
+                if (args.Length == 1 || int.TryParse(args[1], out seeds) && seeds >= 1)
+                {
+                    Console.WriteLine("flightbench: the Severe thunderstorm's wind against the pilot's bounds and the records (w23-storm-and-rain 1.2)");
+                    return StormCase.Run(seeds) ? 0 : 1;
+                }
+            }
             if (args.Length == 1 && args[0] == "--pitch-back")
             {
                 Console.WriteLine("flightbench: the climb after a pitch-back at a fixed throttle (D-087)");
@@ -236,13 +259,27 @@ namespace Fpv450.FlightBench
                 if (good)
                     return ReplayStepCase.Run(args[1], from, to, phases) ? 0 : 1;
             }
+            if (args.Length == 1 && args[0] == "--lens")
+            {
+                Console.WriteLine("flightbench: the lens's water in flown rain flights, and after the rain stops (w23-storm-and-rain 1.1)");
+                return LensCase.Run() ? 0 : 1;
+            }
+            if (args.Length >= 2 && args.Length <= 3 && args[0] == "--lens-log")
+            {
+                double every = 5;
+                if (args.Length == 2 || double.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out every) && every >= 0.1)
+                {
+                    Console.WriteLine("flightbench: the lens's water on a recorded flight, replayed bit for bit (w23-storm-and-rain 1.1)");
+                    return LensCase.RunLog(args[1], every) ? 0 : 1;
+                }
+            }
             if (args.Length >= 1 && args[0] == "--probe")
             {
                 var piece = ContactProbeCase.Break.None;
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }

@@ -85,6 +85,8 @@ namespace Fpv450.Sim.Log
     ///   wakes' obstacles, the gust front and the canopy strips when the flight has them
     /// - the rain (p7c-wind 1.7): its level and its preset by name (its per-flight draws, the rate and the film's
     ///   thickness, are the randomness's), and the camera's lens position the feed's air velocity is taken at
+    /// - the lens's glass (w23-storm-and-rain 1.5): bare or coated, its wear, water's angles on it and its draws, from the
+    ///   lens's own stream (render-side: the flight never reads it)
     /// - the flight controller's settings, every field by its CLI name
     /// - the contacts (1.6): drone.json's contact shapes at the loadout with their thresholds, the legs' spring, and the
     ///   physics materials' rows (with what a blade meets, p7f-damage 1.1a) with physics_materials.json's hash, and
@@ -131,6 +133,7 @@ namespace Fpv450.Sim.Log
             "TetherEdgeIntact",
             "TetherLiftoffPhysical",
             "StemAir", "StemWash",
+            "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
         };
 
         /// <summary>The tether table's fields the header records (its rows whole, and the file's hash), checked by the suite.</summary>
@@ -304,7 +307,7 @@ namespace Fpv450.Sim.Log
             TagRuntimeObjects = 14, TagInput = 15, TagAsymmetry = 16, TagVortexRing = 17, TagGroundEffect = 18, TagFlapping = 19,
             TagModes = 20, TagRain = 21, TagInterference = 22, TagRotorWake = 23, TagPlacement = 24, TagTether = 25, TagDroneInternals = 26,
             TagStems = 27, TagGround = 28, TagCrown = 29, TagHull = 30, TagStemAir = 31, TagHanging = 32, TagMembers = 33, TagPartStems = 34, TagTips = 35, TagFlat = 36,
-            TagHostState = 37;
+            TagHostState = 37, TagStorm = 38;
 
         public int FormatVersion = LogFormat.Version;
         public int ModelVersion = LogFormat.ModelVersion;
@@ -348,6 +351,12 @@ namespace Fpv450.Sim.Log
         public RainLevel Rain;
         public NamedValue[] RainParameters = new NamedValue[0];
         public Double3 CameraPosition;
+
+        /// <summary>The Severe thunderstorm's wind (w23-storm-and-rain 1.2, model 110; its own entry, TagStorm): the switch that
+        /// flies its rain alone (FlightSetup.RainWithoutStorm; a log without the entry flew model 109's Severe rain, so it reads
+        /// as set), and the storm's preset by name when the flight carried the storm (StormPreset.Named; empty otherwise).</summary>
+        public bool RainWithoutStorm;
+        public NamedValue[] StormParameters = new NamedValue[0];
 
         /// <summary>The contacts; null for none.</summary>
         public ContactSpec Contacts;
@@ -416,6 +425,13 @@ namespace Fpv450.Sim.Log
 
         public string[] Streams = new string[0];
         public ParameterDraw[] Draws = new ParameterDraw[0];
+
+        /// <summary>The lens's glass as the flight drew it (w23-storm-and-rain 1.5, D-147; its own entry, TagLens): bare, or
+        /// carrying a water repellent at a drawn wear, with water's angles on it and the draws that made it (LensSpec.Draw of
+        /// the seed, in the lens's own stream; render-side: the flight never reads it, and its draws are not in Draws). Null
+        /// for a log without the entry: it flew bare glass (`new LensSpec()`).</summary>
+        public LensSpec Lens;
+        const ushort TagLens = 39;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -493,6 +509,8 @@ namespace Fpv450.Sim.Log
                 WindParameters = PresetOf(setup.Wind.Level, setup.Wind.OneScale),
                 Rain = setup.Rain,
                 RainParameters = RainPreset.Named(setup.Rain),
+                RainWithoutStorm = setup.RainWithoutStorm,
+                StormParameters = core.Wind.Storm != null ? core.Wind.Storm.Preset.Named() : new NamedValue[0],
                 CameraPosition = setup.CameraPosition,
                 Contacts = setup.Contacts?.Clone(),
                 Asymmetry = setup.Asymmetry?.Clone(),
@@ -555,6 +573,8 @@ namespace Fpv450.Sim.Log
             h.Draws = new ParameterDraw[core.Random.Draws.Count];
             for (int i = 0; i < h.Draws.Length; i++)
                 h.Draws[i] = core.Random.Draws[i];
+            // The lens's glass: the seed's, by the function the drawn side's LensWater takes it from.
+            h.Lens = LensSpec.Draw(setup.Seed);
             return h;
         }
 
@@ -641,6 +661,7 @@ namespace Fpv450.Sim.Log
                 Aero = Aero?.Clone(),
                 Wind = Wind,
                 Rain = Rain,
+                RainWithoutStorm = RainWithoutStorm,
                 CameraPosition = CameraPosition,
                 Contacts = Contacts?.Clone(),
                 Asymmetry = Asymmetry?.Clone(),
@@ -1326,6 +1347,27 @@ namespace Fpv450.Sim.Log
                     e.Write(d.Index);
                 }
             });
+            // The lens's glass since w23-storm-and-rain 1.5 (D-147), an entry of its own (no format change): coated or bare, the
+            // wear, water's advancing and receding angles on it (rad), and the draws that made it, each as the randomness
+            // entry writes one. A log without it flew bare glass.
+            if (Lens != null)
+                Entry(w, TagLens, e =>
+                {
+                    e.Write(Lens.Coated);
+                    e.Write(Lens.CoatingWear);
+                    e.Write(Lens.AdvancingAngle);
+                    e.Write(Lens.RecedingAngle);
+                    e.Write((ushort)Lens.Draws.Length);
+                    foreach (ParameterDraw d in Lens.Draws)
+                    {
+                        Text(e, d.Stream);
+                        Text(e, d.Parameter);
+                        e.Write(d.Lo);
+                        e.Write(d.Hi);
+                        e.Write(d.Value);
+                        e.Write(d.Index);
+                    }
+                });
             Entry(w, TagStart, e =>
             {
                 V3(e, StartPosition);
@@ -1531,6 +1573,19 @@ namespace Fpv450.Sim.Log
                 e.Write(c.Legs.Play.Min);
                 e.Write(c.Legs.Play.Max);
             });
+            // The Severe thunderstorm's wind since w23-storm-and-rain 1.2 (model 110), an entry of its own (no format change): the
+            // switch that flies its rain alone, and the storm's preset by name when the flight carried the storm. A log without
+            // it flew model 109's Severe rain, the rain alone.
+            Entry(w, TagStorm, e =>
+            {
+                e.Write(RainWithoutStorm);
+                e.Write((ushort)StormParameters.Length);
+                foreach (NamedValue v in StormParameters)
+                {
+                    Text(e, v.Name);
+                    e.Write(v.Value);
+                }
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1589,7 +1644,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1733,6 +1788,12 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagHostState:
                         Host = ReadHost(r);
+                        break;
+                    case TagStorm:
+                        sawStorm = true;
+                        RainWithoutStorm = r.ReadBoolean();
+                        StormParameters = new NamedValue[r.ReadUInt16()];
+                        for (int i = 0; i < StormParameters.Length; i++) StormParameters[i] = new NamedValue(Text(r), r.ReadDouble());
                         break;
                     case TagTips:
                         if (r.ReadBoolean())
@@ -2137,6 +2198,9 @@ namespace Fpv450.Sim.Log
                         for (int i = 0; i < Draws.Length; i++)
                             Draws[i] = new ParameterDraw(Text(r), Text(r), r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadUInt64());
                         break;
+                    case TagLens:
+                        Lens = ReadLens(r);
+                        break;
                     case TagStart:
                         StartPosition = V3(r);
                         StartAttitude = new Quat(r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadDouble());
@@ -2216,9 +2280,24 @@ namespace Fpv450.Sim.Log
             if (!sawPartStems && Contacts != null) Contacts.PartStems = false;
             // Before w20-hunter-track design 11's addendum no blade met a face inside its root (model 108).
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
+            // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
+            if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)
                 throw new FlightLogException("the header is malformed: its blade and motor tables are of drone.json 0x"
                     + tablesHash.ToString("X16", CultureInfo.InvariantCulture) + ", its drone of 0x" + DroneHash.ToString("X16", CultureInfo.InvariantCulture));
+        }
+
+        // The lens's glass (TagLens), in the order Encode writes it.
+        static LensSpec ReadLens(BinaryReader r)
+        {
+            bool coated = r.ReadBoolean();
+            double wear = r.ReadDouble(), advancing = r.ReadDouble(), receding = r.ReadDouble();
+            var draws = new ParameterDraw[r.ReadUInt16()];
+            for (int i = 0; i < draws.Length; i++)
+                draws[i] = new ParameterDraw(Text(r), Text(r), r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadUInt64());
+            if (!(receding > 0 && advancing >= receding && advancing < Math.PI))
+                throw new FlightLogException("the header is malformed: its lens's angles are not water's on a glass");
+            return LensSpec.Recorded(coated, wear, advancing, receding, draws);
         }
 
         static ContactSpec ReadContacts(BinaryReader r)

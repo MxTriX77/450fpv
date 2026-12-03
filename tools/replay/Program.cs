@@ -17,11 +17,14 @@ namespace Fpv450.Replay
             + "                                         replay the flight; compare every record bit for bit, on the world\n"
             + "                                         the log names: 'floor', or the repository's maps/<id>\n"
             + "  replay --summary <log>                 the flight's summary; a cut log reads to its last whole record\n"
-            + "  replay --record <log> [--seconds S] [--realtime] [--wind still|calm|windy|severe] [--rain sunny|rain|severerain] [--wakes | --canopy] [--map <id> [--foot x,y,z,heading]] [--drone <drone.json>] [--line | --tether <tether.json>] [--coil-left M] [--disarm-at-touch] [--descent M/S]\n"
+            + "  replay --record <log> [--seconds S] [--realtime] [--wind still|calm|windy|severe] [--rain sunny|rain|severethunderstorm] [--wakes | --canopy] [--map <id> [--foot x,y,z,heading]] [--drone <drone.json>] [--line | --tether <tether.json>] [--coil-left M] [--disarm-at-touch] [--descent M/S]\n"
             + "  replay --record <log> --graze [--drone <drone.json>]\n"
             + "                                         fly the test range's wall graze (p7f-damage 1.3: a blade strike\n"
             + "                                         that chips the front-left blades, the drone flying on) and log it\n"
-            + "  replay --record <log> --tip [--disarm] [--rain sunny|rain|severerain] [--drone <drone.json>]\n"
+            + "  replay --record <log> --heavy [--drone <drone.json>]\n"
+            + "                                         fly the heavy case (r1-measurements 1.09: the slow flights' setup on\n"
+            + "                                         hunter-09, standing in grass, then low along the houses) and log it\n"
+            + "  replay --record <log> --tip [--disarm] [--rain sunny|rain|severethunderstorm] [--drone <drone.json>]\n"
             + "                                         fly a landing tipped over onto the test range's S04 soil (p7f-damage\n"
             + "                                         1.3's soil carve: the lower props dig into it) and log it\n"
             + "                                         fly the scripted flight (120 s, Windy) and log it, on the stub's\n"
@@ -170,8 +173,8 @@ namespace Fpv450.Replay
             string level = Option(args, "--wind") ?? "windy";
             if (!Enum.TryParse(level, true, out WindLevel wind) || wind == WindLevel.Steady)
                 throw new ArgumentException("--wind is still, calm, windy or severe");
-            if (!Enum.TryParse(Option(args, "--rain") ?? "sunny", true, out RainLevel rain) || !Enum.IsDefined(typeof(RainLevel), rain))
-                throw new ArgumentException("--rain is sunny, rain or severerain");
+            if (!RainLevels.TryParse(Option(args, "--rain") ?? "sunny", out RainLevel rain))
+                throw new ArgumentException("--rain is sunny, rain or severethunderstorm (severerain, its name to model 109, reads as it)");
 
             string map = Option(args, "--map"), footText = Option(args, "--foot");
             double[] foot = null;
@@ -194,10 +197,20 @@ namespace Fpv450.Replay
                 Console.WriteLine("  the log failed: " + g.Fault.Message);
                 return 1;
             }
+            if (Array.IndexOf(args, "--heavy") >= 0)
+            {
+                ScriptedFlight.Recorded h = ScriptedFlight.FlyHeavy(path, drone);
+                Console.WriteLine($"record {Path.GetFileName(path)}: the heavy case on '{HeavyFlight.Map}' (r1-measurements 1.09), {h.Counts.Steps} steps, "
+                    + $"{h.Counts.Events} events, {h.Bytes} bytes; seed 0x{h.Seed:X16}, drone.json 0x{h.DroneHash:X16}; {h.WallSeconds:F2} s of wall time");
+                Console.WriteLine("  " + h.Line);
+                if (h.Fault == null) return 0;
+                Console.WriteLine("  the log failed: " + h.Fault.Message);
+                return 1;
+            }
             if (Array.IndexOf(args, "--tip") >= 0)
             {
                 ScriptedFlight.Recorded t = ScriptedFlight.FlyTip(path, drone, rain, Array.IndexOf(args, "--disarm") >= 0, out string outcome);
-                Console.WriteLine($"record {Path.GetFileName(path)}: the tipped landing onto S04's soil on the test range, {rain}, {t.Counts.Steps} steps, "
+                Console.WriteLine($"record {Path.GetFileName(path)}: the tipped landing onto S04's soil on the test range, {RainLevels.Name(rain)}, {t.Counts.Steps} steps, "
                     + $"{t.Counts.Events} events, {t.Bytes} bytes; {t.WallSeconds:F2} s of wall time");
                 Console.WriteLine("  " + outcome);
                 if (t.Fault == null) return 0;
@@ -212,7 +225,7 @@ namespace Fpv450.Replay
                 Option(args, "--coil-left") is string left ? double.Parse(left, System.Globalization.CultureInfo.InvariantCulture) : -1);
             LogEnd c = r.Counts;
             double perStep = (double)(r.Bytes - r.HeaderBytes) / c.Steps;
-            Console.WriteLine($"record {Path.GetFileName(path)}: {(realtime ? "real time on the flight thread" : "virtual clock, the scheduler and the flush worker")}, {map ?? "floor"}, {wind} wind, {rain}, "
+            Console.WriteLine($"record {Path.GetFileName(path)}: {(realtime ? "real time on the flight thread" : "virtual clock, the scheduler and the flush worker")}, {map ?? "floor"}, {wind} wind, {RainLevels.Name(rain)}, "
                 + $"{c.Steps} steps ({c.Steps / 1000.0:F3} s), {c.Events} events, {c.Hitches} scheduler hitches, {c.LogWaits} log waits, "
                 + $"{c.SticksDropped} stick reports dropped");
             Console.WriteLine($"  {r.Bytes} bytes: header {r.HeaderBytes} B, then {perStep:F1} B a step = {perStep * 60000 / 1e6:F2} MB a minute; "

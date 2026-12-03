@@ -346,25 +346,19 @@ namespace Fpv450
         }
 
         // The glass as the camera looks out through it (+X right, +Y up, as the picture): the water by its slope (white the
-        // steepest, the receding angle), the dry glass dark, the clear radius' rim, and the picture's border where its chief
-        // rays cross the glass (red).
+        // steepest: the receding angle's on a bare lens, upright on a steep one, LensMap.Water), the dry glass dark, the clear
+        // radius' rim, and the picture's border where its chief rays cross the glass (red).
         static void Glass(LensMap map, FeedSettings settings, Texture2D image, string file)
         {
             var px = new Color32[MapImage * MapImage];
-            float tanR = (float)Math.Tan(map.RecedingAngle);
             for (int y = 0; y < MapImage; y++)
                 for (int x = 0; x < MapImage; x++)
                 {
                     float gx = (x + 0.5f) / MapImage * 2f - 1f, gy = (y + 0.5f) / MapImage * 2f - 1f;
                     int i = Math.Min(LensMap.Size - 1, x * LensMap.Size / MapImage), j = Math.Min(LensMap.Size - 1, y * LensMap.Size / MapImage);
-                    int at = (j * LensMap.Size + i) * 4;
                     byte v;
                     if (gx * gx + gy * gy > 1f) v = 0;
-                    else if (map.Texels[at] > 0)
-                    {
-                        float s = (float)Math.Sqrt(map.Texels[at + 1] * map.Texels[at + 1] + map.Texels[at + 2] * map.Texels[at + 2]) / tanR;
-                        v = (byte)(90 + 165 * Math.Min(1f, s));
-                    }
+                    else if (map.Water(i, j, out float s)) v = (byte)(90 + 165 * s);
                     else v = 40;
                     px[y * MapImage + x] = new Color32((byte)(v * 0.85f), v, v, 255);
                 }

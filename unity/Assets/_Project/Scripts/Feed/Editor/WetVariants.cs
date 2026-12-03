@@ -43,7 +43,7 @@ namespace Fpv450.Feed
         {
             Shader lit = Find(WetLook.WetLitShader), terrain = Find(WetLook.WetTerrainShader);
             Shader add = Find("Hidden/Fpv450/Wet/Terrain Lit (Add Pass)"), basePass = Find("Hidden/Fpv450/Wet/Terrain Lit (Base Pass)");
-            Shader extinction = Find(WetLook.ExtinctionShader);
+            Shader extinction = Find(WetLook.ExtinctionShader), rainAir = Find(RainAir.ShaderName);
 
             var collection = new ShaderVariantCollection();
             int count = 0;
@@ -92,6 +92,7 @@ namespace Fpv450.Feed
             shaders.terrainAdd = add;
             shaders.terrainBase = basePass;
             shaders.extinction = extinction;
+            shaders.rainAir = rainAir;
             shaders.variants = collection;
             EditorUtility.SetDirty(collection);
             EditorUtility.SetDirty(shaders);

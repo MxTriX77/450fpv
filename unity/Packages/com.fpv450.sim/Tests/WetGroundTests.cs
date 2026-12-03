@@ -63,7 +63,7 @@ namespace Fpv450.Sim.Tests
         public void AWetSkidIsHeldAsItLifts()
         {
             DroneSpec spec = Drone();
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 SoilSet set = Set("belt_straw", SurfaceTable.MoistureOf(rain));
                 SoilScenarios.Unstick u = SoilScenarios.Unsticking(spec, SoilScenarios.Floor("belt_straw"), default, rain);
@@ -132,7 +132,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = Drone();
             SurfaceTable table = SoilScenarios.Table();
             var range = new FlightWorld(SoilScenarios.Range());
-            var rains = new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain };
+            var rains = new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm };
 
             // The range's soils: its zones' on the stub's floor until 1.3 lands them, and the plane's belt_straw at the track
             // start. Each wetter set sinks the skids deeper than the drier.
@@ -169,7 +169,7 @@ namespace Fpv450.Sim.Tests
             Double3 top = new Double3(0, SoilScenarios.MatDepth, 0), patch = SoilScenarios.PatchCentre(range);
             SoilScenarios.Unstick dryMat = SoilScenarios.Unsticking(spec, SoilScenarios.MatFloor(), top, RainLevel.Sunny, place: SoilScenarios.PlaceMat);
             SoilScenarios.Unstick dryPatch = SoilScenarios.Unsticking(spec, range, patch, RainLevel.Sunny);
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 SoilScenarios.Unstick wetMat = SoilScenarios.Unsticking(spec, SoilScenarios.MatFloor(), top, rain, place: SoilScenarios.PlaceMat);
                 SoilScenarios.Unstick wetPatch = SoilScenarios.Unsticking(spec, range, patch, rain);
@@ -226,7 +226,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = Drone();
             Double3 top = new Double3(0, SoilScenarios.MatDepth, 0);
             MaterialRow straw = Straw();
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
                 AssertHeld(SoilScenarios.Unsticking(spec, SoilScenarios.MatFloor(), top, rain, place: SoilScenarios.PlaceMat), straw.WetAdhesion,
                     straw.WetAdhesionRelease, 2 * R * L, "the straw mat " + rain);
             SoilScenarios.Unstick dry = SoilScenarios.Unsticking(spec, SoilScenarios.MatFloor(), top, RainLevel.Sunny, place: SoilScenarios.PlaceMat);
@@ -245,7 +245,7 @@ namespace Fpv450.Sim.Tests
             MaterialRow straw = Straw();
             var range = new FlightWorld(SoilScenarios.Range());
             double hold = straw.WetAdhesion * 2 * R * L;
-            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 AssertHeld(SoilScenarios.Unsticking(spec, range, RangeScenarios.Straw, rain), straw.WetAdhesion, straw.WetAdhesionRelease, 2 * R * L,
                     "S04's overlapping tiles " + rain);
@@ -278,7 +278,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = Drone();
             SurfaceTable table = SoilScenarios.Table();
             FlightWorld world = SoilScenarios.Floor("belt_straw");
-            foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain })
+            foreach (RainLevel rain in new[] { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm })
             {
                 FlightSetup setup = SoilScenarios.Setup(spec, world, default, rain);
                 var model = new ContactModel(setup.Contacts, world, setup.Mass.Properties.Mass, SurfaceTable.MoistureOf(rain), random: new FlightRandom(setup.Seed));
@@ -321,7 +321,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel26Legs(DroneSpec.Parse(Model63Drone.Text()))); // since model 64 model 63's drone (the old coil)
             SurfaceTable without = SoilScenarios.Table().Clone();
             for (int i = 0; i < without.Surfaces.Length; i++) without.Surfaces[i].Wet.Adhesion = without.Surfaces[i].Saturated.Adhesion = 0;
-            foreach ((RainLevel rain, ulong parent, ulong pin) in new[] { (RainLevel.Rain, Model27ContactRainHash, ContactRainHash), (RainLevel.SevereRain, Model27ContactSevereHash, ContactSevereHash) })
+            foreach ((RainLevel rain, ulong parent, ulong pin) in new[] { (RainLevel.Rain, Model27ContactRainHash, ContactRainHash), (RainLevel.SevereThunderstorm, Model27ContactSevereHash, ContactSevereHash) })
             {
                 var a = new System.Collections.Generic.List<double>();
                 var b = new System.Collections.Generic.List<double>();

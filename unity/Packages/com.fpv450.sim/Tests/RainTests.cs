@@ -47,7 +47,7 @@ namespace Fpv450.Sim.Tests
             // straight down, within 1 %.
             FlightSetup still = GoldenFlights.PoweredSetup(RepositoryDrone.Spec());
             still.Wind = WindSetup.Of(WindLevel.Still);
-            still.Rain = RainLevel.SevereRain;
+            still.Rain = RainLevel.SevereThunderstorm;
             var atRest = new FlightCore(still);
             atRest.Advance(new StickSample());
             DronePart coil = still.Mass.Part(still.Aero.CoilPart);
@@ -93,7 +93,7 @@ namespace Fpv450.Sim.Tests
         public void TheRainGoldenHolds()
         {
             ulong hash = GoldenFlights.FlyPowered(RepositoryDrone.Spec(), out FlightCore core, wind: WindSetup.Of(WindLevel.Calm),
-                rain: RainLevel.SevereRain);
+                rain: RainLevel.SevereThunderstorm);
             Assert.That(hash, Is.EqualTo(GoldenFlights.RainPoweredHash), "the pinned golden (a re-record is audited and raises the model version)");
             Assert.That(core.Rain.FilmMass, Is.GreaterThan(0));
         }
@@ -103,8 +103,8 @@ namespace Fpv450.Sim.Tests
         {
             Assert.That(RainPreset.Of(RainLevel.Rain).RateLo, Is.EqualTo(2.5));
             Assert.That(RainPreset.Of(RainLevel.Rain).RateHi, Is.EqualTo(10));
-            Assert.That(RainPreset.Of(RainLevel.SevereRain).RateLo, Is.EqualTo(10));
-            Assert.That(RainPreset.Of(RainLevel.SevereRain).RateHi, Is.EqualTo(50));
+            Assert.That(RainPreset.Of(RainLevel.SevereThunderstorm).RateLo, Is.EqualTo(10));
+            Assert.That(RainPreset.Of(RainLevel.SevereThunderstorm).RateHi, Is.EqualTo(50));
             Assert.That(RainPreset.Named(RainLevel.Sunny), Is.Empty);
             Assert.That(() => RainPreset.Of(RainLevel.Sunny), Throws.ArgumentException);
             // Rain needs the airframe's silhouettes.

@@ -89,6 +89,10 @@ namespace Fpv450.App
         /// <summary>The third-person chase view (V), behind and above the drone; false: the FPV camera at the lens.</summary>
         public bool Chase;
 
+        /// <summary>The FPV view on the field latch: the scene drawn once a PAL field, each row at its own read (the rain in
+        /// the air exposes its drops row by row then, w23-storm-and-rain 1.3).</summary>
+        public bool FieldLatched => _driving && !Chase;
+
         /// <summary>This frame's interpolated pose, and the current flight's first (rest) pose; Flights 0 before any.</summary>
         public PoseFrame Pose;
         public PoseFrame RestPose;
@@ -155,6 +159,9 @@ namespace Fpv450.App
         long _shownField = -1;
         int _fieldOffset;
         bool _driving;
+        // The flight's light on the meter's surface, cd/m², and whether its sky is the rain's overcast (Expose, Meter).
+        double _light;
+        bool _overcast;
 
         /// <summary>False with <c>-camerafeel 0</c>: the camera as before p7e-camera-feel, drawn every frame at the render
         /// clock's pose and read as rendered, the feed on its own clock (the before half of its A/B, task 1.7).</summary>
@@ -190,6 +197,7 @@ namespace Fpv450.App
             flight.Host = go.AddComponent<FlightSessionHost>();
             flight.Rig();
             flight.WorldMap = MapPanel.Add(go, () => flight.Host.Inputs?.WorldId, flight._body, () => flight.Covered); // M, w11-world-map 1.2
+            go.AddComponent<RainView>(); // w23-storm-and-rain 1.3: the flight's rain in the air; a Sunny flight draws none
             if (own != null)
             {
                 UniversalAdditionalCameraData theirs = own.GetUniversalAdditionalCameraData();
@@ -329,6 +337,7 @@ namespace Fpv450.App
                 pair.Interpolate(HostClock.Instance.NowUs(), out Pose);
                 DrawnStep = Pose.Step;
                 _body.SetPositionAndRotation(V(Pose.Position), Q(Pose.Attitude));
+                Meter();
                 _fiber.Draw(Pose);
                 _legs.Draw(Pose);
                 _props.Draw(Pose, RollingShutter.ExposureS(_signals.SceneLuminance));
@@ -454,6 +463,7 @@ namespace Fpv450.App
             // The camera renders at the mount on the rigid body; the frame's elastic turn, the reference row's included,
             // is in the track, so the camera's transform stays the lens's (D-055) and the read turns the picture.
             _body.SetPositionAndRotation(V(at.Position), Q(at.Attitude));
+            Meter();
             DrawnStep = at.Step;
             _fiber.Draw(at); // the line at the field's instant, as the body
             _legs.Draw(at);
@@ -579,6 +589,7 @@ namespace Fpv450.App
                 // wets its surfaces (w21-rain-on-camera 1.3) under that light.
                 Debug.Log($"[Flight] look: the scene's own light; the setup's {SetupScreen.Clock(c.TimeOfDay)} leaves it as it is, {c.Rain} wets it");
                 Wet(c, rateMmPerHour);
+                Expose(c, rateMmPerHour, SceneSunDeg());
                 return;
             }
             LookPreset sky = Preset(c.Rain == Rain.Sunny ? "day" : "overcast");
@@ -593,6 +604,40 @@ namespace Fpv450.App
             Wet(c, rateMmPerHour); // after the light: the rain's extinction takes the fog's colour
             Debug.Log($"[Flight] look: {SetupScreen.Clock(c.TimeOfDay)}, {c.Rain} as the {(sky != null ? sky.name : "scene's")} sky, cover {_look.cloudCover:0.##}, " +
                       $"sun {_look.State.SunElevationDeg:0.0}° up");
+            Expose(c, rateMmPerHour, _look.State.SunElevationDeg);
+        }
+
+        // The scene's light on the camera's meter (w23-storm-and-rain design 3b.5): the clear sky's with the sun as high as the
+        // scene draws it, under the rain's own cloud in a rain (its rate's, 3b.6). One light a flight, so the props, the
+        // plants' pieces, the shutter's track and the rain's drops are exposed alike. It stays the stub's signal: the drawn
+        // light's by that law, not the render's measure (the AE loop, p4-feed 1.7).
+        void Expose(FlightChoices c, double rateMmPerHour, float sunDeg)
+        {
+            _overcast = c.Rain != Rain.Sunny;
+            _light = RollingShutter.SceneLuminance(sunDeg, _overcast ? RainStreaks.CloudShare(rateMmPerHour, sunDeg) : 1.0);
+            Meter();
+            string sky = _overcast ? $"under the cloud of {rateMmPerHour:0.0} mm/h" : "under a clear sky";
+            Debug.Log($"[Flight] light: the sun {sunDeg:0.0}° up {sky}, {_light:0.0} cd/m² on the meter's surface, {_signals.SceneLuminance:0.0} in the camera's frame now " +
+                      $"(the stub's signal, from the drawn light), exposed {RollingShutter.ExposureS(_signals.SceneLuminance) * 1e3:0.000} ms");
+        }
+
+        // The AE meters its frame (design 3b.9): under the rain's cloud the sky in the picture is several times the ground, so
+        // the camera's pitch sets what the meter reads, each drawn instant. The AE's lag is left out: the exposure follows the
+        // pitch at once.
+        void Meter()
+        {
+            float pitchUpDeg = Mathf.Asin(Mathf.Clamp(_body.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            _signals.Stub.SceneLuminance = (float)(_light * (_overcast ? RollingShutter.OvercastFrame(pitchUpDeg) : 1.0));
+        }
+
+        /// <summary>The sun's height as a scene with its own light draws it, degrees: its sun light's, else assumed.</summary>
+        public static float SceneSunDeg()
+        {
+            Light sun = RenderSettings.sun;
+            if (sun == null)
+                foreach (Light l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                    if (l.type == LightType.Directional && (sun == null || l.intensity > sun.intensity)) sun = l;
+            return sun != null ? Mathf.Asin(Mathf.Clamp(-sun.transform.forward.y, -1f, 1f)) * Mathf.Rad2Deg : (float)RollingShutter.AssumedSunDeg;
         }
 
         // The wet look (w21-rain-on-camera 1.3, VIS-03): the sim's moisture for the rain, its drops' extinction at the rate, and

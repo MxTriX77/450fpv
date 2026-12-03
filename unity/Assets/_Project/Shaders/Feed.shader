@@ -822,9 +822,251 @@ Shader "Hidden/Fpv450/Feed"
             #pragma vertex Vert
             #pragma fragment FragLens
             #pragma target 4.5
+            // w23-storm-and-rain 1.6 (FEED-13, D-147; the change's design.md §1.6): a steep lens (LensMap.Steep: a coated
+            // lens, its drops standing as beads) holds each cap as a segment of its sphere, and this variant meets that
+            // sphere with every ray. All of its code is inside this pass: without the keyword the pass is the one before,
+            // token for token (a bare lens draws as it did), and no other pass holds a line of it. The keyword is the
+            // fragment stage's alone: one more fragment program in the shader, 9 for 8, and no more vertex programs.
+            #pragma multi_compile_local_fragment _ FEED_LENS_STEEP
+
+            #if defined(FEED_LENS_STEEP)
+            // _LensMap on a steep lens: a cell is two texels side by side. The first: x, y the cap's centre from the cell's
+            // (mm), z its sphere's centre over the glass (mm; under it for a cap under 90 degrees), w its patch's radius (mm;
+            // 0 for dry glass). The second: x, y, z the cap's stretch S = (m11, m12, m22) of the glass's two directions, under
+            // which a sliding drop's cap (an ellipsoid) is the round cap's sphere.
+            #define LENS_MAP 192.0              // LensMap.Size
+
+            // v over its length; nothing for no length.
+            float3 lens_unit(float3 v)
+            {
+                return v / max(length(v), 1e-6);
+            }
+
+            // v in the cap's stretched frame (and a point's place from the sphere's centre there to the true surface's
+            // normal: S is symmetric).
+            float3 lens_stretch(float3 s, float3 v)
+            {
+                return float3(s.x * v.x + s.y * v.y, s.y * v.x + s.z * v.y, v.z);
+            }
+
+            // A ray's share of the pupil inside a circle of radius a whose edge lies s inside the ray (mm): the feather's
+            // ramp, and no more than the circle's own area over the share's (a bead smaller than a share).
+            float lens_share(float s, float a)
+            {
+                float feather = _LensDraw.z;
+                return min(saturate(0.5 + s / (2.0 * feather)), a * a / (feather * feather));
+            }
+
+            // Out of the water at the surface point p (from the sphere's centre, the cap's frame), the ray dw in the water:
+            // the ray in the air by Snell's law, the surface's Fresnel transmission, and the rate the surface turns the ray
+            // across itself (rad/mm; (n - 1) / radius at the axis). False past the critical angle: the ray is reflected and
+            // brings no scene (a chord meets its sphere at one angle, so it is reflected at every meeting after, until it
+            // goes back into the lens through the glass).
+            bool lens_leave(float3 dw, float3 p, float3 s, float radius, out float3 da, out float t, out float turn)
+            {
+                float nw = _LensDraw.x;
+                da = float3(0.0, 0.0, 1.0);
+                t = 0.0;
+                turn = 0.0;
+                float3 n = normalize(lens_stretch(s, p));
+                float ci = dot(dw, n);
+                float3 ta = (dw - ci * n) * nw;
+                float s2 = dot(ta, ta);
+                if (ci <= 0.0 || s2 >= 1.0)
+                {
+                    return false;
+                }
+                float ct = sqrt(1.0 - s2);
+                da = ta + ct * n;
+                float rs = (nw * ci - ct) / (nw * ci + ct), rp = (ci - nw * ct) / (ci + nw * ct);
+                t = 1.0 - 0.5 * (rs * rs + rp * rp);
+                turn = (nw / ct - 1.0 / ci) / radius;
+                return true;
+            }
+
+            // From wet glass: the dry ray dl (the glass's own axes: x, y along it, z out) goes into the water through the
+            // glass, which keeps the ray's part along itself, and out of the cap. cs: the sphere's centre from the ray's
+            // point on the glass, in the cap's frame; contact: its patch's radius. The quadratic's last term is the contact
+            // line's and its root is taken in the form that loses nothing on a flat sheet, whose sphere is metres across.
+            bool lens_through(float3 dl, float3 cs, float3 s, float contact, float radius, out float3 da, out float t, out float turn)
+            {
+                da = float3(0.0, 0.0, 1.0);
+                t = 0.0;
+                turn = 0.0;
+                float c = dot(cs.xy, cs.xy) - contact * contact;
+                if (c >= 0.0)
+                {
+                    return false;
+                }
+                float2 tw = dl.xy / _LensDraw.x;
+                float3 dw = float3(tw, sqrt(max(1.0 - dot(tw, tw), 0.0)));
+                float3 u = lens_stretch(s, dw);
+                float a = dot(u, u), b = dot(u, cs);
+                float root = sqrt(b * b - a * c);
+                float along = -c / (root - b);
+                if (b > 0.0)
+                {
+                    along = (b + root) / a;
+                }
+                return lens_leave(dw, along * u - cs, s, radius, da, t, turn);
+            }
+
+            // From dry glass, under a bead's overhang or beside a steep flank: the ray meets the cap's surface from the air
+            // (Fresnel, air to water), crosses the water along a chord and leaves through the far surface. A chord that ends
+            // on the glass has gone back into the lens: no scene.
+            bool lens_across(float3 dl, float3 cs, float3 s, float contact, float radius, out float3 da, out float t, out float turn)
+            {
+                float nw = _LensDraw.x;
+                da = float3(0.0, 0.0, 1.0);
+                t = 0.0;
+                turn = 0.0;
+                float3 u = lens_stretch(s, dl);
+                float a = dot(u, u), b = dot(u, cs), c = dot(cs.xy, cs.xy) - contact * contact;
+                float disc = b * b - a * c;
+                if (c < 0.0 || b <= 0.0 || disc <= 0.0)
+                {
+                    return false;
+                }
+                float3 p1 = (c / (b + sqrt(disc))) * u - cs;
+                float3 n1 = normalize(lens_stretch(s, p1));
+                float ci = -dot(dl, n1);
+                if (ci <= 0.0)
+                {
+                    return false;
+                }
+                float3 tin = (dl + ci * n1) / nw;
+                float cw = sqrt(max(1.0 - dot(tin, tin), 0.0));
+                float3 dw = tin - cw * n1;
+                float rs = (ci - nw * cw) / (ci + nw * cw), rp = (nw * ci - cw) / (nw * ci + cw);
+                float3 u2 = lens_stretch(s, dw);
+                float chord = -2.0 * dot(u2, p1) / dot(u2, u2);
+                float3 p2 = p1 + chord * u2;
+                if (chord <= 0.0 || p2.z + cs.z <= 0.0)
+                {
+                    return false;
+                }
+                float t2 = 0.0, turn2 = 0.0;
+                if (!lens_leave(dw, p2, s, radius, da, t2, turn2))
+                {
+                    return false;
+                }
+                t = (1.0 - 0.5 * (rs * rs + rp * rp)) * t2;
+                turn = 2.0 * (1.0 / ci - 1.0 / (nw * cw)) / radius;
+                return true;
+            }
+
+            // The picture point uv (top-down) on a steep lens, as lens_layer: its light through the water (premultiplied,
+            // linear) and the pupil's wetted share. Each of the pupil's rays is traced to the dome as there, and meets the
+            // cap its cell holds. A bead has three edges within one ray's share of the pupil, so the ray takes its share of
+            // three circles about the cap, each exact for a sphere and each feathered as lens_layer feathers a contact line:
+            // the contact line on the glass, the limb the dry ray sees of a cap ahead of it, and the reflection's edge, where
+            // the ray in the water passes the centre at radius / n. Wet is the share inside the cap; lit through its middle,
+            // the share inside the reflection's edge and the contact line; lit over dry glass, the limb's share less the
+            // contact line's; the rest of the wet share is the dark ring. Each lit part is traced once, at its middle.
+            float4 lens_layer_steep(float2 uv)
+            {
+                shutter_row(floor(uv.y * _FieldSize.y));
+                float2 halfSize = float2(1.0, 1.0 / _Lens.z);
+                float2 pd = (uv - 0.5) * 2.0 * halfSize;
+                float2 pu = pd * (1.0 + _Lens.x * dot(pd, pd));
+                float3 d = normalize(float3(pu.x, -pu.y, _LensDraw.w));   // the point's ray, camera axes: x right, y up, z out
+                float ac = _LensGlass.x, rc = _LensGlass.y, nw = _LensDraw.x, feather = _LensDraw.z;
+                float3 light = float3(0.0, 0.0, 0.0);
+                float wetted = 0.0;
+                [loop] for (int k = 0; k < LENS_SAMPLES; k++)
+                {
+                    float rr = _LensGlass.z * sqrt((float(k) + 0.5) / LENS_SAMPLES);
+                    float a = float(k) * GOLDEN_ANGLE;
+                    float3 e = float3(rr * cos(a), rr * sin(a), -_LensGlass.w);
+                    // Out along d to the dome (apex at the origin, centre at (0, 0, -rc)): LensMap.Dome.
+                    float3 o = e + float3(0.0, 0.0, rc);
+                    float b = dot(o, d), c = dot(o, o) - rc * rc;
+                    float3 q = e + (-b + sqrt(max(b * b - c, 0.0))) * d;
+                    // The cell the ray leaves the glass in, and the cap it holds.
+                    int2 cell = int2(clamp(floor((q.xy / (2.0 * ac) + 0.5) * LENS_MAP), 0.0, LENS_MAP - 1.0));
+                    cell.x -= cell.x & 1;
+                    float4 cap = LOAD_TEXTURE2D(_LensMap, cell);
+                    if (cap.w <= 0.0)
+                    {
+                        continue;   // dry glass
+                    }
+                    float3 s = LOAD_TEXTURE2D(_LensMap, cell + int2(1, 0)).xyz;
+                    float contact = cap.w, radius = sqrt(cap.w * cap.w + cap.z * cap.z);
+                    // The glass's own axes at the ray's point (its normal, its directions along X and Y), the dry ray in them
+                    // and the cap's centre from the point: the cap is laid over the dome, as lens_layer lays its slope.
+                    float3 ng = float3(q.xy, q.z + rc) / rc;
+                    float3 tx = normalize(float3(ng.z, 0.0, -ng.x));
+                    float3 ty = cross(ng, tx);
+                    float3 dl = float3(dot(d, tx), dot(d, ty), dot(d, ng));
+                    float2 centre = (float2(cell) + float2(1.0, 0.5)) * (2.0 * ac / LENS_MAP) - ac + cap.xy;
+                    float3 cs = lens_stretch(s, float3(centre - q.xy, cap.z));
+                    // The contact line, and the limb for a cap ahead of the ray.
+                    float sCon = contact - length(cs.xy);
+                    float pCon = lens_share(sCon, contact);
+                    float3 u = lens_stretch(s, dl);
+                    float ahead = dot(u, cs) / dot(u, u);
+                    float3 pa = cs - ahead * u;
+                    float sCap = sCon, pCap = pCon;
+                    if (ahead > 0.0)
+                    {
+                        sCap = max(radius - length(pa), sCon);
+                        pCap = lens_share(sCap, radius);
+                    }
+                    if (pCap <= 0.0)
+                    {
+                        continue;
+                    }
+                    wetted += pCap;
+                    // The reflection's edge, by the ray in the water.
+                    float2 tw = dl.xy / nw;
+                    float3 uw = lens_stretch(s, float3(tw, sqrt(max(1.0 - dot(tw, tw), 0.0))));
+                    float3 pw = cs - (dot(uw, cs) / dot(uw, uw)) * uw;
+                    float sCore = radius / nw - length(pw);
+                    float pCore = min(lens_share(sCore, radius / nw), pCon);
+                    float3 da = float3(0.0, 0.0, 1.0);
+                    float t = 0.0, turn = 0.0;
+                    if (pCore > 0.0)
+                    {
+                        // The middle of the lit part: the cap slid along the glass toward the ray by half of what lies
+                        // outside, across whichever edge is the nearer.
+                        float3 node = cs - lens_unit(float3(cs.xy, 0.0)) * max(0.5 * (feather - sCon), 0.0);
+                        if (sCore < sCon)
+                        {
+                            node = cs - lens_unit(float3(pw.xy, 0.0)) * max(0.5 * (feather - sCore), 0.0);
+                        }
+                        if (lens_through(dl, node, s, contact, radius, da, t, turn))
+                        {
+                            // The ray's share spans 2 feather on the glass, over which the surface turns the ray at that
+                            // rate: the spread, in the lens scene's pixels there (the pinhole's 1/cos² off axis).
+                            float3 w = da.x * tx + da.y * ty + da.z * ng;
+                            float spread = 2.0 * feather * turn * _LensDraw.y / max(w.z * w.z, 1e-3);
+                            light += pCore * t * lens_scene(w, log2(max(spread, 1.0)));
+                        }
+                    }
+                    float pRing = pCap - pCon;
+                    if (pRing > 1e-4)
+                    {
+                        // The part between the contact line and the limb, over dry glass, at its middle.
+                        float mid = 0.5 * (max(-sCap, -feather) + min(-sCon, feather));
+                        if (lens_across(dl, cs - lens_unit(float3(pa.xy, 0.0)) * mid, s, contact, radius, da, t, turn))
+                        {
+                            float3 w = da.x * tx + da.y * ty + da.z * ng;
+                            float spread = 2.0 * feather * turn * _LensDraw.y / max(w.z * w.z, 1e-3);
+                            light += pRing * t * lens_scene(w, log2(max(spread, 1.0)));
+                        }
+                    }
+                }
+                return float4(light, wetted) / LENS_SAMPLES;
+            }
+            #endif
+
             float4 FragLens(Varyings i) : SV_Target
             {
+                #if defined(FEED_LENS_STEEP)
+                return lens_layer_steep(float2(i.texcoord.x, 1.0 - i.texcoord.y));
+                #else
                 return lens_layer(float2(i.texcoord.x, 1.0 - i.texcoord.y));
+                #endif
             }
             ENDHLSL
         }

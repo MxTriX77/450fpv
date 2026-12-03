@@ -468,6 +468,42 @@ namespace Fpv450.Replay
             };
         }
 
+        /// <summary>
+        /// The heavy case (r1-measurements 1.09, `--record --heavy`): HeavyFlight's script on hunter-09, the slow flights' setup,
+        /// as flightbench's heavy-step flies it; every step logged as it is flown (no scheduler: the replay needs only the sticks),
+        /// the core's phase times in the close block. Its log is the heavy case for `replay`, `flightbench --replay-step` and
+        /// simbench.
+        /// </summary>
+        public static Recorded FlyHeavy(string path, string dronePath)
+        {
+            DroneSpec spec = DroneSpec.Parse(File.ReadAllText(dronePath));
+            FlightWorld world = OpenWorld(HeavyFlight.Map, out string where) ?? throw new ArgumentException(HeavyFlight.Map + ": " + where);
+            var flight = new HeavyFlight(spec, (MapWorld)world.Query);
+            var core = new FlightCore(flight.Setup);
+            flight.Begin(core);
+            LogHeader header = LogHeader.For(flight.Setup, core);
+            header.Build = Host.Build;
+            header.Isa = Host.Isa;
+            header.WorldId = HeavyFlight.Map;
+            header.SetDrone(spec, flight.Loadout);
+            var recorder = new FlightRecorder(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16), header);
+            var wall = Stopwatch.StartNew();
+            for (int k = 0; k < flight.Steps; k++)
+            {
+                StickSample stick = flight.Sticks(core);
+                core.Advance(stick);
+                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+            }
+            recorder.Close(0, default, core.Phases);
+            string outcome = HeavyFlight.Outcome(core);
+            core.Wind.Dispose();
+            return new Recorded
+            {
+                Counts = recorder.Counts, Bytes = new FileInfo(path).Length, HeaderBytes = header.Length, Seed = header.Seed, DroneHash = header.DroneHash,
+                WallSeconds = wall.Elapsed.TotalSeconds, Fault = recorder.Fault, Line = outcome,
+            };
+        }
+
         /// <summary>The stub's floor with the materials of the legs' damage flight's cushion and pad (p7g-legs 1.3).</summary>
         public const string PadsWorld = "floor-pads";
 

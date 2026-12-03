@@ -16,7 +16,7 @@ namespace Fpv450.Sim.Tests
     /// </summary>
     public class StemLiftoffTests
     {
-        static readonly RainLevel[] Weathers = { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereRain };
+        static readonly RainLevel[] Weathers = { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm };
 
         static void Liftoffs(string name, Func<FlightWorld> open, Func<FlightWorld, Double3> foot)
         {

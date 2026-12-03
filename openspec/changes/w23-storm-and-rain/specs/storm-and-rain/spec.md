@@ -10,8 +10,8 @@ The pilot's feedback on the rain build (D-144, D-145, D-146): the lens's water w
 A drop on the lens SHALL be driven by the air's shear at the lens and the force in the lens's frame against its adhesion, with the shear computed for a vertical lens at the camera's 0° uptilt at the flight's relative airspeed, so drops are shed or run back as the published physics gives.
 
 #### Scenario: Speed clears the lens
-- **WHEN** a wet lens is flown from a hover to forward flight in steady rain
-- **THEN** the drops that the computed shear exceeds slide off or shed, and the lens holds less standing water at speed than in the hover, by the computed amounts
+- **WHEN** a lens wet from a hover is flown at speed
+- **THEN** the drops whose adhesion the computed forces exceed slide off, and the lens holds less standing water than in the hover, by the computed amounts
 
 #### Scenario: Small drops hold on longer
 - **WHEN** drops of different sizes sit on the lens at the same airspeed
@@ -30,11 +30,30 @@ A drop on the lens SHALL be driven by the air's shear at the lens and the force 
 - **THEN** every hash matches: the lens never feeds back into the flight
 
 ### Requirement: Impacts on the lens follow drop-impact physics
-A drop reaching the lens SHALL deposit, spread, splash into smaller drops or rebound by its impact numbers (its size and its speed relative to the lens), from published drop-impact physics, with arrivals computed for a vertical lens.
+A drop reaching the lens SHALL deposit, spread, splash or rebound by its impact numbers (its size and its speed normal to the glass), from published drop-impact physics, with arrivals computed for a vertical lens: a splash loses the published ejected share as droplets that leave the glass, a lamella wider than the glass leaves only its share over it, and what stays gathers into a drop at the published receding speed.
 
 #### Scenario: Fast impacts splash
 - **WHEN** drops reach the lens at the relative speeds of forward flight
-- **THEN** impacts above the computed splash threshold leave smaller drops around the impact, and slower impacts deposit whole
+- **THEN** impacts above the computed splash threshold lose the computed share of their water, a lamella that passes the glass's edge leaves only the glass's share, and slower impacts deposit whole
+
+#### Scenario: A later impact carries standing water off
+- **WHEN** a large drop strikes a glass that holds standing water
+- **THEN** its lamella carries the computed share of that water with it, and what passes the glass's edge is lost
+
+#### Scenario: A splat gathers
+- **WHEN** an impact leaves a sheet over the glass
+- **THEN** the sheet recedes at the published speed into one drop, its water unchanged
+
+#### Scenario: A repellent glass rebounds
+- **WHEN** a drop strikes a glass that water recedes from at over the published rebound angle
+- **THEN** the drop leaves whole
+
+### Requirement: Water left on the lens fades
+A drop the forces do not move SHALL lose its water by evaporation at the rain's humidity, by published mass-transfer laws for a drop in still air and under the air's shear at the lens, and a trail's film likewise, so no drop stays for ever.
+
+#### Scenario: The stubborn drops fade
+- **WHEN** a small drop sits pinned on the lens
+- **THEN** it shrinks and is gone at the published law's time, sooner in flight than in still air, and a larger drop lasts longer
 
 ### Requirement: Rain is visible in the air
 The falling drops in front of the camera SHALL be drawn from the flight's rain rate and drop spectrum, carried by the flight's wind, each drop's look following from its size, distance, speed relative to the camera, the camera's exposure and the scene's light by a published method, through the analog feed.
@@ -68,4 +87,12 @@ Each flight SHALL draw its lens as bare glass or a water-repellent coating at a 
 #### Scenario: Steep drops draw a dark rim
 - **WHEN** a drop's edge is steeper than total internal reflection allows
 - **THEN** its rim is drawn dark by the computed reflection, and a bare lens's flat caps draw no rim
+
+#### Scenario: A bead is drawn as its sphere
+- **WHEN** a drop on a coated lens stands past a hemisphere
+- **THEN** each ray of the pupil meets the bead's sphere by Snell's and Fresnel's laws: the scene through its middle gathered from 41° around, upside down where the bead is larger than the pupil, and the rays from the dry glass under its overhang crossing it
+
+#### Scenario: A bare lens draws as before
+- **WHEN** a flight's lens is bare glass
+- **THEN** its map's texels and the lens pass's compiled code are the ones before steep drops were drawn, and its pictures are the same byte for byte
 

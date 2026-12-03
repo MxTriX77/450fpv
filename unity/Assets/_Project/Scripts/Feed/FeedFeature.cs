@@ -28,6 +28,11 @@ namespace Fpv450.Feed
         /// sensor read. Without the keyword (a dry lens, Sunny) the pass is the one before, token for token.
         public const string LensKeyword = "FEED_LENS";
 
+        /// The Lens pass's variant for a steep lens (w23-storm-and-rain 1.6, <see cref="LensMap.Steep"/>: a coated lens, its
+        /// drops standing as beads): each cap met as its sphere. Without the keyword (a bare lens) the pass is the one before,
+        /// token for token.
+        public const string LensSteepKeyword = "FEED_LENS_STEEP";
+
         /// The lens pass's layer over the picture, texels (numerical: four of the field's 1920 columns to one; its light
         /// varies over the pupil's footprint on the glass and the drop's defocus, 2° and more, 30 columns and more).
         public const int LensLayerWidth = 480, LensLayerHeight = 270;
@@ -305,6 +310,10 @@ namespace Fpv450.Feed
                     m.EnableKeyword(LensKeyword);
                 else
                     m.DisableKeyword(LensKeyword);
+                if (wet && o.LensSteep)
+                    m.EnableKeyword(LensSteepKeyword);
+                else
+                    m.DisableKeyword(LensSteepKeyword);
                 m.SetTexture(LensMapId, wet ? o.LensMap : Texture2D.blackTexture);
                 m.SetTexture(LensLayer, Texture2D.blackTexture);
                 m.SetVector(LensGlass, o.LensGlass);

@@ -80,6 +80,24 @@ namespace Fpv450.Tests.App
             }
         }
 
+        // r2-map-catalog 2.39: AppData's reader (a file's text, its bytes, whether it is there) reads the flight's tables byte
+        // for byte, and a Play map loaded through it by the sim's reader overload is the map the path loader reads: what any
+        // other reader put behind it (an Android package's) must also pass.
+        [Test]
+        public void TheReaderReadsThePackagedFilesAsTheyAre()
+        {
+            foreach (string table in new[] { AppData.DroneFile, PhysicsMaterials.RelativePath, SurfaceTable.RelativePath, TetherTable.RelativePath })
+            {
+                Assert.That(AppData.Exists(table), table);
+                Assert.That(AppData.ReadBytes(table), Is.EqualTo(File.ReadAllBytes(AppData.File(table))), table + " byte for byte");
+                Assert.That(AppData.ReadText(table), Is.EqualTo(File.ReadAllText(AppData.File(table))), table + " as text");
+            }
+            Assert.That(AppData.Exists("maps/no-such-map/map.json"), Is.False);
+            foreach (string map in new[] { FlightWorlds.TestRangeMap, FlightWorlds.HunterMap })
+                Assert.That(Fpv450.Sim.World.MapWorld.Load(map, AppData.ReadText, AppData.ReadBytes, AppData.Exists).ContentHash,
+                    Is.EqualTo(Fpv450.Sim.World.MapWorld.Load(AppData.Root, map).ContentHash), map + ": the same world");
+        }
+
         // p5-drone's bottle and stand as the flight draws them: the build carries both prefabs; the bottle sits at its seat,
         // drone.json's payload underside, scaled as the mass build scales the part (none at 0 kg); D02, drawn at foot 0 and
         // yaw 0, stands with every shape of the physics' stand where the flight put it.
@@ -392,7 +410,7 @@ namespace Fpv450.Tests.App
         // nothing else. The camera: at the mount, then 2.2 m behind and 0.7 m above the drone on its heading, 14° down. The
         // flight: two exact keyboard flights (the session's steps on the test's clock, a frame a ms, the same seed) fly the
         // same keys through the Input System, the second with V held 50 ms in every 200. Each press flips the scene's view,
-        // while the flight's keys (KeyboardFallback's), and so the logs, stay the same byte for byte; the flight with V
+        // while the flight's keys (KeyboardFallback's), and so the logs' records, stay the same byte for byte; the flight with V
         // replays bit for bit.
         [Test]
         public void VSwitchesOnlyTheView()
@@ -425,7 +443,7 @@ namespace Fpv450.Tests.App
                 Assert.That(noPresses, Is.EqualTo(0));
                 byte[] withV = Fly(spec, keyboard, scene, Path.Combine(dir, "v"), 200, out int presses, out string log);
                 TestContext.WriteLine("V pressed " + presses + " times; the logs: " + plain.Length + " and " + withV.Length + " bytes");
-                Assert.That(withV, Is.EqualTo(plain), "the flight's log, byte for byte, with V or without");
+                AssertSameFlight(plain, withV, "the flight's log with V or without");
 
                 ReplayResult replay;
                 using (FileStream f = File.OpenRead(log))
@@ -528,7 +546,7 @@ namespace Fpv450.Tests.App
 
         // w11-world-map 1.2 (D-101): M shows and hides the map and nothing pauses. Two exact keyboard flights (as V's test:
         // the session's steps on the test's clock, a frame a ms, the same seed) fly the same keys, the second with M held
-        // 50 ms in every 200, each press toggling a map panel on the scene; the logs are the same byte for byte.
+        // 50 ms in every 200, each press toggling a map panel on the scene; the logs' records are the same byte for byte.
         [Test]
         public void MTogglesOnlyTheMap()
         {
@@ -544,7 +562,7 @@ namespace Fpv450.Tests.App
                 byte[] withM = Fly(spec, keyboard, scene, Path.Combine(dir, "m"), 200, out int presses, out _, map);
                 TestContext.WriteLine("M pressed " + presses + " times; the logs: " + plain.Length + " and " + withM.Length + " bytes");
                 Assert.That(presses, Is.GreaterThan(5));
-                Assert.That(withM, Is.EqualTo(plain), "the flight's log, byte for byte, with M or without");
+                AssertSameFlight(plain, withM, "the flight's log with M or without");
             }
             finally
             {
@@ -622,6 +640,39 @@ namespace Fpv450.Tests.App
                 reader.Dispose();
             }
             return File.ReadAllBytes(log);
+        }
+
+        /// <summary>
+        /// Two logs hold the same flight (r1-measurements 1.10): every step, event and loose-piece block, its kind and bytes in
+        /// order, and the end block's counts. The header's host state and the close block (the host's readings and the step's
+        /// phase times) change from run to run, so they are left out. For the app's tests that fly a flight twice.
+        /// </summary>
+        internal static void AssertSameFlight(byte[] expected, byte[] actual, string message)
+        {
+            List<byte[]> want = Blocks(expected, out long[] wantCounts), got = Blocks(actual, out long[] gotCounts);
+            Assert.That(got, Is.EqualTo(want), message + ": every record, byte for byte");
+            Assert.That(gotCounts, Is.EqualTo(wantCounts), message + ": the end block's counts");
+        }
+
+        // The log's step, event and loose-piece blocks as FlightLogReader hands them (the kind's two bytes, then the payload),
+        // and the end block's counts: steps, events, hitches, log waits, sticks dropped, events lost.
+        static List<byte[]> Blocks(byte[] log, out long[] counts)
+        {
+            var blocks = new List<byte[]>();
+            var reader = new FlightLogReader(new MemoryStream(log));
+            while (reader.Next())
+            {
+                byte[] payload = reader.Payload.ToArray();
+                var block = new byte[payload.Length + 2];
+                block[0] = (byte)reader.Kind;
+                block[1] = (byte)(reader.Kind >> 8);
+                payload.CopyTo(block, 2);
+                blocks.Add(block);
+            }
+            Assert.That(reader.Complete, reader.CutReason);
+            LogEnd end = reader.End;
+            counts = new[] { end.Steps, end.Events, end.Hitches, end.LogWaits, end.SticksDropped, end.EventsLost };
+            return blocks;
         }
 
         sealed class TestClock : IHostClock

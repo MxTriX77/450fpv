@@ -35,7 +35,7 @@ namespace Fpv450.Tests.App
                 TestContext.WriteLine("alone: " + aloneNote);
                 TestContext.WriteLine("with the lens drawn: " + drawnNote);
                 Assert.That(alone.Length, Is.GreaterThan(100000), "a log of the flight");
-                Assert.That(drawn, Is.EqualTo(alone), "the log is the same byte for byte with the lens drawn");
+                AppTests.AssertSameFlight(alone, drawn, "the log with the lens drawn");
                 Assert.That(lens.Water.Arrived, Is.GreaterThan(0), "the rain reached the drawn lens");
                 Assert.That(lens.Map.Drops, Is.EqualTo(lens.Water.Drops.Length), "every drop on the glass is on the map");
                 Assert.That(lens.Map.Wet, Is.EqualTo(lens.Water.Drops.Length > 0));
@@ -87,7 +87,7 @@ namespace Fpv450.Tests.App
                 Reader = new RadioReader(() => null), KeyboardAllowed = true, Clock = clock, Threaded = false,
             };
             FlightWorlds.Farmland(root).ApplyTo(inputs);
-            inputs.Choices = new FlightChoices { StartPoint = "village", Legs = true, Payload = 1.0, Wind = WindLevel.Windy, Rain = Rain.SevereRain, TimeOfDay = 12 };
+            inputs.Choices = new FlightChoices { StartPoint = "village", Legs = true, Payload = 1.0, Wind = WindLevel.Windy, Rain = Rain.SevereThunderstorm, TimeOfDay = 12 };
             inputs.NewSeed = () => 0x1630;
             var session = new FlightSession(inputs);
             int frames = 0;

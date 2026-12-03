@@ -49,7 +49,7 @@ namespace Fpv450.Sim.Tests
         // wind's worker runs) and Severe rain; up 3 m, out at 8 m/s, back at 4 m/s (TetherScenarios.Fly's loop, the core built here).
         static FlightCore Line(bool timed, out Func<int, StickSample> stick)
         {
-            FlightSetup setup = TetherScenarios.Setup(RepositoryDrone.Spec(), WindLevel.Windy, RainLevel.SevereRain, cuts: true);
+            FlightSetup setup = TetherScenarios.Setup(RepositoryDrone.Spec(), WindLevel.Windy, RainLevel.SevereThunderstorm, cuts: true);
             var core = new FlightCore(setup);
             core.Phases = timed ? new PhaseTimes() : null;
             var pilot = new SimPilot(core.Controller, setup.StartPosition);

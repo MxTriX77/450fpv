@@ -39,7 +39,7 @@ namespace Fpv450.FlightBench
             wind.StartSecond = start;
             wind.Wakes = new WakeLayout { OriginX = -300, OriginZ = -300, NX = 300, NZ = 300, Volumes = WakeGridFixture.Volumes() };
             FlightSetup setup = CrosswindScenario.Setup(spec, wind, Seed);
-            setup.Rain = RainLevel.SevereRain;
+            setup.Rain = RainLevel.SevereThunderstorm;
             setup.Asymmetry = spec.BuildAsymmetry();
             setup.VortexRing = spec.BuildVortexRing();
             setup.GroundEffect = spec.BuildGroundEffect();
@@ -62,7 +62,7 @@ namespace Fpv450.FlightBench
             WindSetup wind = WindSetup.ForMap(map, WindLevel.Severe);
             wind.StartSecond = start;
             FlightSetup setup = CrosswindScenario.Setup(spec, wind, Seed);
-            setup.Rain = RainLevel.SevereRain;
+            setup.Rain = RainLevel.SevereThunderstorm;
             setup.Asymmetry = spec.BuildAsymmetry();
             setup.VortexRing = spec.BuildVortexRing();
             setup.GroundEffect = spec.BuildGroundEffect();
@@ -84,7 +84,7 @@ namespace Fpv450.FlightBench
             wind.StartSecond = start;
             FlightSetup setup = CrosswindScenario.Setup(spec, wind, Seed);
             setup.World = new FlightWorld(map);
-            setup.Rain = RainLevel.SevereRain;
+            setup.Rain = RainLevel.SevereThunderstorm;
             setup.Asymmetry = spec.BuildAsymmetry();
             setup.VortexRing = spec.BuildVortexRing();
             setup.GroundEffect = spec.BuildGroundEffect();

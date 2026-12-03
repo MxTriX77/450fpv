@@ -340,7 +340,7 @@ namespace Fpv450.Sim.Tether
             }
 
             double film = setup.Rain == RainLevel.Rain ? table.Number("fiber.wet_film_rain_m")
-                : setup.Rain == RainLevel.SevereRain ? table.Number("fiber.wet_film_severe_m") : 0;
+                : setup.Rain == RainLevel.SevereThunderstorm ? table.Number("fiber.wet_film_severe_m") : 0;
             _dryMass = table.Number("fiber.mass_per_m_kg");
             double dry = table.Number("fiber.coating_diameter_m");
             _diameter = dry + 2 * film;

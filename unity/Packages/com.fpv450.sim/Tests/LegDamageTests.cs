@@ -449,7 +449,7 @@ namespace Fpv450.Sim.Tests
                     Action<byte[]> keep = r => into.Add((byte[])r.Clone());
                     FlightCore core;
                     ulong hash = which == "powered" ? GoldenFlights.FlyPowered(spec, out core, onRecord: keep)
-                        : which == "rain" ? GoldenFlights.FlyPowered(spec, out core, wind: Fpv450.Sim.Wind.WindSetup.Of(Fpv450.Sim.Wind.WindLevel.Calm), rain: Fpv450.Sim.Wind.RainLevel.SevereRain, onRecord: keep)
+                        : which == "rain" ? GoldenFlights.FlyPowered(spec, out core, wind: Fpv450.Sim.Wind.WindSetup.Of(Fpv450.Sim.Wind.WindLevel.Calm), rain: Fpv450.Sim.Wind.RainLevel.SevereThunderstorm, onRecord: keep)
                         : which == "contact" ? GoldenFlights.FlyContact(spec, out core, onRecord: keep)
                         : which == "range" ? GoldenFlights.FlyRange(spec, out core, onRecord: keep)
                         : GoldenFlights.FlyTumble(spec, out core, out _);
