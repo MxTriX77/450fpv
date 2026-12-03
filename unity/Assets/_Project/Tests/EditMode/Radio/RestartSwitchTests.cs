@@ -260,7 +260,7 @@ namespace Fpv450.Tests.Radio
         }
 
         // A TX12 reporting every 4 ms from fromUs to toUs on the clock, channel 6 on while on(t); lost at lostAtUs (−1 never).
-        static RecordedRadio Stream(Clock clock, long fromUs, long toUs, Func<long, bool> on, long lostAtUs = -1)
+        static RecordedRadio SwitchStream(Clock clock, long fromUs, long toUs, Func<long, bool> on, long lostAtUs = -1)
         {
             var radio = new RecordedRadio("RadioMaster TX12 (test)", InputSource.Radio, Tx12Stream.Axes, 24) { Clock = clock, LostAtUs = lostAtUs };
             for (long t = fromUs; t < toUs; t += Tx12Us) radio.Add(t, Report(t, ch6: on(t) ? High : Low).Axes, 0);
@@ -271,7 +271,7 @@ namespace Fpv450.Tests.Radio
         // the count's change as FlightScene does: the frames that took flips, with how many.
         static List<(long at, long flips)> Frames(RadioReader reader, Clock clock, long toUs)
         {
-            var taken = new List<(long, long)>();
+            var taken = new List<(long at, long flips)>();
             long seen = reader.RestartFlips;
             for (clock.Now = 0; clock.Now < toUs; clock.Now += 1000)
             {
@@ -295,7 +295,7 @@ namespace Fpv450.Tests.Radio
             foreach (ArmCalibration binding in new[] { Ch6, new ArmCalibration(), null })
             {
                 var clock = new Clock();
-                RecordedRadio radio = Stream(clock, 0, 9000000, On);
+                RecordedRadio radio = SwitchStream(clock, 0, 9000000, On);
                 var reader = new RadioReader(() => radio) { RestartSwitch = binding };
                 List<(long at, long flips)> taken = Frames(reader, clock, 9000000);
                 string what = binding == null ? "no switch" : binding.Where;
@@ -315,9 +315,9 @@ namespace Fpv450.Tests.Radio
             var clock = new Clock();
             var devices = new Queue<IRadioDevice>(new IRadioDevice[]
             {
-                Stream(clock, 0, 1200000, t => t >= 1000000, 1200000), // on at 1 s, lost at 1.2 s still on
-                Stream(clock, 1500000, 3000000, t => t < 2000000, 3000000), // back at 1.5 s still on, off at 2 s, lost at 3 s
-                Stream(clock, 3500000, 6000000, t => t < 4000000 || t >= 5000000), // back at 3.5 s on, off at 4 s, on at 5 s
+                SwitchStream(clock, 0, 1200000, t => t >= 1000000, 1200000), // on at 1 s, lost at 1.2 s still on
+                SwitchStream(clock, 1500000, 3000000, t => t < 2000000, 3000000), // back at 1.5 s still on, off at 2 s, lost at 3 s
+                SwitchStream(clock, 3500000, 6000000, t => t < 4000000 || t >= 5000000), // back at 3.5 s on, off at 4 s, on at 5 s
             });
             var reader = new RadioReader(() => devices.Count > 0 ? devices.Dequeue() : null) { RestartSwitch = Ch6 };
             List<(long at, long flips)> taken = Frames(reader, clock, 6000000);
