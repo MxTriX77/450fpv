@@ -17,4 +17,5 @@ MonoBehaviour:
   terrainAdd: {fileID: 4800000, guid: 6e294ae300414f32befa9a02a0ebaea5, type: 3}
   terrainBase: {fileID: 4800000, guid: 3c68e40980f342cbb7b136a02a334cd9, type: 3}
   extinction: {fileID: 4800000, guid: 03211363896b4e8f84a5905f8c39bb81, type: 3}
+  rainAir: {fileID: 4800000, guid: 277ad1d69bd64bbabef9fe8f6a88cecc, type: 3}
   variants: {fileID: 20000000, guid: 1adae6dd3087b3a4c959dcc9285da39c, type: 2}
