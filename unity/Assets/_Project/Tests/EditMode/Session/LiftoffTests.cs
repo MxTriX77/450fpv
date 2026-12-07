@@ -14,7 +14,8 @@ using NUnit.Framework;
 namespace Fpv450.Tests.Session
 {
     // tx-input's throttle default (p6-input-app 1.3, D-076; fc-profiles §2c): where the player's drone lifts off its legs,
-    // where it hovers, and how fast it climbs for 1 % of stick there, with no bottle, a 1 kg and a 2 kg one, as a stick
+    // where it hovers, and how fast it climbs for 1 % of stick there, with a 0.8 kg bottle (the setup's least since D-149,
+    // where it had none), a 1 kg and a 2 kg one, as a stick
     // through the throttle curves. The physics decides all three, headless on the sim core through the session's own setup
     // (SessionSetup.Build: drone.json at the loadout, the airframe's effects, Calm, a full pack, the coil full): the hover is
     // the mixer throttle the closed-loop pilot (SimPilot) holds 100 m up; the liftoff is the mixer throttle at which the
@@ -32,7 +33,7 @@ namespace Fpv450.Tests.Session
         // then raised RampPerSecond of stick a second; airborne once no contact has touched for Airborne s.
         const double RampPerSecond = 0.005, RampBelowHover = 0.06, LeadIn = 3, Airborne = 0.1;
 
-        static readonly double[] Payloads = { 0, 1, 2 };
+        static readonly double[] Payloads = { 0.8, 1, 2 };
 
         // The pilot's own fc-settings.json as they fly it (model 108): thr_mid 78, theirs since before D-066, and the thr_expo
         // 36 D-076's reading gave it.
