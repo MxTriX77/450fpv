@@ -96,31 +96,32 @@ namespace Fpv450.Input.Radio
     /// imported `diff all` can write the same form. Reading takes any FcSettings field by its CLI name, checks the rows
     /// against Betaflight's ranges and the whole set against the flight controller, and starts from the defaults for
     /// every name the file leaves out. Saving writes a temporary file and then swaps it in, as CalibrationStore does.
-    /// The format's number names the defaults a file was written with (D-076): a file of an older format is read with
-    /// today's defaults in place of every value that was a default then, and every other value, one the pilot changed,
-    /// kept. Reading writes nothing; the next change saves it in today's format.
+    /// The format's number names the defaults a file was written with (D-076, D-150): a file of an older format is read
+    /// with today's defaults in place of every value that was a default then, and every other value, one the pilot
+    /// changed, kept. Reading writes nothing; the next change saves it in today's format.
     /// </summary>
     public static class FcSettingsStore
     {
         public const string FileName = "fc-settings.json";
-        const string Format = "fpv450 fc settings 2", Format1 = "fpv450 fc settings 1";
+        const string Format = "fpv450 fc settings 3", Format2 = "fpv450 fc settings 2", Format1 = "fpv450 fc settings 1";
 
         /// <summary>
-        /// The player's defaults (D-076; fc-profiles.md §2b): FcSettings.Default with the rate profile the pilot flies, as
-        /// FpvPrep's presets and the pilot's saved quad configs hold it in their active rate profile: the rates, the
+        /// The player's defaults (D-150; fc-profiles.md §2d): FcSettings.Default with the rates the pilot named their own
+        /// (fc-profiles §2: roll and pitch 50 / 250 °/s, expo 0.45; yaw 90 / 300 °/s, expo 0.20); the rest of the rate
+        /// profile the pilot flies, as FpvPrep's presets and the pilot's saved quad configs hold it (D-076, §2b): the
         /// deadband, the RC smoothing and the feedforward's shaping; the feedforward gains of the builder whose PIDs the
-        /// sim flies (fc-profiles §1); and the throttle curve set the Betaflight way at the hover with the pilot's usual
-        /// 2 kg bottle (fc-profiles §2c): `thr_mid` 52 at the measured hover throttle, `thr_expo` 50 flattening the curve
-        /// there. The sim core's FcSettings.Default stays the controller of its tests and golden flights.
+        /// sim flies (fc-profiles §1); and a throttle curve of the pilot's quads, `thr_mid` 100 / `thr_expo` 48, on which
+        /// the drone with the pilot's usual 2 kg bottle lifts off at about 35 % of stick, measured headless (LiftoffTests).
+        /// The sim core's FcSettings.Default stays the controller of its tests and golden flights.
         /// </summary>
         public static FcSettings PlayerDefault
         {
             get
             {
                 FcSettings s = FcSettings.Default;
-                s.roll_rc_rate = s.pitch_rc_rate = 5; s.roll_srate = s.pitch_srate = 22; s.roll_expo = s.pitch_expo = 45;
-                s.yaw_rc_rate = 8; s.yaw_srate = 24; s.yaw_expo = 20;
-                s.thr_mid = 52; s.thr_expo = 50;
+                s.roll_rc_rate = s.pitch_rc_rate = 5; s.roll_srate = s.pitch_srate = 25; s.roll_expo = s.pitch_expo = 45;
+                s.yaw_rc_rate = 9; s.yaw_srate = 30; s.yaw_expo = 20;
+                s.thr_mid = 100; s.thr_expo = 48;
                 s.deadband = 4; s.yaw_deadband = 5;
                 s.rc_smoothing_auto_factor = 80;
                 s.f_roll = 80; s.f_pitch = 80; s.f_yaw = 0;
@@ -129,9 +130,9 @@ namespace Fpv450.Input.Radio
             }
         }
 
-        // The defaults format 1 was written with: the sim core's FcSettings.Default, then D-066's player default (its
-        // rates as today's, the throttle 100 / 100). A value in a format-1 file equal to that field's in either was a
-        // default; any other value the pilot changed.
+        // The defaults format 1 was written with: the sim core's FcSettings.Default, then D-066's player default (FpvPrep's
+        // rates, the throttle 100 / 100). A value in a format-1 file equal to that field's in either was a default; any
+        // other value the pilot changed.
         static readonly object[] Format1Defaults = { FcSettings.Default, Format1PlayerDefault() };
 
         static FcSettings Format1PlayerDefault()
@@ -140,6 +141,20 @@ namespace Fpv450.Input.Radio
             s.roll_rc_rate = s.pitch_rc_rate = 5; s.roll_srate = s.pitch_srate = 22; s.roll_expo = s.pitch_expo = 45;
             s.yaw_rc_rate = 8; s.yaw_srate = 24; s.yaw_expo = 20;
             s.thr_mid = 100; s.thr_expo = 100;
+            return s;
+        }
+
+        // The defaults format 2 was written with: D-076's player default (FpvPrep's rates, the rest as today's) with its
+        // throttle 52 / 50 (D-125), and with the 65 / 43 D-125 settled as the default-to-be, which the pilot's save holds.
+        // A value in a format-2 file equal to that field's in either was a default; any other value the pilot changed.
+        static readonly object[] Format2Defaults = { Format2PlayerDefault(52, 50), Format2PlayerDefault(65, 43) };
+
+        static FcSettings Format2PlayerDefault(double thrMid, double thrExpo)
+        {
+            FcSettings s = PlayerDefault;
+            s.roll_rc_rate = s.pitch_rc_rate = 5; s.roll_srate = s.pitch_srate = 22; s.roll_expo = s.pitch_expo = 45;
+            s.yaw_rc_rate = 8; s.yaw_srate = 24; s.yaw_expo = 20;
+            s.thr_mid = thrMid; s.thr_expo = thrExpo;
             return s;
         }
 
@@ -167,7 +182,7 @@ namespace Fpv450.Input.Radio
         public static FcSettings Load(string directory, out string error)
         {
             var problems = new List<string>();
-            Dictionary<string, object> root = JsonStore.Load(PathIn(directory), problems, Format, Format1);
+            Dictionary<string, object> root = JsonStore.Load(PathIn(directory), problems, Format, Format2, Format1);
             bool whole = true;
             FcSettings settings = root != null ? Read(root, problems, out whole) : PlayerDefault;
             error = JsonStore.Message(FileName, problems, whole, (whole ? "" : "for those, ") + "the defaults are in use, and the next change replaces it.");
@@ -201,14 +216,15 @@ namespace Fpv450.Input.Radio
         public static FcSettings FromJson(string json)
         {
             var problems = new List<string>();
-            FcSettings settings = Read(JsonStore.Parse(json, Format, Format1), problems, out _);
+            FcSettings settings = Read(JsonStore.Parse(json, Format, Format2, Format1), problems, out _);
             return problems.Count == 0 ? settings : throw new FormatException(string.Join("; ", problems));
         }
 
         // Field by field from the defaults; refused (all the defaults) when the flight controller takes no such set.
         static FcSettings Read(Dictionary<string, object> root, List<string> problems, out bool refused)
         {
-            bool format1 = JsonRead.Text(root, "format") == Format1;
+            string format = JsonRead.Text(root, "format");
+            object[] past = format == Format1 ? Format1Defaults : format == Format2 ? Format2Defaults : null;
             Dictionary<string, object> set = JsonStore.Field(problems, new Dictionary<string, object>(),
                 () => JsonRead.Object(JsonRead.Member(root, "settings"), "'settings'"));
             object box = PlayerDefault;
@@ -222,7 +238,7 @@ namespace Fpv450.Input.Radio
                 }
                 object v = JsonStore.Field(problems, null, () => Value(f, kv.Key, kv.Value));
                 if (v == null) continue;
-                if (format1 && Array.Exists(Format1Defaults, d => Same(v, f.GetValue(d)))) continue; // today's default
+                if (past != null && Array.Exists(past, d => Same(v, f.GetValue(d)))) continue; // today's default
                 f.SetValue(box, v);
             }
             var settings = (FcSettings)box;
