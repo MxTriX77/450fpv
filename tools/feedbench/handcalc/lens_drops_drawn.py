@@ -1,7 +1,7 @@
 """Hand numbers for w21-rain-on-camera task 1.2 (docs/reference-notes/lens-drops.md section 8): how a drop on the FPV camera's
 front glass images. The entrance pupil's depth that puts the picture's corner bundle at the clear radius, where the picture's
 chief rays cross the dome, the glass's angular scale and a contact line's softness, a drop cap's focal length, its defocus
-blur across the pupil and its minification, the rim's deviation, the Fresnel transmission and the critical angle, and a
+blur across the pupil and its magnification, the rim's deviation, the Fresnel transmission and the critical angle, and a
 trail's pearls. Independent arithmetic: nothing here is read from the C#; the glass's numbers are lens-drops.md section 1's,
 the picture's are FeedSettings' (k1 0.33, f 1.005 half-widths, 16:9)."""
 import math
@@ -63,7 +63,7 @@ for r in (0.7, 1.5, 2.0):
     cap = (r * r + h * h) / (2 * h)
     f = cap / (N_W - 1)
     print(f"a cap of {r} mm patch radius: surface radius {cap:.2f} mm, a {f:.1f} mm lens; across the pupil it blurs +-{math.degrees(EP_R / f):.1f} deg; "
-          f"at the centre it spans about +-{r * deg_per_mm:.0f} deg and shows the scene at {1 - mm_per_rad / f:.2f} of its size")
+          f"at the centre it spans about +-{r * deg_per_mm:.0f} deg and shows {1 - mm_per_rad / f:.2f} deg of the scene per deg of the picture: magnified")
 
 print(f"the rim, {math.degrees(TH_R):.0f} deg, turns a ray along the glass's normal by {math.degrees(math.asin(N_W * math.sin(TH_R))) - math.degrees(TH_R):.1f} deg")
 

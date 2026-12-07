@@ -27,9 +27,13 @@ The nominal centre of mass SHALL sit on the rotors' centre at every payload and 
 ### Requirement: A flooding sheet runs
 A sheet a flooding raindrop leaves on the lens SHALL move as a film while its line recedes, so on a vertical lens its water gathers against its lower line.
 
-#### Scenario: The middle clears
-- **WHEN** a raindrop wider than the glass floods a vertical bare lens
-- **THEN** the drop it leaves rests at the lens's lower rim, not on the axis
+#### Scenario: The middle clears in still air
+- **WHEN** a raindrop wider than the glass floods a vertical bare lens in still air
+- **THEN** the drop it leaves rests below the axis on its lower line (1.3–1.8 mm below for 1.9–4 mm³, on the sheet's mean thickness, assumed), not on the axis
+
+#### Scenario: Forward flight carries it to the rim
+- **WHEN** the same flood happens in forward flight, with the air sweeping down the glass
+- **THEN** the air's shear carries the drop to the lens's lower rim (the w24 flight 18 replay: over 50 % of the picture for under 0.5 s)
 
 ### Requirement: Restart from anywhere
 The radio's restart switch SHALL be bindable in Calibrate with its live value shown, SHALL be read on every radio report, and SHALL restart, like R, from flight, pause and the summary, once per press; a start that fails SHALL show its error and keep Restart available.

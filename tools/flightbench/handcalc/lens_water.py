@@ -6,7 +6,9 @@ the drops crossing it. Then w23-storm-and-rain 1.1's (D-144): an impact's splash
 Burzynski et al.'s ejected share, the lamella's share over the glass, the sheet gathering at the dewetting speed, the momentum
 share of the water it meets, a drop's evaporation (still air and in the lens's shear), a trail film's, the frame forces of a
 sharp yaw and the vibration a drop would need. Then w23-storm-and-rain 1.5's (D-147): a water-repellent coating by its wear,
-what holds and what sheds a drop on it, its trails, its drying, and the per-flight draw. Independent arithmetic: nothing here
+what holds and what sheds a drop on it, its trails, its drying, and the per-flight draw. Then w24-flight-fixes 1.4's (D-148):
+a gathering sheet running as a film, where a flood and a 1 mm raindrop leave their drop, and a sheet past the glass's edge.
+Independent arithmetic: nothing here
 is read from the C#; the drone's numbers are drone.json's, the lens's are lens-drops.md's."""
 import json
 import math
@@ -55,6 +57,10 @@ R_V = 461.5             # water vapour's gas constant, J/(kg K) (published)
 COATED_SHARE = 0.25     # the share of flights whose lens carries the coating (assumed)
 WEAR_ADV = (109.0, 98.0, 86.0, 79.0)   # Teisala et al. 2020: silicone on glass after 0, 1, 2 and 3 months under water, deg (published)
 WEAR_REC = (97.0, 59.0, 31.0, 29.0)
+# w24-flight-fixes 1.6 (D-148): the share of Furmidge's retention that holds a coat's drops against body forces, by the
+# same wear: 0.47 fresh and 0.21 at a month (derived from the source's tilt tests, coating() below), the month's after it
+# (assumed: no sliding angle is given past a month). The air meets the whole retention (assumed).
+WEAR_BODY = (0.47, 0.21, 0.21, 0.21)
 
 
 def fall(d_mm):
@@ -418,8 +424,16 @@ def glass_draw(seed):
     return unit(0), unit(1)
 
 
+def coating_body(wear):
+    """The coat's share of the retention against body forces at a wear, read piecewise linearly (w24 1.6)."""
+    at = wear * (len(WEAR_BODY) - 1)
+    i = min(int(at), len(WEAR_BODY) - 2)
+    return WEAR_BODY[i] + (at - i) * (WEAR_BODY[i + 1] - WEAR_BODY[i])
+
+
 def coating():
-    glasses = [("bare glass", TH_A, TH_R)] + [(f"coated, wear {w:4.2f}", *coating_angles(w)) for w in (0, 0.1, 0.2, 1 / 3, 0.5, 2 / 3, 1)]
+    glasses = [("bare glass", TH_A, TH_R, 1.0)] + [(f"coated, wear {w:4.2f}", *coating_angles(w), coating_body(w))
+                                                   for w in (0, 0.1, 0.2, 1 / 3, 0.5, 2 / 3, 1)]
 
     def hold(r, tha, thr):
         return K_RET * GAMMA * 2 * r * (math.cos(thr) - math.cos(tha))
@@ -443,24 +457,25 @@ def coating():
         return u
 
     print("== 1.5: a water-repellent coating by its wear: the angles, the hysteresis, a cap's water over its patch radius cubed")
-    for name, tha, thr in glasses:
+    for name, tha, thr, _ in glasses:
         ca = thr ** 3 / (9 * ELL)
         print(f"  {name:18s} advancing {math.degrees(tha):5.1f} receding {math.degrees(thr):5.1f}  dcos {math.cos(thr) - math.cos(tha):.3f}  "
               f"cap {cap_shape(thr):.3f}  Ca* {ca:.2e}: the line recedes at {ca * GAMMA / MU_W * 100:6.1f} cm/s  "
               f"slide slope {SLOPE * (tha + thr) / (TH_A + TH_R):.4f}")
 
     print("== 1.5: a drop at rest on each glass: patch radius, height, adhesion; the edge-on stream that depins it in the rim's "
-          "layer at C_D 1, in a uniform stream at C_D 1 and at 0.36; the steady g that depins it")
-    for name, tha, thr in glasses:
+          "layer at C_D 1, in a uniform stream at C_D 1 and at 0.36; the steady g that depins it (the coat's share of the hold, w24 1.6)")
+    for name, tha, thr, body in glasses:
         for vol_mm3 in (0.01, 0.1, 1.0, 5.0):
             vol = vol_mm3 * 1e-9
             r, h = patch(vol, thr)
             f = hold(r, tha, thr)
             print(f"  {name:18s} {vol_mm3:5.2f} mm3: r {r * 1e3:4.2f} h {h * 1e3:4.2f} mm, held by {f * 1e6:6.1f} uN; goes at "
                   f"{edge_on(vol, tha, thr):5.1f} / {edge_on(vol, tha, thr, layer=False):5.1f} / {edge_on(vol, tha, thr, cd=0.36, layer=False):5.1f} m/s; "
-                  f"{f / (RHO_W * vol) / G:6.1f} g")
+                  f"{body * f / (RHO_W * vol) / G:6.1f} g")
         v = (2 * K_RET * GAMMA * (math.cos(thr) - math.cos(tha)) / (RHO_W * G * cap_shape(thr) ** (1 / 3))) ** 1.5
-        print(f"  {name:18s} gravity alone slides a drop over {v * 1e9:5.1f} mm3 down a vertical glass")
+        print(f"  {name:18s} gravity alone slides a drop over {v * body ** 1.5 * 1e9:5.1f} mm3 down a vertical glass "
+              f"({v * 1e9:5.1f} on the whole retention)")
 
     print("== 1.5: the source's tilt test: the tilt at which the law (k 1) lets a 10 uL drop go, against the measured sliding angle")
     for months, static, measured in ((0, 106.0, "12 +- 2"), (1, 96.0, "19 +- 8")):
@@ -470,9 +485,13 @@ def coating():
         weight = RHO_W * 10e-9 * G
         tilt = lambda r: math.degrees(math.asin(min(1.0, hold(r, tha, thr) / weight)))
         k_fit = weight * math.sin(math.radians(float(measured.split()[0]))) / hold(r_static, tha, thr)
+        body = coating_body(months / 3)
+        share = lambda r: math.degrees(math.asin(min(1.0, body * hold(r, tha, thr) / weight)))
         print(f"  {months} months under water: the law {tilt(r_static):4.1f} deg (at its static angle) or {tilt(r_rest):4.1f} deg (at rest at the "
               f"receding angle), measured {measured} deg: a retention factor of {k_fit:.2f} would give the measured; "
               f"times the wind's 1.75 (White and Schmucker) {k_fit * 1.75:.2f}")
+        print(f"    the model's share {body:.2f} (w24 1.6): {share(r_static):5.2f} deg at its static angle, {share(r_rest):5.2f} deg at rest at the "
+              f"receding angle")
 
     # The source's other states with a sliding angle (tables 2 and 6): static, advancing, receding, sliding, deg.
     states = (("grafted 5 d", 107, 109, 99, 7), ("10 d", 108, 109, 97, 11), ("30 d", 107, 110, 92, 18), ("at 10 C", 106, 109, 93, 22),
@@ -491,7 +510,7 @@ def coating():
         k = 2 / math.pi * un / A_BARREL
         layer = min(math.sqrt(NU_A / k) / HOMANN, math.sqrt(NU_A * A_BARREL / ut) / BLASIUS if ut > 0 else math.inf)
         grav = (0.0, -G * math.cos(math.radians(pitch)), G * math.sin(math.radians(pitch)))
-        for name, tha, thr in (glasses[0], glasses[1], glasses[3], glasses[4], glasses[7]):
+        for name, tha, thr, body in (glasses[0], glasses[1], glasses[3], glasses[4], glasses[7]):
             row = []
             for vol_mm3, x, y in drops:
                 vol = vol_mm3 * 1e-9
@@ -508,13 +527,14 @@ def coating():
                 share = xi * xi / 3 if xi <= 1 else 1 - 2 / (3 * xi)
                 drag = 0.5 * RHO_A * CD * frontal(r, thr) * share * wind
                 push = math.sqrt(sum((RHO_W * vol * ft[i] + drag * ue[i]) ** 2 for i in range(3)))
-                row.append(f"{vol_mm3} mm3 {push * 1e6:6.1f} uN of {hold(r, tha, thr) * 1e6:6.1f} ({push / hold(r, tha, thr):4.2f})")
+                held = math.sqrt(sum((RHO_W * vol * ft[i] / body + drag * ue[i]) ** 2 for i in range(3)))   # each force over its own hold, summed as vectors (w24 1.6, assumed)
+                row.append(f"{vol_mm3} mm3 {push * 1e6:6.1f} uN of {hold(r, tha, thr) * 1e6:6.1f} ({held / hold(r, tha, thr):4.2f})")
             print(f"  {case:22s} {name:18s} " + ";  ".join(row))
 
     print("== 1.5: drying in still air at 90 %: a drop's life from its patch radius, and from its water, by glass (Hu and Larson at the "
           "receding angle); Popov's exact form against Hu and Larson's fit")
     dc = saturation(T_AIR) * (1 - HUMIDITY)
-    for name, tha, thr in (glasses[0], glasses[1], glasses[4], glasses[7]):
+    for name, tha, thr, _ in (glasses[0], glasses[1], glasses[4], glasses[7]):
         nu = math.pi * (1.30 + 0.27 * thr * thr)
         by_radius = "  ".join(f"r {r_mm} mm {3 * cap_shape(thr) * RHO_W * ((r_mm * 1e-3) ** 2 - 25e-6 ** 2) / (2 * nu * D_V * dc):7.1f} s" for r_mm in (0.1, 0.3))
         by_water = "  ".join(f"{v} mm3 {3 * cap_shape(thr) * RHO_W * ((v * 1e-9 / cap_shape(thr)) ** (2 / 3) - 25e-6 ** 2) / (2 * nu * D_V * dc):7.1f} s"
@@ -547,6 +567,106 @@ def coating():
     print(f"  seeds 1-4000: {len(wears) / 4000:.4f} coated, their mean wear {sum(wears) / len(wears):.4f}; "
           f"receding over 90 deg in {sum(1 for w in wears if coating_angles(w)[1] > math.pi / 2) / 4000 * 100:.1f} % of all flights, "
           f"over 49 deg in {sum(1 for w in wears if math.degrees(coating_angles(w)[1]) > 49) / 4000 * 100:.1f} %")
+
+
+def film():
+    """w24-flight-fixes 1.4 (D-148): a gathering sheet's water runs as a film at its depth-mean speed rho f h^2 / (3 mu) plus
+    tau h / (2 mu) under the air's shear, h the patch's mean thickness at the field's start (assumed: the slow end; a
+    paraboloid of the same volume moves its water twice as fast, the "cap's flux" below), its downstream line holding: the
+    centre moves by min(the film's run in the field, the radius the receding line gave up). A patch past the glass's edge
+    after its run is cut by the lamella's two circles (overlap), the rest going to the barrel. The lens is vertical unless
+    said (the film along its vertical meridian, g and an edge-on stream down the glass both at 1 - y^2/R_c^2 in the glass's
+    plane), the air saturated (nothing dries) and still unless a shear is named: tau = mu_air u / delta over Blasius's
+    sublayer delta = sqrt(nu R_barrel / u) / 0.332."""
+    dt = 0.02
+    u_rec = TH_R ** 3 / (9 * ELL) * GAMMA / MU_W
+
+    def speed(h, g=G):
+        return RHO_W * g * h * h / (3 * MU_W)
+
+    def strike(d, v, off=0.0):
+        """What an impact off m under the axis leaves: the sheet's centre (y, m), patch radius and water."""
+        vol = math.pi / 6 * d ** 3
+        rm = max(laan_radius(d, v), (vol / cap_shape(TH_A)) ** (1 / 3))
+        kept = vol * (1 - ejected(splash_beta(d, v)))
+        area, along = overlap(off, rm)
+        return -off * along, math.sqrt(area / math.pi), kept * area / (math.pi * rm * rm)
+
+    def settle(y, r, vol, g=G, most=100, tau=0.0, flux=1.0):
+        """Field by field until the patch is its cap: the end (y, r, vol), the water shed, the first field whose downstream
+        line held (0: none), and the film's speed in each gathering field (m/s). tau: an edge-on stream's shear down the
+        glass, Pa; flux: the film's speed over the mean thickness's (2: a paraboloid's)."""
+        shed, held, runs = 0.0, 0, []
+        for k in range(1, most + 1):
+            rest = (vol / cap_shape(TH_R)) ** (1 / 3)
+            if not r > rest:
+                break
+            before = r
+            x = slope(vol, before) / math.tan(TH_R / 2)
+            r = max(rest, before - u_rec * (1 - x ** 3) * dt)
+            h = vol / (math.pi * before * before)
+            run = (flux * speed(h, g) + tau * h / (2 * MU_W)) * (1 - y * y / (R_CURV * R_CURV))
+            runs.append(run)
+            if run * dt >= before - r and held == 0:
+                held = k
+            y -= min(run * dt, before - r)
+            if abs(y) + r > A_CLEAR + 1e-9:
+                area, along = overlap(abs(y), r)
+                kept = vol * area / (math.pi * r * r)
+                shed += vol - kept
+                vol, y, r = kept, y * along, math.sqrt(area / math.pi)
+        return y, r, vol, shed, held, runs
+
+    print(f"== w24 1.4: a gathering sheet runs as a film; the receding line at up to {u_rec * 1e3:.1f} mm/s "
+          f"({u_rec * dt * 1e3:.3f} mm a field)")
+    print("  the film on vertical glass: " + "  ".join(f"{h_um} um {speed(h_um * 1e-6) * 1e3:5.2f} mm/s" for h_um in (10, 20, 30, 50, 100)))
+    r1, _ = cap(1e-9)
+    print(f"  a 1 mm3 cap at rest: r {r1 * 1e3:.3f} mm, mean thickness {1e-9 / (math.pi * r1 * r1) * 1e6:.0f} um, "
+          f"its film {speed(1e-9 / (math.pi * r1 * r1)) * 1e3:.1f} mm/s (a drying drop's lower line holds)")
+
+    print("== a sheet over the whole glass on a vertical lens: where its low line ends and its drop rests (a lens facing up: on the axis)")
+    for label, (y0, r0, vol) in (("0.50 mm3", (0.0, A_CLEAR, 0.5e-9)),
+                                 ("2.5 mm at 15 m/s", strike(2.5e-3, 15)),
+                                 ("2.5 mm at 8 m/s", strike(2.5e-3, 8)),
+                                 ("4.06 mm3", (0.0, A_CLEAR, 4.06e-9)),
+                                 ("5.00 mm3", (0.0, A_CLEAR, 5.0e-9))):
+        y, r, v, shed, held, runs = settle(y0, r0, vol)
+        yu, _, _, _, _, up = settle(y0, r0, vol, g=0.0)
+        print(f"  {label:16s} {vol * 1e9:5.2f} mm3 over r {r0 * 1e3:4.2f} mm ({vol / (math.pi * r0 * r0) * 1e6:4.1f} um): "
+              f"rests at y {y * 1e3:6.3f} mm, r {r * 1e3:5.3f} mm, low line {(y - r) * 1e3:6.3f} mm "
+              f"(held from field {held} of {len(runs)}), shed {shed / vol * 100:4.1f} %; "
+              f"facing up y {yu * 1e3:6.3f} mm in {len(up)} fields")
+        print("    the film a field (mm/s): " + " ".join(f"{u * 1e3:.1f}" for u in runs))
+
+    print("== the same floods in forward flight: a stream edge-on down the glass (the nose-down camera's air), and the cap's flux")
+    mu_air = NU_A * RHO_A
+    for tau in (0.5, 1.0):
+        u = (tau * math.sqrt(NU_A * A_BARREL) / (BLASIUS * mu_air)) ** (2 / 3)
+        print(f"  {tau} Pa: {u:5.2f} m/s along the glass over a sublayer of {math.sqrt(NU_A * A_BARREL / u) / BLASIUS * 1e6:4.0f} um")
+    for label, (y0, r0, vol) in (("2.5 mm at 15 m/s", strike(2.5e-3, 15)),
+                                 ("2.5 mm at 8 m/s", strike(2.5e-3, 8)),
+                                 ("4.06 mm3", (0.0, A_CLEAR, 4.06e-9))):
+        cases = [("still", 0.0, 1.0), ("0.25 Pa", 0.25, 1.0), ("0.5 Pa", 0.5, 1.0), ("1 Pa", 1.0, 1.0), ("cap's flux", 0.0, 2.0)]
+        print(f"  {label:16s} {vol * 1e9:5.2f} mm3: " + "; ".join(
+            f"{name} y {e[0] * 1e3:6.3f} low line {(e[0] - e[1]) * 1e3:6.3f} mm" + (f" shed {e[3] / vol * 100:.2f} %" if e[3] > 0 else "")
+            for name, tau, flux in cases for e in [settle(y0, r0, vol, tau=tau, flux=flux)]))
+
+    print("== a 1 mm raindrop on the axis of a vertical lens: how far its drop rests under where it landed")
+    for v in (3, 5, 10, 15):
+        y0, r0, vol = strike(1e-3, v)
+        y, r, v_end, shed, held, runs = settle(y0, r0, vol)
+        print(f"  at {v:2d} m/s: sheet r {r0 * 1e3:6.4f} mm ({vol / (math.pi * r0 * r0) * 1e6:4.1f} um, {vol * 1e9:5.3f} mm3), "
+              f"drop r {r * 1e3:6.4f} mm at y {y * 1e3:6.3f} mm in {len(runs)} fields (held from field {held}); "
+              f"the sheet's radius fell {(r0 - r) * 1e3:5.3f} mm")
+
+    print("== 1 mm at 15 m/s, 3.5 mm under the axis of a vertical lens: the patch past the glass's edge gives its share to the barrel")
+    y0, r0, vol = strike(1e-3, 15, 3.5e-3)
+    print(f"  the sheet: y {y0 * 1e3:6.3f} mm, r {r0 * 1e3:5.3f} mm, reach {(abs(y0) + r0) * 1e3:5.3f} mm, {vol * 1e9:5.3f} mm3")
+    y, r, v_end, shed, held, runs = settle(y0, r0, vol, most=1)
+    print(f"  field 1: y {y * 1e3:6.3f} mm, r {r * 1e3:5.3f} mm, shed {shed / vol * 100:4.2f} %")
+    y, r, v_end, shed, held, runs = settle(y0, r0, vol)
+    print(f"  at rest: y {y * 1e3:6.3f} mm, r {r * 1e3:5.3f} mm, low line {(y - r) * 1e3:6.3f} mm, {v_end * 1e9:5.3f} mm3, "
+          f"shed {shed / vol * 100:4.2f} % in {len(runs)} fields")
 
 
 def main():
@@ -650,3 +770,4 @@ if __name__ == "__main__":
     main()
     storm()
     coating()
+    film()

@@ -11,7 +11,8 @@ namespace Fpv450.Sim.Wind
     /// - **Its size:** the water's Volume, and the contact patch on the glass: an ellipse of equal-area radius Radius, Elongation
     ///   times as long (along Axis) as it is wide, under a spherical cap of apex Height (the refracting surface). The cap is the
     ///   one that holds the water over the patch: at rest its angle lies between the receding and the advancing angle; a sheet an
-    ///   impact has just spread is flatter, and gathers (w23-storm-and-rain 1.1).
+    ///   impact has just spread is flatter, and gathers (w23-storm-and-rain 1.1), its water running along the glass as a film
+    ///   while it does (w24-flight-fixes 1.4): its centre moves, its Velocity stays 0.
     /// - **Its motion:** Velocity on the lens; Sliding while the forces on it beat its adhesion this field (it then lays Trail
     ///   points behind it). The long axis is the way it was last pushed.
     /// - **Its identity:** Id is unique over the flight; a merged drop keeps the larger one's.
@@ -49,7 +50,8 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The field's forces along the glass, N, for the forensics (why a drop stayed or went): the air's drag, the
         /// weight and the frame's forces (gravity at the tilt, less the lens's acceleration and the rotation's terms), and the
-        /// adhesion they must beat together.</summary>
+        /// adhesion they must beat together (on a coated glass the one along their push: the body forces meet only its tilt
+        /// tests' share, LensSpec.BodyHoldShare).</summary>
         public double AirForce, BodyForce, Hold;
 
         /// <summary>The trail's points in LensWater.Trail, from TrailStart, TrailCount of them, oldest first (the newest at the
@@ -81,7 +83,8 @@ namespace Fpv450.Sim.Wind
     /// tunable here. Angles in rad, lengths in m.
     /// - **The glass** (w23-storm-and-rain 1.5, D-147; lens-drops.md §13): `new LensSpec()` is bare, weathered glass. A flight
     ///   draws its glass, bare or carrying a water repellent at a drawn wear (Draw); Coating is a coated glass at a given wear.
-    ///   Both set water's two angles, which every law of LensWater reads, and nothing else but the sliding slope.
+    ///   Both set water's two angles, which every law of LensWater reads, and nothing else but the sliding slope and, on a
+    ///   coated glass, the hold against the body forces its tilt tests measured (w24-flight-fixes 1.6, D-148).
     /// </summary>
     public sealed class LensSpec
     {
@@ -94,8 +97,14 @@ namespace Fpv450.Sim.Wind
         public const double CoatedShare = 0.25;
 
         // A silicone repellent on glass after 0, 1, 2 and 3 months under water (measured: Teisala et al. 2020, Langmuir 36,
-        // 4416): water's advancing and receding angles on it, deg, at wear 0, 1/3, 2/3 and 1.
-        static readonly double[] WornAdvancing = { 109, 98, 86, 79 }, WornReceding = { 97, 59, 31, 29 };
+        // 4416), at wear 0, 1/3, 2/3 and 1: water's advancing and receding angles on it, deg (Coating reads them by ByWear).
+        // The share of Furmidge's retention that held the source's 10 µL drops against their weight, set at their static angle
+        // (106° fresh, 96° at a month), in its tilt tests (w24-flight-fixes 1.6, D-148; lens-drops.md §13): 0.47 fresh (derived
+        // from the measured 12 ± 2°) and 0.21 at a month (derived from 19 ± 8°); past a month the month's (assumed: the source
+        // gives no sliding angle after it, and its angles there hold the hysteresis's cos within 1.20 times the month's).
+        const double FreshAdvancing = 109, MonthAdvancing = 98, TwoMonthsAdvancing = 86, WornAdvancing = 79;
+        const double FreshReceding = 97, MonthReceding = 59, TwoMonthsReceding = 31, WornReceding = 29;
+        const double FreshBodyShare = 0.47, MonthBodyShare = 0.21;
 
         /// <summary>The front glass's clear radius: 4.5 mm (assumed: an M12 2.1 mm wide-angle front element, 8–10 mm across).</summary>
         public double ClearRadius = 0.0045;
@@ -122,6 +131,12 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The retention's shape factor k: 1 (published, measured 0.98 ± 0.08 for sessile water drops).</summary>
         public double RetentionFactor = 1;
+
+        /// <summary>The share of the retention that holds a drop against the body forces (its weight and the frame's), over 0:
+        /// 1 on bare glass (White and Schmucker's tilt tests give 1.02); a coated glass's from its tilt tests by its wear
+        /// (Coating, Recorded): 0.47 fresh, 0.21 at a month (derived), 0.21 past a month (assumed) (w24-flight-fixes 1.6,
+        /// D-148). The air's drag meets the whole retention (assumed).</summary>
+        public double BodyHoldShare = 1;
 
         /// <summary>Water's surface tension, N/m, and viscosity, Pa·s, at 15 °C (published).</summary>
         public double SurfaceTension = 0.0735, WaterViscosity = 1.138e-3;
@@ -197,24 +212,22 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>
         /// A glass carrying a silicone water repellent at wear, 0 (fresh) to 1 (worn): water's angles on it from the measured
-        /// series (109° and 97° fresh; 98° and 59°; 86° and 31°; 79° and 29° worn), read piecewise linearly.
+        /// series (109° and 97° fresh; 98° and 59°; 86° and 31°; 79° and 29° worn), read piecewise linearly; its hold against
+        /// the body forces by its wear (Recorded).
         /// </summary>
         public static LensSpec Coating(double wear)
         {
             if (!(wear >= 0 && wear <= 1)) throw new ArgumentOutOfRangeException(nameof(wear));
-            int last = WornAdvancing.Length - 1;
-            double at = wear * last;
-            int i = at < last ? (int)at : last - 1;
-            double f = at - i;
-            return Recorded(true, wear, (WornAdvancing[i] + f * (WornAdvancing[i + 1] - WornAdvancing[i])) * Deg,
-                (WornReceding[i] + f * (WornReceding[i + 1] - WornReceding[i])) * Deg, null);
+            return Recorded(true, wear, ByWear(wear, FreshAdvancing, MonthAdvancing, TwoMonthsAdvancing, WornAdvancing) * Deg,
+                ByWear(wear, FreshReceding, MonthReceding, TwoMonthsReceding, WornReceding) * Deg, null);
         }
 
         /// <summary>
         /// A glass as it was recorded (the log header's lens entry): coated or bare, its wear, and water's advancing and
         /// receding angles on it, rad, with the draws that made it (null: none). The sliding slope follows the angles by its
         /// own derivation's scaling, the bare slope times (θ_A + θ_R) over bare glass's (derived; exactly the bare slope on
-        /// bare glass).
+        /// bare glass). A coated glass's hold against the body forces is its wear's (BodyHoldShare: 0.47 fresh to 0.21 at a
+        /// month, read linearly, then 0.21, assumed).
         /// </summary>
         public static LensSpec Recorded(bool coated, double wear, double advancing, double receding, ParameterDraw[] draws)
         {
@@ -226,8 +239,19 @@ namespace Fpv450.Sim.Wind
             glass.CoatingWear = wear;
             glass.AdvancingAngle = advancing;
             glass.RecedingAngle = receding;
+            if (coated) glass.BodyHoldShare = ByWear(wear, FreshBodyShare, MonthBodyShare, MonthBodyShare, MonthBodyShare);
             if (draws != null) glass.Draws = draws;
             return glass;
+        }
+
+        // A series measured at wear 0, 1/3, 2/3 and 1 (the source's 0, 1, 2 and 3 months), read piecewise linearly at wear.
+        static double ByWear(double wear, double fresh, double month, double twoMonths, double worn)
+        {
+            double at = wear * 3;
+            int i = at < 3 ? (int)at : 2;
+            double f = at - i;
+            double from = i == 0 ? fresh : i == 1 ? month : twoMonths, to = i == 0 ? month : i == 1 ? twoMonths : worn;
+            return from + f * (to - from);
         }
 
         const double Deg = 3.141592653589793 / 180;
@@ -251,11 +275,14 @@ namespace Fpv450.Sim.Wind
     ///   carries the momentum's share of the water it meets, and leaves the glass's share of that as a sheet; the rest has
     ///   passed the glass's edge.
     /// - **A drop** (w21 §3.4–3.8): the specific force g − a_L − ω̇×ρ − ω×(ω×ρ) − 2ω×v and the air's drag over the glass (potential
-    ///   flow onto the barrel's face, Homann's and Blasius's sublayers) against its retention k·γ·w·(cos θ_R − cos θ_A): pinned,
-    ///   or sliding at Le Grand et al.'s speed, elongating and laying an LLD film past Cox–Voinov's dewetting speed; merging when
+    ///   flow onto the barrel's face, Homann's and Blasius's sublayers) against its retention k·γ·w·(cos θ_R − cos θ_A), of which
+    ///   a coated glass holds the specific force by its tilt tests' share (w24-flight-fixes 1.6, D-148): pinned, or sliding at
+    ///   Le Grand et al.'s speed, elongating and laying an LLD film past Cox–Voinov's dewetting speed; merging when
     ///   patches touch; shed past the glass's edge or when pulled off.
     /// - **Its patch** (w23 §3.1): a cap between the receding and the advancing angle; a wider patch recedes at Cox–Voinov's
-    ///   speed, so a sheet gathers into its drop.
+    ///   speed, so a sheet gathers into its drop. While its line recedes its water runs as a film under the specific force and
+    ///   the air's shear, the line downstream holding (w24-flight-fixes 1.4, D-148), and what of it lies past the glass's edge
+    ///   goes to the barrel: on a vertical lens a flooding sheet gathers low on the glass, not on the axis.
     /// - **Evaporation** (w23 §3.5): each drop by Hu and Larson's still-air law or Stone's under the air's wall shear, at the
     ///   rain's humidity; a trail's film at the wetted wall's rate. So the drops the forces never move fade.
     /// </summary>
@@ -277,6 +304,7 @@ namespace Fpv450.Sim.Wind
         const double Pi = 3.141592653589793;
         const double Homann = 1.312, Blasius = 0.332; // axisymmetric stagnation's f''(0) and the flat plate's (published)
         const double Hit = 0.75;                       // the radius on the blade where a disk's hit share is taken, R (numerical)
+        const double Joint = 1e-9;                     // m: a patch past the glass's edge by less is at the joint (numerical)
 
         // Riboux and Gordillo 2014 (published): the ejection time's 1.21, √3/2 and √12/π, the lift's 6/tan² 60° = 2 over 19.2
         // mean free paths, the suction's 0.3. Burzynski et al. 2020 (published): the ejected share 3.5β² − 0.7β + 0.02 over β 0.19.
@@ -565,6 +593,23 @@ namespace Fpv450.Sim.Wind
         }
 
         /// <summary>
+        /// The same, its cap standing at angle, rad, between the receding and the advancing angle: a drop set down as a tilt
+        /// test sets it, at its static angle (w24-flight-fixes 1.6). It keeps that patch until it moves or gathers.
+        /// </summary>
+        public int Place(double x, double y, double volume, double angle)
+        {
+            if (!(angle >= _lens.RecedingAngle && angle <= _lens.AdvancingAngle))
+                throw new ArgumentOutOfRangeException(nameof(angle), "a drop at rest stands between the receding and the advancing angle");
+            int id = Place(x, y, volume);
+            DetMath.SinCos(angle, out double sin, out double cos);
+            double t = sin / (1 + cos);
+            ref LensDrop d = ref _drops[_count - 1];
+            d.Radius = DetMath.Cbrt(volume / (Pi / 6 * t * (3 + t * t)));
+            Shape(ref d);
+            return id;
+        }
+
+        /// <summary>
         /// One raindrop of diameter (m) striking the glass at lens (x, y) at normalSpeed (m/s onto the glass), as the rain's own
         /// do (w23 design 1.1 §3.2): a test's or a bench's impact. It counts in Arrived and the books.
         /// </summary>
@@ -758,27 +803,9 @@ namespace Fpv450.Sim.Wind
                 }
             }
 
-            // The share over the glass: the lamella's disc and the clear glass's, two circles. Their shared part's centroid lies
-            // the lamella's segment's share of the way from the axis to the impact (the two segments' moments about their chord
-            // cancel). The rest has passed the glass's edge.
-            double clear = s.ClearRadius, off = DetMath.Sqrt(x * x + y * y), area, along;
-            if (reach <= clear - off)
-            {
-                area = Pi * reach * reach;
-                along = 1;
-            }
-            else if (reach >= clear + off)
-            {
-                area = Pi * clear * clear;
-                along = 0;
-            }
-            else
-            {
-                double chord = (off * off + clear * clear - reach * reach) / (2 * off);
-                double lamella = Segment(reach, off - chord);
-                area = Segment(clear, chord) + lamella;
-                along = lamella / area;
-            }
+            // The share over the glass: the lamella's disc and the clear glass's, two circles (Over). The rest has passed the
+            // glass's edge.
+            double off = DetMath.Sqrt(x * x + y * y), area = Over(off, reach, out double along);
             double kept = carried * (area / (Pi * reach * reach));
             ShedWater += carried - kept;
 
@@ -803,6 +830,33 @@ namespace Fpv450.Sim.Wind
             }
             Combine(near, cx, cy, kept, patch, 0, 0);
             Merged++;
+        }
+
+        // The part of a disc of radius about a centre off from the glass's axis that lies over the clear glass, two circles: its
+        // area, and how far along the way from the axis to the disc's centre its centroid lies, the disc's segment's share of it
+        // (the two circular segments share their chord, so their moments about it cancel). None for a disc wholly past the edge.
+        double Over(double off, double radius, out double along)
+        {
+            double clear = _lens.ClearRadius;
+            if (radius <= clear - off)
+            {
+                along = 1;
+                return Pi * radius * radius;
+            }
+            if (radius >= clear + off)
+            {
+                along = 0;
+                return Pi * clear * clear;
+            }
+            if (radius <= off - clear)
+            {
+                along = 1;
+                return 0;
+            }
+            double chord = (off * off + clear * clear - radius * radius) / (2 * off);
+            double disc = Segment(radius, off - chord), area = Segment(clear, chord) + disc;
+            along = disc / area;
+            return area;
         }
 
         // Whether a lamella of radius reach about (x, y) reaches drop i's patch.
@@ -869,7 +923,9 @@ namespace Fpv450.Sim.Wind
                 d.Volume -= lost;
                 EvaporatedWater += lost;
             }
+            double before = d.Radius;
             Recede(ref d, dt);
+            double gathered = before - d.Radius;
 
             double sag = Sag(d.X, d.Y);
             Double3 rho = new Double3(d.X, d.Y, -sag);
@@ -891,6 +947,10 @@ namespace Fpv450.Sim.Wind
             double force = push.Length();
             double width = 2 * d.Radius / DetMath.Sqrt(d.Elongation);
             double hold = s.RetentionFactor * s.SurfaceTension * width * _dcos;
+            // A coated glass holds the body forces by its tilt tests' share of that (w24-flight-fixes 1.6, D-148): each force
+            // over its own hold, the two beat it when their sum, as vectors, passes 1 (assumed); the hold along the push is then
+            // the one the sliding speed reads.
+            if (s.BodyHoldShare != 1 && force > 0) hold *= force / (ft * (mass / s.BodyHoldShare) + ue * drag).Length();
             d.AirForce = drag * wind;
             d.BodyForce = mass * ft.Length();
             d.Hold = hold;
@@ -909,7 +969,7 @@ namespace Fpv450.Sim.Wind
                 d.VelocityX = d.VelocityY = 0;
                 d.Elongation = 1;
                 d.Sliding = false;
-                return true;
+                return !(gathered > 0) || Run(i, ft, ue, layer, before, gathered, dt);
             }
 
             // Sliding (Le Grand et al.'s quasi-steady speed), its elongation, its trail.
@@ -943,6 +1003,40 @@ namespace Fpv450.Sim.Wind
                 if (d.Volume < _minVolume) return Gone(i, Fate.Spent);
             }
             if (d.X * d.X + d.Y * d.Y > s.ClearRadius * s.ClearRadius) return Gone(i, Fate.Shed);
+            return true;
+        }
+
+        // A held patch whose line receded this field (w24-flight-fixes 1.4, D-148; lens-drops.md §10): its water runs as a
+        // film of the patch's mean thickness h at the field's start (assumed: the slow end; a paraboloid of the same volume
+        // moves its water twice as fast), ρ·f·h²/(3μ) under the specific force along the glass and
+        // τ·h/(2μ) under the air's shear (τ = μ_air·u_e/δ over the sublayer), the line downstream holding, so the centre moves
+        // that way no further than the radius fell. Then what of the patch lies past the glass's edge is on the barrel, as an
+        // impact's lamella: its share of the water leaves, and the drop is the part over the glass, at its centroid. False when
+        // none is left.
+        bool Run(int i, in Double3 ft, in Double3 ue, double layer, double before, double gathered, double dt)
+        {
+            ref LensDrop d = ref _drops[i];
+            LensSpec s = _lens;
+            double h = d.Volume / (Pi * before * before);
+            Double3 film = ft * (RainPreset.WaterDensity * h * h / (3 * s.WaterViscosity))
+                + ue * (_airViscosity / layer * h / (2 * s.WaterViscosity));
+            double speed = DetMath.Sqrt(film.X * film.X + film.Y * film.Y);
+            if (speed > 0)
+            {
+                double drift = DetMath.Min(speed * dt, gathered);
+                d.X += film.X / speed * drift;
+                d.Y += film.Y / speed * drift;
+            }
+            double off = DetMath.Sqrt(d.X * d.X + d.Y * d.Y);
+            if (!(off + d.Radius > s.ClearRadius + Joint)) return true;
+            double area = Over(off, d.Radius, out double along), kept = d.Volume * (area / (Pi * d.Radius * d.Radius));
+            if (!(kept > _minVolume)) return Gone(i, Fate.Shed);
+            ShedWater += d.Volume - kept;
+            d.Volume = kept;
+            d.X *= along;
+            d.Y *= along;
+            d.Radius = DetMath.Sqrt(area / Pi);
+            Shape(ref d);
             return true;
         }
 

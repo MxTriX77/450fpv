@@ -34,8 +34,10 @@ namespace Fpv450.Feed
     /// pupil, and that bundle crosses the front glass over a footprint the pupil's size. Where the footprint is dry the point
     /// is the scene as before; where it is under water each ray is refracted by the drop's surface (Snell at the water's
     /// surface and at the glass, each with its Fresnel transmission, total internal reflection dark), so the drop shows the
-    /// scene shifted, minified and blurred (the cap is a short-focus lens inside the pupil), and its edge is as soft as the
-    /// footprint is wide. The pass samples the footprint at <see cref="PupilSamples"/> points.</para>
+    /// scene shifted, magnified and blurred (the cap is a positive lens of focal length R/(n−1) ahead of the pupil: while that
+    /// is over the pupil's depth the scene is upright and magnified, 2.6 / 1.4 / 1.3 times at §8's caps; under it, inverted;
+    /// minified as well only under half of it, steep small beads), and its edge is as soft as the footprint is wide. The pass
+    /// samples the footprint at <see cref="PupilSamples"/> points.</para>
     /// <para><b>Trails.</b> A film this thin on partially wetting glass does not stay a film: films under the critical
     /// thickness, about a capillary length times sin(θ/2) (0.5–1 mm here), dewet (published, de Gennes, Brochard-Wyart and
     /// Quéré). Its water is drawn as the pearls it gathers into: the rivulet the stretch's water makes at the receding angle,

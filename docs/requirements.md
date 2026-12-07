@@ -652,7 +652,7 @@ Train mode shows what the pilot needs; the layout positions come from the footag
 **APP-02 Main menu.** Train, Calibrate and Exit (plus Explore in review builds). A clean, readable design.
 
 **APP-03 Setup.**
-- payload 0–2.0 kg in 0.1 kg steps
+- payload 0.8–3.0 kg in 0.1 kg steps, with the drone's own weight (about 3.8 kg) shown beside it (D-149)
 - legs on or off
 - time of day (continuous, night included)
 - wind (Calm / Windy / Severe)
@@ -689,8 +689,8 @@ The last setup is remembered.
 
 **INP-03 Flight-controller settings: Betaflight 4.5 semantics** (D-023).
 - **Settings in v1:** **ACTUAL rates** (centre sensitivity, full-stick rate, expo per axis) and the **throttle curve** (`thr_mid`, `thr_expo`, Betaflight's 11-point table), with curve previews.
-- **Defaults: the player default column** of [reference-notes/fc-profiles.md](reference-notes/fc-profiles.md) §2a (D-066): the pilot's FpvPrep 10-inch profile without its throttle-softening step: roll and pitch 50 / 220 °/s, expo 0.45; yaw 80 / 240 °/s, expo 0.20; throttle `thr_mid` 100, `thr_expo` 100; the rest the sim default column.
-  - deadband 2 / 2, RC smoothing 50, feedforward 50
+- **Defaults: the player default column** of [reference-notes/fc-profiles.md](reference-notes/fc-profiles.md) §2 (D-150, §2d): the rates the pilot named their own, roll and pitch 50 / 250 °/s, expo 0.45; yaw 90 / 300 °/s, expo 0.20; throttle `thr_mid` 100, `thr_expo` 48, lifting a drone with 2 kg of cargo off at about 35 % of stick; the rest of the pilot's FpvPrep profile (D-076); everything else the sim default column.
+  - deadband 4 / 5, RC smoothing auto 80, feedforward 80 / 80 / 0 (transition 40, jitter 12, boost 0)
   - **airmode and motor idle** as the pilot's profile records them (fc-profiles: `min_throttle` and the airmode setting), because they decide what "throttle to zero at touchdown" does (PHY-02); where the profile is silent, Betaflight 4.5's default, labelled
 - **Profiles** are stored with **Betaflight CLI names**.
 

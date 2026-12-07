@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using Fpv450.Replay;
 using Fpv450.Sim;
@@ -15,7 +16,8 @@ namespace Fpv450.FlightBench
     // the map's Severe wind, the Severe thunderstorm with its storm, the line on, the legs' stiffness drawn; each restart a new core
     // on its own seed (FlightSession.Restart), two unarmed seconds with the sticks at rest. Printed: how each was set down, the first
     // bad event (a leg's or a tip's, an impact, a crash, a tunnel) and when, a leg lost before 0.05 s, and how far each moved. PASS
-    // needs no start to throw, none to lose a leg or make a bad event, and every start to move less than 0.5 mm and 0.1°.
+    // needs no start to throw, none to lose a leg or make a bad event, and every start to move less than 0.5 mm and 0.1°. Each
+    // start's wall time is the core's construction (the set-down and a refused start's settle), on the thread that builds it.
     // `--restarts [N]`, 30 by default (the gate's 30 presses).
     internal static class RestartCase
     {
@@ -38,6 +40,7 @@ namespace Fpv450.FlightBench
             var outcomes = new int[4];
             var move = new double[4];
             var turn = new double[4];
+            var slowest = new double[4];
             for (int i = 1; i <= restarts; i++)
             {
                 ulong seed = 0x450F0000UL + (ulong)i;
@@ -49,6 +52,7 @@ namespace Fpv450.FlightBench
                 contacts.Legs?.DrawStiffness();
                 setup.Contacts = contacts;
                 FlightCore core;
+                long t0 = Stopwatch.GetTimestamp();
                 try
                 {
                     core = new FlightCore(setup);
@@ -59,6 +63,7 @@ namespace Fpv450.FlightBench
                     ok = false;
                     continue;
                 }
+                double startMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                 using WindField air = core.Wind;
                 SetDownOutcome outcome = core.Contacts.StartOutcome;
                 Double3 p0 = core.State.Position;
@@ -79,14 +84,16 @@ namespace Fpv450.FlightBench
                 outcomes[(int)outcome]++;
                 move[(int)outcome] = Math.Max(move[(int)outcome], moved);
                 turn[(int)outcome] = Math.Max(turn[(int)outcome], turned);
+                slowest[(int)outcome] = Math.Max(slowest[(int)outcome], startMs);
                 bool good = bad == null && outcome != SetDownOutcome.None && moved < StillMove && turned < StillTurn;
                 ok &= good;
-                Console.WriteLine($"  restart {i} (seed 0x{seed:X}): {outcome}, moved {moved * 1e3:F3} mm, turned {turned:F4} deg, {bad ?? "no bad event"}"
+                Console.WriteLine($"  restart {i} (seed 0x{seed:X}): {outcome}, start {startMs:F1} ms, moved {moved * 1e3:F3} mm, turned {turned:F4} deg, {bad ?? "no bad event"}"
                     + (good ? "" : ": FAIL"));
             }
             Console.WriteLine($"  {outcomes[1]} on the four tips, {outcomes[2]} on the frame, {outcomes[3]} refused and settled, {outcomes[0]} not set down");
             for (int o = 1; o < 4; o++)
-                if (outcomes[o] > 0) Console.WriteLine($"  {(SetDownOutcome)o}: moved up to {move[o] * 1e3:F3} mm, turned up to {turn[o]:F4} deg");
+                if (outcomes[o] > 0)
+                    Console.WriteLine($"  {(SetDownOutcome)o}: start up to {slowest[o]:F1} ms, moved up to {move[o] * 1e3:F3} mm, turned up to {turn[o]:F4} deg");
             Console.WriteLine(ok ? "restarts: PASS" : "restarts: FAIL");
             return ok;
         }

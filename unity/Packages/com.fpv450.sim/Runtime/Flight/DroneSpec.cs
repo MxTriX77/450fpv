@@ -506,7 +506,7 @@ namespace Fpv450.Sim.Flight
     /// <summary>The pilot's settings that touch the mass build (K§6.3), and the coil's payout.</summary>
     public struct Loadout
     {
-        /// <summary>The payload, kg (APP-03: 0–2.0).</summary>
+        /// <summary>The payload, kg: drone.json's range, 0–3.0 (the setup's 0.8–3.0, D-149).</summary>
         public double Payload;
 
         /// <summary>Legs on; off is drone.json's legs-off build (the legs' parts off, the spool moved), started on the stand.</summary>

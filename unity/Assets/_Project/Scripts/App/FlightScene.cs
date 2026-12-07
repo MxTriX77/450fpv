@@ -41,7 +41,8 @@ namespace Fpv450.App
     /// V switches between the FPV view and the third-person chase view in every build (D-055); only the camera moves,
     /// still through the feed and its OSD. Review builds add F (the feed off and on). R restarts the flight at once from
     /// the same setup and start point, and so does a flip of the radio's restart switch (the pilot, 2026-11-25: the active
-    /// profile's, chosen in Calibrate; SwitchFlip); C turns the feed's noise and X Betaflight's stick overlay on the OSD off and on,
+    /// profile's, chosen in Calibrate; its flips counted on the input thread, RadioReader.RestartFlips) and the summary's
+    /// Restart, one a frame (w24-flight-fixes 1.7); C turns the feed's noise and X Betaflight's stick overlay on the OSD off and on,
     /// each for the rest of the app's run (D-078).
     /// In the FPV view the camera takes each PAL field at its own sim time (p7e-camera-feel): the scene is drawn once per
     /// whole field, with the camera at the field's reference instant on the flexing frame (FieldCamera), each line read
@@ -145,8 +146,7 @@ namespace Fpv450.App
         DroneSpec _spec;
         DroneModels _models;
         bool _armedOnce;
-        readonly SwitchFlip _restartFlip = new SwitchFlip();
-        RadioReport _radio = new RadioReport(0);
+        readonly RestartRule _restart = new RestartRule();
         Task<PostFlight> _reading;
         int _readFor;
         List<string> _lines;
@@ -685,7 +685,9 @@ namespace Fpv450.App
         // which does what R does. None reaches the flight, whose keys are KeyboardFallback's.
         void Keys()
         {
-            bool restart = RestartFlipped();
+            // The restart switch's flips the input thread counted since the last frame (w24-flight-fixes 1.7), taken
+            // every frame, covered or not, so a flip made under the setup is dropped, not taken when it closes.
+            bool restart = _restart.Flipped(AppRadio.Reader.RestartFlips, Covered);
             Keyboard k = Keyboard.current;
             if (Covered) return;
             if (k != null)
@@ -697,34 +699,27 @@ namespace Fpv450.App
             if (restart) Restart();
         }
 
-        // The restart switch (the pilot, 2026-11-25): the radio's latest report against the flight's profile's switch, once
-        // a frame, covered or not, so a flip made under the setup is not taken when it closes. Never the flight's input.
-        bool RestartFlipped()
-        {
-            RadioReader radio = AppRadio.Reader;
-            ArmCalibration binding = Host.Inputs?.Calibration?.Restart;
-            if (binding == null || binding.Control == ArmControl.None || !radio.Connected)
-            {
-                _restartFlip.Reset();
-                return false;
-            }
-            if (_radio.Axes.Length != radio.Axes.Length) _radio = new RadioReport(radio.Axes.Length);
-            return radio.ReadLatest(_radio) && _restartFlip.Feed(_radio, binding);
-        }
-
         /// <summary>
-        /// R (D-078, D-087): the flight again at once, in this frame, from the same setup and start point, with a new seed
-        /// and log, in every state: flying or paused (a lost link, a broken fiber, any failsafe stage, a crash), the flight
-        /// ends by the pilot and the next starts, as the pause's Restart does (D-063: nothing else ends it); after End
-        /// flight, from the summary, the next starts as well. Without the radio where the keyboard may not fly, the next
-        /// waits for it; a flight already waiting for the radio is left to wait.
+        /// R (D-078, D-087), the radio's restart switch, and the pause's and the summary's Restart (w24-flight-fixes 1.7): the
+        /// flight again at once, in this frame, from the same setup and start point, with a new seed and log, in every state:
+        /// flying or paused (a lost link, a broken fiber, any failsafe stage, a crash), the flight ends by the pilot and the
+        /// next starts (D-063: nothing else ends it); after End flight, from the summary, the next starts as well. At most
+        /// one a frame, whatever asked (RestartRule). Without the radio where the keyboard may not fly, the next waits for
+        /// it; a flight already waiting for the radio is left to wait. A next flight that cannot start leaves the summary up
+        /// with its error (FlightSessionHost.StartError) and Restart.
         /// </summary>
         public void Restart()
         {
             FlightSession session = Host != null ? Host.Session : null;
-            if (session == null || Host.WaitingForRadio) return;
-            if (session.State != SessionState.Ready) Host.Restart();
+            if (session == null || Host.WaitingForRadio || session.State == SessionState.Ready || !_restart.Take(Time.frameCount)) return;
+            Host.Restart();
         }
+
+        /// <summary>The summary's line above Restart (w24-flight-fixes 1.7): R, and the radio's restart switch where it is,
+        /// or where to set it.</summary>
+        public static string RestartHint(ArmCalibration restartSwitch) => restartSwitch != null && restartSwitch.Control != ArmControl.None
+            ? "Restart: R, or the radio's restart switch (" + restartSwitch.Where + ")"
+            : "Restart: R  ·  set the radio's restart switch in Calibrate";
 
         /// <summary>A new flight's feed (D-087): whatever loss the last flight's feed was playing ends now, a recovering
         /// dropout (the fiber's dip or Godot's timer, D-085), the staged loss or the terminal blue, so the new flight's
@@ -816,14 +811,16 @@ namespace Fpv450.App
                     switch (FlightScreens.Pause())
                     {
                         case PauseChoice.Resume: Host.Resume(); break;
-                        case PauseChoice.Restart: Host.Restart(); break;
+                        case PauseChoice.Restart: Restart(); break;
                         case PauseChoice.End: session.EndFlight(); break;
                     }
                     break;
                 case SessionState.Ended:
-                    switch (FlightScreens.Summary(_lines != null ? _title : "Flight over", _lines))
+                    string error = Host.StartError;
+                    string title = error != null ? "The next flight could not start" : _lines != null ? _title : "Flight over";
+                    switch (FlightScreens.Summary(title, _lines, RestartHint(Host.Inputs?.Calibration?.Restart), error))
                     {
-                        case SummaryChoice.FlyAgain: Host.Fly(); break;
+                        case SummaryChoice.Restart: Restart(); break;
                         case SummaryChoice.Setup: SetupRequested?.Invoke(); break;
                         case SummaryChoice.Menu: MenuRequested?.Invoke(); break;
                     }

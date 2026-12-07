@@ -56,7 +56,7 @@ Hand: a 1 mm drop at 5 m/s spreads to 2 mm. What the lamella leaves, and what be
 | Number | Value | Label | Source |
 |---|---|---|---|
 | Retention | F = k·γ·w·(cos θ_R − cos θ_A), w the width across the push | published | Furmidge 1962; the form every source uses |
-| k | 1.0 | published (measured) | 0.98 ± 0.08 for sessile water drops ([arXiv 1902.06721](https://ar5iv.labs.arxiv.org/html/1902.06721)); the models give 24/π³ = 0.77 (ElSherbini and Jacobi 2006) and 2/π (Extrand and Gent) |
+| k | 1.0 (a coated glass against body forces: its tilt tests' share, §13) | published (measured) | 0.98 ± 0.08 for sessile water drops ([arXiv 1902.06721](https://ar5iv.labs.arxiv.org/html/1902.06721)); the models give 24/π³ = 0.77 (ElSherbini and Jacobi 2006) and 2/π (Extrand and Gent) |
 | θ_A, θ_R on the lens | 50°, 20° | assumed | clean glass wets at under 5–15° (published: glass-treatment patents' controls); glass and silica in open air pick up hydrocarbons and rise to 25–40° within days to weeks (published: patents and silica papers, search record); conventional MgF₂ antireflection coatings are hydrophilic (published, sol–gel AR film literature). A field camera's lens is taken as weathered glass, static near 35° with 30° of hysteresis |
 | Water | γ 0.0735 N/m, μ 1.138 mPa·s, ρ 1000 kg/m³ | published | 15 °C, the sim's ISA air (recalled standard tables) |
 | Normal pull-off | 2π·r·γ | assumed | the most the contact line's tension can hold against a pull straight off the glass |
@@ -110,7 +110,7 @@ Hand: a 3 mm³ drop with 20 µN of excess force slides at 7 cm/s (Ca 1.1·10⁻�
 
 What the feed draws from `LensWater`'s drops and trails (`Scripts/Feed/Core/LensMap.cs`, the lens passes in `Shaders/Feed.shader`). Hand numbers here are `tools/feedbench/handcalc/lens_drops_drawn.py`.
 
-**How a drop on the front glass images.** The lens is focused far away, so its front glass is deep out of focus. A picture point is the bundle of parallel rays that fills the entrance pupil, and that bundle crosses the glass over a footprint the pupil's size (published optics: the stop's image in object space; adherent drops on a lens are out-of-focus blurs that contract the scene like a fish-eye lens, You, Tan, Kawakami, Mukaigawa and Ikeuchi, "Adherent Raindrop Modeling, Detection and Removal in Video", TPAMI 2016). Where the footprint is dry, the point is the scene as before. Under water, each ray leaves the glass into the water and the water's surface into the air by Snell's law. The glass keeps the dry ray's tangential part, so its own index drops out. The ray takes that direction's scene times the water surface's Fresnel transmission, and a ray past the critical angle is reflected back into the lens and brings no scene. So a drop shows the scene shifted, minified and blurred (the cap is a short-focus lens inside the pupil), with an edge as soft as the footprint is wide.
+**How a drop on the front glass images.** The lens is focused far away, so its front glass is deep out of focus. A picture point is the bundle of parallel rays that fills the entrance pupil, and that bundle crosses the glass over a footprint the pupil's size (published optics: the stop's image in object space; adherent drops on a lens are out-of-focus blurs that contract the scene like a fish-eye lens, You, Tan, Kawakami, Mukaigawa and Ikeuchi, "Adherent Raindrop Modeling, Detection and Removal in Video", TPAMI 2016). Where the footprint is dry, the point is the scene as before. Under water, each ray leaves the glass into the water and the water's surface into the air by Snell's law. The glass keeps the dry ray's tangential part, so its own index drops out. The ray takes that direction's scene times the water surface's Fresnel transmission, and a ray past the critical angle is reflected back into the lens and brings no scene. So a drop shows the scene shifted, magnified and blurred, with an edge as soft as the footprint is wide. The cap is a positive lens of focal length R/(n−1) ahead of the pupil (R its surface's radius): it turns each ray back by its offset over that focal length, and a ray's offset on the glass is about its angle times the pupil's depth, so a degree of the picture shows 1 − depth/f of a degree of the scene. While the focal length is over the pupil's depth, as for the caps below, the scene is upright and magnified; under it, inverted; and only under half of it (steep small beads) inverted and minified, the fish-eye contraction.
 
 | Number | Value | Label | Source / reasoning |
 |---|---|---|---|
@@ -123,7 +123,7 @@ What the feed draws from `LensWater`'s drops and trails (`Scripts/Feed/Core/Lens
 | A contact line's softness | ±7.9° at the centre | derived | the pupil's radius times the scale |
 | A cap as a lens | surface radius 2.92 r, focal length 8.8 r: 6.1 mm at r 0.7 mm, 13.2 at 1.5, 17.6 at 2.0 | derived | a spherical cap at the receding angle (§4) |
 | Its blur across the pupil | ±4.9° at r 0.7 mm, ±2.3° at 1.5, ±1.7° at 2.0 | derived | the pupil's radius over the cap's focal length |
-| Its minification | the scene at 0.38 of its size inside a 0.7 mm drop at the centre, 0.71 at 1.5 mm, 0.78 at 2.0 | derived | the cap turns the rays back by their offset over its focal length, against the glass's 15°/mm |
+| Its magnification | the scene shown 2.6 times larger inside a 0.7 mm drop at the centre, 1.4 times at 1.5 mm, 1.3 at 2.0 (0.38, 0.71 and 0.78 of a degree of the scene per degree of the picture) | derived | the cap, a positive lens ahead of the pupil, turns the rays back by their offset over its focal length, against the glass's 15°/mm; upright while the focal length is over the pupil's depth, inverted under it, minified as well only under half of it |
 | Its size in the picture | about ±11° at r 0.7 mm, ±23° at 1.5, ±30° at 2.0, at the centre | derived | the scale |
 | The rim's deviation | 7.1° | derived | Snell at the receding angle, along the glass's normal |
 | Critical angle, water to air | 48.6° | derived | asin(1/1.333) |
@@ -209,6 +209,34 @@ Hand (15 °C water; β 0.659 for 1 mm at 75 m/s against Burzynski et al.'s state
 **How often (derived).** Drops a second onto the clear glass at 15 m/s onto it, hand: in 6.25 mm/h 1.8 of all sizes, 0.14 over 1 mm, 0.035 over 1.5 mm; in 30 mm/h 2.8, 0.46 and 0.17. So in the Severe class a lamella of 3 mm and more sweeps the glass every 2 s at that speed, and one wider than the glass every 6 s; in Rain every 7 s and 28 s.
 
 **The sheet gathering (derived).** What stays is a sheet far flatter than its cap (2 mm³ over the whole glass is 31 µm thick, 1.6°). Its line recedes at up to 0.41 mm a field: hand, it gathers into its drop in 6–9 fields (0.12–0.18 s).
+
+**The sheet runs as a film while it gathers (w24 1.4, D-148).** w23 gathered every sheet on its centroid, so a flood on a vertical lens left its drop on the axis, in the middle of the picture. A sheet tens of µm thick is a film, and a film under a body force and the air's shear runs.
+- **The speed (published: lubrication theory, textbook).** The film's depth-mean speed is ρ·f·h²/(3μ) + τ·h/(2μ): Nusselt's film under f, the in-plane force per mass the drop's sliding already reads (gravity and the frame's acceleration), plus a Couette film under τ = μ_air·u_e/δ, the air along the glass over §9's sublayer.
+- **The thickness (assumed; the slow end).** h is the patch's mean thickness V/(π·R²) at the field's start. A paraboloid of the same volume moves its water twice as fast (its ∫h³ over its ∫h is 2·h_mean²), so the sheet's run is the least the law allows.
+- **The downstream line holds (derived).** Moving a line forward needs the advancing angle (50°) and a gathering sheet is under its receding angle (20°), so its water goes only where the patch already is: the centre moves the film's way by min(the film's run in the field, the radius the receding line gave up). While the film is slower than the line (thin sheets) both lines recede; once it is faster, the downstream line stands and the drop forms against it. The drop is pinned throughout: its Velocity stays 0, it does not slide and draws no trail.
+- **Past the joint (assumed, as §6's shedding and the lamella above).** A patch that ends past the glass's edge after its run is cut by the lamella's two-circle law: the water over the barrel leaves the glass (shed to the barrel), the centre moves to the kept part's centroid and the radius to the kept area's. A patch past the edge by under 1 nm is taken as at it (numerical: rounding).
+- **Evaporating drops (derived).** A drop drying below its receding angle gathers too, so on a tilted lens it creeps downstream by what its radius loses: a cap's mean thickness runs far faster than the line (1 mm³: 136 µm, 53 mm/s on vertical glass), so its lower line holds, as on a drying drop on a slope.
+
+Hand (lens_water.py, film(); still saturated air, a vertical lens, the film along the glass's vertical meridian at 1 − y²/R_c² of g):
+
+| A thickness (µm) | 10 | 20 | 30 | 50 | 100 |
+|---|---|---|---|---|---|
+| the film runs (mm/s), against the line's 20.3 | 0.29 | 1.15 | 2.6 | 7.2 | 28.7 |
+
+| A sheet over the whole glass | its cap's radius | the low line ends | the drop's centre |
+|---|---|---|---|
+| 1.88 mm³ (2.5 mm at 15 m/s; 30 µm, the film at 2.5 → 3.7 → 5.5 → 8.8 → 15 → 27 → 51 mm/s a field) | 1.89 mm | −3.19 mm, holding from the sixth field | −1.30 mm |
+| 3.00 mm³ (2.5 mm at 8 m/s) | 2.20 mm | −3.88 mm | −1.68 mm |
+| 4.06 mm³ (about w24 flight 18's drop as it formed) | 2.44 mm | −4.27 mm | −1.83 mm |
+
+| A 1 mm raindrop on the axis | its sheet | its drop | the drop's centre |
+|---|---|---|---|
+| at 3 m/s | 1.57 mm, 68 µm | 1.23 mm | −0.26 mm |
+| at 5 m/s | 1.97 mm, 43 µm | 1.23 mm | −0.37 mm |
+| at 10 m/s | 2.55 mm, 26 µm | 1.23 mm | −0.41 mm |
+| at 15 m/s | 2.90 mm, 19 µm (0.51 mm³ kept) | 1.22 mm | −0.41 mm |
+
+On a lens facing up the film's pull is radial, so a sheet on the axis gathers on its centroid as before. A 1 mm drop at 15 m/s 3.5 mm under the axis leaves 0.646 of its lamella, centred 2.64 mm under the axis with a patch of 2.33 mm: past the glass's edge from the start, so its first field sends 0.69 % to the barrel; its drop rests 2.86 mm under the axis, its low line 0.59 mm inside the edge. So a single flood rests some 1.3–1.8 mm under the axis with its low line 0.2–1.3 mm over the rim, not on the rim: the film starts too slow for the line, and the line has climbed by the time the film outruns it. In forward flight the camera's nose-down tilt sweeps the air down across the glass, and its shear adds its own run: hand, a shear of 0.5–1 Pa (the air along the glass at 13 m/s over its sublayer) takes a 3 mm³ flood's low line to −4.43 to −4.50 mm, and 4 mm³ to the rim (at 1 Pa, 14 m/s along the glass, the forming 3 mm³ drop's drag and weight pass its hold and it slides on, §9); the cap's flux (twice the mean thickness's) takes 3 mm³ to −4.32 mm. Replayed, w24's flight 18 (bare glass, 13–14 m/s) left its drop (most of the 3.3–3.7 mm³ on the glass) at y −2.15 mm with a patch of 2.36 mm, its low line on the rim, covering 26–29 % of the picture; a drop with a patch of 2.54 mm gathered in its hover rested above it, at (−1.40, −1.64) mm, covering 38–39 %.
 
 **Merging (assumed).** A merged drop's patch keeps both patches' area; a merged footprint relaxes slowly, the line pinned where it was (published in kind: Andrieu, Beysens, Nikolayev and Pomeau 2002, J. Fluid Mech. 453, recalled, not re-read). It then recedes to its cap.
 
@@ -297,26 +325,28 @@ D-147: the pilot does not know whether their lenses are treated; some drones are
 | Glass | 0.01 mm³ | 0.1 mm³ | 1 mm³ | 5 mm³ | Gravity alone slides |
 |---|---|---|---|---|---|
 | Bare (50° / 20°): patch radius; adhesion; the edge-on stream that moves it | 0.33 mm; 14 µN; 92 m/s | 0.71 mm; 31 µN; 43 m/s | 1.53 mm; 67 µN; 21 m/s | 2.61 mm; 114 µN; 14 m/s | over 17.7 mm³ |
-| Coated, wear 0 | 0.16 mm; 4.7 µN; 25 m/s | 0.34 mm; 10 µN; 12 m/s | 0.73 mm; 22 µN; 7.2 m/s | 1.25 mm; 38 µN; 5.2 m/s | over 3.4 mm³ |
-| Coated, wear 0.1 | 0.17 mm; 8.9 µN; 33 m/s | 0.38 mm; 19 µN; 17 m/s | 0.81 mm; 41 µN; 10 m/s | 1.39 mm; 71 µN; 7.2 m/s | over 8.7 mm³ |
-| Coated, wear 0.2 | 0.19 mm; 14 µN; 42 m/s | 0.41 mm; 30 µN; 21 m/s | 0.89 mm; 64 µN; 13 m/s | 1.52 mm; 109 µN; 9.2 m/s | over 16.6 mm³ |
-| Coated, wear ⅓ | 0.22 mm; 21 µN; 56 m/s | 0.47 mm; 45 µN; 28 m/s | 1.01 mm; 97 µN; 16 m/s | 1.72 mm; 165 µN; 12 m/s | over 31 mm³ |
-| Coated, wear ⅔ | 0.28 mm; 33 µN; 94 m/s | 0.61 mm; 70 µN; 44 m/s | 1.31 mm; 151 µN; 25 m/s | 2.24 mm; 259 µN; 17 m/s | over 61 mm³ |
-| Coated, wear 1 | 0.29 mm; 29 µN; 94 m/s | 0.62 mm; 63 µN; 44 m/s | 1.34 mm; 135 µN; 24 m/s | 2.29 mm; 230 µN; 17 m/s | over 51 mm³ |
+| Coated, wear 0 | 0.16 mm; 4.7 µN; 25 m/s | 0.34 mm; 10 µN; 12 m/s | 0.73 mm; 22 µN; 7.2 m/s | 1.25 mm; 38 µN; 5.2 m/s | over 1.1 mm³ (3.4) |
+| Coated, wear 0.1 | 0.17 mm; 8.9 µN; 33 m/s | 0.38 mm; 19 µN; 17 m/s | 0.81 mm; 41 µN; 10 m/s | 1.39 mm; 71 µN; 7.2 m/s | over 2.1 mm³ (8.7) |
+| Coated, wear 0.2 | 0.19 mm; 14 µN; 42 m/s | 0.41 mm; 30 µN; 21 m/s | 0.89 mm; 64 µN; 13 m/s | 1.52 mm; 109 µN; 9.2 m/s | over 2.9 mm³ (16.6) |
+| Coated, wear ⅓ | 0.22 mm; 21 µN; 56 m/s | 0.47 mm; 45 µN; 28 m/s | 1.01 mm; 97 µN; 16 m/s | 1.72 mm; 165 µN; 12 m/s | over 3.0 mm³ (31) |
+| Coated, wear ⅔ | 0.28 mm; 33 µN; 94 m/s | 0.61 mm; 70 µN; 44 m/s | 1.31 mm; 151 µN; 25 m/s | 2.24 mm; 259 µN; 17 m/s | over 5.8 mm³ (61) |
+| Coated, wear 1 | 0.29 mm; 29 µN; 94 m/s | 0.62 mm; 63 µN; 44 m/s | 1.34 mm; 135 µN; 24 m/s | 2.29 mm; 230 µN; 17 m/s | over 4.9 mm³ (51) |
 
-- The stream is edge-on, in the rim's boundary layer, at C_D 1 and k 1, without gravity. In a uniform stream the fresh coat's drops go at 13, 8.8, 6.0 and 4.6 m/s, and at C_D 0.36 at 22, 15, 10 and 7.7 m/s: §12's 8–27 m/s.
-- **A fresh coat sheds; a worn one holds as bare glass does, or harder.** The hysteresis grows faster than the drop stands up: past a wear of 0.2 the coated lens's adhesion passes bare glass's, though its drops stay narrower and steeper.
+- The stream is edge-on, in the rim's boundary layer, at C_D 1 and k 1, without gravity. Gravity's column is on the coat's tilt-test share of the retention (w24 1.6, below), the whole retention's in brackets. In a uniform stream the fresh coat's drops go at 13, 8.8, 6.0 and 4.6 m/s, and at C_D 0.36 at 22, 15, 10 and 7.7 m/s: §12's 8–27 m/s.
+- **A fresh coat sheds; against the air a worn one holds as bare glass does, or harder.** The hysteresis grows faster than the drop stands up: past a wear of 0.2 the coated lens's adhesion passes bare glass's, though its drops stay narrower and steeper. Against its weight a coat's drop holds less at every wear: gravity runs drops of 1–6 mm³ off a coat, 17.7 off bare glass.
 - **A bead covers less glass:** 1 mm³ is a 0.73 mm patch on the fresh coat against 1.53 mm on bare glass, a quarter of the area, standing 0.83 mm high against 0.27.
 - **Trails:** the line recedes at up to 2.3 m/s on the fresh coat (Cox–Voinov, §6; bare glass 2 cm/s), so a sheet gathers within a field and a sliding bead lays no film. At the worn end, 6 cm/s.
 - **Sliding:** s follows the contact line's θ as in §6, 0.006·(θ_A + θ_R)/70°: 0.018 fresh, 0.009 worn (derived; past the small angles the scaling was fitted at). A shedding bead crosses the glass in one to three fields either way.
 - **Rebound:** never; it needs a receding angle over 100° (§10), and the coat's is 97° at most.
 - **Drying, still air at 90 %:** from the same water a bead lasts 1.2–1.3 times as long as a flat cap (0.01 mm³: 474 s against 361 s); from the same patch radius, 5.8 times (0.1 mm: 182 s against 31 s).
 
-**Checked against the source's tilt test, and where the law misses it (derived; hand).**
-- Furmidge's law with k = 1 holds a 10 µL drop on the fresh coat to a tilt of 26°; the source measured 12 ± 2°. A retention factor of 0.47 would give the measured angle (the source's other intact states give 0.34–0.63, an acid-etched one 1.02).
-- Against wind the pinning is 1.75 times gravity's (§9, measured): 0.47 × 1.75 = 0.82. So k = 1 is within 18 % for the air's push, and twice too firm for gravity and the manoeuvres' forces on a fresh coat (gravity alone would run off beads over 1.1 mm³, not 3.4).
-- A month under water the source's drops still slid at 19 ± 8°, where the law with that state's angles holds them at any tilt (a factor of 0.21 would give the measured). So between a wear of about 0.2 and ⅓ the law may hold drops harder than that reading; the series gives no sliding angle after it.
-- **k stays 1 and C_D stays 1 (assumed, §4 and §9).** The sources span a retention factor of 0.47–1 and a bead's drag coefficient of 0.36–1; together they move a shedding speed by 0.69–1.67 times, and the two low ends together by 1.14.
+**The hold against body forces, from the source's tilt test (w24-flight-fixes 1.6, D-148; derived; hand).**
+- Furmidge's law with k = 1 holds a 10 µL drop, set down at its static angle of 106°, on the fresh coat to a tilt of 26.2°; the source measured 12 ± 2°. A share of 0.47 of the retention gives the measured angle (0.39–0.55 across the spread; the source's other intact states give 0.34–0.63, an acid-etched one 1.02).
+- A month under water the source's drops (static 96°) still slid at 19 ± 8°, where the law with that state's angles holds them at any tilt. A share of 0.21 gives the measured (0.12–0.29 across the spread).
+- **The model takes those shares against the body forces** (a drop's weight and the frame's): 0.47 on the fresh coat and 0.21 at a month (derived), read linearly between as the angles are, and the month's 0.21 past it (**assumed**: the source gives no sliding angle after a month; its angles there, 86°/31° and 79°/29°, keep cos θ_R − cos θ_A at 0.79 and 0.68 against the month's 0.65, so the retention per width stays within 1.20 times the one measured). Bare glass keeps the whole retention (White and Schmucker's tilt tests give 1.02). The model's drop set as the source set it goes at 12.0° and 19.2° (`LensWaterTests`); its own drops rest at the receding angle, wider, and so hold to 13.1° and 26.5°.
+- **The air meets the whole retention (k = 1, assumed, §4 and §9).** Against wind the pinning is 1.75 times gravity's (§9, measured): 0.47 × 1.75 = 0.82 on the fresh coat, within 18 % of 1; at a month 0.21 × 1.75 = 0.37, so there k = 1 can hold the air's push up to 2.7 times too firm. C_D stays 1. The sources span a retention factor of 0.47–1 and a bead's drag coefficient of 0.36–1; together they move a shedding speed by 0.69–1.67 times, and the two low ends together by 1.14.
+- **Both at once (assumed):** each force over its own hold, the drop goes when their sum, as vectors, passes 1; Le Grand et al.'s speed (§6) reads the hold along the push.
+- **Replayed, w24's flight 13** (coated, wear 0.61: past the month, on the assumed 0.21; there gravity alone runs off drops over 5.3 mm³, 55 on the whole retention): its 4.9 mm³ drop over the picture's middle slides to 3.4 mm under the axis at 19 s in the slow hover, 2.1 mm³ of it left there, covering 2 % of the picture, where w23's hold kept a 7 mm³ drop at 38–44 % until 46 s. Drops of 2.4–3.1 mm³ gathered later in the hover stay, under that threshold, at 26–30 %. A drop covered 30 % of the picture or more for 11.6 s (25.3 s on w23's hold) and 50 % for 0.02 s (0.06 s). The assumption decides it: across the month's measured spread (0.12–0.29) the same replay gives 0.1–5.3 s, and a share rising to bare glass's 1 at wear 1 (0.54 at 0.61) keeps the 25.3 s.
 
 **Weighed and left out.**
 
