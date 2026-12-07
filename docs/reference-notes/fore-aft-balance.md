@@ -97,7 +97,7 @@ The recommendation above was never applied: models 64–110 flew the forward han
 
 **The slide from model 110:** the coil 38.5 mm aft (+0.0385 → 0), the canister 33.4 mm aft (+0.023 → −0.0104), and 1.7 and 4.6 mm higher (W's clearance on the shallower lie). The nozzle is bent 20.5° at its collar (it was 12.5°), so the line still leaves 27.5° down (D-086's 25–30°). The tip moves to (0, −0.1570, −0.2373): **0.0775 m aft of the rear motors' axis**, inside the class's 0.03–0.08 m band, and 0.157 m below the arm plane, inside 0.12–0.20.
 
-CoM z in mm (positive ahead), legs on, payload / spool fill (`DroneSpecTests`; the 3 kg columns are the sim core's D-149 range, computed here; the test reads the payload's own range):
+CoM z in mm (positive ahead), legs on, payload / spool fill over the sim core's 0–3 kg (D-149; `DroneSpecTests` holds W's row within 1 mm, in 0.1 kg steps, legs on and off):
 
 | Layout | 0 kg full | 0 half | 0 empty | 1 kg full | 1 half | 1 empty | 2 kg full | 2 half | 2 empty | 3 kg full | 3 half | 3 empty | Worst front-motor load |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
