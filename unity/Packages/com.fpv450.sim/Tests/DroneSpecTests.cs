@@ -414,9 +414,10 @@ namespace Fpv450.Sim.Tests
         // weather's moisture (Sunny dry, Rain wet, the Severe thunderstorm saturated), over 16 seeds of the start's draws
         // (leg.setdown, 1–1.5 times each tip's share): the tips' deepest set-down and rest sink, and the canister's contact shapes'
         // lowest point over the floor where the start leaves the body, against their clearance over the tips (photo W's 65 mm drawn,
-        // its shapes' 70 mm). A start whose solve ran away (the pose off by more than 0.3 m or 30°, or not finite: w24-flight-fixes
-        // 1.1's to fix) is counted, not tabled. A set-down past the clearance starts the canister on the ground, which 1.1's rest
-        // bears; the table is printed for the physics engineer's sign-off.
+        // its shapes' 70 mm), and how each start came to rest (model 111, w24-flight-fixes 1.1: on its four tips, as a rigid frame
+        // with every shape that reaches the ground bearing, or refused and settled by its own physics). A set-down past the
+        // clearance starts the canister on the ground, which the frame's rest bears; the table is printed for the physics
+        // engineer's sign-off.
         [Test]
         public void EachSurfacesDeepestSetDownAgainstTheCanistersClearance()
         {
@@ -434,25 +435,22 @@ namespace Fpv450.Sim.Tests
             const int seeds = 16;
             Print($"{spec.Payload.MaxMass:F1} kg on a full spool, {seeds} seeds a row; the canister's shapes {clearance * 1e3:F1} mm over the tips "
                 + "(drawn 65 mm, photo W's), all derived:");
-            Print("surface        moisture   deepest  rest sink  canister over the floor  margin  runaway starts");
-            int reached = 0, runaways = 0;
+            Print("surface        moisture   deepest  rest sink  canister over the floor  margin  tips/frame/refused");
+            int reached = 0, onFrame = 0, refused = 0;
             foreach (Contact.SurfaceRow row in table.Surfaces)
             foreach (Wind.RainLevel rain in new[] { Wind.RainLevel.Sunny, Wind.RainLevel.Rain, Wind.RainLevel.SevereThunderstorm })
             {
                 double deepest = 0, rest = 0, lowest = double.PositiveInfinity;
-                int ran = 0;
+                var outcomes = new int[4];
                 for (ulong seed = 1; seed <= seeds; seed++)
                 {
                     FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor(row.Name), new Double3(0, standing, 0), rain, seed);
                     setup.Mass = spec.BuildMass(heaviest);
                     setup.Contacts = spec.BuildContacts(heaviest, materials, hash, table);
                     var core = new FlightCore(setup);
+                    outcomes[(int)core.Contacts.StartOutcome]++;
                     double up = core.State.Attitude.Rotate(new Double3(0, 1, 0)).Y, height = core.State.Position.Y;
-                    if (!(Math.Abs(height - standing) < 0.3 && up > Math.Cos(30 * Math.PI / 180)))
-                    {
-                        ran++;
-                        continue;
-                    }
+                    Assert.That(Math.Abs(height - standing) < 0.3 && up > Math.Cos(30 * Math.PI / 180), Is.True, "the start stays near its placed pose");
                     for (int c = 0; c < 4; c++)
                     {
                         Assert.That(core.Contacts.StartDeepest(c), Is.GreaterThanOrEqualTo(core.Contacts.StartSink(c)), "a tip rests at or above its deepest");
@@ -467,17 +465,14 @@ namespace Fpv450.Sim.Tests
                         lowest = Math.Min(lowest, Math.Min(a, b) - s.Radius);
                     }
                 }
-                runaways += ran;
-                if (ran == seeds)
-                {
-                    Print($"{row.Name,-14} {Contact.SurfaceTable.MoistureOf(rain),-9} {"—",8} {"—",10} {"—",24} {"—",7} {ran,8} of {seeds}");
-                    continue;
-                }
+                onFrame += outcomes[(int)Contact.SetDownOutcome.Frame];
+                refused += outcomes[(int)Contact.SetDownOutcome.Refused];
                 if (lowest <= 0) reached++;
                 Print($"{row.Name,-14} {Contact.SurfaceTable.MoistureOf(rain),-9} {deepest * 1e3,5:F1} mm {rest * 1e3,7:F1} mm {lowest * 1e3,21:F1} mm "
-                    + $"{(clearance - deepest) * 1e3,7:F1} {ran,8} of {seeds}");
+                    + $"{(clearance - deepest) * 1e3,7:F1} {outcomes[(int)Contact.SetDownOutcome.Tips],6}/{outcomes[(int)Contact.SetDownOutcome.Frame]}/{outcomes[(int)Contact.SetDownOutcome.Refused]}");
             }
-            Print($"the canister's shapes start on the floor in {reached} of {table.Surfaces.Length * 3} rows; {runaways} of {table.Surfaces.Length * 3 * seeds} starts ran away");
+            Print($"the canister's shapes start on the floor in {reached} of {table.Surfaces.Length * 3} rows; of {table.Surfaces.Length * 3 * seeds} starts "
+                + $"{onFrame} rest as a frame, {refused} refused");
             Assert.That(clearance, Is.InRange(0.051, 0.079), "W's clearance, as the flight feels it");
         }
 
