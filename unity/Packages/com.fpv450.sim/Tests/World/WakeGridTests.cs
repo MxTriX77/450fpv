@@ -286,6 +286,70 @@ namespace Fpv450.Sim.Tests
         }
 
         [Test]
+        public void TheClearanceIsEachCellsChebyshevDistanceToTheNearestObstacleCell()
+        {
+            // w25-wind-cache: the leaps' map (WakeObstacles.Clearance) against a brute force, on the fixture and on a small grid
+            // with obstacles at its edge and corner; with none, NX + NZ. A cell is near exactly within NearCells.
+            var small = new WakeObstacles(0, 0, 37, 23, new[]
+            {
+                new WindVolume { Kind = WindVolumeKind.Box, X = 1, Z = 1, BaseM = 0, TopM = 3, HalfX = 0.5, HalfZ = 0.5, Porosity = 0 },
+                new WindVolume { Kind = WindVolumeKind.Cylinder, X = 73, Z = 20, BaseM = 1, TopM = 9, Radius = 1.5, Porosity = 0.4 },
+                new WindVolume { Kind = WindVolumeKind.Box, X = 40, Z = 45, BaseM = 0, TopM = 2, HalfX = 6, HalfZ = 0.2, Yaw = 0.3, Porosity = 0.2 },
+            });
+            foreach (WakeObstacles o in new[] { Obstacles(), small })
+            {
+                int n = o.NX * o.NZ, obstacles = 0, wrong = 0, first = -1;
+                var brute = new int[n];
+                for (int k = 0; k < n; k++) brute[k] = o.NX + o.NZ;
+                for (int q = 0; q < n; q++)
+                {
+                    if (!o.IsObstacle(q)) continue;
+                    obstacles++;
+                    int qi = q % o.NX, qj = q / o.NX;
+                    for (int k = 0; k < n; k++) brute[k] = Math.Min(brute[k], Math.Max(Math.Abs(k % o.NX - qi), Math.Abs(k / o.NX - qj)));
+                }
+                for (int k = 0; k < n; k++)
+                    if (o.Clearance(k) != brute[k] || o.IsNear(k) != (o.Clearance(k) <= WakeObstacles.NearCells))
+                    {
+                        wrong++;
+                        if (first < 0) first = k;
+                    }
+                Assert.That(obstacles, Is.GreaterThan(2), $"{o.NX} x {o.NZ}");
+                Assert.That(wrong, Is.EqualTo(0), first < 0 ? "" : $"{o.NX} x {o.NZ}: cell {first % o.NX}, {first / o.NX} reads {o.Clearance(first)} for {brute[first]}");
+            }
+            var none = new WakeObstacles(0, 0, 9, 5, Array.Empty<WindVolume>());
+            for (int k = 0; k < 9 * 5; k++) Assert.That(none.Clearance(k), Is.EqualTo(9 + 5));
+        }
+
+        [Test]
+        public void TheLeapingMarchIsTheSteppingMarchsBits()
+        {
+            // w25-wind-cache: the march leaps only over steps that do nothing, so every cell's bits are the stepping march's, on
+            // the fixture's grid and its version 1 grid, along the axes, the diagonals and between.
+            var version1 = new WakeObstacles(-300, -300, 300, 300, WakeGridFixture.Volumes(), 1);
+            try
+            {
+                foreach (WakeObstacles o in new[] { Obstacles(), version1 })
+                    foreach (double deg in new[] { 0, 45, 90, 180, 270, 315, 7.3, 37, 61.9, 112.4, 166, 199.7, 243.1, 288.8, 341.2 })
+                    {
+                        WakeGrid.Leaps = false;
+                        WakeGrid stepping = WakeGrid.Build(o, deg);
+                        WakeGrid.Leaps = true;
+                        WakeGrid leaping = WakeGrid.Build(o, deg);
+                        Assert.That(leaping.Hash(), Is.EqualTo(stepping.Hash()), $"version {o.Version} at {deg} deg");
+                        Assert.That(leaping.WakeCells, Is.GreaterThan(1000), $"version {o.Version} at {deg} deg has wakes");
+                        stepping.Rebuild(deg + 90);
+                        stepping.Rebuild(deg); // a leaping rebuild in place
+                        Assert.That(stepping.Hash(), Is.EqualTo(leaping.Hash()), $"a rebuild, version {o.Version} at {deg} deg");
+                    }
+            }
+            finally
+            {
+                WakeGrid.Leaps = true;
+            }
+        }
+
+        [Test]
         public void TheWorkerHandsOverAtFixedStepsWithTheDirectBuildsBits()
         {
             using var worker = new WakeGridWorker(Obstacles(), 0);
