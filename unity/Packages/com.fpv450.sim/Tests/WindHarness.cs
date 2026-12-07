@@ -50,9 +50,12 @@ namespace Fpv450.Sim.Tests
         public const double Seconds = 39, DiscardSeconds = 5, BeltStartSeconds = 9, BeltSeconds = 7;
 
         /// <summary>The release speed along the course, m/s (derived, p7c-wind 1.6: the airspeed clip P's 22.7° of pitch
-        /// settles at in still air, HeldPitchAirspeed: 20.33 m/s on model 64's canister, 20.38 on D-066's model 23, 20.57 on
-        /// model 22's D-050 silhouette, 18.82 on D-043's; PHY-17a's published cruise is 17–22).</summary>
-        public const double ReleaseSpeed = 20.3;
+        /// settles at in still air, HeldPitchAirspeed: 19.88 m/s on photo W's hang (w24-flight-fixes 1.2: the canister's 7° lie
+        /// meets the cruise's flow at 15.7° of incidence where the 15° lie met it at 7.7°, +4.5 % of the drag area there), 20.27
+        /// on model 111's 15° hang, 20.33 on model 64's canister, 20.38 on D-066's model 23, 20.57 on model 22's D-050
+        /// silhouette, 18.82 on D-043's; PHY-17a's published cruise is 17–22). The lean per m/s at it keeps its relation to
+        /// the airspeed: 1.124 of wind.md §5.3's 23.4°/V at 19.9 on W's hang, 1.133 at 20.3 on model 111's.</summary>
+        public const double ReleaseSpeed = 19.9;
 
         /// <summary>The cruise D-060's field checks meet the turbulence at, m/s: model 22's release, 20.6. The field does not
         /// depend on the drone, so D-066's lighter cruise (ReleaseSpeed) does not move them; at 20.4 the 0.7–1 m eddies' share
