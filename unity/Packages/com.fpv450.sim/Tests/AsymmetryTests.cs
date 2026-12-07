@@ -110,8 +110,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.VibrationMax, Is.GreaterThan(p.VibrationInPhase), "past the props' own pull");
         }
 
-        // Calm's floor (PHY-14), "never perfectly still", from the airframe: with the asymmetry on, every 1 s block of the
-        // hover's last 20 s vibrates above the band's floor, and with it off every block is far below it.
+        // Calm's floor (PHY-14), "never perfectly still", from the airframe: with the asymmetry on, the hover's last 20 s vibrate
+        // above the band's floor and every 1 s block above the share a slow beat's null leaves of it (AsymmetryScenario.NeverStill),
+        // and with it off every block is far below it.
         [Test]
         public void NeverPerfectlyStill()
         {

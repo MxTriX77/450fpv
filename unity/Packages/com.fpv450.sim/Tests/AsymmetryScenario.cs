@@ -54,8 +54,9 @@ namespace Fpv450.Sim.Tests
 
             /// <summary>Over the last Seconds − MeasuredFrom: the body rate's step-to-step change, rad/s, its RMS in the
             /// quietest and the busiest 1 s block and its largest (a buzz is a large one); the largest body rate, rad/s (a
-            /// divergence is a large one); the largest step-to-step change of any duty (the ESCs' command).</summary>
-            public double VibrationMin, VibrationMax, RateJump, RateMax, DutyJump;
+            /// divergence is a large one); the largest step-to-step change of any duty (the ESCs' command); and the
+            /// step-to-step change's RMS over the whole of it (every block together).</summary>
+            public double VibrationMin, VibrationMax, RateJump, RateMax, DutyJump, VibrationMean;
 
             /// <summary>The hover's operating point at the end: the mean duty, the bus voltage, the mean rotor speed.</summary>
             public double Duty, Volts, Speed;
@@ -84,7 +85,7 @@ namespace Fpv450.Sim.Tests
             Double3 last = core.State.BodyRate;
             Corners duty = core.State.EscCommand;
             int steps = (int)(Seconds * 1000), from = (int)(MeasuredFrom * 1000), yank = (int)(YankAt * 1000);
-            double block = 0;
+            double block = 0, window = 0;
             for (int k = 0; k < steps; k++)
             {
                 StickSample sticks = pilot.Sticks(core, core.State.Step * FlightCore.StepUs);
@@ -104,6 +105,7 @@ namespace Fpv450.Sim.Tests
                     r.RateMax = DetMath.Max(r.RateMax, w.Length());
                     for (int i = 0; i < 4; i++) r.DutyJump = DetMath.Max(r.DutyJump, DetMath.Abs(s.EscCommand[i] - duty[i]));
                     block += jump * jump;
+                    window += jump * jump;
                     if ((k - from + 1) % 1000 == 0)
                     {
                         double rms = DetMath.Sqrt(block / 1000);
@@ -115,6 +117,7 @@ namespace Fpv450.Sim.Tests
                 last = w;
                 duty = s.EscCommand;
             }
+            r.VibrationMean = DetMath.Sqrt(window / (steps - from));
             ref readonly FlightState e = ref core.State;
             Angles(e, out r.RollDeg, out r.PitchDeg, out r.HeadingDeg);
             r.RollRate = System.Math.Abs(r.RollDeg) / Seconds;
@@ -413,8 +416,23 @@ namespace Fpv450.Sim.Tests
             r.DutyJump < 1e-4 && r.VibrationMax <= p.VibrationInPhase && r.RateMax < 0.01
             && DetMath.Abs(r.RollDeg) < 5 && DetMath.Abs(r.PitchDeg) < 5;
 
-        /// <summary>Calm's floor (PHY-14): every 1 s block above the band's lowest vibration.</summary>
-        public static bool NeverStill(in Result r, in Band b) => r.VibrationMin >= b.VibrationLo;
+        /// <summary>
+        /// Calm's floor (PHY-14): the hover's vibration over the measured 20 s above the band's lowest, which is a mean over the
+        /// rotors' phases (Predict's quadrature sum), and every 1 s block above StillShare of it. A block need not reach the
+        /// mean: the four unbalances' pulls beat at the rotors' speed differences, and a block that falls on a beat's null sits
+        /// under it: a pair of equal pulls beating at f keeps √(1 − sin(πfT)/(πfT)) of its mean in a block of T at its null
+        /// (derived), StillShare at 0.1 Hz. On model 111's hang the CoM 5 mm ahead loaded the front pair
+        /// and its rotors spun 3.4–5.6 Hz faster than the rear pair, so a block averaged those beats and seeds 1–5's quietest held
+        /// 0.84–0.96 of their predicted means; on the rotors' centre (D-086, D-148, w24-flight-fixes 1.2) the four spin within
+        /// 1.7 Hz of each other and every pair beats at 0.07–1.65 Hz, and seed 5's quietest block (its six beats 0.07–0.50 Hz)
+        /// holds 0.45 of its mean, 0.83 of the band's lowest (derived, the rotors' speeds at the hover's end).
+        /// </summary>
+        public static bool NeverStill(in Result r, in Band b) => r.VibrationMean >= b.VibrationLo && r.VibrationMin >= StillShare * b.VibrationLo;
+
+        /// <summary>The share of the band's lowest vibration every 1 s block keeps (NeverStill): a pair of equal pulls beating at
+        /// 0.1 Hz, the slowest beat the measured 20 s holds twice over, keeps √(1 − sin(0.1π)/(0.1π)) = 0.128 of its mean in a
+        /// 1 s block at its null (derived). The rotors without asymmetry stay under 0.01 of the band (NeverPerfectlyStill).</summary>
+        public const double StillShare = 0.128;
 
         /// <summary>The I terms alone (the moments the controller holds) as AsPredicted judges them: the half the throttle ramp's
         /// anti-gravity boost leaves alone (p7f-damage 1.2: with the blades' pitch draws the boost turns the angles of 4 of seeds
