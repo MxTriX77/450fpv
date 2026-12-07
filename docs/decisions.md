@@ -1151,3 +1151,23 @@ The pilot, 2026-12-03, after flying the w23 build (model 110): "many times i pre
 - **A flooding raindrop's sheet runs as a film** until its line stops: on a vertical lens its water gathers against the sheet's lower line instead of sitting on the axis. No drying, hold or size number is tuned. The coated lens's hold takes the source's measured factors.
 - **Restart is always there.** The radio's restart switch is bound in Calibrate as a visible row (tap to bind, its live value, a hint when the radio sends nothing), read on every radio report so no press is missed, and acted on in every state, the summary included; the summary's "Fly again" becomes "Restart" (the same path as R). A start that fails shows its error and its seed and keeps Restart.
 - **Numbers taken:** D-148; physics model 111 for the start; the next header tag 40.
+
+## D-149 The cargo runs 0.8–3 kg, and the setup says what the drone weighs · Accepted
+The pilot, 2026-12-07: "in the pre-flight settings we choose useful cargo weight, this is usually from 800g up to 3kg. but we also have a label somewhere near this elements that says (the drone is about 3.8kg) separately".
+- **The setup's payload** runs 0.8–3.0 kg in 0.1 kg steps; the default stays 1.0 kg, and a saved setup outside the range is brought into it. This supersedes APP-03's 0–2.0 kg and the published 2 kg top (K§5.1): the pilot's words win.
+- **Beside it, a label:** the drone without cargo is about 3.8 kg. The mass build agrees (**derived**): 3.61 kg with half the line paid out, 3.96 kg with a full spool. A test keeps the label inside the mass build's range.
+- **The sim core** still flies any payload from 0 to 3.0 kg (its tests and goldens fly empty drones); only the setup starts at 0.8 kg.
+- **The margin at 3 kg is computed and printed:** the thrust-to-weight and the hover command at 0.8, 1, 2 and 3 kg.
+
+## D-150 The default rates a tad swifter, the throttle lifting off at about 35 % · Accepted
+The pilot, 2026-12-07: "make default rates (roll, pitch, yaw) a tad bit more swift as they are in my FpvPrep profiles, and the throttle curve a bit more powerful - let it lift off at around 35".
+- **Found:** the app's default rates, and the pilot's saved ones, are already exactly FpvPrep's (every preset and every quad's flown profile: centre 50 °/s, full stick 220 °/s, expo 0.45; yaw 80 / 240 °/s, 0.20).
+- **The rates:** the set the pilot named their own (fc-profiles §2, D-023): roll and pitch 50 / 250 °/s, expo 0.45; yaw 90 / 300 °/s, expo 0.20. Full stick is 14 % faster on roll and pitch and 25 % on yaw; the centre's feel stays.
+- **The throttle:** Betaflight's `thr_mid` and `thr_expo`, whole numbers, chosen so liftoff comes at about 35 % stick with the pilot's usual 2 kg bottle (D-125), measured on the sim and printed at 0.8, 1, 2 and 3 kg, with the slope at the hover against D-125's 65/43 (a stronger curve makes a twitchier hover: the pilot's trade). This supersedes D-125's curve.
+- **The pilot's saved settings follow:** a saved value equal to a past default (the rates above, the throttle 52/50, or the 65/43 that D-125 settled as the default-to-be) takes the new default; a value the pilot changed in the app is kept.
+
+## D-151 A blade that reaches a floor overhead strikes it · Accepted
+The pilot, 2026-12-07, under the houses' floors with the bottle against the floor's underside: rolling left or right to bring either side's props up to it, "it still doesn't grind shake crash damage props etc.".
+- **D-128 stands:** the bottle touches first, and at 1.5 kg a lean of about 16° brings a blade up to the floor.
+- **Once a blade reaches the floor it strikes,** as on a wall: the blade's contact force and torque on the drone, the motor's load, the blade's damage (D-076's prop health), the shake and the log.
+- **The cause is found first,** in the pilot's own flights replayed bit for bit, before anything changes.
