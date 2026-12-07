@@ -167,7 +167,7 @@ PARAMS = {
     "canister.nozzle_m": {"type": "float", "range": (0.04, 0.10), "default": 0.070,
                           "effect": "the nozzle's length from the collar to its tip"},
     "canister.nozzle_d_m": {"type": "float", "range": (0.010, 0.025), "default": 0.018, "effect": "the nozzle's tube"},
-    "canister.nozzle_bend_deg": {"type": "float", "range": (0.0, 30.0), "default": 12.5,
+    "canister.nozzle_bend_deg": {"type": "float", "range": (0.0, 30.0), "default": 20.5,
                                  "effect": "the nozzle bent this much further down than the canister's axis at the collar"},
     "canister.wall_m": {"type": "float", "range": (0.001, 0.005), "default": 0.002,
                         "effect": "the clear shell's wall, its tube and front lid"},
