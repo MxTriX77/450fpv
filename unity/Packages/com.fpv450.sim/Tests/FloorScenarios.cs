@@ -91,29 +91,9 @@ namespace Fpv450.Sim.Tests
         public static Pinned UnderTheFloor(DroneSpec spec, double payload, double seconds, double roll = 0, string material = "timber",
             ulong seed = 0x450F, double tilt = 0, bool faces = true, System.IO.Stream log = null)
         {
-            Double3 start = StrikeScenarios.Sky;
             Loadout load = spec.Nominal;
             load.Payload = payload;
-            MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
-            SurfaceTable table = SoilScenarios.Table();
-            ContactSpec contacts = spec.BuildContacts(load, materials, hash, table);
-            double top = double.NegativeInfinity; // the drone's top over its origin: the highest point of its shapes
-            foreach (ContactShape s in contacts.Shapes)
-            {
-                if (s.Role == ContactRole.Support) continue;
-                top = Math.Max(top, Math.Max(s.A.Y, s.B.Y) + (s.Role == ContactRole.Disc ? s.HalfThickness : s.Radius));
-            }
-            Double3 under = start + new Double3(0, top + StartGap, 0);
-            var floor = StrikeScenarios.Box(material, under + new Double3(0, FloorThickness / 2, 0), new Double3(FloorHalfWidth, FloorThickness / 2, FloorHalfWidth));
-            if (tilt != 0) floor = Tilted(floor, under, tilt * StrikeScenarios.DegToRad);
-            FlightSetup setup = StrikeScenarios.Setup(spec, start, Quat.Identity, StrikeScenarios.One(floor), seed, true, null, table);
-            setup.Mass = spec.BuildMass(load);
-            setup.Contacts = contacts;
-            setup.Contacts.BladeStrikes = true;
-            setup.Contacts.FlatFaces = faces;
-            StrikeScenarios.Airframe(spec)(setup);
-            setup.GroundEffect = spec.BuildGroundEffect();
-            setup.Interference = spec.BuildInterference();
+            FlightSetup setup = Setup(spec, load, material, seed, tilt, faces, out Double3 start, out _);
             var core = new FlightCore(setup);
             FlightRecorder recorder = null;
             if (log != null)
@@ -213,6 +193,222 @@ namespace Fpv450.Sim.Tests
                 for (int b = 0; b < rotor.Blades; b++) r.ShortestTip = Math.Min(r.ShortestTip, rotor.Blade(b).TipRadius);
             }
             return r;
+        }
+
+        // The flight's setup under the floor (UnderTheFloor's and RolledUnderTheFloor's): the drone at StrikeScenarios.Sky, level,
+        // the floor's underside StartGap over its top (under: that point over the drone's origin), the blade strikes on.
+        static FlightSetup Setup(DroneSpec spec, Loadout load, string material, ulong seed, double tilt, bool faces, out Double3 start, out Double3 under)
+        {
+            start = StrikeScenarios.Sky;
+            MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
+            SurfaceTable table = SoilScenarios.Table();
+            ContactSpec contacts = spec.BuildContacts(load, materials, hash, table);
+            double top = double.NegativeInfinity; // the drone's top over its origin: the highest point of its shapes
+            foreach (ContactShape s in contacts.Shapes)
+            {
+                if (s.Role == ContactRole.Support) continue;
+                top = Math.Max(top, Math.Max(s.A.Y, s.B.Y) + (s.Role == ContactRole.Disc ? s.HalfThickness : s.Radius));
+            }
+            under = start + new Double3(0, top + StartGap, 0);
+            var floor = StrikeScenarios.Box(material, under + new Double3(0, FloorThickness / 2, 0), new Double3(FloorHalfWidth, FloorThickness / 2, FloorHalfWidth));
+            if (tilt != 0) floor = Tilted(floor, under, tilt * StrikeScenarios.DegToRad);
+            FlightSetup setup = StrikeScenarios.Setup(spec, start, Quat.Identity, StrikeScenarios.One(floor), seed, true, null, table);
+            setup.Mass = spec.BuildMass(load);
+            setup.Contacts = contacts;
+            setup.Contacts.BladeStrikes = true;
+            setup.Contacts.FlatFaces = faces;
+            StrikeScenarios.Airframe(spec)(setup);
+            setup.GroundEffect = spec.BuildGroundEffect();
+            setup.Interference = spec.BuildInterference();
+            return setup;
+        }
+
+        /// <summary>One lean of RolledUnderTheFloor: the lean asked and the most reached (degrees, + the right side up: rolled left);
+        /// the raised side's blade passes and damage events, the other side's passes; the raised side's shortest blade before and
+        /// after (r/R); the raised side's first pass (s from the start, NaN never); the fastest roll back toward level within 50 ms
+        /// of it (the strike's kick) and the fastest roll the lean loop made before it (rad/s, about the body's fore-aft axis).</summary>
+        public struct Lean
+        {
+            public double Asked, Reached, TipBefore, TipAfter, FirstPassAt, Kick, Leaning;
+            public int Passes, Damaged, OtherPasses;
+
+            public string Describe() => $"asked {Asked:F0}°, reached {Reached:F1}°: the raised side's first pass at "
+                + (double.IsNaN(FirstPassAt) ? "never" : FirstPassAt.ToString("F3") + " s") + $", {Passes} passes, {Damaged} damage events, "
+                + $"its shortest blade {TipBefore:F3} → {TipAfter:F3} R; the lowered side's passes {OtherPasses}; the kick back {Kick:F2} rad/s "
+                + $"against the lean's {Leaning:F2} rad/s";
+        }
+
+        /// <summary>RolledUnderTheFloor's outcome: the two leans; the press on the floor while level (N, the contacts' mean downward
+        /// force while touching, from 2 s to the first lean); the most any turning blade's reach (its rotor's longest blade, its slab's half
+        /// thickness) passed the floor's underside under it (m, negative while it stays under) and when (s); tunnels and crashes.</summary>
+        public struct Rolled
+        {
+            public Lean Left, Right;
+            public double Push, Over, OverAt;
+            public int Tunnels, Crashes;
+
+            public string Describe() => $"pressed with {Push:F0} N; left: {Left.Describe()}; right: {Right.Describe()}; the blades' reach past "
+                + $"the underside at most {Over * 1000:F1} mm (at {OverAt:F3} s); {Tunnels} tunnels, {Crashes} crashes";
+        }
+
+        /// <summary>The lean loop's gain on its error, 1/s (assumed), and its fastest asked roll, °/s (measured: the pilot's flight
+        /// under T02_south's floor leaned at 15–25 °/s); the pilot's hold of the stick after the raised side's first strike before
+        /// centring it, s (measured: that flight's 0.46 s).</summary>
+        public const double LeanGain = 3, LeanRate = 20, Reaction = 0.46;
+
+        /// <summary>The bottle's press on the floor the throttle loop holds before the leans, N (measured: the pilot's flight under
+        /// T02_south's floor pressed with 27–35 N as it leaned), and the loop's gain, stick per N·s (assumed: settles in about 0.2 s).
+        /// Until the bottle touches, the loop climbs at ClimbSpeed (m/s, assumed: a gentle climb to the floor) on ClimbGain (stick
+        /// per m/s per s) and Damping (stick per m/s) (assumed: a well damped climb, about 3 rad/s).</summary>
+        public const double PressForce = 30, PressGain = 0.02, ClimbSpeed = 0.3, ClimbGain = 0.24, Damping = 0.14;
+
+        /// <summary>
+        /// D-151's lean under a floor (w25-pilot-asks 1.1): the drone with payload kg of bottle hovers under the floor (SimPilot,
+        /// 0.5 s), a throttle loop climbs it to the floor and presses the bottle up to it with PressForce (SimPilot holding level, to
+        /// 3 s), then, the throttle held where the loop left it as the pilot held theirs, a roll loop on the roll stick leans it lean
+        /// degrees left, the right side up (2 s), SimPilot levels it (1.5 s), the roll loop leans it lean degrees right (2 s) and
+        /// SimPilot levels it (1 s). The roll loop asks LeanGain of its error, at most LeanRate, through the controller's own rate
+        /// curve; from the raised side's first strike it holds its stick for Reaction, as the pilot did, then centres it (acro: the
+        /// attitude held) until the level. strikes false is the known-wrong: the blades pass into the floor without a strike. No
+        /// step is scripted past the sticks.
+        /// </summary>
+        public static Rolled RolledUnderTheFloor(DroneSpec spec, double payload, double lean, bool strikes = true, ulong seed = 0x450F)
+        {
+            Loadout load = spec.Nominal;
+            load.Payload = payload;
+            FlightSetup setup = Setup(spec, load, "timber", seed, 0, true, out Double3 start, out Double3 under);
+            setup.Contacts.BladeStrikes = strikes;
+            ContactShape[] shapes = setup.Contacts.Shapes;
+            var core = new FlightCore(setup);
+            for (int k = 0; k < 16; k++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
+            var pilot = new SimPilot(core.Controller, start);
+            int[] part = { spec.PartIndex("prop_rr"), spec.PartIndex("prop_fr"), spec.PartIndex("prop_rl"), spec.PartIndex("prop_fl") };
+            const long press = 500, left = 3000, levelLeft = 5000, right = 6500, levelRight = 8500, end = 9500;
+            var r = new Rolled { Over = double.NegativeInfinity };
+            r.Left = new Lean { Asked = lean, FirstPassAt = double.NaN };
+            r.Right = new Lean { Asked = -lean, FirstPassAt = double.NaN };
+            double throttle = 0, push = 0, roll = 0;
+            int pushed = 0;
+            long first = core.State.Step, kickUntil = -1, centred = -1;
+            for (long k = 0; k < end; k++)
+            {
+                if (k == press) throttle = pilot.Throttle;
+                if (k >= press && k < left && k % pilot.Period == 0)
+                {
+                    double vy = core.State.Velocity.Y, now = core.Trace.ContactsTouching > 0 ? -core.Trace.ContactForce.Y : 0;
+                    throttle += (now > 0 ? PressGain * (PressForce - DetMath.Min(now, 2 * PressForce)) : ClimbGain * (ClimbSpeed - vy))
+                        * FlightCore.Dt * pilot.Period;
+                    throttle = DetMath.Max(0, DetMath.Min(1, throttle));
+                    pilot.HeldThrottle = DetMath.Max(0, DetMath.Min(1, throttle - Damping * vy));
+                }
+                StickSample stick = pilot.Sticks(core, core.State.Step * FlightCore.StepUs);
+                bool leaning = k >= left && k < levelLeft || k >= right && k < levelRight;
+                ref Lean phase = ref (k < right ? ref r.Left : ref r.Right);
+                if (leaning)
+                {
+                    if (centred >= 0 && k >= centred) roll = 0;
+                    else if (double.IsNaN(phase.FirstPassAt) && k % pilot.Period == 0)
+                        roll = RollStick(core.Controller, DetMath.Max(-LeanRate, DetMath.Min(LeanRate, LeanGain * (Angle(core) - phase.Asked))));
+                    stick.Roll = roll; // roll right is a positive stick and turns the right side down
+                }
+                if (k == left || k == right) phase.TipBefore = Shortest(core, phase.Asked > 0 ? 0 : 2);
+                core.Advance(stick);
+                double t = (core.State.Step - first) * FlightCore.Dt, angle = Angle(core);
+                double toLevel = (phase.Asked > 0 ? -1 : 1) * core.State.BodyRate.Z; // the angle's rate is the body's fore-aft rate
+                for (int i = 0; i < core.Events.Count; i++)
+                {
+                    FlightEvent e = core.Events[i];
+                    if (e.Kind == EventKind.Tunnel) r.Tunnels++;
+                    else if (e.Kind == EventKind.Crash) r.Crashes++;
+                    if (!leaning || e.Kind != EventKind.BladeStrike && e.Kind != EventKind.BladeDamaged) continue;
+                    int c = Array.IndexOf(part, e.Part);
+                    if (c < 0) continue;
+                    bool raised = phase.Asked > 0 ? c < 2 : c >= 2;
+                    if (e.Kind == EventKind.BladeDamaged)
+                    {
+                        if (raised) phase.Damaged++;
+                    }
+                    else if (!raised) phase.OtherPasses++;
+                    else
+                    {
+                        phase.Passes++;
+                        if (double.IsNaN(phase.FirstPassAt))
+                        {
+                            phase.FirstPassAt = t;
+                            kickUntil = k + 50;
+                            centred = k + (long)(Reaction / FlightCore.Dt + 0.5);
+                        }
+                    }
+                }
+                if (leaning)
+                {
+                    phase.Reached = phase.Asked > 0 ? DetMath.Max(phase.Reached, angle) : DetMath.Min(phase.Reached, angle);
+                    if (double.IsNaN(phase.FirstPassAt)) phase.Leaning = DetMath.Max(phase.Leaning, -toLevel);
+                    else if (k <= kickUntil) phase.Kick = DetMath.Max(phase.Kick, toLevel);
+                }
+                if (k == levelLeft - 1) centred = -1;
+                if (k == levelLeft - 1 || k == levelRight - 1) phase.TipAfter = Shortest(core, phase.Asked > 0 ? 0 : 2);
+                if (k >= 2000 && k < left && core.Trace.ContactsTouching > 0 && core.Trace.ContactForce.Y < 0)
+                {
+                    push -= core.Trace.ContactForce.Y;
+                    pushed++;
+                }
+                // Every turning blade's reach against the underside while its hub is under the floor: its disc's rim at its rotor's
+                // longest blade, its slab's half thickness. A resting rotor's blades are the contact model's parts (its tunnels count
+                // them), not a disc.
+                Double3 up = core.State.Attitude.Rotate(new Double3(0, 1, 0));
+                double tilt = DetMath.Sqrt(DetMath.Max(0, 1 - up.Y * up.Y));
+                foreach (ContactShape d in shapes)
+                {
+                    if (d.Role != ContactRole.Disc || core.Contacts.Resting(d.Corner)) continue;
+                    DamagedRotor rotor = core.Propulsion.Rotor(d.Corner);
+                    double tip = 0;
+                    for (int b = 0; b < rotor.Blades; b++) tip = DetMath.Max(tip, rotor.Blade(b).TipRadius);
+                    Double3 hub = core.State.Position + core.State.Attitude.Rotate(d.A);
+                    if (hub.Y > under.Y || DetMath.Abs(hub.X - under.X) > FloorHalfWidth || DetMath.Abs(hub.Z - under.Z) > FloorHalfWidth) continue;
+                    double over = hub.Y + d.Radius * tip * tilt + d.HalfThickness * up.Y - under.Y;
+                    if (over > r.Over)
+                    {
+                        r.Over = over;
+                        r.OverAt = t;
+                    }
+                }
+            }
+            r.Push = pushed > 0 ? push / pushed : 0;
+            return r;
+        }
+
+        // The roll angle, degrees: the body's right side over the level (+ rolled left).
+        static double Angle(FlightCore core)
+        {
+            Double3 side = core.State.Attitude.Rotate(new Double3(1, 0, 0));
+            return DetMath.Atan2(side.Y, DetMath.Sqrt(DetMath.Max(0, 1 - side.Y * side.Y))) / StrikeScenarios.DegToRad;
+        }
+
+        // The shortest blade of a side's two rotors (from corner c: rr and fr from 0, rl and fl from 2), r/R.
+        static double Shortest(FlightCore core, int c)
+        {
+            double tip = 1;
+            for (int i = c; i < c + 2; i++)
+            {
+                DamagedRotor rotor = core.Propulsion.Rotor(i);
+                for (int b = 0; b < rotor.Blades; b++) tip = DetMath.Min(tip, rotor.Blade(b).TipRadius);
+            }
+            return tip;
+        }
+
+        // The roll stick whose ACTUAL setpoint is this rate (°/s, roll right positive), by bisection on the controller's curve.
+        static double RollStick(FlightController fc, double rate)
+        {
+            double lo = -1, hi = 1;
+            if (!(rate < fc.SetpointOf(0, 1))) return 1;
+            if (!(rate > fc.SetpointOf(0, -1))) return -1;
+            for (int i = 0; i < 40; i++)
+            {
+                double mid = (lo + hi) / 2;
+                if (fc.SetpointOf(0, mid) < rate) lo = mid; else hi = mid;
+            }
+            return (lo + hi) / 2;
         }
 
         static double[] Nan() => new[] { double.NaN, double.NaN, double.NaN, double.NaN };

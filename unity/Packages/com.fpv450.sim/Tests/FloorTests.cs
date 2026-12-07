@@ -176,6 +176,36 @@ namespace Fpv450.Sim.Tests
             }
         }
 
+        // D-151 (w25-pilot-asks 1.1): the pilot's 1.5 kg bottle pressed to the floor, leaned 20° left, levelled, leaned 20° right.
+        // The bottle stands about 8 cm over the blades, so a lean of about 16–17° brings the raised side's rims to the underside (the
+        // pilot's flight under T02_south's floor struck there at 16.9°): each lean's raised blades strike the floor and are damaged,
+        // the strike kicks the drone back toward level faster than the lean turned it, the lowered side never meets the floor, and
+        // no blade reaches more than a carve's depth past the underside. With the strikes off (the known-wrong) the same leans put
+        // the blades through the floor and log no pass.
+        [Test]
+        public void UnderAFloorLeanedEitherWayTheRaisedBladesStrike()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FloorScenarios.Rolled r = FloorScenarios.RolledUnderTheFloor(spec, 1.5, 20);
+            TestContext.Out.WriteLine(r.Describe());
+            Assert.That(r.Push, Is.GreaterThan(0), "the bottle pressed to the floor before the leans");
+            foreach (FloorScenarios.Lean lean in new[] { r.Left, r.Right })
+            {
+                string which = lean.Asked > 0 ? "left" : "right";
+                Assert.That(lean.Passes, Is.GreaterThan(0), which + ": the raised side's blades strike the floor");
+                Assert.That(lean.Damaged, Is.GreaterThan(0), which + ": and are damaged");
+                Assert.That(lean.TipAfter, Is.LessThan(lean.TipBefore), which + ": their damage grows");
+                Assert.That(lean.OtherPasses, Is.Zero, which + ": the lowered side stays off the floor");
+                Assert.That(lean.Kick, Is.GreaterThan(2 * lean.Leaning), which + ": the strike kicks the drone back faster than it leaned");
+            }
+            Assert.That(r.Over, Is.LessThan(0.01), "no blade reaches more than a carve's depth past the underside");
+            Assert.That(r.Tunnels, Is.Zero);
+            FloorScenarios.Rolled wrong = FloorScenarios.RolledUnderTheFloor(spec, 1.5, 20, strikes: false);
+            TestContext.Out.WriteLine("strikes off: " + wrong.Describe());
+            Assert.That(wrong.Left.Passes + wrong.Right.Passes, Is.Zero, "the known-wrong logs no pass");
+            Assert.That(wrong.Over, Is.GreaterThan(0.01), "and its leaned blades pass through the floor");
+        }
+
         // Pinned, then leaned about the bottle (a roll stick held from 3 s): the props on the low side reach the floor and chip.
         [Test]
         public void LeanedAboutItsBottleThePropsReachTheFloorAndChip()
