@@ -301,6 +301,181 @@ namespace Fpv450.Sim.Tests
             }
         }
 
+        // ---- w24-flight-fixes 1.2 (D-148, D-086): the canister as photo W hangs it, the balance on the rotors' centre ----
+
+        static void Print(string s) => TestContext.Progress.WriteLine(s);
+
+        // The rotors' centre: the four hubs' mean, body m.
+        static Double3 RotorsCentre(DroneSpec spec)
+        {
+            Double3 c = default;
+            foreach (DroneMotor m in spec.Motors) c += m.Position * 0.25;
+            return c;
+        }
+
+        // The nominal centre of mass's plan offset from the rotors' centre (x across, z along), m, at a payload and the line left
+        // on the spool (1 full, 0 empty), legs on or off.
+        static Double3 Offset(DroneSpec spec, double payload, double left, bool legs) =>
+            spec.BuildMass(new Loadout { Payload = payload, Legs = legs, CoilPaidOut = (1 - left) * spec.Coil.FiberLength }).Properties.CenterOfMass
+            - RotorsCentre(spec);
+
+        // "The nominal centre of mass sits on the rotors' centre at every payload and spool fill" (D-086, D-148): drone.json's exact
+        // build, both builds, every payload of the sim core's range in 0.1 kg steps (drone.json's payload.mass_min_kg to mass_max_kg)
+        // and the spool from full to empty in tenths, within 1 mm of the hubs' mean in plan. The coil, the one mass that changes in
+        // flight, lies on it, and the canister balances the stack (fore-aft-balance.md §5), so no fill or payload moves it; model
+        // 110's hang (the coil 38.5 mm and the canister 23 mm ahead) is the known-wrong, 2–9 mm ahead.
+        [Test]
+        public void TheNominalCentreOfMassIsOnTheRotorsCentre()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            Double3 centre = RotorsCentre(spec);
+            Assert.That(spec.Parts[spec.Coil.Part].Position.Z, Is.EqualTo(centre.Z).Within(1e-12), "the coil on the rotors' centre fore and aft");
+            Assert.That(spec.Parts[spec.Coil.Part].Position.X, Is.EqualTo(centre.X).Within(1e-12), "and across");
+            int tenths = (int)Math.Round(spec.Payload.MaxMass * 10);
+            double most = 0;
+            foreach (bool legs in new[] { true, false })
+            for (int p = (int)Math.Round(spec.Payload.MinMass * 10); p <= tenths; p++)
+            for (int fill = 0; fill <= 10; fill++)
+            {
+                Double3 o = Offset(spec, p / 10.0, fill / 10.0, legs);
+                most = Math.Max(most, Math.Max(Math.Abs(o.X), Math.Abs(o.Z)));
+                Assert.That(Math.Abs(o.Z), Is.LessThanOrEqualTo(0.001), $"fore-aft at {p / 10.0} kg, the spool {fill * 10} % full, legs {(legs ? "on" : "off")}");
+                Assert.That(Math.Abs(o.X), Is.LessThanOrEqualTo(0.001), "across");
+            }
+            Print($"payload {spec.Payload.MinMass}–{spec.Payload.MaxMass} kg, full to empty, legs on and off: the centre of mass at most {most * 1e3:F6} mm "
+                + "off the rotors' centre in plan (derived)");
+            foreach (double payload in new[] { 0.0, 1.0, spec.Payload.MaxMass })
+                Print($"  {payload:F1} kg: CoM z {Offset(spec, payload, 1, true).Z * 1e3:F4} / {Offset(spec, payload, 0.5, true).Z * 1e3:F4} / "
+                    + $"{Offset(spec, payload, 0, true).Z * 1e3:F4} mm full / half / empty, legs on");
+
+            // The known-wrong: model 110's hang, the coil and its canister ahead of the stack.
+            string text = RepositoryDrone.Text();
+            foreach ((string now, string then) in new[]
+                     {
+                         ("\"position_m\": {\"value\": [0, -0.103119, 0]", "\"position_m\": {\"value\": [0, -0.104859, 0.038455]"),
+                         ("\"position_m\": {\"value\": [0, -0.1044, -0.0104348]", "\"position_m\": {\"value\": [0, -0.109, 0.023]"),
+                     })
+            {
+                Assert.That(text.Contains(now), Is.True, now);
+                text = ReplaceFirst(text, now, then);
+            }
+            DroneSpec old = DroneSpec.Parse(text.Replace("[0, 0.1218693434, 0.9925461516]", "[0, 0.2588190451, 0.9659258263]"));
+            Print($"model 110's hang: {Offset(old, 0, 1, true).Z * 1e3:F1} mm ahead at 0 kg on a full spool, {Offset(old, 1.0, 0.5, true).Z * 1e3:F1} mm at the "
+                + $"nominal 1 kg half paid out, {Offset(old, spec.Payload.MaxMass, 0, true).Z * 1e3:F1} mm at {spec.Payload.MaxMass:F1} kg empty (derived)");
+            Assert.That(Offset(old, 0, 1, true).Z, Is.EqualTo(0.0094).Within(0.0001), "the known-wrong: 9.4 mm ahead (fore-aft-balance.md §5's +9.1 on model 64's legs)");
+            Assert.That(Offset(old, 1.0, 0.5, true).Z, Is.EqualTo(0.0052).Within(0.0001), "and 5.2 mm at the nominal (§5's +5.1)");
+        }
+
+        // A shape's lowest point, body m: a sphere's or a capsule's lower core end less its radius.
+        static double Lowest(in Contact.ContactShape s) => Math.Min(s.A.Y, s.B.Y) - s.Radius;
+
+        // "The canister as photo W shows it" (D-148; docs/object-sheets/drone.md, Letter W): its axis about 7° rear-down, and its
+        // lowest point 65 ± 14 mm over the legs' tips (51–79 mm), both as drawn (the body's rear rim from its part, the nozzle's
+        // mouth from its capsule: drone.py draws the mouth's face at the capsule's end, its radius the mouth's) and as the flight
+        // feels it (every canister contact shape); the line's exit (tether.json) at the nozzle capsule's end, down its axis.
+        [Test]
+        public void TheCanisterHangsAsPhotoWShowsIt()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            Contact.MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
+            Contact.ContactSpec contacts = spec.BuildContacts(spec.Nominal, materials, hash);
+            double tips = double.PositiveInfinity, felt = double.PositiveInfinity;
+            Contact.ContactShape nozzle = default;
+            foreach (Contact.ContactShape s in contacts.Shapes)
+            {
+                if (s.Role == Contact.ContactRole.Support) tips = Math.Min(tips, Lowest(s));
+                if (s.Part != spec.Coil.Housing) continue;
+                felt = Math.Min(felt, Lowest(s));
+                if (s.Name == "coil_nozzle") nozzle = s;
+            }
+            DronePart can = spec.Parts[spec.Coil.Housing];
+            Double3 w = can.Axis * (1 / can.Axis.Length());
+            double lie = Math.Asin(w.Y) * 180 / Math.PI;
+            double rim = can.Position.Y - can.Length / 2 * Math.Abs(w.Y) - can.Diameter / 2 * Math.Sqrt(1 - w.Y * w.Y);
+            Double3 along = (nozzle.A - nozzle.B) * (1 / (nozzle.A - nozzle.B).Length());
+            Double3 tip = nozzle.A + along * nozzle.Radius;
+            double mouth = tip.Y - nozzle.Radius * Math.Sqrt(1 - along.Y * along.Y), drawn = Math.Min(rim, mouth);
+            Print($"the canister's axis {lie:F2}° rear-down (W: about 7°); over the tips (y {tips:F4} m): its rear rim {(rim - tips) * 1e3:F1} mm, "
+                + $"the nozzle's mouth {(mouth - tips) * 1e3:F1} mm, its contact shapes {(felt - tips) * 1e3:F1} mm (W: 65 ± 14 mm); the nozzle's tip "
+                + $"({tip.X:F6}, {tip.Y:F6}, {tip.Z:F6}) m, {(Math.Min(spec.Motors[0].Position.Z, spec.Motors[2].Position.Z) - tip.Z) * 1e3:F1} mm aft of the "
+                + $"rear motors' axis, the line leaving {Math.Asin(-along.Y) * 180 / Math.PI:F2}° down (derived)");
+            Assert.That(lie, Is.EqualTo(7.0).Within(0.5), "W's lie, rear-down");
+            Assert.That(drawn - tips, Is.InRange(0.051, 0.079), "the drawn canister's lowest point over the tips");
+            Assert.That(felt - tips, Is.InRange(0.051, 0.079), "the flight's canister shapes' lowest point over the tips");
+            Assert.That(Math.Asin(-along.Y) * 180 / Math.PI, Is.EqualTo(27.5).Within(0.01), "D-086: the line leaves its hole 27.5° down");
+
+            double[] exit = TetherScenarios.Table().Row("spool.exit_position_m").Values, toward = TetherScenarios.Table().Row("spool.exit_direction").Values;
+            Assert.That((new Double3(exit[0], exit[1], exit[2]) - tip).Length(), Is.LessThan(2e-6), "the line's exit is the nozzle's tip");
+            Assert.That((new Double3(toward[0], toward[1], toward[2]) - along).Length(), Is.LessThan(3e-6), "and leaves down its axis");
+        }
+
+        // "A table of each surface's deepest set-down against the clearance" (w24's analysis, item 2): the legs-on drone at its
+        // heaviest (the top payload, a full spool) set down by the start (ContactModel.SetDown) on each surface's stub floor in each
+        // weather's moisture (Sunny dry, Rain wet, the Severe thunderstorm saturated), over 16 seeds of the start's draws
+        // (leg.setdown, 1–1.5 times each tip's share): the tips' deepest set-down and rest sink, and the canister's contact shapes'
+        // lowest point over the floor where the start leaves the body, against their clearance over the tips (photo W's 65 mm drawn,
+        // its shapes' 70 mm), and how each start came to rest (model 111, w24-flight-fixes 1.1: on its four tips, as a rigid frame
+        // with every shape that reaches the ground bearing, or refused and settled by its own physics). A set-down past the
+        // clearance starts the canister on the ground, which the frame's rest bears; the table is printed for the physics
+        // engineer's sign-off.
+        [Test]
+        public void EachSurfacesDeepestSetDownAgainstTheCanistersClearance()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            var heaviest = new Loadout { Payload = spec.Payload.MaxMass, Legs = true, CoilPaidOut = 0 };
+            Contact.MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
+            Contact.SurfaceTable table = SoilScenarios.Table();
+            double tips = double.PositiveInfinity, canister = double.PositiveInfinity;
+            foreach (Contact.ContactShape s in spec.BuildContacts(heaviest, materials, hash, table).Shapes)
+            {
+                if (s.Role == Contact.ContactRole.Support) tips = Math.Min(tips, Lowest(s));
+                if (s.Part == spec.Coil.Housing) canister = Math.Min(canister, Lowest(s));
+            }
+            double clearance = canister - tips, standing = SoilScenarios.Standing(spec);
+            const int seeds = 16;
+            Print($"{spec.Payload.MaxMass:F1} kg on a full spool, {seeds} seeds a row; the canister's shapes {clearance * 1e3:F1} mm over the tips "
+                + "(drawn 65 mm, photo W's), all derived:");
+            Print("surface        moisture   deepest  rest sink  canister over the floor  margin  tips/frame/refused");
+            int reached = 0, onFrame = 0, refused = 0;
+            foreach (Contact.SurfaceRow row in table.Surfaces)
+            foreach (Wind.RainLevel rain in new[] { Wind.RainLevel.Sunny, Wind.RainLevel.Rain, Wind.RainLevel.SevereThunderstorm })
+            {
+                double deepest = 0, rest = 0, lowest = double.PositiveInfinity;
+                var outcomes = new int[4];
+                for (ulong seed = 1; seed <= seeds; seed++)
+                {
+                    FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor(row.Name), new Double3(0, standing, 0), rain, seed);
+                    setup.Mass = spec.BuildMass(heaviest);
+                    setup.Contacts = spec.BuildContacts(heaviest, materials, hash, table);
+                    var core = new FlightCore(setup);
+                    outcomes[(int)core.Contacts.StartOutcome]++;
+                    double up = core.State.Attitude.Rotate(new Double3(0, 1, 0)).Y, height = core.State.Position.Y;
+                    Assert.That(Math.Abs(height - standing) < 0.3 && up > Math.Cos(30 * Math.PI / 180), Is.True, "the start stays near its placed pose");
+                    for (int c = 0; c < 4; c++)
+                    {
+                        Assert.That(core.Contacts.StartDeepest(c), Is.GreaterThanOrEqualTo(core.Contacts.StartSink(c)), "a tip rests at or above its deepest");
+                        Assert.That(core.Contacts.StartSink(c), Is.GreaterThanOrEqualTo(0), "and in the ground");
+                        deepest = Math.Max(deepest, core.Contacts.StartDeepest(c));
+                        rest = Math.Max(rest, core.Contacts.StartSink(c));
+                    }
+                    foreach (Contact.ContactShape s in core.Contacts.Spec.Shapes)
+                    {
+                        if (s.Part != spec.Coil.Housing) continue;
+                        double a = (core.State.Position + core.State.Attitude.Rotate(s.A)).Y, b = (core.State.Position + core.State.Attitude.Rotate(s.B)).Y;
+                        lowest = Math.Min(lowest, Math.Min(a, b) - s.Radius);
+                    }
+                }
+                onFrame += outcomes[(int)Contact.SetDownOutcome.Frame];
+                refused += outcomes[(int)Contact.SetDownOutcome.Refused];
+                if (lowest <= 0) reached++;
+                Print($"{row.Name,-14} {Contact.SurfaceTable.MoistureOf(rain),-9} {deepest * 1e3,5:F1} mm {rest * 1e3,7:F1} mm {lowest * 1e3,21:F1} mm "
+                    + $"{(clearance - deepest) * 1e3,7:F1} {outcomes[(int)Contact.SetDownOutcome.Tips],6}/{outcomes[(int)Contact.SetDownOutcome.Frame]}/{outcomes[(int)Contact.SetDownOutcome.Refused]}");
+            }
+            Print($"the canister's shapes start on the floor in {reached} of {table.Surfaces.Length * 3} rows; of {table.Surfaces.Length * 3 * seeds} starts "
+                + $"{onFrame} rest as a frame, {refused} refused");
+            Assert.That(clearance, Is.InRange(0.051, 0.079), "W's clearance, as the flight feels it");
+        }
+
         static string ReplaceFirst(string s, string find, string replace)
         {
             int i = s.IndexOf(find, StringComparison.Ordinal);

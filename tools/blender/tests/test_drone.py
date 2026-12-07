@@ -327,10 +327,11 @@ def _capsule_bounds(shapes):
 def test_canister_is_its_part_and_its_nozzle_the_lines_exit(variant, spec, built):
     """The class's canister (docs/reference-notes/spool-exit-and-rear.md): the part's body end to end and its
     diameter, a clear shell of canister.wall_m hollow round the coil (D-086), the cone aft of it on its axis and the
-    nozzle bent 12.5 deg further down at the collar, so the line leaves its tip 27.5 deg down (D-086's 25-30 deg); the
-    nozzle's tip the metadata's port and the flight's nozzle capsule's end, inside the class's measured band:
-    0.03-0.08 m aft of the rear motors' axis, 0.12-0.20 m below the arm plane; the hangers up to the bottom plate, the
-    body clear of the packs, the flight's canister contacts round the drawn canister."""
+    nozzle bent 20.5 deg further down at the collar, so the line leaves its tip 27.5 deg down (D-086's 25-30 deg); hung
+    as photo W shows it (D-148, w24-flight-fixes 1.2): its axis 7 deg rear-down and its lowest point 65 +- 14 mm over
+    the legs' tips (51-79 mm); the nozzle's tip the metadata's port and the flight's nozzle capsule's end, inside the
+    class's measured band: 0.03-0.08 m aft of the rear motors' axis, 0.12-0.20 m below the arm plane; the hangers up to
+    the bottom plate, the body clear of the packs, the flight's canister contacts round the drawn canister."""
     params = load(variant)
     layout, parts = layout_parts(params)
     can, k = layout.part("canister"), params["canister"]
@@ -339,7 +340,8 @@ def test_canister_is_its_part_and_its_nozzle_the_lines_exit(variant, spec, built
     fn, (zt, zb, zs) = drone.nozzle_frame(params, layout)
     zt0, zn, zr, zf = drone.canister_stations(params, layout)
     assert fn.origin == pytest.approx(f.at(0, 0, zn), abs=1e-12) and fn.u == pytest.approx(f.u, abs=1e-12)
-    assert math.degrees(math.acos(sum(fn.w[a] * f.w[a] for a in range(3)))) == pytest.approx(12.5, abs=1e-9)
+    assert math.degrees(math.acos(sum(fn.w[a] * f.w[a] for a in range(3)))) == pytest.approx(20.5, abs=1e-9)
+    assert math.degrees(math.asin(f.w[1])) == pytest.approx(7.0, abs=1e-6)  # W's lie, rear-down
     R, t = can["diameter_m"] / 2, k["wall_m"]
     body = _local(f, can["position_m"], parts["canister"].vertices)
     nozzle = _local(fn, fn.origin, parts["canister"].vertices)
@@ -367,9 +369,12 @@ def test_canister_is_its_part_and_its_nozzle_the_lines_exit(variant, spec, built
     rear = min(h[2] for h in layout.hubs)
     assert 0.03 <= rear - tip[2] <= 0.08 and 0.12 <= -tip[1] <= 0.20
     assert out[0] == 0.0 and out[2] < 0 and math.degrees(math.asin(-out[1])) == pytest.approx(27.5, abs=1e-9)
-    assert tip == pytest.approx((0, -0.184287, -0.199435), abs=1e-6)  # drone.json's model-74 nozzle tip
-    # model 74's exit direction, the chord of drone.json's coil_nozzle (its ends to 1e-6 m over 0.057 m: 2e-6 off 27.5)
+    assert tip == pytest.approx((0, -0.156953, -0.237288), abs=1e-6)  # drone.json's nozzle tip on W's hang (w24 1.2)
+    # model 74's exit direction, kept: the chord of drone.json's coil_nozzle (its ends to 1e-6 m over 0.057 m: 2e-6 off 27.5)
     assert out == pytest.approx((0, -0.4617504, -0.8870099), abs=3e-6)
+    if variant == "D01_legs_on":  # W's clearance: the canister's lowest drawn point over the legs' tips (y -0.234)
+        lowest = min(v[1] for name in ("canister", "canister_mount", "coil") for v in parts[name].vertices)
+        assert 0.051 <= lowest + 0.234 <= 0.079 and lowest + 0.234 == pytest.approx(0.065, abs=0.0005)
 
     shapes = {s["name"]: s for s in spec["contacts"]["shapes"]}
     flight = [shapes[n] for n in ("coil", "coil_aft", "coil_fore", "coil_cone", "coil_nozzle")]

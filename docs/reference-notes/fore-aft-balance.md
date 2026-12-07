@@ -87,6 +87,32 @@ Legs off, every row is within 0.3 mm of these.
 
 **Recommended (derived):** move the `canister` and `coil` parts 0.035 m aft along z, by the same amount (`coil` +0.0385 → +0.0035, `canister` +0.023 → −0.012). Their hangers, the canister's contact shapes and the tether's exit go with them. That leaves the CG within 0.6 mm of the hubs' centre at every loadout, a 0.4 % front-motor excess, which is far inside the builders' ±1 cm. If the physics engineer also moves the cone's and nozzle's 0.045 kg to their own place (the part's own note), 0.030 m aft does the same, with the CG between +0.4 and −1.3 mm over the loadouts (derived). Whether the residual 1–6 % ever mattered in the real class is the pilot's experience, not something to compute (§6).
 
+### 5.1 Re-derived for photo W's hang (`w24-flight-fixes` 1.2, D-148)
+
+The recommendation above was never applied: models 64–110 flew the forward hang. 1.2 hangs the canister as Letter W shows it, **7° rear-down with its lowest point 65 mm over the leg tips** (`docs/object-sheets/drone.md`, the legs' table), and re-derives the slide for that hang.
+
+**What W fixes and what it leaves free.** The tilt is W's 7°. With the tilt fixed, the rear rim's height is the body's centre height less half its length × sin 7° and its radius × cos 7°, so W's 65 mm sets the centre's height (y −0.1044) and leaves the place along z free. That is the lever, as above.
+
+**The balance as D-086 asks it: the nominal centre of mass on the rotors' centre at every payload and every fill.** The payload sits at z 0 and the legs at ±z, so neither moves it. The line (0.69 kg × fill) is the only mass that changes in flight, so it has to sit at z 0: **the coil part on the rotors' centre**. The fixed parts' moment then has to vanish. The only fixed parts off z 0 are the electronics (0.24 kg at +0.010 m, 2.4 kg·mm) and the canister (0.23 kg), so the canister's body centre goes to **z = −2.4 / 0.23 = −10.43 mm**. The solution is unique. The bobbin then sits **10.5 mm ahead of the body's centre along its axis**, not the 16 mm it sat before: the front hoop 8.5 mm behind the front face, the bobbin's rear end 0.0295 m ahead of the cone.
+
+**The slide from model 110:** the coil 38.5 mm aft (+0.0385 → 0), the canister 33.4 mm aft (+0.023 → −0.0104), and 1.7 and 4.6 mm higher (W's clearance on the shallower lie). The nozzle is bent 20.5° at its collar (it was 12.5°), so the line still leaves 27.5° down (D-086's 25–30°). The tip moves to (0, −0.1570, −0.2373): **0.0775 m aft of the rear motors' axis**, inside the class's 0.03–0.08 m band, and 0.157 m below the arm plane, inside 0.12–0.20.
+
+CoM z in mm (positive ahead), legs on, payload / spool fill over the sim core's 0–3 kg (D-149; `DroneSpecTests` holds W's row within 1 mm, in 0.1 kg steps, legs on and off):
+
+| Layout | 0 kg full | 0 half | 0 empty | 1 kg full | 1 half | 1 empty | 2 kg full | 2 half | 2 empty | 3 kg full | 3 half | 3 empty | Worst front-motor load |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Model 110 (15°, the coil +38.5 mm) | +9.42 | +6.65 | +3.29 | +7.52 | +5.21 | +2.52 | +6.26 | +4.28 | +2.04 | +5.36 | +3.63 | +1.72 | +5.9 % |
+| Model 110, the cone and nozzle at their own place | +8.02 | +5.11 | +1.59 | +6.40 | +4.01 | +1.22 | +5.33 | +3.29 | +0.99 | +4.56 | +2.79 | +0.83 | +5.1 % |
+| **W's hang as built** (the sim's lumped canister) | **0.00** | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | **0** |
+| W's hang, the cone and nozzle at their own place (derived: the cone's shell centroid 18.7 mm behind its base, the nozzle's middle on its bent axis, their 0.045 kg 0.158 m aft of the body's centre; the canister's mass centre 0.031 m aft) | −1.79 | −1.96 | −2.17 | −1.43 | −1.54 | −1.66 | −1.19 | −1.26 | −1.35 | −1.02 | −1.07 | −1.13 | −1.4 % (rears) |
+| W's hang with the bobbin kept 16 mm ahead (the coil on z 0, the canister at −16 mm) | −0.32 | −0.35 | −0.38 | −0.25 | −0.27 | −0.29 | −0.21 | −0.22 | −0.24 | −0.18 | −0.19 | −0.20 | −0.2 % (rears) |
+
+Legs off, W's row is the same and every other within 0.1 mm of these (the four legs and sockets sit at ±z, so only the mass changes). The masses run 3.268–3.958 kg at 0 kg and 6.268–6.958 kg at 3 kg (empty to full); the fixed mass legs on is 3.1882 kg.
+
+**Why to the 0.01 mm and not the builders' ±1 cm.** D-086 draws each flight's offset about the nominal (`build.placement`, σ 2.9 mm along), and the draw's direction test (1.3: ahead 50 ± 2 % over 10,000 seeds) needs the nominal within about 0.1 mm. The bobbin kept 16 mm ahead would miss that by two to four times. The lumping row's 1.0–2.2 mm aft is the truth's, not the sim's: the sim keeps the cone and nozzle in the canister part, as its note says.
+
+**The lumping stays (the physics engineer's sign-off, derived).** Placed, the cone and nozzle (7.10 kg·mm aft of their lumped place) need the canister 30.9 mm further forward for the solve above (the coil on z 0, the canister alone cancelling the fixed moment). That puts the 0.20 m bobbin 20.6 mm aft of the body's centre, 1.6 mm into the cone, where the 0.238 m body leaves it ±19 mm: the canister alone cannot balance the true masses. The levers left (the packs 4.0 mm forward, the guides' slide for a fixed mass; the stack 30 mm forward) are a layout change past this task. What the lumping leaves: 1.0–2.2 mm of the truth's CoM aft, under the build's own spread (σ 2.9 mm along), and the pitch and yaw inertia 0.0014–0.0015 and 0.0013 kg·m² low (2–4 % of 0.038–0.072 and 1.6–2.4 % of 0.055–0.082 kg·m²).
+
 ## 6. Not found / open
 
 - No builder's text, video or listing on the class's CG with a fiber canister. No listing gives pack or canister fore-aft positions or a balance step. Searched in English, Ukrainian and Russian; the class's listings give only overall size, pack type and payload.
