@@ -233,13 +233,15 @@ namespace Fpv450.Tests.Session
         [Test]
         public void TheChoicesAreChecked()
         {
-            Assert.That(new FlightChoices { Payload = 2.0 }.Check(), Is.Null);
-            Assert.That(new FlightChoices { Payload = 0.3 }.Check(), Is.Null);
-            Assert.That(new FlightChoices { Payload = 2.1 }.Check(), Is.Not.Null);
-            Assert.That(new FlightChoices { Payload = 0.15 }.Check(), Is.Not.Null);
+            // The setup's cargo, 0.8–3.0 kg in 0.1 kg steps (D-149): every step the slider and the buttons give passes.
+            for (int k = 8; k <= 30; k++) Assert.That(new FlightChoices { Payload = k * FlightChoices.PayloadStep }.Check(), Is.Null, k + " steps");
+            Assert.That(new FlightChoices { Payload = 0 }.Check(), Is.Not.Null);
+            Assert.That(new FlightChoices { Payload = 0.7 }.Check(), Is.Not.Null);
+            Assert.That(new FlightChoices { Payload = 3.1 }.Check(), Is.Not.Null);
+            Assert.That(new FlightChoices { Payload = 1.15 }.Check(), Is.Not.Null);
             Assert.That(new FlightChoices { TimeOfDay = 24 }.Check(), Is.Not.Null);
             Assert.That(new FlightChoices { Wind = WindLevel.Still }.Check(), Is.Not.Null);
-            Rig rig = Make(i => i.Choices = new FlightChoices { Payload = 2.5 });
+            Rig rig = Make(i => i.Choices = new FlightChoices { Payload = 3.5 });
             Assert.Throws<ArgumentException>(() => rig.Session.Start());
         }
 

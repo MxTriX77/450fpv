@@ -35,33 +35,15 @@ namespace Fpv450.Tests.Session
 
         static readonly double[] Payloads = { 0.8, 1, 2, 3 };
 
-        // The cargo the pilot flies runs to 3 kg (D-149), but the setup and drone.json stop at 2.0 kg until w25-pilot-asks
-        // 1.2 moves them. A heavier bottle flies here as the setup's 2.0 kg with the mass and the contacts built at its own
-        // mass, as SessionSetup.Build builds them, on a copy of drone.json whose payload range reaches it.
+        // The cargo the pilot flies, 0.8 to 3 kg (D-149), as the setup builds it.
         static SessionInputs Inputs(double payload, FcSettings settings, Action<FlightSetup> adjust)
         {
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
             DroneSpec drone = RepositoryDrone.Spec();
-            double chosen = payload;
-            if (payload > FlightChoices.PayloadMax)
-            {
-                drone = DroneSpec.Parse(RepositoryDrone.Text());
-                drone.Payload.MaxMass = payload;
-                chosen = FlightChoices.PayloadMax;
-                var heavy = new Loadout { Payload = payload, Legs = true };
-                Action<FlightSetup> then = adjust;
-                adjust = s =>
-                {
-                    s.Mass = drone.BuildMass(heavy);
-                    s.Contacts = drone.BuildContacts(heavy, materials, hash);
-                    s.Contacts.Legs?.DrawStiffness();
-                    then?.Invoke(s);
-                };
-            }
             return new SessionInputs
             {
                 Drone = drone, Materials = materials, MaterialsHash = hash, Settings = settings,
-                Choices = new FlightChoices { Payload = chosen, Legs = true, Wind = WindLevel.Calm },
+                Choices = new FlightChoices { Payload = payload, Legs = true, Wind = WindLevel.Calm },
                 Adjust = adjust,
             };
         }

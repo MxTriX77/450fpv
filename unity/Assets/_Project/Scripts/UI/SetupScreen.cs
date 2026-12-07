@@ -10,10 +10,10 @@ namespace Fpv450.UI
     public enum SetupChoice { None, Fly, Back }
 
     /// <summary>
-    /// The setup (APP-03, PRD-04): the payload, the legs (off: the launch stand), the time of day, the wind, the rain
-    /// and the start point, and nothing else; then Fly. It edits Choices in place; the caller saves them on Fly. The start
-    /// is offered only when the world lists more than one: the test range's is its houses' alone (D-077), so no row. Its
-    /// heading is the map Play chose (D-100).
+    /// The setup (APP-03, PRD-04): the payload (0.8–3.0 kg, with the drone's own weight under it: D-149), the legs (off:
+    /// the launch stand), the time of day, the wind, the rain and the start point, and nothing else; then Fly. It edits
+    /// Choices in place; the caller saves them on Fly. The start is offered only when the world lists more than one: the
+    /// test range's is its houses' alone (D-077), so no row. Its heading is the map Play chose (D-100).
     /// </summary>
     public sealed class SetupScreen
     {
@@ -53,12 +53,12 @@ namespace Fpv450.UI
             {
                 if (GUILayout.Button("−", AppStyle.Segment, GUILayout.Width(AppStyle.S(52)), GUILayout.Height(AppStyle.S(44))))
                     c.Payload = Step(c.Payload, -1);
-                float v = GUILayout.HorizontalSlider((float)c.Payload, 0f, (float)FlightChoices.PayloadMax, GUILayout.ExpandWidth(true));
+                float v = GUILayout.HorizontalSlider((float)c.Payload, (float)FlightChoices.PayloadMin, (float)FlightChoices.PayloadMax, GUILayout.ExpandWidth(true));
                 if (Math.Abs(v - c.Payload) > 1e-4) c.Payload = Math.Round(v / FlightChoices.PayloadStep) * FlightChoices.PayloadStep;
                 if (GUILayout.Button("+", AppStyle.Segment, GUILayout.Width(AppStyle.S(52)), GUILayout.Height(AppStyle.S(44))))
                     c.Payload = Step(c.Payload, +1);
                 GUILayout.Label(c.Payload.ToString("0.0", C) + " kg", AppStyle.Value, GUILayout.Width(AppStyle.S(110)), GUILayout.Height(AppStyle.S(44)));
-            });
+            }, "Drone without cargo: about " + FlightChoices.DroneWithoutCargo.ToString("0.0", C) + " kg");
             Row("Legs", () => c.Legs = AppStyle.Segments(c.Legs ? 0 : 1, Legs, AppStyle.S(44)) == 0);
             Row("Time of day", () =>
             {
@@ -96,21 +96,23 @@ namespace Fpv450.UI
             return choice;
         }
 
-        static void Row(string label, Action control)
+        // A row: its label, its control, and an optional note in small type under the control.
+        static void Row(string label, Action control, string note = null)
         {
-            GUILayout.BeginHorizontal(GUILayout.Height(AppStyle.S(64)));
+            GUILayout.BeginHorizontal(GUILayout.Height(AppStyle.S(note == null ? 64 : 88)));
             GUILayout.Label(label, AppStyle.Label, GUILayout.Width(AppStyle.S(200)), GUILayout.Height(AppStyle.S(52)));
             GUILayout.BeginVertical();
             GUILayout.Space(AppStyle.S(4));
             GUILayout.BeginHorizontal();
             control();
             GUILayout.EndHorizontal();
+            if (note != null) GUILayout.Label(note, AppStyle.Small);
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
         }
 
         static double Step(double payload, int by) =>
-            Math.Max(0, Math.Min(FlightChoices.PayloadMax, Math.Round(payload / FlightChoices.PayloadStep + by) * FlightChoices.PayloadStep));
+            FlightChoices.IntoRange(Math.Round(payload / FlightChoices.PayloadStep + by) * FlightChoices.PayloadStep);
 
         /// <summary>Hours as a 24-hour clock, HH:MM.</summary>
         public static string Clock(double hours)

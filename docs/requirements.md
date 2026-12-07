@@ -652,7 +652,7 @@ Train mode shows what the pilot needs; the layout positions come from the footag
 **APP-02 Main menu.** Train, Calibrate and Exit (plus Explore in review builds). A clean, readable design.
 
 **APP-03 Setup.**
-- payload 0–2.0 kg in 0.1 kg steps
+- payload 0.8–3.0 kg in 0.1 kg steps, with the drone's own weight (about 3.8 kg) shown beside it (D-149)
 - legs on or off
 - time of day (continuous, night included)
 - wind (Calm / Windy / Severe)
