@@ -11,4 +11,3 @@ Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 Fpv450.Sim.Tests.TipTests.ALandingOnSodHasTheDronesWeight
 Fpv450.Sim.Tests.TipTests.TipsInTheSoilHoldAPushAcross
-Fpv450.Sim.Tests.TipTests.TwoSeedsStartDifferentlyAndOneReplays

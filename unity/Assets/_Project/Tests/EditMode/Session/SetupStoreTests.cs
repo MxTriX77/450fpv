@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Fpv450.App.Session;
@@ -10,7 +11,8 @@ namespace Fpv450.Tests.Session
     // setup.json through the one JSON store (refactor 2.44, APP-03, APP-05): a file as today's builds write it, written
     // here as a sample (never the pilot's own), loads unchanged and writes back the same; the rain's three saved names map
     // both ways in one place, and the Severe thunderstorm's old name loads and saves as the new one (D-146); an empty, broken or foreign file gives the default setup, and a partly broken one keeps every
-    // choice it can read, each time with a message and without a throw.
+    // choice it can read, each time with a message and without a throw; a payload outside the setup's 0.8–3.0 kg is brought
+    // into it (D-149).
     public sealed class SetupStoreTests
     {
         string _dir;
@@ -86,12 +88,12 @@ namespace Fpv450.Tests.Session
         [Test]
         public void APartlyBrokenSetupKeepsEveryChoiceItCanRead()
         {
-            string text = Write(Setup("3.5", "\"Gale\"", "\"severe rain\""));
+            string text = Write(Setup("\"3.5\"", "\"Gale\"", "\"severe rain\""));
             FlightChoices c = SetupStore.Load(_dir, out string error);
             TestContext.WriteLine(error);
             var d = new FlightChoices();
             Assert.AreEqual((d.Payload, false, 5.25, d.Wind, d.Rain, "origin"), (c.Payload, c.Legs, c.TimeOfDay, c.Wind, c.Rain, c.StartPoint));
-            Assert.AreEqual("setup.json could not be read in part (the payload is outside 0–2.0 kg; 'wind' is not one of Still, Calm, Windy, Severe, Steady; "
+            Assert.AreEqual("setup.json could not be read in part ('payload_kg' is not a number; 'wind' is not one of Still, Calm, Windy, Severe, Steady; "
                 + "'rain' is not one of Sunny, Rain, SevereThunderstorm): those take their defaults, and the next flight replaces it.", error);
             Assert.AreEqual(text, File.ReadAllText(SetupStore.PathIn(_dir)), "loading writes nothing");
 
@@ -104,6 +106,27 @@ namespace Fpv450.Tests.Session
             StringAssert.Contains("missing 'legs'", error);
             StringAssert.Contains("the time of day is outside 0–24 h", error);
             StringAssert.Contains("the wind is not Calm, Windy or Severe", error);
+        }
+
+        // The scenario "The range and the label" (w25-pilot-asks): a setup saved with 0.0 kg (before D-149 the range began
+        // there) opens at 0.8 kg, one with 3.4 kg at 3.0, without an error; the file stays until the next save, which writes
+        // the payload as shown. The buttons' and the slider's clamp is the same IntoRange.
+        [Test]
+        public void ASavedPayloadOutsideTheRangeIsBroughtIntoIt()
+        {
+            foreach ((string saved, double shown) in new[] { ("0.0", 0.8), ("3.4", 3.0), ("0.5", 0.8), ("4", 3.0), ("1.7", 1.7) })
+            {
+                string text = Write(Setup(saved, "\"Calm\"", "\"Sunny\""));
+                FlightChoices c = SetupStore.Load(_dir, out string error);
+                Assert.IsNull(error, saved);
+                Assert.AreEqual(shown, c.Payload, saved);
+                Assert.IsNull(c.Check(), saved);
+                Assert.AreEqual(text, File.ReadAllText(SetupStore.PathIn(_dir)), saved + ": loading writes nothing");
+                SetupStore.Save(_dir, c);
+                StringAssert.Contains("\"payload_kg\": " + shown.ToString("R", CultureInfo.InvariantCulture) + ",", File.ReadAllText(SetupStore.PathIn(_dir)),
+                    saved + ": saved as shown");
+            }
+            Assert.AreEqual((0.8, 3.0, 2.2), (FlightChoices.IntoRange(0.7), FlightChoices.IntoRange(3.1), FlightChoices.IntoRange(2.2)));
         }
 
         [Test]

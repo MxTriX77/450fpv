@@ -541,8 +541,8 @@
   },
   "payload": {
     "part": "payload",
-    "mass_min_kg": {"value": 0, "label": "assumed", "note": "the setup's range starts with no payload (APP-03)"},
-    "mass_max_kg": {"value": 2.0, "label": "published", "note": "OTU-10's payload of up to 2 kg (K§5.1), the setup's top (APP-03)"}
+    "mass_min_kg": {"value": 0, "label": "assumed", "note": "the sim core flies no payload too, as its tests and goldens do; the setup starts at 0.8 kg (D-149)"},
+    "mass_max_kg": {"value": 3.0, "label": "pilot", "note": "the pilot's cargo, 'from 800g up to 3kg' (D-149), the setup's top; it supersedes OTU-10's published 2 kg (K§5.1)"}
   },
   "camera": {
     "lens_m": {"value": [0, 0.015, 0.115], "label": "assumed", "note": "the FPV camera's lens where the drone model puts it (p5-drone's camera.lens_*), facing +z at 0° uptilt (pilot): a 19 mm micro camera (5.9 g, published; its mass in the electronics part) between the top plate's top at y +0.005 and the upper plate's underside at +0.025, centred at +0.015 (derived), its lens 15 mm proud of the plates' front edge at z +0.10 (assumed)"}

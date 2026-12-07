@@ -18,9 +18,17 @@ namespace Fpv450.App.Session
     /// </summary>
     public sealed class FlightChoices
     {
-        public const double PayloadMax = 2.0, PayloadStep = 0.1;
+        /// <summary>The payload's range and step, kg: the pilot's cargo, 0.8–3.0 (D-149).</summary>
+        public const double PayloadMin = 0.8, PayloadMax = 3.0, PayloadStep = 0.1;
 
-        /// <summary>kg, 0–2.0 in 0.1 kg steps.</summary>
+        /// <summary>
+        /// The label beside the payload, kg: the drone without cargo is about this (D-149, the pilot's 3.8). drone.json's
+        /// mass build, legs on, without cargo: 3.61 kg with half the line paid out, 3.96 kg on a full spool (derived;
+        /// CargoTests keeps both within 0.2 kg of it).
+        /// </summary>
+        public const double DroneWithoutCargo = 3.8;
+
+        /// <summary>kg, 0.8–3.0 in 0.1 kg steps.</summary>
         public double Payload = 1.0;
 
         public bool Legs = true;
@@ -38,10 +46,13 @@ namespace Fpv450.App.Session
 
         public FlightChoices Clone() => (FlightChoices)MemberwiseClone();
 
+        /// <summary>A payload brought into the setup's range.</summary>
+        public static double IntoRange(double payload) => Math.Min(PayloadMax, Math.Max(PayloadMin, payload));
+
         /// <summary>Why these choices cannot fly, or null.</summary>
         public string Check()
         {
-            if (!(Payload >= 0 && Payload <= PayloadMax)) return "the payload is outside 0–2.0 kg";
+            if (!(Payload >= PayloadMin && Payload <= PayloadMax)) return "the payload is outside 0.8–3.0 kg";
             if (Math.Abs(Payload / PayloadStep - Math.Round(Payload / PayloadStep)) > 1e-9) return "the payload is not in 0.1 kg steps";
             if (!(TimeOfDay >= 0 && TimeOfDay < 24)) return "the time of day is outside 0–24 h";
             if (Wind != WindLevel.Calm && Wind != WindLevel.Windy && Wind != WindLevel.Severe) return "the wind is not Calm, Windy or Severe";
@@ -54,7 +65,8 @@ namespace Fpv450.App.Session
     /// The last setup (APP-03, APP-05): setup.json beside calibration.json and fc-settings.json in the user's profile
     /// folder, saved and loaded through JsonStore. A file that cannot be read gives the defaults; a choice it holds that
     /// cannot be read, or is one Check refuses, gives that choice's default. Either way error says why, and the file
-    /// stays until the next save.
+    /// stays until the next save. A payload outside the setup's range, as the 0–2.0 kg before D-149 could save, is
+    /// brought into it, with no error.
     /// </summary>
     public static class SetupStore
     {
@@ -103,7 +115,7 @@ namespace Fpv450.App.Session
             var d = new FlightChoices();
             return new FlightChoices
             {
-                Payload = JsonStore.Field(problems, d.Payload, () => Checked(new FlightChoices { Payload = Number(o, "payload_kg") }).Payload),
+                Payload = JsonStore.Field(problems, d.Payload, () => Checked(new FlightChoices { Payload = FlightChoices.IntoRange(Number(o, "payload_kg")) }).Payload),
                 Legs = JsonStore.Field(problems, d.Legs, () => JsonRead.Bool(o, "legs")),
                 TimeOfDay = JsonStore.Field(problems, d.TimeOfDay, () => Checked(new FlightChoices { TimeOfDay = Number(o, "time_of_day_h") }).TimeOfDay),
                 Wind = JsonStore.Field(problems, d.Wind, () => Checked(new FlightChoices { Wind = Named<WindLevel>(o, "wind") }).Wind),

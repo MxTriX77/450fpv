@@ -578,6 +578,14 @@ namespace Fpv450.Sim.Log
                 case EventKind.TipPloughed:
                     return "TIP PLOUGHED: leg " + CornerName(e.Index) + "'s tip " + G(e.B * 1000) + " mm in " + Where(e) + " pushed across with " + G(e.A)
                         + " N past the soil's " + G(e.C) + " N before its shaft, at " + V(e.Point, "0.000") + " m";
+                case EventKind.SetDown:
+                    return (e.Index & 0x0F) == 3
+                        ? "START SETTLED: the frame's set-down was not used (" + SetDownWhyName((byte)(e.Index >> 4)) + ", leaving " + G(e.A) + " N and "
+                          + G(e.B) + " N.m); the drone settled by its own physics before t = 0, "
+                          + (e.C >= 0 ? "at rest after " + G(e.C) + " s" : "not at rest") + ", at " + V(e.Point, "0.000") + " m"
+                        : "START ON THE FRAME: the four tips' own pose was not used (" + SetDownWhyName((byte)(e.Index >> 4)) + "); set down on everything "
+                          + "that reaches " + Where(e) + ", " + e.Shape + " shapes besides the tips bearing " + G(e.C) + " N, most " + PartName(e.Part)
+                          + ", leaving " + G(e.A) + " N and " + G(e.B) + " N.m, at " + V(e.Point, "0.000") + " m";
                 default:
                     return "event kind " + (int)e.Kind + ": part " + e.Part + ", index " + e.Index + ", " + Where(e) + ", a " + G(e.A) + ", b "
                         + G(e.B) + ", c " + G(e.C);
@@ -739,6 +747,10 @@ namespace Fpv450.Sim.Log
 
         static string CornerName(byte corner) =>
             corner == 0 ? "rear right" : corner == 1 ? "front right" : corner == 2 ? "rear left" : corner == 3 ? "front left" : "#" + corner;
+
+        static string SetDownWhyName(byte why) =>
+            why == 1 ? "unbalanced" : why == 2 ? "not finite" : why == 3 ? "too far from the placed pose" : why == 4 ? "another shape on the ground"
+            : "why " + why;
 
         static string LegModeName(byte mode) =>
             Enum.IsDefined(typeof(Contact.LegMode), mode) ? ((Contact.LegMode)mode).ToString().ToLowerInvariant() : "mode " + mode;
