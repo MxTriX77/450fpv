@@ -132,8 +132,12 @@ namespace Fpv450.Sim.Tests
         // with the body and through it (model 59's field), under the coil, at the old exit's column (just aft of the old coil's
         // cap), and between the rear discs where 1.8's disc cuts sat (0.15-0.18 m aft): blocked under and over the body, free where
         // nothing covers. Since model 64 the coil is D01's canister (its body's capsule at the centre, read from the shapes), and
-        // its nozzle runs aft under the rear discs' gap to the exit at 0.205 m: there the fountain stagnates under it and is blocked
-        // over it, up to its lee's top (body y −0.11 m), and from there up to the discs it is the field through the body.
+        // its cone and nozzle run aft under the rear discs' gap to the exit: there the fountain stagnates under them and is blocked
+        // over them, up to their lee's top, and from there up to the discs it is the field through the body. Each column's lee top
+        // is RotorAir's rule on the shapes it meets: a shape's top on the vertical plus body_lee_length_over_diameter of its
+        // diameter. On photo W's hang (w24-flight-fixes 1.2, the canister 33 mm further aft) the cone's Ø90 mm capsule reaches
+        // z −0.16 m, its lee to body y +0.002 m there, and the nozzle's lee tops at −0.087 m at z −0.18 m (model 64–111's hang:
+        // the nozzle's alone, about −0.12 and −0.13 m, under the −0.11 m this test held to then).
         [Test]
         public void TheDronesBodyOverItsFountain()
         {
@@ -154,17 +158,37 @@ namespace Fpv450.Sim.Tests
                 return f;
             }
             RotorAir with = Make(model), through = Make(null);
-            double disc = hubs[0].Y;
+            double disc = hubs[0].Y, lee = Table.Number("rotor_air.body_lee_length_over_diameter");
+            // The lee's top on the vertical at (x, z), body y: over the shapes the field's body holds (all but the discs), each one's
+            // top there (its core sampled every 1/20000 of its length) plus the lee's length in its diameters.
+            double LeeTop(double x, double z)
+            {
+                double most = double.NegativeInfinity;
+                foreach (ContactShape s in contacts.Shapes)
+                {
+                    if (s.Role == ContactRole.Disc) continue;
+                    for (int i = 0; i <= 20000; i++)
+                    {
+                        Double3 c = s.A + (s.B - s.A) * (i / 20000.0);
+                        double h2 = (x - c.X) * (x - c.X) + (z - c.Z) * (z - c.Z);
+                        if (h2 <= s.Radius * s.Radius) most = Math.Max(most, c.Y + Math.Sqrt(s.Radius * s.Radius - h2) + lee * 2 * s.Radius);
+                    }
+                }
+                return most;
+            }
             int same = 0, cells = 0, blocked = 0;
+            var tops = new System.Text.StringBuilder();
             foreach ((string name, double z) in new[] { ("under the coil", 0.0), ("the exit's column", -0.101), ("the rear discs' gap", -0.16), ("aft", -0.18) })
             {
                 var line = new System.Text.StringBuilder($"{name} (z {z * 1e3:F0} mm):");
+                double top = LeeTop(0.004, z);
+                if (z <= -0.16) tops.Append($" {top:+0.000;-0.000} m at z {z * 1e3:F0} mm");
                 for (double y = 0.02; y < disc; y += 0.02)
                 {
                     double w = Air(with, 0.004, y, z).Y, t = Air(through, 0.004, y, z).Y;
                     line.Append($" {y - stand:+0.00;-0.00} m {w:F2}/{t:F2}");
-                    if (z <= -0.16 && y - stand > -0.11) { cells++; if (w == t) same++; }
-                    if (z <= -0.16 && y - stand <= -0.11 && w < t) blocked++;
+                    if (z <= -0.16 && y - stand > top) { cells++; if (w == t) same++; }
+                    if (z <= -0.16 && y - stand <= top && w < t) blocked++;
                 }
                 Print(line + " (body y, with the body / through it, m/s)");
             }
@@ -177,11 +201,13 @@ namespace Fpv450.Sim.Tests
             double underCoil = Air(with, 0.004, belly - 0.002).Y, underFree = Air(through, 0.004, belly - 0.002).Y;
             double overCoil = Air(with, 0.004, stand + axisY + half + 0.004).Y, overFree = Air(through, 0.004, stand + axisY + half + 0.004).Y;
             Print($"2 mm under the coil's belly {underCoil:F3} m/s (through it {underFree:F3}); 4 mm over its top {overCoil} (through it {overFree:F3}); "
-                + $"between the rear discs, 0.16-0.18 m aft, over the nozzle's lee {same} of {cells} heights the field through the body, bit for bit, under it {blocked} blocked");
+                + $"between the rear discs, 0.16-0.18 m aft, over the canister's lee (its top{tops}) {same} of {cells} heights the field through the body, "
+                + $"bit for bit, under it {blocked} blocked");
             Assert.That(underCoil, Is.LessThan(0.2 * underFree), "the coil stagnates the rise under it");
             Assert.That(overCoil, Is.EqualTo(0), "nothing rises over it (its lee)");
-            Assert.That(same, Is.EqualTo(cells), "nothing of the body stands over the nozzle's lee in the rear discs' gap: the fountain there is model 59's");
-            Assert.That(blocked, Is.GreaterThan(0), "the canister's nozzle under the rear discs' gap blocks the fountain in its column (model 64)");
+            Assert.That(cells, Is.GreaterThan(0), "the gap's columns reach above the canister's lee");
+            Assert.That(same, Is.EqualTo(cells), "nothing of the body stands over the canister's lee in the rear discs' gap: the fountain there is model 59's");
+            Assert.That(blocked, Is.GreaterThan(0), "the canister's cone and nozzle under the rear discs' gap block the fountain in its columns (model 64)");
         }
 
         // The body's cost on the field over a line's 32 nodes laid under the resting drone and its allocation (Release; the
