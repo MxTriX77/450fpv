@@ -20,6 +20,9 @@
 // Version 1's rules (WakeObstacles.Version 1: each cell's porosity by K§10.3's covered fraction, the path's β the product of
 // √β_cell over its 1 m steps, the nearest wake alone, a porosity-free boost) are kept bit for bit for its logs and the kept
 // audits of older models.
+// The march leaps (w25-wind-cache, Leaps): where a step's cell is clear of obstacles (WakeObstacles.Clearance) for some
+// cells around, the steps that can only land in idle cells (no obstacle, and on the first march no side probe) are
+// skipped, never one that could act, so every cell's coefficients are the stepping march's, bit for bit.
 // Each cell then holds its wakes' coefficients; Sample evaluates them at a height and interpolates the four nearest
 // cell centres bilinearly. An obstacle outside the grid is not seen: the grid must reach 300 m upwind of the flying.
 //
@@ -98,6 +101,16 @@ namespace Fpv450.Sim.World
 
         /// <summary>The side probes' reach, cells each side (assumed: 16 m, a field road's gap up to about 3 H).</summary>
         public const int SideCells = WakeObstacles.NearCells;
+
+        /// <summary>
+        /// Whether a build's march leaps over the steps that the obstacles' clearance proves idle (the default; w25-wind-cache).
+        /// Off, it steps every metre, the march before the leaps: the same bits, slower (for the tests' and the bench's
+        /// comparison). Read once at the start of each build (Extents).
+        /// </summary>
+        public static bool Leaps = true;
+
+        // The march's steps per cell (2).
+        const int StepsPerCell = (int)(WakeObstacles.Cell / MarchStep);
 
         /// <summary>A side obstacle counts only where its spread weight φ reaches this (assumed).</summary>
         public const double SideMinWeight = 0.1;
@@ -179,6 +192,7 @@ namespace Fpv450.Sim.World
         readonly Cell[] _cells, _over;
         readonly double[] _y0, _y1;
         readonly WakeObstacles.Lane _lane;
+        bool _leaps; // this build's Leaps
 
         WakeGrid(WakeObstacles obstacles)
         {
@@ -299,12 +313,13 @@ namespace Fpv450.Sim.World
             AcrossZ = -sin;
         }
 
-        // Clears the cells, sets each group's crosswind extent for the direction and returns the march's steps: the part
-        // of a build every cell reads, before any cell is filled.
+        // Clears the cells, sets each group's crosswind extent for the direction (and the build's Leaps) and returns the
+        // march's steps: the part of a build every cell reads, before any cell is filled.
         int Extents()
         {
             WakeObstacles o = Obstacles;
             int nCells = o.NX * o.NZ;
+            _leaps = Leaps;
             Array.Clear(_cells, 0, _cells.Length);
             Array.Clear(_over, 0, _over.Length);
 
@@ -370,7 +385,11 @@ namespace Fpv450.Sim.World
                     s += (int)(hit.L / MarchStep); // past this obstacle: its wake does not reach, or its lane is clear
                     continue;
                 }
-                if ((s & 1) != 0 || !o.IsNear(q)) continue;
+                if ((s & 1) != 0 || !o.IsNear(q))
+                {
+                    s += Leap(o.Clearance(q) - WakeObstacles.NearCells); // the steps that can meet neither an obstacle nor a near cell
+                    continue;
+                }
 
                 // The side probes: the nearest obstacle cell to each side of the clear path at this distance.
                 int left = Probe(px, pz, -1), right = Probe(px, pz, 1);
@@ -424,7 +443,11 @@ namespace Fpv450.Sim.World
                 double d = s * MarchStep, px = cx + d * UpX, pz = cz + d * UpZ;
                 int q = o.CellAt(px, pz);
                 if (q < 0) return;
-                if (!o.IsObstacle(q)) continue;
+                if (!o.IsObstacle(q))
+                {
+                    s += Leap(o.Clearance(q)); // the steps that can meet no obstacle
+                    continue;
+                }
                 Through(px, pz, d - 0.5 * MarchStep, out Hit hit);
                 if (hit.H > below && hit.X <= ReachHeights * hit.H && Porosity(ref hit, lane, double.NegativeInfinity))
                 {
@@ -434,6 +457,16 @@ namespace Fpv450.Sim.World
                 s += (int)(hit.L / MarchStep);
             }
         }
+
+        /// <summary>
+        /// The steps after this one the march may skip, when every cell less than `cells` cells (Chebyshev) from this step's
+        /// cell is idle for it (the cells within `cells` − 1 of it). The next t = StepsPerCell·(cells − 2) − 1 steps move a
+        /// point at most t·MarchStep, cells − 2 cells less a step, along either axis (|UpX|, |UpZ| ≤ 1), so they land within
+        /// cells − 2 cells of this one: a cell and a step to spare for the rounding of the points and of their cells. A point
+        /// past the grid's edge ends the march either way (the path's points move monotonically, so the march never
+        /// re-enters the grid). 0 when the build does not leap.
+        /// </summary>
+        int Leap(int cells) => _leaps && cells > 2 ? StepsPerCell * (cells - 2) - 1 : 0;
 
         /// <summary>Sets the hit's porosity β to its obstacle's frontal porosity across the lane centred on the hit's point
         /// (WakeObstacles.Transmission), chords from `from` m upwind of it; false when the lane is clear (β = 1).</summary>

@@ -80,5 +80,59 @@ namespace Fpv450.Sim.Tests
             a.Wind.Wakes.Active.Sample(p.X, p.Z, 1, out WakeSample s);
             Assert.That(s.Speed != 1 || s.Turbulence != 1, Is.True, $"a wake at the start (speed {s.Speed}, turbulence {s.Turbulence})");
         }
+
+        [Test]
+        public void TheMapsLeapingBuildsAreTheSteppingBuildsBits()
+        {
+            // w25-wind-cache: every map's own obstacles (WindSetup.ForMap's wakes; the level does not enter the grid), built at
+            // bearings off the axes as a flight's draws are, with the march's leaps (WakeObstacles.Clearance, kept with the
+            // obstacles) and stepping every metre: the same bits.
+            try
+            {
+                foreach (string id in new[] { "test-range", "hunter-09", "farmland" })
+                {
+                    MapWorld map = id == "test-range" ? RangeScenarios.World : MapWorld.Load(RangeScenarios.Root, id);
+                    WakeObstacles obstacles = WindSetup.ForMap(map, WindLevel.Severe).Wakes.Obstacles();
+                    foreach (double deg in new[] { 3.7, 97.31, 211.25, 288.06 })
+                    {
+                        WakeGrid.Leaps = false;
+                        ulong stepping = WakeGrid.Build(obstacles, deg).Hash();
+                        WakeGrid.Leaps = true;
+                        WakeGrid leaping = WakeGrid.Build(obstacles, deg);
+                        Assert.That(leaping.Hash(), Is.EqualTo(stepping), $"{id} at {deg} deg");
+                        Assert.That(leaping.WakeCells, Is.GreaterThan(1000), $"{id} at {deg} deg has wakes");
+                    }
+                }
+            }
+            finally
+            {
+                WakeGrid.Leaps = true;
+            }
+        }
+
+        [Test]
+        public void TheSameStartBuiltTwiceStepsAndLeapsToTheSameBits()
+        {
+            // w25-wind-cache: one start built twice from a cleared cache, its first grid built stepping, then leaping (and the
+            // worker's rebuilds with it): the flight's log is the same, bit for bit.
+            DroneSpec spec = RepositoryDrone.Spec();
+            ulong stepping, leaping;
+            try
+            {
+                WakeGrid.Leaps = false;
+                WakeGridCache.Clear();
+                stepping = GoldenFlights.FlyRange(spec, out _, wind: WindSetup.ForMap(RangeScenarios.World, WindLevel.Windy));
+            }
+            finally
+            {
+                WakeGrid.Leaps = true;
+            }
+            WakeGridCache.Clear();
+            int misses = WakeGridCache.Misses;
+            leaping = GoldenFlights.FlyRange(spec, out FlightCore b, wind: WindSetup.ForMap(RangeScenarios.World, WindLevel.Windy));
+            Assert.That(WakeGridCache.Misses, Is.EqualTo(misses + 1), "the leaping start builds its own grid");
+            Assert.That(b.State.Step, Is.EqualTo(GoldenFlights.RangeSteps));
+            Assert.That(leaping, Is.EqualTo(stepping), "the leaping start's log is the stepping start's, bit for bit");
+        }
     }
 }

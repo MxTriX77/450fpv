@@ -15,6 +15,9 @@
 //   (the constructor's version 1: WakeLayout.Version) for its logs and the kept audits of older models.
 // - Obstacle cells (a top above 0) are grouped into 4-connected groups in row-major order (an iterative fill), so the
 //   wake grid knows each obstacle's crosswind width per direction (the bluff-body cavity, the wake's lateral spread).
+// - Each cell's clearance (w25-wind-cache): its Chebyshev distance, in cells, to the nearest obstacle cell, so the wake
+//   grid's march leaps over open ground it would only step through (WakeGrid.Leaps). It belongs to the obstacles alone,
+//   whatever the wind's bearing, level or draws, so it is built once with them and kept with them (WakeGridCache).
 // Upright volumes only: a box turns about the vertical (its yaw), a cylinder stands upright; the stand-ins' volumes are
 // all upright but for two small parts of the cellar head (task 1.3's handoff names it).
 // Frame (D-019): +X east, +Z north; cell (i, j) spans X0 + i·2 m .. + 2 m and Z0 + j·2 m .. + 2 m.
@@ -96,6 +99,7 @@ namespace Fpv450.Sim.World
         readonly double[] _top, _base;
         readonly int[] _group;
         readonly bool[] _near; // within NearCells (Chebyshev) of an obstacle cell
+        readonly int[] _clear; // the Chebyshev distance, in cells, to the nearest obstacle cell (Clearance)
 
         // The obstacles' volumes (porosity below 1), each one's yaw's sine and cosine, ln β (−∞ for a solid) over its D,
         // and each cell's list of the volumes overlapping it: cell k's are _list[_first[k] .. _first[k + 1]).
@@ -132,6 +136,7 @@ namespace Fpv450.Sim.World
                 _first = new int[n + 1];
                 _list = Array.Empty<int>();
                 MaxTop = Grouped(out Groups, out _group, out _near);
+                _clear = Clearances();
                 return;
             }
             for (int k = 0; k < n; k++) _base[k] = double.PositiveInfinity;
@@ -200,6 +205,7 @@ namespace Fpv450.Sim.World
             }
 
             MaxTop = Grouped(out Groups, out _group, out _near);
+            _clear = Clearances();
             _porosity = null;
         }
 
@@ -328,6 +334,42 @@ namespace Fpv450.Sim.World
             groupOf = group;
             nearMask = near;
             return maxTop;
+        }
+
+        // The clearance: each cell's Chebyshev distance, in cells, to the nearest obstacle cell (0 in one, NX + NZ with none in
+        // the grid), by the two-pass transform with unit steps to the 8 neighbours, which is exact for this metric (Rosenfeld
+        // and Pfaltz 1966). Integers only.
+        int[] Clearances()
+        {
+            int nx = NX, nz = NZ, n = nx * nz, far = nx + nz;
+            var clear = new int[n];
+            for (int j = 0; j < nz; j++)
+                for (int i = 0; i < nx; i++)
+                {
+                    int k = j * nx + i, d = _top[k] > 0 ? 0 : far;
+                    if (d > 0 && i > 0 && clear[k - 1] + 1 < d) d = clear[k - 1] + 1;
+                    if (d > 0 && j > 0)
+                    {
+                        if (clear[k - nx] + 1 < d) d = clear[k - nx] + 1;
+                        if (i > 0 && clear[k - nx - 1] + 1 < d) d = clear[k - nx - 1] + 1;
+                        if (i < nx - 1 && clear[k - nx + 1] + 1 < d) d = clear[k - nx + 1] + 1;
+                    }
+                    clear[k] = d;
+                }
+            for (int j = nz - 1; j >= 0; j--)
+                for (int i = nx - 1; i >= 0; i--)
+                {
+                    int k = j * nx + i, d = clear[k];
+                    if (d > 0 && i < nx - 1 && clear[k + 1] + 1 < d) d = clear[k + 1] + 1;
+                    if (d > 0 && j < nz - 1)
+                    {
+                        if (clear[k + nx] + 1 < d) d = clear[k + nx] + 1;
+                        if (i < nx - 1 && clear[k + nx + 1] + 1 < d) d = clear[k + nx + 1] + 1;
+                        if (i > 0 && clear[k + nx - 1] + 1 < d) d = clear[k + nx - 1] + 1;
+                    }
+                    clear[k] = d;
+                }
+            return clear;
         }
 
         /// <summary>The largest integer at or below x (|x| below 2^31), by a cast and one comparison.</summary>
@@ -514,6 +556,10 @@ namespace Fpv450.Sim.World
 
         /// <summary>Whether cell k lies within NearCells of an obstacle cell.</summary>
         public bool IsNear(int k) => _near[k];
+
+        /// <summary>Cell k's clearance: its Chebyshev distance, in cells, to the nearest obstacle cell (0 for an obstacle cell,
+        /// NX + NZ when the grid has none). A cell is near exactly when its clearance is NearCells or less.</summary>
+        public int Clearance(int k) => _clear[k];
 
         /// <summary>Cell k's centre, world X and Z, m.</summary>
         public void Centre(int k, out double x, out double z)
