@@ -2265,9 +2265,34 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>The tether table a drone flies: model 63's for model 63's drone (no housing), model 70's for model 70's (its
-        /// nozzle straight on the canister's 15°: Model70Drone), else the file's.</summary>
+        /// nozzle straight on the canister's 15°: Model70Drone), model 110's exit for a drone on models 74–110's canister (SkidsDrone),
+        /// else the file's.</summary>
         public static Tether.TetherTable TetherFor(DroneSpec spec, Tether.TetherTable table) =>
-            spec.Coil.Housing < 0 ? Model63Tether(table) : OnModel70sNozzle(spec) ? Model70Tether(table) : table;
+            spec.Coil.Housing < 0 ? Model63Tether(table) : OnModel70sNozzle(spec) ? Model70Tether(table)
+            : OnModel110sNozzle(spec) ? Model110Tether(table) : table;
+
+        /// <summary>
+        /// tether.json as models 74–110 flew it, for a drone on their canister (15° rear-down, the nozzle bent 12.5° to 27.5°): the
+        /// line leaving that nozzle's tip, (0, −0.184287, −0.199435); every other row the file's (w24-flight-fixes 1.2 hung the
+        /// canister as photo W shows it and moved only this row: the direction stays 27.5° down).
+        /// </summary>
+        public static Tether.TetherTable Model110Tether(Tether.TetherTable table)
+        {
+            var rows = (Tether.TetherRow[])table.Rows.Clone();
+            for (int i = 0; i < rows.Length; i++)
+                if (rows[i].Name == "spool.exit_position_m") rows[i].Values = new[] { 0, -0.184287, -0.199435 };
+            return new Tether.TetherTable(rows, table.ContentHash);
+        }
+
+        /// <summary>Whether a drone's canister hangs as at models 74–110 (its coil_nozzle capsule's aft core end at y −0.178284;
+        /// w24-flight-fixes 1.2's, on photo W's 7°, at −0.15095).</summary>
+        public static bool OnModel110sNozzle(DroneSpec spec)
+        {
+            if (spec.Coil.Housing < 0 || spec.Contacts == null) return false;
+            foreach (Contact.ContactShape s in spec.Contacts.Shapes)
+                if (s.Name == "coil_nozzle") return DetMath.Abs(s.A.Y - -0.178284) < 1e-9;
+            return false;
+        }
 
         /// <summary>Whether a drone's nozzle runs straight on its canister's 15° as at models 64–70 (its coil_nozzle capsule's aft core
         /// end at y −0.166717; model 74's, bent to 27.5°, at −0.178284).</summary>
