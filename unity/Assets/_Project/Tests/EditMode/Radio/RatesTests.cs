@@ -61,14 +61,14 @@ namespace Fpv450.Tests.Radio
                 Assert.IsFalse(File.Exists(FcSettingsStore.PathIn(dir)), "loading writes nothing");
                 AssertSame(FcSettingsStore.PlayerDefault, s, "no file: FcSettingsStore.PlayerDefault");
 
-                // The screen's rows, in the configurator's units: the rate profile the pilot flies (FpvPrep's presets and
-                // the pilot's saved quad configs, D-076), and the throttle curve flat at the 2 kg hover (fc-profiles §2c).
+                // The screen's rows, in the configurator's units: the rates the pilot named their own (fc-profiles §2,
+                // D-150), and a throttle curve of the pilot's quads lifting the 2 kg bottle off at about 35 % (LiftoffTests).
                 double Shown(string name) => Row(name).Shown(s);
-                Assert.AreEqual(new[] { 50.0, 220, 0.45 }, new[] { Shown("roll_rc_rate"), Shown("roll_srate"), Shown("roll_expo") }, "roll");
-                Assert.AreEqual(new[] { 50.0, 220, 0.45 }, new[] { Shown("pitch_rc_rate"), Shown("pitch_srate"), Shown("pitch_expo") }, "pitch");
-                Assert.AreEqual(new[] { 80.0, 240, 0.2 }, new[] { Shown("yaw_rc_rate"), Shown("yaw_srate"), Shown("yaw_expo") }, "yaw");
-                Assert.AreEqual(new[] { 52.0, 50 }, new[] { s.thr_mid, s.thr_expo }, "thr_mid, thr_expo (CLI)");
-                Assert.AreEqual(new[] { 0.52, 0.5 }, new[] { Shown("thr_mid"), Shown("thr_expo") }, "thr_mid, thr_expo (shown)");
+                Assert.AreEqual(new[] { 50.0, 250, 0.45 }, new[] { Shown("roll_rc_rate"), Shown("roll_srate"), Shown("roll_expo") }, "roll");
+                Assert.AreEqual(new[] { 50.0, 250, 0.45 }, new[] { Shown("pitch_rc_rate"), Shown("pitch_srate"), Shown("pitch_expo") }, "pitch");
+                Assert.AreEqual(new[] { 90.0, 300, 0.2 }, new[] { Shown("yaw_rc_rate"), Shown("yaw_srate"), Shown("yaw_expo") }, "yaw");
+                Assert.AreEqual(new[] { 100.0, 48 }, new[] { s.thr_mid, s.thr_expo }, "thr_mid, thr_expo (CLI)");
+                Assert.AreEqual(new[] { 1.0, 0.48 }, new[] { Shown("thr_mid"), Shown("thr_expo") }, "thr_mid, thr_expo (shown)");
                 // Not on the screen in v1, from the same profile (D-076): the deadband, the RC smoothing, the
                 // feedforward's shaping, and the feedforward gains of the builder whose PIDs the sim flies.
                 Assert.AreEqual(new[] { 4.0, 5 }, new[] { s.deadband, s.yaw_deadband }, "deadband / yaw_deadband");
@@ -154,8 +154,8 @@ namespace Fpv450.Tests.Radio
             // The ends of the default curves are the column's full-stick rates; the throttle reaches full.
             var d = new RatePreview();
             d.From(FcSettingsStore.PlayerDefault);
-            Assert.That(d.Rate[0][RatePreview.Points - 1], Is.EqualTo(220).Within(1e-9));
-            Assert.That(d.Rate[2][RatePreview.Points - 1], Is.EqualTo(240).Within(1e-9));
+            Assert.That(d.Rate[0][RatePreview.Points - 1], Is.EqualTo(250).Within(1e-9));
+            Assert.That(d.Rate[2][RatePreview.Points - 1], Is.EqualTo(300).Within(1e-9));
             Assert.That(d.Throttle[RatePreview.Points - 1], Is.EqualTo(1).Within(1e-12));
         }
 
@@ -211,12 +211,12 @@ namespace Fpv450.Tests.Radio
         [Test]
         public void ACorruptFileFallsBackToTheDefaultsWithAMessage()
         {
-            string Settings(string body) => "{\n  \"format\": \"fpv450 fc settings 2\",\n  \"settings\": {\n    " + body + "\n  }\n}\n";
+            string Settings(string body) => "{\n  \"format\": \"fpv450 fc settings 3\",\n  \"settings\": {\n    " + body + "\n  }\n}\n";
             (string what, string text, string message)[] cases =
             {
-                ("cut short", "{\n  \"format\": \"fpv450 fc settings 2\",\n  \"settings\": {\n    \"roll_rc_rate\": 5.5,", "JSON line"),
+                ("cut short", "{\n  \"format\": \"fpv450 fc settings 3\",\n  \"settings\": {\n    \"roll_rc_rate\": 5.5,", "JSON line"),
                 ("not text", "\u0001\u0002\u0003", "JSON line 1"),
-                ("another file", "{ \"format\": \"fpv450 calibration 1\", \"settings\": {} }", "is not fpv450 fc settings 2"),
+                ("another file", "{ \"format\": \"fpv450 calibration 1\", \"settings\": {} }", "is not fpv450 fc settings 3"),
                 ("out of range", Settings("\"roll_rc_rate\": 300"), "'roll_rc_rate' 300 is outside Betaflight's 1–200"),
                 ("not whole", Settings("\"thr_mid\": 50.5"), "'thr_mid' 50.5 is not a whole number"),
                 ("a name Betaflight lacks", Settings("\"rol_rc_rate\": 5.5"), "no Betaflight setting 'rol_rc_rate'"),
@@ -246,8 +246,9 @@ namespace Fpv450.Tests.Radio
             }
         }
 
-        // D-076: the defaults win over a stale save. Format 1 was written with the sim core's FcSettings.Default (before
-        // D-066) or with D-066's player default; reading one, today's defaults replace every value that was a default
+        // D-076, D-150: the defaults win over a stale save. Format 1 was written with the sim core's FcSettings.Default
+        // (before D-066) or with D-066's player default; format 2 with D-076's player default, its throttle 52 / 50 or the
+        // 65 / 43 D-125 settled as the default-to-be. Reading one, today's defaults replace every value that was a default
         // then, and a value the pilot changed stays. A file in today's format keeps every value, even an old default's.
         // Reading writes nothing; the next save writes today's format, which reads back the same.
         [Test]
@@ -259,11 +260,16 @@ namespace Fpv450.Tests.Radio
                 "\"pitch_expo\": 34", "\"yaw_rc_rate\": 8.5", "\"yaw_srate\": 26", "\"yaw_expo\": 15" };
             string[] rows50 = { "\"roll_rc_rate\": 5", "\"roll_srate\": 22", "\"roll_expo\": 45", "\"pitch_rc_rate\": 5", "\"pitch_srate\": 22",
                 "\"pitch_expo\": 45", "\"yaw_rc_rate\": 8" };
+            // Format 2's rate rows as D-076's default wrote them, roll's max rate apart.
+            string[] rows2 = { "\"roll_rc_rate\": 5", "\"roll_expo\": 45", "\"pitch_rc_rate\": 5", "\"pitch_srate\": 22", "\"pitch_expo\": 45",
+                "\"yaw_rc_rate\": 8", "\"yaw_srate\": 24", "\"yaw_expo\": 20" };
 
             FcSettings midMoved = FcSettingsStore.PlayerDefault;
             midMoved.thr_mid = 78;
             FcSettings yawMoved = FcSettingsStore.PlayerDefault;
-            yawMoved.yaw_srate = 30; yawMoved.thr_expo = 80; yawMoved.airmode = true;
+            yawMoved.yaw_srate = 28; yawMoved.thr_expo = 80; yawMoved.airmode = true;
+            FcSettings rollMoved = FcSettingsStore.PlayerDefault;
+            rollMoved.roll_srate = 27;
             FcSettings oldValues = FcSettingsStore.PlayerDefault;
             oldValues.roll_rc_rate = oldValues.pitch_rc_rate = 5.5; oldValues.roll_srate = oldValues.pitch_srate = 22.5; oldValues.roll_expo = oldValues.pitch_expo = 34;
             oldValues.yaw_rc_rate = 8.5; oldValues.yaw_srate = 26; oldValues.yaw_expo = 15; oldValues.thr_mid = 50; oldValues.thr_expo = 10; oldValues.deadband = 2;
@@ -275,11 +281,22 @@ namespace Fpv450.Tests.Radio
                 // The rows as D-066's build wrote them, yaw's max rate and thr_expo moved; and two settings off the screen,
                 // one at its default then (deadband 2) and one changed (airmode on, off the default since D-086).
                 ("format 1 from D-066, yaw_srate and thr_expo moved",
-                    Json("fpv450 fc settings 1", rows50.Concat(new[] { "\"yaw_srate\": 30", "\"yaw_expo\": 20", "\"thr_mid\": 100", "\"thr_expo\": 80",
+                    Json("fpv450 fc settings 1", rows50.Concat(new[] { "\"yaw_srate\": 28", "\"yaw_expo\": 20", "\"thr_mid\": 100", "\"thr_expo\": 80",
                         "\"deadband\": 2", "\"airmode\": true" }).ToArray()), yawMoved),
+                // The rows as D-076's build wrote them with D-125's 52 / 50: every one today's default.
+                ("format 2 of D-076's default, 52/50",
+                    Json("fpv450 fc settings 2", rows2.Concat(new[] { "\"roll_srate\": 22", "\"thr_mid\": 52", "\"thr_expo\": 50" }).ToArray()),
+                    FcSettingsStore.PlayerDefault),
+                // The pilot's own save: D-076's rates and the 65 / 43 D-125 settled. Every one today's default.
+                ("format 2 of the pilot's save, 65/43",
+                    Json("fpv450 fc settings 2", rows2.Concat(new[] { "\"roll_srate\": 22", "\"thr_mid\": 65", "\"thr_expo\": 43" }).ToArray()),
+                    FcSettingsStore.PlayerDefault),
+                // The same with roll's max rate moved to 270 °/s: the pilot's roll stays, pitch and the rest move.
+                ("format 2 of the pilot's save, roll_srate moved",
+                    Json("fpv450 fc settings 2", rows2.Concat(new[] { "\"roll_srate\": 27", "\"thr_mid\": 65", "\"thr_expo\": 43" }).ToArray()), rollMoved),
                 // Today's format: the same values are the pilot's now.
-                ("format 2 holding old defaults' values",
-                    Json("fpv450 fc settings 2", rows55.Concat(new[] { "\"thr_mid\": 50", "\"thr_expo\": 10", "\"deadband\": 2" }).ToArray()), oldValues),
+                ("format 3 holding old defaults' values",
+                    Json("fpv450 fc settings 3", rows55.Concat(new[] { "\"thr_mid\": 50", "\"thr_expo\": 10", "\"deadband\": 2" }).ToArray()), oldValues),
             };
             string dir = TempDir();
             try
@@ -296,7 +313,7 @@ namespace Fpv450.Tests.Radio
                     TestContext.WriteLine(what + ": " + string.Join(", ", FcSettingRow.Rows.Select(r => r.Name + " " + r.Get(s).ToString("R", CultureInfo.InvariantCulture))));
 
                     FcSettingsStore.Save(dir, s);
-                    StringAssert.StartsWith("{\n  \"format\": \"fpv450 fc settings 2\",", File.ReadAllText(path), what + ": saved in today's format");
+                    StringAssert.StartsWith("{\n  \"format\": \"fpv450 fc settings 3\",", File.ReadAllText(path), what + ": saved in today's format");
                     AssertSame(s, FcSettingsStore.Load(dir, out error), what + ": saved and read back");
                     Assert.IsNull(error, what);
                 }

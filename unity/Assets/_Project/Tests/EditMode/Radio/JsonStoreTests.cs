@@ -207,7 +207,7 @@ namespace Fpv450.Tests.Radio
         // Today's format as FcSettingsStore writes it: every row, then each other setting off the player default.
         static readonly string FcSettingsFile = Lines(
             "{",
-            "  \"format\": \"fpv450 fc settings 2\",",
+            "  \"format\": \"fpv450 fc settings 3\",",
             "  \"settings\": {",
             "    \"roll_rc_rate\": 6,",
             "    \"roll_srate\": 25,",
