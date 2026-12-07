@@ -4,7 +4,7 @@
   "tails": [
     {
       "of": "canister",
-      "note": "aft of the canister's body along its axis (drone.json's canister notes): the cone from the Ø0.101 m body to a Ø24 mm collar over 0.047 m, then the aluminium nozzle, Ø18 mm over 0.070 m, its further 12.5° bend at the collar left out (assumed: 0.3 % of the hull's volume)",
+      "note": "aft of the canister's body along its axis (drone.json's canister notes): the cone from the Ø0.101 m body to a Ø24 mm collar over 0.047 m, then the aluminium nozzle, Ø18 mm over 0.070 m, its further 20.5° bend at the collar left out (assumed, w24-flight-fixes 1.2: the bent tube is 0.4 % of the hull's volume, 24 mm off the straight line at its tip; it lies behind the body front-on and above its rear rim, the hull's lowest point, either way, so the frontal area and the size do not see it)",
       "segments": [
         {"length_m": 0.047, "d0_m": 0.101, "d1_m": 0.024},
         {"length_m": 0.070, "d0_m": 0.018, "d1_m": 0.018}

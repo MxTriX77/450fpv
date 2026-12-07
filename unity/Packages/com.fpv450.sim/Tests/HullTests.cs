@@ -103,7 +103,7 @@ namespace Fpv450.Sim.Tests
             double t = 22.4 * DegToRad, v = 20.5;
             var cruise = new Double3(0, v * Math.Sin(t), v * Math.Cos(t));
             Double3 m = aero.Hull(cruise);
-            // By hand: L/H = 0.177 / 0.295 lies under the measured 0.75, so the 0.75 curve, between 19.91° (−0.0756) and 22.96° (−0.0862).
+            // By hand: L/H = 0.199 / 0.2775 (0.718 on photo W's hang; 0.177 / 0.295 on the 15° one) lies under the measured 0.75, so the 0.75 curve, between 19.91° (−0.0756) and 22.96° (−0.0862).
             double ratio = spec.HullSize.Z / spec.HullSize.Y;
             Assert.That(ratio, Is.LessThan(0.75));
             double cm = -0.0756 + (22.4 - 19.91) / (22.96 - 19.91) * (-0.0862 + 0.0756);
