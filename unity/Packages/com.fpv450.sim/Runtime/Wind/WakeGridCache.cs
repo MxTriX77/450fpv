@@ -6,10 +6,14 @@
 //   bits; the grid is a pure function of them (WakeGrid's header, WakeGrid.Version within the process). A flight with
 //   the same layout and bearing (a restart with the same seed, a replay, a test's second flight) gets a copy of the
 //   kept grid, bit for bit what a build gives; the same layout at another bearing shares the obstacle grid and builds.
+// - The obstacle grid carries its clearance (WakeObstacles.Clearance, w25-wind-cache), the map's open ground that the
+//   build's march leaps over (WakeGrid.Leaps): a function of the layout alone (not of the level, the seed or any draw),
+//   built once with the obstacles and so kept with them, under the same key. A new bearing (every new seed's R) still
+//   builds its grid, only faster where the map is open.
 // - The kept grid is never handed out: each flight's worker owns its copy and rebuilds it in place as the wind turns.
 // - Load time only: the FlightCore constructor (through WindField's) calls it, never a step. Its memory is one obstacle
-//   grid and one wake grid (since WakeGrid version 2 each cell holds two wakes: on the test range's 256 × 256 cells about
-//   17 MB, on the farmland's 500 × 500 about 64 MB), held for the process.
+//   grid (its clearance 4 bytes a cell: 1 MB on the farmland) and one wake grid (since WakeGrid version 2 each cell holds
+//   two wakes: on the test range's 256 × 256 cells about 17 MB, on the farmland's 500 × 500 about 64 MB), held for the process.
 
 using System;
 using Fpv450.Sim.World;
