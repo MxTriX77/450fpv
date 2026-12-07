@@ -88,7 +88,7 @@ def test_params_conform(variant):
 
 
 @pytest.mark.parametrize("change, words", [
-    (lambda p: p.update(payload_kg=2.5), "outside the spec's setting"),
+    (lambda p: p.update(payload_kg=3.5), "outside the spec's setting"),
     (lambda p: p.update(layout="legs_up"), "legs_off or bottle"),
     (lambda p: p["arm"].update(width_m=0.032, mount_width_m=0.028), "narrower"),
     (lambda p: p["bottle"].update(cap_d_m=0.020), "neck, its cap and its body"),
