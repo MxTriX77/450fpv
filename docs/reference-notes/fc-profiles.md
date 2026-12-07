@@ -34,17 +34,17 @@ The sources are the pilot's own tool **FpvPrep** (`https://github.com/MxTriX77/F
 
 Betaflight ACTUAL rates: the centre sensitivity and the full-stick rate are in °/s, and expo runs 0–1.
 
-| Setting (Betaflight CLI) | OTU factory ("sharp") | **Pilot's flown set ("ideal")** | FpvPrep standard heavy-quad set | **Player default** (D-076, §2b) | **Sim default** (the core's tests) |
+| Setting (Betaflight CLI) | OTU factory ("sharp") | **Pilot's flown set ("ideal")** | FpvPrep standard heavy-quad set | **Player default** (D-150, §2d) | **Sim default** (the core's tests) |
 |---|---|---|---|---|---|
 | `rates_type` | ACTUAL | ACTUAL | ACTUAL | **ACTUAL** | ACTUAL |
 | roll / pitch centre (`*_rc_rate` × 10) | 70 | 50 | 50 | **50** | **55** |
-| roll / pitch full stick (`*_srate` × 10) | 150 | 250 | 220 | **220** | **225** |
+| roll / pitch full stick (`*_srate` × 10) | 150 | 250 | 220 | **250** | **225** |
 | roll / pitch expo (`*_expo` / 100) | 0 | 0.45 | 0.45 | **0.45** | **0.34** |
-| yaw centre | 70 | 90 | 80 | **80** | **85** |
-| yaw full stick | 150 | 300 | 240 | **240** | **260** |
+| yaw centre | 70 | 90 | 80 | **90** | **85** |
+| yaw full stick | 150 | 300 | 240 | **300** | **260** |
 | yaw expo | 0 | 0.20 | 0.20 | **0.20** | **0.15** |
-| `thr_mid` | 50 | 50 | builder's | **52** (§2c) | **50** |
-| `thr_expo` | 0 | 25 | builder's | **50** (§2c) | **10** |
+| `thr_mid` | 50 | 50 | builder's | **100** (§2d) | **50** |
+| `thr_expo` | 0 | 25 | builder's | **48** (§2d) | **10** |
 | `deadband` / `yaw_deadband` | 0 / 0 | 3 / 3 | 4 / 5 | **4 / 5** | **2 / 2** |
 | `rc_smoothing_auto_factor` | 30 | 60 | 80 | **80** | **50** |
 | `f_roll` / `f_pitch` (feedforward) | 80 | 40 | builder's, with `feedforward_transition 40`, `jitter_factor 12`, `boost 0` | **80**, with `feedforward_transition 40`, `jitter_factor 12`, `boost 0` | **50** |
@@ -56,7 +56,7 @@ Betaflight ACTUAL rates: the centre sensitivity and the full-stick rate are in �
 
 **How the sim default was set:** the pilot's flown set moved **25 % of the way toward the factory set**, and **throttle moved 60 %**, because the pilot stressed it: "especially throttle - you dont always get the chance to set comfortable throttle". These are named, tunable defaults. The pilot adjusts them after MVP-1.
 
-**Since D-066 the player flies its own default,** not the sim default column: §2a's, and since D-076 §2b's, the player default column. The sim core's `FcSettings.Default` keeps the sim default column as the fixed controller of its tests and golden flights. Moving it means re-recording the goldens, audited case by case.
+**Since D-066 the player flies its own default,** not the sim default column: §2a's, since D-076 §2b's, and since D-150 §2d's, the player default column. The sim core's `FcSettings.Default` keeps the sim default column as the fixed controller of its tests and golden flights. Moving it means re-recording the goldens, audited case by case.
 
 ## 2a. The player's default (D-066)
 
@@ -202,6 +202,39 @@ So the stick's gain at the hover sets what the pilot feels, and the physics is n
 
 - **The hover stick moves up:** 33.3 / 42.5 / 53.5 % at 0 / 1 / 2 kg on 52 / 50, against 31.8 / 37.8 / 44.0 % on the pilot's save. The liftoff is 33.1 / 41.2 / 51.4 %: inside the pilot's 30–45 % (D-066) at 0 and 1 kg, not at 2 kg. The OSD's throttle (the stick from `min_check`, D-080) reads about 51 % in the 2 kg hover, against 41 % on the pilot's save. Betaflight 2025.12's hover point would keep the stick lower with the same flat part, but it is past 4.5.
 - **The pilot's save is kept:** it holds `thr_mid` 78 (their own, set before D-066) and `thr_expo` 36. A fresh profile, or Calibrate → Rates → Defaults, gives 52 / 50. The file's format stays 2: a saved file holds its throttle.
+
+## 2d. Swifter rates and an earlier liftoff (D-150)
+
+The pilot, 2026-12-07: the default rates "a tad bit more swift as they are in my FpvPrep profiles", and the throttle curve "a bit more powerful - let it lift off at around 35".
+
+**The rates.** The default already was FpvPrep's set (§2b), so the swifter set is the one the pilot named their own (§2's flown set): roll and pitch 50 / 250 °/s, expo 0.45; yaw 90 / 300 °/s, expo 0.20. The centre stays; full stick is 14 % faster on roll and pitch, 25 % on yaw. With the player default's deadband (4 / 5), in °/s:
+
+| Stick | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 | 1.0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Roll and pitch before (50 / 220 / 0.45) | 5.4 | 13.2 | 22.9 | 34.6 | 48.9 | 66.6 | 89.2 | 119.3 | 161.0 | 220.0 |
+| Roll and pitch after (50 / 250 / 0.45) | 5.6 | 13.8 | 24.3 | 37.3 | 53.2 | 73.1 | 98.8 | 133.3 | 181.5 | 250.0 |
+| Yaw before (80 / 240 / 0.20) | 8.3 | 20.1 | 34.4 | 51.5 | 71.4 | 94.6 | 121.6 | 153.6 | 192.3 | 240.0 |
+| Yaw after (90 / 300 / 0.20) | 9.6 | 23.5 | 40.8 | 61.7 | 86.3 | 115.2 | 149.2 | 189.6 | 238.9 | 300.0 |
+
+**The throttle: `thr_mid` 100, `thr_expo` 48.** Measured headless as §2b and §2c (`LiftoffTests`: the session's setup, Calm, a full pack, legs on, flat ground; the hover held 100 m up; the liftoff on a slow ramp). The stick, as a % of its travel, is shown liftoff / hover. The 3 kg row flies drone.json with its payload range raised in the test only, until the setup's cargo reaches 3 kg (D-149).
+
+| Bottle | All up | Mixer throttle | D-125's 65 / 43 (the pilot's save) | The old default 52 / 50 | **The default 100 / 48** |
+|---|---|---|---|---|---|
+| 0.8 kg | 4.76 kg | 43.3 / 44.2 % | 36.3 / 37.3 | 39.4 / 40.7 | **30.5 / 31.1** |
+| 1 kg | 4.96 kg | 44.6 / 45.5 % | 37.7 / 38.7 | 41.2 / 42.5 | **31.4 / 32.0** |
+| 2 kg | 5.96 kg | 50.4 / 51.5 % | 44.5 / 46.1 | 51.4 / 53.5 | **36.0 / 37.0** |
+| 3 kg | 6.96 kg | 56.3 / 57.4 % | 52.6 / 54.4 | 62.4 / 64.1 | **41.0 / 42.0** |
+
+- **Flown on its own curve,** the stick raised 0.5 % a second, the 2 kg drone lifts off at **35.9 %** of stick.
+- **Why `thr_mid` 100:** it is the builder's shape most of the pilot's quads fly (§2b; only the OTU builds keep 50 / x), and it keeps the liftoff well inside D-066's 30–45 % at every cargo from 0.8 to 3 kg. A lower `thr_mid` with a higher expo flattens the 2 kg hover, but only on the ranges' edges (derived: every whole-number curve through Betaflight's table on the mixer throttles above). The flattest that keeps every cargo inside 30–45 %, 67 / 66, has a slope of 0.85 at the 2 kg hover, with liftoff at 30.2 / 37.4 / 44.9 % for 0.8 / 2 / 3 kg; flatter ones leave the range (near 53 / 100: 27 % at 0.8 kg, past 70 % at 3 kg).
+- **Why 48:** the second most common curve in the pilot's saved configs, and two presets' (§2b). The most common, 100 / 36, lifts the 2 kg drone off at 39.6 %, outside 35 ± 3. 100 / 50 (35.4 %) is in no config, and 100 / 55 (33.6 %, one quad) lifts 0.8 kg off at 28.9 %, under 30.
+- **The cost, the pilot's trade (D-150):** at the 2 kg hover a point of stick moves the mixer throttle 1.168 points, **1.61 times** 65 / 43's 0.726, and more than the pilot's 78 / 36 (0.874, §2c) that made the hover hard to find. With 0.8 or 1 kg it is 1.379 against 0.884. The climb for 1 % of stick over the 2 kg hover is 0.276 m/s after 1 s and 0.500 m/s after 2 s, against 0.171 and 0.311 on 65 / 43.
+- **The OSD's throttle** (the stick from `min_check`, D-080) reads about 34 % in the 2 kg hover.
+
+**The file (format 3).** `fc-settings.json` now reads `"fpv450 fc settings 3"`.
+- **A format-2 file** was written with D-076's default: the rates 50 / 220 / 0.45 and 80 / 240 / 0.20, the throttle 52 / 50, or the 65 / 43 D-125 settled as the default-to-be.
+- **Reading one:** every value equal to one of those takes today's default; any other value is the pilot's own and stays. The pilot's own save holds exactly those rates and 65 / 43, so it reads as all today's defaults.
+- **A format-1 file** is read as before (§2b). Reading writes nothing, and the next change saves format 3.
 
 ## 3. Other class data from FpvPrep's notes
 - **Liftoff and hover power.** A loaded heavy quad lifted off at **about 62 % motor power**. Its builder had shaped the throttle as `thr_mid 100, thr_expo 100`, so power = 1 − (1 − stick)³, which spreads the last 10 % of power over almost half the stick. FpvPrep had calculated hover at 31–52 %; the real drone needed more. **Use this as a plant-realism check:** a loaded Svinoriz should lift off around 50–65 % motor power.
