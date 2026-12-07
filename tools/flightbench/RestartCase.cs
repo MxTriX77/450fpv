@@ -18,7 +18,9 @@ namespace Fpv450.FlightBench
     // bad event (a leg's or a tip's, an impact, a crash, a tunnel) and when, a leg lost before 0.05 s, and how far each moved. PASS
     // needs no start to throw, none to lose a leg or make a bad event, and every start to move less than 0.5 mm and 0.1°. Each
     // start's wall time is the core's construction (the set-down and a refused start's settle), on the thread that builds it.
-    // `--restarts [N]`, 30 by default (the gate's 30 presses).
+    // Each start's first wake grid and its flight (every step's state, StateDump.Hash) are hashed, so a run with the wake march
+    // stepping every metre (`--no-leaps`, WakeGrid.Leaps off; w25-wind-cache) compares bit for bit with one that leaps.
+    // `--restarts [N] [--no-leaps]`, 30 by default (the gate's 30 presses).
     internal static class RestartCase
     {
         const double Payload = 1.7, Seconds = 2, Early = 0.05, StillMove = 0.5e-3, StillTurn = 0.1, RadToDeg = 57.29577951308232;
@@ -27,15 +29,16 @@ namespace Fpv450.FlightBench
             k == EventKind.Crash || k == EventKind.Tunnel || k == EventKind.Impact || k >= EventKind.LegSet && k <= EventKind.PieceDropped
             || k == EventKind.TipFreed || k == EventKind.TipPloughed;
 
-        internal static bool Run(int restarts)
+        internal static bool Run(int restarts, bool leaps)
         {
+            WakeGrid.Leaps = leaps;
             MapWorld map = MapWorld.Load(RangeScenarios.Root, HeavyFlight.Map);
             DroneSpec spec = PoweredFlightCase.Drone();
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong materialsHash);
             SurfaceTable surfaces = SurfaceTable.Parse(File.ReadAllText(Path.Combine(RangeScenarios.Root, SurfaceTable.RelativePath)));
             var load = new Loadout { Payload = Payload, Legs = true, CoilPaidOut = 0 };
             Console.WriteLine($"restarts: {restarts} at {HeavyFlight.Map}'s legs-on start point, {Payload:F1} kg, legs on, Severe wind, the Severe thunderstorm, "
-                + $"the line on; {Seconds:F0} unarmed seconds each");
+                + $"the line on; {Seconds:F0} unarmed seconds each; the wake march {(leaps ? "leaping" : "stepping every metre (--no-leaps)")}");
             bool ok = true;
             var outcomes = new int[4];
             var move = new double[4];
@@ -65,6 +68,7 @@ namespace Fpv450.FlightBench
                 }
                 double startMs = (Stopwatch.GetTimestamp() - t0) * 1000.0 / Stopwatch.Frequency;
                 using WindField air = core.Wind;
+                ulong grid = air.Wakes.Active.Hash(), flight = 0xCBF29CE484222325UL;
                 SetDownOutcome outcome = core.Contacts.StartOutcome;
                 Double3 p0 = core.State.Position;
                 Quat q0 = core.State.Attitude;
@@ -73,7 +77,9 @@ namespace Fpv450.FlightBench
                 int steps = (int)(Seconds / FlightCore.Dt + 0.5);
                 for (int k = 0; k < steps; k++)
                 {
-                    core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs });
+                    var stick = new StickSample { HostUs = core.State.Step * FlightCore.StepUs };
+                    core.Advance(stick);
+                    flight = (flight ^ StateDump.Hash(core.State, stick)) * 0x100000001B3UL;
                     for (int e = 0; e < core.Events.Count && bad == null; e++)
                         if (Bad(core.Events[e].Kind))
                             bad = core.Events[e].Kind + " at " + (core.State.Step * FlightCore.Dt).ToString("F3") + " s"
@@ -87,8 +93,8 @@ namespace Fpv450.FlightBench
                 slowest[(int)outcome] = Math.Max(slowest[(int)outcome], startMs);
                 bool good = bad == null && outcome != SetDownOutcome.None && moved < StillMove && turned < StillTurn;
                 ok &= good;
-                Console.WriteLine($"  restart {i} (seed 0x{seed:X}): {outcome}, start {startMs:F1} ms, moved {moved * 1e3:F3} mm, turned {turned:F4} deg, {bad ?? "no bad event"}"
-                    + (good ? "" : ": FAIL"));
+                Console.WriteLine($"  restart {i} (seed 0x{seed:X}): {outcome}, start {startMs:F1} ms, moved {moved * 1e3:F3} mm, turned {turned:F4} deg, {bad ?? "no bad event"}, "
+                    + $"grid 0x{grid:X16}, flight 0x{flight:X16}" + (good ? "" : ": FAIL"));
             }
             Console.WriteLine($"  {outcomes[1]} on the four tips, {outcomes[2]} on the frame, {outcomes[3]} refused and settled, {outcomes[0]} not set down");
             for (int o = 1; o < 4; o++)
