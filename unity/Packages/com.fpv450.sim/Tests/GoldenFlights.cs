@@ -1110,7 +1110,11 @@ namespace Fpv450.Sim.Tests
         // body rate 107 °/s against 87 (the Calm gusts near the ground at the touchdown's bounce), the same 3 impacts, at rest 0.2491 m
         // up on 4 pairs, 18.2 mm from 98's end.
         // w17-four-legs 1.3 (the four legs on their tips, photo W's aluminium legs in printed sockets): re-recorded once; was model 105's 0x6E2473430C3C1DA3 (Model105ContactHash, kept with the skids' fixture and the switch, OnTheSkidsEachGoldenIsModel105s). It moves by the four legs' tips: set down in belt_bare at the start, then the landing on them (the tips' law, the sockets' play), and the mass.
-        public const ulong ContactHash = 0xBD2FEF11CC86E12DUL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // w24-flight-fixes 1.1 (model 111, D-148: the start is a rest state): re-recorded once; was model 110's 0xBD2FEF11CC86E12D. Audited: with
+        // model 110's start pose (the four tips' own, a temporary switch, not kept) the flight is that pin, every record and event; at rest it
+        // moves from step 0 alone, the start's play taken up (0.059 mm and 0.014° from 110's start, on its four tips as before), then at most
+        // 2.9 mm and 0.16° apart in the flight, the same 2 impacts, at rest 0.2009 m up on 4 pairs, 0.6 mm from 110's end. Nothing else moved.
+        public const ulong ContactHash = 0xCBBEDCE46AF76C47UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1484,7 +1488,17 @@ namespace Fpv450.Sim.Tests
         // the same; its events gain the liftoff's two (begun at step 189, its draw 0.3357; ended at rest at step 10 007, its chance
         // 0.93 % on 1.139 of the weight), and the line is whole.
         public const ulong Model107TetherHash = 0xDA89DEEA13650512UL;
-        public const ulong TetherHash = 0x7C3CDEA8FADEE683UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+
+        /// <summary>Model 107's flight on model 111's start at rest (w24-flight-fixes 1.1): the tether golden with designs 25 and 26's
+        /// known-wrongs. Audited: on model 110's start it is Model107TetherHash, every record and event; at rest it moves as the golden
+        /// does (from step 0 alone), and against the golden at rest every one of its 12 000 records is the same, so designs 25 and 26
+        /// still move the events alone.</summary>
+        public const ulong Model107OnTheRestTetherHash = 0x18CF05E500B84AC4UL;
+        // w24-flight-fixes 1.1 (model 111, D-148: the start is a rest state): re-recorded once; was model 110's 0x7C3CDEA8FADEE683. Audited as
+        // the contact golden: with model 110's start pose it is that pin, every record and event; at rest it moves from step 0 alone (0.059 mm
+        // and 0.014°), then at most 2.9 mm and 0.16° apart, the same 2 impacts, at rest 0.2009 m up on 4 pairs, 0.6 mm from 110's end, the
+        // line whole, 1.394 m paid out against 1.360. Nothing else moved.
+        public const ulong TetherHash = 0xB3BCF6A365FE5025UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin

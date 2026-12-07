@@ -26,6 +26,7 @@ namespace Fpv450.FlightBench
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
     // `--storm [seeds]` holds the Severe thunderstorm's wind to the pilot's bounds and prints it against the published records:
     // its history on 200 seeds a level by default, a hover and a forward pass in each level (w23-storm-and-rain 1.2).
+    // `--restarts [N]` does what R does N times, 30 by default: the pilot's storm start, unarmed, at rest (w24-flight-fixes 1.1).
     // `--replay-step <log> [--from S] [--to S] [--phases]` replays a flight log bit for bit and times its steps and their world queries
     // in that window of flight seconds against PLT-04 (w3-farmland-ground 2.1); `--phases` adds the step's time by phase from the
     // core's own timer (r1-measurements 1.04). `--ground [seeds] [--nominal-legs]` flies the liftoff harness on
@@ -240,6 +241,15 @@ namespace Fpv450.FlightBench
                     return StormCase.Run(seeds) ? 0 : 1;
                 }
             }
+            if (args.Length >= 1 && args.Length <= 2 && args[0] == "--restarts")
+            {
+                int restarts = 30;
+                if (args.Length == 1 || int.TryParse(args[1], out restarts) && restarts >= 1)
+                {
+                    Console.WriteLine("flightbench: what R does, again and again: the start at rest (w24-flight-fixes 1.1)");
+                    return RestartCase.Run(restarts) ? 0 : 1;
+                }
+            }
             if (args.Length == 1 && args[0] == "--pitch-back")
             {
                 Console.WriteLine("flightbench: the climb after a pitch-back at a fixed throttle (D-087)");
@@ -279,7 +289,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }

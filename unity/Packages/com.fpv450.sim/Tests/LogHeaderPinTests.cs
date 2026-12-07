@@ -317,12 +317,12 @@ namespace Fpv450.Sim.Tests
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length ? TagNames[tag] : "a tag this pin does not name";
 
-        // ---- the pins: LogFormat.Version 73, ModelVersion 110 ----
+        // ---- the pins: LogFormat.Version 73, ModelVersion 111 ----
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 73, 110, 80103, 0x4E0296A8095C2B71UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("golden powered", 73, 111, 80103, 0x0C0D2CA3CA3CAE66UL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6D66B6D155ED7363UL), // drone
@@ -361,8 +361,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    109, 0x17116E7C5D1ABF50UL), // tips
                 E(38,      3, 0xD0A397186727310CUL), // storm
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 73, 110, 80520, 0xEB54D804F8C50ECBUL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("golden rain", 73, 111, 80520, 0x42A496C10058FD4AUL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6D66B6D155ED7363UL), // drone
@@ -401,8 +401,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    109, 0x17116E7C5D1ABF50UL), // tips
                 E(38,      3, 0xD0A397186727310CUL), // storm
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 73, 110, 89222, 0x4647556FF4607049UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("golden contact", 73, 111, 89222, 0x348F9AE5B8E5F050UL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6D66B6D155ED7363UL), // drone
@@ -441,8 +441,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    421, 0x71272CAC83975DB5UL), // tips
                 E(38,      3, 0xD0A397186727310CUL), // storm
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 73, 110, 95090, 0xA41A555ABDB293AFUL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("golden tether", 73, 111, 95090, 0x923796E96B817012UL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6D66B6D155ED7363UL), // drone
@@ -481,8 +481,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    421, 0x71272CAC83975DB5UL), // tips
                 E(38,      3, 0xD0A397186727310CUL), // storm
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 73, 110, 95042, 0x0C950379BA2E5284UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("golden range", 73, 111, 95042, 0x7BCA6F1379C46511UL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x6D66B6D155ED7363UL), // drone
@@ -521,8 +521,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    109, 0x17116E7C5D1ABF50UL), // tips
                 E(38,      3, 0xD0A397186727310CUL), // storm
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 73, 110, 48382, 0xBE473D67DE77B461UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("golden tumble", 73, 111, 48382, 0x545D0676A57C0B78UL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6D66B6D155ED7363UL), // drone
@@ -561,8 +561,8 @@ namespace Fpv450.Sim.Tests
                 E(35,      1, 0xAF63BD4C8601B7DFUL), // tips
                 E(38,      3, 0xD94D12186C0F2FB7UL), // storm
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 73, 110, 113586, 0xEAF5CB28655D6703UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("pilot test-range", 73, 111, 113586, 0x4DDFA3EAD6625DCEUL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x7455AC2607DBD0F9UL), // drone
@@ -601,8 +601,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    421, 0x71272CAC83975DB5UL), // tips
                 E(38,    346, 0x25FD9739B046EDF6UL), // storm
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 73, 110, 287970, 0x9A16F662AFCFCF07UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("pilot farmland", 73, 111, 287970, 0xC501820EA487F4DEUL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
                 E( 4,     43, 0x7455AC2607DBD0F9UL), // drone
@@ -641,8 +641,8 @@ namespace Fpv450.Sim.Tests
                 E(35,    421, 0x71272CAC83975DB5UL), // tips
                 E(38,    346, 0x25FD9739B046EDF6UL), // storm
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 73, 110, 135547, 0xEA0DC9F969D905F9UL,
-                E( 1,     12, 0xE839395DCA9B0623UL), // flight
+            new Pin("pilot hunter-09", 73, 111, 135547, 0x520B3B40F66F4D6EUL,
+                E( 1,     12, 0xA6464CBAE203BBFEUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
                 E( 4,     43, 0x7455AC2607DBD0F9UL), // drone

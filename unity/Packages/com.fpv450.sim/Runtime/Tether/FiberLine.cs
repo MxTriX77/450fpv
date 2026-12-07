@@ -670,8 +670,11 @@ namespace Fpv450.Sim.Tether
             while (at > 0)
             {
                 double away = total - at, h = away <= _nearLength ? _spacing : _spacing + (_growth - 1) * (away - _nearLength);
-                at -= h;
-                if (at <= 1e-9 || n == _chain.SpacingCapacity - 1) at = 0;
+                // A step too small to lower a coordinate this far out (its rounding) ends the line there too: the coordinates
+                // always fall (w24-flight-fixes 1.1).
+                double next = at - h;
+                if (next <= 1e-9 || !(next < at) || n == _chain.SpacingCapacity - 1) next = 0;
+                at = next;
                 s[n++] = at;
             }
             var material = new double[n];

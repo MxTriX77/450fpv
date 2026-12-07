@@ -429,6 +429,18 @@ namespace Fpv450.Sim.Flight
         /// the drone; A: the chance reached; B: the window's mean thrust over weight; C: the most speed tail first, m/s.
         /// </summary>
         Liftoff = 43,
+
+        /// <summary>
+        /// The start's set-down was not the four tips' own (ContactModel.SetDown, w24-flight-fixes 1.1), logged in the flight's first
+        /// step. Index the outcome | why &lt;&lt; 4 (Contact.SetDownOutcome: 2 set down as a rigid frame on everything that reaches
+        /// the ground, 3 refused and settled by its own physics before t = 0; Contact.SetDownWhy: 1 unbalanced, 2 not finite, 3 too
+        /// far or turned, 4 another shape on the ground; for 2 why the four tips' pose was not used, for 3 why the frame's was not);
+        /// Part the other shape bearing most (NoPart none) and Shape how many bear; Object the ground, Surface the tips' soil; Point
+        /// the body's origin at t = 0. A: the force along the legs the step's law leaves on the drone there, N; B: its moment across
+        /// them (pitch and roll) about the centre of mass, N·m (across the legs and about them their own law's play and give take
+        /// the rest); C: for 2 the other shapes' load, N, for 3 the settle's time to rest, s (−1 never).
+        /// </summary>
+        SetDown = 44,
     }
 
     /// <summary>A blade pass's mode (BladeStrike's and BladeDamaged's Index, high 4 bits; p7f-damage design 5).</summary>

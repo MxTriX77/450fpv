@@ -328,6 +328,8 @@ namespace Fpv450.Sim.Flight
         ModeSet _modeAccel; // the modes' accelerations over the last step, for the camera
         StepTrace _trace;
         readonly StepEvents _events; // sized from the contact table (StepEvents.ForContacts, w9-village-physics 2.3)
+        FlightEvent _startEvent; // the set-down's EventKind.SetDown, for the flight's first step (w24-flight-fixes 1.1)
+        bool _startPending;
         readonly Tether.FiberLine _tether; // the fiber (FlightSetup.Tether), or null
         readonly Control.Failsafe _failsafe; // the controller's failsafe on the line's break (p7d-tether 1.8), or null
         // The link's field window (FeedSignals): the exit's tension (sum, max), the least bend radius, the margin (sum, least).
@@ -459,8 +461,9 @@ namespace Fpv450.Sim.Flight
                 }
                 // The motors' bells (p7f-damage 1.5): a contact on a turning bell drags its rotor, dents its ring and rubs its gap.
                 if (_propulsion != null) _contacts.AttachBells(_propulsion, setup.Propulsion);
-                // Four legs (w17-four-legs design 4): a start standing on the ground is set down, each tip to its drawn depth.
-                _contacts.SetDown(ref _state, _mass.Properties);
+                // Four legs (w17-four-legs design 4): a start standing on the ground is set down, each tip to its drawn depth, at rest on
+                // everything that reaches the ground (w24-flight-fixes 1.1).
+                Contact.SetDownOutcome start = _contacts.SetDown(ref _state, _mass.Properties);
                 _contacts.Sense(_state, ref _state, _events);
                 _events.Clear();
                 if (_contacts.Legs != null)
@@ -477,6 +480,17 @@ namespace Fpv450.Sim.Flight
                     if (air != null && setup.StemWash)
                         _strikes.UseWash(air, setup.Propulsion, _wind, !setup.TetherDesign4Air, !setup.TetherFountainThroughBody,
                             setup.TetherWakeReach4R || setup.TetherBeforeDesign18 || setup.TetherDesign4Air);
+                }
+                // A set-down that was not the four tips' own is logged in the flight's first step; a refused one settles first.
+                if (start == Contact.SetDownOutcome.Frame || start == Contact.SetDownOutcome.Refused)
+                {
+                    _startEvent = _contacts.SetDownEvent;
+                    if (start == Contact.SetDownOutcome.Refused)
+                    {
+                        _startEvent.C = Settle(_mass.Properties);
+                        _startEvent.Point = _state.Position;
+                    }
+                    _startPending = true;
                 }
             }
 
@@ -614,6 +628,11 @@ namespace Fpv450.Sim.Flight
             _phases?.Begin();
             ref FlightState s = ref _state;
             _events.Clear();
+            if (_startPending)
+            {
+                _events.Add(_startEvent);
+                _startPending = false;
+            }
             // After the line's break no frame reaches the controller: it flies its failsafe's sample (p7d-tether 1.8).
             StickSample flown = _failsafe != null && _failsafe.Active ? _failsafe.Filter(s.Step, stick, _events) : stick;
             _stick = flown;
@@ -721,6 +740,45 @@ namespace Fpv450.Sim.Flight
         static bool Finite(double x) => x - x == 0; // false for NaN and ±∞ (basic operations only)
 
         static bool Finite(Double3 v) => Finite(v.X) && Finite(v.Y) && Finite(v.Z);
+
+        /// <summary>
+        /// A refused start's settle (ContactModel.SetDown, w24-flight-fixes 1.1): this many fixed steps before t = 0 (assumed: 5 s; a
+        /// drone set on soft soil comes to rest within a second), at rest once its speed and rate stay under SettleSpeed (m/s) and
+        /// SettleRate (rad/s) for SettleHold steps (assumed: 0.1 mm/s, 0.06°/s, 0.1 s).
+        /// </summary>
+        public const int SettleSteps = 5000, SettleHold = 100;
+        public const double SettleSpeed = 1e-4, SettleRate = 1e-3;
+
+        // A start the set-down refused settles by its own physics before t = 0: the contacts and the weight alone (the rotors
+        // stopped, the air and the line left out), SettleSteps fixed steps from step −SettleSteps, so the flight's clock and the
+        // contacts' latches run on into its first step; the settle's events are not logged (SetDown's event says it settled). The
+        // time from the settle's start until it came to rest (s), or −1 when it did not, crashed, or a leg let go (its rebuild is the
+        // first step's).
+        double Settle(in MassProperties body)
+        {
+            ref FlightState s = ref _state;
+            s.Step = -SettleSteps;
+            double rest = -1;
+            int still = 0;
+            for (int k = 0; k < SettleSteps; k++)
+            {
+                Double3 force = default, moment = default;
+                _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
+                Guard(force, moment, s, "contacts");
+                FlightState was = s;
+                RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
+                Guard(default, default, s, "rigid body");
+                s.Step++;
+                _contacts.Sense(was, ref s, _events);
+                Guard(default, default, s, "contact sense");
+                _events.Clear();
+                if (s.Crashed || _contacts.RestructurePending) break;
+                still = s.Velocity.Length() < SettleSpeed && s.BodyRate.Length() < SettleRate ? still + 1 : 0;
+                if (still == SettleHold && rest < 0) rest = (k + 1) * Dt;
+            }
+            s.Step = 0;
+            return rest;
+        }
 
         /// <summary>The step's guard (w9-village-physics 2.12's addendum): the step's force and moment so far and the state's pose,
         /// velocity, rate and rotor speeds after a part of the step; the first value that is not finite throws, naming the part
