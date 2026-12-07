@@ -245,11 +245,12 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void AStormStartRestsOnItsCanister()
         {
-            // Saturated sod: the tips sink past the canister's clearance, so the frame sets it down on its canister too and logs it once;
-            // its feet hold no friction, so two unarmed seconds move it less than 0.5 mm and 0.1°.
+            // Saturated tilled soil: the tips sink past the canister's clearance, so the frame sets it down on its canister too and logs
+            // it once; its feet hold no friction, so two unarmed seconds move it less than 0.5 mm and 0.1°. (Saturated sod did until
+            // w24-flight-fixes 1.2 hung the canister as photo W shows it, 70 mm over the tips: there the tips no longer reach it.)
             DroneSpec spec = RepositoryDrone.Spec();
-            Start r = Fly(spec, "meadow_sod", RainLevel.SevereThunderstorm, 2, 0x450F, 2);
-            var core = new FlightCore(Setup(spec, "meadow_sod", RainLevel.SevereThunderstorm, 2, 0x450F));
+            Start r = Fly(spec, "tilled", RainLevel.SevereThunderstorm, 2, 0x450F, 2);
+            var core = new FlightCore(Setup(spec, "tilled", RainLevel.SevereThunderstorm, 2, 0x450F));
             FlightEvent e = core.Contacts.SetDownEvent;
             Print($"outcome {core.Contacts.StartOutcome}, the four tips' pose {core.Contacts.TipsAloneForce:G4} N, {core.Contacts.TipsAloneMoment:G4} N.m, "
                 + $"other {core.Contacts.TipsAloneOther * 1e3:G4} mm; event index {e.Index}, {e.Shape} shapes bear {e.C:G4} N, left {e.A:G4} N, {e.B:G4} N.m; "
