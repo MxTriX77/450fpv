@@ -708,11 +708,11 @@ namespace Fpv450.Sim.Tests
         }
 
         // p7d-tether 1.11 (design 16, 17): the pilot's causes on eight seeds a row, the short version of flightbench --tether that a
-        // normal run judges. Asserted: the flights that must keep the line keep it (a normal liftoff, a 20 m orbit and a gentle 15 m
-        // U-turn at 54 km/h, the cruise at 100 km/h); a sharp reverse cuts on some seeds, each cut naming its mechanism and place,
-        // and by its slack at a rear disc, which the two-way spool's known-wrong never does; a tree snag cuts on some. Printed, not
-        // asserted, because design 17 derives that the physics does not meet them: a very sharp liftoff and a backward move after
-        // liftoff cutting on some, and the reverse tearing at the hole's edge.
+        // normal run judges. Asserted: normal flying (a normal liftoff, a 20 m orbit and a gentle 15 m U-turn at 54 km/h, the cruise
+        // at 100 km/h) cuts rarely and only at the hole's edge (design 25); a sharp reverse cuts on some seeds, each cut naming its
+        // mechanism and place, and by its slack at a rear disc, which the two-way spool's known-wrong never does; a tree snag cuts on
+        // some. Printed, not asserted, because design 17 derives that the physics does not meet them: a very sharp liftoff and a
+        // backward move after liftoff cutting on some, and the reverse tearing at the hole's edge.
         [Test]
         public void ThePilotsCausesOnEightSeeds()
         {
@@ -748,7 +748,20 @@ namespace Fpv450.Sim.Tests
             }
             for (int r = 0; r < rows.Length; r++)
                 for (int s = 0; s < Seeds; s++) Print($"{rows[r].Name} seed {s + 1}: {o[r, s]}");
-            for (int r = 0; r < 4; r++) Assert.That(Count(r, x => x.Broken), Is.EqualTo(0), rows[r].Name + " keeps the line");
+            // Normal flying cuts rarely: the pilot's "sometimes, not too often", at most about 1 in 10 (design 25, D-121; flightbench
+            // --cuts' normal set), and only where design 25's edge law puts it, at the hole's edge: a disc or the span's tension in a
+            // normal flight is a bug. Photo W's hang (w24-flight-fixes 1.2) moved the exit 27 mm up and 38 mm aft, and the orbit's
+            // edge carries less (its most σ 0.331 GPa mean over seeds 1–40 against model 111's 0.376, derived), but the move
+            // reshuffles which sections pass the edge at its peaks: on seed 2 one whose edge strength drew 0.265 GPa meets 0.268
+            // there at 18.64 s, 1 of 40 orbits cut against model 111's 0 of 40.
+            int normal = 0;
+            for (int r = 0; r < 4; r++)
+            {
+                normal += Count(r, x => x.Broken);
+                Assert.That(Count(r, x => x.Broken && !(x.Mechanism == TetherMechanism.Bend && x.Place == FiberMember.Lip)), Is.EqualTo(0),
+                    rows[r].Name + " cuts only at the hole's edge");
+            }
+            Assert.That(normal, Is.LessThanOrEqualTo(4 * Seeds / 10), "normal flying cuts at most 1 in 10");
             int cuts = Count(4, x => x.Broken), discs = Count(4, x => x.Broken && x.Mechanism == TetherMechanism.Prop);
             // Design 22: on the published peel band the reverse's slack reaches a rear disc on every seed (8 of 8; 20 of 20 in
             // flightbench --tether), the one seed it spared before (seed 7) having drawn 6.7 g from the unsupported 2–10 g half. Its
