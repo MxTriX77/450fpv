@@ -42,7 +42,8 @@ namespace Fpv450.App
     /// still through the feed and its OSD. Review builds add F (the feed off and on). R restarts the flight at once from
     /// the same setup and start point, and so does a flip of the radio's restart switch (the pilot, 2026-11-25: the active
     /// profile's, chosen in Calibrate; its flips counted on the input thread, RadioReader.RestartFlips) and the summary's
-    /// Restart, one a frame (w24-flight-fixes 1.7); C turns the feed's noise and X Betaflight's stick overlay on the OSD off and on,
+    /// Restart, one a frame (w24-flight-fixes 1.7), the next flight built off the frame over the last one's last frame
+    /// (w25-async-start); C turns the feed's noise and X Betaflight's stick overlay on the OSD off and on,
     /// each for the rest of the app's run (D-078).
     /// In the FPV view the camera takes each PAL field at its own sim time (p7e-camera-feel): the scene is drawn once per
     /// whole field, with the camera at the field's reference instant on the flexing frame (FieldCamera), each line read
@@ -317,7 +318,9 @@ namespace Fpv450.App
             // The thin-wire rule at the feed's sample spacing while the feed reads the render (p7d-tether 1.14).
             FiberView.SetFeedRead(_rig != null && _rig.Running ? FiberCoverage.FeedRead(_rig.settings.K1, _rig.RenderCoverage) : Vector4.zero);
             if (session == null) return;
-            if (Host.WaitingForRadio)
+            // The first flight building off the frame (w25-async-start) is previewed as a wait for the radio is; a later
+            // one keeps the last flight's last frame drawn until it is handed over.
+            if (Host.WaitingForRadio || session.State == SessionState.Starting && session.Flights == 0)
             {
                 Unlatch();
                 Preview(Host.Inputs);
@@ -350,7 +353,7 @@ namespace Fpv450.App
             if (thisFlight) Lens(session, pair.Signals);
             NearTerrain(_body.position);
             if (_look != null) _look.UpdateFog(_camera);
-            Cursor.visible = session.State != SessionState.Flying || Covered;
+            Cursor.visible = session.State != SessionState.Flying && session.State != SessionState.Starting || Covered;
             Summarise(session);
         }
 
@@ -701,19 +704,26 @@ namespace Fpv450.App
 
         /// <summary>
         /// R (D-078, D-087), the radio's restart switch, and the pause's and the summary's Restart (w24-flight-fixes 1.7): the
-        /// flight again at once, in this frame, from the same setup and start point, with a new seed and log, in every state:
-        /// flying or paused (a lost link, a broken fiber, any failsafe stage, a crash), the flight ends by the pilot and the
-        /// next starts (D-063: nothing else ends it); after End flight, from the summary, the next starts as well. At most
-        /// one a frame, whatever asked (RestartRule). Without the radio where the keyboard may not fly, the next waits for
-        /// it; a flight already waiting for the radio is left to wait. A next flight that cannot start leaves the summary up
-        /// with its error (FlightSessionHost.StartError) and Restart.
+        /// flight again from the same setup and start point, with a new seed and log, in every state: flying or paused (a
+        /// lost link, a broken fiber, any failsafe stage, a crash), the flight ends by the pilot in this frame and the next
+        /// starts (D-063: nothing else ends it); after End flight, from the summary, the next starts as well. The next is
+        /// built off the frame (w25-async-start): the last flight's last frame stays drawn, "Starting the flight" over it,
+        /// until it flies; an R while it builds does nothing. At most one a frame, whatever asked (RestartRule). Without the
+        /// radio where the keyboard may not fly, the next waits for it; a flight already waiting for the radio is left to
+        /// wait. A next flight that cannot start leaves the summary up with its error (FlightSessionHost.StartError) and
+        /// Restart.
         /// </summary>
         public void Restart()
         {
             FlightSession session = Host != null ? Host.Session : null;
-            if (session == null || Host.WaitingForRadio || session.State == SessionState.Ready || !_restart.Take(Time.frameCount)) return;
+            if (session == null || Host.WaitingForRadio || session.State == SessionState.Ready || session.State == SessionState.Starting
+                || !_restart.Take(Time.frameCount))
+                return;
             Host.Restart();
         }
+
+        /// <summary>Over the last frame while the next flight builds off the frame (w25-async-start).</summary>
+        public const string StartingHint = "Starting the flight";
 
         /// <summary>The summary's line above Restart (w24-flight-fixes 1.7): R, and the radio's restart switch where it is,
         /// or where to set it.</summary>
@@ -804,6 +814,9 @@ namespace Fpv450.App
             }
             switch (session.State)
             {
+                case SessionState.Starting:
+                    FlightScreens.Hint(StartingHint);
+                    break;
                 case SessionState.Flying:
                     if (!_armedOnce) FlightScreens.Hint(ArmHint(session.Input) + "  ·  V: 1st / 3rd person  ·  M: map  ·  Esc pauses");
                     break;

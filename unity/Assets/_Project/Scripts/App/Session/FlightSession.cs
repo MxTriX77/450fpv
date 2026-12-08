@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
+using System.Threading.Tasks;
 using Fpv450.Input.Radio;
 using Fpv450.Sim;
 using Fpv450.Sim.Contact;
@@ -109,16 +110,29 @@ namespace Fpv450.App.Session
             }
             return inputs;
         }
+
+        /// <summary>A copy for one flight's build off the scene's thread (FlightSession.BeginStart): its own choices, so the
+        /// scene may change the setup while it builds.</summary>
+        internal SessionInputs Snapshot()
+        {
+            var copy = (SessionInputs)MemberwiseClone();
+            copy.Choices = Choices?.Clone();
+            return copy;
+        }
     }
 
-    public enum SessionState { Ready, Flying, Paused, Ended }
+    /// <summary>The session's state. Starting: the next flight builds off the scene's thread (BeginStart, BeginRestart)
+    /// until FinishStart hands it over; the last flight's values stay meanwhile.</summary>
+    public enum SessionState { Ready, Flying, Paused, Ended, Starting }
 
     /// <summary>
     /// One pilot's flights over a world (design 6, APP-04), engine-free: a scene drives it once a frame with Tick and
     /// shows Poses. Each flight:
     /// - **is built** from the setup's choices (SessionSetup.Build): the loadout, the wind level, the start point, the
     ///   launch stand as a runtime object with the legs off; the persisted settings; a new seed and a new log
-    ///   (LogStore), whose header holds the input's source and the step-0 host time (StartHostUs)
+    ///   (LogStore), whose header holds the input's source and the step-0 host time (StartHostUs). The app builds it off the
+    ///   frame (w25-async-start: BeginStart, BeginRestart): the setup and the FlightCore on a worker from a copy of the inputs,
+    ///   the session Starting meanwhile, then FinishStart hands it over on the scene's thread, where its log and radio begin
     /// - **flies** on the app's radio, its map the active calibration and its arm switch held off until it is seen off
     ///   (RadioReader.HoldArm); the keyboard only when no radio is connected, and only where it is allowed
     /// - **arms and disarms** by the flight controller's own rules (the switch on with the throttle low)
@@ -162,6 +176,22 @@ namespace Fpv450.App.Session
         bool _stepping, _lostWhilePaused;
         StickSample _pausedLoss;
         long _heldToStep; // the kept loss is held in force at the steps before this one
+
+        // The next flight's build on a worker (BeginStart), and the state, seed and input it began from; null when none.
+        Task<Built> _build;
+        SessionState _before;
+        ulong _buildSeed;
+        bool _buildRadio;
+
+        // A flight's setup and core as its build made them, and the choices it was built from.
+        sealed class Built
+        {
+            public FlightChoices Choices;
+            public FlightSetup Setup;
+            public FlightCore Core;
+            public Loadout Loadout;
+            public StartPoint Start;
+        }
 
         public FlightSession(SessionInputs inputs)
         {
@@ -242,31 +272,128 @@ namespace Fpv450.App.Session
             if (!TryStart()) throw new InvalidOperationException("no radio is connected");
         }
 
+        /// <summary>
+        /// Start off the scene's thread (w25-async-start: R and Fly must not freeze the picture). The checks, the seed and
+        /// Starting run here, as Start's; the flight's build (SessionSetup.Build and the FlightCore: the wind's wake grid, the
+        /// set-down and a refused start's settle, up to about 1.3 s in the storm) on a worker, from a copy of the inputs as
+        /// they are now, the same bits as Start's. The session is Starting, the last flight's values kept, until FinishStart
+        /// hands the flight over. Throws when no radio is connected and the keyboard may not fly; while Starting, nothing (one
+        /// build at a time).
+        /// </summary>
+        public void BeginStart()
+        {
+            if (State == SessionState.Starting) return;
+            if (!TryBegin()) throw new InvalidOperationException("no radio is connected");
+        }
+
+        /// <summary>
+        /// Restart off the scene's thread: the flight ends by the pilot here (EndFlight, its thread stopped before the next
+        /// is built over the same world), and the next begins as BeginStart's; true when it began. Without a radio where the
+        /// keyboard may not fly, false and the session stays Ended, as Restart's. While Starting, nothing: the start under
+        /// way is the next flight (a second R builds no second one).
+        /// </summary>
+        public bool BeginRestart()
+        {
+            if (State == SessionState.Starting) return true;
+            EndFlight();
+            return TryBegin();
+        }
+
+        /// <summary>
+        /// On the scene's thread, once a frame while Starting: false while the flight builds (or when no start is under way);
+        /// true once it has been handed over and flies (its log, its radio, step 0 StartLeadUs from now), as Start leaves it.
+        /// A build that threw leaves the session as it was before the start (Ready, or Ended with the last flight's seed, log
+        /// and summary) and throws its exception here.
+        /// </summary>
+        public bool FinishStart()
+        {
+            if (State != SessionState.Starting || !_build.IsCompleted) return false;
+            Task<Built> build = _build;
+            _build = null;
+            State = _before;
+            Fly(build.GetAwaiter().GetResult(), _buildSeed, _buildRadio); // a faulted build's own exception
+            return true;
+        }
+
         // Start's work; false, with nothing changed, when no radio is connected and the keyboard may not fly.
         bool TryStart()
         {
-            if (State == SessionState.Flying || State == SessionState.Paused) throw new InvalidOperationException("a flight is under way");
-            RadioReader reader = _in.Reader;
-            bool radio = reader != null && reader.Connected;
-            if (!radio && !_in.KeyboardAllowed) return false;
+            if (!Begin(out ulong seed, out bool radio)) return false;
+            Fly(Build(_in.Snapshot(), seed), seed, radio);
+            return true;
+        }
 
-            ulong seed = _in.NewSeed != null ? _in.NewSeed() : RandomSeed();
+        // BeginStart's work: the build on a worker; false, with nothing changed, as TryStart's.
+        bool TryBegin()
+        {
+            if (!Begin(out ulong seed, out bool radio)) return false;
+            SessionInputs inputs = _in.Snapshot();
+            _before = State;
+            _buildSeed = seed;
+            _buildRadio = radio;
+            _build = Task.Run(() => Build(inputs, seed));
+            State = SessionState.Starting;
+            return true;
+        }
+
+        // A start's checks on the scene's thread: false when no radio is connected and the keyboard may not fly; else its
+        // seed, told (Starting) before its flight is built, and whether it flies the radio.
+        bool Begin(out ulong seed, out bool radio)
+        {
+            if (State == SessionState.Flying || State == SessionState.Paused || State == SessionState.Starting)
+                throw new InvalidOperationException("a flight is under way");
+            RadioReader reader = _in.Reader;
+            radio = reader != null && reader.Connected;
+            seed = 0;
+            if (!radio && !_in.KeyboardAllowed) return false;
+            seed = _in.NewSeed != null ? _in.NewSeed() : RandomSeed();
             Starting?.Invoke(seed);
-            FlightSetup setup = SessionSetup.Build(_in, seed, out Loadout loadout, out StartPoint start);
-            var core = new FlightCore(setup);
+            return true;
+        }
+
+        // The flight's setup and core, the start's slow part: engine-free, from its own copy of the inputs and touching nothing
+        // of the session's, so a worker may run it. The caches it fills are each behind their own lock (HillFlow.Of,
+        // WakeGridCache with its clearance, the rotor interference table) and the map's queries take any thread; the map's
+        // runtime objects it resets are the stopped last flight's.
+        static Built Build(SessionInputs inputs, ulong seed)
+        {
+            FlightSetup setup = SessionSetup.Build(inputs, seed, out Loadout loadout, out StartPoint start);
+            return new Built { Choices = inputs.Choices, Setup = setup, Core = new FlightCore(setup), Loadout = loadout, Start = start };
+        }
+
+        // The built flight flies, on the scene's thread: its header and log, the radio's inbox (or the keyboard), step 0
+        // StartLeadUs from now. A log that cannot be made leaves the session as it was, the core's threads stopped.
+        void Fly(Built built, ulong seed, bool radio)
+        {
+            FlightSetup setup = built.Setup;
+            FlightCore core = built.Core;
+            Loadout loadout = built.Loadout;
+            RadioReader reader = _in.Reader;
             var host = new HostReadings();
-            LogHeader header = LogHeader.For(setup, core, host);
-            header.SetDrone(_in.Drone, loadout);
-            header.Build = _in.Build ?? "";
-            header.Isa = HostIsa.Flags;
-            header.WorldId = _in.WorldId ?? "";
-            header.Input = radio ? reader.Source : InputSource.Keyboard;
-            header.InputDevice = radio ? reader.DeviceName : "keyboard";
-            header.InputIntervals = radio ? reader.Intervals(IntervalWindowUs) : null;
-            long startUs = _in.Clock.NowUs() + StartLeadUs;
-            header.StartHostUs = startUs;
-            string path = LogStore.NewPath(seed, _in.LogFolder);
-            FlightRecorder log = FlightRecorder.Create(path, header);
+            LogHeader header;
+            long startUs;
+            string path;
+            FlightRecorder log;
+            try
+            {
+                header = LogHeader.For(setup, core, host);
+                header.SetDrone(_in.Drone, loadout);
+                header.Build = _in.Build ?? "";
+                header.Isa = HostIsa.Flags;
+                header.WorldId = _in.WorldId ?? "";
+                header.Input = radio ? reader.Source : InputSource.Keyboard;
+                header.InputDevice = radio ? reader.DeviceName : "keyboard";
+                header.InputIntervals = radio ? reader.Intervals(IntervalWindowUs) : null;
+                startUs = _in.Clock.NowUs() + StartLeadUs;
+                header.StartHostUs = startUs;
+                path = LogStore.NewPath(seed, _in.LogFolder);
+                log = FlightRecorder.Create(path, header);
+            }
+            catch
+            {
+                core.Wind.Dispose(); // the flight that will not fly: its wake grid's and wind batch's threads
+                throw;
+            }
 
             _core = core;
             _log = log;
@@ -289,8 +416,8 @@ namespace Fpv450.App.Session
             LogPath = path;
             Input = header.Input;
             Loadout = loadout;
-            StartPoint = start;
-            Choices = _in.Choices.Clone();
+            StartPoint = built.Start;
+            Choices = built.Choices; // the build's own copy
             _startUs = startUs;
             _shiftUs = 0;
             _hitches = 0;
@@ -302,7 +429,6 @@ namespace Fpv450.App.Session
             Flights++;
             Step(startUs);
             State = SessionState.Flying;
-            return true;
         }
 
         /// <summary>
@@ -404,8 +530,23 @@ namespace Fpv450.App.Session
         public void Dispose()
         {
             EndFlight();
+            Abandon();
             _period?.Dispose();
             _period = null;
+        }
+
+        // A start under way that will never fly (the session disposed while Starting): the session is as before it, and its
+        // core's threads stop once it is built.
+        void Abandon()
+        {
+            if (_build == null) return;
+            _build.ContinueWith(t =>
+            {
+                if (t.Status == TaskStatus.RanToCompletion) t.Result.Core.Wind.Dispose();
+                else _ = t.Exception; // observed: nobody will read it
+            });
+            _build = null;
+            State = _before;
         }
 
         // A scheduler for the steps from the core's state on, step 0 at startUs (a resumed flight's moved start). A flight
@@ -470,7 +611,9 @@ namespace Fpv450.App.Session
         void Finish(FlightEnd end)
         {
             if (_stepping) StopStepping();
-            _core.Wind.Dispose(); // a map's wake grid: its worker thread and about 17 MB
+            // A map's wake grid: its worker thread and about 17 MB. Off the scene's thread (w25-async-start): its Dispose waits
+            // for a rebuild under way (the wind turned past 5°: up to seconds on the farmland), which R must not.
+            Task.Run(_core.Wind.Dispose);
             if (_keyboard == null && _in.Reader != null && _in.Reader.Inbox == _inbox) _in.Reader.Inbox = null;
             _log.Close(_inbox.Dropped, _times.Summary(), _core.Phases, _host);
             LogFault = _log.Fault;
