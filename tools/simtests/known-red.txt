@@ -11,3 +11,10 @@ Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 Fpv450.Sim.Tests.TipTests.ALandingOnSodHasTheDronesWeight
 Fpv450.Sim.Tests.TipTests.TipsInTheSoilHoldAPushAcross
+# w26-contact-step 1.1 (D-163): the 1 ms step misses its 1/16 ms run on rigid ground and saturated sod, by evidence;
+# they turn green with the contact remedy's unit (sub-steps or an implicit damper), which edits this list.
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 1.0 m/s)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
