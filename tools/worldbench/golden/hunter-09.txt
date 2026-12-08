@@ -1,0 +1,17 @@
+# worldbench golden: the track map's terrain, objects and stem field (r0-safety-net 2.4). FNV-1a 64 over every result field's bits.
+# Re-record only with a QueryVersion bump, audited case by case: dotnet run --project tools/worldbench -- --golden --record
+query_version 9
+content_hash c5e5eacf2137cc60
+hunter-09.probes 6c4b717c48e0ff20
+hunter-09.steps cbf29ce484222325
+hunter-09.ground c1f8cdbb1b4b7cf9
+hunter-09.contacts 7d251d0a8a76b3c1
+hunter-09.rays 04bc69d54bbce654
+hunter-09.objects 53c81c68591693f8
+hunter-09.wind b2b65e4b0eeeb392
+hunter-09.object_contacts f20f03cf71cdf590
+hunter-09.object_rays 6198cae5a4f59f39
+hunter-09.snags 5df5f856a96191e3
+hunter-09.stems.cells 6c15b1f12e84aee1
+hunter-09.stems.random fd890db3efa898d8
+hunter-09.stems.field f70aadad10ac4f15
