@@ -9,6 +9,9 @@
 # Off the list, passing since model 112: TipTests.ALandingOnSodHasTheDronesWeight (2.028 against at most 1.0 on 111; the canister's
 # hang alone or #339's contact fixes alone each make it pass) and TipTests.TipsInTheSoilHoldAPushAcross (1.035 against under 0.05 on
 # 111, 0.613 with the canister alone; #339's soil damping over a gripped tip's shaft, 8611ad86, makes it pass).
+# w26-contact-step 1.14 (model 114): off the list, RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway (a shape's table holds two
+# sweeps' contacts; none dropped where model 112 logged 10,857 ContactsLost). It moves none of the three pins held for it below: flightbench
+# --golden prints the close line's 71 lines bit for bit, so #339's carry stays their whole move; they are re-pinned with the gyro's 113.
 # Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
@@ -23,10 +26,6 @@ Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
 Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheAreaLawsTheRangeGoldenIsModel32s
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
-# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression. On the skids fixture lodged in the
-# next room's window frame, the arm capsule arm_fr_a holds a pair for each box past its carrying sphere's depth: 10,857 ContactsLost
-# events (1-2 pairs each past the 24 a shape), and ContactMade 4,881 against 701 before 58533438. No tunnel. A physics fix, its own task.
-Fpv450.Sim.Tests.RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway
 # Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 # w26-contact-step 1.1 (D-163): the 1 ms step misses its 1/16 ms run on rigid ground and saturated sod, by evidence;
