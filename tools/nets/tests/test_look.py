@@ -39,7 +39,7 @@ def capture(folder, pictures, **drew):
     for name, picture in pictures.items():
         picture.save(folder / f"{name}.png", compress_level=1)
     if drew:
-        (folder / look.CAPTURE_FILE).write_text(json.dumps(drew), encoding="utf-8")
+        (folder / "capture.json").write_text(json.dumps(drew), encoding="utf-8")
     return folder
 
 
@@ -116,7 +116,7 @@ def test_a_small_thing_gone_is_found():
 def test_the_fingerprint_is_enough_for_six(tmp_path, capsys):
     picture = made()
     m, _ = fp_measures(picture, jittered(picture, 2), pictures=False)
-    assert all(m[k] is not None for k in look.MEASURES[:6])
+    assert all(m[k] is not None for k in ("M1", "M2", "M3", "M4", "M5", "M6"))
     assert m["M7"] is None and m["M8"] is None
 
     base = capture(tmp_path / "base", {"card": picture})
@@ -174,7 +174,8 @@ def test_a_noisy_case_has_a_floor_and_a_tolerance(tmp_path, capsys):
     assert "card: exact\n" in out and "field: noisy, floor M2 " in out and "exact 1, noisy 1, not comparable 0" in out
     data = json.loads((tmp_path / "base.json").read_text(encoding="utf-8"))
     floor = data["cases"]["field"]["floor"]
-    assert data["factor"] is None and list(floor) == list(look.FLOORED) and all(v > 0 for v in floor.values())
+    assert data["factor"] is None and list(floor) == ["M2", "M3", "M4", "M5", "M6", "M7", "M8"]
+    assert all(v > 0 for v in floor.values())
 
     later = capture(tmp_path / "later", {"field": jittered(picture, 7)})
     code, out = run(capsys, "compare", later, "--baseline", tmp_path / "base.json", "--pictures", base[0])
@@ -186,11 +187,37 @@ def test_a_noisy_case_has_a_floor_and_a_tolerance(tmp_path, capsys):
     code, out = run(capsys, "compare", later, "--baseline", tmp_path / "base.json", "--pictures", base[0])
     print(out)
     assert code == 0 and "field: pass: within 2 x the floor\n" in out, out
+    assert out.count(" (limit ") == 7, "each measure prints its limit, M1 aside"
 
     soft = capture(tmp_path / "soft", {"field": picture.filter(ImageFilter.BoxBlur(1))})
     code, out = run(capsys, "compare", soft, "--baseline", tmp_path / "base.json")
     print(out)
     assert code == 1 and "field: fail: beyond 2 x the floor on " in out and "M5, M6" in out, out
+
+
+def test_the_floor_is_the_largest_spread_of_any_two(tmp_path, capsys):
+    picture = made()
+    raised = [picture.point(lambda v, n=n: v + n) for n in (1, 0, 2)]  # the largest spread: captures 2 and 3
+    folders = [capture(tmp_path / f"c{i}", {"field": p}) for i, p in enumerate(raised)]
+    assert run(capsys, "classify", *folders, "--out", tmp_path / "base.json")[0] == 1
+    floor = json.loads((tmp_path / "base.json").read_text(encoding="utf-8"))["cases"]["field"]["floor"]
+    print(floor)
+    assert floor["M7"] == 2 and floor["M8"] == 2 and 2 <= floor["M2"] <= 2.001 and 2 <= floor["M3"] <= 2.001
+
+
+def test_the_tolerance_is_the_factor_times_the_floor(tmp_path, capsys):
+    picture = made()
+    floor = dict.fromkeys(("M2", "M3", "M4", "M5", "M6", "M7", "M8"), 0.6)
+    case = {**look.fingerprint(picture), "class": "noisy", "floor": floor}
+    raised = capture(tmp_path / "raised", {"card": picture.point(lambda v: v + 1)})  # M2 and M3 read 1.00
+    for factor, code, verdict in ((2, 0, "pass: within 2 x the floor"),
+                                  (1.5, 1, "fail: beyond 1.5 x the floor on M2, M3")):
+        (tmp_path / "base.json").write_text(json.dumps({"measure": look.VERSION, "capture": {}, "factor": factor,
+                                                        "cases": {"card": case}}), encoding="utf-8")
+        result, out = run(capsys, "compare", raised, "--baseline", tmp_path / "base.json")
+        print(out)
+        assert result == code and f"card: {verdict}; M7 and M8 not measured\n" in out, out
+    assert "M2 +1.0000 (limit 0.9000)" in out
 
 
 def test_what_cannot_be_compared_is_not_passed(tmp_path, capsys):

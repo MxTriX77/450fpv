@@ -45,7 +45,7 @@ is committed.
 Exit codes, as tools/nets/names.py has them: 0 the same (compare: every case passes; classify: every case
 exact), 1 different (compare: a case fails; classify: a case is noisy), 2 not comparable (nothing failed
 but something gave no verdict, a baseline of another version of this measure, a folder it cannot read).
-M7 and M8 that are not measured are printed so, never as passed.
+M7 and M8 that are not measured are printed so, never as passed. A noisy case's measures print their limits.
 
   python tools/nets/look.py fingerprint <folder> --out <file>
   python tools/nets/look.py classify <folder> <folder> <folder> [--out <file>]
@@ -217,15 +217,20 @@ def state_differences(base, capture):
     return [f"{k} {base.get(k)!r} / {capture.get(k)!r}" for k in STATE if base.get(k) != capture.get(k)]
 
 
-def show(m, where):
+def show(m, where, limit):
     def one(k):
         v = m[k]
         if v is None:
             return f"{k} not measured"
         if k == "M1":
             return "M1 " + ("equal" if v else "differs")
-        text = f"{k} {v:+.2f}" if k == "M2" else f"{k} {v:.3f}" if k in ("M5", "M6") else f"{k} {v:.2f}"
-        return text + (f" in tile {where[k]}" if k in where else "")
+        d = DECIMALS if k in limit else 3 if k in ("M5", "M6") else 2  # a limit is as fine as its floor
+        text = f"{k} {v:+.{d}f}" if k == "M2" else f"{k} {v:.{d}f}"
+        text += f" in tile {where[k]}" if k in where else ""
+        if k in limit:
+            text += (f" (limit {1 / (1 + limit[k]):.{d}f} to {1 + limit[k]:.{d}f})" if k in ("M5", "M6")
+                     else f" (limit {limit[k]:.{d}f})")
+        return text
     return " | ".join(one(k) for k in m)
 
 
@@ -284,6 +289,13 @@ def cmd_classify(args):
     return 1 if noisy else 0
 
 
+def limits(base, factor):
+    """A noisy case's limit on each of M2 to M8's deviation, the factor times its floor; none when unsized."""
+    if base is None or base.get("class") != "noisy" or factor is None:
+        return {}
+    return {k: factor * base["floor"][k] for k in FLOORED}
+
+
 def judge(base, picture, base_picture, factor, moved):
     """A case's verdict, the reason, and its measures and their tiles (None when none were taken)."""
     if base is None:
@@ -308,7 +320,8 @@ def judge(base, picture, base_picture, factor, moved):
         return NOT_COMPARABLE, "not classed: the baseline holds no class" + note, m, where
     if factor is None:
         return NOT_COMPARABLE, "not sized: the baseline's factor is null" + note, m, where
-    over = [k for k in FLOORED if m[k] is not None and deviation(k, m[k]) > factor * base["floor"][k]]
+    limit = limits(base, factor)
+    over = [k for k in FLOORED if m[k] is not None and deviation(k, m[k]) > limit[k]]
     if over:
         return FAIL, f"beyond {factor} x the floor on " + ", ".join(over) + note, m, where
     return PASS, f"within {factor} x the floor" + note, m, where
@@ -324,12 +337,12 @@ def cmd_compare(args):
     count = dict.fromkeys((PASS, FAIL, NOT_COMPARABLE), 0)
     for name, path in cases.items():
         base_picture = read_picture(pictures[name]) if name in pictures and not moved else None
-        verdict, reason, m, where = judge(baseline["cases"].get(name), read_picture(path), base_picture,
-                                          baseline.get("factor"), moved)
+        base = baseline["cases"].get(name)
+        verdict, reason, m, where = judge(base, read_picture(path), base_picture, baseline.get("factor"), moved)
         count[verdict] += 1
         print(f"{name}: {verdict}: {reason}")
         if m is not None:
-            print(f"  {show(m, where)}")
+            print(f"  {show(m, where, {} if moved else limits(base, baseline.get('factor')))}")
     missing = sorted(set(baseline["cases"]) - set(cases))
     print(", ".join(f"{k} {v}" for k, v in count.items())
           + f"; not captured {len(missing)} of the baseline's {len(baseline['cases'])} cases")
