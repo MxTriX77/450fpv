@@ -546,5 +546,36 @@ namespace Fpv450.Sim.Tests
             }
             Assert.That(LegDamage.RotationRatio(1, f), Is.EqualTo(0), "none at the edge's first yield");
         }
+
+        [Test]
+        public void UnderAnAxialLoadASetLegBendsTheWayItIsPushed()
+        {
+            // The four legs' 6/4 mm tube (drone.json) under 1000 N along it, pushed across along +x at its foot, the moment raised
+            // 1 mN·m a step to 1.2 times its yield under that load (short of its parting), its socket held so the tube's law alone
+            // judges it. A plastic curvature is never below the elastic one: the set turns the foot the way the load pushes it.
+            // The set's closed forms take the shape factor f·(1 + s) under the axial share s; the
+            // rectangle's κ/κ_c = √((f − 1)/(f − m)) meets the elastic branch with slope 2(f − 1), above 1 past f = 1.5 (33 N
+            // along this tube), where RotationRatio goes negative (−0.005 at m 1.2 under 1000 N).
+            MaterialRow[] materials = Materials(out ulong h);
+            DroneSpec four = RepositoryDrone.Spec();
+            ContactSpec contacts = four.BuildContacts(four.Nominal, materials, h);
+            LegDamageSpec legs = contacts.Legs;
+            legs.Interlayer = default;
+            var d = new LegDamage(legs, new FlightRandom(1));
+            const int leg = 0;
+            const double axial = 1000;
+            double lever = d.Lever(leg), to = 1.2 * d.YieldMoment(leg, axial);
+            var events = new StepEvents();
+            FlightEvent cause = FlightEvent.Of(EventKind.None);
+            for (int i = 1; i * 0.001 <= to; i++)
+            {
+                events.Clear();
+                var loads = new LegLoads { LawAxial = axial, LawLateral = new Double3(i * 0.001 / lever, 0, 0), AxialStiffness = contacts.LegStiffness };
+                d.Step(leg, loads, out LegRelief _, events, cause, 0);
+            }
+            TestContext.Out.WriteLine($"to {to:F3} N·m under {axial} N: {d.Flags(leg)}, set {d.Set(leg).X * 180 / Math.PI:F4}° along +x");
+            Assert.That(d.Flags(leg) & (LegFlags.Set | LegFlags.Broken | LegFlags.Detached), Is.EqualTo(LegFlags.Set), "the tube yielded and is on");
+            Assert.That(d.Set(leg).X, Is.GreaterThan(0), "its set turns the foot along +x, the way the load pushes it");
+        }
     }
 }
