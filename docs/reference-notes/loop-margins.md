@@ -1,0 +1,154 @@
+# The rate loop's map, measured (w26-pid-wobble 1.1)
+
+The roll, pitch and yaw rate loops' crossovers, margins and peak of 1/(1 + L), read from the sim's own loop over cargo, throttle state, pack charge and tune. The design (`openspec/changes/w26-pid-wobble/design.md` §2–§7) made the map by hand. This note holds the bench's first print, how it compares with the hand, and what was corrected in the design.
+
+**The rule.** The hand sums were made with no tool running. The bench ran first. Where a number fell outside its band, the cause was found and the design corrected; the code was never tuned to a number. Every correction below names its cause.
+
+Run it again:
+
+```
+dotnet test tools/simtests -c Release --filter "FullyQualifiedName~LoopMarginTests"
+dotnet run -c Release --project tools/flightbench -- --loop
+python tools/flightbench/handcalc/loop_margins.py
+```
+
+## 0. The answer
+
+- **The hand map holds.** Every gain margin of design §4 lands inside its ±1 dB band, each 0.2–0.5 dB under the hand's (measured). The light hover: 6.60 Hz, 23.1° of phase margin, 10.69 Hz, 5.54 dB, a peak of 3.08 at 7.80 Hz. No trimmed state is unstable on the builder's numbers as flown; a hard chop's anti-gravity takes the light hover past the boundary for its tenth of a second (§3).
+- **The plant is the flown one.** A roll sine flown in the hover gives the map's plant within 0.34 % and 1.23° at 5, 8 and 11 Hz. The controller as run gives its sum within 0.03 % and 0.06° (measured).
+- **It rings at 7.3 Hz, and a fifth of each swing survives a cycle.** The flown ring-down gives 7.34 Hz and 0.19–0.20 a cycle, as the map's closed-loop pole does (7.28 Hz, 0.20, a damping ratio of 0.25). It is not the one third that "one over twice the peak" would give.
+- **Five numbers were wrong in the design, each corrected with its cause (§3):**
+  1. the ring's decay
+  2. a hard throttle chop: past the boundary, not 0.7–1.8 dB short of it
+  3. the 8S bus: −1.9 dB in a hover, not −2.6
+  4. the cruise's trim: 22° of tilt, not 37°
+  5. the arms' modes: 57–68 Hz, above the builder's notches, not inside them
+
+## 1. How the map is made
+
+- **The frame:** the exact build (no per-flight draws), rigid, at 500 m in still air. In each state the rotor speed, the bus and the duty are trimmed from the sim's own propulsion:
+  - hover: the collective duty bisected until thrust equals weight
+  - descent, 75 % and full: the throttle's duty, held
+  - cruise: flown by `SimPilot` at 20 m/s for 40 s, the last 5 s averaged
+- **The plant:** `Propulsion` alone at the held state, stepped at the 4 kHz sub-step with ±1e-4 duty along the axis's mix column. Its angular acceleration about the CoM, through the full inverse inertia, is identified as an impulse response. It is evaluated at a frequency with the loop's own sub-step timing. Nothing is linearised by hand.
+- **The controller:** the flown `FilterBank` sections and `FlightController.Gains`, with TPA, D min, anti-gravity and yaw's P low-pass read from the state of a controller run 2 s at the trim's stick. Four constants are mirrored in the test, because the core doesn't expose them: Betaflight's D-min percentage, its anti-gravity gains, the yaw P cut-off and the mix columns.
+- **The margins:** a 0.025 Hz scan from 0.5 to 40 Hz, the phase unwrapped, the crossings bisected and the peak refined.
+- **The pole:** 1 + L continued off the jω axis by its Taylor series (4th order, derivatives along the axis) and solved by Newton. Orders 1–4 give 0.189, 0.223, 0.203 and 0.198 a cycle: it has converged.
+- **Engine-free and test-side only:** `unity/Packages/com.fpv450.sim/Tests/LoopScenario.cs`, compiled into the .NET tools. No core edit, no model change, no golden moved.
+
+## 2. The printed map
+
+Roll's gain margin and the peak of 1/(1 + L), at a full pack (measured, `flightbench --loop`). The bench also prints 50 % and 20 % packs, and pitch's and yaw's gain margins.
+
+| State | Cargo | Builder's numbers, 6S | × 1.2, 6S | × 1.34, 6S | Builder's numbers, 8S fixture |
+|---|---|---|---|---|---|
+| descent 25 % | 0.8 kg | 9.07 dB (2.16 at 5.6 Hz) | 7.49 dB (2.47 at 6.2 Hz) | 6.53 dB (2.72 at 6.5 Hz) | 5.71 dB (2.83 at 7.4 Hz) |
+| descent 25 % | 1.0 kg | 9.51 dB (2.10 at 5.4 Hz) | 7.93 dB (2.37 at 6.0 Hz) | 6.97 dB (2.60 at 6.4 Hz) | 6.15 dB (2.67 at 7.2 Hz) |
+| descent 25 % | 2.0 kg | 11.42 dB (1.87 at 4.8 Hz) | 9.84 dB (2.05 at 5.3 Hz) | 8.88 dB (2.19 at 5.6 Hz) | 8.06 dB (2.20 at 6.4 Hz) |
+| descent 25 % | 3.0 kg | 12.94 dB (1.73 at 4.4 Hz) | 11.36 dB (1.87 at 4.8 Hz) | 10.40 dB (1.98 at 5.1 Hz) | 9.58 dB (1.96 at 5.9 Hz) |
+| hover | 0.8 kg | 5.30 dB (3.18 at 7.9 Hz) | 3.71 dB (4.25 at 8.7 Hz) | 2.75 dB (5.50 at 9.2 Hz) | 3.39 dB (4.24 at 9.2 Hz) |
+| hover | 1.0 kg | 5.54 dB (3.08 at 7.8 Hz) | 3.96 dB (4.03 at 8.6 Hz) | 3.00 dB (5.11 at 9.1 Hz) | 3.65 dB (3.99 at 9.1 Hz) |
+| hover | 2.0 kg | 6.74 dB (2.70 at 7.3 Hz) | 5.15 dB (3.32 at 8.1 Hz) | 4.20 dB (3.92 at 8.5 Hz) | 4.78 dB (3.22 at 8.7 Hz) |
+| hover | 3.0 kg | 8.02 dB (2.42 at 6.8 Hz) | 6.43 dB (2.84 at 7.5 Hz) | 5.47 dB (3.22 at 8.0 Hz) | 5.58 dB (2.87 at 8.4 Hz) |
+| cruise 20 m/s | 0.8 kg | 4.88 dB (3.42 at 8.1 Hz) | 3.30 dB (4.74 at 8.9 Hz) | 2.34 dB (6.42 at 9.4 Hz) | 3.00 dB (4.73 at 9.5 Hz) |
+| cruise 20 m/s | 1.0 kg | 5.20 dB (3.26 at 8.0 Hz) | 3.62 dB (4.39 at 8.8 Hz) | 2.66 dB (5.73 at 9.3 Hz) | 3.29 dB (4.37 at 9.3 Hz) |
+| cruise 20 m/s | 2.0 kg | 6.60 dB (2.75 at 7.4 Hz) | 5.02 dB (3.39 at 8.1 Hz) | 4.06 dB (4.04 at 8.6 Hz) | 4.66 dB (3.29 at 8.7 Hz) |
+| cruise 20 m/s | 3.0 kg | 7.85 dB (2.45 at 6.9 Hz) | 6.26 dB (2.90 at 7.6 Hz) | 5.30 dB (3.29 at 8.0 Hz) | 5.59 dB (2.87 at 8.3 Hz) |
+| static 75 % | 0.8 kg | 3.62 dB (4.89 at 8.8 Hz) | 2.04 dB (8.17 at 9.7 Hz) | 1.08 dB (14.84 at 10.2 Hz) | 0.56 dB (26.01 at 11.2 Hz) |
+| static 75 % | 1.0 kg | 4.06 dB (4.43 at 8.6 Hz) | 2.48 dB (6.84 at 9.4 Hz) | 1.52 dB (10.75 at 9.9 Hz) | 0.99 dB (14.82 at 10.9 Hz) |
+| static 75 % | 2.0 kg | 5.97 dB (3.23 at 7.7 Hz) | 4.38 dB (4.15 at 8.4 Hz) | 3.43 dB (5.13 at 8.9 Hz) | 2.90 dB (5.47 at 9.9 Hz) |
+| static 75 % | 3.0 kg | 7.49 dB (2.70 at 7.0 Hz) | 5.90 dB (3.25 at 7.7 Hz) | 4.95 dB (3.76 at 8.1 Hz) | 4.42 dB (3.80 at 9.1 Hz) |
+| static full | 0.8 kg | 2.79 dB (6.99 at 8.5 Hz) | 1.21 dB (15.46 at 9.3 Hz) | 0.25 dB (73.24 at 9.8 Hz) | 0.15 dB (109.12 at 10.6 Hz) |
+| static full | 1.0 kg | 3.23 dB (6.11 at 8.3 Hz) | 1.64 dB (11.48 at 9.1 Hz) | 0.69 dB (26.79 at 9.6 Hz) | 0.59 dB (28.46 at 10.4 Hz) |
+| static full | 2.0 kg | 5.13 dB (4.03 at 7.5 Hz) | 3.55 dB (5.60 at 8.2 Hz) | 2.59 dB (7.48 at 8.6 Hz) | 2.50 dB (7.13 at 9.4 Hz) |
+| static full | 3.0 kg | 6.65 dB (3.23 at 6.9 Hz) | 5.07 dB (4.08 at 7.5 Hz) | 4.11 dB (4.91 at 7.9 Hz) | 4.02 dB (4.63 at 8.6 Hz) |
+
+**Against the hand** (design §4, the builder's numbers, 6S, full pack):
+
+| State | Bench | Design | Hand script |
+|---|---|---|---|
+| descent, 0.8 kg | 9.07 | 9.3 | 9.13 |
+| hover 3 / 2 / 1 / 0.8 kg | 8.02 / 6.74 / 5.54 / 5.30 | 8.3 / 6.9 / 5.8 / 5.6 | 8.35 / 7.01 / 5.77 / 5.50 |
+| cruise, 0.8 kg | 4.88 | 5.3 | (not modelled) |
+| static 75 %, 0.8 kg | 3.62 | 4.0 | 4.12 |
+| static full 0.8 / 1 / 2 / 3 kg | 2.79 / 3.23 / 5.13 / 6.65 | 3.3 / 3.7 / 5.6 / 7.1 | 3.43 / 3.87 / 5.78 / 7.29 |
+
+All values are dB.
+
+- **Pitch and yaw**, the 1 kg hover:
+  - pitch 6.85 dB (design 7.1)
+  - yaw: 1.45 Hz, 63.6°, 18.49 Hz, 20.35 dB (design 1.5 Hz, 63°, 19 Hz, 21 dB)
+- **At 10 Hz:**
+
+  | | C | P | L |
+  |---|---|---|---|
+  | bench | 3.268 at −12.1° | at −163.9° | 0.576 at −176.0° |
+  | hand | 3.26 at −11.9° | at −163.3° | 0.57 at −175.3° |
+
+  The gyro chain is 0.987 at −38.4° and the D-term chain −29.3° (the hand's 38.5° and 29.3°).
+- **The 0.2–0.5 dB offset:** the bench's plant has 1.4 % more gain and 0.6° more lag at 10 Hz. That lowers the phase crossover by 0.1 Hz, where |L| is higher. The hand leaves out the props' table slopes, the sub-steps' exact timing and the full inertia tensor; the offset is not decomposed among them.
+- **The pack:** in the 1 kg hover, 5.54 → 6.54 → 7.16 dB at 100 / 50 / 20 % (design +1.1, +1.6).
+
+## 3. What moved against the design, and why
+
+| Number | Design | Bench | Cause | Label |
+|---|---|---|---|---|
+| The ring-down | 7.9 ± 1.0 Hz, 0.33 ± 0.10 a cycle | 7.34 Hz, swings 0.192 / 0.200 / 0.191 a cycle | See (a) | measured |
+| A chop's anti-gravity, 0.7 → 0.3 in 60 ms | −4 to −5 dB, 0.7–1.8 dB left | P × 1.42, K_i × 9.5: −1.18 dB, −2.0° of phase margin, a peak of 30 at 7.6 Hz | See (b) | measured |
+| The 8S fixture, same numbers | −2.6 dB everywhere | −1.9 to −2.4 in a hover, −3.1 at 75 %, −2.6 at full | See (c) | measured; the hand script agrees (−1.9) |
+| The cruise's trim | 67 % mixer, 1253 rad/s, 12 m/s through the discs | 47 %, 956 rad/s (925–987), tilted 22.2°, 7.6 m/s through the discs | See (d) | measured |
+| The arms' modes | roll 53.9–58.4 Hz, pitch 52.4–57.5 Hz, inside the 50 / 60 Hz notches; 1.35 without the notches at ζ 0.007 | roll 64.4–67.9 Hz, pitch 56.7–65.1 Hz; with the notches ≤ 0.11 (ζ 0.02) and ≤ 0.14 (ζ 0.007); without them 0.19–0.48 and 0.27–0.77 on 6S, up to 0.98 on 8S | See (e) | measured |
+| The rotor inertia ± 30 % | about ∓1 dB | −1.58 / +1.22 dB | The hand's net of the motor's gain and lag was set by eye | measured |
+
+**(a) The ring-down.**
+- The design read the damping ratio as 1/(2 × peak of 1/(1 + L)), which is 0.16 (0.36 a cycle).
+- That rule gives the closed-loop peak of a second-order loop. It doesn't give the sensitivity peak of a loop with lag.
+- The map's own pole is −11.8 ± j45.7 /s: 7.28 Hz, 0.198 a cycle, a damping ratio of 0.25.
+- The same-side ratio of raw peaks alternates (0.155–0.256), because the I term leaves a slow drift under the ring. The test therefore measures peak-to-peak swings.
+
+**(b) A chop's anti-gravity.**
+- The I boost's lag pulls the phase crossover from 10.7 to 7.0 Hz, beside the gain crossover. The hand kept it near 10 Hz.
+- For the boost's tenth of a second, the frozen loop is past the boundary. Betaflight's own notes warn of "P and I wobble during throttle chops".
+- A punch is −2.2 dB (3.33 dB, 10° of phase margin), as designed.
+
+**(c) The 8S fixture.**
+- The thrust a unit of duty is × 1.342 (the design's 1.35).
+- In a hover, though, the 8S drive sits at a 36 % mixer throttle against 45 %. There the airmode-off mixer's transition is × 0.86 against 0.95, and TPA leaves D at 0.99 against 0.90.
+- At 75 % the 8S rotor turns 1532 rad/s against 1319.
+- × 1.34 on 6S is a flat −2.54 dB. It matches the fixture at full throttle within 0.1 dB, is 0.65 dB hotter in a hover and 0.5 dB cooler at 75 %. The hover alone would take × 1.24.
+
+**(d) The cruise's trim.**
+- The hand assumed a 37° tilt. The sim's airframe holds 20 m/s at 22°, as clip P's flight state does (22.7°, `wind.md`).
+- The margin still lands in its band: 0.4 dB under the hover's.
+
+**(e) The arms' modes.**
+- The hand took the cargo, the coil and the pack as turning with the plates.
+- As built, they ride on 30 kN/m mounts (assumed), whose modes are at 20–37 Hz. Above those, only the plates counter-turn, which raises the bending modes.
+- With the mounts × 1000 stiffer, the bench gives 48.0 / 51.1 / 57.5 / 58.4 Hz at 0.8 kg and 48.0 / 50.0 / 52.4 / 53.9 Hz at 3 kg: the hand's numbers exactly.
+- Higher up, the loop's low-passes take more. The props' damping of the hubs (∂T/∂v, flown) adds about 0.015–0.025 to ζ, read from the two dampings' ratio (derived), where the hand took 0.004.
+
+**Inside their bands** (measured, the 1 kg hover's 5.54 dB unless stated):
+
+| Factor | Measured | Design |
+|---|---|---|
+| Cargo 0.8 → 3 kg | +2.72 dB | 2.7 ± 0.7 |
+| Pack full → 20 % | +1.62 dB | 1.6 ± 0.5 |
+| Hover → full, 0.8 kg | −2.51 dB | 2.3 ± 0.8 |
+| Cold air (ρ only) | −0.36 dB | −0.3 to 0 |
+| A punch | −2.2 dB | about −2.5 |
+| D min | 0 | 0 |
+| The flown dynamic notches (67 / 84 / 91 Hz) | −0.27 dB | −0.45 at 60 Hz |
+| R 0.085 Ω | −1.35 dB | about −1.2 |
+| k_T 1.55e-5 / 1.69e-5 | −0.33 / −0.64 dB | −0.4 to −0.8 |
+| Airmode on | −0.42 dB | −0.4 |
+| Without the filter chain | phase margin 53.3° | 54°; the hover's band fails, as the known-wrong must |
+| Anti-gravity's push in a chop | P × 1.417 at peak, I × 9.53, both back within 10 % by 0.4 s | 1.3–1.5, 8–11 |
+| The builder's bus at 10 Hz | thrust × 1.342; the 8S loop 0.952 of the × 1.34 drone's | 1.35 ± 0.05; within 5 % |
+
+The builder's-bus check passes by 0.2 points. The cause is (c): two effects of the lower hover throttle partly cancel.
+
+## 4. Not measured here
+
+- **The mounts' own modes** (20–37 Hz) inside the 0.5–40 Hz loop: the map's plant is rigid. Their tail shows only as the 40 Hz band-edge values in the arm print, 0.06–0.15 of |L| there.
+- **The sensor's chain** in place of the ramp: task 1.2.
+- **A cold winding and magnets:** B2.
