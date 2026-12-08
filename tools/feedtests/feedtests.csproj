@@ -21,5 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../feedcore/feedcore.csproj" />
+    <!-- Built first, never referenced: these sources against Unity's NUnit 3.5, so an API Unity lacks fails this build. -->
+    <ProjectReference Include="../unitynunit/unitynunit.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
