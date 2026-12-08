@@ -1,0 +1,24 @@
+# worldbench golden: the fiber line's queries on each play map (r0-safety-net 2.4). FNV-1a 64 over every answer's bits, case by case, asked singly, in a batch and from four threads.
+# Re-record only with a QueryVersion bump, audited case by case: dotnet run --project tools/worldbench -- --golden --record
+query_version 9
+test-range.content_hash f07ba3cc79d02169
+test-range.shape_contact d6fab963dc639dfa
+test-range.geometry 2cb7430889fbe62d
+test-range.stems 48d2db9702206f45
+test-range.micro 7ae65ebd36e39571
+test-range.wires 4bd6d911c8186bfd
+test-range.snags 14049e85bd9a23d0
+farmland.content_hash e14c3bafb289c8f9
+farmland.shape_contact 864c11dc008019d7
+farmland.geometry e7b0659c9d7ccc35
+farmland.stems 4c18fd1142a0c761
+farmland.micro 48d2db9702206f45
+farmland.wires 48d2db9702206f45
+farmland.snags 3cffaee63d7d281a
+hunter-09.content_hash c5e5eacf2137cc60
+hunter-09.shape_contact 56684ec5201e2949
+hunter-09.geometry e26394cef5f3d159
+hunter-09.stems 0e5efd646daea2da
+hunter-09.micro 48d2db9702206f45
+hunter-09.wires 48d2db9702206f45
+hunter-09.snags 2560d54152a1c9c7
