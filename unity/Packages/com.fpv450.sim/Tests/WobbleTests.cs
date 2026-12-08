@@ -99,9 +99,12 @@ namespace Fpv450.Sim.Tests
         // ------------------------------------------------------------------------------- the PID wobble (rate-loop-margins, 3)
 
         // Heavy and gentle does not wobble: 3 kg, 60 s in Calm, 40 seeds. Flown: 0.0256–0.0319° (median 0.0288, design
-        // 0.03), a spread of about 0.0015°, so 0.05° is some 14 of it away; no D-108 field on any seed, the closest seed's
-        // field peak 0.92 of its threshold. The known-wrong that must fail it is the punch below (0.8 kg on the
-        // builder's loop reaches 0.10° on 118 of 200).
+        // 0.03), a spread of about 0.0015°, so 0.05° is some 14 of it away (on seeds 41–240 at most 0.0327°); no D-108 field
+        // on any seed, the closest seed's field peak 0.92 of its threshold. The field clause does not meet D-053's rule: on
+        // the fresh seeds 41–240, 3 of 200 hovers show a field (their peaks up to 1.04 of the threshold), so a fresh 40 shows
+        // none only about half the time (0.985⁴⁰ = 0.55). No seed count mends an "on every seed" clause; the spec's to restate
+        // (at most 3 of 40 would fail a fresh set 0.3 % of the time). The known-wrong that must fail it is the punch below
+        // (0.8 kg on the builder's loop reaches 0.10° on 118 of 200).
         [Test]
         public void HeavyAndGentleDoesNotWobble()
         {
