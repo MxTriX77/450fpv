@@ -933,7 +933,8 @@ namespace Fpv450.Sim.Contact
             public bool[] EndGround;             // false over a hole
             public double[] OtherD, OtherF;      // each one's overlap (m, below 0 its clearance) and force (N)
             public Double3[] OtherX, OtherN, OtherAt; // its deeper end (world), the ground's normal there, its touch on the ground
-            public bool[] LiveB, OnB, Carry;     // a capsule's deeper end B (the law's, then the round's) and SameSupport's carry (the round's)
+            public bool[] LiveB, OnB;            // a capsule's deeper end B (the law's, then the round's)
+            public int[] Carry;                  // the sphere that carries its touch (SameSupport, the round's; −1 none)
             public bool Frozen;                  // the round's switches hold (SolveFrame)
             public readonly double[] R = new double[3], Floor = new double[9], Jacobian = new double[9], Floored = new double[9]; // row-major: ∂r/∂q
             // (the last evaluation's floor; the solve's difference Jacobian and its copy of the floor at q)
@@ -977,7 +978,7 @@ namespace Fpv450.Sim.Contact
             f.OtherAt = new Double3[n];
             f.LiveB = new bool[n];
             f.OnB = new bool[n];
-            f.Carry = new bool[n];
+            f.Carry = new int[n];
             var ends = new XZ[2 * n];
             var samples = new GroundSample[2 * n];
             n = 0;
@@ -1016,7 +1017,7 @@ namespace Fpv450.Sim.Contact
         // socket's play); its anchor fresh (the four tips' pose and the press), or at the frame's rest stretched so its foot holds
         // no friction (Anchored, TipAtRest); each other shape's by its spring on its deeper end's overlap of the rigid ground, along
         // the ground's normal (its stiffness by the normal's lie in the body, as Forces; a capsule's touch carried by a bearing sphere
-        // of its part beside it, SameSupport). The residual is the body's balance along its legs and about its centre of mass, in
+        // of its part beside it up to that sphere's depth, SameSupport). The residual is the body's balance along its legs and about its centre of mass, in
         // body axes, r = (F_y, M_z, −M_x), with the press's λ·F along the legs at the tips or the weight at the centre of mass;
         // across its legs and about them the legs' own law has the rest (nil at the frame's rest on level ground).
         // Floor: the Jacobian's floor, Σ (floor − F')·b·aᵀ over the soil's tips whose law is flatter than their virgin line in
@@ -1105,8 +1106,12 @@ namespace Fpv450.Sim.Contact
             for (int o = 0; o < f.Other.Length; o++)
             {
                 f.OtherF[o] = 0;
-                double d = f.OtherD[o];
-                if (!(d > 0) || (f.Frozen ? f.Carry[o] : Carried(f, o))) continue;
+                // A capsule's touch a sphere of its part bears beside it: whole while no deeper than the sphere, else its overlap
+                // past the sphere's (SameSupport's rule by depth).
+                int q = f.Frozen ? f.Carry[o] : Carrier(f, o);
+                double d = f.OtherD[o], carry = q >= 0 && f.OtherD[q] > 0 ? f.OtherD[q] : 0;
+                if (!(d > 0) || carry > 0 && !(d - carry > SeamTie)) continue;
+                if (carry > 0) d -= carry;
                 ContactShape sh = _shapes[f.Other[o]];
                 Double3 n = f.OtherN[o], nb = turn.InverseRotate(n);
                 double lie = nb.Y * nb.Y, fo = d / (lie / sh.StiffnessUp + (1 - lie) / sh.Stiffness);
@@ -1128,18 +1133,20 @@ namespace Fpv450.Sim.Contact
             return Finite(fb.X + fb.Y + fb.Z) && Finite(mb.X + mb.Y + mb.Z) && Finite(f.Floor[0] + f.Floor[4] + f.Floor[8]);
         }
 
-        // A capsule's touch carried by a sphere of its part that bears beside it, within their two radii (SameSupport's rule by depth).
-        bool Carried(StartFrame f, int o)
+        // The sphere of its part that carries a capsule's touch: the deepest one bearing beside it, within their two radii (SameSupport's
+        // rule by depth); −1 none.
+        int Carrier(StartFrame f, int o)
         {
             ContactShape c = _shapes[f.Other[o]];
-            if (Same(c.A, c.B)) return false;
+            if (Same(c.A, c.B)) return -1;
+            int carrier = -1;
             for (int q = 0; q < f.Other.Length; q++)
             {
                 ContactShape s = _shapes[f.Other[q]];
                 if (q == o || s.Part != c.Part || !Same(s.A, s.B) || !(f.OtherD[q] > 0)) continue;
-                if (Near(f.OtherAt[q], f.OtherAt[o], c.Radius + s.Radius)) return true;
+                if (Near(f.OtherAt[q], f.OtherAt[o], c.Radius + s.Radius) && (carrier < 0 || f.OtherD[q] > f.OtherD[carrier])) carrier = q;
             }
-            return false;
+            return carrier;
         }
 
         static bool Finite(double x) => x - x == 0; // false for NaN and ±∞ (basic operations only)
@@ -1151,9 +1158,9 @@ namespace Fpv450.Sim.Contact
             DetMath.Abs(f.R[0]) <= SetDownTolerance * f.Weight && Merit(f) - f.R[0] * f.R[0] <= SetDownTolerance * f.Weight * SetDownTolerance * f.Weight;
 
         // The frame's balance from q, pressed or at rest, in rounds: each holds the law's switches as the step's own law has them at
-        // the round's start (each capsule's deeper end, SameSupport's carry: across them the law jumps, a sphere touching by a hair
-        // taking a deeper capsule's whole overlap off it) and solves (Newton); the balance stands when the step's own law there has
-        // the same switches, else the next round starts from it. It cannot run away: within a round q moves only where the merit
+        // the round's start (each capsule's deeper end, across which the law jumps, and the sphere that carries its touch, by its
+        // depth: w25's carry runs on continuously as that sphere starts to bear) and solves (Newton); the balance stands when the
+        // step's own law there has the same switches, else the next round starts from it. It cannot run away: within a round q moves only where the merit
         // falls. f holds the step's own law at the q it leaves.
         void SolveFrame(StartFrame f, bool push, ref double dy, ref double alpha, ref double beta)
         {
@@ -1166,7 +1173,7 @@ namespace Fpv450.Sim.Contact
                 for (int o = 0; o < f.Other.Length; o++)
                 {
                     f.OnB[o] = f.LiveB[o];
-                    f.Carry[o] = Carried(f, o);
+                    f.Carry[o] = Carrier(f, o);
                 }
                 f.Frozen = true;
                 Newton(f, push, ref dy, ref alpha, ref beta);
@@ -1175,7 +1182,7 @@ namespace Fpv450.Sim.Contact
                 if (!Evaluate(f, dy, alpha, beta, push)) return;
                 bool same = true;
                 for (int o = 0; o < f.Other.Length; o++)
-                    if (f.OtherD[o] > 0 && (f.LiveB[o] != f.OnB[o] || Carried(f, o) != f.Carry[o])) same = false;
+                    if (f.OtherD[o] > 0 && (f.LiveB[o] != f.OnB[o] || Carrier(f, o) != f.Carry[o])) same = false;
                 if (same) return;
             }
         }
