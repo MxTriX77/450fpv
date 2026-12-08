@@ -577,9 +577,10 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
-        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 99: re-pin it only with the physics or the session's
-        /// setup changed, audited as a golden is.</summary>
-        const ulong SessionFlightRecords = 0x2BCFA28885EDA4CE;
+        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 112 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
+        /// at model 111; model 112's contact fixes move its legs' contact force from step 2, standing): re-pin it only with the
+        /// physics or the session's setup changed, audited as a golden is.</summary>
+        const ulong SessionFlightRecords = 0x9207E332603A8790;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)
