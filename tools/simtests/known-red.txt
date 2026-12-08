@@ -49,13 +49,3 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphal
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
-# w26-pid-wobble 1.4: the design's hand numbers miss when flown (nothing tuned); each miss's cause is in
-# docs/reference-notes/loop-margins.md §5. They turn green with the design's correction unit (1.4b), which edits this list.
-Fpv450.Sim.Tests.WobbleTests.ThePunchStatesPeakIsSixOnTheSensor
-Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
-Fpv450.Sim.Tests.WobbleTests.LightFreshAndHardWobblesOnTheBuildersLoop
-Fpv450.Sim.Tests.WobbleTests.OnTheNumbersAsFlownTheSamePunchIsSmaller
-Fpv450.Sim.Tests.WobbleTests.TheDescentWallowsOnEveryAxis
-Fpv450.Sim.Tests.WobbleTests.TheGyroReadsADamagedProp
-Fpv450.Sim.Tests.WobbleTests.TheDTermCarriesALineNotWork
-Fpv450.Sim.Tests.WobbleTests.ItsMotorRunsHotter
