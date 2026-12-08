@@ -14,6 +14,9 @@
 # list, passing since model 113: RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway: on the board's gyro the flight no longer
 # lodges in the next room's window frame (1,375 touches past the doorway, no pair lost); the carry's capacity regression stands, unmet
 # on this path (on model 112's reading, FlightSetup.Gyro null, it is the same red flight).
+# w26-contact-step 1.14 (model 114): off the list, RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway (a shape's table holds two
+# sweeps' contacts; none dropped where model 112 logged 10,857 ContactsLost). It moves none of the three pins held for it below: flightbench
+# --golden prints the close line's 71 lines bit for bit, so #339's carry stays their whole move; they are re-pinned with the gyro's 113.
 # Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.

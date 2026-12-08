@@ -166,10 +166,20 @@ namespace Fpv450.Sim.Contact
             public double Pull, Clinging;
         }
 
-        /// <summary>The (object, shape) pairs one shape holds at once; more is a ContactsLost event. Measured (w3-farmland-ground
-        /// 2.7): a part lodged in a ruin's window frame holds up to 14 of its boxes at once, and a prop's disc 7–10 crown pieces
-        /// where a crown's shell is densest (w4a-farmland-vegetation); 24 holds both with room (Buffer, the query's, is 32).</summary>
-        public const int PairsPerShape = 24;
+        /// <summary>The contacts one sweep of a shape takes from the query; a sweep that finds more keeps the first in canonical
+        /// order and logs ContactsLost. A sweep finds every world shape within the margin (0.1 m) of its part, touching or not.
+        /// Measured (w26-contact-step 1.14, MostContacts): 26 for an arm's edge of the skids' drone lodged in N01's window frame
+        /// (RuinContactTests' doorway flight; w3-farmland-ground 2.7 measured 14 there), the most of the suite's flights; 64 holds
+        /// that 2.4 times over (the factor assumed, the test holds a flight to half of it).</summary>
+        public const int Buffer = 64;
+
+        /// <summary>The (object, shape) pairs one shape holds at once: two sweeps' contacts, so its table drops none the query
+        /// gave (derived). A shape's pairs after a step are among that step's contacts, at most Buffer; the next step's new ones,
+        /// at most Buffer more, join them before the ones it no longer finds go (Update). Model 112's 24 stood under the query's
+        /// own 32, and the arm's edge above lost one or two of its 26 in each of 10,857 steps. A prop's disc holds the pieces its
+        /// ring touches (7–10 crown pieces where a crown's shell is densest, w4a-farmland-vegetation); past its table it logs
+        /// ContactsLost.</summary>
+        public const int PairsPerShape = 2 * Buffer;
 
         /// <summary>The rim's segments under one chord of the disc's second gate (1.7): 3 of 12 make four chords.</summary>
         public const int ChordSegments = 3;
@@ -190,8 +200,6 @@ namespace Fpv450.Sim.Contact
         // a layer's underside and its soil's top, or two abutting pieces' sides, are 180° apart, a face's pieces and its edges
         // within 90°), so neither is the other's seam (1.12).
         const double FacingAway = -0.5;
-
-        const int Buffer = 32;
 
         struct Pair
         {
@@ -279,6 +287,7 @@ namespace Fpv450.Sim.Contact
         double _massShare;              // m·share, kg, for the damping ratios (a loose piece's own, Reuse)
         readonly double _dt;            // the step it is called at: the flight's 1 ms, a loose piece's sub-step
         readonly StaticContact[] _buf = new StaticContact[Buffer];
+        int _mostContacts, _lostContacts; // the most one sweep has found, and the contacts dropped so far (MostContacts, LostContacts)
         readonly XZ[] _at;
         readonly GroundSample[] _samples;
         readonly Double3[] _ring;       // the rim's unit directions in the disc's plane (body xz)
@@ -750,6 +759,11 @@ namespace Fpv450.Sim.Contact
         public int ImpactCount => _impacts;
         public double ImpactPeakAccel => _lastPeak;
         public double ImpactImpulse => _lastImpulse;
+
+        /// <summary>The most contacts one sweep of a shape has found since the model was built (what Buffer is held to), and the
+        /// contacts dropped since: the ContactsLost events' sum.</summary>
+        public int MostContacts => _mostContacts;
+        public int LostContacts => _lostContacts;
 
         // ---- Props are parts at rest (p7f-damage 1.3b, design 16, D-082) ---------------------------------------------------
 
@@ -4120,6 +4134,7 @@ namespace Fpv450.Sim.Contact
                 QueryFilter filter = _terrain && shape.Role == ContactRole.Skid ? QueryFilter.NoGround : QueryFilter.None;
                 int found = !clear ? _world.StaticContacts(before, after, _spec.Margin, _buf, filter)
                     : filter == QueryFilter.NoGround ? 0 : _world.StaticContacts(before, after, _spec.Margin, _buf, QueryFilter.GroundOnly);
+                if (found > _mostContacts) _mostContacts = found;
                 if (found > Buffer) Lost(events, i, found - Buffer);
                 if (_terrain && shape.Role == ContactRole.Support) TerrainGround(i, found < Buffer ? found : Buffer, after, now, events);
                 Update(i, found < Buffer ? found : Buffer, after, now, events);
@@ -4201,7 +4216,6 @@ namespace Fpv450.Sim.Contact
                 _pairs[first + k].Seen = false;
                 _pairs[first + k].Suppressed = false;
             }
-            int lost = 0;
             for (int j = 0; j < found; j++)
             {
                 StaticContact c = _buf[j];
@@ -4222,12 +4236,7 @@ namespace Fpv450.Sim.Contact
                     Double3 at = c.Point, normal = c.Normal;
                     bool slot = blade && Slot(c, side, shape.Radius, ref at, ref normal);
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
-                    if (k == PairsPerShape)
-                    {
-                        lost++;
-                        continue;
-                    }
-                    _count[i]++;
+                    _count[i]++; // it fits: at most Buffer pairs came into the step and at most Buffer contacts are here (PairsPerShape)
                     if (!blade && !(c.Time > 0 && c.Time < 1) && c.Distance < -shape.Radius) BodySide(c, side, shape.Radius, ref at, ref normal);
                     _pairs[first + k] = new Pair
                     {
@@ -4278,7 +4287,6 @@ namespace Fpv450.Sim.Contact
                     p.Flipped = true;
                 }
             }
-            if (lost > 0) Lost(events, i, lost);
 
             int kept = 0;
             for (int k = 0; k < _count[i]; k++)
@@ -4661,6 +4669,7 @@ namespace Fpv450.Sim.Contact
 
         void Lost(StepEvents events, int i, int count)
         {
+            _lostContacts += count;
             FlightEvent e = FlightEvent.Of(EventKind.ContactsLost);
             e.Part = (ushort)_shapes[i].Part;
             e.Index = (byte)i;
@@ -4716,6 +4725,7 @@ namespace Fpv450.Sim.Contact
             Double3 hubWas = World(was, d.A), hubNow = World(now, d.A);
             _discFrom[i] = hubWas;
             int gate = _world.StaticContacts(new Capsule(hubWas, hubWas, r), new Capsule(hubNow, hubNow, r), 0, _buf);
+            if (gate > _mostContacts) _mostContacts = gate;
             int gated = gate < Buffer ? gate : Buffer;
             for (int j = 0; j < gated; j++) _gate[j] = _buf[j];
             int lost = 0;
@@ -4734,6 +4744,7 @@ namespace Fpv450.Sim.Contact
                     Double3 a = d.A + _ring[s] * d.Radius, b = d.A + _ring[s + 1] * d.Radius;
                     int found = _world.StaticContacts(new Capsule(World(was, a), World(was, b), d.HalfThickness),
                         new Capsule(World(now, a), World(now, b), d.HalfThickness), 0, _buf);
+                    if (found > _mostContacts) _mostContacts = found;
                     if (found > Buffer) lost += found - Buffer;
                     for (int j = 0; j < found && j < Buffer; j++)
                     {

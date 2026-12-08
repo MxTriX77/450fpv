@@ -1133,8 +1133,13 @@ namespace Fpv450.Sim.Log
         ///    the ICM-42688-P's chain as Betaflight 4.5 sets it (GyroSensor: the rate noise from stream imu.noise, the 258 Hz
         ///    anti-alias and 2096 Hz output sections, 16.4 codes per °/s and the code's range). FlightSetup.Gyro null flies model
         ///    112's ramp, bit for bit over its 3536 bytes (the kept audits); its Chain off is the ideal gyro (a known-wrong).
+        /// 114: a shape's contact table holds two sweeps' contacts (w26-contact-step 1.14, on 113). ContactModel.PairsPerShape is
+        ///    twice the query's buffer (ContactModel.Buffer, 32 to 64), so the table drops no contact the query gave. Model 112's 24
+        ///    pairs stood under the query's own 32: a part with more than 24 world shapes within its 0.1 m margin dropped the last
+        ///    ones found in every step (ContactsLost; an arm's edge of the skids' drone lodged in N01's window frame, 26 boxes, in
+        ///    10,857 steps of RuinContactTests' doorway flight). No law moved: a flight that lost no contact steps as 113 did.
         /// </summary>
-        public const int ModelVersion = 113;
+        public const int ModelVersion = 114;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

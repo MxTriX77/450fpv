@@ -539,7 +539,7 @@ Row($"{a.Name} ({a.Variant}, {(a.ClimbRate > 0 ? $"climbing at {a.ClimbRate} m/s
         /// at the middle height of the crown's wind box and flown north at 10 m/s into the crown, as the test range's crown row flies
         /// V01_L. A row passes when the drone's first touch is that tree in its crown's material (the crown is felt: its twig shell,
         /// with twig contacts after it, or a dead pine's bare deadwood; a first touch of the trunk is not the crown, w4a review E4b)
-        /// with no tunnel and no contact pair lost (ContactsLost: more than PairsPerShape at once); it prints the crown's work: its
+        /// with no tunnel and no contact pair lost (ContactsLost: more than a sweep's Buffer, or a disc's PairsPerShape); it prints the crown's work: its
         /// twig contacts and the impulse they took, and the prop strikes with what struck them.
         /// </summary>
         static void FarmlandCrowns(DroneSpec spec, MaterialRow[] materials, ulong hash)
