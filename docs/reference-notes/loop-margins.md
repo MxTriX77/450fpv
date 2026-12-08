@@ -152,3 +152,83 @@ The builder's-bus check passes by 0.2 points. The cause is (c): two effects of t
 - **The mounts' own modes** (20–37 Hz) inside the 0.5–40 Hz loop: the map's plant is rigid. Their tail shows only as the 40 Hz band-edge values in the arm print, 0.06–0.15 of |L| there.
 - **The sensor's chain** in place of the ramp: task 1.2.
 - **A cold winding and magnets:** B2.
+
+## 5. The wobble flown on model 113 (w26-pid-wobble 1.4)
+
+The flights of design §8, §11 and §12 on the board's gyro (model 113), measured on the camera's turn: the body's rate with the frame's elastic turn, the roll angle's and rate's RMS between 6 and 14 Hz and the seeds' mean spectrum (`WobbleScenario`). Seeds 1–200 for the punches and the arrests, 1–40 for the hovers and the descents, 1–4 for the damaged prop's pairs. Nothing was tuned: every miss below is the design's number against the flown one, with its cause, for D-TBD-2 and 1.5 to settle.
+
+```
+dotnet run -c Release --project tools/flightbench -- --wobble
+dotnet test tools/simtests -c Release --filter "FullyQualifiedName~WobbleTests"
+```
+
+### The map at the punch's state (0.8 kg, a full pack, full throttle, no inflow), roll
+
+| Loop | Gain margin | Peak of 1/(1 + L) | Design |
+|---|---|---|---|
+| The builder's numbers, the board's gyro | 2.59 dB | 7.46 at 8.51 Hz | 6.0 ± 1.0 at 8–10.5 Hz: **missed** |
+| The same, the ideal gyro | 3.55 dB | 5.66 at 8.63 Hz, 0.759 of the board's | 0.73 ± 0.08 holds; under 5.0: **missed** |
+| The same, model 112's ramp (1.1's map) | 2.79 dB | 6.99 at 8.54 Hz | 5.3 by hand |
+| The light hover (1 kg), board / ramp | 5.40 / 5.54 dB | 3.14 / 3.08 | −0.2 dB for the chain: −0.14 |
+| The builder's loop (× 1.34), the board's gyro | 0.05 dB | 380 at 9.81 Hz | thin: holds |
+| The same, pitch | 1.45 dB | 12.7 at 9.23 Hz | not mapped by the design |
+
+The punch state's peak misses by two causes: the base (1.1's map reads 6.99 at this state against the hand's 5.3, its 0.2–0.5 dB offset made large by a 2.8 dB margin), and the sensor's share (+6.7 % on the ramp, not the design's +13 %).
+
+### The flights
+
+| Flight | Flown | Design |
+|---|---|---|
+| The heavy hover: 3 kg, 60 s, Calm | 0.026–0.032° (median 0.029); no D-108 field on 40; on the fresh seeds 41–240 at most 0.033°, a field on 3 of 200 | 0.03°, under 0.05° on every seed: holds; no field: holds on seeds 1–40, **not to D-053's rule** |
+| The punch, the builder's loop (× 1.34) | median 0.108° (0.038–0.255); 0.10° or more on 118 of 200; none above 3.5°; the mean spectrum's peak 9.4 Hz | 0.1–0.5°, half at 0.10°, a peak at 8.5–11 Hz: holds |
+| The same, roll over pitch | 1.32 on the median seed (pitch median 0.085°) | at least 1.5: **missed** |
+| The punch, the builder's numbers | median 0.078° (0.034–0.137); 0.724 of the loop's | 0.10°; at most 0.7 of the loop's: **missed** |
+| Known-wrong: no filter chain | median 0.029°; no peak at 8.5–11 Hz above twice the 4–6 Hz level | must fail: fails |
+| Known-wrong: 3 kg on the builder's loop | 0 of 200 at 0.10° (at most 0.085°) | must fail: fails |
+| The arrest from 9 m/s, the builder's numbers | median 0.174°; the mean spectrum's peak 8.4 Hz; 6–12 Hz 1.166 of the ideal gyro's (per seed 1.01–1.25) | 8–11 Hz; 1.17 ± 0.08: holds |
+| The descent at 25 %, in the ring (1.0–2.6 s after the cut) | 3–8 Hz roll 0.138°, pitch 0.135° on the cell, within × 2 (37 of 40 seeds alone); the mean spectrum's peak 3.8 Hz (the seeds' own 2.8–8.4, median 4.7) | about 0.3°, within × 2: holds; a peak at 4–7 Hz: **missed** |
+
+### The damaged prop (one blade of the rear-right prop 12.7 mm short, 1 kg, hover 120 s, then 15 %)
+
+| Measure | Flown (4 pairs) | Design |
+|---|---|---|
+| Gyro 100–250 Hz, roll | × 16.6–26.4 | × 13, at least × 5: holds |
+| Gyro 100–250 Hz, yaw | × 2.1–4.2 (0.10–0.16 → 0.34–0.45 °/s) | × 40, at least × 15: **missed** |
+| The roll D term at the rotor's frequency, hover | 0.00007–0.00025 unit at 148–149 Hz | under 0.01: holds |
+| The same, the descent at 15 % | 0.022–0.034 against 0.0015–0.0052 unit, × 6.5–14.8 | 0.08 against 0.0006, × 137, at least × 30: **missed** |
+| The damaged motor's current over the others' mean | −6.0 to +1.8 % (−2.0 to −2.1 % against its sound self) | +2–4 %, at least +1.5 %: **missed** |
+| Its winding over theirs | −1.8 to +0.8 °C (−0.6 to −0.7 °C against its sound self) | +1.5–2.4 °C, at least +0.5 °C: **missed** |
+
+### The misses' causes
+
+0. **The heavy hover's "no field on every seed" (a claim, not a number):** a 60 s hover reads 3000 fields against the threshold, and on the fresh seeds 41–240 three of 200 show one (their peaks up to 1.04 of the threshold). A fresh 40 then shows none about half the time, so the clause fails D-053's rule at any seed count. Seeds 1–40 pass. Restated as "at most 3 of 40", a fresh set would fail it 0.3 % of the time.
+
+1. **Roll over pitch in the punch (1.32, not 1.5):** pitch's loop is thin at the punch's state too (1.45 dB on the builder's loop). Likely, though not separated here: roll's barely damped mode (ζ about 0.001, a decay time of some 12 s) is still building over the 1 s hold while pitch's (ζ about 0.04) has settled, so the hold does not see the peaks' ratio.
+2. **The numbers' share of the loop's punch (0.724, not 0.7):** the numbers' punch is near the design's 0.10°, the builder's loop's at the bottom of the design's 0.1–0.5°.
+3. **The descent's peak (3.8 Hz, not 4–7):** the seeds' own peaks spread from 2.8 to 8.4 Hz around 4.7, and the 1.6 s window resolves 0.63 Hz; the cell's mean sits just under the band.
+4. **The gyro's yaw (× 2–4, not × 15):** the sound drone's floor is the frame's own vibration (0.10–0.16 °/s on yaw; 0.02–0.03 with the airframe's modes off, and the sensor's noise off barely moves it), not the sensor's noise in the band (0.036 °/s) the design divided by. The damaged rotor's in-plane pull reaches the body's yaw through the arms' in-plane bend (88 Hz) at about 0.15 of it, not the design's 0.7 (rigid in-plane arms: 2.2 °/s).
+5. **The D term's line in the descent (× 6.5–15, not × 30):** at 15 % the drone falls through its ring into the windmill state (18 m/s, in the ring 5 % of the window). Its broadband buffeting is the sound drone's floor at the rotor's 64–67 Hz, 3–9 times the design's 0.0006; the damaged line is 0.022–0.034, under the design's 0.08.
+6. **The damaged motor's current and heat (less, not more):** by the blades' own law (`DamagedRotor`'s BET) the trimmed rotor keeps 0.932 of its thrust and 0.907 of its torque. At the thrust it must make up its speed rises 3.6 % (flown: 143 → 149 Hz) and its torque, so its current, falls 2.7 % (flown: −2.0 to −2.1 % against its sound self). The design's "more current for the thrust made up" does not follow from the laws flown. The others' mean is also a weak reference: on sound props the rear-right motor sits −4.3 to +3.7 % from it, by the seed's spreads.
+
+### Read on the pose
+
+The wobble is the body's: a wobbling punch (the builder's loop, seed 2, 0.1009°) replays bit for bit (4016 steps, 9 events), and the camera's roll in the pose history (the body's attitude times the frame's elastic turn, turned step to step) has the 6–14 Hz RMS of the body's rate with the elastic turn rate, what every row above measures, to 3.5e-7 of it. The step's rates differ by 1.8e-4 °/s at most against their 6.0 °/s RMS: the attitude's and the turn's first-order integration, terms of the angles' squares.
+
+### PHY-10's rows re-read on model 113
+
+`flightbench --shake` (seeds 1–120 a cell) and `--scenarios`, on model 113 against the same benches at the board gyro's parent commit (2d2bd101, model 112):
+
+| Row | Model 112 | Model 113 |
+|---|---|---|
+| The empty drone's full punch from 9 m/s: 0.3–0.7 s, the median | 103/120, 0.52 s | 103/120, 0.54 s |
+| The medians by descent, empty / 2 kg | 0.08 / 0.16 / 0.52 s; 0.04 / 0.04 / 0.22 s | 0.08 / 0.18 / 0.54 s; 0.06 / 0.04 / 0.22 s |
+| Past the kick, empty / 2 kg | 6 / 34 / 100; 1 / 3 / 36 of 120 | 8 / 37 / 100; 1 / 3 / 38 of 120 |
+| Shown, from 2.5–9 m/s | 625/720 | 624/720 |
+| Known-wrong, no ring: past the kick | 93 against 180 | 100 against 187 |
+| Known-wrong, no motor spreads | 168 against 180 | 175 against 187 |
+| D-051's alternative, 40 A: tilting further | 684/720 (the bound is 684): PASS | **682/720: FAIL** |
+| The rigid airframe's peak over the flexing one's | 0.96–1.11 | 0.97–1.12 |
+| `--scenarios`: the close hover is never still | FAIL (9.58e-5 rad/s at least, floor 1e-3) | FAIL (9.52e-5) |
+| `--scenarios`: a gust front's hold, its own wobble (pitch, yaw, roll) | 0.00015, 2e-14, 6e-14 °/s | 0.041, 0.014, 0.046 °/s |
+
+Every PHY-10 claim holds on model 113 but one: D-051's alternative (40 A protection) tilts further on 682 of 720 arrests against the 684 "nearly every" asks. On model 112 it sat exactly on the bound, so the board's gyro moved it by two flights out of 720. `--scenarios` fails on model 112 and 113 alike, on its close-hover row, which the gyro does not move. The gust front's hold now has a wobble of its own: the sensor's noise, flown through the loop.
