@@ -1,0 +1,18 @@
+# source: scorpion-charts, Scorpion Power System, "Motor Propeller Data" charts of its SII motors (one chart a motor; each ends "The data contained in this prop chart is based on actual measurements taken in a controlled test environment")
+# url: https://www.scorpionsystem.com/files/<file>, the files by motor: SII-2205-1490 "i2,218_data_chart.pdf"; SII-2208-1280 "i2,222_data_chart.pdf"; SII-3014-1220 "i1,074_data_chart.pdf"; SII-3020-780 "i1,075_data_chart.pdf"; SII-3020-1110 "i1,077_data_chart.pdf"; SII-3026-890 "i1,081_data_chart.pdf"; SII-3026-710 "i1,082_data_chart.pdf"
+# prop: APC 10x5-E (the Thin Electric 10x5), 2 blades; one row of the APC 10x4.7-SF
+# what: full-throttle static rows of different motors with the same propeller: input voltage, motor current, input power, propeller speed and thrust; together they give the propeller's static thrust against speed from 5700 to 12900 rpm
+# conditions: not stated beyond the note above: no air temperature, pressure or density, no description of the stand; the rows of one propeller come from different motors and days
+# use: the rows give the trend of thrust over speed squared with speed; their level is not comparable with a source that reduces with its own measured density until the density is known (reported, not asserted)
+# label: measured (a maker's bench, conditions incomplete)
+# read: from each PDF's text layer on 2026-12-08. The text layer prints a row's pitch speed, ounces and grams per watt one line low, and in some charts its grams too; every row here was placed by its own checks: thrust / input power equals the grams per watt, pitch x rpm / 1056 equals the pitch speed, volts x amps equals the watts. To re-read from the rendered pages before the rows are asserted on.
+prop,motor,input_v,motor_current_a,power_input_w,rpm,thrust_g,source,locator
+apc-10x5e,SII-2205-1490,7.4,9.86,73.0,5682,420.1,scorpion-charts,SII-2205-1490 Motor Propeller Data: 7.4 V block
+apc-10x5e,SII-2208-1280,7.4,9.53,70.5,6085,496.2,scorpion-charts,SII-2208-1280 Motor Propeller Data: 7.4 V block
+apc-10x5e,SII-3020-780,14.8,23.02,340.6,10680,1650.2,scorpion-charts,SII-3020-780 Motor Propeller Data: 14.8 V block
+apc-10x5e,SII-3020-1110,11.1,35.80,397.4,11034,1787.6,scorpion-charts,SII-3020-1110 Motor Propeller Data: 11.1 V block
+apc-10x5e,SII-3014-1220,11.1,39.61,439.7,11221,1824.4,scorpion-charts,SII-3014-1220 Motor Propeller Data: 11.1 V block
+apc-10x5e,SII-3026-710,18.5,28.45,526.3,12070,2127.6,scorpion-charts,SII-3026-710 Motor Propeller Data: 18.5 V block
+apc-10x5e,SII-3020-780,18.5,35.17,650.6,12716,2354.3,scorpion-charts,SII-3020-780 Motor Propeller Data: 18.5 V block
+apc-10x5e,SII-3026-890,14.8,46.03,681.3,12878,2408.5,scorpion-charts,SII-3026-890 Motor Propeller Data: 14.8 V block
+apc-10x4.7sf,SII-3020-780,11.1,19.54,216.9,7968,1272.9,scorpion-charts,SII-3020-780 Motor Propeller Data: 11.1 V block

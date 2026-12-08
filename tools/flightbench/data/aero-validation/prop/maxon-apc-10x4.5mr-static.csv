@@ -1,0 +1,36 @@
+# source: maxon-ecx32, maxon, "ECX 32 flat UAV" data sheets (part number 800999), the page "Propeller 10x4.5MR", its "Propulsion system performance table"; the sheet's print footer reads document 9527335/en/05, "Preliminary", April 2025 edition
+# url: https://www.maxongroup.com/assets/public/caas/v1/media/269696/data/a3f6f8210dcac68ec5c0244482502b75/drone-and-uav-ecx-32-flat-uav-data-sheets.pdf
+# prop: APC 10x4.5MR, 2 blades; the sheet's propeller specifications: diameter 254.0 mm, pitch 114.3 mm, weight 15.0 g, "reinforced plastic compound", maximum recommended speed 10500 rpm
+# what: static bench rows of the maker's motor with this propeller: speed, supply current, shaft torque, thrust, electrical power and thrust per electrical watt
+# conditions: the sheet's own: ESC supply voltage 22.2 V, ambient temperature 20 degC, elevation 475 m above sea level, "Bench test data for reference only"; rows to 8200 rpm are its continuous operation, rows from 8500 rpm its short-term operation
+# density: not printed in the sheet; derived for the cases from its temperature and elevation in the standard atmosphere: 95.75 kPa and 293.15 K give 1.138 kg/m3
+# resolution: speed to 100 rpm, thrust to 1 g, torque to 1 mNm, power to 1 W, current to 0.1 A
+# label: measured (a maker's bench)
+# read: from the PDF's text layer on 2026-12-08, each kept row checked two ways (thrust / power against the efficiency column, power / 22.2 V against the current column). One row between 7100 and 7600 rpm (5.0 A, 108 mNm, 716 g, 112 W) is left out because its speed is unreadable in the text layer; the power cells of the 8200 and 9000 rpm rows are overprinted there and left empty. To re-read from the rendered page before the rows are asserted on.
+prop,rpm,supply_current_a,torque_mnm,thrust_g,power_electric_w,efficiency_g_per_w,operation,source,locator
+apc-10x4.5mr,2500,0.3,13,72,6,12.9,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,2800,0.3,15,91,7,12.9,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,3100,0.4,19,113,9,12.3,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,3400,0.5,22,138,12,11.8,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,3600,0.6,25,155,14,11.4,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,3900,0.8,29,186,17,11.0,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,4200,0.9,34,219,21,10.4,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,4500,1.1,39,252,25,10.0,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,4800,1.4,45,287,30,9.5,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,5100,1.7,52,335,37,9.1,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,5300,1.8,56,360,40,8.9,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,5600,2.1,61,398,47,8.5,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,5900,2.5,68,447,55,8.1,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,6200,2.9,74,485,64,7.6,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,6500,3.3,82,539,74,7.3,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,6800,3.9,91,600,86,7.0,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,7100,4.5,101,665,100,6.6,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,7600,5.7,117,766,125,6.1,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,7900,6.6,129,848,145,5.8,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,8200,7.5,139,920,,5.6,continuous,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,8500,8.6,152,1004,190,5.3,short-term,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,8800,9.9,164,1081,217,5.0,short-term,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,9000,10.7,171,1129,,4.8,short-term,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,9300,12.3,185,1219,271,4.5,short-term,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,9600,14.6,200,1317,322,4.1,short-term,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
+apc-10x4.5mr,9900,17.5,213,1398,385,3.6,short-term,maxon-ecx32,Propeller 10x4.5MR: propulsion system performance table
