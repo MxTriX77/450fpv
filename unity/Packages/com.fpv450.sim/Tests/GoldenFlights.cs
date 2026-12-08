@@ -369,7 +369,17 @@ namespace Fpv450.Sim.Tests
         // 2.0, 1.0 and 0.8 % lower, I_yz +1.37 to -0.55 g·m²; the hull's frontal area 0.0263 to 0.0234 m²): 9.6 mm and 1.1° at 1 s, 0.62 m
         // and 4.0° at 4 s, then the Windy weave on another heading, at most 24.5° apart at 7.1 s, 137.70 m up at 10 s against 144.04, 7.90 m
         // from 111's end; armed, no contact, no crash.
-        public const ulong PoweredHash = 0x384EF46138EBA04EUL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro; format 74's record, 3608 bytes): re-recorded once; was model 112's
+        // 0x384EF46138EBA04E (Model112PoweredHash, which the flight keeps over 3536 bytes on model 112's gyro). Audited case by case:
+        // from step 0 the record's reading (fc.gyro_prev, and the filters, D min, yaw P and dynamic notches it feeds) by the sensor's
+        // noise, 0.052 °/s RMS against 112's ramp while it stands (design 10's 0.050); the pose and the ESC commands from step 20, the
+        // first command (disarmed, the reading reaches no motor: steps 0-19 are 112's flight bit for bit). The path moves by the
+        // reading at the loop's own 8 kHz instants through the chip's two sections and codes (0.95 ms at 10 Hz) in place of 112's ramp
+        // (0.63 ms), plus the noise: 0.03 mm and 0.003° at 1 s, 2.7 mm and 0.025° at 4 s, at most 0.117° (8.28 s), 38.1 mm at 10 s;
+        // the same Windy weave, the largest body rate 367 °/s both, 137.686 m up against 137.704; armed, no contact, no crash. Split
+        // on the same flight: without the noise 33.4 mm and 0.104°, the noise alone 4.8 mm and 0.036°; the ideal gyro (no sensor)
+        // 95.5 mm and 0.321°, so the sensor's lag, nearer 112's ramp than none, carries the move.
+        public const ulong PoweredHash = 0x6B24B15CFC1915D1UL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
 
         // The powered golden in Calm air and Severe rain (p7c-wind 1.7, first recorded with ModelVersion 9): the drops'
         // drag and film on top of the Calm flight, which it leaves from step 1 (the drops' force at rest).
@@ -496,11 +506,21 @@ namespace Fpv450.Sim.Tests
         // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0x35C5184274AEB6BD. Audited as the powered
         // flight: the canister is the whole move (#339 changes no bit), from step 1, 5.0 mm and 0.73° at 1 s, at most 20.6° apart, 140.86 m
         // up at 10 s against 144.09, 5.06 m from 111's end, not crashed; without the storm it is RainPoweredHash (the test's own audit).
-        public const ulong StormPoweredHash = 0x56962F880F926790UL;
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro): re-recorded once; was model 112's 0x56962F880F926790 (Model112StormPoweredHash,
+        // kept over 3536 bytes on model 112's gyro). Audited as the powered golden: the reading by the noise from step 0 (0.051 °/s RMS
+        // standing), the pose from step 20, the first command; 0.02 mm and 0.002° at 1 s, 2.8 mm and 0.020° at 4 s, at most 0.128°
+        // (6.12 s), 17.2 mm at 10 s, 140.857 m up against 140.859, not crashed. Without the noise 6.7 mm and 0.102°, the noise alone
+        // 11.1 mm and 0.036°; the ideal gyro 27.9 mm and 0.375°. Without the storm it is RainPoweredHash (the test's own audit).
+        public const ulong StormPoweredHash = 0xB0AF29F0C404A9CEUL;
         // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0xCE112CE607AD956A. Audited as the powered
         // flight: the canister is the whole move (#339 changes no bit), from step 1, 5.5 mm and 0.74° at 1 s, at most 23.6° apart, 138.80 m
         // up at 10 s against 142.99, 5.95 m from 111's end; armed, no contact, no crash.
-        public const ulong RainPoweredHash = 0x6063CC9D0647DA5EUL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro): re-recorded once; was model 112's 0x6063CC9D0647DA5E (Model112RainPoweredHash,
+        // kept over 3536 bytes on model 112's gyro). Audited as the powered golden: the reading by the noise from step 0 (0.052 °/s RMS
+        // standing), the pose from step 20, the first command; 0.01 mm and 0.001° at 1 s, 2.8 mm and 0.021° at 4 s, at most 0.106°
+        // (6.11 s), 18.1 mm at 10 s, 138.793 m up against 138.796; armed, no contact, no crash. Without the noise 18.0 mm and 0.095°, the
+        // noise alone 8.1 mm and 0.021°; the ideal gyro 35.8 mm and 0.345°.
+        public const ulong RainPoweredHash = 0xEC983FE6CA6F4490UL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
 
         /// <summary>The merge's audit against unity/main (GoldenFlightTests.InStillAirTheGoldenFlightsAreModel15s): main's
         /// model 15 in still air over its 1656-byte layout, the powered golden (pinned from main's code with its air set still,
@@ -675,13 +695,14 @@ namespace Fpv450.Sim.Tests
         /// <summary>Model 112's record (w26-pid-wobble 1.2, format 73: the record before the loop's terms) and its goldens, which every
         /// golden flown over it keeps on model 112's gyro (FlightSetup.Gyro null: Model112Gyro), every record and event:
         /// GoldenFlightTests.OnModel112sGyroEachGoldenIsModel112s. Each golden's default layout, so every kept audit flies model 112's
-        /// gyro; the current pins fly LogFormat.StepSize. Until the board's gyro is re-recorded the pins are the current ones (so
-        /// model 112's own re-record moves them too); that re-record freezes them here as literals, and until it does a current pin
-        /// re-recorded alone fails OnModel112sGyroEachGoldenIsModel112s.</summary>
+        /// gyro; the current pins fly LogFormat.StepSize. Frozen at the board's gyro's re-record (model 113) as model 112's audited
+        /// pins (w24-flight-fixes 1.2 and the w25 contact fixes). The range's is model 112's flight, 0x8D0D6E817EA1CE40 (its audit at
+        /// RangeHash), not RangeHash, which is held at model 111's for the capsule-carry fix: that fix moves this flight too, so it
+        /// re-pins Model112RangeHash with RangeHash.</summary>
         public const int Model112Layout = LogFormat.Model112StepSize;
-        public const ulong Model112PoweredHash = PoweredHash, Model112RainPoweredHash = RainPoweredHash,
-            Model112StormPoweredHash = StormPoweredHash, Model112ContactHash = ContactHash, Model112RangeHash = RangeHash,
-            Model112TumbleHash = TumbleHash, Model112TetherHash = TetherHash;
+        public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
+            Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
+            Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
 
         public const ulong Model74TetherHash = 0x3911B157986C67C6UL;
 
@@ -1146,7 +1167,14 @@ namespace Fpv450.Sim.Tests
         // 1.77 s), the same 2 impacts, at rest 0.2009 m up on 4 pairs, 8.3 mm from 111's end. #339's capsule carry by depth changes no bit of
         // it; the soil's damping over a gripped tip's shaft moves it from step 2, at most 4.4 mm and 0.33° (at 12 s, the tips held by their
         // shafts), at rest 0.2010 m up on 4 pairs, 7.8 mm from 111's end.
-        public const ulong ContactHash = 0x48AF833293F4BDDEUL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro): re-recorded once; was model 112's 0x48AF833293F4BDDE (Model112ContactHash, kept
+        // over 3536 bytes on model 112's gyro). Audited case by case: the reading by the sensor's noise from step 0 (0.051 °/s RMS on the
+        // standing drone); the pose and the ESC commands from step 8, the first command (steps 0-7 are 112's flight bit for bit). The
+        // closed-loop climb, hover and let-down move by the reading at its instants through the chip's sections and by the noise: 0.13 mm
+        // and 0.003° at 1 s, 0.14 mm and 0.004° at 8 s, at most 0.97 mm (11.33 s) and 0.035° (11.73 s), on its tips after the cut; the same
+        // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.26 mm from 112's end. Without the noise 0.22 mm and 0.006°, the noise alone 0.75 mm
+        // and 0.030°; the ideal gyro 0.64 mm and 0.021°.
+        public const ulong ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1537,7 +1565,14 @@ namespace Fpv450.Sim.Tests
         // paid out against 1.394 (tether.json's exit, the nozzle's tip, 27 mm higher and 38 mm further aft); #339's capsule carry changes no
         // bit, and the tip's shaft damping moves it from step 2, at most 4.4 mm and 0.32°, the same 2 impacts, at rest 0.2010 m up on 4
         // pairs, 8.0 mm from 111's end, the line whole, 0.709 m paid out.
-        public const ulong TetherHash = 0x8B0F57422A8AC0E1UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro): re-recorded once; was model 112's 0x8B0F57422A8AC0E1 (Model112TetherHash, kept
+        // over 3536 bytes on model 112's gyro). Audited as the contact golden: the reading by the noise from step 0 (0.051 °/s RMS
+        // standing), the line's state and the pose from step 8, the first command (steps 0-7 are 112's bit for bit, the payout's tension
+        // 0.60 mN in both); 0.13 mm and 0.003° at 1 s, 0.13 mm and 0.004° at 8 s, at most 0.92 mm (11.34 s) and 0.035° (11.74 s), the same
+        // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.25 mm from 112's end, the line whole, 0.709 m paid out as 112's, one liftoff draw.
+        // Without the noise 0.23 mm and 0.008°, the noise alone 0.70 mm and 0.027°; the ideal gyro 2.5 mm and 0.184°, each with the line
+        // whole at 0.709 m.
+        public const ulong TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin
@@ -1714,7 +1749,11 @@ namespace Fpv450.Sim.Tests
         // (it touches nothing and flies no rotor; with drone.json as before 1.2 it is 111's pin on #339's code): the CoM from (0, -14.22,
         // 5.21) to (0, -13.83, 0) mm, I_xx 0.047485 to 0.046556, I_yy 0.058166 to 0.057679, I_zz 0.043962 to 0.043520 kg·m², I_yz +1.37 to
         // -0.55 g·m²; momentum within 1.0e-12, energy within 2.1e-12, the CoM 5.0e-11 m off its parabola, the body rate wandering 5.62 rad/s.
-        public const ulong TumbleHash = 0x735EF99CDBB3989EUL;
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro): re-recorded once; was model 112's 0x735EF99CDBB3989E (Model112TumbleHash). It
+        // must not move, and does not: it has no propulsion, so no controller and no sensor (no stream opened); over model 112's 3536 bytes
+        // it is 112's pin, every record, and the format-74 record's 72 bytes of the loop's terms are zero in each of its 10 000 records.
+        // The pin moves by those hashed zeros alone; the checks are 112's to the digit.
+        public const ulong TumbleHash = 0x346A4B995FC2537EUL;
         public const int TumbleSteps = 10000;
 
         // 1.6b: first recorded with ModelVersion 7, on the test range's content RangeContent (MapWorld.ContentHash, query
@@ -1952,6 +1991,16 @@ namespace Fpv450.Sim.Tests
         // 0x8D0D6E817EA1CE40. The canister moves it from step 2 (0xE23D6094C5E2FFAE alone: at most 44 mm and 3.0° apart, 4 impacts against
         // 6), #339's capsule carry by depth (58533438) from step 9171 (at most 9.1 mm and 1.18°); the tip's shaft damping changes no bit. Its
         // at-rest check fails as on 111: 16.3 mm/s at 12 s (15.5 on 111).
+        // Model 113 (w26-pid-wobble 1.2, the board's gyro) moved it again, and the pin stays held at model 111's: model 113's flight is
+        // 0xFF2E6AC731C5E329, model 112's (Model112RangeHash, kept over 3536 bytes on model 112's gyro) 0x8D0D6E817EA1CE40. Audited case by
+        // case: the reading by the noise from step 0 (0.045 °/s RMS standing), the pose from step 8, the first command; under 1 mm through
+        // the climb, hover and let-down (0.77 mm and 0.004° at 9 s); the cut throttle drops both onto S04's straw, where they touch 1 mm
+        // apart at 9.2 s and the landing parts them: 112's bounces back onto its four tips (0.2075 m up, 4 pairs, still 16.3 mm/s at 12 s),
+        // 113's settles 29.7 mm deeper on 10 pairs (0.1778 m, sunk 56.2 mm, 0.218 mm/s), at most 59.2 mm (9.39 s) and 3.14° (10.05 s)
+        // apart, 4 impacts each. That landing, not the reading, sets the size: without the noise it rests 0.1969 m up on 7 pairs, on the
+        // ideal gyro 0.2023 m on 5 pairs after 5 impacts, and the noise alone parts two flights by 72 mm and 12° there, the window in which
+        // #339's carry moved it at model 112 (from step 9171). With the board's gyro its at-rest check passes (0.218 mm/s), so
+        // TheRangeGoldenFlightIsPinned fails on the held pin alone; the capsule-carry fix re-pins it from model 113's flight.
         public const ulong RangeHash = 0xBAE1C52EA6391496UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>
