@@ -120,6 +120,7 @@ namespace Fpv450.FlightBench
             public double Roll, Pitch;            // the angle's 6–14 Hz RMS over the window, ° (WobbleScenario.BandRms)
             public double[] RollPsd, PitchPsd;    // the angle's Welch PSD, one-sided, a bin of WelchDf
             public int Windows, Twists, Controls; // the twist scan on the frames
+            public bool[] Twisted;                // which of its windows are twists
             public Flown State;
         }
 
@@ -228,14 +229,36 @@ namespace Fpv450.FlightBench
         {
             double[] w = Hann(Scan), re = new double[Scan], im = new double[Scan];
             double norm = w.Sum(v => v * v);
+            r.Twisted = new bool[roll.Length < Scan ? 0 : (roll.Length - Scan) / Hop + 1];
             for (int s = 0; s + Scan <= roll.Length; s += Hop)
             {
                 (bool rollPeaks, double rollBand) = Window(roll, s, w, norm, re, im);
                 (bool pitchPeaks, double pitchBand) = Window(pitch, s, w, norm, re, im);
                 r.Windows++;
-                if (rollPeaks && rollBand >= pitchBand) r.Twists++;
+                if (rollPeaks && rollBand >= pitchBand)
+                {
+                    r.Twisted[s / Hop] = true;
+                    r.Twists++;
+                }
                 if (pitchPeaks && pitchBand >= rollBand) r.Controls++;
             }
+        }
+
+        // A clip's length in scan windows, at every start in each flight: how many of those stretches hold no twist. That is how
+        // often a clip of that length, flown on the set at a random moment, would read as the clip did (no twist); the windows
+        // overlap and the twists come in runs, so it is counted from the flown series, never from the twist share.
+        static (int Clean, int Starts) Stretches(bool[] twisted, int length)
+        {
+            int clean = 0, starts = 0, inside = 0;
+            for (int i = 0; i < twisted.Length; i++)
+            {
+                if (twisted[i]) inside++;
+                if (i >= length && twisted[i - length]) inside--;
+                if (i < length - 1) continue;
+                starts++;
+                if (inside == 0) clean++;
+            }
+            return (clean, starts);
         }
 
         static (bool Peaks, double Band) Window(double[] x, int s, double[] w, double norm, double[] re, double[] im)
@@ -339,6 +362,7 @@ namespace Fpv450.FlightBench
         sealed class State
         {
             public string Name, Clips;
+            public (string Letter, int Windows)[] Clean = { }; // the clips of this state that hold no twist, and their lengths in windows
             public Func<Set, ulong, FlightSetup> Setup;
             public double Settle, Seconds, Held = double.NaN;
             public Action<SimPilot> Pilot;
@@ -371,10 +395,10 @@ namespace Fpv450.FlightBench
             const string cruises = "B, G, S calm: 0.000–0.040° (S 0.018–0.025°); twists B 3/35 (the recorder's), G 0/9, S 0/88; P in severe wind 0.014–0.044°";
             State[] states =
             {
-                new State { Name = "hover, 0.8 kg, Calm, 20 m up, 60 s", Clips = hovers, Setup = (set, s) => Calm(set, 0.8, s), Settle = HoverSeconds, Seconds = 60, Seeds = few },
-                new State { Name = "hover, 3 kg, Calm, 20 m up, 60 s (1.4's heavy hover on the builder's numbers)", Clips = hovers, Setup = (set, s) => Calm(set, 3, s), Settle = HoverSeconds, Seconds = 60, Seeds = few },
-                new State { Name = "cruise 20 m/s, 0.8 kg, Calm, 20 m up, 45 s after 15 s to settle", Clips = cruises, Setup = (set, s) => Calm(set, 0.8, s, true), Pilot = Cruise, Settle = HoverSeconds + 15, Seconds = 45, Seeds = few },
-                new State { Name = "cruise 20 m/s, 3 kg, Calm, 20 m up, 45 s after 15 s to settle", Clips = cruises, Setup = (set, s) => Calm(set, 3, s, true), Pilot = Cruise, Settle = HoverSeconds + 15, Seconds = 45, Seeds = few },
+                new State { Name = "hover, 0.8 kg, Calm, 20 m up, 60 s", Clips = hovers, Setup = (set, s) => Calm(set, 0.8, s), Settle = HoverSeconds, Seconds = 60, Seeds = few, Clean = new[] { ("E", 27) } },
+                new State { Name = "hover, 3 kg, Calm, 20 m up, 60 s (1.4's heavy hover on the builder's numbers)", Clips = hovers, Setup = (set, s) => Calm(set, 3, s), Settle = HoverSeconds, Seconds = 60, Seeds = few, Clean = new[] { ("E", 27) } },
+                new State { Name = "cruise 20 m/s, 0.8 kg, Calm, 20 m up, 45 s after 15 s to settle", Clips = cruises, Setup = (set, s) => Calm(set, 0.8, s, true), Pilot = Cruise, Settle = HoverSeconds + 15, Seconds = 45, Seeds = few, Clean = new[] { ("S", 88), ("G", 9) } },
+                new State { Name = "cruise 20 m/s, 3 kg, Calm, 20 m up, 45 s after 15 s to settle", Clips = cruises, Setup = (set, s) => Calm(set, 3, s, true), Pilot = Cruise, Settle = HoverSeconds + 15, Seconds = 45, Seeds = few, Clean = new[] { ("S", 88), ("G", 9) } },
                 new State { Name = "climb at 75 % mixer throttle, 0.8 kg, a full pack, still air; 1–4 s after the step", Clips = "none flies it", Setup = (set, s) => Setup(Spec, 0.8, s, set.Of(FcSettings.Default)), Held = 0.75, Settle = HoverSeconds + 1, Seconds = 3, Seeds = seeds },
             };
             Console.WriteLine();
@@ -390,11 +414,11 @@ namespace Fpv450.FlightBench
                     cells[i][s] = Read(Fly(st.Setup(Sets[i], (ulong)(s + 1)), st.Settle, st.Seconds, st.Pilot, st.Held));
                 });
                 Console.WriteLine($"  {st.Name}; seeds 1–{st.Seeds}  [the clips: {st.Clips}]");
-                for (int i = 0; i < Sets.Length; i++) PrintState(Sets[i], cells[i], cells[0]);
+                for (int i = 0; i < Sets.Length; i++) PrintState(Sets[i], cells[i], cells[0], st.Clean);
             }
         }
 
-        static void PrintState(Set set, Reading[] runs, Reading[] numbers)
+        static void PrintState(Set set, Reading[] runs, Reading[] numbers, (string Letter, int Windows)[] clean)
         {
             double[] roll = runs.Select(r => r.Roll).ToArray();
             double[] rollPsd = MeanPsd(runs, r => r.RollPsd), pitchPsd = MeanPsd(runs, r => r.PitchPsd);
@@ -411,6 +435,12 @@ namespace Fpv450.FlightBench
                 + $"width {Spread(seeds.Select(p => p.Width).ToArray(), "0.00")} Hz");
             Console.WriteLine($"      the twist scan: {twists} roll-led twists in {windows} windows ({F(100.0 * twists / windows, "0.0")} %), {controls} pitch-led controls ({F(100.0 * controls / windows, "0.0")} %); "
                 + $"a seed's twist share {Spread(runs.Select(r => 100.0 * r.Twists / r.Windows).ToArray(), "0.0")} %");
+            foreach ((string letter, int length) in clean)
+            {
+                var each = runs.Select(r => Stretches(r.Twisted, length)).ToArray();
+                Console.WriteLine($"      a stretch as long as {letter}'s {length} windows with no twist, as {letter} reads: {F(100.0 * each.Sum(e => e.Clean) / each.Sum(e => e.Starts), "0.0")} % of "
+                    + $"{each.Sum(e => e.Starts)} starts; a seed's share {Spread(each.Select(e => 100.0 * e.Clean / e.Starts).ToArray(), "0.0")} %; none on {each.Count(e => e.Clean == 0)} of {runs.Length} seeds");
+            }
             Console.WriteLine($"      the flight: {F(runs.Average(r => r.State.Speed), "0.0")} m/s across, {F(runs.Average(r => r.State.Climb), "0.0")} m/s up, tilt {F(runs.Average(r => r.State.Tilt), "0.0")}°, "
                 + $"mixer throttle {F(100 * runs.Average(r => r.State.Throttle), "0.0")} %");
         }
@@ -494,7 +524,7 @@ namespace Fpv450.FlightBench
             Console.WriteLine();
             Console.WriteLine("== 3. The roll step ==");
             Console.WriteLine("  PropulsionTests' rig (TheBuildersPidsHoldAStableLoop: the skids fixture at its nominal loadout, 500 m, still air, no rotor in-plane drag, no draws; "
-                + "held 8 s by SimPilot, then a 200 °/s roll step at the hover's stick, 2 s; the body's rate) [D-045's band 20–40 %; the test printed 34.3 % on the builder's numbers]");
+                + "held 8 s by SimPilot, then a 200 °/s roll step at the hover's stick, 2 s; the body's rate) [D-045's band 20–40 %; the test prints 31.3 % on the builder's numbers on model 113; its comment's 34.3 % is an older model's]");
             var rig = new StepRead[Sets.Length];
             Parallel.For(0, Sets.Length, i => rig[i] = Step200(Sets[i].Of(FcSettings.Default)));
             for (int i = 0; i < Sets.Length; i++)
