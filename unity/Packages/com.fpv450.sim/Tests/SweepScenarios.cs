@@ -290,6 +290,9 @@ namespace Fpv450.Sim.Tests
             public Loadout Loadout = new Loadout { Payload = 2.0, Legs = true, CoilPaidOut = 0 };
             public double Stand;
 
+            /// <summary>The board's gyro the flights read (FlightSetup.Gyro); null for model 112's ramp (a kept audit's rows).</summary>
+            public GyroSpec Gyro = new GyroSpec();
+
             public Context(MapWorld map, DroneSpec spec, WindLevel level)
             {
                 Map = map;
@@ -316,7 +319,7 @@ namespace Fpv450.Sim.Tests
                     Wind = Wind, Rain = RainLevel.Sunny, CameraPosition = Spec.CameraPosition, Contacts = Contacts(),
                     Asymmetry = Spec.BuildAsymmetry(), Placement = Spec.BuildPlacement(), VortexRing = Spec.BuildVortexRing(),
                     GroundEffect = Spec.BuildGroundEffect(), RotorWake = Spec.BuildRotorWake(), Flapping = Spec.BuildFlapping(),
-                    Interference = Spec.BuildInterference(), Modes = Spec.BuildModes(),
+                    Interference = Spec.BuildInterference(), Modes = Spec.BuildModes(), Gyro = Gyro?.Clone(),
                     StartPosition = start, StartAttitude = new Quat(0, Math.Sin(yaw / 2), 0, Math.Cos(yaw / 2)),
                 };
             }

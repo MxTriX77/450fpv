@@ -121,11 +121,12 @@ namespace Fpv450.Sim.Tests
         static Context Range() => _range ??= new Context(MapWorld.Load(RangeScenarios.Root, "test-range"), Spec, WindLevel.Calm);
 
         // The audit's rows in the air they were audited in: Calm's one-scale field (model 98's, WindSetup.OneScale), as every kept
-        // audit of an older model flies it since p7c-wind design 16.
+        // audit of an older model flies it since p7c-wind design 16; and on the reading they were audited on, model 112's gyro
+        // (FlightSetup.Gyro null), as every kept audit flies it since the board's gyro (w26-pid-wobble 1.2, model 113).
         static Context _farmlandOneScale, _rangeOneScale;
         static Context OneScale(Context c)
         {
-            var o = new Context(c.Map, Spec, WindLevel.Calm);
+            var o = new Context(c.Map, Spec, WindLevel.Calm) { Gyro = null };
             o.Wind.OneScale = true;
             return o;
         }
@@ -200,6 +201,9 @@ namespace Fpv450.Sim.Tests
         // known-wrong hung on the audit's one path.
         // So the depth law is judged in the field by height and on the audit's rows as audited (the one-scale field, model 98's air,
         // design 16's rule for a kept audit), and the known-wrong on those rows: the same flight's pair, each half as its law places it.
+        // Since the board's gyro (w26-pid-wobble 1.2) the rows as audited read model 112's gyro too (OneScale): on the board's gyro
+        // #329's one-scale slide leaves the audit's path and model 98's half goes 16.9 mm in at most and passes Ground (on 112's
+        // reading 49.6 mm at step 7780); range #61's fails it on either.
         [Test]
         public void ASlideWithAHangingHalfKeepsItOutOfTheGround()
         {

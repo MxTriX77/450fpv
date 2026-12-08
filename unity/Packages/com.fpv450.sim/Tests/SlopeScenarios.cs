@@ -280,10 +280,10 @@ namespace Fpv450.Sim.Tests
         /// (yaw 90°); flown 3 s past the touch.
         /// </summary>
         public static Touchdown Land(DroneSpec spec, double deg, RainLevel rain, double yawDeg, bool terrainAtZero = false, string surface = "meadow_sod",
-            Action<FlightCore> prepare = null, Action<FlightCore> observe = null)
+            Action<FlightCore> prepare = null, Action<FlightCore> observe = null, Action<FlightSetup> edit = null)
         {
             FlightWorld world = Site(deg, out Double3 at, out Double3 n, surface, terrainAtZero);
-            return Land(spec, world, at, n, rain, yawDeg, prepare, observe);
+            return Land(spec, world, at, n, rain, yawDeg, prepare, observe, edit);
         }
 
         /// <summary>The same landing on the farmland at (x, z), its nose uphill (yaw 0, the fall line's way up) or yawDeg from it.</summary>
@@ -295,14 +295,16 @@ namespace Fpv450.Sim.Tests
             return Land(spec, new FlightWorld(w), new Double3(x, g.Height, z), g.Normal, RainLevel.Sunny, uphill + yawDeg, prepare);
         }
 
-        // observe, if given, reads the core after each step of the landing (a trace; it must not change the core).
+        // observe, if given, reads the core after each step of the landing (a trace; it must not change the core); edit changes the
+        // setup before the core is built (a kept audit's terms).
         static Touchdown Land(DroneSpec spec, FlightWorld world, Double3 at, Double3 n, RainLevel rain, double yawDeg, Action<FlightCore> prepare,
-            Action<FlightCore> observe = null)
+            Action<FlightCore> observe = null, Action<FlightSetup> edit = null)
         {
             double stand = SoilScenarios.Standing(spec);
             FlightSetup setup = SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain);
             double yaw = yawDeg / RadToDeg;
             setup.StartAttitude = new Quat(0, Math.Sin(yaw / 2), 0, Math.Cos(yaw / 2));
+            edit?.Invoke(setup);
             var core = new FlightCore(setup);
             prepare?.Invoke(core);
             CrosswindScenario.Arm(core);
