@@ -205,6 +205,7 @@ namespace Fpv450.Sim.Log
             "SkidParts", "Sibling", "Bore", "AirDensity", "LooseDrag", "RestSpeed", "RestRate", "RestSteps", "StubStiffness", "StubStiffnessUp",
             "FrameTopShare", "FrameJointShare", "FrameSelfStiffness", "StiffnessSigma", "StiffnessBound",
             "Play", // w17-four-legs, in its own entry (TagTips)
+            "SocketSize", "SocketAxis", // w26-contact-step 1.16, in their own entry (TagSockets)
         };
         public static readonly string[] ContactShapeFieldsLogged =
             { "Name", "Part", "Role", "Corner", "Material", "A", "B", "Radius", "HalfThickness", "Stiffness", "StiffnessUp", "DampingRatio" };
@@ -432,6 +433,8 @@ namespace Fpv450.Sim.Log
         /// for a log without the entry: it flew bare glass (`new LensSpec()`).</summary>
         public LensSpec Lens;
         const ushort TagLens = 39;
+        // w26-contact-step 1.16: the separate legs' sockets as drawn (41: the gyro's line takes 40).
+        const ushort TagSockets = 41;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1586,6 +1589,19 @@ namespace Fpv450.Sim.Log
                     e.Write(v.Value);
                 }
             });
+            // The separate legs' sockets as drawn since w26-contact-step 1.16 (model 115), an entry of its own (no format change): each
+            // leg's box and its arm's way. A log without it flew model 114's ring, which this build's replay refuses by its model.
+            Entry(w, TagSockets, e =>
+            {
+                LegDamageSpec l = Contacts?.Legs;
+                e.Write(l != null);
+                if (l == null) return;
+                for (int k = 0; k < 4; k++)
+                {
+                    V3(e, l.SocketSize[k]);
+                    V3(e, l.SocketAxis[k]);
+                }
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1832,6 +1848,16 @@ namespace Fpv450.Sim.Log
                                 if (Contacts?.Legs != null) Contacts.Legs.Play = play;
                             }
                         }
+                        break;
+                    case TagSockets:
+                        if (r.ReadBoolean())
+                            for (int k = 0; k < 4; k++)
+                            {
+                                Double3 box = V3(r), axis = V3(r);
+                                if (Contacts?.Legs == null) continue;
+                                Contacts.Legs.SocketSize[k] = box;
+                                Contacts.Legs.SocketAxis[k] = axis;
+                            }
                         break;
                     case TagMembers:
                         sawMembers = true;

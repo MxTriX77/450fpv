@@ -107,6 +107,14 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public LegBound Play;
 
+        /// <summary>
+        /// Four separate legs' printed sockets (w26-contact-step 1.16, D-164): each the drawn box, clamp_&lt;c&gt;'s size_m (x across
+        /// its arm, y its height, z along its arm, m), and its arm's way in plan (body, unit), along which drone.py turns the box. Its
+        /// section less the tube's bore and its root, the box's top, are what crack across the print's layers. Zero for none (the skids'
+        /// T-joints, whose ring is SocketDiameter).
+        /// </summary>
+        public Double3[] SocketSize = new Double3[4], SocketAxis = new Double3[4];
+
         /// <summary>The spread a drawn build flies: σ 3 %, bound 10 % (assumed, design 12: the clamps' and T-joints' fit and the
         /// tube's stock; nothing is published for a hand-cut PVC-U leg).</summary>
         public const double DrawnSigma = 0.03, DrawnBound = 0.10;
@@ -179,6 +187,8 @@ namespace Fpv450.Sim.Contact
             c.SkidParts = (int[])SkidParts.Clone();
             c.Sibling = (int[])Sibling.Clone();
             c.Bore = (Double3[])Bore.Clone();
+            c.SocketSize = (Double3[])SocketSize.Clone();
+            c.SocketAxis = (Double3[])SocketAxis.Clone();
             return c;
         }
     }
@@ -254,8 +264,10 @@ namespace Fpv450.Sim.Contact
     ///   (1 − s)·σ_y·I/(c·K_t): there it cracks (the event; w9 2.6: a ductile tube's local yield at a blunt raiser whitens, it
     ///   does not cut the wall, so drone.json's cracked factor is 1). The raiser lowers no capacity of the section: a ductile
     ///   section's limit moment takes no K_t (w9 2.6).
-    /// - The set. Past M_c = (1 − s)·σ_y·I/c the section yields, by the elastic–plastic tube's moment–curvature law in the rectangle's closed
-    ///   form at the tube's own shape factor, κ/κ_c = √((f − 1)/(f − m)), m = M/M_c, and its curvature beyond the elastic
+    /// - The set. Past M_c = (1 − s)·σ_y·I/c the section yields, by the moment–curvature law κ/κ_c = ((f − 1)/(f − m))^p, m = M/M_c,
+    ///   p = max(½, f − 1) (w26-contact-step 1.16): the rectangle's closed form (p = ½) up to its own shape factor 1.5, and past it
+    ///   (an axial load's f(1 + s) from 33 N on the 6 × 1 mm tube) the power whose slope at first yield is the elastic one, where
+    ///   the rectangle's is stiffer than elastic and turned the set against its load. Its curvature beyond the elastic
     ///   one spread over the cantilever's falling moment is kept as the set angle θ_p at the clamp's root (a closed form of
     ///   m). Since 1.3 the set turns the leg's shapes and its skid half rigidly about the clamp's edge (design 8), so the foot
     ///   moves θ_p·L, which is what holds the moment at the section's capacity while it yields (1.2 moved the spring's rest by
@@ -265,8 +277,14 @@ namespace Fpv450.Sim.Contact
     /// - The jaws (1.3): their bed held by their friction, μ·P·D over the lever at the foot, until the force across less the
     ///   bed's own passes it; then the bed turns (the spring's rest moved) and the friction does the work.
     /// - Lost: at the first of its kink (KinkCoefficient, w9 2.6) and its edge's tearing, where the clamp's edge's strain
-    ///   K_t·κ·c passes the elongation at break ε_b, m* = f − (f − 1)·(κ_c·K_t·c/ε_b)²: the tube is Broken there, never at a
-    ///   stress ahead of its set.
+    ///   K_t·κ·c passes the elongation at break ε_b, m* = f − (f − 1)·(κ_c·K_t·c/ε_b)^(1/p), a hinge forms and folds holding
+    ///   m*·M_c until its rotation reaches TearRotation; the tube is Broken there (1.16: a tear first folds as a kink does),
+    ///   never at a stress ahead of its set.
+    /// - A separate leg's printed socket (w17-four-legs; w26-contact-step 1.16, D-164): judged on the moment the tube carries after
+    ///   its set, at the socket's root (the box's top, the lever L + h), by the drawn box's section less the bore in the moment's
+    ///   way in the box's axes, σ_i/(|w_a|/S_a + |w_b|/S_b) (the print's layers across the bending stress, assumed). Past it the
+    ///   socket cracks and the tube leaves the drone (Detached, SocketFracture) with the set it had. So a bow's moment reaches the
+    ///   socket bounded by the section's capacity m*·M_c.
     /// - The T-joint. The M3 pinch screw's preload holds the skid in its bore to 2μP_t along it; the socket breaks across
     ///   its layers past σ_i·π(D_s⁴ − D⁴)/(32·D_s). Either lets the skid go (SkidLoose).
     /// - The skid's frame (p7g-legs, model 54). While both legs on a skid and both T-joints hold, each leg sways along the skid
@@ -304,6 +322,13 @@ namespace Fpv450.Sim.Contact
         readonly double[] _yieldMoment = new double[Legs], _squash = new double[Legs], _edge = new double[Legs], _partCurvature = new double[Legs],
             _slipForce = new double[Legs], _twistMoment = new double[Legs], _skidSlip = new double[Legs], _socketMoment = new double[Legs],
             _modulus = { 1, 1, 1, 1 }, _ei = new double[Legs], _buckling = new double[Legs], _kink = new double[Legs];
+
+        // A separate leg's printed socket (1.16, D-164): the print's drawn strength across its layers (Pa; ∞ for none), the box's
+        // axis along its arm in plan, its section moduli less the bore bending along that axis and across it (m³), and its root's
+        // lever over the clamp's edge's, (L + h)/L.
+        readonly double[] _socketStrength = new double[Legs], _socketAlongModulus = new double[Legs], _socketAcrossModulus = new double[Legs],
+            _rootFactor = new double[Legs];
+        readonly Double3[] _socketAxis = new Double3[Legs];
 
         readonly LegFlags[] _flags = new LegFlags[Legs];
         readonly double[] _play = new double[Legs];
@@ -356,11 +381,19 @@ namespace Fpv450.Sim.Contact
                 _twistMoment[k] = mu * preload * _spec.OuterDiameter;
                 if (_spec.TJointParts[k] < 0)
                 {
-                    // Four separate legs (w17-four-legs): no T-joint to let go; the printed socket that holds the tube cracks across its
-                    // layers as the T-joint's did, past the interlayer strength times pi (D_s^4 - D^4) / (32 D_s) (drawn in the leg's stream).
+                    // Four separate legs (w17-four-legs): no T-joint to let go. The printed socket that holds the tube cracks across its
+                    // layers at its root (1.16, D-164): the drawn box's section less the bore, judged in the moment's way (SocketMoment),
+                    // its strength drawn in the leg's stream where the ring's was.
+                    Double3 box = _spec.SocketSize[k];
                     _skidSlip[k] = double.PositiveInfinity;
-                    _socketMoment[k] = _spec.Interlayer.Value > 0 && _spec.SocketDiameter > _spec.OuterDiameter
-                        ? Draw(random, ref s, "clamp.interlayer_strength_pa", _spec.Interlayer) * socket : double.PositiveInfinity;
+                    _socketMoment[k] = double.PositiveInfinity;
+                    _socketStrength[k] = _spec.Interlayer.Value > 0 && box.X > _spec.OuterDiameter && box.Z > _spec.OuterDiameter
+                        ? Draw(random, ref s, "clamp.interlayer_strength_pa", _spec.Interlayer) : double.PositiveInfinity;
+                    double bore = Pi * Pow4(_spec.OuterDiameter) / 64, along = box.Z, across = box.X;
+                    _socketAlongModulus[k] = (across * along * along * along / 12 - bore) / (along / 2);
+                    _socketAcrossModulus[k] = (along * across * across * across / 12 - bore) / (across / 2);
+                    _socketAxis[k] = _spec.SocketAxis[k];
+                    _rootFactor[k] = (Lever(k) + box.Y) / Lever(k);
                 }
                 else
                 {
@@ -368,6 +401,8 @@ namespace Fpv450.Sim.Contact
                     double layers = Draw(random, ref s, "tjoint.interlayer_strength_pa", _spec.Interlayer);
                     _skidSlip[k] = 2 * mu * (screw / (nut * _spec.ScrewDiameter));
                     _socketMoment[k] = layers * socket;
+                    _socketStrength[k] = double.PositiveInfinity;
+                    _rootFactor[k] = 1;
                 }
                 _jawFriction[k] = _twistMoment[k] / Lever(k);
             }
@@ -510,6 +545,24 @@ namespace Fpv450.Sim.Contact
         public double ClampTwist(int leg) => _twistMoment[leg];
         public double SkidSlip(int leg) => _skidSlip[leg];
         public double SocketMoment(int leg) => _socketMoment[leg];
+
+        /// <summary>
+        /// A separate leg's printed socket's strength at its root, bending the foot toward way (body, across the leg, any length), N·m
+        /// (w26-contact-step 1.16, D-164): the drawn strength across the print's layers over the box's corner's stress per unit
+        /// moment, |w_a|/S_a + |w_b|/S_b, w_a along its arm and w_b across it, each S the box's section modulus less the tube's bore
+        /// that way. +∞ for none (a T-joint's leg, or a socket without the print's strength).
+        /// </summary>
+        public double SocketMoment(int leg, Double3 way)
+        {
+            if (!(_socketStrength[leg] < double.PositiveInfinity)) return double.PositiveInfinity;
+            Double3 axis = _socketAxis[leg];
+            double a = DetMath.Abs(way.X * axis.X + way.Z * axis.Z), b = DetMath.Abs(way.Z * axis.X - way.X * axis.Z);
+            return _socketStrength[leg] * DetMath.Sqrt(a * a + b * b) / (a / _socketAlongModulus[leg] + b / _socketAcrossModulus[leg]);
+        }
+
+        /// <summary>The socket's root's lever over the clamp's edge's, (L + h)/L, h the drawn box's height (1 for a T-joint's leg): the
+        /// moment there over the edge's for a force across the foot.</summary>
+        public double RootFactor(int leg) => _rootFactor[leg];
         public double Lever(int leg) => _spec.Clamp[leg].Y - _spec.Foot[leg].Y;
 
         // m* at axial share s, over the section's yield: the first of the kink and the ratio where the section's curvature
@@ -518,21 +571,24 @@ namespace Fpv450.Sim.Contact
         double PartingRatio(int leg, double s)
         {
             double f = _shape * (1 + s), ky = _yieldMoment[leg] * (1 - s) / _ei[leg], g = _partCurvature[leg] / ky;
-            double tear = f - (f - 1) / (g * g);
+            double tear = CurvatureMoment(f, g);
             return tear < _kink[leg] ? tear : _kink[leg];
         }
 
-        // Whether the edge tears before it kinks (then it parts at PartingRatio; else it kinks there and folds).
-        bool TearsFirst(int leg, double s)
+        // The moment ratio at which the set's law reaches the curvature ratio g, m = f − (f − 1)·g^(−1/p), p = max(½, f − 1): the
+        // rectangle's f − (f − 1)/g² up to its shape factor 1.5 (1.16).
+        static double CurvatureMoment(double f, double g)
         {
-            double f = _shape * (1 + s), ky = _yieldMoment[leg] * (1 - s) / _ei[leg], g = _partCurvature[leg] / ky;
-            return f - (f - 1) / (g * g) <= _kink[leg];
+            double a = f - 1;
+            if (!(a > 0.5)) return f - a / (g * g);
+            return f - a * DetMath.Exp(-DetMath.Log(g) / a);
         }
 
         /// <summary>
-        /// The kinked hinge's rotation to its tear, rad (w9 2.6): past the kink the fold is a plastic hinge about one diameter
-        /// long (assumed: a tube's local buckle spans about its diameter), so the edge's strain K_t·(θ/D)·c reaches ε_b at
-        /// θ = ε_b·D/(K_t·c), 0.27 rad nominal (0.15–0.33 over the bounds). Until then the folded leg stays on, bent.
+        /// The hinge's rotation to its tear, rad (w9 2.6): past the kink or the edge's tearing curvature (1.16) the fold is a plastic
+        /// hinge about one diameter long (assumed: a tube's local buckle spans about its diameter), so the edge's strain K_t·(θ/D)·c
+        /// reaches ε_b at θ = ε_b·D/(K_t·c), 0.16 rad nominal on the 6 × 1 mm 6061 tube (0.08–0.28 over the bounds). Until then the
+        /// folded leg stays on, bent.
         /// </summary>
         public double TearRotation(int leg) => _partCurvature[leg] * _spec.OuterDiameter;
 
@@ -694,13 +750,6 @@ namespace Fpv450.Sim.Contact
             Double3 mu = lateral * Lever(leg) + pDelta + loads.ShapeMoment + bow + couple;
             double m = mu.Length();
             _moment[leg] = m;
-            if (m > _socketMoment[leg] && _spec.TJointParts[leg] < 0)
-            {
-                // Four separate legs (w17-four-legs): the printed socket cracks and the tube leaves the drone.
-                flags |= LegFlags.Detached;
-                Emit(events, EventKind.LegDetached, leg, LegMode.SocketFracture, cause, m, _socketMoment[leg], speed);
-                return;
-            }
             double s = DetMath.Abs(carried) / _squash[leg];
             if (s > 0.999) s = 0.999;
             // The edge's first local yield (its K_t) cracks it; the section yields, sets and is lost by its own law (w9 2.6).
@@ -711,9 +760,16 @@ namespace Fpv450.Sim.Contact
                 flags |= LegFlags.Cracked;
                 Emit(events, EventKind.LegCracked, leg, mode, cause, m, edge, speed);
             }
+            // A separate leg's printed socket (1.16, D-164): the clamp edge's moment at which its root cracks in this moment's way. It
+            // is judged on the moment the tube carries: the step's own while the tube is elastic, else the section's after its set
+            // has relieved it, which also bounds a bow's moment by the section's capacity (∞ for none).
+            double hold = m > 0 ? SocketMoment(leg, mu) / _rootFactor[leg] : double.PositiveInfinity;
             if (m > _envelope[leg] * mc)
             {
-                double env = _envelope[leg], top = PartingRatio(leg, s);
+                double env = _envelope[leg], top = PartingRatio(leg, s), lim = hold / mc;
+                // The section carries at most its parting or the socket's hold, whichever is less.
+                bool socket = lim < top;
+                double cap = socket ? lim : top;
                 Double3 way = mu * (1 / m);
                 double relievable = 0;
                 double kl = Restoring(loads.LateralStiffness), lever = Lever(leg);
@@ -728,15 +784,27 @@ namespace Fpv450.Sim.Contact
                 // The set straightens the tube's deflection by the foot's move too, which takes P·δ off (at most δ that way).
                 double pd = carried > 0 ? carried : 0, dway = Double3.Dot(loads.Deflection, way);
                 if (!(dway > 0)) dway = 0;
-                if (!(top > env) || Excess(top, mc, m, kl, lever, relievable, scale, d0, f, pd, dway) < 0)
+                if (!(cap > env) || Excess(cap, mc, m, kl, lever, relievable, scale, d0, f, pd, dway) < 0)
                 {
-                    double last = RotationRatio(top, f) - r0;
+                    double last = RotationRatio(cap, f) - r0;
                     if (last > 0) _bend[leg] = _bend[leg] + way * (last * kc * lever);
-                    if (top > env) _envelope[leg] = top;
-                    // Past the kink the leg folds and stays on, bent, until its hinge tears (w9 2.6); a tear first parts it.
+                    if (cap > env) _envelope[leg] = cap;
+                    if (socket)
+                    {
+                        // The tube carries the socket's hold: the socket cracks at its root and the tube leaves with its set.
+                        if (last > 0)
+                        {
+                            flags |= LegFlags.Set;
+                            if (!_flowing[leg]) Emit(events, EventKind.LegSet, leg, mode, cause, m, env * mc, speed);
+                        }
+                        flags |= LegFlags.Detached;
+                        Emit(events, EventKind.LegDetached, leg, LegMode.SocketFracture, cause, m * _rootFactor[leg], hold * _rootFactor[leg], speed);
+                        return;
+                    }
+                    // Past the kink or the edge's tearing curvature the leg folds at a hinge and stays on, bent, until the hinge
+                    // tears (w9 2.6; 1.16: a tear first folds too).
                     double done = last > 0 ? last * scale : 0;
-                    double fold = TearsFirst(leg, s) ? double.NaN
-                        : FoldMove(top * mc, m, kl, lever, relievable, pd, dway, 0, done, (TearRotation(leg) - _hinge[leg]) * lever);
+                    double fold = FoldMove(top * mc, m, kl, lever, relievable, pd, dway, 0, done, (TearRotation(leg) - _hinge[leg]) * lever);
                     if (double.IsNaN(fold))
                     {
                         flags |= LegFlags.Broken;
@@ -757,7 +825,7 @@ namespace Fpv450.Sim.Contact
                     _flowing[leg] = true;
                     goto Joint;
                 }
-                double lo = env, hi = top;
+                double lo = env, hi = cap;
                 for (int n = 0; n < Bisections; n++)
                 {
                     double mid = lo + (hi - lo) / 2;
@@ -783,7 +851,17 @@ namespace Fpv450.Sim.Contact
                 if (!_flowing[leg]) Emit(events, EventKind.LegSet, leg, mode, cause, m, env * mc, speed);
                 _flowing[leg] = true;
             }
-            else _flowing[leg] = false;
+            else
+            {
+                _flowing[leg] = false;
+                if (m > hold)
+                {
+                    // The tube elastic, its whole moment on the socket.
+                    flags |= LegFlags.Detached;
+                    Emit(events, EventKind.LegDetached, leg, LegMode.SocketFracture, cause, m * _rootFactor[leg], hold * _rootFactor[leg], speed);
+                    return;
+                }
+            }
 
             // The T-joint: the skid's slip in its bore, the socket's break.
             Joint:
@@ -889,10 +967,10 @@ namespace Fpv450.Sim.Contact
                     double last = RotationRatio(partAt, f) - r0;
                     if (last > 0) TopTurn(leg, way, last * kc * lever * share, top);
                     if (partAt > env) _envelope[leg] = partAt;
-                    // Past the kink it folds (w9 2.6, as the cantilever's): the foot's move per hinge turn is λ·Λ.
+                    // Past the kink or the tearing curvature it folds (w9 2.6, 1.16, as the cantilever's): the foot's move per hinge
+                    // turn is λ·Λ.
                     double done = last > 0 ? last * scale : 0, unit = lever * share;
-                    double fold = TearsFirst(leg, s) ? double.NaN
-                        : FoldMove(partAt * mc, m, kg, lever, relievable, pshare, dway, selfMove, done, (TearRotation(leg) - _hinge[leg]) * unit);
+                    double fold = FoldMove(partAt * mc, m, kg, lever, relievable, pshare, dway, selfMove, done, (TearRotation(leg) - _hinge[leg]) * unit);
                     if (double.IsNaN(fold))
                     {
                         flags |= LegFlags.Broken;
@@ -977,10 +1055,10 @@ namespace Fpv450.Sim.Contact
                     double last = RotationRatio(partAt, f) - r0;
                     if (last > 0) FootTurn(leg, sign * last * kc * arm, foot);
                     if (partAt > env) _footEnvelope[leg] = partAt;
-                    // Past the kink the socket's edge folds too (w9 2.6); its foot's move per hinge turn is its own lever.
+                    // Past the kink or the tearing curvature the socket's edge folds too (w9 2.6, 1.16); its foot's move per hinge
+                    // turn is its own lever.
                     double done = last > 0 ? last * scale : 0;
-                    double fold = TearsFirst(leg, s) ? double.NaN
-                        : FoldMove(partAt * mc, mb, kz, arm, relievable, pb, dz, selfMove, done, (TearRotation(leg) - _footHinge[leg]) * arm);
+                    double fold = FoldMove(partAt * mc, mb, kz, arm, relievable, pb, dz, selfMove, done, (TearRotation(leg) - _footHinge[leg]) * arm);
                     if (double.IsNaN(fold))
                     {
                         flags |= LegFlags.SkidLoose;
@@ -1075,22 +1153,44 @@ namespace Fpv450.Sim.Contact
         }
 
         /// <summary>The set angle at the clamp per κ_c·L of a cantilever whose clamp carries m·M_c, its moment falling to 0 at
-        /// the foot: ∫ κ_p dx = (1/m)·[2(f − 1) − 2√((f − 1)(f − m)) − (m² − 1)/2].</summary>
+        /// the foot, κ/κ_c = (a/(f − m))^p, a = f − 1, p = max(½, a) (1.16): ∫ κ_p dx = (1/m)·[∫₁^m (a/(f − μ))^p dμ − (m² − 1)/2],
+        /// the rectangle's 2(f − 1) − 2√((f − 1)(f − m)) at p = ½.</summary>
         public static double RotationRatio(double m, double f)
         {
             if (!(m > 1)) return 0;
             if (m > f) m = f;
-            return (2 * (f - 1) - 2 * DetMath.Sqrt((f - 1) * (f - m)) - (m * m - 1) / 2) / m;
+            if (!(f - 1 > 0.5)) return (2 * (f - 1) - 2 * DetMath.Sqrt((f - 1) * (f - m)) - (m * m - 1) / 2) / m;
+            return (PowerIntegral(f - 1, f - m) - (m * m - 1) / 2) / m;
         }
 
-        /// <summary>The foot's offset per κ_c·L² from the same plastic curvature: ∫ κ_p·(L − x) dx = (1/m²)·[√(f − 1)·(2f(√(f − 1) −
-        /// √(f − m)) − (2/3)((f − 1)^1.5 − (f − m)^1.5)) − (m³ − 1)/3].</summary>
+        /// <summary>The foot's offset per κ_c·L² from the same plastic curvature: ∫ κ_p·(L − x) dx = (1/m²)·[∫₁^m μ·(a/(f − μ))^p dμ −
+        /// (m³ − 1)/3]; at p = ½ the rectangle's √(f − 1)·(2f(√(f − 1) − √(f − m)) − (2/3)((f − 1)^1.5 − (f − m)^1.5)).</summary>
         public static double OffsetRatio(double m, double f)
         {
             if (!(m > 1)) return 0;
             if (m > f) m = f;
-            double a = f - 1, b = f - m, ra = DetMath.Sqrt(a), rb = DetMath.Sqrt(b);
-            return (ra * (2 * f * (ra - rb) - 2.0 / 3 * (a * ra - b * rb)) - (m * m * m - 1) / 3) / (m * m);
+            double a = f - 1, b = f - m;
+            if (!(a > 0.5))
+            {
+                double ra = DetMath.Sqrt(a), rb = DetMath.Sqrt(b);
+                return (ra * (2 * f * (ra - rb) - 2.0 / 3 * (a * ra - b * rb)) - (m * m * m - 1) / 3) / (m * m);
+            }
+            // μ = f − (f − μ): f·∫(a/(f − μ))^a dμ − a^a·∫(f − μ)^(1−a) dμ, the latter a²·(1 − (b/a)^(2−a))/(2 − a).
+            double r = 2 - a, rest = b > 0 ? DetMath.Exp(r * DetMath.Log(b / a)) : 0;
+            return (f * PowerIntegral(a, b) - a * a * (1 - rest) / r - (m * m * m - 1) / 3) / (m * m);
+        }
+
+        // ∫₁^m (a/(f − μ))^a dμ with b = f − m: a·(1 − (b/a)^q)/q, q = 1 − a, written −a·ℓ·(e^(qℓ) − 1)/(qℓ), ℓ = ln(b/a), so that it
+        // runs through q = 0 (f = 2, where it is a·ln(a/b)); at b = 0 (m = f) a/q, unbounded from f = 2 on.
+        static double PowerIntegral(double a, double b)
+        {
+            double q = 1 - a;
+            if (!(b > 0)) return q > 0 ? a / q : double.PositiveInfinity;
+            double l = DetMath.Log(b / a), x = q * l;
+            double ratio = DetMath.Abs(x) < 0.01
+                ? 1 + x * (1.0 / 2 + x * (1.0 / 6 + x * (1.0 / 24 + x * (1.0 / 120 + x * (1.0 / 720 + x / 5040)))))
+                : (DetMath.Exp(x) - 1) / x;
+            return -a * l * ratio;
         }
 
         // atSocket: a frame leg's socket edge (p7g-legs, model 54), named by the T-joint's part as the T-joint's own events are.
