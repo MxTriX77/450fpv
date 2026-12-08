@@ -38,8 +38,8 @@ namespace Fpv450.Sim.Flight
         public PowerSource Power;
 
         /// <summary>The OS's power plan and power mode, by name. The mode's OS call waits up to 0.4 s, so the app reads them on a
-        /// thread of their own: its latest readings, taken at most 10 s before the moment this block describes, else unknown
-        /// (HostReadings.PowerWatch).</summary>
+        /// thread of their own at each change the OS reports: the readings in force since the last change, as of the last
+        /// read, which finishes within about 0.4 s of a change; else unknown (HostReadings.PowerWatch).</summary>
         public string PowerPlan = Unknown, PowerMode = Unknown;
 
         /// <summary>The CPU's clock as read and its maximum, MHz (the fastest core's); −1 unknown.</summary>

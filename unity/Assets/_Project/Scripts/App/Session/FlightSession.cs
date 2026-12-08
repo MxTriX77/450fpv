@@ -148,7 +148,7 @@ namespace Fpv450.App.Session
     ///   its log's end block, and Ended tells the host once it has ended
     /// - **logs its host** (r1-measurements 1.10): the host's readings (HostReadings) fill the log's host block as the flight
     ///   starts and again as it closes, the close with the flight threads' own time and the core's phase times; the power
-    ///   plan and mode are its watch's latest readings, taken off the scene's thread at most 10 s before (HostReadings.PowerWatch)
+    ///   plan and mode are its watch's, read off the scene's thread at each change the OS reports (HostReadings.PowerWatch)
     /// The session never starts or stops the app's radio (the app does, on quit and on a domain reload); it sets the
     /// reader's inbox for each flight and clears it at the end, and its map and restart switch (the profile's) at each
     /// start on the radio.
@@ -251,7 +251,7 @@ namespace Fpv450.App.Session
         }
 
         /// <summary>The power mode a log's host block would carry now (HostReadings.PowerWatch): unknown until the watch's
-        /// first reading, about 0.3 s after the process's first session is made.</summary>
+        /// first read, about 0.3 s after the session is made (the first of the sessions alive together).</summary>
         public string PowerMode => _power.Mode;
 
         /// <summary>Called on the scene's thread once each flight has ended and its log is closed (before a Restart's new
@@ -355,6 +355,7 @@ namespace Fpv450.App.Session
             if (!radio && !_in.KeyboardAllowed) return false;
             seed = _in.NewSeed != null ? _in.NewSeed() : RandomSeed();
             Starting?.Invoke(seed);
+            _power.Refresh(); // a read where the OS sends no notices
             return true;
         }
 
@@ -624,6 +625,7 @@ namespace Fpv450.App.Session
             Task.Run(_core.Wind.Dispose);
             if (_keyboard == null && _in.Reader != null && _in.Reader.Inbox == _inbox) _in.Reader.Inbox = null;
             _log.Close(_inbox.Dropped, _times.Summary(), _core.Phases, _host);
+            _power.Refresh();
             LogFault = _log.Fault;
             End = end;
             State = SessionState.Ended;

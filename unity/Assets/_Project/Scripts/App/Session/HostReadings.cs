@@ -13,7 +13,7 @@ namespace Fpv450.App.Session
     /// - the power source (GetSystemPowerStatus)
     /// - the power plan, the active scheme's GUID as the OS names its own plans, "custom" for any other (one the user or the
     ///   maker named); the power mode, the effective overlay's GUID by the same fixed list as flightbench's. No text the user
-    ///   wrote reaches the log (LOG-05). Both as the session's watch last read them, off this thread, at most 10 s before
+    ///   wrote reaches the log (LOG-05). Both the session's watch's, read off this thread at each change the OS reports
     ///   (PowerWatch)
     /// - the CPU's clock now and its maximum, the fastest processor's (CallNtPowerInformation)
     /// - this process's priority class, by .NET's name for it
@@ -134,48 +134,68 @@ namespace Fpv450.App.Session
         }
 
         /// <summary>
-        /// The power plan and mode, read on a thread of their own, one for the process, while a session holds a watch. The
-        /// mode's OS call (Mode) waits 0.2–0.4 s on the OS's power service, which spends about 0.2 s of a core on it, and the
-        /// plan's (Plan) waits behind one under way (110–160 ms): on the scene's thread they froze the picture at each flight's
-        /// start and end. The thread reads both as it starts, with the first watch held, then every RefreshMs while one is.
-        /// Plan and Mode give the latest readings while they are at most MaxAgeUs old, counted from the start of the calls that
-        /// took them: a log's plan and mode are the ones in force at most 10 s before the moment its block describes (the
-        /// header's the flight's start, the close block's its end). Before the first readings (about 0.3 s after the first
-        /// watch; the session holds one from its making, its first flight starting after a 1.3 s preparation) and once the
-        /// last are older (a call stuck, the thread starved), unknown.
+        /// The power plan and mode, read on a thread of their own, one for the process, at each change the OS reports while a
+        /// session holds a watch. The mode's OS call (Mode) waits 0.2–0.4 s on the OS's power service, which spends about 0.2 s
+        /// of a core on it, and the plan's (Plan) waits behind one under way (110–160 ms): on the scene's thread they froze the
+        /// picture at each flight's start and end, and re-read on a timer they would load the service all through a flight.
+        /// With the first watch held the thread registers for the OS's notices, the effective power mode's and the active
+        /// scheme's, each sent once as it is made and then at each change, and reads both at each notice (notices that come
+        /// during a read take one more); once none is held it unregisters. Plan and Mode give the readings in force since the
+        /// last change, as of the last read, which finishes within about 0.4 s of a change; unknown before the first (about
+        /// 0.3 s after the first watch; the session holds one from its making, its first flight starting after a 1.3 s
+        /// preparation) and once no watch is held. Where the OS takes no registration, the thread reads once as it starts and
+        /// once at each flight's start and end (Refresh), never on a timer.
         /// </summary>
         public sealed class PowerWatch : IDisposable
         {
-            /// <summary>The wait between readings: the service's 0.2 s each, 4 % of a core.</summary>
-            public const int RefreshMs = 5000;
-
-            /// <summary>The oldest reading given: a wait and the calls (0.4 s seen, longer while other processes read the
-            /// mode: the service takes one call at a time), with room.</summary>
-            public const long MaxAgeUs = 10000000;
-
             static readonly object Gate = new object();
+            static readonly AutoResetEvent Wake = new AutoResetEvent(false); // a notice, a Refresh, or the last hold's end
+            static readonly ModeCallback OnMode = ModeChanged; // the OS holds these while registered: alive with the domain
+            static readonly PlanCallback OnPlan = PlanChanged;
             static int _held; // watches not yet disposed
             static bool _running; // the thread is up, or starting
+            static volatile bool _notified; // both registrations in place
             static string _plan = HostState.Unknown, _mode = HostState.Unknown;
-            static long _readUs; // HostClock µs as the latest readings' calls began; 0 before the first
+            static int _reads;
+            static IntPtr _modeHandle, _planHandle, _planRecipient; // the thread's registrations; zero when none
             bool _disposed;
 
-            /// <summary>A hold on the readings: the thread starts with the first, and stops at its next wake once none is held.</summary>
+            // A domain reload (the editor's) right after the last watch's release could come before the thread unregisters,
+            // and the OS would call into the unloaded domain.
+            static PowerWatch()
+            {
+                if (Windows) AppDomain.CurrentDomain.DomainUnload += (sender, e) => Unregister();
+            }
+
+            /// <summary>A hold on the readings: the thread starts with the first, and unregisters and leaves once none is held.</summary>
             public PowerWatch()
             {
                 if (!Windows) return;
                 lock (Gate)
                 {
-                    _held++;
-                    if (_running) return;
+                    if (_held++ > 0 || _running) return; // a thread still leaving registers again for this hold
                     _running = true;
                 }
                 new Thread(Run) { IsBackground = true, Name = "fpv450 power plan and mode" }.Start();
             }
 
-            /// <summary>The latest readings while at most MaxAgeUs old, else unknown. Any thread: no wait, no allocation.</summary>
-            public string Plan => Latest(ref _plan);
-            public string Mode => Latest(ref _mode);
+            /// <summary>The readings in force since the last change, as of the last read; else unknown. Any thread: no wait, no
+            /// allocation.</summary>
+            public string Plan => Volatile.Read(ref _plan);
+            public string Mode => Volatile.Read(ref _mode);
+
+            /// <summary>The reads taken since the process started (the tests': none while nothing changes).</summary>
+            public static int Reads => Volatile.Read(ref _reads);
+
+            /// <summary>Whether the OS's notices are in place; without them, Refresh reads.</summary>
+            public static bool Notified => _notified;
+
+            /// <summary>A flight's start or end, from any thread, without a wait: one more read off the thread where the OS took no
+            /// registration; else nothing, the notices bringing every change.</summary>
+            public void Refresh()
+            {
+                if (Windows && !_notified) Wake.Set();
+            }
 
             public void Dispose()
             {
@@ -184,34 +204,101 @@ namespace Fpv450.App.Session
                 {
                     if (_disposed) return;
                     _disposed = true;
-                    _held--;
+                    if (--_held > 0) return;
                 }
+                Wake.Set(); // the thread unregisters and leaves
             }
 
-            static string Latest(ref string reading)
+            /// <summary>The effective power mode's notice (PowerRegisterForEffectivePowerModeNotifications), on an OS thread: one
+            /// read off it. Public as the tests' way in: a notice with the mode left as it is.</summary>
+            [AOT.MonoPInvokeCallback(typeof(ModeCallback))]
+            public static void ModeChanged(int mode, IntPtr context) => Wake.Set();
+
+            /// <summary>The active scheme's notice (PowerSettingRegisterNotification, GUID_ACTIVE_POWERSCHEME), as ModeChanged;
+            /// ERROR_SUCCESS to the OS.</summary>
+            [AOT.MonoPInvokeCallback(typeof(PlanCallback))]
+            public static uint PlanChanged(IntPtr context, uint type, IntPtr setting)
             {
-                long read = Volatile.Read(ref _readUs); // before the text: a newer text with an older time only ages it
-                string text = Volatile.Read(ref reading);
-                return read != 0 && HostClock.Instance.NowUs() - read <= MaxAgeUs ? text : HostState.Unknown;
+                Wake.Set();
+                return 0;
             }
 
             static void Run()
             {
                 while (true)
                 {
-                    long start = HostClock.Instance.NowUs();
-                    string plan = HostReadings.Plan(), mode = HostReadings.Mode();
-                    Volatile.Write(ref _plan, plan);
-                    Volatile.Write(ref _mode, mode);
-                    Volatile.Write(ref _readUs, start); // after the texts
-                    Thread.Sleep(RefreshMs);
+                    Register();
+                    while (true)
+                    {
+                        Wake.WaitOne();
+                        if (Volatile.Read(ref _held) == 0) break;
+                        Read();
+                    }
+                    Unregister();
                     lock (Gate)
                     {
-                        if (_held > 0) continue;
+                        if (_held > 0) continue; // a watch came while it unregistered
+                        _plan = _mode = HostState.Unknown; // no notices now: the next watch reads afresh
                         _running = false;
                         return;
                     }
                 }
+            }
+
+            static void Read()
+            {
+                string plan = HostReadings.Plan(), mode = HostReadings.Mode();
+                Volatile.Write(ref _plan, plan);
+                Volatile.Write(ref _mode, mode);
+                Interlocked.Increment(ref _reads);
+            }
+
+            // Both registrations (about 10 ms), each sending its first notice, a read. The mode's at V1, whose modes follow the
+            // slider: V2's game mode would hide a slider move under it. Where either fails (the mode's before Windows 10 1809),
+            // one read now and Refresh's.
+            static void Register()
+            {
+                try
+                {
+                    if (PowerRegisterForEffectivePowerModeNotifications(EffectivePowerModeV1, OnMode, IntPtr.Zero, out IntPtr mode) == 0)
+                        _modeHandle = mode;
+                }
+                catch (Exception)
+                {
+                }
+                IntPtr recipient = Marshal.AllocHGlobal(2 * IntPtr.Size); // DEVICE_NOTIFY_SUBSCRIBE_PARAMETERS, kept while registered
+                Marshal.WriteIntPtr(recipient, Marshal.GetFunctionPointerForDelegate(OnPlan));
+                Marshal.WriteIntPtr(recipient, IntPtr.Size, IntPtr.Zero);
+                bool plan = false;
+                try
+                {
+                    Guid scheme = ActivePowerScheme;
+                    if (PowerSettingRegisterNotification(ref scheme, DeviceNotifyCallback, recipient, out IntPtr handle) == 0)
+                    {
+                        _planRecipient = recipient;
+                        _planHandle = handle;
+                        plan = true;
+                    }
+                }
+                catch (Exception)
+                {
+                }
+                if (!plan) Marshal.FreeHGlobal(recipient);
+                _notified = _modeHandle != IntPtr.Zero && plan;
+                if (!_notified) Wake.Set();
+            }
+
+            // Each registration once, by whoever takes its handle: the thread as it leaves, or the domain's unload before it.
+            static void Unregister()
+            {
+                _notified = false;
+                IntPtr mode = Interlocked.Exchange(ref _modeHandle, IntPtr.Zero);
+                if (mode != IntPtr.Zero) PowerUnregisterFromEffectivePowerModeNotifications(mode);
+                IntPtr plan = Interlocked.Exchange(ref _planHandle, IntPtr.Zero);
+                if (plan == IntPtr.Zero) return;
+                PowerSettingUnregisterNotification(plan);
+                Marshal.FreeHGlobal(_planRecipient);
+                _planRecipient = IntPtr.Zero;
             }
         }
 
@@ -345,6 +432,13 @@ namespace Fpv450.App.Session
         const ushort AllProcessorGroups = 0xffff;
         const uint ThreadQueryLimitedInformation = 0x0800;
         const int ProcessorInformation = 11;
+        const uint EffectivePowerModeV1 = 1;
+        const uint DeviceNotifyCallback = 2;
+        static readonly Guid ActivePowerScheme = new Guid("31f9f286-5084-42fe-b720-2b0264993763"); // GUID_ACTIVE_POWERSCHEME
+
+        // EFFECTIVE_POWER_MODE_CALLBACK and DEVICE_NOTIFY_CALLBACK_ROUTINE (powersetting.h, powrprof.h).
+        delegate void ModeCallback(int mode, IntPtr context);
+        delegate uint PlanCallback(IntPtr context, uint type, IntPtr setting);
 
         [StructLayout(LayoutKind.Sequential)]
         struct SystemPowerStatus
@@ -396,7 +490,32 @@ namespace Fpv450.App.Session
         static extern uint PowerGetEffectiveOverlayScheme(out Guid scheme);
 
         [DllImport("powrprof.dll")]
+        static extern int PowerRegisterForEffectivePowerModeNotifications(uint version, ModeCallback callback, IntPtr context, out IntPtr handle);
+
+        [DllImport("powrprof.dll")]
+        static extern int PowerUnregisterFromEffectivePowerModeNotifications(IntPtr handle);
+
+        [DllImport("powrprof.dll")]
+        static extern uint PowerSettingRegisterNotification(ref Guid setting, uint flags, IntPtr recipient, out IntPtr handle);
+
+        [DllImport("powrprof.dll")]
+        static extern uint PowerSettingUnregisterNotification(IntPtr handle);
+
+        [DllImport("powrprof.dll")]
         static extern uint CallNtPowerInformation(int level, IntPtr input, uint inputLength,
             [Out] ProcessorPowerInformation[] output, uint outputLength);
+    }
+}
+
+namespace AOT
+{
+    /// <summary>IL2CPP's mark on a static method the OS calls back, which it then compiles an entry point for. IL2CPP knows it
+    /// by its name; Unity's own is UnityEngine's, which this engine-free assembly does not reference.</summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    sealed class MonoPInvokeCallbackAttribute : Attribute
+    {
+        public MonoPInvokeCallbackAttribute(Type type)
+        {
+        }
     }
 }
