@@ -93,7 +93,7 @@ namespace Fpv450.Sim.Tests
         public void TheRainGoldenHolds()
         {
             ulong hash = GoldenFlights.FlyPowered(RepositoryDrone.Spec(), out FlightCore core, wind: WindSetup.Of(WindLevel.Calm),
-                rain: RainLevel.SevereThunderstorm);
+                rain: RainLevel.SevereThunderstorm, layout: LogFormat.StepSize);
             Assert.That(hash, Is.EqualTo(GoldenFlights.RainPoweredHash), "the pinned golden (a re-record is audited and raises the model version)");
             Assert.That(core.Rain.FilmMass, Is.GreaterThan(0));
         }

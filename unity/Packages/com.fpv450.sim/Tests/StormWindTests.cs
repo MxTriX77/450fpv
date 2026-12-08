@@ -270,11 +270,13 @@ namespace Fpv450.Sim.Tests
             var alone = new List<ulong>();
             var stormy = new List<ulong>();
             Action<byte[]> Keep(List<ulong> into) => r => into.Add(GoldenFlights.Fnv(0xCBF29CE484222325UL, r, 0, r.Length));
-            ulong rain = GoldenFlights.FlyPowered(spec, out FlightCore a, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Keep(alone));
+            ulong rain = GoldenFlights.FlyPowered(spec, out FlightCore a, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Keep(alone),
+                layout: LogFormat.StepSize);
             Assert.That(a.Wind.Storm, Is.Null);
             Assert.That(rain, Is.EqualTo(GoldenFlights.RainPoweredHash), "the rain alone is the rain golden: a flight without the storm steps as model 109");
-            ulong storm = GoldenFlights.FlyPowered(spec, out FlightCore b, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Keep(stormy), storm: true);
-            ulong again = GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true);
+            ulong storm = GoldenFlights.FlyPowered(spec, out FlightCore b, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Keep(stormy), storm: true,
+                layout: LogFormat.StepSize);
+            ulong again = GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: LogFormat.StepSize);
             Assert.That(b.Wind.Storm, Is.Not.Null);
             int first = 0;
             while (first < alone.Count && first < stormy.Count && alone[first] == stormy[first]) first++;

@@ -243,7 +243,7 @@ namespace Fpv450.Sim.Tests
                 {
                     double x = Math.Sin(2 * Math.PI * hz * i * LoopUs * 1e-6);
                     var now = new Axes3 { Roll = x, Pitch = x, Yaw = x };
-                    bank.FilterGyro(ref state, previous, now, spin);
+                    bank.FilterGyro(ref state, Midpoint(previous, now), now, spin);
                     previous = now;
                     bank.FilterDterm(state, out Axes3 d);
                     bank.RpmUpdate();
@@ -295,6 +295,14 @@ namespace Fpv450.Sim.Tests
             return new Complex((ys * cc - yc * sc) / det, (yc * ss - ys * sc) / det);
         }
 
+        // The half loop's 8 kHz sample as model 112's ramp makes it (FlightController.Loop without the sensor's): the midpoint.
+        static Axes3 Midpoint(in Axes3 previous, in Axes3 now) => new Axes3
+        {
+            Roll = 0.5 * (previous.Roll + now.Roll),
+            Pitch = 0.5 * (previous.Pitch + now.Pitch),
+            Yaw = 0.5 * (previous.Yaw + now.Yaw),
+        };
+
         // ---- the dynamic notch tracks a peak (dyn_notch_filter.c) ----
 
         [Test]
@@ -315,7 +323,7 @@ namespace Fpv450.Sim.Tests
                 // A 10 Hz manoeuvre and, after half a second, a 140 Hz vibration on roll; pitch and yaw still.
                 double roll = 50 * Math.Sin(2 * Math.PI * 10 * t) + (t >= 0.5 ? 5 * Math.Sin(2 * Math.PI * 140 * t) : 0);
                 var now = new Axes3 { Roll = roll };
-                bank.FilterGyro(ref state, previous, now, default);
+                bank.FilterGyro(ref state, Midpoint(previous, now), now, default);
                 previous = now;
             }
             double nearest = double.MaxValue;

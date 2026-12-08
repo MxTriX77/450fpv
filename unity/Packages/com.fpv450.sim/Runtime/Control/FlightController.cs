@@ -31,8 +31,8 @@ namespace Fpv450.Sim.Control
     ///   battery.c 206–225, 549–553; fc/tasks.c's FAST_VOLTAGE_TASK_FREQ_HZ, voltage.h 25–26)
     /// The loop runs at its real 4 kHz, LoopsPerStep loops a 1 ms step. Departures, each deliberate: double precision
     /// throughout (Betaflight computes in float); the throttle channel is not truncated to whole µs (the curve's
-    /// table is, as Betaflight builds it); the gyro is the rigid body's rate, with no sensor (FilterBank lists the
-    /// filter chain's own); the pack voltage is read exactly, then truncated to whole cV as Betaflight's integer cell
+    /// table is, as Betaflight builds it); the gyro's two samples a loop are the board's sensor's (Flight.GyroSensor), or with
+    /// FlightSetup.Gyro null model 112's plant ramp (FilterBank lists the filter chain's own); the pack voltage is read exactly, then truncated to whole cV as Betaflight's integer cell
     /// voltage is, with no ADC counts; the link's frame rate is fixed, so the auto cutoffs are Betaflight's settled
     /// ones. Not modelled, so refused: feedforward_averaging and a lowpass type other than BIQUAD. Modes other than
     /// acro (angle, horizon, launch control, crash recovery, yaw-spin recovery, absolute control, 3D, dynamic idle,
@@ -79,6 +79,7 @@ namespace Fpv450.Sim.Control
 
         readonly FcSettings _s;
         readonly FilterBank _bank;
+        Axes3 _pterm = default, _dterm = default, _fterm = default; // the last loop's terms (PTerm, DTerm, FTerm), for the record
 
         // Battery sag compensation (mixer_init.c 347–357): the factor and the cell range it works over, cV; the sag
         // filter's gain at the battery task's rate.
@@ -222,6 +223,13 @@ namespace Fpv450.Sim.Control
         /// <summary>The gyro and D-term filter chain, its configuration and its delay lines.</summary>
         public FilterBank Filters => _bank;
 
+        /// <summary>The last loop's P, D and feedforward terms per axis, PID units, as its PID sum added them (P after the yaw
+        /// low-pass and anti-gravity's push, D after D min and TPA); with FcState.ITerm they made the loop's sum (w26-pid-wobble
+        /// 1.2). Outputs only: no loop reads them.</summary>
+        public Axes3 PTerm => _pterm;
+        public Axes3 DTerm => _dterm;
+        public Axes3 FTerm => _fterm;
+
         /// <summary>The sag compensation's factor (vbat_sag_compensation / 100; 0 when off).</summary>
         public double SagFactor => _sagFactor;
 
@@ -333,16 +341,31 @@ namespace Fpv450.Sim.Control
         }
 
         /// <summary>
-        /// One 4 kHz loop: the filter chain on gyro (°/s, pilot axes, this loop's reading) and the motors' speeds
-        /// (rad/s, bidirectional DShot), the RC smoothing, the PID on the filtered gyro and the mixer. duty is each
-        /// ESC's command, 0–1 of its full duty (DShot 48–2047), zero while disarmed (DShot 0: the ESC's firmware decides what its
-        /// motor does, EscDisarm);
-        /// loss gathers what the mixer did not deliver while armed.
+        /// One 4 kHz loop on model 112's reading (FlightSetup.Gyro null): the half loop's 8 kHz sample the midpoint of the last
+        /// loop's reading and gyro, as the plant's ramp gives it.
         /// </summary>
         public void Loop(ref FcState s, bool armed, in Axes3 gyro, in Corners motorSpeed, ref Corners duty, ref MixerLoss loss)
         {
+            var half = new Axes3
+            {
+                Roll = 0.5 * (s.GyroPrev.Roll + gyro.Roll),
+                Pitch = 0.5 * (s.GyroPrev.Pitch + gyro.Pitch),
+                Yaw = 0.5 * (s.GyroPrev.Yaw + gyro.Yaw),
+            };
+            Loop(ref s, armed, half, gyro, motorSpeed, ref duty, ref loss);
+        }
+
+        /// <summary>
+        /// One 4 kHz loop: the filter chain on the gyro's two 8 kHz samples since the last loop (°/s, pilot axes: half, the
+        /// half loop's, and gyro, this loop's reading) and the motors' speeds (rad/s, bidirectional DShot), the RC smoothing, the
+        /// PID on the filtered gyro and the mixer. duty is each ESC's command, 0–1 of its full duty (DShot 48–2047), zero while
+        /// disarmed (DShot 0: the ESC's firmware decides what its motor does, EscDisarm); loss gathers what the mixer did not
+        /// deliver while armed. PTerm, DTerm and FTerm keep the loop's terms.
+        /// </summary>
+        public void Loop(ref FcState s, bool armed, in Axes3 half, in Axes3 gyro, in Corners motorSpeed, ref Corners duty, ref MixerLoss loss)
+        {
             // fc/core.c taskFiltering, then pid.c pidController's D-term filters and rpmFilterUpdate (862–883).
-            _bank.FilterGyro(ref s, s.GyroPrev, gyro, motorSpeed);
+            _bank.FilterGyro(ref s, half, gyro, motorSpeed);
             s.GyroPrev = gyro;
             _bank.FilterDterm(s, out Axes3 dtermGyro);
             _bank.RpmUpdate();
@@ -422,6 +445,9 @@ namespace Fpv450.Sim.Control
                 }
                 sum[a] = pterm + iterm + dterm + fterm;
                 s.ITerm[a] = iterm;
+                _pterm[a] = pterm;
+                _dterm[a] = dterm;
+                _fterm[a] = fterm;
             }
             if (itermReset) s.ITerm = default;
 

@@ -87,7 +87,8 @@ namespace Fpv450.Sim.Log
     ///   thickness, are the randomness's), and the camera's lens position the feed's air velocity is taken at
     /// - the lens's glass (w23-storm-and-rain 1.5): bare or coated, its wear, water's angles on it and its draws, from the
     ///   lens's own stream (render-side: the flight never reads it)
-    /// - the flight controller's settings, every field by its CLI name
+    /// - the flight controller's settings, every field by its CLI name, and the board's gyro (w26-pid-wobble 1.2, format 74): its
+    ///   filters, noise density, codes per °/s and chain (its stream is the randomness's; none for model 112's ramp)
     /// - the contacts (1.6): drone.json's contact shapes at the loadout with their thresholds, the legs' spring, and the
     ///   physics materials' rows (with what a blade meets, p7f-damage 1.1a) with physics_materials.json's hash, and
     ///   surfaces.json's table with its hash when the flight has one (p7a-ground 1.1; none for a flight without contacts)
@@ -134,7 +135,11 @@ namespace Fpv450.Sim.Log
             "TetherLiftoffPhysical",
             "StemAir", "StemWash",
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
+            "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
         };
+
+        /// <summary>The board's gyro's fields the header records (TagGyro), checked against GyroSpec by the suite.</summary>
+        public static readonly string[] GyroFieldsLogged = { "AntiAliasHz", "OutputHz", "NoiseDensity", "CodesPerDps", "Chain" };
 
         /// <summary>The tether table's fields the header records (its rows whole, and the file's hash), checked by the suite.</summary>
         public static readonly string[] TetherFieldsLogged = { "ContentHash", "Rows" };
@@ -440,6 +445,11 @@ namespace Fpv450.Sim.Log
         /// <summary>The gyro's full scale, °/s (FlightSetup.GyroRange; 0 none).</summary>
         public double GyroRange;
 
+        /// <summary>The board's gyro (FlightSetup.Gyro, w26-pid-wobble 1.2, its own entry, TagGyro); null for a log without the entry,
+        /// which read model 112's ramp.</summary>
+        public GyroSpec Gyro;
+        const ushort TagGyro = 40;
+
         /// <summary>
         /// Where the sticks came from, the device's product name, and the histogram of its report intervals over the
         /// window the input layer measured before the flight (null when none was measured: a keyboard or a bench).
@@ -504,6 +514,7 @@ namespace Fpv450.Sim.Log
                 StartBodyRate = setup.StartBodyRate,
                 StartPackCharge = setup.StartPackCharge,
                 GyroRange = setup.GyroRange,
+                Gyro = setup.Gyro?.Clone(),
                 Aero = setup.Aero?.Clone(),
                 Wind = setup.Wind,
                 WindParameters = PresetOf(setup.Wind.Level, setup.Wind.OneScale),
@@ -658,6 +669,7 @@ namespace Fpv450.Sim.Log
                 StartBodyRate = StartBodyRate,
                 StartPackCharge = StartPackCharge,
                 GyroRange = GyroRange,
+                Gyro = Gyro?.Clone(),
                 Aero = Aero?.Clone(),
                 Wind = Wind,
                 Rain = Rain,
@@ -1586,6 +1598,18 @@ namespace Fpv450.Sim.Log
                     e.Write(v.Value);
                 }
             });
+            // The board's gyro since w26-pid-wobble 1.2 (model 113, format 74), an entry of its own: the sensor's filters, its noise
+            // density (its stream, imu.noise, is in the randomness entry), its codes per °/s and its chain. A log without it read
+            // model 112's ramp (FlightSetup.Gyro null).
+            if (Gyro != null)
+                Entry(w, TagGyro, e =>
+                {
+                    e.Write(Gyro.AntiAliasHz);
+                    e.Write(Gyro.OutputHz);
+                    e.Write(Gyro.NoiseDensity);
+                    e.Write(Gyro.CodesPerDps);
+                    e.Write(Gyro.Chain);
+                });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1620,9 +1644,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format72 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format72 + " and "
-                    + LogFormat.Format69 + ", and its own " + LogFormat.Version);
+            if (version != LogFormat.Version && version != LogFormat.Format73 && version != LogFormat.Format72 && version != LogFormat.Format69)
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format73 + ", "
+                    + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
             var bytes = new byte[length];
@@ -1788,6 +1812,16 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagHostState:
                         Host = ReadHost(r);
+                        break;
+                    case TagGyro:
+                        Gyro = new GyroSpec
+                        {
+                            AntiAliasHz = r.ReadDouble(),
+                            OutputHz = r.ReadDouble(),
+                            NoiseDensity = r.ReadDouble(),
+                            CodesPerDps = r.ReadDouble(),
+                            Chain = r.ReadBoolean(),
+                        };
                         break;
                     case TagStorm:
                         sawStorm = true;
@@ -2646,12 +2680,13 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-69
-        /// log, not that format's end block.</summary>
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-73, 72
+        /// or 69 log, not that format's step record (Format73StepFields), and for a format-69 log not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
-            which = Differs(StepFields, LogFormat.StepFields) ? "step" : Differs(EventFields, LogFormat.EventFields) ? "event"
+            LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields : LogFormat.Format73StepFields;
+            which = Differs(StepFields, step) ? "step" : Differs(EventFields, LogFormat.EventFields) ? "event"
                 : Differs(EndFields, end) ? "end" : null;
             return which != null;
         }

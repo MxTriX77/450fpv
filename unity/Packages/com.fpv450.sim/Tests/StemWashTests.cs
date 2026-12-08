@@ -137,10 +137,12 @@ namespace Fpv450.Sim.Tests
 
         // By default (no StemWash) the stems fly 2.12's column: the six stem flights are model 97's bit for bit (each step's pose,
         // rates, rotor speeds, the stems' records and the events, hashed FNV-1a, pinned from model 97's own runs). With the wash
-        // they differ; a law no flight flies carries no pins.
+        // they differ; a law no flight flies carries no pins. Since the board's gyro (w26-pid-wobble 1.2, model 113) they read model
+        // 112's gyro (FlightSetup.Gyro null), as every kept audit: on the board's gyro the landing reads 0x1FA75C5612130F49.
         [Test]
         public void ByDefaultTheStemFlightsAreModel97sAndTheWashChangesThem()
         {
+            static void Model112Gyro(FlightSetup s) => s.Gyro = null;
             var pins = new (string Name, ulong Hash)[]
             {
                 ("landing", 0x4E4A92C087261306UL), ("approach", 0x1F33ED416F8BF433UL), ("creep", 0x6D26625A0D5E47D0UL),
@@ -153,12 +155,12 @@ namespace Fpv450.Sim.Tests
                     Action<FlightCore> stepped = core => hash = StateHash(hash, core);
                     switch (name)
                     {
-                        case "landing": StemScenarios.Landing(stepped: stepped, wash: wash); break;
-                        case "approach": StemScenarios.Approach(stepped: stepped, wash: wash); break;
-                        case "creep": StemScenarios.Creep(speed: 0.5, stepped: stepped, wash: wash); break;
-                        case "hover": StemScenarios.Hover(stepped: stepped, wash: wash); break;
-                        case "range": StemScenarios.RangeCreep(stepped: stepped, wash: wash); break;
-                        default: StemScenarios.Landing(stepped: stepped, wash: wash, scales: new StemScenarios.Scales { Density = 2, Diameter = 1.5 }); break;
+                        case "landing": StemScenarios.Landing(stepped: stepped, wash: wash, edit: Model112Gyro); break;
+                        case "approach": StemScenarios.Approach(stepped: stepped, wash: wash, edit: Model112Gyro); break;
+                        case "creep": StemScenarios.Creep(speed: 0.5, stepped: stepped, wash: wash, edit: Model112Gyro); break;
+                        case "hover": StemScenarios.Hover(stepped: stepped, wash: wash, edit: Model112Gyro); break;
+                        case "range": StemScenarios.RangeCreep(stepped: stepped, wash: wash, edit: Model112Gyro); break;
+                        default: StemScenarios.Landing(stepped: stepped, wash: wash, scales: new StemScenarios.Scales { Density = 2, Diameter = 1.5 }, edit: Model112Gyro); break;
                     }
                     TestContext.Out.WriteLine($"{name}{(wash ? ", the wash" : "")}: 0x{hash:X16} (model 97's 0x{pin:X16})");
                     if (wash) Assert.That(hash, Is.Not.EqualTo(pin), name + ": the wash moves the stems");

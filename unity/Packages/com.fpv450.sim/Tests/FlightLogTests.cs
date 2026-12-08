@@ -71,10 +71,12 @@ namespace Fpv450.Sim.Tests
 
         // Flies the scripted flight for `steps` steps through the scheduler on a virtual clock, with one 30 ms process
         // stall at 0.7 s (a hitch), into a recorder on stream; returns its header.
-        static LogHeader Record(Stream stream, long steps, Action<LogHeader> edit = null, int capacity = FlightRecorder.DefaultCapacity)
+        static LogHeader Record(Stream stream, long steps, Action<LogHeader> edit = null, int capacity = FlightRecorder.DefaultCapacity,
+            Action<FlightSetup> fly = null)
         {
             DroneSpec spec = BootstrapDrone.Spec();
             FlightSetup setup = Setup(spec);
+            fly?.Invoke(setup);
             var core = new FlightCore(setup);
             LogHeader header = Header(setup, core, spec);
             edit?.Invoke(header);
@@ -98,6 +100,26 @@ namespace Fpv450.Sim.Tests
             recorder.Close(inbox.Dropped);
             Assert.That(recorder.Fault, Is.Null);
             return header;
+        }
+
+        /// <summary>A log's blocks from byte from to byte to as format 73 (and 72, 69) wrote them: each step record its first
+        /// LogFormat.Model112StepSize bytes (w26-pid-wobble 1.2's loop terms follow them), every other block as it is.</summary>
+        public static void WriteFormat73Blocks(Stream into, byte[] log, int from, int to)
+        {
+            var head = new byte[LogFormat.BlockHeaderSize];
+            for (int at = from; at < to;)
+            {
+                ushort kind = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(log.AsSpan(at));
+                int length = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(log.AsSpan(at + 2));
+                if (kind == LogFormat.StepBlock && length == LogFormat.StepSize)
+                {
+                    LogFormat.EncodeBlockHeader(head, kind, LogFormat.Model112StepSize);
+                    into.Write(head, 0, head.Length);
+                    into.Write(log, at + LogFormat.BlockHeaderSize, LogFormat.Model112StepSize);
+                }
+                else into.Write(log, at, LogFormat.BlockHeaderSize + length);
+                at += LogFormat.BlockHeaderSize + length;
+            }
         }
 
         // The byte offset of step's record block in a log.
@@ -519,20 +541,22 @@ namespace Fpv450.Sim.Tests
         }
 
         // The brief's "old logs still read": a format-69 log (the same records, its end block the six counts alone) reads whole
-        // and replays bit for bit; its summary says it holds no step times. Another format is refused.
+        // and replays bit for bit; its summary says it holds no step times. Another format is refused. Since format 74
+        // (w26-pid-wobble 1.2) the flight is model 112's gyro (no gyro entry in the header) and each record its first 3536 bytes.
         [Test]
         public void AFormat69LogStillReads()
         {
             var log = new MemoryStream();
-            LogHeader header = Record(log, 300);
+            LogHeader header = Record(log, 300, fly: setup => setup.Gyro = null);
             byte[] bytes = log.ToArray();
             long headerLength = header.Length;
             header.FormatVersion = LogFormat.Format69;
+            header.StepFields = LogFormat.Format73StepFields;
             header.EndFields = LogFormat.Format69EndFields;
             byte[] head = header.Encode();
             var old = new MemoryStream();
             old.Write(head, 0, head.Length);
-            old.Write(bytes, (int)headerLength, (int)(bytes.Length - headerLength - LogFormat.BlockHeaderSize - LogFormat.EndSize));
+            WriteFormat73Blocks(old, bytes, (int)headerLength, (int)(bytes.Length - LogFormat.BlockHeaderSize - LogFormat.EndSize));
             var end = new byte[LogFormat.BlockHeaderSize + LogFormat.Format69EndSize];
             LogFormat.EncodeBlockHeader(end, LogFormat.EndBlock, LogFormat.Format69EndSize);
             Array.Copy(bytes, bytes.Length - LogFormat.EndSize, end, LogFormat.BlockHeaderSize, LogFormat.Format69EndSize);
@@ -556,7 +580,7 @@ namespace Fpv450.Sim.Tests
             format69[8] = 70;
             FlightSummary other = FlightSummary.Read(new MemoryStream(format69));
             Assert.That(other.Header, Is.Null);
-            StringAssert.Contains("format is version 70; this build reads versions 72 and 69", other.HeaderProblem);
+            StringAssert.Contains("format is version 70; this build reads versions 73, 72 and 69", other.HeaderProblem);
         }
 
         [Test]
@@ -772,7 +796,8 @@ namespace Fpv450.Sim.Tests
             Assert.That((back.InputIntervals.BinUs, back.InputIntervals.Count, back.InputIntervals.SumUs, back.InputIntervals.MinUs, back.InputIntervals.MaxUs),
                 Is.EqualTo((100, 5L, 31980L, 950L, 25000L)));
             Assert.That(back.InputIntervals.PercentileUs(50), Is.EqualTo(2100), "the bin of 2010 us");
-            Assert.That(back.Streams, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence", "test.parameter" }));
+            Assert.That(back.Streams, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence", "imu.noise", "test.parameter" }),
+                "the board's gyro opens imu.noise at its construction (w26-pid-wobble 1.2)");
             Assert.That(back.Draws.Length, Is.EqualTo(3), "the wind's two and the test's");
             for (int i = 0; i < 2; i++) Assert.That(back.Draws[i], Is.EqualTo(core.Random.Draws[i]), "wind draw " + i);
             ParameterDraw last = back.Draws[2];
@@ -942,9 +967,10 @@ namespace Fpv450.Sim.Tests
             Assert.That(InstanceFields(typeof(PropBlade)), Is.EquivalentTo(LogHeader.BladeFieldsLogged));
             Assert.That(InstanceFields(typeof(MotorInternals)), Is.EquivalentTo(LogHeader.InternalsFieldsLogged));
             Assert.That(InstanceFields(typeof(DamagedRotorSpec)), Is.EquivalentTo(LogHeader.RotorFieldsLogged));
+            Assert.That(InstanceFields(typeof(GyroSpec)), Is.EquivalentTo(LogHeader.GyroFieldsLogged));
 
             foreach ((LogField[] fields, int size) in new[] { (LogFormat.StepFields, LogFormat.StepSize), (LogFormat.EventFields, LogFormat.EventSize),
-                         (LogFormat.EndFields, LogFormat.EndSize) })
+                         (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize) })
             {
                 int at = 0;
                 foreach (LogField f in fields)
@@ -954,6 +980,10 @@ namespace Fpv450.Sim.Tests
                 }
                 Assert.That(at, Is.EqualTo(size));
             }
+            // Format 74's record is format 73's and the loop's three terms after it (w26-pid-wobble 1.2).
+            for (int i = 0; i < LogFormat.Format73StepFields.Length; i++)
+                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format73StepFields[i].Name, LogFormat.Format73StepFields[i].Offset)));
+            Assert.That(LogFormat.StepFields.Length - LogFormat.Format73StepFields.Length, Is.EqualTo(9), "fc.pterm, fc.dterm and fc.fterm, three axes each");
 
             // Every field of a step and an event, each a distinct value, through the encoder and back.
             var s = new FlightState
@@ -990,6 +1020,9 @@ namespace Fpv450.Sim.Tests
                     RearRight = new Double3(1.25, -0.5, 2), FrontRight = new Double3(-1.75, 0.125, 2.5), RearLeft = new Double3(3, 0.0625, -3.5),
                     FrontLeft = new Double3(-4, 0.375, 4.5),
                 },
+                PTerm = new Axes3 { Roll = 41.5, Pitch = -42.25, Yaw = 43.125 },
+                DTerm = new Axes3 { Roll = -44.5, Pitch = 45.75, Yaw = -46.0625 },
+                FTerm = new Axes3 { Roll = 47.5, Pitch = -48.5, Yaw = 49.25 },
             };
             var bytes = new byte[LogFormat.StepSize];
             LogFormat.EncodeStep(bytes, s, k, t);

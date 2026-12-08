@@ -104,9 +104,9 @@ namespace Fpv450.Sim.Tests
         /// field's density and diameters; wash flies the stems under the wash with distance (2.13, FlightSetup.StemWash: off by
         /// default, D-111, so every flight flies 2.12's column); parts flies the stems' and leaves' push on the drone's parts
         /// (w16-plants-in-the-air 1.5, ContactSpec.PartStems; off by default here: these are the props' own audits, against the
-        /// props' hand calculations, and 1.5's runs ask for it).</summary>
+        /// props' hand calculations, and 1.5's runs ask for it); edit changes the setup before the core is built (a kept audit's terms).</summary>
         public static FlightCore Start(Double3 at, bool knownWrong, Stream log, out FlightRecorder recorder, bool stems = true, Scales? scales = null,
-            bool wash = false, bool parts = false, Double3 velocity = default)
+            bool wash = false, bool parts = false, Double3 velocity = default, Action<FlightSetup> edit = null)
         {
             DroneSpec spec = SkidsDrone.Spec();
             var world = new FlightWorld(Village);
@@ -115,6 +115,7 @@ namespace Fpv450.Sim.Tests
             setup.Contacts.Stems = stems;
             setup.Contacts.PartStems = parts;
             setup.StemWash = wash;
+            edit?.Invoke(setup);
             var core = new FlightCore(setup);
             if (knownWrong)
             {
@@ -236,12 +237,12 @@ namespace Fpv450.Sim.Tests
         /// the throttle cut at the first touch, flown 2 s past it (SoilScenarios.Land's pilot).
         /// </summary>
         public static Run Landing(double descent = 0.5, double forward = 0, bool knownWrong = false, Stream log = null, Action<FlightCore> stepped = null,
-            bool stems = true, Scales? scales = null, bool wash = false, int refresh = 0, double from = 1.9, bool parts = false)
+            bool stems = true, Scales? scales = null, bool wash = false, int refresh = 0, double from = 1.9, bool parts = false, Action<FlightSetup> edit = null)
         {
             double stand = SoilScenarios.Standing(SkidsDrone.Spec()), ground = Ground(new XZ(Dense.X, Dense.Z - forward * 2.6));
             var foot = new Double3(Dense.X, ground, Dense.Z - forward * 2.6);
             double y0 = ground + from - HubOverOrigin;
-            FlightCore core = Start(new Double3(foot.X, y0, foot.Z), knownWrong, log, out FlightRecorder recorder, stems, scales, wash, parts);
+            FlightCore core = Start(new Double3(foot.X, y0, foot.Z), knownWrong, log, out FlightRecorder recorder, stems, scales, wash, parts, edit: edit);
             if (refresh > 0) core.Strikes.StemAirRefresh = refresh;
             var r = new Run(Capacity);
             var pilot = new SimPilot(core.Controller, new Double3(foot.X, y0, foot.Z));
@@ -295,13 +296,13 @@ namespace Fpv450.Sim.Tests
         /// cell's centre (the approach's run-in v·(1.9 − flare)/descent and the flare's v²/(2·3 m/s²), assumed).
         /// </summary>
         public static Run Approach(double speed = 2, double descent = 0.5, double flare = 1.1, Stream log = null, Action<FlightCore> stepped = null,
-            bool stems = true, Scales? scales = null, bool wash = false, int refresh = 0, bool parts = false)
+            bool stems = true, Scales? scales = null, bool wash = false, int refresh = 0, bool parts = false, Action<FlightSetup> edit = null)
         {
             double stand = SoilScenarios.Standing(SkidsDrone.Spec());
             double run = speed * (1.9 - flare) / descent + speed * speed / 6;
             var start = new XZ(Dense.X, Dense.Z - run);
             double y0 = Ground(start) + 1.9 - HubOverOrigin;
-            FlightCore core = Start(new Double3(start.X, y0, start.Z), false, log, out FlightRecorder recorder, stems, scales, wash, parts);
+            FlightCore core = Start(new Double3(start.X, y0, start.Z), false, log, out FlightRecorder recorder, stems, scales, wash, parts, edit: edit);
             if (refresh > 0) core.Strikes.StemAirRefresh = refresh;
             var r = new Run(Capacity);
             var pilot = new SimPilot(core.Controller, new Double3(start.X, y0, start.Z));
@@ -344,11 +345,11 @@ namespace Fpv450.Sim.Tests
         /// (+z, the nose) at speed m/s for seconds, the hubs' height over the ground held throughout.
         /// </summary>
         public static Run Creep(double height = 0.6, double speed = 0.3, double seconds = 6, Stream log = null, Action<FlightCore> stepped = null, bool stems = true,
-            Scales? scales = null, bool wash = false, bool parts = false)
+            Scales? scales = null, bool wash = false, bool parts = false, Action<FlightSetup> edit = null)
         {
             var start = new XZ(Dense.X, Dense.Z - 1.3);
             double y = Ground(start) + height - HubOverOrigin;
-            FlightCore core = Start(new Double3(start.X, y, start.Z), false, log, out FlightRecorder recorder, stems, scales, wash, parts);
+            FlightCore core = Start(new Double3(start.X, y, start.Z), false, log, out FlightRecorder recorder, stems, scales, wash, parts, edit: edit);
             var r = new Run(Capacity);
             var pilot = new SimPilot(core.Controller, new Double3(start.X, y, start.Z));
             Arm(core, r, recorder, stepped);
@@ -371,11 +372,12 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>A hover with the hubs height m over the densest tall cell for seconds.</summary>
-        public static Run Hover(double height = 0.5, double seconds = 10, Stream log = null, Action<FlightCore> stepped = null, bool wash = false, bool parts = false)
+        public static Run Hover(double height = 0.5, double seconds = 10, Stream log = null, Action<FlightCore> stepped = null, bool wash = false, bool parts = false,
+            Action<FlightSetup> edit = null)
         {
             double y = Ground(Dense) + height - HubOverOrigin;
             var at = new Double3(Dense.X, y, Dense.Z);
-            FlightCore core = Start(at, false, log, out FlightRecorder recorder, wash: wash, parts: parts);
+            FlightCore core = Start(at, false, log, out FlightRecorder recorder, wash: wash, parts: parts, edit: edit);
             var r = new Run(Capacity);
             var pilot = new SimPilot(core.Controller, at);
             Arm(core, r, recorder, stepped);
@@ -390,7 +392,7 @@ namespace Fpv450.Sim.Tests
         /// (world y, the straw's ground at 0) 1 m south of it, then forward (+z) at speed m/s for seconds through its stalks.
         /// </summary>
         public static Run RangeCreep(double height = 0.4, double speed = 0.3, double seconds = 4, Action<FlightCore> stepped = null, bool wash = false,
-            bool parts = false)
+            bool parts = false, Action<FlightSetup> edit = null)
         {
             DroneSpec spec = SkidsDrone.Spec();
             Double3 foot = RangeScenarios.Straw;
@@ -398,6 +400,7 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = SoilScenarios.Setup(spec, new FlightWorld(RangeScenarios.World), at);
             setup.StemWash = wash;
             setup.Contacts.PartStems = parts;
+            edit?.Invoke(setup);
             var core = new FlightCore(setup);
             var r = new Run(Capacity);
             var pilot = new SimPilot(core.Controller, at);

@@ -586,6 +586,10 @@ namespace Fpv450.Sim.Tests
         // the known-wrong (FlightSetup.TetherBeforeDesign23, model 103's chain) such a step keeps its last solve: on the restated
         // band (seed 5, 1.01 g) a 86 mm segment the solve modelled slack, its nodes parting at 0.16 m/s, ends 153 µm past its rest
         // and reads 1.59 N where the solve applied none (a snap at that speed carries √(EA·μ)·v = 0.04 N).
+        // Both known-wrongs fly the turn they were found on, on model 112's gyro (FlightSetup.Gyro null), as every kept audit since
+        // the board's gyro (w26-pid-wobble 1.2): there model 74's chain cuts at 12.904 s (27.5 N; 104.5 N at most, 286 steps over
+        // 1 N) and model 103's reads 1.59 N; on the board's gyro model 74's chain reads 4.68 N at most (12 steps over 1 N) and
+        // stays whole, and model 103's reads 0.11 N.
         [Test]
         public void AUTurnsSpanReadsWhatTheStepApplied()
         {
@@ -614,7 +618,11 @@ namespace Fpv450.Sim.Tests
                 long nowOver = over;
                 most = 0;
                 over = 0;
-                kept = FiberCutScenarios.Turn(SkidsDrone.Spec(), WindLevel.Calm, 5, 5, 90, 180, x => x.TetherBeforeDesign23 = true);
+                kept = FiberCutScenarios.Turn(SkidsDrone.Spec(), WindLevel.Calm, 5, 5, 90, 180, x =>
+                {
+                    x.TetherBeforeDesign23 = true;
+                    x.Gyro = null;
+                });
                 keptMost = most;
                 keptOver = over;
                 most = 0;
@@ -626,6 +634,7 @@ namespace Fpv450.Sim.Tests
                     x.TetherLinearStep = true;
                     x.TetherBeforeDesign18 = true;
                     x.Tether = GoldenFlights.Model103Peel(x.Tether);
+                    x.Gyro = null;
                 });
                 oldMost = most;
                 oldOver = over;

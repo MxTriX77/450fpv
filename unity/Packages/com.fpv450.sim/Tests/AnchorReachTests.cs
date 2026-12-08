@@ -64,11 +64,15 @@ namespace Fpv450.Sim.Tests
         }
 
         // The known-wrong: model 85's rule fails the same bound on the audit's row (1,455 N·m on 41.5 N at 9.98° weeds, along).
+        // The row as audited, on model 112's gyro (FlightSetup.Gyro null), as every kept audit since the board's gyro (w26-pid-wobble
+        // 1.2): there model 85's lever runs to 43.5 m (the landing slides 0.564 m); on the board's gyro the landing slides 0.114 m,
+        // the anchor never runs, and both rules read 0.317 m (on the ideal gyro 40.6 m, slid 0.352 m).
         [Test]
         public void WithoutTheReach_TheWeedsLandingHasAMomentWithNoForceBehindIt()
         {
-            SlopeScenarios.Touchdown wrong = SlopeScenarios.Land(Drone(), 10, RainLevel.Sunny, 0, surface: "weeds", prepare: GoldenFlights.WithoutTheReach);
-            SlopeScenarios.Touchdown right = SlopeScenarios.Land(Drone(), 10, RainLevel.Sunny, 0, surface: "weeds");
+            SlopeScenarios.Touchdown wrong = SlopeScenarios.Land(Drone(), 10, RainLevel.Sunny, 0, surface: "weeds", prepare: GoldenFlights.WithoutTheReach,
+                edit: s => s.Gyro = null);
+            SlopeScenarios.Touchdown right = SlopeScenarios.Land(Drone(), 10, RainLevel.Sunny, 0, surface: "weeds", edit: s => s.Gyro = null);
             Print(Row("model 85's slide", wrong));
             Print(Row("the reach", right));
             Assert.That(wrong.Lever, Is.GreaterThan(10 * Reach), "the known-wrong fails the bound");

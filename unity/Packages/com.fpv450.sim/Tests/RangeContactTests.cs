@@ -647,6 +647,9 @@ namespace Fpv450.Sim.Tests
         // law alone added (w9-village-physics design 2.6d): the tangent plane let go (RollOff) on fault 1's end supports (0x450F 5.40 m,
         // seed 4 5.36 m) and fault 2's arm (seed 3 5.58 m), where it unmasks leg_fl's tube through the cable in its jaws, which the
         // clamp's mount (ClampedTube) closes; a hung support carrying no skid's touch (SupportByDepth) on seed 1's bark (5.42 m).
+        // Each flight reads model 112's gyro (FlightSetup.Gyro null), the reading that found it, as every kept audit since the board's
+        // gyro (w26-pid-wobble 1.2): on the board's gyro seed 1's flight at 5.42 m in model 100's contacts meets V01_M's twigs with
+        // its canister first, breaks leg_fl at step 14553 and logs no tunnel.
         [TestCase("", "RollOff", 0UL, 540, "skid_left through L03_medium cable")]
         [TestCase("", "RollOff", 4UL, 536, "skid_left through L03_medium cable")]
         [TestCase("", "RollOff", 3UL, 558, "arm_fr through L03_medium cable")]
@@ -659,7 +662,7 @@ namespace Fpv450.Sim.Tests
                 c.RollOff = laws.Contains("RollOff");
                 c.SupportByDepth = laws.Contains("SupportByDepth");
                 c.ClampedTube = laws.Contains("ClampedTube");
-            });
+            }, s => s.Gyro = null);
             string at = $"{cm / 100.0:F2} m: {through}";
             Assert.That(Fly(before).Tunnels, Does.Contain(at), $"without {law}: model 100's tunnel");
             Assert.That(Fly(before + "," + law).Tunnels, Does.Not.Contain(at), $"{law} closes it");
@@ -676,7 +679,7 @@ namespace Fpv450.Sim.Tests
         /// seed null is the contact scenarios' own draw (0x450F); hangingDepth false flies w9-village-physics 2.6b's model 98
         /// placement of a hanging half (ContactSpec.HangingDepth).</summary>
         public static WireBand FlyTheWiresBand(WindSetup wind, ulong? seed, bool hangingDepth = true, int fromCm = 536, int toCm = 562,
-            System.Action<ContactSpec> contacts = null)
+            System.Action<ContactSpec> contacts = null, System.Action<FlightSetup> setup = null)
         {
             MaterialRow[] m = Materials(out ulong h);
             RangeScenarios.Approach a = RangeScenarios.Find("wire");
@@ -691,6 +694,7 @@ namespace Fpv450.Sim.Tests
                         if (seed.HasValue) s.Seed = seed.Value;
                         s.Contacts.HangingDepth = hangingDepth;
                         contacts?.Invoke(s.Contacts);
+                        setup?.Invoke(s);
                     });
                 band.Flights++;
                 if (p.Touched.Count > 0) band.Reached++;
@@ -751,7 +755,9 @@ namespace Fpv450.Sim.Tests
         // Since p7b-airframe design 3h model 94's clipped descent branch too (Propulsion.ClippedDescentBranch). Since w9-village-physics
         // 2.6d model 100's contacts too (RollOff, SupportByDepth and ClampedTube off): with them on leg_fl breaks at 10926 (10916 on
         // model 100's) and leg_rl slips out of its jaws at 10970 (ClampSlip, 1618 N past 391) as the half reaches the bark, so the
-        // flight leaves 50's path and logs no tunnel.
+        // flight leaves 50's path and logs no tunnel. Since w26-pid-wobble 1.2 model 112's gyro too (FlightSetup.Gyro null): on the
+        // board's gyro leg_fr breaks at the same step 10339 at 4.24 N·m (3.87 on 112's reading), then leg_rl at 10688 and leg_rr at
+        // 10762, so no half hangs at the bark and the flight logs no tunnel.
         [Test]
         public void WithoutTheHangingGiveTheWindyCrownIsModel50s()
         {
@@ -760,7 +766,7 @@ namespace Fpv450.Sim.Tests
             // Since model 64 on model 63's drone (the old coil, Model63Drone), as every kept audit.
             ContactScenarios.PoleStrike p = ContactScenarios.Into(Model63Drone.Spec(), m, h, InTheAir(RangeScenarios.At(a.Foot, a.HeadingDeg), WindSetup.Of(WindLevel.Windy)),
                 a.Height, a.Speed, core => { GoldenFlights.WithoutTheReach(core); core.Propulsion.ClippedDescentBranch = true; return RangeScenarios.Placed(a.Variant, a.Occurrence); }, null, a.ClimbSteps, a.ClimbRate,
-                edit: s => { GoldenFlights.WithoutTheFrame(s); GoldenFlights.WithoutTheHangingGive(s); GoldenFlights.WithoutTheRest(s); GoldenFlights.WithoutTheBells(s); s.Contacts.BladeRoot = false; s.Settings.airmode = true; GoldenFlights.CleanSensors(s); GoldenFlights.Edgewise(s, false, LogFormat.StepSize, false); s.Wind.OneScale = true; s.Contacts.RollOff = s.Contacts.SupportByDepth = s.Contacts.ClampedTube = false; s.Contacts.FlatFaces = false; }); // since w20 design 11a model 108's faces (FlatFaces off: its blades meet the bark by 108's bend and carve), since w9 2.6d model 100's members, supports and tubes, since p7c-wind design 16 the one-scale field (model 98's), since model 60 without the skid's frame, since 63 the bells, since 64 a blade at any radius (ContactSpec.BladeRoot off: a blade meets the bark at its hub on the way), since 69 airmode on (D-086), since 72 the clean sensors, since 79 without the edgewise thrust (76's), since 86 without the anchors' reach
+                edit: s => { GoldenFlights.WithoutTheFrame(s); GoldenFlights.WithoutTheHangingGive(s); GoldenFlights.WithoutTheRest(s); GoldenFlights.WithoutTheBells(s); s.Contacts.BladeRoot = false; s.Settings.airmode = true; GoldenFlights.CleanSensors(s); GoldenFlights.Edgewise(s, false, LogFormat.StepSize, false); s.Wind.OneScale = true; s.Contacts.RollOff = s.Contacts.SupportByDepth = s.Contacts.ClampedTube = false; s.Contacts.FlatFaces = false; s.Gyro = null; }); // since w26 1.2 model 112's gyro (FlightSetup.Gyro null), since w20 design 11a model 108's faces (FlatFaces off: its blades meet the bark by 108's bend and carve), since w9 2.6d model 100's members, supports and tubes, since p7c-wind design 16 the one-scale field (model 98's), since model 60 without the skid's frame, since 63 the bells, since 64 a blade at any radius (ContactSpec.BladeRoot off: a blade meets the bark at its hub on the way), since 69 airmode on (D-086), since 72 the clean sensors, since 79 without the edgewise thrust (76's), since 86 without the anchors' reach
             foreach (string line in p.Order) TestContext.Out.WriteLine("  " + line);
             // Since w9 2.6 (the legs on their section's yield and kink) the flight leaves model 50's path at leg_fr's break (step
             // 10339, 3.87 N·m past its kink, 3.59; model 50 cracked it at 2.20 and let it set): each half that then hangs passes the bark

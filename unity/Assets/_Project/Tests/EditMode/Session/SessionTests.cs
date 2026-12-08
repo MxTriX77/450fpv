@@ -577,10 +577,14 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
-        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 112 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
+        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 113 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
         /// at model 111; model 112's contact fixes move its legs' contact force from step 2, standing): re-pin it only with the
-        /// physics or the session's setup changed, audited as a golden is.</summary>
-        const ulong SessionFlightRecords = 0x9207E332603A8790;
+        /// physics or the session's setup changed, audited as a golden is. Model 113 (w26-pid-wobble 1.2, the board's gyro; was
+        /// model 112's 0x9207E332603A8790), audited on a temporary switch (not kept): with FlightSetup.Gyro null and each step block
+        /// hashed over its first 3536 bytes the flight is model 112's pin, so the sensor is the whole move. The pose and the ESC
+        /// commands leave 112's from step 12, the first command; 0.14 mm and 0.010° at 0.5 s, 4.1 mm and 0.018° at 2 s, at most
+        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.</summary>
+        const ulong SessionFlightRecords = 0x56C8D4ABBC036FDB;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)

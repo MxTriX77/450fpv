@@ -106,7 +106,8 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void TheTetherGoldenKeepsItsPinWithTheTimerSwitchedOffInFlight()
         {
-            ulong hash = GoldenFlights.FlyContact(RepositoryDrone.Spec(), out FlightCore core, tether: true, beforeDesign25: false, after: c => c.Phases = null);
+            ulong hash = GoldenFlights.FlyContact(RepositoryDrone.Spec(), out FlightCore core, tether: true, beforeDesign25: false, after: c => c.Phases = null,
+                layout: LogFormat.StepSize);
             Assert.That(core.Phases, Is.Null, "the timer is off");
             Assert.That(hash, Is.EqualTo(GoldenFlights.TetherHash));
         }

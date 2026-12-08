@@ -140,8 +140,8 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = AsymmetryScenario.Setup(spec, 7, true);
             var core = new FlightCore(setup);
             MotorAsymmetry a = setup.Asymmetry;
-            Assert.That(core.Random.Opened, Is.EqualTo(new[] { "motor.kv", "esc.lag", "prop.unbalance", "motor.resistance", "motor.friction", "motor.inertia", "prop.blade_pitch" }),
-                "still air draws nothing first");
+            Assert.That(core.Random.Opened, Is.EqualTo(new[] { "motor.kv", "esc.lag", "prop.unbalance", "motor.resistance", "motor.friction", "motor.inertia", "prop.blade_pitch", "imu.noise" }),
+                "still air draws nothing first; the board's gyro opens its noise last (w26-pid-wobble 1.2)");
             Assert.That(core.Random.Draws.Count, Is.EqualTo(36));
             foreach (ParameterDraw d in core.Random.Draws)
             {

@@ -229,8 +229,15 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>The gyro's full scale, °/s (p7f-damage 1.6, the losses, model 72): each axis the flight controller reads is clipped to ±it,
         /// as its sensor's range does: 2000 (published: Betaflight 4.5's ICM-426xx driver sets INV_FSR_2000DPS; the class's SpeedyBee
-        /// F405 V4 carries an ICM-42688-P; its BMI270 and MPU-6000 drivers set ±2000 too). 0: no range, model 68's clean gyro.</summary>
+        /// F405 V4 carries an ICM-42688-P; its BMI270 and MPU-6000 drivers set ±2000 too). 0: no range, model 68's clean gyro. With
+        /// the sensor (Gyro) it clips the board's rate before the chip's filters, at the chip's full scale.</summary>
         public double GyroRange = 2000;
+
+        /// <summary>The board's gyro (w26-pid-wobble 1.2, design 10, model 113; GyroSensor): the controller reads the board's rate at
+        /// its own 8 kHz instants, two a loop, through the ICM-42688-P's chain as Betaflight 4.5 sets it. Null: model 112's reading,
+        /// each loop a ramp from the last loop's reading to the state's rate (the kept audits' and a known-wrong). Its Chain off: the
+        /// ideal gyro, the board's rate at those instants with no sensor (a known-wrong).</summary>
+        public GyroSpec Gyro = new GyroSpec();
 
         /// <summary>The runtime objects the flight places in its world, in order (the launch stand, a test's pole); the
         /// flight resets the world's own first.</summary>
@@ -268,9 +275,13 @@ namespace Fpv450.Sim.Flight
     ///
     /// The controller runs at its real 4 kHz: each step is FlightController.LoopsPerStep loops, each followed by a
     /// sub-step of the ESCs, motors and packs (Propulsion) at the loop's 250 µs, while the body moves once a step
-    /// with the rotors' mean thrust and reaction. The gyro each loop reads ramps from the last loop's reading to the
-    /// state's body rate (the last loop reads it exactly): the plant moves at 1 kHz, and the ramp keeps the D term's
-    /// derivative of it smooth rather than one spike a step.
+    /// with the rotors' mean thrust and reaction. The gyro (FlightSetup.Gyro, w26-pid-wobble 1.2, model 113) reads the board's rate at
+    /// its own instants, at each loop and at the half loop before it: from the step's true rate, each sub-step's own rotor moment
+    /// (each thrust at its hub, the reaction, the props' unbalance) and the last step's other moment held (the air, the contacts,
+    /// the line and the rotors' gyroscopic moment, one step old) turn it through I⁻¹·(M − ω × I·ω), and the frame's elastic turn
+    /// is the modes' rate carried forward by their last acceleration; each step starts again from the true state, so it never
+    /// drifts. Each sample goes through the board's sensor (GyroSensor). With the gyro null the loops read model 112's ramp from
+    /// the last loop's reading to the state's body rate (the last loop reads it exactly, 0.75 ms old).
     /// </summary>
     public sealed class FlightCore
     {
@@ -324,6 +335,10 @@ namespace Fpv450.Sim.Flight
         readonly VibrationBands _vibration; // the camera mount's vibration, with the modes
         readonly ArmFlex _arms; // the arms in their plane (AirframeModesSpec.ArmInPlane), or null
         readonly double _gyroRange; // the gyro's full scale, °/s (FlightSetup.GyroRange; 0 none)
+        readonly GyroSensor _gyro; // the board's gyro (FlightSetup.Gyro), or null for model 112's ramp
+        readonly Axes3[] _gyroSamples = new Axes3[2 * FlightController.LoopsPerStep]; // the step's 8 kHz readings, in time order
+        Axes3 _gyroHalf; // the reading at the half loop before the next step's first loop
+        Double3 _rotorMoment, _heldMoment; // the rotors' mean moment over the last step, and the rest of its moment (body N·m)
         Corners _rotorThrust = default; // each rotor's mean thrust over the step's sub-steps, for the modes
         ModeSet _modeAccel; // the modes' accelerations over the last step, for the camera
         StepTrace _trace;
@@ -440,6 +455,16 @@ namespace Fpv450.Sim.Flight
                 _fc = new FlightController(_settings, clockwise);
                 _state.PackCharge0 = _state.PackCharge1 = setup.StartPackCharge;
                 _fc.Reset(ref _state.Fc, Gyro(_state.BodyRate));
+                // The board's gyro (w26-pid-wobble 1.2): still at the start's rate, its first reading the half loop's before step 0.
+                if (setup.Gyro != null)
+                {
+                    _gyro = new GyroSensor(setup.Gyro, Random.Open("imu.noise"));
+                    Axes3 start = Gyro(_state.BodyRate);
+                    if (_gyroRange > 0) Clip(ref start, _gyroRange);
+                    _gyro.Prime(start);
+                    double peak = 0;
+                    _gyroHalf = Read(start, 0, ref peak);
+                }
             }
 
             // The world as this flight finds it: its runtime objects in order, then the contacts at the start pose.
@@ -590,6 +615,13 @@ namespace Fpv450.Sim.Flight
         /// <summary>The flight controller, or null for a body without propulsion.</summary>
         public FlightController Controller => _fc;
 
+        /// <summary>One of the last step's eight 8 kHz readings of the board's gyro (FlightSetup.Gyro), °/s in the pilot's axes, in
+        /// time order: 2j the half loop's before loop j (the first taken in the step before), 2j + 1 loop j's. Zero with the gyro null.</summary>
+        public Axes3 GyroSample(int i) => _gyroSamples[i];
+
+        /// <summary>The board's gyro (FlightSetup.Gyro), or null for model 112's ramp to the step's rate.</summary>
+        public GyroSensor GyroSensor => _gyro;
+
         /// <summary>The propulsion model, or null for a body without it.</summary>
         public Propulsion Propulsion => _propulsion;
 
@@ -676,6 +708,8 @@ namespace Fpv450.Sim.Flight
             Guard(default, default, s, "rigid body");
             _trace.NetForce = force + Gravity * body.Mass;
             _trace.NetMoment = moment;
+            // The moment the board's gyro holds through the next step's sub-steps: all but the rotors' own (Propel).
+            if (_gyro != null) _heldMoment = moment - _rotorMoment;
             _trace.AeroForce = airWorld;
             _trace.AeroMoment = airMoment;
             s.Step++;
@@ -1060,16 +1094,34 @@ namespace Fpv450.Sim.Flight
             }
             _propulsion.BeginStep(s, _hubWind);
             _arms?.BeginStep();
-            // The gyro on the frame: the rigid body's rate and, with the modes, the frame's elastic turn; its sensor's range
-            // clips each axis (FlightSetup.GyroRange, model 72), and the step's largest axis before the clip is traced.
-            Axes3 from = s.Fc.GyroPrev, to = Gyro(_modes == null ? s.BodyRate : s.BodyRate + _modes.FrameRate(s.ModeRate));
-            if (_gyroRange > 0)
+            // Model 112's gyro (FlightSetup.Gyro null): the rigid body's rate and, with the modes, the frame's elastic turn at the
+            // step's start; its sensor's range clips each axis (FlightSetup.GyroRange, model 72), and the step's largest axis
+            // before the clip is traced.
+            Axes3 from = s.Fc.GyroPrev, to = default;
+            if (_gyro == null)
             {
-                _trace.GyroPeak = DetMath.Max(DetMath.Abs(to.Roll), DetMath.Max(DetMath.Abs(to.Pitch), DetMath.Abs(to.Yaw)));
-                to.Roll = DetMath.Max(-_gyroRange, DetMath.Min(_gyroRange, to.Roll));
-                to.Pitch = DetMath.Max(-_gyroRange, DetMath.Min(_gyroRange, to.Pitch));
-                to.Yaw = DetMath.Max(-_gyroRange, DetMath.Min(_gyroRange, to.Yaw));
+                to = Gyro(_modes == null ? s.BodyRate : s.BodyRate + _modes.FrameRate(s.ModeRate));
+                if (_gyroRange > 0)
+                {
+                    _trace.GyroPeak = DetMath.Max(DetMath.Abs(to.Roll), DetMath.Max(DetMath.Abs(to.Pitch), DetMath.Abs(to.Yaw)));
+                    to.Roll = DetMath.Max(-_gyroRange, DetMath.Min(_gyroRange, to.Roll));
+                    to.Pitch = DetMath.Max(-_gyroRange, DetMath.Min(_gyroRange, to.Pitch));
+                    to.Yaw = DetMath.Max(-_gyroRange, DetMath.Min(_gyroRange, to.Yaw));
+                }
             }
+            // The board's gyro (w26-pid-wobble 1.2, design 10): the board's rate w (body rad/s) from the step's true rate, turned
+            // each sub-step by its own rotor moment and the last step's other moment held; the frame's elastic turn e0 + τ·e1 (the
+            // modes' rate carried forward by their last acceleration). Sample n counts the flight's 8 kHz instants, n − 1 the
+            // half loop before the loop at n; the step's largest axis before the range is traced.
+            const double sub = FlightController.LoopDt; // a loop and its sub-step, s
+            Double3 w = s.BodyRate, e0 = default, e1 = default;
+            if (_gyro != null && _modes != null)
+            {
+                e0 = _modes.FrameRate(s.ModeRate);
+                e1 = _modes.FrameRate(_modeAccel);
+            }
+            double peak = 0;
+            Double3 com = body.CenterOfMass;
             var loads = new RotorLoads();
             var loss = new MixerLoss();
             Corners duty = default;
@@ -1079,24 +1131,42 @@ namespace Fpv450.Sim.Flight
                 // The battery task reads the bus voltage the last sub-step left; the loop, the rotors' speeds (DShot).
                 if (FlightController.IsBatteryLoop(loop + j)) _fc.Battery(ref s.Fc, loads.Volts);
                 if (FlightController.IsFrameLoop(loop + j)) _fc.Frame(ref s.Fc, ref s.Armed, stick);
-                Axes3 gyro = to;
-                if (j < FlightController.LoopsPerStep - 1)
+                if (_gyro == null)
                 {
-                    double t = (j + 1) / (double)FlightController.LoopsPerStep;
-                    gyro.Roll = from.Roll + (to.Roll - from.Roll) * t;
-                    gyro.Pitch = from.Pitch + (to.Pitch - from.Pitch) * t;
-                    gyro.Yaw = from.Yaw + (to.Yaw - from.Yaw) * t;
+                    Axes3 gyro = to;
+                    if (j < FlightController.LoopsPerStep - 1)
+                    {
+                        double t = (j + 1) / (double)FlightController.LoopsPerStep;
+                        gyro.Roll = from.Roll + (to.Roll - from.Roll) * t;
+                        gyro.Pitch = from.Pitch + (to.Pitch - from.Pitch) * t;
+                        gyro.Yaw = from.Yaw + (to.Yaw - from.Yaw) * t;
+                    }
+                    _fc.Loop(ref s.Fc, s.Armed, gyro, s.RotorSpeed, ref duty, ref loss);
+                    _propulsion.SubStep(ref s, duty, s.Armed, FlightController.LoopDt, ref loads);
+                    continue;
                 }
-                _fc.Loop(ref s.Fc, s.Armed, gyro, s.RotorSpeed, ref duty, ref loss);
+                long n = (loop + j) * 2 + 1;
+                Axes3 now = Read(Gyro(w + e0 + e1 * (j * sub)), n, ref peak);
+                _gyroSamples[2 * j] = _gyroHalf;
+                _gyroSamples[2 * j + 1] = now;
+                _fc.Loop(ref s.Fc, s.Armed, _gyroHalf, now, s.RotorSpeed, ref duty, ref loss);
+                RotorLoads before = loads;
                 _propulsion.SubStep(ref s, duty, s.Armed, FlightController.LoopDt, ref loads);
+                Double3 alpha = body.InverseInertia * (SubStepMoment(loads, before, com) + _heldMoment - Double3.Cross(w, body.Inertia * w));
+                _gyroHalf = Read(Gyro(w + alpha * (0.5 * sub) + e0 + e1 * ((j + 0.5) * sub)), n + 1, ref peak);
+                w = w + alpha * sub;
             }
+            if (_gyro != null && _gyroRange > 0) _trace.GyroPeak = peak;
+            _trace.PTerm = _fc.PTerm;
+            _trace.DTerm = _fc.DTerm;
+            _trace.FTerm = _fc.FTerm;
 
             // Each rotor's mean thrust at its hub along body +y, and the motors' mean reaction about +y; each rotor's
             // in-plane drag at its hub at its mean speed; the rotors' spin momentum h about +y, whose gyroscopic
             // moment on the body is −ω × h (Euler's equation for the body and its spinning rotors; the spin-up part,
             // −ḣ, is the reaction above).
             double share = 1.0 / loads.SubSteps, lift = 0, spin = 0;
-            Double3 com = body.CenterOfMass, m = default;
+            Double3 m = default;
             Corners amps = default;
             for (int i = 0; i < 4; i++)
             {
@@ -1116,12 +1186,14 @@ namespace Fpv450.Sim.Flight
             m.Y = loads.YawMoment * share;
             force = s.Attitude.Rotate(new Double3(0, lift, 0));
             moment = m + GyroscopicMoment(s.BodyRate, spin);
+            _rotorMoment = m; // the gyro's sub-steps' own share of the step's moment (SubStepMoment's mean)
             // The props' unbalance: their mean pull on the hubs over the sub-steps, and its moment about the CoM.
             if (_propulsion.Unbalanced)
             {
                 Double3 pull = loads.UnbalanceForce * share;
                 force = force + s.Attitude.Rotate(pull);
                 moment = moment + loads.UnbalanceMoment * share - Double3.Cross(com, pull);
+                _rotorMoment = _rotorMoment + loads.UnbalanceMoment * share - Double3.Cross(com, pull);
             }
 
             _trace.RotorCommand = duty;
@@ -1223,6 +1295,46 @@ namespace Fpv450.Sim.Flight
             }
 
             Field(s, amps, loads.Volts);
+        }
+
+        // The rotors' moment about the CoM in one sub-step (body N·m), from the loads' sums after and before it: each thrust at its
+        // hub along +y, the reaction about +y and the props' unbalance, as Propel takes their mean.
+        Double3 SubStepMoment(in RotorLoads after, in RotorLoads before, in Double3 com)
+        {
+            Double3 m = default;
+            for (int i = 0; i < 4; i++)
+            {
+                double thrust = after.Thrust[i] - before.Thrust[i];
+                Double3 r = _propulsion.Hub(i) - com;
+                m.X -= r.Z * thrust;
+                m.Z += r.X * thrust;
+            }
+            m.Y = after.YawMoment - before.YawMoment;
+            if (_propulsion.Unbalanced)
+                m = m + (after.UnbalanceMoment - before.UnbalanceMoment) - Double3.Cross(com, after.UnbalanceForce - before.UnbalanceForce);
+            return m;
+        }
+
+        // One 8 kHz sample of the board's gyro (w26-pid-wobble 1.2): the board's rate in the pilot's axes, °/s, its largest axis
+        // into peak, clipped at the chip's full scale (FlightSetup.GyroRange), through the sensor at sample n.
+        Axes3 Read(Axes3 g, long n, ref double peak)
+        {
+            if (_gyroRange > 0)
+            {
+                peak = DetMath.Max(peak, DetMath.Max(DetMath.Abs(g.Roll), DetMath.Max(DetMath.Abs(g.Pitch), DetMath.Abs(g.Yaw))));
+                Clip(ref g, _gyroRange);
+            }
+            g.Roll = _gyro.Sample(0, g.Roll, n);
+            g.Pitch = _gyro.Sample(1, g.Pitch, n);
+            g.Yaw = _gyro.Sample(2, g.Yaw, n);
+            return g;
+        }
+
+        static void Clip(ref Axes3 g, double range)
+        {
+            g.Roll = DetMath.Max(-range, DetMath.Min(range, g.Roll));
+            g.Pitch = DetMath.Max(-range, DetMath.Min(range, g.Pitch));
+            g.Yaw = DetMath.Max(-range, DetMath.Min(range, g.Yaw));
         }
 
         /// <summary>
