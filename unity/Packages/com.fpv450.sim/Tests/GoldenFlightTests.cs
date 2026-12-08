@@ -20,12 +20,12 @@ namespace Fpv450.Sim.Tests
         public void ThePoweredGoldenFlightIsPinned()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            ulong hash = GoldenFlights.FlyPowered(spec, out FlightCore core);
+            ulong hash = GoldenFlights.FlyPowered(spec, out FlightCore core, layout: LogFormat.StepSize);
             TestContext.Out.WriteLine("powered golden: 0x" + hash.ToString("X16") + " after " + core.State.Step + " steps, armed "
                 + core.State.Armed + ", height " + core.State.Position.Y.ToString("0.00") + " m");
             Assert.That(core.State.Armed, Is.True, "the scripted pilot armed and flew");
             Assert.That(core.State.RotorSpeed.FrontLeft, Is.GreaterThan(500), "the motors turn");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _), Is.EqualTo(hash), "a second flight gives the same bits");
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: LogFormat.StepSize), Is.EqualTo(hash), "a second flight gives the same bits");
             Assert.That(hash, Is.EqualTo(GoldenFlights.PoweredHash), "the pinned golden (a re-record is audited and raises the model version)");
         }
 
@@ -45,6 +45,28 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyRange(spec, out _), Is.EqualTo(GoldenFlights.Model105RangeHash), "range");
             Assert.That(GoldenFlights.FlyContact(spec, out _, tether: true), Is.EqualTo(GoldenFlights.Model105TetherHash), "tether");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _), Is.EqualTo(GoldenFlights.Model105TumbleHash), "tumble");
+        }
+
+        // w26-pid-wobble 1.2's audit (the board's gyro, model 113): with model 112's gyro (FlightSetup.Gyro null: the ramp to the
+        // step's rate, the half sample its midpoint) each golden over model 112's record (its first 3536 bytes, the loop's terms
+        // after them unhashed) is its model 112 pin, every record and event. So the sensor and its instants are the whole move,
+        // and the 6-argument loop, the terms' trace and the format-74 record change no flight.
+        [Test]
+        public void OnModel112sGyroEachGoldenIsModel112s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            Assert.That(GoldenFlights.FlyPowered(spec, out FlightCore powered), Is.EqualTo(GoldenFlights.Model112PoweredHash), "powered");
+            Assert.That(powered.GyroSensor, Is.Null, "a golden over model 112's record flies model 112's gyro");
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm), Is.EqualTo(GoldenFlights.Model112RainPoweredHash), "rain");
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true),
+                Is.EqualTo(GoldenFlights.Model112StormPoweredHash), "storm");
+            Assert.That(GoldenFlights.FlyContact(spec, out _), Is.EqualTo(GoldenFlights.Model112ContactHash), "contact");
+            Assert.That(GoldenFlights.FlyRange(spec, out _), Is.EqualTo(GoldenFlights.Model112RangeHash), "range");
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _), Is.EqualTo(GoldenFlights.Model112TumbleHash), "tumble");
+            Assert.That(GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false), Is.EqualTo(GoldenFlights.Model112TetherHash), "tether");
+            GoldenFlights.FlyPowered(spec, out FlightCore board, layout: LogFormat.StepSize);
+            Assert.That(board.GyroSensor, Is.Not.Null, "the current pins fly the board's gyro");
         }
 
         // 1.6's audit, kept across the merge with 1.4b and model 6 (1.7): the contacts change nothing for a flight that
@@ -135,9 +157,9 @@ namespace Fpv450.Sim.Tests
             Action<byte[]> Zero(bool clean, Action<byte[]> keep) => r =>
             {
                 keep(r);
-                if (clean) for (int i = m73; i < LogFormat.StepSize; i++) if (r[i] != 0) block++;
+                if (clean) for (int i = m73; i < GoldenFlights.Model112Layout; i++) if (r[i] != 0) block++;
             };
-            int Layout(bool clean) => clean ? m73 : LogFormat.StepSize;
+            int Layout(bool clean) => clean ? m73 : GoldenFlights.Model112Layout;
             const string sw = "the clean sensors";
             Audit("powered", "model 77", (clean, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: Zero(clean, keep), layout: Layout(clean)), c),
                 GoldenFlights.Model73PoweredHash, GoldenFlights.Model105PoweredHash, sw);
@@ -312,7 +334,7 @@ namespace Fpv450.Sim.Tests
         public void TheTumbleGoldenIsPinned()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            ulong hash = GoldenFlights.FlyTumble(spec, out FlightCore core, out GoldenFlights.TumbleChecks c);
+            ulong hash = GoldenFlights.FlyTumble(spec, out FlightCore core, out GoldenFlights.TumbleChecks c, layout: LogFormat.StepSize);
             TestContext.Out.WriteLine("tumble golden: 0x" + hash.ToString("X16") + " after " + core.State.Step + " steps: momentum within "
                 + c.Momentum.ToString("E2") + ", energy within " + c.Energy.ToString("E2") + ", the CoM " + c.Parabola.ToString("E2")
                 + " m from its parabola, the body rate wandering " + c.Wander.ToString("F3") + " rad/s");
@@ -320,7 +342,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(c.Energy, Is.LessThan(1e-10), "the rotational energy (the midpoint rate)");
             Assert.That(c.Parabola, Is.LessThan(1e-9), "the CoM on semi-implicit Euler's exact parabola");
             Assert.That(c.Wander, Is.GreaterThan(0.5), "the body rate moves in body axes: ω × I·ω");
-            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _), Is.EqualTo(hash), "a second flight gives the same bits");
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: LogFormat.StepSize), Is.EqualTo(hash), "a second flight gives the same bits");
             Assert.That(hash, Is.EqualTo(GoldenFlights.TumbleHash), "the pinned golden (a re-record is audited and raises the model version)");
         }
 
@@ -328,14 +350,14 @@ namespace Fpv450.Sim.Tests
         public void TheContactGoldenFlightIsPinned()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            ulong hash = GoldenFlights.FlyContact(spec, out FlightCore core);
+            ulong hash = GoldenFlights.FlyContact(spec, out FlightCore core, layout: LogFormat.StepSize);
             TestContext.Out.WriteLine("contact golden: 0x" + hash.ToString("X16") + " after " + core.State.Step + " steps, height "
                 + core.State.Position.Y.ToString("0.0000") + " m, " + core.Contacts.ImpactCount + " impacts, legs " + core.Trace.LegLoad.RearRight.ToString("0.0")
                 + " N rear right");
             Assert.That(core.Contacts.ImpactCount, Is.GreaterThanOrEqualTo(2), "it touched down, bounced and touched down again");
             Assert.That(core.Trace.ContactsTouching, Is.GreaterThanOrEqualTo(4), "it ends at rest on its skids");
             Assert.That(core.State.Crashed, Is.False);
-            Assert.That(GoldenFlights.FlyContact(spec, out _), Is.EqualTo(hash), "a second flight gives the same bits");
+            Assert.That(GoldenFlights.FlyContact(spec, out _, layout: LogFormat.StepSize), Is.EqualTo(hash), "a second flight gives the same bits");
             Assert.That(hash, Is.EqualTo(GoldenFlights.ContactHash), "the pinned golden (a re-record is audited and raises the model version)");
         }
 
@@ -356,7 +378,7 @@ namespace Fpv450.Sim.Tests
         {
             Assert.That(RangeScenarios.World.ContentHash, Is.EqualTo(GoldenFlights.RangeContent), "the test range as recorded (else the map moved, not the physics)");
             DroneSpec spec = RepositoryDrone.Spec();
-            ulong hash = GoldenFlights.FlyRange(spec, out FlightCore core);
+            ulong hash = GoldenFlights.FlyRange(spec, out FlightCore core, layout: LogFormat.StepSize);
             ref readonly FlightState s = ref core.State;
             double stand = ContactScenarios.Standing(core.Contacts.Spec), sink = RangeScenarios.Straw.Y + stand - s.Position.Y;
             double speed = DetMath.Sqrt(Double3.Dot(s.Velocity, s.Velocity));
@@ -373,7 +395,7 @@ namespace Fpv450.Sim.Tests
             // Since model 64 (the canister's mass lower) that sway is 5.15 mm/s at 12 s (3.87 on the old coil), under the landings'
             // 1 cm/s rest.
             Assert.That(speed, Is.LessThan(1e-2), "at rest: under the landings' 1 cm/s (1.15 mm/s at 12 s on D-066's model 23, under 1 mm/s on model 22)");
-            Assert.That(GoldenFlights.FlyRange(spec, out _), Is.EqualTo(hash), "a second flight gives the same bits");
+            Assert.That(GoldenFlights.FlyRange(spec, out _, layout: LogFormat.StepSize), Is.EqualTo(hash), "a second flight gives the same bits");
             Assert.That(hash, Is.EqualTo(GoldenFlights.RangeHash), "the pinned golden (a re-record is audited and raises the model version)");
         }
 
@@ -611,7 +633,7 @@ namespace Fpv450.Sim.Tests
             int nonZero = 0;
             void Lean(byte[] record)
             {
-                for (int i = at; i < LogFormat.StepSize; i++) if (record[i] != 0) nonZero++;
+                for (int i = at; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) nonZero++;
             }
             Action<FlightSetup> off = GoldenFlights.WithoutTheLever;
             Assert.That(GoldenFlights.FlyContact(spec, out _, layout: at, onRecord: Lean, edit: off, airmode: true), Is.EqualTo(GoldenFlights.Model46ContactHash), "contact, on the soil");
@@ -745,7 +767,7 @@ namespace Fpv450.Sim.Tests
             int nonZero = 0;
             void Rest(byte[] record)
             {
-                for (int i = at; i < LogFormat.StepSize; i++) if (record[i] != 0) nonZero++;
+                for (int i = at; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) nonZero++;
             }
             foreach (bool rest in new[] { true, false })
             {
@@ -781,7 +803,7 @@ namespace Fpv450.Sim.Tests
                 Action<FlightSetup> edit = rest ? GoldenFlights.WithoutTheFrame : GoldenFlights.WithoutTheFrame + GoldenFlights.WithoutTheRest;
                 Assert.That(GoldenFlights.FlyContact(spec, out FlightCore line, tether: true, coulomb: false, cuts: false, layout: at, edit: edit, onRecord: r =>
                 {
-                    for (int i = at; i < LogFormat.StepSize; i++) if (r[i] != 0) nonZero++;
+                    for (int i = at; i < GoldenFlights.Model112Layout; i++) if (r[i] != 0) nonZero++;
                 }, airmode: true), Is.EqualTo(GoldenFlights.Model53TetherHash), "tether with the fiber's contacts" + (rest ? " (at rest)" : " (passing through)"));
                 Assert.That(line.Tether.Contacts.Inserted, Is.GreaterThan(0), "the line meets the drone's parts");
             }
@@ -922,14 +944,14 @@ namespace Fpv450.Sim.Tests
             ulong passing = GoldenFlights.FlyContact(spec, out FlightCore through, tether: true, coulomb: false, layout: m50, edit: GoldenFlights.WithoutTheFrame + GoldenFlights.WithoutTheRest, body: false, onRecord: r =>
             {
                 off.Add(GoldenFlights.Fnv(0xCBF29CE484222325UL, r, 0, m50));
-                for (int i = m50; i < LogFormat.StepSize; i++) if (r[i] != 0) nonZero++;
+                for (int i = m50; i < GoldenFlights.Model112Layout; i++) if (r[i] != 0) nonZero++;
             }, airmode: true);
             Assert.That(passing, Is.EqualTo(GoldenFlights.Model56TetherHash), "tether without a resting prop: model 56's");
             Assert.That(nonZero, Is.EqualTo(0), "no resting blade's load without the rest");
             ulong resting = GoldenFlights.FlyContact(spec, out FlightCore rest, tether: true, coulomb: false, layout: m50, edit: GoldenFlights.WithoutTheFrame, body: false, onRecord: r =>
             {
                 on.Add(GoldenFlights.Fnv(0xCBF29CE484222325UL, r, 0, m50));
-                for (int i = m50; i < LogFormat.StepSize; i++) if (r[i] != 0) onZero++;
+                for (int i = m50; i < GoldenFlights.Model112Layout; i++) if (r[i] != 0) onZero++;
             }, airmode: true);
             int same = 0;
             while (same < off.Count && same < on.Count && off[same] == on[same]) same++;
@@ -952,7 +974,7 @@ namespace Fpv450.Sim.Tests
             int block = 0;
             void Zero(byte[] record)
             {
-                for (int i = m57; i < LogFormat.StepSize; i++) if (record[i] != 0) block++;
+                for (int i = m57; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) block++;
             }
             foreach (Action<FlightSetup> edit in new Action<FlightSetup>[] { GoldenFlights.WithoutTheFrame, GoldenFlights.WithoutTheFrame + GoldenFlights.WithoutTheBells })
             {
@@ -982,7 +1004,7 @@ namespace Fpv450.Sim.Tests
             int block = 0;
             void Zero(byte[] record)
             {
-                for (int i = m57; i < LogFormat.StepSize; i++) if (record[i] != 0) block++;
+                for (int i = m57; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) block++;
             }
             foreach (Action<FlightSetup> edit in new Action<FlightSetup>[] { null, GoldenFlights.WithoutTheBells })
             {
@@ -1015,7 +1037,7 @@ namespace Fpv450.Sim.Tests
             int block = 0;
             void Zero(byte[] record)
             {
-                for (int i = m63; i < LogFormat.StepSize; i++) if (record[i] != 0) block++;
+                for (int i = m63; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) block++;
             }
             foreach (Action<FlightSetup> edit in new Action<FlightSetup>[] { null, GoldenFlights.WithoutTheShafts })
             {
@@ -1206,7 +1228,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = RepositoryDrone.Spec();
             Audit("tether", "model 107 on the start at rest", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, onRecord: keep, beforeDesign25: old), c),
-                GoldenFlights.Model107OnTheRestTetherHash, GoldenFlights.TetherHash, "designs 25 and 26 off");
+                GoldenFlights.Model107OnTheRestTetherHash, GoldenFlights.Model112TetherHash, "designs 25 and 26 off");
         }
 
         [Test]
@@ -1256,7 +1278,7 @@ namespace Fpv450.Sim.Tests
             int block = 0;
             void Zero(byte[] record)
             {
-                for (int i = m68; i < LogFormat.StepSize; i++) if (record[i] != 0) block++;
+                for (int i = m68; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) block++;
             }
             Assert.That(GoldenFlights.FlyPowered(spec, out _, layout: m68, onRecord: Zero, airmode: true), Is.EqualTo(GoldenFlights.Model68PoweredHash), "powered");
             Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m68, onRecord: Zero, airmode: true),
@@ -1423,7 +1445,7 @@ namespace Fpv450.Sim.Tests
             int nonZero = 0;
             void Rest(byte[] record)
             {
-                for (int i = m50; i < LogFormat.StepSize; i++) if (record[i] != 0) nonZero++;
+                for (int i = m50; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) nonZero++;
             }
             foreach (bool rest in new[] { false, true })
             {
@@ -1683,14 +1705,15 @@ namespace Fpv450.Sim.Tests
         public void TheTetherGoldenFlightIsPinned()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            ulong hash = GoldenFlights.FlyContact(spec, out FlightCore core, tether: true, beforeDesign25: false);
-            Assert.That(hash, Is.EqualTo(GoldenFlights.TetherHash), "the pinned golden (a re-record is audited and raises the model version)");
+            ulong hash = GoldenFlights.FlyContact(spec, out FlightCore core, tether: true, beforeDesign25: false, layout: LogFormat.StepSize);
+            TestContext.Out.WriteLine("tether golden: 0x" + hash.ToString("X16"));
             Assert.That(core.Tether.Liftoff.Count, Is.EqualTo(1UL), "one liftoff, one draw (design 26)");
             Assert.That(core.Tether.PaidOut, Is.GreaterThan(0), "the line paid out");
             Assert.That(core.Tether.Chain.Wedges, Is.EqualTo(0));
             Assert.That(core.State.Crashed, Is.False);
             Assert.That(core.Tether.Broken, Is.False, "the pilot's account: a normal liftoff and landing do not cut it (since model 64, D01's canister)");
-            Assert.That(GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false), Is.EqualTo(hash), "a second flight gives the same bits");
+            Assert.That(GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: LogFormat.StepSize), Is.EqualTo(hash), "a second flight gives the same bits");
+            Assert.That(hash, Is.EqualTo(GoldenFlights.TetherHash), "the pinned golden (a re-record is audited and raises the model version)");
         }
 
         // p7f-damage 1.2's audit, kept (prop-motor-damage's "The intact blade is the published table"): with the blades' factory
@@ -1872,7 +1895,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.Model73Layout - GoldenFlights.Model68Layout, Is.EqualTo(192), "four motors' temperatures, Kt change, dirt, its drag and state, to model 73's record's end");
             Assert.That(LogFormat.FieldAt(LogFormat.StepFields, GoldenFlights.Model73Layout), Is.EqualTo(System.Array.FindIndex(LogFormat.StepFields, f => f.Name == "arm_bend.rear_right")),
                 "p7f-damage 1.6's losses' arms follow the heat (model 75; after the shafts in model 72's record)");
-            Assert.That(LogFormat.StepSize - GoldenFlights.Model73Layout, Is.EqualTo(176), "four arms' bend, twist, their rates and load, the gyro's peak and the arms broken, to the record's end");
+            Assert.That(GoldenFlights.Model112Layout - GoldenFlights.Model73Layout, Is.EqualTo(176), "four arms' bend, twist, their rates and load, the gyro's peak and the arms broken, to the record's end");
         }
     }
 }

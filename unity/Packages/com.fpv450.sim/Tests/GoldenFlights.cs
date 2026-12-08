@@ -624,7 +624,7 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>The physics integration 2 with the losses (model 75), its audit against model 73: model 73's record, its first 3360
         /// bytes (the record less the arms' block at its end), over which every golden flies the clean sensors (CleanSensors: a layout
-        /// short of LogFormat.StepSize) with the heat on and airmode off, and keeps model 73's pins bit for bit, every record and event:
+        /// short of Model112Layout) with the heat on and airmode off, and keeps model 73's pins bit for bit, every record and event:
         /// GoldenFlightTests.WithTheCleanSensorsEachGoldenIsModel77s.</summary>
         public const int Model73Layout = LogFormat.Model73StepSize;
         public const ulong Model73PoweredHash = 0x12B0325673F1A5ACUL, Model73RainPoweredHash = 0x2A128CBB8495E059UL,
@@ -657,6 +657,17 @@ namespace Fpv450.Sim.Tests
         public const ulong Model105PoweredHash = 0xD2EC471719F8265BUL, Model105RainPoweredHash = 0xA90B2AC7DB9DE1DFUL,
             Model105ContactHash = 0x6E2473430C3C1DA3UL, Model105RangeHash = 0xDD454936B339DBE3UL, Model105TetherHash = 0x86F63CCC975F747EUL,
             Model105TumbleHash = 0x2BDEED11E769F217UL;
+
+        /// <summary>Model 112's record (w26-pid-wobble 1.2, format 73: the record before the loop's terms) and its goldens, which every
+        /// golden flown over it keeps on model 112's gyro (FlightSetup.Gyro null: Model112Gyro), every record and event:
+        /// GoldenFlightTests.OnModel112sGyroEachGoldenIsModel112s. Each golden's default layout, so every kept audit flies model 112's
+        /// gyro; the current pins fly LogFormat.StepSize. Until the board's gyro is re-recorded the pins are the current ones (so
+        /// model 112's own re-record moves them too); that re-record freezes them here as literals, and until it does a current pin
+        /// re-recorded alone fails OnModel112sGyroEachGoldenIsModel112s.</summary>
+        public const int Model112Layout = LogFormat.Model112StepSize;
+        public const ulong Model112PoweredHash = PoweredHash, Model112RainPoweredHash = RainPoweredHash,
+            Model112StormPoweredHash = StormPoweredHash, Model112ContactHash = ContactHash, Model112RangeHash = RangeHash,
+            Model112TumbleHash = TumbleHash, Model112TetherHash = TetherHash;
 
         public const ulong Model74TetherHash = 0x3911B157986C67C6UL;
 
@@ -2157,13 +2168,14 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>Flies the powered golden flight; returns its hash, with the core's last state for a report. With
         /// skipAt and skipBytes the hash leaves out each record's bytes from skipAt on, skipBytes of them (a parent model's
-        /// layout, for an audit), and with layout it covers each record's first layout bytes only (a parent's shorter record);
+        /// layout, for an audit), and with layout it covers each record's first layout bytes only (a parent's shorter record: by
+        /// default model 112's, on its gyro, Model112Gyro; LogFormat.StepSize flies the current model over the whole record);
         /// wake false flies it without the rotors' wakes (p7b-airframe 1.3d); onRecord sees each step's record before it is
         /// hashed (an audit's step-by-step comparison).</summary>
-        public static ulong FlyPowered(DroneSpec spec, out FlightCore core, int skipAt = LogFormat.StepSize, int skipBytes = 0, bool contacts = true,
+        public static ulong FlyPowered(DroneSpec spec, out FlightCore core, int skipAt = Model112Layout, int skipBytes = 0, bool contacts = true,
             bool asymmetry = true, bool ring = true, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null,
             Action<byte[]> onRecord = null, RainLevel rain = RainLevel.Sunny, bool interference = true, bool wake = true, bool motors = true,
-            int layout = LogFormat.StepSize, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
+            int layout = Model112Layout, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
             bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? hull = null, bool? heightScaled = null, bool storm = false)
         {
             FlightSetup setup = PoweredSetup(spec);
@@ -2182,10 +2194,11 @@ namespace Fpv450.Sim.Tests
             WithoutD064(setup, wake, motors, yawI);
             Heat(setup, heat, layout);
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
-            if (layout < LogFormat.StepSize) CleanSensors(setup);
+            if (layout < Model112Layout) CleanSensors(setup);
+            Model112Gyro(setup, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
-            Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= LogFormat.StepSize));
+            Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout));
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2325,9 +2338,9 @@ namespace Fpv450.Sim.Tests
         /// soil false flies the rigid floor (model 26's flight); rain flies it in that rain (1.13's audit: the wet set, the
         /// rain's drops and film), on table if given. Returns its hash, with the core for a report.
         /// </summary>
-        public static ulong FlyContact(DroneSpec spec, out FlightCore core, int skipAt = LogFormat.StepSize, int skipBytes = 0, bool asymmetry = true,
+        public static ulong FlyContact(DroneSpec spec, out FlightCore core, int skipAt = Model112Layout, int skipBytes = 0, bool asymmetry = true,
             bool ring = true, Action<FlightCore> after = null, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null,
-            Action<byte[]> onRecord = null, bool interference = true, bool wake = true, bool motors = true, int layout = LogFormat.StepSize,
+            Action<byte[]> onRecord = null, bool interference = true, bool wake = true, bool motors = true, int layout = Model112Layout,
             bool soil = true, RainLevel rain = RainLevel.Sunny, SurfaceTable table = null, bool tether = false, bool yawI = true, Action<FlightSetup> edit = null,
             bool recirculation = true, bool fiberContacts = true, bool cuts = true, bool body = true, bool coulomb = true, bool? heat = null, bool airmode = false,
             bool? linearStep = null, bool? edgewise = null, bool? slidingTrail = null, bool? beforeDesign18 = null, bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null,
@@ -2365,12 +2378,12 @@ namespace Fpv450.Sim.Tests
                 // Model 77: every model before it solved the line's step on its start's linearisation (FlightSetup.TetherLinearStep),
                 // so every kept audit of one flies it: each flies Betaflight's airmode on (models before 69) or over an older record's
                 // layout (69's own audit and older); linearStep says so outright.
-                setup.TetherLinearStep = linearStep ?? (airmode || layout != LogFormat.StepSize);
+                setup.TetherLinearStep = linearStep ?? (airmode || layout < Model112Layout);
                 // w3-farmland-ground 2.4: every line before it slid on its trail (FlightSetup.TetherSlidingTrail), so every kept
                 // audit flies it, each a flight other than the tether golden's own (an older model's drone, record, controller,
                 // line or air, a known-wrong, or a part left out); slidingTrail says so outright.
-                bool golden = skipAt == LogFormat.StepSize && skipBytes == 0 && asymmetry && ring && ground && flapping && modes
-                    && wind == null && interference && wake && motors && layout == LogFormat.StepSize && soil && rain == RainLevel.Sunny
+                bool golden = skipAt >= Model112Layout && skipBytes == 0 && asymmetry && ring && ground && flapping && modes
+                    && wind == null && interference && wake && motors && layout >= Model112Layout && soil && rain == RainLevel.Sunny
                     && table == null && yawI && edit == null && recirculation && fiberContacts && cuts && body && coulomb && heat != false
                     && !airmode && linearStep != true && edgewise != false && spec.Coil.Housing >= 0 && !OnModel70sNozzle(spec);
                 setup.TetherSlidingTrail = slidingTrail ?? !golden;
@@ -2417,12 +2430,13 @@ namespace Fpv450.Sim.Tests
                 setup.TetherLiftoffPhysical = before25;
             }
             Heat(setup, heat, layout);
-            if (layout < LogFormat.StepSize) CleanSensors(setup);
+            if (layout < Model112Layout) CleanSensors(setup);
+            Model112Gyro(setup, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
             // p7c-wind design 16: every kept audit of an older line flies the one-scale field too (an older trail, cut-off or exit).
             bool olderLine = airlessTrail == true || wakeReach4R == true || beforeDesign18 == true || slidingTrail == true || linearStep == true;
-            Scales(setup, heightScaled ?? (olderLine ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= LogFormat.StepSize)));
+            Scales(setup, heightScaled ?? (olderLine ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2483,9 +2497,9 @@ namespace Fpv450.Sim.Tests
         /// straw); materials, physics_materials.json's rows edited (1.12's known-wrong straw without its area law). Returns its
         /// hash, with the core for a report.
         /// </summary>
-        public static ulong FlyRange(DroneSpec spec, out FlightCore core, int skipAt = LogFormat.StepSize, int skipBytes = 0, bool asymmetry = true,
+        public static ulong FlyRange(DroneSpec spec, out FlightCore core, int skipAt = Model112Layout, int skipBytes = 0, bool asymmetry = true,
             bool ring = true, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null, Action<byte[]> onRecord = null,
-            bool interference = true, bool wake = true, bool motors = true, int layout = LogFormat.StepSize, RainLevel rain = RainLevel.Sunny,
+            bool interference = true, bool wake = true, bool motors = true, int layout = Model112Layout, RainLevel rain = RainLevel.Sunny,
             SurfaceTable table = null, MaterialRow[] materials = null, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
             bool? wakes2 = null, bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? heightScaled = null)
         {
@@ -2511,10 +2525,11 @@ namespace Fpv450.Sim.Tests
             WithoutD064(setup, wake, motors, yawI);
             Heat(setup, heat, layout);
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
-            if (layout < LogFormat.StepSize) CleanSensors(setup);
+            if (layout < Model112Layout) CleanSensors(setup);
+            Model112Gyro(setup, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
-            Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= LogFormat.StepSize)));
+            Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false);
@@ -2588,11 +2603,12 @@ namespace Fpv450.Sim.Tests
         /// It guards the gyroscopic term on a body that has one, where the free-body golden's cube has none: a step that
         /// leaves out the momentum's transport into the new axes, or turns at the start's rate, fails its checks.
         /// </summary>
-        public static ulong FlyTumble(DroneSpec spec, out FlightCore core, out TumbleChecks checks, int skipAt = LogFormat.StepSize, int skipBytes = 0,
-            int layout = LogFormat.StepSize)
+        public static ulong FlyTumble(DroneSpec spec, out FlightCore core, out TumbleChecks checks, int skipAt = Model112Layout, int skipBytes = 0,
+            int layout = Model112Layout)
         {
             FlightSetup setup = TumbleSetup(spec);
-            if (layout < LogFormat.StepSize) CleanSensors(setup);
+            if (layout < Model112Layout) CleanSensors(setup);
+            Model112Gyro(setup, layout);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
             Double3 c = b.CenterOfMass;
@@ -2633,7 +2649,7 @@ namespace Fpv450.Sim.Tests
         /// GoldenFlightTests.WithVersion1WakesTheRangeGoldenIsModel76s.</summary>
         public static void Wakes(FlightSetup setup, bool? wakes2, int layout, bool airmode)
         {
-            if (setup.Wind.Wakes != null && !(wakes2 ?? (!airmode && layout >= LogFormat.StepSize))) setup.Wind.Wakes.Version = 1;
+            if (setup.Wind.Wakes != null && !(wakes2 ?? (!airmode && layout >= Model112Layout))) setup.Wind.Wakes.Version = 1;
         }
 
         /// <summary>The own wake's level (p7b-airframe design 3g): wakeLevel, or by default the measured one (RotorWakeSpec's 0.017 and
@@ -2643,7 +2659,7 @@ namespace Fpv450.Sim.Tests
         /// GoldenFlightTests.WithModel92sWakeLevelEachGoldenIsModel93s.</summary>
         public static void WakeLevel(FlightSetup setup, bool? measured, bool? ownWake, int layout, bool airmode, bool older)
         {
-            if (setup.RotorWake == null || (measured ?? ownWake ?? (!airmode && !older && layout >= LogFormat.StepSize))) return;
+            if (setup.RotorWake == null || (measured ?? ownWake ?? (!airmode && !older && layout >= Model112Layout))) return;
             Model92WakeLevel(setup.RotorWake);
         }
 
@@ -2660,7 +2676,7 @@ namespace Fpv450.Sim.Tests
         /// GoldenFlightTests.WithTheClippedDescentBranchEachGoldenIsModel94s.</summary>
         public static void DescentBranch(FlightCore core, bool? passes, bool? measured, bool? ownWake, int layout, bool airmode, bool older)
         {
-            if (!(passes ?? measured ?? ownWake ?? (!airmode && !older && layout >= LogFormat.StepSize))) core.Propulsion.ClippedDescentBranch = true;
+            if (!(passes ?? measured ?? ownWake ?? (!airmode && !older && layout >= Model112Layout))) core.Propulsion.ClippedDescentBranch = true;
         }
 
         /// <summary>The own wake's law by flight state (p7b-airframe design 3f): ownWake, or by default on for the current pins and
@@ -2670,7 +2686,7 @@ namespace Fpv450.Sim.Tests
         /// GoldenFlightTests.WithModel90sOwnWakeEachGoldenIsModel90s.</summary>
         public static void OwnWake(FlightCore core, bool? ownWake, int layout, bool airmode, bool older)
         {
-            if (!(ownWake ?? (!airmode && !older && layout >= LogFormat.StepSize))) core.Propulsion.HoverWakeLaw = true;
+            if (!(ownWake ?? (!airmode && !older && layout >= Model112Layout))) core.Propulsion.HoverWakeLaw = true;
         }
 
         /// <summary>The hull's moment (p7c-wind design 12, D-107): off in every flight, the goldens' too; hull on flies it (no pin:
@@ -2700,11 +2716,11 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>The edgewise flow's thrust and torque (D-087, model 76; RotorFlappingSpec.EdgewiseThrust) in a golden flight: edgewise,
         /// or by default on for the current pins and off for every kept audit of an older model (one flown with airmode on, or over a
-        /// parent's layout short of LogFormat.StepSize), whose pins predate it. The audit of model 76 against 75 is
+        /// parent's layout short of Model112Layout), whose pins predate it. The audit of model 76 against 75 is
         /// GoldenFlightTests.WithoutTheEdgewiseFlowEachGoldenIsModel75s.</summary>
         public static void Edgewise(FlightSetup setup, bool? edgewise, int layout, bool airmode)
         {
-            if (edgewise ?? (!airmode && layout >= LogFormat.StepSize)) return;
+            if (edgewise ?? (!airmode && layout >= Model112Layout)) return;
             if (setup.Flapping != null) setup.Flapping.EdgewiseThrust = false;
             WithoutTheStems(setup); // every golden flown without the edgewise thrust is a kept audit of a model before w9 2.2
         }
@@ -2718,13 +2734,21 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>The clean sensors (model 68's airframe and gyro, p7f-damage 1.6, the losses): the arms stiff in their plane and no gyro range.
-        /// Every golden flown over an older model's record (a layout short of LogFormat.StepSize) flies them, so each kept audit of
+        /// Every golden flown over an older model's record (a layout short of Model112Layout) flies them, so each kept audit of
         /// models up to 68 and of 70–73 stays bit for bit; the audit of model 72 against 68 is GoldenFlightTests.WithTheCleanSensorsEachGoldenIsModel68s,
         /// of model 75 against 73 WithTheCleanSensorsEachGoldenIsModel77s.</summary>
         public static void CleanSensors(FlightSetup setup)
         {
             if (setup.Modes != null) setup.Modes.ArmInPlane = false;
             setup.GyroRange = 0;
+        }
+
+        /// <summary>Model 112's gyro (w26-pid-wobble 1.2): every golden flown over a record short of LogFormat.StepSize (Model112Layout,
+        /// each golden's default, and every older one) reads the ramp of models up to 112 (FlightSetup.Gyro null), so each kept audit
+        /// stays bit for bit; the current pins fly the board's gyro over the whole record.</summary>
+        public static void Model112Gyro(FlightSetup setup, int layout)
+        {
+            if (layout < LogFormat.StepSize) setup.Gyro = null;
         }
 
         // D-064's sources off for an audit against model 19: no rotor wake (wake), the motors' resistance, friction and inertia

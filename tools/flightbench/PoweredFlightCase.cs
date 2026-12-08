@@ -66,7 +66,7 @@ namespace Fpv450.FlightBench
 
         public static bool Golden()
         {
-            ulong hash = GoldenFlights.FlyPowered(Drone(), out FlightCore core);
+            ulong hash = GoldenFlights.FlyPowered(Drone(), out FlightCore core, layout: LogFormat.StepSize);
             // The record less the contacts' 120 bytes and, since model 39, the legs' state (zero without contacts; since model 46
             // after the line's 2392 bytes).
             const int legs = GoldenFlights.Model44Layout;
@@ -77,7 +77,7 @@ namespace Fpv450.FlightBench
                 + $"({(hash == GoldenFlights.PoweredHash ? "matches" : $"golden 0x{GoldenFlights.PoweredHash:X16}")}), armed {core.State.Armed}, "
                 + $"packs at {core.State.PackCharge0:F4} of 0.9; over the record less the contacts' 120 bytes 0x{with:X16} with the contacts, "
                 + $"0x{without:X16} without ({(with == without ? "the same" : "DIFFERENT")}): {(ok ? "PASS" : "FAIL")}");
-            ulong contact = GoldenFlights.FlyContact(Drone(), out FlightCore c);
+            ulong contact = GoldenFlights.FlyContact(Drone(), out FlightCore c, layout: LogFormat.StepSize);
             bool cok = contact == GoldenFlights.ContactHash && c.Contacts.ImpactCount >= 2 && !c.State.Crashed;
             Console.WriteLine($"contact-flight: {GoldenFlights.ContactSteps} steps, hash 0x{contact:X16} "
                 + $"({(contact == GoldenFlights.ContactHash ? "matches" : $"golden 0x{GoldenFlights.ContactHash:X16}")}), {c.Contacts.ImpactCount} impacts, "
@@ -97,7 +97,7 @@ namespace Fpv450.FlightBench
             Console.WriteLine($"contact-flight without surfaces.json: hash 0x{rigid:X16}, over 1904 bytes 0x{rigid28:X16} "
                 + $"({(sok ? "model 31's and model 26's, bit for bit" : "NOT model 31's and 26's")}): {(sok ? "PASS" : "FAIL")}");
             ulong content = Fpv450.Sim.Tests.RangeScenarios.World.ContentHash;
-            ulong range = GoldenFlights.FlyRange(Drone(), out FlightCore g);
+            ulong range = GoldenFlights.FlyRange(Drone(), out FlightCore g, layout: LogFormat.StepSize);
             bool rangeOk = content == GoldenFlights.RangeContent && range == GoldenFlights.RangeHash && g.Contacts.ImpactCount >= 1 && !g.State.Crashed;
             Console.WriteLine($"range-flight: the test range 0x{content:X16} ({(content == GoldenFlights.RangeContent ? "as recorded" : $"recorded on 0x{GoldenFlights.RangeContent:X16}: the map moved")}), "
                 + $"{GoldenFlights.RangeSteps} steps on S04's straw, hash 0x{range:X16} ({(range == GoldenFlights.RangeHash ? "matches" : $"golden 0x{GoldenFlights.RangeHash:X16}")}), "
@@ -184,11 +184,11 @@ namespace Fpv450.FlightBench
             WindSetup uncut = WindSetup.ForMap(Fpv450.Sim.Tests.RangeScenarios.World, WindLevel.Calm);
             int cuts = uncut.Cuts?.Length ?? 0;
             uncut.Cuts = null;
-            ulong rc = GoldenFlights.FlyRange(Drone(), out _, wind: uncut);
+            ulong rc = GoldenFlights.FlyRange(Drone(), out _, wind: uncut, layout: LogFormat.StepSize);
             bool cutOk = cuts > 0 && rc == GoldenFlights.RangeHash;
             rangeOk &= cutOk;
             Console.WriteLine($"range-flight without its map's {cuts} cuts: 0x{rc:X16} ({(rc == GoldenFlights.RangeHash ? "the same bits" : "DIFFERENT")}): {(cutOk ? "PASS" : "FAIL")}");
-            ulong rain = GoldenFlights.FlyPowered(Drone(), out FlightCore r, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm);
+            ulong rain = GoldenFlights.FlyPowered(Drone(), out FlightCore r, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: LogFormat.StepSize);
             bool rok = rain == GoldenFlights.RainPoweredHash && r.Rain.FilmMass > 0;
             Console.WriteLine($"rain-flight: {GoldenFlights.PoweredSteps} steps in Calm and Severe rain, hash 0x{rain:X16} "
                 + $"({(rain == GoldenFlights.RainPoweredHash ? "matches" : $"golden 0x{GoldenFlights.RainPoweredHash:X16}")}), "
@@ -206,7 +206,7 @@ namespace Fpv450.FlightBench
                 Console.WriteLine($"on model 105's skids (the switch off): powered 0x{p105:X16}, rain 0x{r105:X16}, contact 0x{c105:X16}, range 0x{g105:X16}, "
                     + $"tether 0x{l105:X16}, tumble 0x{t105:X16} ({(ok105 ? "model 105's, bit for bit" : "NOT model 105's")}): {(ok105 ? "PASS" : "FAIL")}");
             }
-            ulong tumble = GoldenFlights.FlyTumble(Drone(), out FlightCore t, out GoldenFlights.TumbleChecks tc);
+            ulong tumble = GoldenFlights.FlyTumble(Drone(), out FlightCore t, out GoldenFlights.TumbleChecks tc, layout: LogFormat.StepSize);
             bool tok = tumble == GoldenFlights.TumbleHash && tc.Momentum < 1e-10 && tc.Energy < 1e-10 && tc.Parabola < 1e-9 && tc.Wander > 0.5;
             Console.WriteLine($"tumble: {GoldenFlights.TumbleSteps} steps of the L4 body off its principal axes, hash 0x{tumble:X16} "
                 + $"({(tumble == GoldenFlights.TumbleHash ? "matches" : $"golden 0x{GoldenFlights.TumbleHash:X16}")}), momentum within {tc.Momentum:E2} (< 1e-10), "
@@ -297,7 +297,7 @@ namespace Fpv450.FlightBench
             Console.WriteLine($"without the line, over model 28's 1904 bytes, with the soil and the area laws: contact 0x{c33:X16}, range 0x{g33:X16} "
                 + $"({(k33 ? "p7a-ground's model 33, bit for bit; the range with model 38's buried face" : "NOT model 33's")}): {(k33 ? "PASS" : "FAIL")}");
             // p7d-tether 1.6: the contact flight with the line.
-            ulong line = GoldenFlights.FlyContact(Drone(), out FlightCore l, tether: true, beforeDesign25: false);
+            ulong line = GoldenFlights.FlyContact(Drone(), out FlightCore l, tether: true, beforeDesign25: false, layout: LogFormat.StepSize);
             bool lok = line == GoldenFlights.TetherHash && l.Tether.PaidOut > 0 && l.Tether.Chain.Wedges == 0 && !l.State.Crashed;
             Console.WriteLine($"tether-flight: {GoldenFlights.ContactSteps} steps with the line, hash 0x{line:X16} "
                 + $"({(line == GoldenFlights.TetherHash ? "matches" : $"golden 0x{GoldenFlights.TetherHash:X16}")}), {l.Tether.PaidOut:F3} m paid out, "
@@ -658,7 +658,7 @@ namespace Fpv450.FlightBench
             int lean = 0;
             void Lean(byte[] record)
             {
-                for (int i = m46; i < LogFormat.StepSize; i++) if (record[i] != 0) lean++;
+                for (int i = m46; i < GoldenFlights.Model112Layout; i++) if (record[i] != 0) lean++;
             }
             DroneSpec now = Old();
             ulong n46c = GoldenFlights.FlyContact(now, out _, layout: m46, onRecord: Lean, edit: noLever, airmode: true),
