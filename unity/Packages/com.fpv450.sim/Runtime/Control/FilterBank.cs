@@ -20,8 +20,8 @@ namespace Fpv450.Sim.Control
     ///   69–193), then rpmFilterUpdate (rpm_filter.c 112–168), a few notches each loop
     /// - mixTable (flight/mixer.c 452–468, 654–657): the dynamic LPF1 cutoffs follow the throttle in hundredths, at most
     ///   every 5 ms (gyro.c 603–644, pid.c 1185–1226)
-    /// The 8 kHz samples are the plant's gyro ramp (FlightCore): the previous loop's reading and this loop's, and their
-    /// midpoint, which is the ramp's value at the half loop.
+    /// The 8 kHz samples are the board's sensor's at the half loop and at the loop (Flight.GyroSensor, w26-pid-wobble 1.2), or
+    /// with FlightSetup.Gyro null the plant's model 112 ramp: the midpoint of the previous loop's reading and this loop's.
     ///
     /// State: the outputs (the filtered gyro, the D term's last input), the dynamic notches' centres and the dynamic
     /// LPF's throttle are FcState's and logged every step; the delay lines, the coefficients that follow the motors and
@@ -31,8 +31,8 @@ namespace Fpv450.Sim.Control
     /// gyro, the motors stopped). Preallocated at construction; no allocation per loop.
     ///
     /// Departures: double precision; DetMath's sine and cosine for sin_approx and cos_approx; the motors' speeds are the
-    /// rotors' own (no eRPM telemetry quantisation or delay); the gyro has no sensor (its noise, its on-chip anti-alias
-    /// filter); rpm_filter_weights are Betaflight's default 100, 100, 100; only the BIQUAD lowpass type (the builder's)
+    /// rotors' own (no eRPM telemetry quantisation or delay); the gyro's noise, its on-chip filters and its codes are the
+    /// sensor's (GyroSensor), never this bank's; rpm_filter_weights are Betaflight's default 100, 100, 100; only the BIQUAD lowpass type (the builder's)
     /// is modelled.
     /// </summary>
     public sealed class FilterBank
@@ -238,24 +238,24 @@ namespace Fpv450.Sim.Control
         }
 
         /// <summary>
-        /// taskFiltering: the motors' speeds (rad/s) into their filters, then the gyro: previous and gyro are the last
-        /// loop's and this loop's readings, °/s; s.GyroFiltered gets the result.
+        /// taskFiltering: the motors' speeds (rad/s) into their filters, then the gyro: half and gyro are the 8 kHz samples at
+        /// the half loop and at this loop, °/s; s.GyroFiltered gets the result.
         /// </summary>
-        public void FilterGyro(ref FcState s, in Axes3 previous, in Axes3 gyro, in Corners motorSpeed)
+        public void FilterGyro(ref FcState s, in Axes3 half, in Axes3 gyro, in Corners motorSpeed)
         {
             if (_rpm)
                 for (int m = 0; m < 4; m++)
                     _motorHz[m] += _kMotorHz * (motorSpeed[m] / TwoPi - _motorHz[m]);
             for (int a = 0; a < 3; a++)
             {
-                double now = gyro[a], half = 0.5 * (previous[a] + now);
+                double now = gyro[a], first = half[a];
                 double x;
                 if (_lpf2)
                 {
-                    _lpf2s[a].ApplyDF1(half);
+                    _lpf2s[a].ApplyDF1(first);
                     x = _lpf2s[a].ApplyDF1(now);
                 }
-                else x = (half + now) / 2;
+                else x = (first + now) / 2;
                 if (_rpm) x = Rpm(a, x);
                 if (_notch1) x = _notch1s[a].ApplyDF2(x);
                 if (_notch2) x = _notch2s[a].ApplyDF2(x);

@@ -128,10 +128,14 @@ namespace Fpv450.Sim.Flight
         public Corners WindingTemperature, StatorTemperature, HeatKtChange, DirtMass, DirtDrag, MotorState;
 
         /// <summary>Each arm's largest load over the step (p7f-damage 1.6, the losses, Flight.ArmFlex): its root's bend or twist stress over the
-        /// plate's strength, the larger; and the gyro's largest axis before its range clips it, °/s (FlightSetup.GyroRange). 0
-        /// without the arms in their plane, and without the gyro's range.</summary>
+        /// plate's strength, the larger; and the gyro's largest axis before its range clips it, °/s (FlightSetup.GyroRange; with the
+        /// sensor, the board's rate at the step's eight samples, model 113). 0 without the arms in their plane, and without the gyro's range.</summary>
         public Corners ArmLoad;
         public double GyroPeak;
+
+        /// <summary>The controller's last loop's P, D and feedforward terms per axis, PID units (FlightController.PTerm, DTerm,
+        /// FTerm; w26-pid-wobble 1.2): with the state's ITerm, the PID sum that made RotorCommand. 0 without propulsion.</summary>
+        public Control.Axes3 PTerm, DTerm, FTerm;
 
         /// <summary>The flight's loose pieces (p7g-legs 1.3, design 4), or null: logged in the side record at 50 Hz
         /// (LogFormat.LooseBlock), never in the step record.</summary>
