@@ -106,6 +106,8 @@ SHAPE_BUCKET_M = 0.5        # _ShapeIndex's buckets, and how far past a primitiv
 SHAPE_REACH_M = 0.25        # pruning only, the audit's numbers are unchanged
 ZONE_CELL_M = 0.5           # _Zone's buckets, and how far past an item's box it is listed: pruning only, the
 ZONE_REACH_M = 1.0          # distances found are the plain minimum's
+CHUNK_FACES = 8             # _groups: the nearest-face and zone scans skip a chunk of this many items, or a group
+GROUP_CHUNKS = 8            # of this many chunks, by its box: pruning only, what they find is the plain scan's
 
 
 def card_allowance(card_reach_m):
@@ -270,8 +272,18 @@ def _runs(indexed):
 
 def _report(lines, label, direction, cells, zone, value, bound, note=lambda which: ""):
     """Measures one direction, appends its report line and returns its problems. Both searches share the values
-    found at the vertices (each a function of its point alone)."""
+    found at the vertices (each a function of its point alone), and the bounds found over the cells (each a function
+    of its cell alone): the zone's search meets most of the first one's cells again."""
     cache = {}
+    if zone:
+        bounds, plain = {}, bound
+
+        def bound(cell, which):
+            found = bounds.get(cell)
+            if found is None:
+                found = bounds[cell] = plain(cell, which)
+            return found
+
     distance, at, which = _directed_max(cells, value, bound, cache=cache)
     text = f"{direction} {distance * 1000:.3f} mm at {_fmt(at)}{note(which)}"
     line = f"{label}: {text}, tolerance {TOLERANCE_M * 1000:g} mm"
@@ -744,6 +756,7 @@ class _FaceIndex:
                         self.buckets.setdefault((x, y, z), []).append(i)
         self.reach = max((abs(c[k]) for c in self.buckets for k in range(3)), default=0) + 1
         self.boxes = [face.lo + face.hi for face in faces]
+        self.visits = {}  # bucket -> [its rings so far as _groups of their faces in visiting order, the faces seen]
 
     def _cell(self, p):
         return (math.floor(p[0] / self.h), math.floor(p[1] / self.h), math.floor(p[2] / self.h))
@@ -751,34 +764,58 @@ class _FaceIndex:
     def nearest(self, p):
         """(distance, index) of the face nearest to p: the rings of buckets around p's, outwards, until no further
         ring can hold a closer face (a face in ring k lies at least (k - 1) bucket sizes away). The rings' buckets
-        are visited in a fixed order (_bucket_ring), so of two faces at the same distance the same one is found."""
+        are visited in a fixed order (_bucket_ring), so of two faces at the same distance the same one is found.
+        A face whose bounding box lies no nearer than the best so far is skipped, and so is a whole chunk or group
+        of faces (_groups) whose box does: pruning only, the faces tried, their order and the result are the plain
+        scan's. Each bucket's rings are listed once, on first use."""
         px, py, pz = p
-        cx, cy, cz = self._cell(p)
+        cell = self._cell(p)
+        visits = self.visits.get(cell)
+        if visits is None:
+            visits = self.visits[cell] = [[], set()]
+        rings, faces, boxes = visits[0], self.faces, self.boxes
         best, which = math.inf, None
-        seen = set()
-        buckets, faces, boxes = self.buckets, self.faces, self.boxes
         k = 0
         while True:
-            for dx, dy, dz in _bucket_ring(k):
-                ids = buckets.get((cx + dx, cy + dy, cz + dz))
-                if not ids:
+            if k == len(rings):
+                rings.append(self._ring(cell, k, visits[1]))
+            for (glx, gly, glz, ghx, ghy, ghz), chunks in rings[k]:
+                ex = glx - px if px < glx else px - ghx if px > ghx else 0.0
+                ey = gly - py if py < gly else py - ghy if py > ghy else 0.0
+                ez = glz - pz if pz < glz else pz - ghz if pz > ghz else 0.0
+                if ex * ex + ey * ey + ez * ez >= best * best:
                     continue
-                for i in ids:
-                    if i in seen:
-                        continue
-                    seen.add(i)
-                    lx, ly, lz, hx, hy, hz = boxes[i]
-                    ex = lx - px if px < lx else px - hx if px > hx else 0.0
-                    ey = ly - py if py < ly else py - hy if py > hy else 0.0
-                    ez = lz - pz if pz < lz else pz - hz if pz > hz else 0.0
+                for (clx, cly, clz, chx, chy, chz), ids in chunks:
+                    ex = clx - px if px < clx else px - chx if px > chx else 0.0
+                    ey = cly - py if py < cly else py - chy if py > chy else 0.0
+                    ez = clz - pz if pz < clz else pz - chz if pz > chz else 0.0
                     if ex * ex + ey * ey + ez * ez >= best * best:
                         continue
-                    d = _face_distance(p, faces[i])
-                    if d < best:
-                        best, which = d, i
-            if best <= k * self.h or k > self.reach + max(abs(cx), abs(cy), abs(cz)):
+                    for i in ids:
+                        lx, ly, lz, hx, hy, hz = boxes[i]
+                        ex = lx - px if px < lx else px - hx if px > hx else 0.0
+                        ey = ly - py if py < ly else py - hy if py > hy else 0.0
+                        ez = lz - pz if pz < lz else pz - hz if pz > hz else 0.0
+                        if ex * ex + ey * ey + ez * ez >= best * best:
+                            continue
+                        d = _face_distance(p, faces[i])
+                        if d < best:
+                            best, which = d, i
+            if best <= k * self.h or k > self.reach + max(abs(cell[0]), abs(cell[1]), abs(cell[2])):
                 return best, which
             k += 1
+
+    def _ring(self, cell, k, seen):
+        """Ring k of the bucket `cell` for nearest, as _groups: the faces its buckets list in visiting order, each
+        once over all rings (`seen`, updated), as the plain scan meets them."""
+        cx, cy, cz = cell
+        order = []
+        for dx, dy, dz in _bucket_ring(k):
+            for i in self.buckets.get((cx + dx, cy + dy, cz + dz), ()):
+                if i not in seen:
+                    seen.add(i)
+                    order.append(i)
+        return _groups(order, self.boxes)
 
 
 _BUCKET_RINGS = []
@@ -1169,10 +1206,11 @@ class _Zone:
     listed in every bucket its bounding box grown by ZONE_REACH_M touches (p1-h01-adobe-house: forty gap polygons,
     and a damaged house's hundred). distance(p) is the least distance to any item: the bucket's items give it
     whenever it is ZONE_REACH_M or less (an item not listed there lies farther), else every item is tried; either
-    way the plain minimum."""
+    way the plain minimum. Each list is cut into boxed groups (_groups), so that the far ones are skipped whole."""
 
     def __init__(self, faces, polygons):
         self.items = [(face, True) for face in faces] + [(polygon, False) for polygon in polygons]
+        self.boxes = [item.lo + item.hi for item, _ in self.items]
         self.buckets = {}
         for k, (item, _) in enumerate(self.items):
             lo = [math.floor((item.lo[a] - ZONE_REACH_M) / ZONE_CELL_M) for a in range(3)]
@@ -1181,39 +1219,65 @@ class _Zone:
                 for y in range(lo[1], hi[1] + 1):
                     for z in range(lo[2], hi[2] + 1):
                         self.buckets.setdefault((x, y, z), []).append(k)
+        self.groups = {}  # bucket -> its items as _groups, built on first use
+        self.every = _groups(range(len(self.items)), self.boxes)
 
     def distance(self, p):
-        listed = self.buckets.get((math.floor(p[0] / ZONE_CELL_M), math.floor(p[1] / ZONE_CELL_M),
-                                   math.floor(p[2] / ZONE_CELL_M)))
+        key = (math.floor(p[0] / ZONE_CELL_M), math.floor(p[1] / ZONE_CELL_M), math.floor(p[2] / ZONE_CELL_M))
+        listed = self.groups.get(key)
+        if listed is None and key in self.buckets:
+            listed = self.groups[key] = _groups(self.buckets[key], self.boxes)
         if listed:
-            best = self._nearest(p, [self.items[k] for k in listed])
+            best = self._nearest(p, listed)
             if best <= ZONE_REACH_M:
                 return best
-        return self._nearest(p, self.items)
+        return self._nearest(p, self.every)
 
     def lower_bound(self, lo, hi):
-        """A distance no item lies nearer to the box (lo, hi) than: the least gap between bounding boxes."""
-        best = math.inf
-        for item, _ in self.items:
-            d2 = sum(max(item.lo[a] - hi[a], lo[a] - item.hi[a], 0.0) ** 2 for a in range(3))
-            best = min(best, math.sqrt(d2))
+        """A distance no item lies nearer to the box (lo, hi) than: the least gap between bounding boxes, a chunk
+        or group of items skipped whole when its box lies no nearer than the least so far (_groups)."""
+        best, boxes = math.inf, self.boxes
+        for box, chunks in self.every:
+            if _boxes_gap(box, lo, hi) >= best:
+                continue
+            for box, ids in chunks:
+                if _boxes_gap(box, lo, hi) >= best:
+                    continue
+                for k in ids:
+                    best = min(best, _boxes_gap(boxes[k], lo, hi))
         return best
 
-    @staticmethod
-    def _nearest(p, items):
-        """The least distance to the items, each skipped when its bounding box lies no nearer than the best so far
-        (the distance to a box is a lower bound), the one with the nearest box tried first."""
-        best, first = math.inf, None
-        for item, is_face in items:
-            d2 = _box_distance2(p, item.lo, item.hi)
-            if first is None or d2 < first[0]:
-                first = (d2, item, is_face)
-        if first is not None:
-            _, item, is_face = first
-            best = _face_distance(p, item) if is_face else item.distance(p)
-        for item, is_face in items:
-            if _box_distance2(p, item.lo, item.hi) < best * best:
-                best = min(best, _face_distance(p, item) if is_face else item.distance(p))
+    def _nearest(self, p, groups):
+        """The least distance to the items of `groups` (_groups), each skipped when its bounding box lies no nearer
+        than the best so far (the distance to a box is a lower bound), the one with the nearest box (the first of
+        equals) tried first. A group or chunk whose box lies no nearer than the best (or the nearest box) so far is
+        skipped whole: none of its items would be tried or taken."""
+        items, boxes = self.items, self.boxes
+        near2, first = math.inf, None
+        for box, chunks in groups:
+            if _box6_distance2(p, box) >= near2:
+                continue
+            for box, ids in chunks:
+                if _box6_distance2(p, box) >= near2:
+                    continue
+                for k in ids:
+                    d2 = _box6_distance2(p, boxes[k])
+                    if d2 < near2:
+                        near2, first = d2, k
+        if first is None:
+            return math.inf
+        item, is_face = items[first]
+        best = _face_distance(p, item) if is_face else item.distance(p)
+        for box, chunks in groups:
+            if _box6_distance2(p, box) >= best * best:
+                continue
+            for box, ids in chunks:
+                if _box6_distance2(p, box) >= best * best:
+                    continue
+                for k in ids:
+                    if _box6_distance2(p, boxes[k]) < best * best:
+                        item, is_face = items[k]
+                        best = min(best, _face_distance(p, item) if is_face else item.distance(p))
         return best
 
 
@@ -1241,6 +1305,39 @@ class _BoxIndex:
         shape = self.shapes[i]
         found = {j for cell in self.cells[i] for j in self.buckets[cell]}
         return [j for j in sorted(found) if j != i and _boxes_meet(self.shapes[j], shape)]
+
+
+def _groups(ids, boxes):
+    """`ids` in their order, cut into groups of GROUP_CHUNKS chunks of CHUNK_FACES, each chunk and group with the
+    box holding its members' boxes (each box lo + hi, six numbers, `boxes[i]` a member's), for a scan that skips a
+    chunk or group whose box lies no nearer than its threshold: a box's distance to a point or a box
+    (_box6_distance2, _boxes_gap) is no more than that of any box inside it (min, max, the rounded subtraction, the
+    squares and the root are all monotonic), so none of its members would pass."""
+    ids = list(ids)
+    chunks = [(_union(boxes[i] for i in run), run) for run in (ids[n:n + CHUNK_FACES]
+                                                              for n in range(0, len(ids), CHUNK_FACES))]
+    return [(_union(box for box, _ in run), run) for run in (chunks[n:n + GROUP_CHUNKS]
+                                                             for n in range(0, len(chunks), GROUP_CHUNKS))]
+
+
+def _union(boxes):
+    """The box (lo + hi) holding every box of `boxes`."""
+    boxes = list(boxes)
+    return tuple(min(b[k] for b in boxes) for k in range(3)) + tuple(max(b[k] for b in boxes) for k in range(3, 6))
+
+
+def _boxes_gap(box, lo, hi):
+    """The least distance between a box given as lo + hi and the box (lo, hi)."""
+    return math.sqrt(sum(max(box[a] - hi[a], lo[a] - box[a + 3], 0.0) ** 2 for a in range(3)))
+
+
+def _box6_distance2(p, box):
+    """_box_distance2 for a box given as lo + hi, the same numbers."""
+    lx, ly, lz, hx, hy, hz = box
+    dx = lx - p[0] if p[0] < lx else p[0] - hx if p[0] > hx else 0.0
+    dy = ly - p[1] if p[1] < ly else p[1] - hy if p[1] > hy else 0.0
+    dz = lz - p[2] if p[2] < lz else p[2] - hz if p[2] > hz else 0.0
+    return dx * dx + dy * dy + dz * dz
 
 
 def _box_distance2(p, lo, hi):
