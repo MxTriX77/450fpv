@@ -1123,8 +1123,17 @@ namespace Fpv450.Sim.Log
         ///    pairs stood under the query's own 32: a part with more than 24 world shapes within its 0.1 m margin dropped the last
         ///    ones found in every step (ContactsLost; an arm's edge of the skids' drone lodged in N01's window frame, 26 boxes, in
         ///    10,857 steps of RuinContactTests' doorway flight). No law moved: a flight that lost no contact steps as 113 did.
+        /// 115: the legs bend, break or come off by the drawn parts' own sections (w26-contact-step 1.16, D-164). A separate
+        ///    leg's printed socket is the drawn box (clamp_c's size_m, turned along its arm as drone.py draws it) less the tube's
+        ///    bore, judged at its root (lever L + h) in the moment's way in the box's axes, on the moment the tube carries after its
+        ///    set: 8.07 N.m face-on, 5.71 on the diagonal at the print's 18 MPa, where model 114 took a 14 mm ring's 4.69 every way
+        ///    on the step's elastic moment. The set's law is the rectangle's up to its shape factor 1.5 and past it (an axial load's
+        ///    f(1 + s)) the power ((f - 1)/(f - m))^(f - 1), whose slope at first yield is elastic: under a load along the leg the
+        ///    set no longer turns against its push. A tube whose edge reaches its tearing curvature before its kink folds at a hinge
+        ///    to TearRotation, as a kinked one does, before it parts (0.16 rad past the 6 x 1 mm tube's 3.55 deg). A bow's moment
+        ///    reaches the socket bounded by the section's capacity. The sockets' boxes are in the header (entry 41).
         /// </summary>
-        public const int ModelVersion = 114;
+        public const int ModelVersion = 115;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

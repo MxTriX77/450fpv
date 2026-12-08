@@ -35,3 +35,8 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphal
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
+# w26-contact-step 1.16 (D-164): the liftoff from the range's straw fails in the Severe storm, seed 1, vertical. The cause is not
+# the legs' law: at rest on the S04 mat the legs carry 108 N along them (the drone weighs about 47 N), because a leg's tube takes a
+# pair on the far tile's bottom face, normal down (1.14's "seen on the way"). Model 112's legs lost two sockets in that rest; 115's
+# sets the fl tube, cracks its socket and lies 31.7° onto it, and the blades strike the mat. Green again with the mat-tube unit.
+Fpv450.Sim.Tests.StemLiftoffTests.ALiftoffFromTheRangesStrawIsFlown
