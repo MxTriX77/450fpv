@@ -25,11 +25,22 @@ its usable frames (conf >= 0.5, not within 2 frames of a picture loss, wind_stat
   time, and its events beyond 2 sigma (per minute, median duration and decay from the peak to 1/e)
 - the rolling-shutter check: the fit's per-row sideways residual (row_wobble_px), against the fit's residual
 - the forward-motion term (zoom: forward speed over depth, per frame)
+- the PID wobble's band (w26-pid-wobble design 8; docs/reference-notes/pid-wobble-clips.md), WobbleScenario's measures
+  on the frames:
+  - per axis, 6-14 Hz RMS of the angle (deg) and of its rate (deg/s, each bin's angle times 2 pi f, as
+    WobbleScenario.BandRms), with the noise, parallax and field pick in the same band and the real bounds as above
+  - the roll rate's narrowband peak over 6-14 Hz: its frequency, its full width at half power (a pure line reads the
+    window's own width), its power over the band's median, and roll against pitch (the band's RMS, and at the peak)
+  - the twist scan: 32-frame windows every 8 frames, each put to WobbleScenario.PeaksIn's test (the roll rate's
+    largest over 2 Hz to the frames' Nyquist lies at 9-11 Hz and stands above twice its 4-6 Hz level), a twist when it
+    also has roll at least pitch and at least twice the window's own noise over 6-14 Hz; runs of such windows are events
+  - with --sim, flightbench --wobble's printed cells read in the same terms (read_wobble)
 """
 import argparse
 import csv
 import json
 import math
+import re
 import sys
 from itertools import accumulate
 from pathlib import Path
@@ -45,6 +56,12 @@ PICK_S = 0.020 / math.sqrt(12)                    # the field pick's lag spread,
 FIELD_HZ = 50.0                                   # PAL fields a second
 CONF = ws.CONF
 NAN = math.nan
+NARROW = (6.0, 14.0)      # the wobble's band, Hz, both ends in (WobbleScenario.FromHz, ToHz)
+TWIST = (9.0, 11.0)       # a regular roll twist: the sim's punch peaks at 9.4 Hz (loop-margins.md section 5)
+LEVEL = (4.0, 6.0)        # PeaksIn's reference level
+REACH = 2.0               # PeaksIn searches from here (to 40 Hz in the sim; to the frames' Nyquist here)
+SCAN, HOP = 32, 8         # the twist scan's window and step, frames (32 at 30 fps: 1.07 s, the sim's punch holds 1.0 s)
+HANN_FWHM = 1.44          # a Hann window's half-power width, bins: a pure line's own width
 
 
 def load(path):
@@ -113,6 +130,136 @@ def white_angle_bands(sigma, n, fps):
     flat = [2 * sigma * sigma] * (n // 2 + 1)
     turn = [2 * sigma * sigma * 4 * math.sin(math.pi * i / n) ** 2 for i in range(n // 2 + 1)]
     return band_rms(flat, n, fps), band_rms(turn, n, fps, lambda f: fps * fps)
+
+
+def narrow_rms(psd, n, fps, band=NARROW):
+    """(angle deg, rate deg/s) RMS over band, both ends in, from an angle PSD (welch's): the rate as each bin's angle
+    times 2 pi f, as WobbleScenario.BandRms (the frame-to-frame turn would under-read a 10 Hz rate by
+    sin(pi f / fps) / (pi f / fps), 0.83 at 30 frames a second)."""
+    df = fps / n
+    sel = [(i * df, p) for i, p in enumerate(psd) if i and band[0] <= i * df <= band[1]]
+    return (math.sqrt(math.fsum(p for _, p in sel) / n),
+            math.sqrt(math.fsum(p * (2 * math.pi * f) ** 2 for f, p in sel) / n))
+
+
+def narrow_peak(roll, pitch, n, fps, band=NARROW):
+    """The roll rate's narrowband peak over band, from the roll and pitch angle PSDs (welch's): its frequency (a
+    parabola through the log power at the top bin and its neighbours, when the top bin lies inside the band; at the
+    band's edge it is that bin's, and inside is False: the spectrum only falls or rises across the band), its full
+    width at half power (linear between bins; NaN when it never falls to half on a side), its power over the band's
+    median, roll over pitch at the peak (amplitude), and a pure line's own width here (HANN_FWHM bins)."""
+    df = fps / n
+    rate = [p * (2 * math.pi * i * df) ** 2 for i, p in enumerate(roll)]
+    bins = [i for i in range(1, len(rate)) if band[0] <= i * df <= band[1]]
+    top = max(bins, key=lambda i: rate[i])
+    peak, hz, inside = rate[top], top * df, bins[0] < top < bins[-1]
+    if inside and min(rate[top - 1], rate[top + 1]) > 0:
+        a, b, c = (math.log(rate[i]) for i in (top - 1, top, top + 1))
+        if a - 2 * b + c < 0:
+            hz += 0.5 * (a - c) / (a - 2 * b + c) * df
+
+    def edge(step):
+        i = top
+        while 0 < i + step < len(rate):
+            j = i + step
+            if rate[j] <= peak / 2:
+                return (i + (rate[i] - peak / 2) / (rate[i] - rate[j]) * step) * df
+            i = j
+        return NAN
+    med = sorted(rate[i] for i in bins)[len(bins) // 2]
+    return dict(hz=hz, inside=inside, width_hz=edge(1) - edge(-1), line_width_hz=HANN_FWHM * df,
+                over_median=peak / med if med else NAN,
+                roll_over_pitch_at_peak=math.sqrt(roll[top] / pitch[top]) if pitch[top] else NAN)
+
+
+def twist_scan(turns, noise, spans, fps, n=SCAN, hop=HOP):
+    """WobbleScenario.PeaksIn window by window: n frames every hop inside each usable run. turns: per axis the
+    frame-to-frame turns (NaN where unusable); noise: per axis the checkerboard half-difference. Each window's angle, its
+    line removed and Hann-tapered (welch's), gives each axis's rate amplitude spectrum (each bin's angle times 2 pi f).
+    An axis peaks when that spectrum's largest from REACH to below the frames' Nyquist lies in TWIST and stands above
+    twice its RMS level over LEVEL. The window is a twist when roll peaks and its roll over NARROW is at least its
+    pitch's and at least twice its noise's; the same with roll and pitch swapped is the control (a pitch-led line, which
+    the PID wobble is not, and which broadband motion makes as often). Returns each window: its start (index into
+    turns), the roll's peak Hz (a parabola through the log amplitudes), the NARROW RMS of roll, pitch and roll's noise
+    (deg), peaks, twist, control."""
+    ang = {ax: summed(d, spans) for ax, d in turns.items()}
+    nz = {ax: summed(d, spans) for ax, d in noise.items()}
+    df = fps / n
+    reach = [i for i in range(1, n // 2) if i * df >= REACH]
+    level = [i for i in reach if LEVEL[0] <= i * df <= LEVEL[1]]
+
+    def read(p):
+        amp = [math.sqrt(v) * 2 * math.pi * i * df for i, v in enumerate(p)]
+        top = max(reach, key=lambda i: amp[i])
+        lvl = math.sqrt(math.fsum(amp[i] ** 2 for i in level) / len(level))
+        hz = top * df
+        if min(amp[top - 1], amp[top + 1]) > 0:
+            a, b, c = (math.log(amp[i]) for i in (top - 1, top, top + 1))
+            hz += 0.5 * (a - c) / (a - 2 * b + c) * df if a - 2 * b + c < 0 else 0.0
+        return hz, TWIST[0] <= top * df <= TWIST[1] and amp[top] > 2 * lvl, narrow_rms(p, n, fps)[0]
+    out = []
+    for a, b in spans:
+        for s in range(a, b - n + 1, hop):
+            (hz, peaks, roll), (_, pp, pitch) = (read(welch(ang[ax], [(s, s + n)], n, True)[0]) for ax in ("roll", "pitch"))
+            nr, npi = (narrow_rms(welch(nz[ax], [(s, s + n)], n, True)[0], n, fps)[0] for ax in ("roll", "pitch"))
+            out.append(dict(start=s, hz=hz, roll=roll, pitch=pitch, noise=nr, peaks=peaks,
+                            twist=peaks and roll >= pitch and roll >= 2 * nr,
+                            control=pp and pitch >= roll and pitch >= 2 * npi))
+    return out
+
+
+def twist_events(windows, hop=HOP):
+    """Runs of twist windows, each the last one's start plus hop: [first start, last start, windows, the largest roll
+    over NARROW (deg), the median peak Hz]."""
+    ev = []
+    for w in windows:
+        if not w["twist"]:
+            continue
+        if ev and w["start"] - ev[-1][1] == hop:
+            e = ev[-1]
+            e[1], e[2], e[3] = w["start"], e[2] + 1, max(e[3], w["roll"])
+            e[4].append(w["hz"])
+        else:
+            ev.append([w["start"], w["start"], 1, w["roll"], [w["hz"]]])
+    return [e[:4] + [sorted(e[4])[len(e[4]) // 2]] for e in ev]
+
+
+def spread(text):
+    return [float(v) for v in text.split("(")[0].split(" / ")]
+
+
+def read_wobble(text):
+    """flightbench --wobble's printed cells in this tool's terms. Per cell (its section and name): the roll's and the
+    pitch's 6-14 Hz angle RMS over the seeds (min / 5 % / median / 95 % / max, deg), the median seed's roll over pitch,
+    the roll rate's 6-14 Hz RMS (deg/s), the seeds' mean roll rate spectrum's peak (Hz, deg/s), its 4-6 Hz level and
+    its 8.5-11 Hz peak (deg/s), whether it peaks there (PeaksIn), and the seeds' own peaks (Hz; their spread is the
+    nearest the bench prints to a width: the peak's scatter, not one line's own width)."""
+    cells, section, cur = [], None, None
+    for line in text.splitlines():
+        m = re.match(r"== (.+?)(?::| ==)", line)
+        if m:
+            section, cur = m.group(1), None
+            continue
+        m = re.match(r"  (\S.*):$", line)
+        if m and section:
+            cur = dict(section=section, cell=m.group(1))
+            cells.append(cur)
+            continue
+        if cur is None:
+            continue
+        if m := re.match(r"    roll 6\S14 Hz, \S+: ([^;]+);", line):
+            cur["roll"] = spread(m.group(1))
+        elif m := re.match(r"    pitch, \S+: ([^;]+); roll over pitch, the median seed's ratio ([\d.]+)", line):
+            cur["pitch"], cur["roll_over_pitch"] = spread(m.group(1)), float(m.group(2))
+        elif m := re.match(r"    roll rate 6\S14 Hz, \S+: (.+)$", line):
+            cur["roll_rate"] = spread(m.group(1))
+        elif m := re.search(r"mean spectrum peaks at ([\d.]+) Hz \(([\d.]+) \S+; its 4\S6 Hz level ([\d.]+) \S+, "
+                            r"8\.5\S11 Hz peak ([\d.]+) \S+\): (no peak|peaks)[^;]*; each seed's own peak at 8\.5\S11 Hz "
+                            r"on (\d+) of (\d+), the seeds' peaks (.+) Hz", line):
+            g = m.groups()
+            cur.update(hz=float(g[0]), peak=float(g[1]), level=float(g[2]), band_peak=float(g[3]),
+                       peaks=g[4] == "peaks", in_band=int(g[5]), seeds=int(g[6]), seed_hz=spread(g[7]))
+    return [c for c in cells if "roll" in c and "hz" in c]
 
 
 def quartiles(pairs):
@@ -191,14 +338,14 @@ def retime(c, fps, block=150):
     return fits
 
 
-def real_bounds(a, retimed):
-    """The camera's own motion per band, as [low, high] for the angle (deg) and the rate (deg/s), the way
-    hover-micro-motion.md section 2.4 bounds P's: the measured band less, in quadrature,
+def real_bounds(a, retimed, bands=BANDS):
+    """The camera's own motion per band (BANDS, or the bands given), as [low, high] for the angle (deg) and the rate
+    (deg/s), the way hover-micro-motion.md section 2.4 bounds P's: the measured band less, in quadrature,
     - the fit's random noise (the checkerboard halves), both bounds
     - the parallax beyond that noise (top against bottom), the low bound only
     - the field pick, the low bound only, and only when the frames were not retimed
-    - in the 4-15 Hz band, the glitches: scaled by the steadiest quartile's h over all h (the low bound by the
-      smallest such ratio over the fit's diagnostics, the high bound by the largest)."""
+    - in a band from 4 Hz up (4-15 Hz, 6-14 Hz), the glitches: scaled by the steadiest quartile's h over all h (the
+      low bound by the smallest such ratio over the fit's diagnostics, the high bound by the largest)."""
     q = [v[0] / a["h_rms"] for v in a.get("h_by", {}).values() if v[0] == v[0]] if a.get("h_rms") else []
     out = {}
     for kind in ("angle", "rate"):
@@ -207,7 +354,7 @@ def real_bounds(a, retimed):
             n = a[f"noise_{kind}"][j]
             px = max(0.0, a[f"parallax_{kind}"][j] ** 2 - n * n)
             pk = 0.0 if retimed else a[f"pick_{kind}"][j] ** 2
-            g_lo, g_hi = (min(min(q), 1.0), min(max(q), 1.0)) if (q and BANDS[j][0] >= 4) else (1.0, 1.0)
+            g_lo, g_hi = (min(min(q), 1.0), min(max(q), 1.0)) if (q and bands[j][0] >= 4) else (1.0, 1.0)
             hi.append(math.sqrt(max(0.0, (m * g_hi) ** 2 - n * n)))
             lo.append(math.sqrt(max(0.0, (m * g_lo) ** 2 - n * n - px - pk)))
         out[f"real_{kind}"] = list(zip(lo, hi))
@@ -219,6 +366,7 @@ def analyse(c, segments, timing=True):
     t = c["time_s"]
     fps = (n_all - 1) / (t[-1] - t[0])
     out = dict(fps=fps, segments={}, retimed=retime(c, fps) if timing else [])
+    retimed = bool(out["retimed"]) and all(f[5] for f in out["retimed"])
     for name, first, last in segments:
         lo, hi = max(first - 1, 1), min(last, n_all)            # 0-based, [lo, hi); frame 1 has no turn
         ok = [c["conf_roll"][i] >= CONF and not c["near_loss"][i] and c["d_roll_deg"][i] == c["d_roll_deg"][i]
@@ -239,6 +387,7 @@ def analyse(c, segments, timing=True):
                    zoom_per_s=med("zoom") * fps, n_fields=med("n_fields"))
         trip = [lo + i for i in range(1, hi - lo - 1) if ok[i - 1] and ok[i] and ok[i + 1]
                 and not any(c["dup"][lo + j] for j in (i - 1, i, i + 1))]
+        psd, turns, checker = {}, {}, {}
         for axis in AXES:
             d = [c[f"d_{axis}_deg"][lo + i] if v else NAN for i, v in enumerate(ok)]
             rates = [v * fps for v in d if v == v]
@@ -256,12 +405,17 @@ def analyse(c, segments, timing=True):
                         out_.append(0.5 * (x1 + sign * x2) if x1 == x1 and x2 == x2 else 0.0)
                     return out_
                 ang, rate, pa, nw = spectra(d, spans, nwin, fps)
-                na, nr, _, _ = spectra(series(("a", "b"), -1), spans, nwin, fps)
-                xa, xr, _, _ = spectra(series(("top", "bot"), -1), spans, nwin, fps)
+                checker[axis], turns[axis] = series(("a", "b"), -1), d
+                na, nr, pn, _ = spectra(checker[axis], spans, nwin, fps)
+                xa, xr, px, _ = spectra(series(("top", "bot"), -1), spans, nwin, fps)
                 ka, kr = white_angle_bands(sd * PICK_S, nwin, fps)
                 a.update(windows=nw, angle=ang, rate=rate, noise_angle=na, noise_rate=nr, parallax_angle=xa,
                          parallax_rate=xr, pick_angle=ka, pick_rate=kr,
                          angle_peak_hz=max(range(1, len(pa)), key=lambda i: pa[i]) * fps / nwin)
+                psd[axis] = pa
+                flat = [2 * (sd * PICK_S) ** 2] * (nwin // 2 + 1)
+                nb = {k: narrow_rms(q, nwin, fps) for k, q in (("", pa), ("noise_", pn), ("parallax_", px), ("pick_", flat))}
+                a["narrow"] = {f"{k}{kind}": [nb[k][j]] for k in nb for j, kind in enumerate(("angle", "rate"))}
             res = ws.residual(summed(d, spans), spans, fps)
             if sum(1 for v in res if v == v) >= 60:
                 ev = ws.summarize_events(ws.events(res, fps))
@@ -280,8 +434,19 @@ def analyse(c, segments, timing=True):
                 a.update(h_rms=hrms, h_kurtosis=ws.kurtosis(h), h_top5_share=math.fsum(v * v for v in top) / math.fsum(v * v for v in h),
                          h_by=q, glitch_floor=max(0.0, max(1 - (v[0] / hrms) ** 2 for v in q.values() if v[0] == v[0])) if hrms else NAN)
             if "angle" in a:
-                a.update(real_bounds(a, retimed=bool(out["retimed"]) and all(f[5] for f in out["retimed"])))
+                a.update(real_bounds(a, retimed=retimed))
+                a["narrow"].update(real_bounds({**a, **a["narrow"]}, retimed=retimed, bands=(NARROW,)))
             seg["axes"][axis] = a
+        if "roll" in psd and "pitch" in psd:
+            r, p = seg["axes"]["roll"]["narrow"]["angle"][0], seg["axes"]["pitch"]["narrow"]["angle"][0]
+            seg["narrow"] = dict(narrow_peak(psd["roll"], psd["pitch"], nwin, fps), roll_over_pitch=r / p if p else NAN)
+        if longest >= SCAN:
+            win = twist_scan(turns, checker, spans, fps)
+            ev = [[lo + e[0] + 1, lo + e[1] + SCAN] + e[2:] for e in twist_events(win)]
+            seg["twist"] = dict(windows=len(win), peaks=sum(w["peaks"] for w in win), twists=sum(w["twist"] for w in win),
+                                controls=sum(w["control"] for w in win), events=ev, per_min=60 * len(ev) / seg["seconds"],
+                                roll_median=sorted(w["roll"] for w in win)[len(win) // 2],
+                                noise_median=sorted(w["noise"] for w in win)[len(win) // 2])
         out["segments"][name] = seg
     return out
 
@@ -316,18 +481,58 @@ def report(o):
                 q = " ".join(f"{k} {v[3] / v[0]:.2f}" for k, v in a["h_by"].items() if v[0] == v[0] and v[0] > 0)
                 print(f"    h {a['h_rms']:.4f} deg, kurtosis {a['h_kurtosis']:.2f}, top 5 % {a['h_top5_share']:.0%}; "
                       f"top/bottom quartile by fit change: {q}; glitch share >= {a['glitch_floor']:.0%}")
+            if "narrow" in a:
+                w = a["narrow"]
+                (lo_, hi_), (rl, rh) = w["real_angle"][0], w["real_rate"][0]
+                print(f"    {NARROW[0]:g}-{NARROW[1]:g} Hz: angle {w['angle'][0]:.4f} deg (noise {w['noise_angle'][0]:.4f}, "
+                      f"parallax {w['parallax_angle'][0]:.4f}, pick {w['pick_angle'][0]:.4f}; real {lo_:.4f}-{hi_:.4f}); "
+                      f"rate {w['rate'][0]:.2f} deg/s (real {rl:.2f}-{rh:.2f})")
+        if "narrow" in s:
+            w = s["narrow"]
+            print(f"  {NARROW[0]:g}-{NARROW[1]:g} Hz roll peak {w['hz']:.2f} Hz{'' if w['inside'] else ' (at the band edge)'}, "
+                  f"width {w['width_hz']:.2f} Hz (a line reads "
+                  f"{w['line_width_hz']:.2f}), x{w['over_median']:.1f} the band's median; roll/pitch {w['roll_over_pitch']:.2f} "
+                  f"(at the peak {w['roll_over_pitch_at_peak']:.2f}); the recorder's field-step line sits at {o['fps'] / 3:.2f} Hz")
+        if "twist" in s:
+            t = s["twist"]
+            print(f"  twist scan ({SCAN} frames every {HOP}): {t['peaks']} of {t['windows']} windows peak at "
+                  f"{TWIST[0]:g}-{TWIST[1]:g} Hz above twice their {LEVEL[0]:g}-{LEVEL[1]:g} Hz level, {t['twists']} twists "
+                  f"(pitch-led, the control: {t['controls']}); "
+                  f"roll {NARROW[0]:g}-{NARROW[1]:g} Hz median {t['roll_median']:.4f} deg, noise {t['noise_median']:.4f}; "
+                  f"{len(t['events'])} events ({t['per_min']:.1f}/min)")
+            for a_, b_, n_, r_, hz_ in t["events"]:
+                print(f"    f{a_}-{b_}: {n_} windows, roll up to {r_:.4f} deg, peak {hz_:.2f} Hz")
+
+
+def report_sim(cells):
+    print(f"flightbench --wobble, in the same terms ({NARROW[0]:g}-{NARROW[1]:g} Hz; the seeds' median, 5-95 %):")
+    for c in cells:
+        r, p, rr, sh = c["roll"], c["pitch"], c["roll_rate"], c["seed_hz"]
+        print(f"  {c['section']}, {c['cell']}: roll {r[2]:.4f} deg ({r[1]:.4f}-{r[3]:.4f}), pitch {p[2]:.4f}, "
+              f"roll/pitch {c['roll_over_pitch']:.2f}; roll rate {rr[2]:.2f} deg/s; the mean spectrum's peak {c['hz']:.1f} Hz, "
+              f"its 8.5-11 Hz peak x{c['band_peak'] / c['level']:.1f} its 4-6 Hz level ({'peaks' if c['peaks'] else 'no peak'}); "
+              f"the seeds' peaks {sh[1]:.1f}-{sh[3]:.1f} Hz, at 8.5-11 Hz on {c['in_band']} of {c['seeds']}")
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="motion_bands.py", description=__doc__.split("\n")[0])
-    src = p.add_mutually_exclusive_group(required=True)
+    src = p.add_mutually_exclusive_group()
     src.add_argument("--letter", type=letter, help="read reference/_frames/<letter>/motion.csv")
     src.add_argument("--csv", help="a track_motion.py log")
-    p.add_argument("--segment", type=parse_segment, action="append", required=True, help="NAME=FIRST-LAST (frames)")
+    p.add_argument("--segment", type=parse_segment, action="append", help="NAME=FIRST-LAST (frames)")
     p.add_argument("--no-retime", action="store_true", help="keep the frames' uniform clock (no field-step fit)")
     p.add_argument("--json", help="also write the numbers here (inside reference/_frames/ when --letter is used)")
+    p.add_argument("--sim", help="flightbench --wobble's printed output, read in the same terms (alone or with a clip)")
     p.add_argument("--root", default=str(REPO_ROOT), help="repo root holding reference/ (default: this checkout)")
     args = p.parse_args(argv)
+    if not (args.letter or args.csv or args.sim):
+        p.error("one of --letter, --csv or --sim is required")
+    if (args.letter or args.csv) and not args.segment:
+        p.error("--segment is required with --letter or --csv")
+    if args.sim:
+        report_sim(read_wobble(Path(args.sim).read_text(encoding="utf-8", errors="replace")))
+        if not (args.letter or args.csv):
+            return 0
     try:
         path = Path(args.csv) if args.csv else frames_dir(args.root) / args.letter / "motion.csv"
         if not path.is_file():
