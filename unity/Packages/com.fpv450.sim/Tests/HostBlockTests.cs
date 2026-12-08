@@ -143,7 +143,7 @@ namespace Fpv450.Sim.Tests
             byte[] log = Fly(new ReportingHost(), true, out LogHeader written);
             FlightSummary s = FlightSummary.Read(new MemoryStream(log));
             Assert.That(s.Complete, s.CutReason);
-            Assert.That(s.Header.FormatVersion, Is.EqualTo(73));
+            Assert.That(s.Header.FormatVersion, Is.EqualTo(74));
 
             HostState start = s.Header.Host;
             Assert.That(start, Is.Not.Null, "the host state entry");
@@ -285,10 +285,11 @@ namespace Fpv450.Sim.Tests
 
             header.FormatVersion = LogFormat.Format72;
             header.Host = null;
+            header.StepFields = LogFormat.Format73StepFields; // since format 74 each record its first 3536 bytes (w26-pid-wobble 1.2)
             byte[] head = header.Encode();
             var old = new MemoryStream();
             old.Write(head, 0, head.Length);
-            old.Write(log, (int)headerLength, close - (int)headerLength);
+            FlightLogTests.WriteFormat73Blocks(old, log, (int)headerLength, close);
             old.Write(log, end, log.Length - end);
             byte[] format72 = old.ToArray();
             Assert.That(BitConverter.ToUInt32(format72, 8), Is.EqualTo((uint)LogFormat.Format72), "the prologue's version");
