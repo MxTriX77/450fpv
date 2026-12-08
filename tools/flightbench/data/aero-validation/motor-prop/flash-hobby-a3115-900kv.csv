@@ -1,0 +1,28 @@
+# source: flash-hobby-a3115, the Flash Hobby Arthur A3115 900 KV motor's "Test Data" table as a reseller's product page prints it (the maker's bench)
+# url: https://www.flyingtech.co.uk/product/flash-hobby-arthur-3115-900kv-6s-multirotor-brushless-motor/
+# motor: Flash Hobby Arthur A3115 900 KV; the page's specification: 12N14P, stator 31 x 15 mm, internal resistance 0.046 ohm, 117 g, 3-6S; no no-load current is given
+# props: FH1050, GF1050 and HQ1050, as the table names them: 10 x 5 propellers; the page does not give their blade counts. GF1050 and HQ1050 match the Gemfan 1050 and the HQProp 10x5x3, both sold with 3 blades; FH1050 is the maker's own and its blade count is not published
+# what: static bench rows by throttle: supply voltage, supply current, electrical power, propeller speed, thrust, thrust per electrical watt and the motor's surface temperature
+# conditions: the page's note: "The test condition of temperature is motor surface temperature in 100% throttle while the motor run 15 s. environment temperature 26 degC"; no air pressure or density, no ESC, no statement of what the throttle per cent is of
+# label: measured (a maker's bench, conditions incomplete)
+# read: from the page's HTML table, row for row, on 2026-12-08
+# note: drone.json's resistance_ohm, 0.11 ohm, was derived from this table's FH1050 rows, so those rows cannot also validate it
+motor,prop,throttle_pct,supply_v,supply_current_a,power_electric_w,rpm,thrust_g,efficiency_g_per_w,motor_temperature_c,source,locator
+a3115-900kv,FH1050,50,25.12,11.93,299.6,9027,1410,4.71,35.1,flash-hobby-a3115,Test Data table
+a3115-900kv,FH1050,60,25.06,19.03,476.9,10479,1962,4.11,35.9,flash-hobby-a3115,Test Data table
+a3115-900kv,FH1050,70,24.97,28.37,708.2,11803,2549,3.60,37.1,flash-hobby-a3115,Test Data table
+a3115-900kv,FH1050,80,24.86,39.52,982.6,13011,3108,3.16,38.0,flash-hobby-a3115,Test Data table
+a3115-900kv,FH1050,90,24.75,51.76,1280.9,13956,3628,2.83,40.0,flash-hobby-a3115,Test Data table
+a3115-900kv,FH1050,100,24.62,65.26,1606.6,14691,4074,2.54,44.0,flash-hobby-a3115,Test Data table
+a3115-900kv,GF1050,50,25.12,12.58,316.1,8941,1503,4.76,29.6,flash-hobby-a3115,Test Data table
+a3115-900kv,GF1050,60,25.05,19.88,497.9,10378,2052,4.12,30.5,flash-hobby-a3115,Test Data table
+a3115-900kv,GF1050,70,24.96,29.69,741.1,11647,2634,3.55,31.8,flash-hobby-a3115,Test Data table
+a3115-900kv,GF1050,80,24.85,41.05,1020.0,12825,3234,3.17,33.5,flash-hobby-a3115,Test Data table
+a3115-900kv,GF1050,90,24.74,53.47,1322.6,13713,3760,2.84,36.3,flash-hobby-a3115,Test Data table
+a3115-900kv,GF1050,100,24.60,66.94,1646.9,14391,4205,2.55,39.1,flash-hobby-a3115,Test Data table
+a3115-900kv,HQ1050,50,25.10,14.29,358.6,8678,1588,4.43,32.8,flash-hobby-a3115,Test Data table
+a3115-900kv,HQ1050,60,25.02,22.44,561.3,10006,2146,3.82,33.4,flash-hobby-a3115,Test Data table
+a3115-900kv,HQ1050,70,24.93,32.34,806.1,11162,2732,3.39,34.8,flash-hobby-a3115,Test Data table
+a3115-900kv,HQ1050,80,24.81,45.52,1129.0,12134,3295,2.92,36.8,flash-hobby-a3115,Test Data table
+a3115-900kv,HQ1050,90,24.69,58.54,1445.2,12825,3736,2.59,39.5,flash-hobby-a3115,Test Data table
+a3115-900kv,HQ1050,100,24.55,72.04,1768.9,13363,4079,2.31,42.9,flash-hobby-a3115,Test Data table

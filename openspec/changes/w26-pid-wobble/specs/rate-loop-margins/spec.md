@@ -10,7 +10,7 @@ The rate loop's margins as a measured, tested quantity; how they move with the f
 The tools SHALL give, for roll, pitch and yaw in a named flight state, the rate loop's gain crossover, phase margin, phase crossover, gain margin and the peak of 1/(1 + L). They SHALL take the controller from the flown filter sections, gains and state, and the plant from the sim's own propulsion at that state, checked against the response identified in a flown hover. They SHALL print the map over cargo, throttle state, pack charge and tune. Nothing SHALL be added to the sim core for it.
 
 #### Scenario: The light hover
-- **WHEN** the exact build (no per-flight draws) with 1 kg of cargo and a full pack hovers in still air and the loop is measured from 4 to 14 Hz
+- **WHEN** the exact build (no per-flight draws) with 1 kg of cargo and a full pack hovers in still air and the loop is measured from 0.5 to 40 Hz (yaw's crossovers lie at 1.5 and 18.5 Hz)
 - **THEN** roll crosses unity gain at 6.5 ± 0.7 Hz with 24 ± 5° of phase margin and reaches −180° at 10.8 ± 0.8 Hz with 5.8 ± 1.2 dB of gain margin; the peak of 1/(1 + L) is 2.9 ± 0.5 between 7 and 9 Hz; pitch's gain margin is at least 1 dB above roll's and yaw's at least 12 dB above it
 
 #### Scenario: The envelope's ends
@@ -23,7 +23,7 @@ The tools SHALL give, for roll, pitch and yaw in a named flight state, the rate 
 
 #### Scenario: The ring-down agrees with the map
 - **WHEN** a roll setpoint doublet of ±20 °/s, 60 ms a side, is flown in the light hover with feedforward off
-- **THEN** the roll rate rings at 7.9 ± 1.0 Hz and each peak is 0.33 ± 0.10 of the one before on the same side (a damping ratio of one over twice the map's peak)
+- **THEN** the roll rate rings at the frequency of the closed loop's pole continued from the map (7.3 Hz) and each peak-to-peak swing is the pole's decay a cycle (0.20) of the one a cycle before, each within how far that pole moves when the loop is changed by the plant check's own 5 % and 3° (± 0.28 Hz, ± 0.05); and the decay read as a damping ratio of one over twice the map's peak (0.36) falls outside that band
 
 #### Scenario: Without the filter chain the loop is well damped
 - **WHEN** the light hover is measured with every gyro and D-term filter off
