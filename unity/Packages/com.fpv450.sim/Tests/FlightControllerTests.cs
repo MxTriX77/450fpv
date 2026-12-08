@@ -77,6 +77,48 @@ namespace Fpv450.Sim.Tests
                 "rc.c's auto cutoffs at the 250 Hz link: 250 × 1.5/(1 + 50/10) and 250 × 1.5/(1 + 30/10), truncated");
         }
 
+        // w26-pid-wobble 1.2: the loop on one reading (model 112's, FlightSetup.Gyro null) is the loop on two samples with the
+        // half loop's the midpoint of the last reading and this one, bit for bit: every state, duty and term, armed, the sticks
+        // moving, the gyro and the motors' speeds changing every loop (so the RPM filter and the D term see them).
+        [Test]
+        public void OneReadingIsTwoSamplesWithTheMidpoint()
+        {
+            FlightController one = Controller(), two = Controller();
+            var a = new FcState();
+            var b = new FcState();
+            var start = new Axes3 { Roll = 3.25, Pitch = -1.5, Yaw = 0.75 };
+            one.Reset(ref a, start);
+            two.Reset(ref b, start);
+            bool armedA = false, armedB = false;
+            Corners dutyA = default, dutyB = default;
+            var lossA = new MixerLoss();
+            var lossB = new MixerLoss();
+            for (int loop = 0; loop < 4000; loop++)
+            {
+                var k = new StickSample { Arm = loop >= 40, Throttle = loop >= 200 ? 0.4 + 0.1 * (loop % 331) / 331.0 : 0, Roll = loop % 97 / 200.0, Yaw = -(loop % 53) / 150.0 };
+                if (FlightController.IsFrameLoop(loop))
+                {
+                    one.Frame(ref a, ref armedA, k);
+                    two.Frame(ref b, ref armedB, k);
+                }
+                var gyro = new Axes3 { Roll = 40 * Math.Sin(loop * 0.0137) + loop % 7 * 0.3, Pitch = -25 * Math.Cos(loop * 0.0091), Yaw = loop % 13 - 6.5 };
+                double w = 900 + loop % 250;
+                var speed = new Corners { RearRight = w, FrontRight = w + 11, RearLeft = w - 7, FrontLeft = w + 3 };
+                var half = new Axes3
+                {
+                    Roll = 0.5 * (b.GyroPrev.Roll + gyro.Roll), Pitch = 0.5 * (b.GyroPrev.Pitch + gyro.Pitch), Yaw = 0.5 * (b.GyroPrev.Yaw + gyro.Yaw),
+                };
+                one.Loop(ref a, armedA, gyro, speed, ref dutyA, ref lossA);
+                two.Loop(ref b, armedB, half, gyro, speed, ref dutyB, ref lossB);
+                Assert.That(a, Is.EqualTo(b), "the state at loop " + loop);
+                for (int c = 0; c < 4; c++)
+                    Assert.That(BitConverter.DoubleToInt64Bits(dutyA[c]), Is.EqualTo(BitConverter.DoubleToInt64Bits(dutyB[c])), "motor " + c + "'s duty at loop " + loop);
+                Assert.That((one.PTerm, one.DTerm, one.FTerm), Is.EqualTo((two.PTerm, two.DTerm, two.FTerm)), "the terms at loop " + loop);
+            }
+            Assert.That(armedA, Is.True);
+            Assert.That(dutyA.RearRight, Is.GreaterThan(0), "flown armed");
+        }
+
         // pid.h PTERM_SCALE, ITERM_SCALE, DTERM_SCALE, FEEDFORWARD_SCALE (Betaflight 4.5.0 lines 44–46 and 50) on the
         // builder's PIDs (pid_init.c pidInitConfig, lines 275–278: F also × 0.01; then yaw's I × 2.5 without integrated yaw).
         [Test]
