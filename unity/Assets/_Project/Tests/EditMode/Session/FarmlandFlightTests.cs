@@ -226,14 +226,17 @@ namespace Fpv450.Tests.Session
         // model 99 (w15-player-physics 1.1): in Windy the line laid behind the fourth leg lies over Pine006_01 (object 207, a
         // pine under 3 m, 13 m downwind of the drone's line), slips over its twigs and wears through there at 78 s (82 s with
         // the legs drawn), 12.6 N at the break, so the failsafe drops the drone at 1:19.7. That is the line's physics, not the
-        // ground's or the replay's this scenario holds; in Calm the line lies still and the route is flown in 124 s.
+        // ground's or the replay's this scenario holds; in Calm the line lies still and the route is flown in 124 s. Seed 0x3112
+        // since model 108's liftoff law (D-121, p7d-tether design 26): 0x3110's climb reads 1.46 of the weight over the liftoff's
+        // window, a 22.5 % chance, against its draw of 0.018 (stream fiber.liftoff), so its line parts at the spool's exit lip at
+        // 2.8 s and the failsafe drops the drone at 4.3 s (model 111); 0x3112 flies the route and lands.
         [Test, Timeout(600000)]
         public void AFlightOverTheHillsReplays()
         {
             var clock = new ManualClock { Now = 1000000 };
             SessionInputs inputs = Inputs(clock);
             inputs.Choices = new FlightChoices { StartPoint = "village", Legs = true, Payload = 1.0, Wind = WindLevel.Calm, Rain = Rain.Sunny, TimeOfDay = 12 };
-            inputs.NewSeed = () => 0x3110;
+            inputs.NewSeed = () => 0x3112;
             var session = new FlightSession(inputs);
             void Run(int ms, KeyboardKeys keys)
             {
