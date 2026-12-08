@@ -697,8 +697,9 @@ namespace Fpv450.Sim.Tests
         /// GoldenFlightTests.OnModel112sGyroEachGoldenIsModel112s. Each golden's default layout, so every kept audit flies model 112's
         /// gyro; the current pins fly LogFormat.StepSize. Frozen at the board's gyro's re-record (model 113) as model 112's audited
         /// pins (w24-flight-fixes 1.2 and the w25 contact fixes). The range's is model 112's flight, 0x8D0D6E817EA1CE40 (its audit at
-        /// RangeHash), not RangeHash, which is held at model 111's for the capsule-carry fix: that fix moves this flight too, so it
-        /// re-pins Model112RangeHash with RangeHash.</summary>
+        /// RangeHash). The capsule-carry fix (w26-contact-step 1.14) kept #339's carry and moved no golden, so it stays model 112's
+        /// flight; since model 116 (1.17) it is flown with model 115's nearest face in the straw (ContactSpec.LayerFace off), which
+        /// leaves it from step 7741.</summary>
         public const int Model112Layout = LogFormat.Model112StepSize;
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
@@ -2001,14 +2002,32 @@ namespace Fpv450.Sim.Tests
         // ideal gyro 0.2023 m on 5 pairs after 5 impacts, and the noise alone parts two flights by 72 mm and 12° there, the window in which
         // #339's carry moved it at model 112 (from step 9171). With the board's gyro its at-rest check passes (0.218 mm/s), so
         // TheRangeGoldenFlightIsPinned fails on the held pin alone; the capsule-carry fix re-pins it from model 113's flight.
-        public const ulong RangeHash = 0xBAE1C52EA6391496UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
+        // Model 116 (the w26 line's integration: w26-contact-step 1.14, 1.16 and 1.17 on the gyro's 113): re-pinned, was model 111's
+        // 0xBAE1C52EA6391496 (held). Audited case by case, each move by its own switch on this build: with model 115's nearest face
+        // (ContactSpec.LayerFace off) it is model 113's flight, Model113RangeHash, every record and event (the kept test
+        // WithModel115sFaceTheRangeGoldenIsModel113s), so 1.14's pair table and 1.16's sockets move nothing here; with model 112's
+        // gyro as well it is Model112RangeHash (OnModel112sGyroEachGoldenIsModel112s); and with model 111's carry too (58533438
+        // reverted, a temporary edit, not kept) it is 0xE23D6094C5E2FFAE, the canister alone that model 112's audit found. So the
+        // carry held since model 112 is the whole of the move not audited before (from step 9171, at most 9.1 mm and 1.18°), and
+        // 1.14 kept it. The face (1.17) moves it from step 7741, the first dip into the straw at 0.225 m (25 nm, under 0.11 mm
+        // until the landing at step 9166), then at most 61.0 mm (step 9371) and 3.96° (step 9286) from model 113's flight, the
+        // ends 32.1 mm apart: no leg's tube presses a tile's far face, so it rests on its four tips 0.2074 m up (4 pairs, 4.41
+        // mm/s at 12 s) where model 113's sank 29.7 mm deeper onto 10 pairs (0.218 mm/s), 4 impacts each. With the face the
+        // board's gyro moves the landing by under 1 mm (0.82 mm and 0.12° against the flight on model 112's gyro) where model 113's
+        // landing parted them by 59 mm.
+        // Model 113: 0xFF2E6AC731C5E329 (Model113RangeHash). Model 111: 0xBAE1C52EA6391496.
+        public const ulong RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>
         public const ulong Model76RangeHash = 0xAF745CC52447E017UL;
 
         /// <summary>Model 32's range golden (the pin before p7a-ground 1.12) and its flight in Rain with surfaces.json (1.13's,
-        /// rolled 17.6° on wet straw), which the flight without the layers' area laws keeps (WithoutTheAreaLaws).</summary>
-        public const ulong Model32RangeHash = 0xC79B60F487AEB8B6UL, Model32RainRangeHash = 0x20B0DB29D33AD18EUL;
+        /// rolled 17.6° on wet straw), which the flight without the layers' area laws keeps (WithoutTheAreaLaws). Since model 116
+        /// the Rain flight on #339's carry (58533438, model 112), Model32RainRangeOn112Hash: with model 111's carry (58533438 reverted,
+        /// a temporary edit, not kept) it is model 32's bit for bit, so the carry is its whole move (from step 9226, at most 30.6 mm
+        /// and 8.86°, the ends 30.4 mm apart, 0.1897 m up on 27 pairs against 0.1922 on 22); dry the carry changes no bit.</summary>
+        public const ulong Model32RangeHash = 0xC79B60F487AEB8B6UL, Model32RainRangeHash = 0x20B0DB29D33AD18EUL,
+            Model32RainRangeOn112Hash = 0x8C54AFFC68926AFDUL;
 
         // D-081: S04's far layer (its base maps, mask maps, far slot and cross-fade in its metadata) moves the content from
         // 0x6114242E06475FB5 alone: every worldbench query hash is unchanged and physics reads none of it. With p7a-ground
@@ -2087,6 +2106,11 @@ namespace Fpv450.Sim.Tests
         /// 0xA1FF085091A019CD, 0xB10D9A860D4431C0, 0x8C1E6B066F143A67, 0x2A0283BBFE59FD84, 0x80C73DBA130C6903).</summary>
         public const ulong Model25PoweredHash = 0x67788361104F58BBUL, Model25RainPoweredHash = 0x4D876EF3F328F9ADUL,
             Model25ContactHash = 0x0F21FF2A28BA0E16UL, Model25TumbleHash = 0x6712A54D0FDA7F84UL, Model25RangeHash = 0x0D5350CB2E68C6B8UL;
+
+        /// <summary>Model 25's range flight on #339's carry (58533438, model 112), which OnModel22sDroneEachGoldenIsModel25s keeps since
+        /// model 116: with model 111's carry (58533438 reverted, a temporary edit, not kept) the flight is Model25RangeHash bit for bit,
+        /// so the carry is its whole move: from step 9142, at most 0.17 mm and 0.048°, the ends 0.03 mm apart, the same 3 impacts.</summary>
+        public const ulong Model25RangeOn112Hash = 0x4DA7F341C2742D77UL;
 
         /// <summary>p7f-damage 1.2's kept audit (GoldenFlightTests.WithThePitchOffAndTheRodsInertiaEachGoldenIsModel26s): with the
         /// blades' pitch draws off and the flapping's inertia at the rod, or without props.blade, each golden flies model 26's

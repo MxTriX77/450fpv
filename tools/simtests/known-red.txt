@@ -20,26 +20,17 @@
 # w26-contact-step 1.17 (model 116): off the list, StemLiftoffTests.ALiftoffFromTheRangesStrawIsFlown (held by 1.16 for the mat's tube
 # pairs). A part inside a straw tile presses the face it came in by: at rest on S04 in the storm the legs carry 44.6 N for the 45.2 N
 # drone (StemLiftoffTests.AtRestOnTheStrawTheLegsCarryTheDronesWeight), no socket goes, and seed 1 vertical is off at 0.477 s.
+# Model 116's integration (1.14, 1.16 and 1.17 merged on the gyro's 113): off the list, the three range names held for the
+# capsule-carry fix. 1.14 kept #339's carry by depth, and on this build with model 111's carry (58533438 reverted, a temporary edit)
+# each flies its old pin bit for bit, so the carry is the whole of their held move; re-pinned on it, each audit in GoldenFlights:
+# GoldenFlightTests.OnModel22sDroneEachGoldenIsModel25s (range Model25RangeOn112Hash 0x4DA7F341C2742D77, from step 9142),
+# GoldenFlightTests.WithoutTheAreaLawsTheRangeGoldenIsModel32s (Rain Model32RainRangeOn112Hash 0x8C54AFFC68926AFD, from step 9226;
+# dry unmoved) and GoldenFlightTests.TheRangeGoldenFlightIsPinned (RangeHash 0x2ACBDB4C4B45216E, its other moves each split off by
+# its own switch: 1.17's face, Model113RangeHash; the board's gyro, Model112RangeHash; the canister, 0xE23D6094C5E2FFAE as model
+# 112's audit found; at rest on its four tips, 4.41 mm/s at 12 s). RuinContactTests' doorway flight now flies model 112's gyro
+# (FlightSetup.Gyro null), where it lodges in the window frame that 1.14's table was proved on.
 # Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
-# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
-# The carry is this audit's whole move: model 22's drone's range flight leaves model 25's pin at step 9142 (at most 0.17 mm and 0.05°).
-# Model 113: it flies model 112's gyro (an older record), so the board's gyro does not move it: the range reads 0x4DA7F341C2742D77
-# against model 25's 0x0D5350CB2E68C6B8.
-Fpv450.Sim.Tests.GoldenFlightTests.OnModel22sDroneEachGoldenIsModel25s
-# Red since the base by its at-rest check, 16.3 mm/s at 12 s against the landings' 1 cm/s (15.5 on 111), before its pin. Since
-# w26-contact-step 1.17 (model 116) that check passes, 4.37 mm/s: the speed was the leg tubes' pairs on the mat tiles' bottom faces
-# (ContactTests.InTheRangeLandingNoTubePressesAFarFace). Red by its pin alone: held at model 111's for the capsule-carry fix (PR #339's
-# carry, 58533438), which moves it from step 9171, and 1.17's face from step 9166; re-pinned with 1.12.
-# Model 113: the flight is 0xFF2E6AC731C5E329 (model 112's, 0x8D0D6E817EA1CE40, is GoldenFlights.Model112RangeHash, which the fix
-# re-pins too). Its at-rest check now passes (0.218 mm/s at 12 s, on 10 pairs 0.1778 m up), so it fails on the held pin alone.
-Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
-# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
-# The carry is this audit's whole move: the range flight in Rain without the area laws leaves model 32's pin at step 9226 (at most
-# 30.6 mm and 8.9°); dry it is still model 32's.
-# Model 113: it flies model 112's gyro (an older record), so the board's gyro does not move it: in Rain 0x8C54AFFC68926AFD against
-# model 32's 0x20B0DB29D33AD18E; dry still model 32's.
-Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheAreaLawsTheRangeGoldenIsModel32s
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 # Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
