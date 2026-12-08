@@ -321,8 +321,16 @@ namespace Fpv450.Sim.Log
         ///    block (CloseBlock) before the end block: the host's state as the log closes and each of the step's phases' mean,
         ///    p50, p99 and max (PhaseTimes). The record, the events, the end block and every other header entry are 72's, so this
         ///    build still reads and replays a format-72 log (Format72: neither the entry nor the block) and a format-69 one.
+        /// 74: w26-pid-wobble 1.2, the gyro on the board (model 113, on 73; assigned by the orchestrator): after 73's 3536 bytes the
+        ///    controller's last loop's P, D and feedforward terms per axis (fc.pterm, fc.dterm, fc.fterm; 72 bytes, 3608 in all), and
+        ///    the header's gyro entry (tag 40: the sensor's filters, noise density, codes per °/s and chain; a log without it read
+        ///    model 112's ramp). The events, the end block and every other header entry are 73's, so this build still reads and
+        ///    replays a format-73, 72 or 69 log over its 3536-byte record (Format73StepFields, Model112StepSize).
         /// </summary>
-        public const int Version = 73;
+        public const int Version = 74;
+
+        /// <summary>The format before the loop's terms, read as well (its record the first Model112StepSize bytes of 74's).</summary>
+        public const int Format73 = 73;
 
         /// <summary>The format before the host state and the phases, read as well (73's layouts; no host state entry, no close block).</summary>
         public const int Format72 = 72;
@@ -1118,8 +1126,15 @@ namespace Fpv450.Sim.Log
         ///    EventKind.SetDown (44) in the first step. FiberLine.Launch's spacing stops where a step no longer lowers the
         ///    material coordinate (a launch far from the origin threw). Every legs-on start moves: its play is taken up at
         ///    the start instead of in its first steps.
+        /// 113: the gyro on the board (w26-pid-wobble 1.2, design 10, D-TBD-3, on 112; format 74). The controller reads the board's
+        ///    rate at its own 8 kHz instants, at each loop and at the half loop before it, from the step's true rate turned by each
+        ///    sub-step's own rotor moment and the last step's other moment held, with the modes' elastic turn carried forward by
+        ///    their last acceleration (no lag from the plant's step: model 112's ramp read 0.75 ms late at the last loop), through
+        ///    the ICM-42688-P's chain as Betaflight 4.5 sets it (GyroSensor: the rate noise from stream imu.noise, the 258 Hz
+        ///    anti-alias and 2096 Hz output sections, 16.4 codes per °/s and the code's range). FlightSetup.Gyro null flies model
+        ///    112's ramp, bit for bit over its 3536 bytes (the kept audits); its Chain off is the ideal gyro (a known-wrong).
         /// </summary>
-        public const int ModelVersion = 112;
+        public const int ModelVersion = 113;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1147,8 +1162,13 @@ namespace Fpv450.Sim.Log
         /// line (p7d-tether 1.6), then the blades' strikes (p7f-damage 1.3), then the legs' state (p7g-legs 1.2), then each
         /// leg's side give, jaws and hanging fold (1.3), then each leg's lean (1.4), then the resting blades' loads and
         /// deflections (p7f-damage 1.3b), then the motors' bells (1.5), then the shafts and the bearings (1.6), then the motors'
-        /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses).</summary>
-        public const int StepSize = 3536, EventSize = 72, EndSize = 96;
+        /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
+        /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2).</summary>
+        public const int StepSize = 3608, EventSize = 72, EndSize = 96;
+
+        /// <summary>The record before the loop's terms (models 70–112's, formats 65–73: through the arms' block), over which a flight
+        /// on model 112's gyro (FlightSetup.Gyro null) keeps model 112's bits, and a format-73, 72 or 69 log's whole record.</summary>
+        public const int Model112StepSize = 3536;
 
         /// <summary>A format-69 log's end block: the six counts, without the step times.</summary>
         public const int Format69EndSize = 48;
@@ -1220,6 +1240,7 @@ namespace Fpv450.Sim.Log
                 "ShaftBendP", "ShaftBendQ", "BearingDrag", "BallPassOuter",
                 "WindingTemperature", "StatorTemperature", "HeatKtChange", "DirtMass", "DirtDrag", "MotorState",
                 "ArmLoad", "GyroPeak",
+                "PTerm", "DTerm", "FTerm",
                 "Loose", // the side record's (LooseBlock)
             };
         public static readonly string[] TetherTraceFieldsLogged =
@@ -1230,7 +1251,8 @@ namespace Fpv450.Sim.Log
 
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
-        public static readonly LogField[] StepFields = BuildStepFields();
+        public static readonly LogField[] StepFields = BuildStepFields(true);
+        public static readonly LogField[] Format73StepFields = BuildStepFields(false);
         public static readonly LogField[] EventFields = BuildEventFields();
         public static readonly LogField[] EndFields = BuildEndFields(true);
         public static readonly LogField[] Format69EndFields = BuildEndFields(false);
@@ -1247,7 +1269,8 @@ namespace Fpv450.Sim.Log
             throw new InvalidOperationException("no field " + name);
         }
 
-        static LogField[] BuildStepFields()
+        // The step record's fields; terms false gives format 73's record (Model112StepSize bytes, without the loop's terms).
+        static LogField[] BuildStepFields(bool terms)
         {
             var b = new Layout();
             b.Add("step", "steps since the start; the state's time is step x 1 ms", LogFieldType.I64);
@@ -1428,6 +1451,11 @@ namespace Fpv450.Sim.Log
             b.Add("gyro_peak", "deg/s, the gyro's largest axis this step before its range clips it", LogFieldType.F64);
             b.Add("arm_broken", "the arms broken at their clamp, bit 1 << corner", LogFieldType.U8);
             b.Add("arm.reserved", "zero", LogFieldType.Pad, 7);
+            if (!terms) return b.Done(Model112StepSize);
+            // The controller's last loop's terms (w26-pid-wobble 1.2): with fc.iterm, the PID sum that made rotor_command.
+            b.Axes("fc.pterm", "PID units, the last loop's P term (after the yaw low-pass and anti-gravity)");
+            b.Axes("fc.dterm", "PID units, the last loop's D term (after D min and TPA)");
+            b.Axes("fc.fterm", "PID units, the last loop's feedforward term");
             return b.Done(StepSize);
         }
 
@@ -1651,11 +1679,16 @@ namespace Fpv450.Sim.Log
             w.F64(t.GyroPeak);
             w.U8(s.ArmBroken);
             w.Zero(7);
+            w.A3(t.PTerm);
+            w.A3(t.DTerm);
+            w.A3(t.FTerm);
         }
 
+        /// <summary>A step record of StepSize bytes, or a format-73, 72 or 69 one of Model112StepSize (its loop's terms stay zero).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            var r = new Reader(src.Slice(0, StepSize));
+            bool terms = src.Length >= StepSize;
+            var r = new Reader(src.Slice(0, terms ? StepSize : Model112StepSize));
             s = default;
             k = default;
             t = default;
@@ -1818,6 +1851,10 @@ namespace Fpv450.Sim.Log
             t.GyroPeak = r.F64();
             s.ArmBroken = r.U8();
             r.Skip(7);
+            if (!terms) return;
+            t.PTerm = r.A3();
+            t.DTerm = r.A3();
+            t.FTerm = r.A3();
         }
 
         /// <summary>The stick sample of a step record, without decoding the rest.</summary>

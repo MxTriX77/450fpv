@@ -31,7 +31,8 @@ namespace Fpv450.Sim.Log
     /// to its last whole block: Next then returns false with CutAt at the first byte it could not use and CutReason
     /// saying why. A log closed properly ends with its close block (format 73: Closing) and its end block (Complete, End). A
     /// block kind this build does not know is skipped by its length. The header must be whole and of this format version, of
-    /// format 72 (LogFormat.Format72, without the host state and the close block) or of format 69 (LogFormat.Format69, its end
+    /// format 73 (LogFormat.Format73, its step record without the loop's terms, Model112StepSize bytes), of format 72
+    /// (LogFormat.Format72, without the host state and the close block as well) or of format 69 (LogFormat.Format69, its end
     /// block without the step times as well), or the constructor throws FlightLogException.
     /// </summary>
     public sealed class FlightLogReader : IDisposable
@@ -106,7 +107,7 @@ namespace Fpv450.Sim.Log
                 if (got < LogFormat.BlockHeaderSize) return Cut(start, "the log is cut inside a block's header");
                 ushort kind = BinaryPrimitives.ReadUInt16LittleEndian(_head);
                 int length = BinaryPrimitives.ReadUInt16LittleEndian(_head.AsSpan(2));
-                int expected = kind == LogFormat.StepBlock ? LogFormat.StepSize
+                int expected = kind == LogFormat.StepBlock ? (Header.FormatVersion == LogFormat.Version ? LogFormat.StepSize : LogFormat.Model112StepSize)
                     : kind == LogFormat.EventBlock ? LogFormat.EventSize
                     : kind == LogFormat.EndBlock ? (Header.FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndSize : LogFormat.EndSize)
                     : kind == LogFormat.LooseBlock ? Contact.LoosePieces.RecordSize : -1;
@@ -127,8 +128,8 @@ namespace Fpv450.Sim.Log
                     Complete = true;
                     return false;
                 }
-                // Format 73's close block, taken here like the end block; an older log's kind 5 is not this one, and is skipped.
-                if (kind == LogFormat.CloseBlock && Header.FormatVersion == LogFormat.Version)
+                // Format 73's close block (74's too), taken here like the end block; an older log's kind 5 is not this one, and is skipped.
+                if (kind == LogFormat.CloseBlock && (Header.FormatVersion == LogFormat.Version || Header.FormatVersion == LogFormat.Format73))
                 {
                     try
                     {
@@ -317,6 +318,11 @@ namespace Fpv450.Sim.Log
             w.WriteLine("  body: " + h.Parts.Length + " parts, " + h.Body.Mass.ToString("0.000", c) + " kg, CoM " + V(h.Body.CenterOfMass, "0.0000")
                 + " m, inertia xx " + G(i.XX) + " yy " + G(i.YY) + " zz " + G(i.ZZ) + " xy " + G(i.XY) + " xz " + G(i.XZ) + " yz " + G(i.YZ) + " kg.m2");
             w.WriteLine("  settings: " + h.Settings.Length + " FcSettings fields by CLI name");
+            w.WriteLine("  gyro: " + (h.Gyro == null ? "model 112's ramp to the state's rate (no gyro entry)"
+                : !h.Gyro.Chain ? "the ideal gyro, the board's rate at its 8 kHz instants with no chain (a known-wrong)"
+                : "the board's ICM-42688-P at 8 kHz: anti-alias " + G(h.Gyro.AntiAliasHz) + " Hz, output " + G(h.Gyro.OutputHz) + " Hz, noise "
+                  + G(h.Gyro.NoiseDensity) + " deg/s/rtHz (stream imu.noise), " + G(h.Gyro.CodesPerDps) + " codes per deg/s")
+                + "; range " + (h.GyroRange > 0 ? G(h.GyroRange) + " deg/s" : "none"));
             w.WriteLine("  wind: " + WindLine(h));
             w.WriteLine("  rain: " + RainLevels.Name(h.Rain).ToLowerInvariant() + (h.RainParameters.Length > 0 ? " (" + h.RainParameters.Length + " preset values)" : "")
                 + (h.StormParameters.Length > 0 ? ", the storm's wind (" + h.StormParameters.Length + " preset values)"
