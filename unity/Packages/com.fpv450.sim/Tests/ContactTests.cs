@@ -438,6 +438,65 @@ namespace Fpv450.Sim.Tests
             }
         }
 
+        // w26-contact-step 1.17: in the range golden's landing on S04's straw (the tips 67–78 mm into the 125 mm mat) no leg's tube
+        // takes a pair on a tile's far face, normal down: a part inside a layer's piece presses the face it came in by, and its tip
+        // bears what the tube meets there (ContactSpec.LayerFace). The landing comes to rest under the landings' 1 cm/s at 12 s
+        // (TheRangeGoldenFlightIsPinned's check). Known-wrong: model 115's nearest face, 38 tube pairs on bottom faces from step
+        // 9,166 (26.6 N on average, 41.0 N at most, held 1–5 ms) and 16.3 mm/s at 12 s.
+        [Test]
+        public void InTheRangeLandingNoTubePressesAFarFace()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            (int down, int made, double speed) = RangeTubes(spec, true);
+            (int wrongDown, int wrongMade, double wrongSpeed) = RangeTubes(spec, false);
+            TestContext.Out.WriteLine($"the range landing: {made} tube pairs made on the mat, {down} on a far face, {speed * 1e3:F2} mm/s at "
+                + $"12 s; model 115's nearest face {wrongMade} made, {wrongDown} on a far face, {wrongSpeed * 1e3:F2} mm/s");
+            Assert.That(down, Is.EqualTo(0), "no tube pair on a far face");
+            Assert.That(speed, Is.LessThan(1e-2), "at rest under the landings' 1 cm/s");
+            Assert.That(wrongDown, Is.GreaterThan(0), "known-wrong: model 115's nearest face pushes a tube down");
+            Assert.That(wrongSpeed, Is.GreaterThan(1e-2), "known-wrong: and the landing is not at rest");
+        }
+
+        // The range golden's flight: the leg tubes' pairs made on the world's boxes (a tube: a body shape on a tip's part), those on
+        // a face whose outward normal points down (by the made point's face), and the speed at the end.
+        static (int Down, int Made, double Speed) RangeTubes(DroneSpec spec, bool layerFace)
+        {
+            int down = 0, made = 0;
+            bool[] tube = null;
+            GoldenFlights.FlyRange(spec, out FlightCore core, edit: s => s.Contacts.LayerFace = layerFace, observe: c =>
+            {
+                ContactModel m = c.Contacts;
+                if (tube == null)
+                {
+                    tube = new bool[m.ShapeCount];
+                    for (int i = 0; i < tube.Length; i++)
+                        for (int t = 0; t < tube.Length; t++)
+                            tube[i] |= m.Shape(i).Role == ContactRole.Body && m.Shape(t).Role == ContactRole.Support && m.Shape(t).Part == m.Shape(i).Part;
+                }
+                for (int k = 0; k < c.Events.Count; k++)
+                {
+                    FlightEvent e = c.Events[k];
+                    if (e.Kind != EventKind.ContactMade || e.Index >= tube.Length || !tube[e.Index] || e.Object == WorldIds.Ground
+                        || !c.World.Query.Geometry(e.Object, e.Shape, out ShapeGeometry g) || g.Kind != ShapeKind.Box) continue;
+                    made++;
+                    if (BoxFace(g, e.Point).Y < -0.5) down++;
+                }
+            });
+            ref readonly FlightState s = ref core.State;
+            return (down, made, DetMath.Sqrt(Double3.Dot(s.Velocity, s.Velocity)));
+        }
+
+        // The outward normal of box g's face that x lies on (the nearest).
+        static Double3 BoxFace(in ShapeGeometry g, Double3 x)
+        {
+            Double3 d = x - g.Center;
+            double px = Double3.Dot(d, g.AxisX), py = Double3.Dot(d, g.AxisY), pz = Double3.Dot(d, g.AxisZ);
+            double ex = Math.Abs(Math.Abs(px) - g.HalfExtents.X), ey = Math.Abs(Math.Abs(py) - g.HalfExtents.Y), ez = Math.Abs(Math.Abs(pz) - g.HalfExtents.Z);
+            if (ey <= ex && ey <= ez) return py < 0 ? -g.AxisY : g.AxisY;
+            if (ex <= ez) return px < 0 ? -g.AxisX : g.AxisX;
+            return pz < 0 ? -g.AxisZ : g.AxisZ;
+        }
+
         [Test]
         public void ATunnelIsLoggedAsABug()
         {

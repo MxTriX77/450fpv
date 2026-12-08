@@ -360,6 +360,15 @@ namespace Fpv450.Sim.Contact
         /// arc. false: model 108's law (no pass inside the root, k_f·p·cot β, the full frontal height), the kept known-wrong.</summary>
         public bool FlatFaces = true;
 
+        /// <summary>A part inside a layer's piece presses the face it came into the layer by (w26-contact-step 1.17,
+        /// ContactModel.LayerFace): a contact on a layer's box (a row with an area law: S04's straw tiles) found with the part's core
+        /// inside and no first touch in the step takes the box's face nearest the plane the part already presses that layer on (its
+        /// own or its part's deepest pair on the layer's pieces), else the face the line from the body's side enters by (the rigid
+        /// boxes' rule). false: model 115's, the query's nearest face, the known-wrong: past a tile's middle that is its bottom face,
+        /// which pressed a leg's tube down 26 N on average in the range golden's landing. The header records it in its own entry
+        /// (tag 42); a log without it flew model 115's.</summary>
+        public bool LayerFace = true;
+
         /// <summary>The props meet the stems (w9-village-physics 2.2, PropStems): a map's stem field and its drawn straws and stems,
         /// laid over by the slipstream, pushed aside by a leaning or slow blade, the rest cut and paid for. On for every flight; off
         /// only for the kept audits of earlier models and a known-wrong's comparison.</summary>

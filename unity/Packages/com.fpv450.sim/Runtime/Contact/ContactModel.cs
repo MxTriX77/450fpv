@@ -4216,6 +4216,9 @@ namespace Fpv450.Sim.Contact
                 _pairs[first + k].Seen = false;
                 _pairs[first + k].Suppressed = false;
             }
+            // Inside a layer's piece the part presses the face it came into the layer by, before any rule here reads the contacts.
+            if (_spec.LayerFace)
+                for (int j = 0; j < found; j++) LayerFace(i, ref _buf[j], part, side);
             for (int j = 0; j < found; j++)
             {
                 StaticContact c = _buf[j];
@@ -4347,6 +4350,73 @@ namespace Fpv450.Sim.Contact
             if (!RigidBox(c, out ShapeGeometry g) || !Enters(g, side, Core(c, radius), out Double3 n)) return;
             point = OnFace(g, n, point);
             normal = n;
+        }
+
+        // A part inside a layer's piece presses the face it came into the layer by (w26-contact-step 1.17, ContactSpec.LayerFace,
+        // derived). A layer's overlapping pieces are one loose mass (Buried), which a part enters by the layer's surface and
+        // compresses ahead of it, so the mass pushes the part back out the way it came: toward that surface, never toward the face
+        // on the mass's far side, which bears on what lies under it (S04's tiles on their soil). Contact c on a layer's box found
+        // with the part's core inside and no first touch in the step (a part that crossed a buried face into the next piece, a
+        // carried tube's touch, a pair the step before did not keep) has no entry of its own, and the query gives the nearest
+        // face: past the piece's middle its far one. It takes instead the box's face nearest the plane the part already presses
+        // that layer on (Pressed: its own or its part's deepest pair on the layer's pieces), else the face the line from the
+        // body's side enters by (BodySide's rule: the drone is never inside a mat), at the core the query found, so every rule
+        // after it (Buried, Seam, SameSupport, a new pair's plane) reads the face the part can press. Model 115's nearest face:
+        // in the range golden's landing a leg's tube 52–64 mm into the 125 mm mat took a second tile's bottom face, its tip latched
+        // on the top of the one it entered by, and was pushed down 26.6 N a time (41.0 N at most, 38 times); at rest on S04 in the
+        // storm a tip latched on a tile's top, its core past the middle, lost that pair as the seam of an overlapping tile's
+        // bottom (Seam on the query's faces: that tile's contact from the step's start lay 0.15 mm deeper) and took that bottom,
+        // pulled down, and the four legs carried up to 126.5 N for a 45.2 N drone. A part that came in by the far face (from
+        // under a raised piece) presses that face, as its pair says.
+        void LayerFace(int i, ref StaticContact c, in Capsule part, Double3 side)
+        {
+            if (c.Time > 0 && c.Time < 1 || !(c.Distance < -part.Radius) || !LayerBox(c, out ShapeGeometry g)) return;
+            Double3 n, core = Core(c, part.Radius);
+            if (Pressed(i, c, out Double3 by)) n = FaceToward(g, by);
+            else if (!Enters(g, side, core, out n)) return;
+            c.Point = OnFace(g, n, core);
+            c.Normal = n;
+            c.Distance = Double3.Dot(n, core - c.Point) - part.Radius;
+        }
+
+        // A contact on a layer's box: a placed or runtime box whose row has an area law (S04's straw tiles, LayerFace).
+        bool LayerBox(in StaticContact c, out ShapeGeometry g)
+        {
+            g = default;
+            if (c.Object == WorldIds.Ground || c.Surface != WorldIds.NoSurface || c.Material >= _byMaterial.Length
+                || _byMaterial[c.Material].Law == AreaLaw.None) return false;
+            return _world.Geometry(c.Object, c.Shape, out g) && g.Kind == ShapeKind.Box;
+        }
+
+        // The normal of the deepest touching pair that shape i's part has on c's layer (the same object and material), any piece:
+        // the plane the part already presses that layer on (LayerFace). False when it presses none.
+        bool Pressed(int i, in StaticContact c, out Double3 by)
+        {
+            by = default;
+            double deepest = double.NegativeInfinity;
+            int part = _shapes[i].Part;
+            for (int s = 0; s < _shapes.Length; s++)
+            {
+                if (_shapes[s].Part != part || _off[s] || _shapes[s].Role == ContactRole.Disc) continue;
+                for (int k = 0; k < _count[s]; k++)
+                {
+                    ref Pair p = ref _pairs[s * PairsPerShape + k];
+                    if (!p.Touching || p.Suppressed || p.Object != c.Object || p.Material != c.Material || !(p.Depth > deepest)) continue;
+                    deepest = p.Depth;
+                    by = p.N;
+                }
+            }
+            return deepest > double.NegativeInfinity;
+        }
+
+        // The outward normal of box g's face nearest direction d (a tie to the box's y, then x).
+        static Double3 FaceToward(in ShapeGeometry g, Double3 d)
+        {
+            double x = Double3.Dot(d, g.AxisX), y = Double3.Dot(d, g.AxisY), z = Double3.Dot(d, g.AxisZ);
+            double ax = DetMath.Abs(x), ay = DetMath.Abs(y), az = DetMath.Abs(z);
+            if (ay >= ax && ay >= az) return y < 0 ? -g.AxisY : g.AxisY;
+            if (ax >= az) return x < 0 ? -g.AxisX : g.AxisX;
+            return z < 0 ? -g.AxisZ : g.AxisZ;
         }
 
         // x moved along a box's face normal n onto that face's plane.

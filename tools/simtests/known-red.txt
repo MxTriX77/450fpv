@@ -17,6 +17,9 @@
 # w26-contact-step 1.14 (model 114): off the list, RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway (a shape's table holds two
 # sweeps' contacts; none dropped where model 112 logged 10,857 ContactsLost). It moves none of the three pins held for it below: flightbench
 # --golden prints the close line's 71 lines bit for bit, so #339's carry stays their whole move; they are re-pinned with the gyro's 113.
+# w26-contact-step 1.17 (model 116): off the list, StemLiftoffTests.ALiftoffFromTheRangesStrawIsFlown (held by 1.16 for the mat's tube
+# pairs). A part inside a straw tile presses the face it came in by: at rest on S04 in the storm the legs carry 44.6 N for the 45.2 N
+# drone (StemLiftoffTests.AtRestOnTheStrawTheLegsCarryTheDronesWeight), no socket goes, and seed 1 vertical is off at 0.477 s.
 # Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
@@ -24,8 +27,10 @@ Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Model 113: it flies model 112's gyro (an older record), so the board's gyro does not move it: the range reads 0x4DA7F341C2742D77
 # against model 25's 0x0D5350CB2E68C6B8.
 Fpv450.Sim.Tests.GoldenFlightTests.OnModel22sDroneEachGoldenIsModel25s
-# Red since the base: its at-rest check, 16.3 mm/s at 12 s against the landings' 1 cm/s (15.5 on 111), fails before its pin. Its pin is
-# also held at model 111's for the capsule-carry fix (PR #339's carry, 58533438), which moves it from step 9171.
+# Red since the base by its at-rest check, 16.3 mm/s at 12 s against the landings' 1 cm/s (15.5 on 111), before its pin. Since
+# w26-contact-step 1.17 (model 116) that check passes, 4.37 mm/s: the speed was the leg tubes' pairs on the mat tiles' bottom faces
+# (ContactTests.InTheRangeLandingNoTubePressesAFarFace). Red by its pin alone: held at model 111's for the capsule-carry fix (PR #339's
+# carry, 58533438), which moves it from step 9171, and 1.17's face from step 9166; re-pinned with 1.12.
 # Model 113: the flight is 0xFF2E6AC731C5E329 (model 112's, 0x8D0D6E817EA1CE40, is GoldenFlights.Model112RangeHash, which the fix
 # re-pins too). Its at-rest check now passes (0.218 mm/s at 12 s, on 10 pairs 0.1778 m up), so it fails on the held pin alone.
 Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
@@ -52,11 +57,6 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphal
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
-# w26-contact-step 1.16 (D-164): the liftoff from the range's straw fails in the Severe storm, seed 1, vertical. The cause is not
-# the legs' law: at rest on the S04 mat the legs carry 108 N along them (the drone weighs about 47 N), because a leg's tube takes a
-# pair on the far tile's bottom face, normal down (1.14's "seen on the way"). Model 112's legs lost two sockets in that rest; 115's
-# sets the fl tube, cracks its socket and lies 31.7° onto it, and the blades strike the mat. Green again with the mat-tube unit.
-Fpv450.Sim.Tests.StemLiftoffTests.ALiftoffFromTheRangesStrawIsFlown
 # w26-pid-wobble 1.4: the design's hand numbers miss when flown (nothing tuned); each miss's cause is in
 # docs/reference-notes/loop-margins.md §5. They turn green with the design's correction unit (1.4b), which edits this list.
 Fpv450.Sim.Tests.WobbleTests.ThePunchStatesPeakIsSixOnTheSensor

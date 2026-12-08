@@ -2586,7 +2586,8 @@ namespace Fpv450.Sim.Tests
             bool ring = true, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null, Action<byte[]> onRecord = null,
             bool interference = true, bool wake = true, bool motors = true, int layout = Model112Layout, RainLevel rain = RainLevel.Sunny,
             SurfaceTable table = null, MaterialRow[] materials = null, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
-            bool? wakes2 = null, bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? heightScaled = null)
+            bool? wakes2 = null, bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? heightScaled = null,
+            Action<FlightCore> observe = null)
         {
             materials ??= ContactScenarios.RepositoryMaterials(out _);
             ContactScenarios.RepositoryMaterials(out ulong mh);
@@ -2615,6 +2616,9 @@ namespace Fpv450.Sim.Tests
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
+            // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
+            // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
+            if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false);
@@ -2648,6 +2652,7 @@ namespace Fpv450.Sim.Tests
                     if (k - holdAt >= 1500) stick.Throttle = 0;
                 }
                 core.Advance(stick);
+                observe?.Invoke(core); // a trace (read-only)
                 LogFormat.EncodeStep(record, core.State, stick, core.Trace);
                 onRecord?.Invoke(record);
                 hash = Fnv(hash, record, 0, skipAt < layout ? skipAt : layout);
