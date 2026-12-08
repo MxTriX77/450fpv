@@ -619,6 +619,9 @@ namespace Fpv450.Sim.Flight
         /// time order: 2j the half loop's before loop j (the first taken in the step before), 2j + 1 loop j's. Zero with the gyro null.</summary>
         public Axes3 GyroSample(int i) => _gyroSamples[i];
 
+        /// <summary>The board's gyro (FlightSetup.Gyro), or null for model 112's ramp to the step's rate.</summary>
+        public GyroSensor GyroSensor => _gyro;
+
         /// <summary>The propulsion model, or null for a body without it.</summary>
         public Propulsion Propulsion => _propulsion;
 
