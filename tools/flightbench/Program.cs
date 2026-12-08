@@ -21,6 +21,8 @@ namespace Fpv450.FlightBench
     // `--loop` prints the rate loop's map, its margins over cargo, state, pack and tune, the factors that move them and the loop
     // gain at the arms' modes (w26-pid-wobble 1.1, LoopScenario). `--wobble [seeds]` flies the PID wobble's, the propwash's and the
     // damaged prop's scenarios, 200 seeds a punch and arrest cell by default, and prints them against the design (1.4, WobbleScenario).
+    // `--loopchoice [seeds]` flies the three PID sets of D-TBD-2 on the same seeds in the cells that can rule one in or out: the states the
+    // clips fly, D-108's punch-out shake, the roll step and the light punch, 200 seeds a cell by default (1.6a, LoopChoiceCase).
     // `--contact-modes` prints the contact's modes against the 1 ms step at 0–3 kg of cargo, legs on and off, against D-153's bounds
     // and design §2's rows, and flies the step's proof, the contact chain alone at 1 ms against 1/16 ms (w26-contact-step 1.1).
     // `--turns [calm | windy | severe]` flies turning routes low over the farmland's bushes and judges the laid line's rest
@@ -230,6 +232,17 @@ namespace Fpv450.FlightBench
                     return WobbleCase.Run(seeds) ? 0 : 1;
                 }
             }
+            if (args.Length >= 1 && args.Length <= 2 && args[0] == "--loopchoice")
+            {
+                int seeds = 200;
+                if (args.Length == 1 || int.TryParse(args[1], out seeds) && seeds >= 5)
+                {
+                    Console.WriteLine("flightbench: which PID set flies, the three sets on the same seeds (w26-pid-wobble 1.6a, D-TBD-2)");
+                    bool ok = LoopChoiceCase.Run(seeds);
+                    if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
+                    return ok ? 0 : 1;
+                }
+            }
             if (args.Length == 1 && args[0] == "--contact-modes")
             {
                 Console.WriteLine("flightbench: the contact's modes against the 1 ms step (w26-contact-step 1.1, design §2, D-153)");
@@ -317,7 +330,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --loop | --wobble [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }
