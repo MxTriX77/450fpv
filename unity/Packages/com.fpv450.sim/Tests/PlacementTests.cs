@@ -172,5 +172,63 @@ namespace Fpv450.Sim.Tests
             Assert.That(times.TrueForAll(x => !double.IsNaN(x)), Is.True, "every placed build tips off its coil with nothing to start it");
             Assert.That((times[9] + times[10]) / 2, Is.LessThan(exactTilted), "most tip sooner than the exact build from 0.1° (a few tenths of a millimetre is less than that tilt)");
         }
+
+        // w24-flight-fixes 1.3 (D-086, D-148): the balance goes any way. The nominal centre of mass sits on the rotors' centre
+        // (w24 1.2, DroneSpecTests.TheNominalCentreOfMassIsOnTheRotorsCentre), and the flight's placement (build.placement, every
+        // bound symmetric about the exact build) puts it ahead of that centre or behind, right of it or left, as often: over
+        // 10,000 seeds at each payload, ahead 50 ± 2 % and right 50 ± 2 % (the binomial's σ is 0.5 %). The known-wrong is model
+        // 110's hang (the coil 38.5 mm and its canister 23 mm ahead): centred on its forward offset, the draws leave nearly every
+        // flight nose-heavy (99.65 % of the draws ahead in w24's analysis), outside the band at every payload.
+        [Test]
+        public void TheBalanceGoesAnyWay()
+        {
+            const int seeds = 10000;
+            DroneSpec spec = Spec;
+            string text = RepositoryDrone.Text();
+            foreach ((string now, string then) in new[]
+                     {
+                         ("\"position_m\": {\"value\": [0, -0.103119, 0]", "\"position_m\": {\"value\": [0, -0.104859, 0.038455]"),
+                         ("\"position_m\": {\"value\": [0, -0.1044, -0.0104348]", "\"position_m\": {\"value\": [0, -0.109, 0.023]"),
+                     })
+            {
+                int at = text.IndexOf(now, StringComparison.Ordinal);
+                Assert.That(at, Is.GreaterThanOrEqualTo(0), now);
+                text = text.Substring(0, at) + then + text.Substring(at + now.Length);
+            }
+            DroneSpec model110 = DroneSpec.Parse(text.Replace("[0, 0.1218693434, 0.9925461516]", "[0, 0.2588190451, 0.9659258263]"));
+            foreach (double payload in new[] { 0.0, 0.8, 1.0, 1.7, 2.0, 3.0 })
+            {
+                (double ahead, double right) = Balance(spec, payload, seeds);
+                (double wrongAhead, double wrongRight) = Balance(model110, payload, seeds);
+                TestContext.Progress.WriteLine($"{payload:F1} kg over {seeds} seeds: ahead of the rotors' centre {100 * ahead:F2} %, right of it {100 * right:F2} % "
+                    + $"(model 110's hang: {100 * wrongAhead:F2} % and {100 * wrongRight:F2} %)");
+                Assert.That(ahead, Is.EqualTo(0.5).Within(0.02), $"ahead at {payload} kg");
+                Assert.That(right, Is.EqualTo(0.5).Within(0.02), $"right at {payload} kg");
+                Assert.That(Math.Abs(wrongAhead - 0.5), Is.GreaterThan(0.02), $"the known-wrong, model 110's hang, fails the band at {payload} kg");
+            }
+        }
+
+        // The share of seeds whose placed centre of mass lies ahead of the rotors' centre (the four hubs' mean) and right of it,
+        // at a payload, legs on, the spool as the nominal.
+        static (double ahead, double right) Balance(DroneSpec spec, double payload, int seeds)
+        {
+            Double3 centre = default;
+            foreach (DroneMotor m in spec.Motors) centre += m.Position * 0.25;
+            Loadout loadout = spec.Nominal;
+            loadout.Payload = payload;
+            loadout.Legs = true;
+            BuildTolerance t = spec.BuildPlacement();
+            MassModel exact = spec.BuildMass(loadout);
+            int ahead = 0, right = 0;
+            for (ulong seed = 1; seed <= (ulong)seeds; seed++)
+            {
+                MassModel moved = exact.Clone();
+                t.Apply(moved, t.DrawFor(new FlightRandom(seed)));
+                Double3 o = moved.Properties.CenterOfMass - centre;
+                if (o.Z > 0) ahead++;
+                if (o.X > 0) right++;
+            }
+            return ((double)ahead / seeds, (double)right / seeds);
+        }
     }
 }

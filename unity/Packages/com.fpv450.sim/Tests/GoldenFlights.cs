@@ -361,7 +361,15 @@ namespace Fpv450.Sim.Tests
         // (GoldenFlightTests.WithTheOneScaleFieldEachGoldenIsModel98s). The Windy air moves from step 0: 0.1° and 0.03 m by 2 s,
         // at most 0.23 m and 0.72° apart, the largest body rate 313 °/s against 315, ends 143.9049 m up against 143.7578, 0.21 m apart.
         // w17-four-legs 1.3 (the four legs on their tips, photo W's aluminium legs in printed sockets): re-recorded once; was model 105's 0xD2EC471719F8265B (Model105PoweredHash, kept with the skids' fixture and the switch, OnTheSkidsEachGoldenIsModel105s). It moves by the drone's mass and inertia alone (it touches nothing): the skids and T-joints gone, photo W's aluminium legs in their sockets.
-        public const ulong PoweredHash = 0x2567FC3BDF3393D7UL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
+        // Model 112 (w24-flight-fixes 1.2, photo W's canister hang with the centre of mass on the rotors' centre, D-148, D-086; with the w25
+        // contact fixes, PR #339): re-recorded once; was model 111's 0x2567FC3BDF3393D7. Audited case by case on temporary worktrees (not kept):
+        // with drone.json and tether.json as before 1.2 and the contact code as before #339 every golden is model 111's pin, every record and
+        // event; with #339's code on it is still 111's here, so the canister is the whole move (the flight touches nothing). It leaves 111's
+        // path at step 1 (the mass build: the CoM from 5.2 mm ahead onto the rotors' centre and 0.39 mm higher, pitch, roll and yaw inertia
+        // 2.0, 1.0 and 0.8 % lower, I_yz +1.37 to -0.55 g·m²; the hull's frontal area 0.0263 to 0.0234 m²): 9.6 mm and 1.1° at 1 s, 0.62 m
+        // and 4.0° at 4 s, then the Windy weave on another heading, at most 24.5° apart at 7.1 s, 137.70 m up at 10 s against 144.04, 7.90 m
+        // from 111's end; armed, no contact, no crash.
+        public const ulong PoweredHash = 0x384EF46138EBA04EUL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
 
         // The powered golden in Calm air and Severe rain (p7c-wind 1.7, first recorded with ModelVersion 9): the drops'
         // drag and film on top of the Calm flight, which it leaves from step 1 (the drops' force at rest).
@@ -485,8 +493,14 @@ namespace Fpv450.Sim.Tests
         // pinned from StormWindTests.TheStormMovesTheRainGoldenAndReplays' print, audited there: without the storm it is RainPoweredHash;
         // with it the records part at step 0 (the storm's slow speed, 0.524 m/s in a lull at the start, turned -13.3°, replaces Calm's
         // 1.449 m/s from the first step), it ends 9.11 m from the rain golden, 144.09 m up, not crashed, and repeats bit for bit.
-        public const ulong StormPoweredHash = 0x35C5184274AEB6BDUL;
-        public const ulong RainPoweredHash = 0xCE112CE607AD956AUL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
+        // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0x35C5184274AEB6BD. Audited as the powered
+        // flight: the canister is the whole move (#339 changes no bit), from step 1, 5.0 mm and 0.73° at 1 s, at most 20.6° apart, 140.86 m
+        // up at 10 s against 144.09, 5.06 m from 111's end, not crashed; without the storm it is RainPoweredHash (the test's own audit).
+        public const ulong StormPoweredHash = 0x56962F880F926790UL;
+        // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0xCE112CE607AD956A. Audited as the powered
+        // flight: the canister is the whole move (#339 changes no bit), from step 1, 5.5 mm and 0.74° at 1 s, at most 23.6° apart, 138.80 m
+        // up at 10 s against 142.99, 5.95 m from 111's end; armed, no contact, no crash.
+        public const ulong RainPoweredHash = 0x6063CC9D0647DA5EUL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
 
         /// <summary>The merge's audit against unity/main (GoldenFlightTests.InStillAirTheGoldenFlightsAreModel15s): main's
         /// model 15 in still air over its 1656-byte layout, the powered golden (pinned from main's code with its air set still,
@@ -1114,7 +1128,14 @@ namespace Fpv450.Sim.Tests
         // model 110's start pose (the four tips' own, a temporary switch, not kept) the flight is that pin, every record and event; at rest it
         // moves from step 0 alone, the start's play taken up (0.059 mm and 0.014° from 110's start, on its four tips as before), then at most
         // 2.9 mm and 0.16° apart in the flight, the same 2 impacts, at rest 0.2009 m up on 4 pairs, 0.6 mm from 110's end. Nothing else moved.
-        public const ulong ContactHash = 0xCBBEDCE46AF76C47UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // Model 112 (w24-flight-fixes 1.2, the canister's hang; the w25 contact fixes, PR #339): re-recorded once; was model 111's
+        // 0xCBBEDCE46AF76C47. Audited case by case on temporary worktrees (not kept): with drone.json and tether.json as before 1.2 and the
+        // contact code as before #339 it is 111's pin, every record and event. The canister alone (0xA93B6206EEE26BFA) moves it from step 0
+        // (the set-down on the new mass and hang, 0.54 mm and 0.13° at the first record), at most 27.4 mm and 0.66° apart (the bounce at
+        // 1.77 s), the same 2 impacts, at rest 0.2009 m up on 4 pairs, 8.3 mm from 111's end. #339's capsule carry by depth changes no bit of
+        // it; the soil's damping over a gripped tip's shaft moves it from step 2, at most 4.4 mm and 0.33° (at 12 s, the tips held by their
+        // shafts), at rest 0.2010 m up on 4 pairs, 7.8 mm from 111's end.
+        public const ulong ContactHash = 0x48AF833293F4BDDEUL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1492,13 +1513,20 @@ namespace Fpv450.Sim.Tests
         /// <summary>Model 107's flight on model 111's start at rest (w24-flight-fixes 1.1): the tether golden with designs 25 and 26's
         /// known-wrongs. Audited: on model 110's start it is Model107TetherHash, every record and event; at rest it moves as the golden
         /// does (from step 0 alone), and against the golden at rest every one of its 12 000 records is the same, so designs 25 and 26
-        /// still move the events alone.</summary>
-        public const ulong Model107OnTheRestTetherHash = 0x18CF05E500B84AC4UL;
+        /// still move the events alone. Model 112 (the canister's hang, the tip's shaft damping): re-pinned, was 0x18CF05E500B84AC4; it moves
+        /// as the golden does, and its 12 000 records are still the golden's, every one.</summary>
+        public const ulong Model107OnTheRestTetherHash = 0x2BB83D69ACEF4A94UL;
         // w24-flight-fixes 1.1 (model 111, D-148: the start is a rest state): re-recorded once; was model 110's 0x7C3CDEA8FADEE683. Audited as
         // the contact golden: with model 110's start pose it is that pin, every record and event; at rest it moves from step 0 alone (0.059 mm
         // and 0.014°), then at most 2.9 mm and 0.16° apart, the same 2 impacts, at rest 0.2009 m up on 4 pairs, 0.6 mm from 110's end, the
         // line whole, 1.394 m paid out against 1.360. Nothing else moved.
-        public const ulong TetherHash = 0xB3BCF6A365FE5025UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+        // Model 112 (w24-flight-fixes 1.2, the canister's hang; the w25 contact fixes, PR #339): re-recorded once; was model 111's
+        // 0xB3BCF6A365FE5025. Audited as the contact golden: with both parts as before it is 111's pin, every record and event; the canister
+        // alone (0x53ECCE4796FF3AA1) moves it from step 0, at most 27.4 mm and 0.68° apart, 8.6 mm from 111's end, the line whole, 0.709 m
+        // paid out against 1.394 (tether.json's exit, the nozzle's tip, 27 mm higher and 38 mm further aft); #339's capsule carry changes no
+        // bit, and the tip's shaft damping moves it from step 2, at most 4.4 mm and 0.32°, the same 2 impacts, at rest 0.2010 m up on 4
+        // pairs, 8.0 mm from 111's end, the line whole, 0.709 m paid out.
+        public const ulong TetherHash = 0x8B0F57422A8AC0E1UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin
@@ -1671,7 +1699,11 @@ namespace Fpv450.Sim.Tests
         // over model 68's 3168 bytes and the arms' block, model 72's pin (Model72TumbleHash; WithAirmodeAndWithoutTheHeatEachGoldenIsModel72s).
         // It flies no rotor and no controller: model 73's records with the arms' 176 zero bytes appended, and over 72's bytes 72's pin.
         // w17-four-legs 1.3 (the four legs on their tips, photo W's aluminium legs in printed sockets): re-recorded once; was model 105's 0x2BDEED11E769F217 (Model105TumbleHash, kept with the skids' fixture and the switch, OnTheSkidsEachGoldenIsModel105s). It moves by the L4 body's inertia without the skids and with the aluminium legs.
-        public const ulong TumbleHash = 0x9237C13383FB46FEUL;
+        // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0x9237C13383FB46FE. The mass build alone
+        // (it touches nothing and flies no rotor; with drone.json as before 1.2 it is 111's pin on #339's code): the CoM from (0, -14.22,
+        // 5.21) to (0, -13.83, 0) mm, I_xx 0.047485 to 0.046556, I_yy 0.058166 to 0.057679, I_zz 0.043962 to 0.043520 kg·m², I_yz +1.37 to
+        // -0.55 g·m²; momentum within 1.0e-12, energy within 2.1e-12, the CoM 5.0e-11 m off its parabola, the body rate wandering 5.62 rad/s.
+        public const ulong TumbleHash = 0x735EF99CDBB3989EUL;
         public const int TumbleSteps = 10000;
 
         // 1.6b: first recorded with ModelVersion 7, on the test range's content RangeContent (MapWorld.ContentHash, query
@@ -1905,6 +1937,10 @@ namespace Fpv450.Sim.Tests
         // steps, then at most 23.7 mm and 0.55° apart in the map's Calm, the largest body rate 53 °/s against 30, 4 impacts against 3
         // (one more light touch on the straw), at rest 0.2452 m up on 8 pairs, 8.6 mm from 98's end.
         // w17-four-legs 1.3 (the four legs on their tips, photo W's aluminium legs in printed sockets): re-recorded once; was model 105's 0xDD454936B339DBE3 (Model105RangeHash, kept with the skids' fixture and the switch, OnTheSkidsEachGoldenIsModel105s). It moves by the four legs' tips on S04's straw and soil, and the mass.
+        // Model 112 moved it, and the pin is held at model 111's (tools/simtests/known-red.txt) for the capsule-carry fix: on 8d12d47e it is
+        // 0x8D0D6E817EA1CE40. The canister moves it from step 2 (0xE23D6094C5E2FFAE alone: at most 44 mm and 3.0° apart, 4 impacts against
+        // 6), #339's capsule carry by depth (58533438) from step 9171 (at most 9.1 mm and 1.18°); the tip's shaft damping changes no bit. Its
+        // at-rest check fails as on 111: 16.3 mm/s at 12 s (15.5 on 111).
         public const ulong RangeHash = 0xBAE1C52EA6391496UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>

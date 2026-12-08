@@ -5,9 +5,34 @@
 # "The same as before" compares the failing names with this list, never the count: a name here that passes, or a
 # failing name not here, is a difference to explain. Nobody edits this list except a unit whose own files fix or break
 # one of these tests, and its handoff says so.
+# Model 112's golden audit (unity/physics/physics-integration-2--m112-goldens, on 8d12d47e): each name's reason above it.
+# Off the list, passing since model 112: TipTests.ALandingOnSodHasTheDronesWeight (2.028 against at most 1.0 on 111; the canister's
+# hang alone or #339's contact fixes alone each make it pass) and TipTests.TipsInTheSoilHoldAPushAcross (1.035 against under 0.05 on
+# 111, 0.613 with the canister alone; #339's soil damping over a gripped tip's shaft, 8611ad86, makes it pass).
+# Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
+# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
+# The carry is this audit's whole move: model 22's drone's range flight leaves model 25's pin at step 9142 (at most 0.17 mm and 0.05°).
+Fpv450.Sim.Tests.GoldenFlightTests.OnModel22sDroneEachGoldenIsModel25s
+# Red since the base: its at-rest check, 16.3 mm/s at 12 s against the landings' 1 cm/s (15.5 on 111), fails before its pin. Its pin is
+# also held at model 111's for the capsule-carry fix (PR #339's carry, 58533438), which moves it from step 9171.
 Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
+# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
+# The carry is this audit's whole move: the range flight in Rain without the area laws leaves model 32's pin at step 9226 (at most
+# 30.6 mm and 8.9°); dry it is still model 32's.
+Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheAreaLawsTheRangeGoldenIsModel32s
+# Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
+# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression. On the skids fixture lodged in the
+# next room's window frame, the arm capsule arm_fr_a holds a pair for each box past its carrying sphere's depth: 10,857 ContactsLost
+# events (1-2 pairs each past the 24 a shape), and ContactMade 4,881 against 701 before 58533438. No tunnel. A physics fix, its own task.
+Fpv450.Sim.Tests.RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway
+# Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
-Fpv450.Sim.Tests.TipTests.ALandingOnSodHasTheDronesWeight
-Fpv450.Sim.Tests.TipTests.TipsInTheSoilHoldAPushAcross
+# w26-contact-step 1.1 (D-163): the 1 ms step misses its 1/16 ms run on rigid ground and saturated sod, by evidence;
+# they turn green with the contact remedy's unit (sub-steps or an implicit damper), which edits this list.
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 1.0 m/s)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)

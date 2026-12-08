@@ -12,9 +12,9 @@ namespace Fpv450.Sim.Tests
 {
     /// <summary>
     /// w24-flight-fixes 1.1 (D-148): the start is a rest state. A legs-on start on one surface's floor in Sunny, Rain or the Severe
-    /// thunderstorm, with 0, 1, 1.7 or 2 kg of bottle and the seed's draws (leg.setdown), still air, unarmed: the set-down never
-    /// throws and always sets the drone down; a pose it uses leaves less than 0.5 N along the legs and 0.02 N·m across them at the
-    /// first step (no shape below the ground beyond its rest compression); a start it refuses settles by its own physics before
+    /// thunderstorm, with 0, 1, 1.7, 2, 2.5 or 3 kg of bottle (D-149: the cargo to 3 kg) and the seed's draws (leg.setdown), still air,
+    /// unarmed: the set-down never throws and always sets the drone down; a pose it uses leaves less than 0.5 N along the legs and 0.02 N·m
+    /// across them at the first step (no shape below the ground beyond its rest compression); a start it refuses settles by its own physics before
     /// t = 0. Two unarmed seconds: no leg, tip, impact, crash or tunnel event, and the body moves less than 0.5 mm and 0.1° (on its
     /// four tips too: their legs' play is taken up at the start). Known-wrong: model 110's four-tip pose, judged by the same law,
     /// does not balance storm starts. The fiber's launch never throws.
@@ -24,7 +24,7 @@ namespace Fpv450.Sim.Tests
         static void Print(string s) => TestContext.Progress.WriteLine(s);
 
         static readonly RainLevel[] Rains = { RainLevel.Sunny, RainLevel.Rain, RainLevel.SevereThunderstorm };
-        static readonly double[] Payloads = { 0, 1, 1.7, 2 };
+        static readonly double[] Payloads = { 0, 1, 1.7, 2, 2.5, 3 };
         const int Seeds = 200;
         const double RadToDeg = 57.29577951308232, StillDrop = 0.5e-3, StillSway = 0.5e-3, StillTurn = 0.1;
 
@@ -191,7 +191,7 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void EveryStartBalancesOnWhatItStandsOn()
         {
-            // 200 seeds × 13 surfaces × Sunny/Rain/Severe thunderstorm × 0, 1, 1.7, 2 kg: the start itself (its first step).
+            // 200 seeds × 13 surfaces × Sunny/Rain/Severe thunderstorm × 0, 1, 1.7, 2, 2.5, 3 kg: the start itself (its first step).
             DroneSpec spec = RepositoryDrone.Spec();
             string[] surfaces = Surfaces();
             Assert.That(surfaces.Length, Is.EqualTo(13), "surfaces.json's thirteen");

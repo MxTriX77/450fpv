@@ -38,7 +38,7 @@ namespace Fpv450.App
             _water = new LensWater(spec, airframe, rateMmPerHour, seed);
             LensSpec glass = _water.Spec;
             _map = new LensMap((float)glass.ClearRadius, (float)glass.CurvatureRadius, (float)glass.RecedingAngle);
-            _drawn = 0;
+            _drawn = State(_water);
             _field = -1;
         }
 
