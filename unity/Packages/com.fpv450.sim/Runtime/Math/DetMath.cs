@@ -12,6 +12,8 @@
 //     first attempt in phase 3).
 //   - Min and Max have differed between .NET runtimes on signed zero, so they come
 //     through DetMath too once needed.
+//   - Floor, Ceiling and Round to an integer are exact IEEE 754 operations, so
+//     DetMath passes them through; the sim core calls them here, never System.Math.
 // - No MathF, no Math.FusedMultiplyAdd, no System.Numerics vectors and no hardware
 //   intrinsics: they fuse a*b+c into one rounding, change the precision or depend
 //   on the CPU. An FMA is never implied; if one is ever wanted it is explicit here.
@@ -70,6 +72,24 @@ namespace Fpv450.Sim
         /// <summary>The larger of a and b: a unless b &gt; a (the rule of Min).</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static double Max(double a, double b) => b > a ? b : a;
+
+        /// <summary>
+        /// The largest integer not above x (−0 stays −0; NaN and ±∞ are themselves). IEEE 754's roundToIntegralTowardNegative
+        /// is exact, so every runtime gives the same bits (DetMathTests pins the edges).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static double Floor(double x) => System.Math.Floor(x);
+
+        /// <summary>The smallest integer not below x (−0.5 gives −0): roundToIntegralTowardPositive, exact as Floor is.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static double Ceiling(double x) => System.Math.Ceiling(x);
+
+        /// <summary>
+        /// The nearest integer to x, a half to the even one (2.5 gives 2, −0.5 gives −0), as System.Math.Round(double):
+        /// roundToIntegralTiesToEven, exact as Floor is.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static double Round(double x) => System.Math.Round(x);
 
         /// <summary>
         /// The cube root, by Newton's iteration on the basic operations, so every runtime gives the same bits

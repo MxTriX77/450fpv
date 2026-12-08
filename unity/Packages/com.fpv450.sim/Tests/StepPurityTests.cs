@@ -122,9 +122,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // DetMath is the one file allowed System.Math, and inside it only the members IEEE 754 rounds correctly, so they
-        // give the same bits on every runtime: Sqrt, Abs, and Round to an integer. Its Cbrt, SinCos, Exp, Log and Atan2 are
-        // built from them and + − × ÷ (p7c-wind 1.4, p7d-tether 1.1); a transcendental call slipped in here would pass the step scan.
-        static readonly string[] ExactRuntimeMembers = { "Sqrt", "Abs", "Round" };
+        // give the same bits on every runtime: Sqrt, Abs, and Round, Floor and Ceiling to an integer (exact, so DetMath passes
+        // them through: r0-safety-net 2.6; DetMathTests pins their edges). Its Cbrt, SinCos, Exp, Log and Atan2 are built from
+        // them and + − × ÷ (p7c-wind 1.4, p7d-tether 1.1); a transcendental call slipped in here would pass the step scan.
+        static readonly string[] ExactRuntimeMembers = { "Sqrt", "Abs", "Round", "Floor", "Ceiling" };
 
         [Test]
         public void DetMathCallsOnlyTheRuntimesCorrectlyRoundedMembers()
