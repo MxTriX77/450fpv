@@ -98,11 +98,13 @@ namespace Fpv450.Sim.Contact
     /// The laws:
     /// - A leg (K§7.1 step 8): one spring k and damper c per corner in series with what its foot touches. Its points are
     ///   its support spheres on SampleGround's ground and on objects (a sphere's contacts on coplanar pieces of one face are
-    ///   one, Seam), and its skid capsule's object contacts that are not its supports' (P3, SameSupport). The leg carries
-    ///   F = k·δ_max − c·v̄ (at least 0), δ_max the deepest point's depth, split over the points by depth, w_i = δ_i/Σδ; v̄
-    ///   is the depth-weighted closing speed.
+    ///   one, Seam), and its skid capsule's object contacts, each by its overlap past what its supports carry of it (P3,
+    ///   SameSupport). The leg carries F = k·δ_max − c·v̄ (at least 0), δ_max the deepest point's depth, split over the points
+    ///   by depth, w_i = δ_i/Σδ; v̄ is the depth-weighted closing speed.
     /// - A body shape: each touching pair is its own spring and damper, the shape's stiffness along the normal in series
     ///   with the material's (a rigid material drops out: the shape's alone, never 1/(1/k + 1/∞), P7), c = 2ζ·√(k·m·share).
+    ///   A capsule's touch that a sphere of its part bears beside it is that sphere's up to the sphere's own depth: its spring
+    ///   reads its overlap past it and its damper that overlap's rate (SameSupport, by depth).
     /// - Friction (K§7.1 step 5): a stick anchor per pair, tangential stiffness ratio × the normal's, holding to μs·Fn and
     ///   sliding at μk·Fn; μ from physics_materials.json's row, or the ground's pair. The spring stretches with the touching
     ///   material's slip, not with the contact point's move, so a rounded part rolls (1.6c: the coil rocks about its contact).
@@ -199,8 +201,10 @@ namespace Fpv450.Sim.Contact
             public Double3 P, N, Entry; // the plane, and the normal the part came in by
             public bool Latched, Flipped, Seen, Touching, Suppressed;
             public bool Beside;         // its part's core left a round member's side this step (RollOff): not pressed, its latch let go
-            public double Depth;        // at the pose Sense last saw, m
+            public double Depth;        // at the pose Sense last saw, m (a carried capsule's touch: past its Carry)
             public double Slack;        // a blade's overlap its spring does not read: what it came back to rest in, as it shrinks since, m
+            public double Carry;        // a capsule's touch: the depth of the sphere of its part that carries it (SameSupport), m; 0 none
+            public Double3 CarryPoint, CarryN; // that sphere's contact point and normal, world: the carried depth's rate
             public Double3 Point;       // the contact point on the plane under the core there, world
             public Double3 Stretch;     // the friction's stick spring, world: the touching material's slip since it stuck
             public bool Anchored, Sliding;
@@ -1268,7 +1272,7 @@ namespace Fpv450.Sim.Contact
                             _shafts.Add(c, s.Attitude.InverseRotate(p.Point - s.Position), s.Attitude.InverseRotate(fwb), true, s.RotorSpeed[c], Cause(p));
                         continue;
                     }
-                    double fn = kn * depth - cn * Double3.Dot(PointVelocity(s, p.Point), p.N);
+                    double fn = kn * depth - cn * Opening(s, p);
                     if (fn < 0) fn = 0;
                     int bell = _bellOf != null ? _bellOf[i] : -1;
                     if (bell >= 0 && _bells.OnBand(bell, s.Attitude.InverseRotate(p.Point - s.Position), out Double3 surface, out bool stator))
@@ -4030,6 +4034,14 @@ namespace Fpv450.Sim.Contact
         static Double3 PointVelocity(in FlightState s, Double3 point) =>
             s.Velocity + s.Attitude.Rotate(Double3.Cross(s.BodyRate, s.Attitude.InverseRotate(point - s.Position)));
 
+        // A pair's opening speed along its normal, m/s (below 0 closing): its point's; a carried capsule's touch, the rate of its
+        // overlap past its sphere's (SameSupport), so its damper starts from that rate as its overlap starts past the sphere's.
+        static double Opening(in FlightState s, in Pair p)
+        {
+            double v = Double3.Dot(PointVelocity(s, p.Point), p.N);
+            return p.Carry > 0 ? v - Double3.Dot(PointVelocity(s, p.CarryPoint), p.CarryN) : v;
+        }
+
         // ---- Sense: after the move ----------------------------------------------------------------------------------------
 
         /// <summary>
@@ -4200,10 +4212,13 @@ namespace Fpv450.Sim.Contact
                 if (blade && (YieldsToBlade(c.Surface) || _soil == null && c.Surface != WorldIds.NoSurface)) continue;
                 int k = 0;
                 while (k < _count[i] && (_pairs[first + k].Object != c.Object || _pairs[first + k].Shape != c.Shape)) k++;
-                bool same = Buried(j, found) || (capsule ? SameSupport(i, c) : Seam(j, found, groundless));
+                Double3 carryAt = default, carryN = default;
+                double carry = capsule ? SameSupport(i, c, out carryAt, out carryN) : 0;
+                bool same = Buried(j, found) || !capsule && Seam(j, found, groundless);
                 if (k == _count[i])
                 {
-                    if (same) continue;
+                    // A touch its part's sphere carries whole starts no pair (SameSupport; a kept one's own depth decides, below).
+                    if (same || carry > 0 && !(-c.Distance - carry > SeamTie)) continue;
                     Double3 at = c.Point, normal = c.Normal;
                     bool slot = blade && Slot(c, side, shape.Radius, ref at, ref normal);
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
@@ -4219,6 +4234,7 @@ namespace Fpv450.Sim.Contact
                         Object = c.Object, Shape = c.Shape, Material = c.Material, Surface = c.Surface, P = at, N = normal, Entry = normal,
                         Latched = c.Time < 1 || !Same(normal, c.Normal), Seen = true, Time = c.Time,
                         Slack = slot ? double.PositiveInfinity : 0, // a blade in its slot: no motion pressed its spring (PlaceBlades)
+                        Carry = carry, CarryPoint = carryAt, CarryN = carryN,
                     };
                     continue;
                 }
@@ -4226,9 +4242,12 @@ namespace Fpv450.Sim.Contact
                 p.Seen = true;
                 if (same)
                 {
-                    p.Suppressed = true; // the support beside it, or the piece around a buried face, carries this touch
+                    p.Suppressed = true; // the face beside it, or the piece around a buried face, carries this touch
                     continue;
                 }
+                p.Carry = carry;
+                p.CarryPoint = carryAt;
+                p.CarryN = carryN;
                 p.Time = c.Time;
                 if (c.Time < 1)
                 {
@@ -4272,6 +4291,9 @@ namespace Fpv450.Sim.Contact
                 // A blade's slack: its overlap where it came back after its rotor's passes, then only less as the blade leaves
                 // (never a spring pressed by no motion, PlaceBlades).
                 if (blade) p.Slack = _appeared[i] ? DetMath.Max(p.Depth, 0) : DetMath.Min(p.Slack, DetMath.Max(p.Depth, 0));
+                // A capsule's touch a sphere of its part carries (SameSupport): whole while it is no deeper than that sphere (within
+                // the depths' tie), else its overlap past the sphere's is its own (below, after the margin's test of its plane).
+                if (p.Seen && p.Carry > 0 && !(p.Depth - p.Carry > SeamTie)) p.Suppressed = true;
                 if (!p.Seen || p.Suppressed)
                 {
                     // Only a rigid shape or the ground can be passed by mistake: a compliant one (a crown's twig shell, a
@@ -4285,6 +4307,7 @@ namespace Fpv450.Sim.Contact
                     if (p.Touching) Broken(ref p, i, now.Step, events);
                     continue;
                 }
+                if (p.Carry > 0) p.Depth -= p.Carry;
                 Transition(ref p, i, now, events, true);
                 if (kept != k) _pairs[first + kept] = p;
                 kept++;
@@ -4387,9 +4410,19 @@ namespace Fpv450.Sim.Contact
         // ridge or a hump the spheres stand off) is deeper, or off that face, and counts. The coplanar face is needed where a
         // skid's middle lies on a flush piece no support stands on (RangeContactTests.OnFlushBoardsEachSupportIsOnePoint:
         // without it, 12 pairs); the range's soil and run have no such piece under the skids.
-        bool SameSupport(int capsule, in StaticContact contact)
+        // The sphere carries the touch by its own depth (SupportByDepth, w9-village-physics 2.6d; w25 by depth alone): the touch's
+        // overlap up to the deepest such sphere's is that sphere's, and only what lies past it is the capsule's own (Update), so
+        // the capsule's force runs on continuously as a sphere beside it starts to bear. Model 111's carry took the whole
+        // overlap off the capsule the moment a sphere touched by a hair: the canister's cone, 0.53 mm below its body's aft cap
+        // on a level floor, lost 53 N there in a step. The depth carried (m; 0 when no sphere bears beside it, +∞ for model
+        // 100's whole carry by any touching sphere, SupportByDepth off), and that sphere's contact point and normal.
+        double SameSupport(int capsule, in StaticContact contact, out Double3 at, out Double3 normal)
         {
+            at = default;
+            normal = default;
             ContactShape c = _shapes[capsule];
+            bool byDepth = _spec.SupportByDepth;
+            double carry = 0;
             for (int i = 0; i < _shapes.Length; i++)
             {
                 ContactShape s = _shapes[i];
@@ -4397,19 +4430,33 @@ namespace Fpv450.Sim.Contact
                 double reach = c.Radius + s.Radius;
                 // A sphere carries the capsule's touch only by its own depth (2.6d, SupportByDepth): one a hanging half's give holds
                 // touching (Hung) is pressed through the half's chain, not on that face.
-                bool byDepth = _spec.SupportByDepth;
-                if (s.Role == ContactRole.Support && _ground[i].Touching && (!byDepth || _ground[i].Depth > 0) && Near(_ground[i].Point, contact.Point, reach))
-                    return true;
+                ref Pair g = ref _ground[i];
+                if (s.Role == ContactRole.Support && g.Touching && (!byDepth || g.Depth > 0) && Near(g.Point, contact.Point, reach))
+                {
+                    if (!byDepth) return double.PositiveInfinity;
+                    Deeper(g, ref carry, ref at, ref normal);
+                }
                 for (int k = 0; k < _count[i]; k++)
                 {
                     ref Pair p = ref _pairs[i * PairsPerShape + k];
                     if (!p.Touching || p.Suppressed || byDepth && !(p.Depth > 0)) continue;
-                    if (Near(p.Point, contact.Point, reach)) return true;
-                    if (s.Role == ContactRole.Support && (p.Object == contact.Object && p.Shape == contact.Shape || OnPlane(p.N, p.Point, contact.Point))
-                        && -contact.Distance <= p.Depth + c.Radius) return true;
+                    if (!Near(p.Point, contact.Point, reach) && !(s.Role == ContactRole.Support
+                        && (p.Object == contact.Object && p.Shape == contact.Shape || OnPlane(p.N, p.Point, contact.Point)) && -contact.Distance <= p.Depth + c.Radius))
+                        continue;
+                    if (!byDepth) return double.PositiveInfinity;
+                    Deeper(p, ref carry, ref at, ref normal);
                 }
             }
-            return false;
+            return carry;
+        }
+
+        // The deepest carrying sphere's pair so far (SameSupport).
+        static void Deeper(in Pair p, ref double carry, ref Double3 at, ref Double3 normal)
+        {
+            if (!(p.Depth > carry)) return;
+            carry = p.Depth;
+            at = p.Point;
+            normal = p.N;
         }
 
         // A sphere meets a flat surface at one point, however many coplanar pieces make it (a filler beside a filler, a box
@@ -4585,7 +4632,7 @@ namespace Fpv450.Sim.Contact
             p.Impulse = 0;
             p.PeakForce = 0;
             p.Anchored = false;
-            p.MadeSpeed = -Double3.Dot(PointVelocity(now, p.Point), p.N);
+            p.MadeSpeed = -Opening(now, p);
             FlightEvent e = Of(EventKind.ContactMade, i, p);
             e.A = p.MadeSpeed;
             events.Add(e);

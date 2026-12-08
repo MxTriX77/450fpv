@@ -273,6 +273,30 @@ namespace Fpv450.Sim.Tests
             for (int i = 0; i < core.Events.Count; i++) Assert.That(core.Events[i].Kind, Is.Not.EqualTo(EventKind.SetDown), "once");
         }
 
+        [Test]
+        public void ARefusedStartOnTipsHeldByTheirGripComesToRest()
+        {
+            // Saturated crater spoil and 3 kg: the frame refuses the pose, and the drone settles on its canister with its tips 61 and
+            // 97 mm deep, their faces lifted off and only the shafts' grip holding them. Until w25 that grip was a spring alone: the
+            // drone rocked on its canister at 3.4 Hz for good (never at rest in the settle's 5 s, still 2.5°/s after 6 s more, 0.22° in
+            // two unarmed seconds); the soil's damping over the gripped shaft stills it before the flight.
+            DroneSpec spec = RepositoryDrone.Spec();
+            Start r = Fly(spec, "crater_spoil", RainLevel.SevereThunderstorm, 3, 46, 2);
+            var core = new FlightCore(Setup(spec, "crater_spoil", RainLevel.SevereThunderstorm, 3, 46));
+            Assert.That(core.Contacts.StartOutcome, Is.EqualTo(SetDownOutcome.Refused));
+            core.Advance(new StickSample { HostUs = 0 });
+            double settled = double.NaN;
+            for (int i = 0; i < core.Events.Count; i++)
+                if (core.Events[i].Kind == EventKind.SetDown) settled = core.Events[i].C;
+            Print($"settled after {settled:G4} s; tilt {r.Tilt:G3} deg; unarmed {r.Drop * 1e3:G3} mm down or up, {r.Sway * 1e3:G3} mm across, {r.Turn:G3} deg, "
+                + (r.Bad ?? "no bad event"));
+            Assert.That(settled, Is.GreaterThan(0).And.LessThan(FlightCore.SettleSteps * FlightCore.Dt), "at rest within the settle");
+            Assert.That(r.Bad, Is.Null);
+            Assert.That(r.Drop, Is.LessThan(StillDrop));
+            Assert.That(r.Sway, Is.LessThan(StillSway));
+            Assert.That(r.Turn, Is.LessThan(StillTurn));
+        }
+
         // ---- The fiber's launch -----------------------------------------------------------------------------------------------
 
         static void AddLine(DroneSpec spec, FlightSetup setup)

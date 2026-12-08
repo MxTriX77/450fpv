@@ -1099,6 +1099,8 @@ namespace Fpv450.Sim.Log
         ///    and the field's fluctuations follow that speed (stream wind.storm). FlightSetup.RainWithoutStorm (header entry
         ///    38, with the storm's preset; a log without the entry reads it as set) flies 109's rain alone for the kept audits.
         ///    No golden pin moved: a flight without the storm steps as 109 did; the storm's own golden is new.
+        /// 112: photo W's canister hang with the centre of mass on the rotors' centre (w24-flight-fixes 1.2, D-148, D-086), a
+        /// capsule's touch carried by its sphere's depth and the soil's damping over a gripped tip's shaft (w25 contact fixes), on 111.
         /// 111: the start is a rest state (w24-flight-fixes 1.1, D-148, on 110). ContactModel.SetDown judges the four tips' own
         ///    pose by the frame's law (the tips by their soil through their legs as the first step meets them, every other
         ///    shape that reaches the ground by its spring): used when it leaves under 0.5 N along the legs and 0.02 N.m across
@@ -1117,7 +1119,7 @@ namespace Fpv450.Sim.Log
         ///    material coordinate (a launch far from the origin threw). Every legs-on start moves: its play is taken up at
         ///    the start instead of in its first steps.
         /// </summary>
-        public const int ModelVersion = 111;
+        public const int ModelVersion = 112;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

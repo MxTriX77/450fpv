@@ -261,7 +261,9 @@ namespace Fpv450.Sim.Contact
         /// flight; off only for the known-wrong and the kept audits against model 100, whose rule handed a hanging skid's pressed
         /// contact on a limb to its end sphere 11 mm clear of it; the chain then read the sphere's normal, 88° off, and the half's
         /// give jumped and put the skid 110 mm through the limb in a step. Only hanging halves change. The header records it in its
-        /// own entry with RollOff.
+        /// own entry with RollOff. On, the sphere carries the touch up to its own depth and the capsule bears its overlap past it
+        /// (w25; ContactModel.SameSupport), so its force runs on continuously as the sphere starts to bear; off, model 100's whole
+        /// carry by any touching sphere.
         /// </summary>
         public bool SupportByDepth = true;
 

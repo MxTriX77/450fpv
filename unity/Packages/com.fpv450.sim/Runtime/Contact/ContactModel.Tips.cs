@@ -7,7 +7,7 @@ namespace Fpv450.Sim.Contact
     /// <summary>A corner's leg tip in soil as the last Forces left it (w17-four-legs, ContactModel.TipOf): the leg's deflection
     /// along the soil's normal (m, below 0 stretched by a hold), the tip's sink below the soil's surface and its deepest (m), the
     /// soil's push on its face, the shaft's grip along it (+ against its going in) and the wet face's suction (N), the net force
-    /// along the normal with the face's damping (N, below 0 a hold), the soil's resistance before the shaft across (N), the anchor's
+    /// along the normal with the soil's damping (N, below 0 a hold), the soil's resistance before the shaft across (N), the anchor's
     /// friction this step (world N) and the series solve's residual (N).</summary>
     public struct TipSoil
     {
@@ -67,8 +67,9 @@ namespace Fpv450.Sim.Contact
     /// - The shaft (design 2): the soil grips the embedded shaft, r_s·q(z) over πD·dz and, wet, the interface's adhesion c_a·πD·z_e,
     ///   both ways: a stick element along the leg, its spring FrictionStiffnessRatio times the face's unloading stiffness, held to
     ///   H(z_e) = r_s·k_t·πD·z_e²/2 + c_a·πD·z_e, so it adds to the face's resistance on the way in and holds on the way out, falling
-    ///   to nothing as the tip comes out. Wet, the face's suction by the table's cohesive law over A_t (Soil.Cohesion). Nothing is
-    ///   stored but the leg's and the stick's few microjoules: a held leg lets go over its depth, never by a snap.
+    ///   to nothing as the tip comes out. While it holds, the soil's damping c_s over the wall πD·z_e joins the face's, in series with
+    ///   the leg's (w25). Wet, the face's suction by the table's cohesive law over A_t (Soil.Cohesion). Nothing is stored but the
+    ///   leg's and the stick's few microjoules: a held leg lets go over its depth, never by a snap.
     /// - Across (design 3): the anchor holds while the tip is in the soil (z_e &gt; 0) or presses, to μ·Fn + c_a·A_t + P(z_e), P the
     ///   soil before the shaft, Matlock 1970's p_u = (3 + J·z/D)·c_u·D up to 9·c_u·D on c_u = q(z)/N_kt, integrated over the shaft;
     ///   its spring FrictionStiffnessRatio times the face's unloading stiffness in series with the leg's side give.
@@ -261,8 +262,8 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>
         /// Corner c's tip in soil (design 1–3): the series solve with the leg along the soil's normal (its springs this step, as the
-        /// half-skid's: LegGive, the side give by the tilt, the lever's rise, the anchor's stretch), the face's force with its damping,
-        /// the shaft's grip and the suction, and the corner's one point for the legs' law (TipTrial). False leaves the corner to the
+        /// half-skid's: LegGive, the side give by the tilt, the lever's rise, the anchor's stretch), the face's force, the shaft's grip,
+        /// their damping and the suction, and the corner's one point for the legs' law (TipTrial). False leaves the corner to the
         /// leg alone on its points (no soil under the tip, a rigid surface, or an object under it).
         /// </summary>
         bool TipCorner(int c, in FlightState s, ref Corners compression)
@@ -364,14 +365,24 @@ namespace Fpv450.Sim.Contact
             double z = delta - x;
             double force = TipForce(set, t, k, ku, kg, z, out double stiffness, out double bearing, out double grip, out double pull);
 
-            // The face's damping c_s·A_t in series with the leg's while it presses, at its closing speed.
+            // The soil's damping c_s over what of the tip moves it, in series with the leg's, at its closing speed: the face's A_t while
+            // it presses, and the shaft's wall πD·z_e while its grip holds (w25: the grip's stick is the soil around the shaft, and its
+            // spring alone left a tip held by it undamped, a drone at rest on such tips rocking for good); each part's share by its
+            // area, the face's never pulling, the grip's within its hold.
             Double3 point = centre - n * _shapes[i].Radius;
             double vn = Double3.Dot(PointVelocity(s, point), n);
-            double cs = bearing > 0 && set.Damping > 0 ? Series(c0leg, set.Damping * _tipArea) : 0;
-            double face = bearing - cs * vn;
+            double embedded = z > 0 ? z : 0, lateral = TipLateral(set, embedded), hold = TipHold(set, embedded, out _, out _);
+            double faceArea = bearing > 0 ? _tipArea : 0, wall = embedded > 0 && grip < hold && grip > -hold ? TipPi * _spec.ShaftDiameter * embedded : 0;
+            double area = faceArea + wall, cs = area > 0 && set.Damping > 0 ? Series(c0leg, set.Damping * area) : 0, face = bearing, held = grip;
+            if (cs > 0)
+            {
+                face -= cs * vn * (faceArea / area);
+                held -= cs * vn * (wall / area);
+            }
             if (face < 0) face = 0;
-            double fn = face + grip - pull;
-            double embedded = z > 0 ? z : 0, lateral = TipLateral(set, embedded);
+            if (held > hold) held = hold;
+            else if (held < -hold) held = -hold;
+            double fn = face + held - pull;
 
             // The hold's peak and its main part since the face last pressed; a tip out of the soil with nothing holding it lets go.
             if (bearing > 0 && fn > 0) t.Peak = t.PeakDepth = 0;
@@ -933,7 +944,8 @@ namespace Fpv450.Sim.Contact
             public bool[] EndGround;             // false over a hole
             public double[] OtherD, OtherF;      // each one's overlap (m, below 0 its clearance) and force (N)
             public Double3[] OtherX, OtherN, OtherAt; // its deeper end (world), the ground's normal there, its touch on the ground
-            public bool[] LiveB, OnB, Carry;     // a capsule's deeper end B (the law's, then the round's) and SameSupport's carry (the round's)
+            public bool[] LiveB, OnB;            // a capsule's deeper end B (the law's, then the round's)
+            public int[] Carry;                  // the sphere that carries its touch (SameSupport, the round's; −1 none)
             public bool Frozen;                  // the round's switches hold (SolveFrame)
             public readonly double[] R = new double[3], Floor = new double[9], Jacobian = new double[9], Floored = new double[9]; // row-major: ∂r/∂q
             // (the last evaluation's floor; the solve's difference Jacobian and its copy of the floor at q)
@@ -977,7 +989,7 @@ namespace Fpv450.Sim.Contact
             f.OtherAt = new Double3[n];
             f.LiveB = new bool[n];
             f.OnB = new bool[n];
-            f.Carry = new bool[n];
+            f.Carry = new int[n];
             var ends = new XZ[2 * n];
             var samples = new GroundSample[2 * n];
             n = 0;
@@ -1016,7 +1028,7 @@ namespace Fpv450.Sim.Contact
         // socket's play); its anchor fresh (the four tips' pose and the press), or at the frame's rest stretched so its foot holds
         // no friction (Anchored, TipAtRest); each other shape's by its spring on its deeper end's overlap of the rigid ground, along
         // the ground's normal (its stiffness by the normal's lie in the body, as Forces; a capsule's touch carried by a bearing sphere
-        // of its part beside it, SameSupport). The residual is the body's balance along its legs and about its centre of mass, in
+        // of its part beside it up to that sphere's depth, SameSupport). The residual is the body's balance along its legs and about its centre of mass, in
         // body axes, r = (F_y, M_z, −M_x), with the press's λ·F along the legs at the tips or the weight at the centre of mass;
         // across its legs and about them the legs' own law has the rest (nil at the frame's rest on level ground).
         // Floor: the Jacobian's floor, Σ (floor − F')·b·aᵀ over the soil's tips whose law is flatter than their virgin line in
@@ -1105,8 +1117,12 @@ namespace Fpv450.Sim.Contact
             for (int o = 0; o < f.Other.Length; o++)
             {
                 f.OtherF[o] = 0;
-                double d = f.OtherD[o];
-                if (!(d > 0) || (f.Frozen ? f.Carry[o] : Carried(f, o))) continue;
+                // A capsule's touch a sphere of its part bears beside it: whole while no deeper than the sphere, else its overlap
+                // past the sphere's (SameSupport's rule by depth).
+                int q = f.Frozen ? f.Carry[o] : Carrier(f, o);
+                double d = f.OtherD[o], carry = q >= 0 && f.OtherD[q] > 0 ? f.OtherD[q] : 0;
+                if (!(d > 0) || carry > 0 && !(d - carry > SeamTie)) continue;
+                if (carry > 0) d -= carry;
                 ContactShape sh = _shapes[f.Other[o]];
                 Double3 n = f.OtherN[o], nb = turn.InverseRotate(n);
                 double lie = nb.Y * nb.Y, fo = d / (lie / sh.StiffnessUp + (1 - lie) / sh.Stiffness);
@@ -1128,18 +1144,20 @@ namespace Fpv450.Sim.Contact
             return Finite(fb.X + fb.Y + fb.Z) && Finite(mb.X + mb.Y + mb.Z) && Finite(f.Floor[0] + f.Floor[4] + f.Floor[8]);
         }
 
-        // A capsule's touch carried by a sphere of its part that bears beside it, within their two radii (SameSupport's rule by depth).
-        bool Carried(StartFrame f, int o)
+        // The sphere of its part that carries a capsule's touch: the deepest one bearing beside it, within their two radii (SameSupport's
+        // rule by depth); −1 none.
+        int Carrier(StartFrame f, int o)
         {
             ContactShape c = _shapes[f.Other[o]];
-            if (Same(c.A, c.B)) return false;
+            if (Same(c.A, c.B)) return -1;
+            int carrier = -1;
             for (int q = 0; q < f.Other.Length; q++)
             {
                 ContactShape s = _shapes[f.Other[q]];
                 if (q == o || s.Part != c.Part || !Same(s.A, s.B) || !(f.OtherD[q] > 0)) continue;
-                if (Near(f.OtherAt[q], f.OtherAt[o], c.Radius + s.Radius)) return true;
+                if (Near(f.OtherAt[q], f.OtherAt[o], c.Radius + s.Radius) && (carrier < 0 || f.OtherD[q] > f.OtherD[carrier])) carrier = q;
             }
-            return false;
+            return carrier;
         }
 
         static bool Finite(double x) => x - x == 0; // false for NaN and ±∞ (basic operations only)
@@ -1151,9 +1169,9 @@ namespace Fpv450.Sim.Contact
             DetMath.Abs(f.R[0]) <= SetDownTolerance * f.Weight && Merit(f) - f.R[0] * f.R[0] <= SetDownTolerance * f.Weight * SetDownTolerance * f.Weight;
 
         // The frame's balance from q, pressed or at rest, in rounds: each holds the law's switches as the step's own law has them at
-        // the round's start (each capsule's deeper end, SameSupport's carry: across them the law jumps, a sphere touching by a hair
-        // taking a deeper capsule's whole overlap off it) and solves (Newton); the balance stands when the step's own law there has
-        // the same switches, else the next round starts from it. It cannot run away: within a round q moves only where the merit
+        // the round's start (each capsule's deeper end, across which the law jumps, and the sphere that carries its touch, by its
+        // depth: w25's carry runs on continuously as that sphere starts to bear) and solves (Newton); the balance stands when the
+        // step's own law there has the same switches, else the next round starts from it. It cannot run away: within a round q moves only where the merit
         // falls. f holds the step's own law at the q it leaves.
         void SolveFrame(StartFrame f, bool push, ref double dy, ref double alpha, ref double beta)
         {
@@ -1166,7 +1184,7 @@ namespace Fpv450.Sim.Contact
                 for (int o = 0; o < f.Other.Length; o++)
                 {
                     f.OnB[o] = f.LiveB[o];
-                    f.Carry[o] = Carried(f, o);
+                    f.Carry[o] = Carrier(f, o);
                 }
                 f.Frozen = true;
                 Newton(f, push, ref dy, ref alpha, ref beta);
@@ -1175,7 +1193,7 @@ namespace Fpv450.Sim.Contact
                 if (!Evaluate(f, dy, alpha, beta, push)) return;
                 bool same = true;
                 for (int o = 0; o < f.Other.Length; o++)
-                    if (f.OtherD[o] > 0 && (f.LiveB[o] != f.OnB[o] || Carried(f, o) != f.Carry[o])) same = false;
+                    if (f.OtherD[o] > 0 && (f.LiveB[o] != f.OnB[o] || Carrier(f, o) != f.Carry[o])) same = false;
                 if (same) return;
             }
         }

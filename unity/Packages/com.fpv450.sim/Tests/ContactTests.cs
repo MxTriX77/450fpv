@@ -233,6 +233,58 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.Lost, Is.EqualTo(0));
         }
 
+        // The contacts' force and moment (body) on the legs-off drone level over the floor, its canister's aft cap (coil_aft) `cap` m into
+        // it, its body moving down at `sink` m/s.
+        static (double Up, double Pitch) OnTheCanister(double cap, double sink)
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            MaterialRow[] m = Materials(out ulong h);
+            Loadout off = spec.Nominal;
+            off.Legs = false;
+            ContactSpec contacts = spec.BuildContacts(off, m, h);
+            MassModel mass = spec.BuildMass(off);
+            ContactShape aft = Array.Find(contacts.Shapes, x => x.Name == "coil_aft");
+            var model = new ContactModel(contacts, FlightWorld.Floor(), mass.Properties.Mass, random: new FlightRandom(1));
+            var s = new FlightState { Attitude = Quat.Identity, Position = new Double3(0, aft.Radius - aft.A.Y - cap, 0), Velocity = new Double3(0, -sink, 0) };
+            var events = new StepEvents();
+            model.Sense(s, ref s, events);
+            Double3 f = default, moment = default;
+            var trace = new StepTrace();
+            model.Forces(ref s, mass.Properties, ref f, ref moment, ref trace, events);
+            return (f.Y, moment.X);
+        }
+
+        [TestCase(0.0)]
+        [TestCase(0.2)]
+        public void ASphereTouchingByAHairTakesNoCapsulesForceOff(double sink)
+        {
+            // w25 (w24-flight-fixes 1.1's flag): a capsule's touch a sphere of its part bears beside it is that sphere's up to the
+            // sphere's own depth, and the capsule's own past it (ContactModel.SameSupport). The legs-off drone level over the floor,
+            // lowered through its canister's aft cap's first touch in 10 µm steps: its cone (0.53 mm below the cap) and nozzle (0.70
+            // mm) already bear, each 100 kN/m, so the force rises 2 N a step on either side of the touch and across it, and its
+            // damping (sinking at 0.2 m/s) runs on: the cone's damper reads its overlap's rate past the cap's, which the cap's own
+            // takes up. Model 111 took the cone's whole overlap off the step the cap touched: 123.5 N → 72.2 N, the pitch moment
+            // 22.6 → 16.2 N·m (the known-wrong, the same sweep on 111's carry).
+            double worst = 0, worstMoment = 0, lastUp = double.NaN, lastPitch = double.NaN;
+            var line = new System.Text.StringBuilder();
+            for (int i = -5; i <= 5; i++)
+            {
+                (double up, double pitch) = OnTheCanister(i * 1e-5, sink);
+                if (i > -5)
+                {
+                    worst = Math.Max(worst, Math.Abs(up - lastUp - 2));
+                    worstMoment = Math.Max(worstMoment, Math.Abs(pitch - lastPitch));
+                }
+                line.Append($" {i * 1e-2:+0.00;-0.00;0.00} mm {up:F3} N {pitch:F4} N.m;");
+                lastUp = up;
+                lastPitch = pitch;
+            }
+            TestContext.Progress.WriteLine($"sinking {sink} m/s, the aft cap's depth:" + line);
+            TestContext.Progress.WriteLine($"a step's force off the springs' 2 N by up to {worst:G3} N; the pitch moment moves up to {worstMoment:G3} N.m a step");
+            Assert.That(worst, Is.LessThan(1e-6), "the force runs on at the springs' rate through the cap's first touch");
+            if (sink == 0) Assert.That(worstMoment, Is.LessThan(0.5), "at rest the moment runs on too: the springs' 2 N a step at their levers");
+        }
+
         [Test]
         public void ATunnelIsLoggedAsABug()
         {
