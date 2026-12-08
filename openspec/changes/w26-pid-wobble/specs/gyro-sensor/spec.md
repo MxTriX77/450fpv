@@ -45,30 +45,30 @@ The step record SHALL carry the roll, pitch and yaw P, D and feedforward terms o
 - **THEN** `fc.pterm`, `fc.iterm`, `fc.dterm` and `fc.fterm` sum, per axis, to the PID sum that made that step's logged motor commands, to rounding
 
 ### Requirement: A damaged prop shows in the gyro, in the D term and in its motor
-A prop that has lost material SHALL raise the gyro's reading at its rotor's frequency, SHALL put a line at that frequency into the D term where the RPM notches let it through, and SHALL heat its motor by the thrust it must make up, each by the blades' and the rotor's own laws.
+A prop that has lost material SHALL raise the gyro's reading at its rotor's frequency, SHALL put a line at that frequency into the D term where the RPM notches let it through, and SHALL change its motor's speed, current and winding temperature by the thrust it must make up and the torque that thrust costs, each by the blades' and the rotor's own laws.
 
 #### Scenario: The gyro reads it
-- **WHEN** one blade of one prop has lost its outer 12.7 mm and the drone hovers for 120 s with 1 kg, against the same seed with sound props
-- **THEN** the raw gyro's RMS between 100 and 250 Hz is at least 5 times the sound drone's on roll (computed 13) and at least 15 times on yaw (computed 40)
+- **WHEN** one blade of one prop has lost its outer 12.7 mm and the drone hovers for 120 s with 1 kg on four seeds, each against the same seed with sound props
+- **THEN** the raw gyro's RMS between 100 and 250 Hz is at least 5 times the sound drone's on roll on every seed (computed 13; flown 16.6–50.1), and on yaw the four damaged drones' band, pooled, is at least 1.5 times the four sound drones' (flown 3.1–3.2, not the hand's 40: the sound floor is the frame's own vibration, and the arms' in-plane bend passes about 0.15 of the damaged rotor's pull, design 11)
 
 #### Scenario: The D term carries a line, not work
 - **WHEN** the same two drones hover, and then descend at 15 % throttle
-- **THEN** in the hover the roll D term's amplitude at the damaged rotor's frequency stays under 0.01 PID unit; in the descent it is at least 30 times the sound drone's (computed 137: 0.08 against 0.0006 unit) and under 0.5 unit
+- **THEN** in the hover the roll D term's amplitude at the damaged rotor's frequency stays under 0.01 PID unit on every seed; in the descent it stays under 0.5 unit on every seed, and the four damaged drones' line, pooled, is at least 2 times the four sound drones' (flown 6.5–8.7, not the hand's 137: at 15 % the drone falls through its ring into the windmill state, whose buffeting is the sound drone's floor at the rotor's frequency, design 11)
 
-#### Scenario: Its motor runs hotter
-- **WHEN** the damaged drone has hovered for 120 s
-- **THEN** the damaged rotor's motor draws at least 1.5 % more current than the other three's mean (computed 2–4 %) and its winding is at least 0.5 °C above their mean (computed 1.5–2.4 °C)
+#### Scenario: Its motor turns faster and runs cooler
+- **WHEN** the damaged drone has hovered for 120 s, against the same seed with sound props
+- **THEN** the damaged rotor's motor turns at least 2 % faster than its sound self, draws at least 1 % less current and its winding is at least 0.3 °C cooler (flown +4.0–4.15 %, −2.05 to −2.11 %, −0.58 to −0.80 °C on 40 seeds). The lost tip takes more of the rotor's torque than of its thrust (0.907 against 0.932, the blades' own sum), so at the thrust it makes up the torque, the current and the heat fall: the hand's "hotter" is reversed by the physics (design 11)
 
 ### Requirement: The propwash wobble emerges through the sensor, and an ideal gyro fails it
 The wobble of a descent and of its arrest SHALL emerge from the rotors' ring and wash acting on the rate loop through the sensor: slow, broad and on every axis in the descent, at the loop's own mode in the arrest. A gyro with no chain SHALL fail the arrest's test.
 
 #### Scenario: The punch state's peak
 - **WHEN** the map is made at the arrest's state (0.8 kg, a full pack, the rotors at full throttle with no inflow) with the sensor
-- **THEN** roll's peak of 1/(1 + L) is 6.0 ± 1.0 between 8 and 10.5 Hz
+- **THEN** roll's peak of 1/(1 + L) is 7.5 ± 1.0 between 8 and 10.5 Hz (flown 7.46 at 8.51 Hz; the hand's 6.0 corrected for 1.1's map at this state and the sensor's net 0.20 ms over model 112's ramp, design 12)
 
 #### Scenario: The ideal gyro fails it
 - **WHEN** the same map is made with a gyro that reads the true rate with no chain
-- **THEN** its peak is 0.73 ± 0.08 of the sensor's (computed 4.4 against 6.0), under the scenario's lower edge
+- **THEN** its peak is 0.76 ± 0.05 of the sensor's (flown 5.66 against 7.46), under the scenario's lower edge, 6.5
 
 #### Scenario: The arrest rings at the loop's mode
 - **WHEN** the drone with 0.8 kg arrests a 9 m/s descent with a full punch on 200 seeds, with the sensor and with the ideal gyro on the same seeds
@@ -76,4 +76,8 @@ The wobble of a descent and of its arrest SHALL emerge from the rotors' ring and
 
 #### Scenario: The descent wallows on every axis
 - **WHEN** the drone with 0.8 kg sinks into its ring at 25 % throttle on 40 seeds
-- **THEN** roll and pitch both move, their RMS between 3 and 8 Hz within a factor of 2 of each other, and the roll rate's spectrum peaks at 4–7 Hz
+- **THEN** roll and pitch both move, their RMS between 3 and 8 Hz within a factor of 2 of each other, and the roll rate's spectrum peaks at 3–6 Hz (flown 4.8 Hz over 400 seeds: the body integrates the ring's torque, so the rate peaks under the loop's own 5.5 Hz, design 12)
+
+#### Scenario: The descent's known-wrongs fail it
+- **WHEN** the same descent is flown at the arrest's loop gain (the builder's numbers × 2.36), and again with no vortex ring
+- **THEN** at the arrest's gain the roll rate's spectrum peaks above 6 Hz, and with no ring the lesser axis's RMS between 3 and 8 Hz is under the visible line (0.088°)

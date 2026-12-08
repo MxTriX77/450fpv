@@ -203,7 +203,7 @@ The punch state's peak misses by two causes: the base (1.1's map reads 6.99 at t
 
 0. **The heavy hover's "no field on every seed" (a claim, not a number):** a 60 s hover reads 3000 fields against the threshold, and on the fresh seeds 41–240 three of 200 show one (their peaks up to 1.04 of the threshold). A fresh 40 then shows none about half the time, so the clause fails D-053's rule at any seed count. Seeds 1–40 pass. Restated as "at most 3 of 40", a fresh set would fail it 0.3 % of the time.
 
-1. **Roll over pitch in the punch (1.32, not 1.5):** pitch's loop is thin at the punch's state too (1.45 dB on the builder's loop). Likely, though not separated here: roll's barely damped mode (ζ about 0.001, a decay time of some 12 s) is still building over the 1 s hold while pitch's (ζ about 0.04) has settled, so the hold does not see the peaks' ratio.
+1. **Roll over pitch in the punch (1.32, not 1.5):** pitch's loop is thin at the punch's state too (1.45 dB on the builder's loop). Likely, though not separated here: roll's barely damped mode (ζ about 0.001, a decay time of some 12 s) is still building over the 1 s hold while pitch's (ζ about 0.04) has settled, so the hold does not see the peaks' ratio. *Separated in 1.4b (§6): not so. The climb damps roll's mode, and the lead is about 1.4.*
 2. **The numbers' share of the loop's punch (0.724, not 0.7):** the numbers' punch is near the design's 0.10°, the builder's loop's at the bottom of the design's 0.1–0.5°.
 3. **The descent's peak (3.8 Hz, not 4–7):** the seeds' own peaks spread from 2.8 to 8.4 Hz around 4.7, and the 1.6 s window resolves 0.63 Hz; the cell's mean sits just under the band.
 4. **The gyro's yaw (× 2–4, not × 15):** the sound drone's floor is the frame's own vibration (0.10–0.16 °/s on yaw; 0.02–0.03 with the airframe's modes off, and the sensor's noise off barely moves it), not the sensor's noise in the band (0.036 °/s) the design divided by. The damaged rotor's in-plane pull reaches the body's yaw through the arms' in-plane bend (88 Hz) at about 0.15 of it, not the design's 0.7 (rigid in-plane arms: 2.2 °/s).
@@ -232,3 +232,83 @@ The wobble is the body's: a wobbling punch (the builder's loop, seed 2, 0.1009°
 | `--scenarios`: a gust front's hold, its own wobble (pitch, yaw, roll) | 0.00015, 2e-14, 6e-14 °/s | 0.041, 0.014, 0.046 °/s |
 
 Every PHY-10 claim holds on model 113 but one: D-051's alternative (40 A protection) tilts further on 682 of 720 arrests against the 684 "nearly every" asks. On model 112 it sat exactly on the bound, so the board's gyro moved it by two flights out of 720. `--scenarios` fails on model 112 and 113 alike, on its close-hover row, which the gyro does not move. The gust front's hold now has a wobble of its own: the sensor's noise, flown through the loop.
+
+## 6. The design corrected with the flown numbers (w26-pid-wobble 1.4b)
+
+1.4b corrected each of §5's misses in the design with its cause (design §8, §10, §11, §12, D-TBD-5) and re-pinned each test's bound on the flown band, sized by D-053's rule (a false failure under 1 % on a fresh seed set). Nothing in the loop or the model moved. The large seed pools below were flown with `WobbleScenario`'s and `ShakeScenario`'s own flights on model 113 in a local harness (not committed). The rates are bootstraps of a fresh test-sized set drawn from the pool, with a log-normal fit where its tail is the heavier.
+
+### Roll's lead in the punch, separated
+
+The builder's loop (× 1.34), 0.8 kg, a full pack. The map frozen at the flown punch's state, second by second (seed 2), against the flown punches (seeds 1–1000):
+
+| Time into the punch | Climb | Roll: gain margin, ζ | Pitch: gain margin, ζ | The numbers' roll ζ |
+|---|---|---|---|---|
+| No inflow (the design's state) | 0 | 0.05 dB, 0.0015 | 1.45 dB, 0.046 | 0.079 |
+| 0.25 s | 3.5 m/s | 0.33 dB, 0.010 | 1.73 dB, 0.054 | 0.091 |
+| 0.5 s | 7.4 m/s | 0.59 dB, 0.018 | 1.99 dB, 0.063 | 0.098 |
+| 1 s | 13.6 m/s | 1.00 dB, 0.031 | 2.40 dB, 0.076 | 0.113 |
+| 2 s | 20.4 m/s | 1.35 dB, 0.042 | 2.75 dB, 0.088 | 0.129 |
+
+| Hold | 0.5 s | 1 s | 1.5 s | 2 s | 3 s |
+|---|---|---|---|---|---|
+| Roll over pitch, the median seed | 1.26 | 1.37 | 1.41 | 1.40 | 1.39 |
+
+- **Roll's mode is not still building.** Its RMS per half second, pooled, is 0.126, 0.126, 0.084, 0.054, 0.041 and 0.035° over 3 s: the climb's inflow damps it within the first second.
+- **The lead is the two damped modes' ratio at the climb.** A ring under the same broadband torque goes as 1/√(ζ·f³), so √(0.076/0.031)·(8.74/9.34)^1.5 = 1.40 at 1 s. On five sets of 200 the median seed reads 1.32, 1.41, 1.43, 1.36 and 1.40.
+- **It is the loop's.** With pitch flying roll's loop (its gains scaled by the inertias' ratio; the two maps then agree within 0.01 dB at every time above), the median seed reads 0.99.
+- **So the design's 1.5 is corrected to about 1.4,** and the scenario's bound is 1.2. A fresh 200 falls under it 0.03 % of the time, and under 1.25 0.6 %.
+
+### The re-pins
+
+| Test | Old bound | New bound | Flown (pool) | A fresh set fails it | What fails it with the effect gone |
+|---|---|---|---|---|---|
+| The punch state's peak | 6.0 ± 1.0 at 8–10.5 Hz | 7.5 ± 1.0 at 8–10.5 Hz | 7.46 at 8.51 Hz (a map) | never: no seeds | the ideal gyro, 5.66 |
+| The ideal gyro fails it | 0.73 ± 0.08, under 5.0 | 0.76 ± 0.05, under 6.5 | 0.759; 5.66 (a map) | never: no seeds | the board read as the ideal: 1.000 |
+| The heavy hover | under 0.05° every seed; no field | under 0.05° every seed; a field on at most 4 of 40 | 0.026–0.033° on 1000; a field on 14 of 1000 | 0.02 % (0.17 % at p's upper 95 %) | the loop gain × 2.36 (0.4 dB left): 0.052–0.064° on 40 of 40 |
+| Roll leads pitch in the punch | 1.5 | 1.2 | 1.37 on 1000 | 0.03 % | pitch on roll's loop: 0.99 |
+| The numbers' share of the loop's punch | at most 0.7 | at most 0.8 | 0.71 on 1000 | never in 20 000 draws (0.784 at 99.9 %) | the same loop on both cells: 1 |
+| The descent's peak | 4–7 Hz | 3–6 Hz | 4.8 Hz on 400 | never in 5000 draws (3.7–5.4 Hz at 0.5–99.5 %) | × 2.36: 8.6 Hz; no ring: 0.045° / 0.044°, under the line |
+| The gyro's yaw | × 15 a pair | × 1.5 pooled over 4 pairs | × 1.6–9.1 a pair, 3.2 pooled on 40 | never in 200 000 draws; 0.07 % on the fit | the sound drone against itself: 1 |
+| The gyro's roll | × 5 a pair | unchanged | × 16.6–50.1 on 40 | 4e-9 on the fit | as above |
+| The D term's line, descent | × 30 a pair | × 2 pooled over 4 pairs; under 0.5 a pair | × 2.6–186 a pair, 6.5 pooled on 40 | never in 200 000 draws; 0.5 % on the fit | as above |
+| The motor | +1.5 % current, +0.5 °C over the others' mean | against its sound self: ≥ 2 % faster, ≥ 1 % less current, ≥ 0.3 °C cooler | +4.0–4.15 %, −2.05 to −2.11 %, −0.58 to −0.80 °C on 40 | under 1e-12 (spreads 0.04 %, 0.01 %, 0.05 °C) | torque ratio = thrust ratio: +3.6–3.8 %, −0.08 to −0.20 %, −0.01 to +0.03 °C |
+
+### The punch's map read on the board, against model 112's ramp
+
+`LoopScenario.Plant.At` still times the plant as model 112's ramp. Read with the board's own-instant reading and its chain in its place (`BoardLoop`), every pinned margin moves by 0.13–0.20 dB, and none leaves its band:
+
+| State | Ramp | Board | The spec's band |
+|---|---|---|---|
+| Light hover, roll | 5.54 dB | 5.40 dB | 5.8 ± 1.2 |
+| Full, 0.8 kg, roll | 2.79 dB | 2.59 dB | 3.3 ± 1.2 |
+| 3 kg hover / descent | 8.02 / 9.07 dB | 7.86 / 8.95 dB | — |
+| The ring-down's pole | 7.277 Hz, 0.198 | 7.279 Hz, 0.208 | flown 7.327 Hz, 0.204–0.215 |
+| The flown plant at 5 / 8 / 11 Hz | 1.24° / 0.76° / 0.56° | −0.11° / −1.40° / −2.41° | within 3° |
+
+The board reads 0.20 ms after the ramp (0.6° at the 8.1 Hz crossover): the ramp lags the board's own-instant reading by 0.750 ms, and the chain is 0.952 ms. The differences the spec pins move less: the cargo's 2.72 → 2.70 dB, the pack's 1.62 → 1.61 dB and the 0.8 kg hover-to-full 2.51 → 2.57 dB, each inside its band.
+
+### D-051's alternative (40 A current protection), re-read
+
+"Tilting further on nearly every flight" sat on its bound on model 112 (684 of 720) and missed it on model 113 (682). On seeds 1–600 of the six cells it holds on 3451 of 3600, 95.9 %, and on 682–697 of 720 for each 120-seed set. By cell:
+
+| Payload | From 2.5 m/s | From 5.3 m/s | From 9 m/s |
+|---|---|---|---|
+| Empty | 599 / 600 | 568 / 600 | 510 / 600 |
+| 2 kg | 600 / 600 | 595 / 600 | 579 / 600 |
+
+- **The cause.** From 9 m/s the drone's own tilt is the re-ingested wash's (median 4.3°, empty and at 2 kg alike), so the limit adds less to it there.
+- **The new bound.** `flightbench --shake` restates the row as at least 93 % over the six cells. A fresh 120 seeds falls under it (670 of 720) 0.06 % of the time; "nearly every" (684) would fail 13 % of the time.
+- **What fails it.** Without the protection the drone tilts further than itself on none.
+- **Still to restate.** The airframe-effects spec of `p7b-airframe` states this row as "nearly every"; its wording is the orchestrator's to restate.
+
+### The causes behind 1.6a's re-read of design §8 and D-TBD-2
+
+1.6a's bench (`loop-choice.md` §2, §4) found five of the design's numbers stale. Their causes, measured on model 113:
+
+| Number | Flown (1.6a) | Cause |
+|---|---|---|
+| Light hover, "0.036° on either loop" | 0.046° / 0.056° | The wake alone drives it: 0.0003° / 0.0005° with it off; Calm and still air within 0.4 %. The map's peaks are 3.25 at 7.9 Hz and 5.77 at 9.1 Hz, not 2.9 and 4.7. The 6–14 Hz band under the wake (corner 15 Hz) puts the loop at 1.16 × the numbers. |
+| 75 % climb, 0.05° / 0.05–0.07° | 0.038° / 0.057° | The climb's inflow, as in the punch (seed 1, frozen maps). Numbers: 5.1 at 8.8 Hz static → 3.9–4.3 at 1–4 s, 8–17 m/s up. Loop: 17.6 at 10.2 Hz → 7.8–10.2. |
+| The step "keeps its 34 %" | 31.3 % | The 34 % is `PropulsionTests`' comment, an older model's. The test prints 31.3 %. |
+| The loop's step "past D-045's band" | 38.3 %, inside | It started from the 34 %; × 1.34 adds 7 points to 31.3 %. |
+| The cruise band "up about a third" | × 1.26 / × 1.29 in 6–14 Hz | The band rises by the loop's sensitivity under the wake: × 1.21 (0.8 kg) and × 1.19 (3 kg) on the cruise's maps (wake corner 31 Hz), not by the gain's 1.34. |

@@ -86,6 +86,26 @@ namespace Fpv450.Sim.Tests
         /// <summary>The ideal gyro, a known-wrong: the board's rate at the sample's instant, no noise, filter or code.</summary>
         public static GyroSpec Ideal => new GyroSpec { Chain = false };
 
+        /// <summary>A known-wrong for roll's lead: the builder's loop with pitch flying roll's loop (roll's P, I, D and D min times
+        /// the pitch-over-roll inertia at the payload), so the two axes' loops are alike (at the punch's state their gain margins
+        /// within 0.01 dB, with no inflow and through the climb, 1.4b).</summary>
+        public static FcSettings PitchFliesRollsLoop(DroneSpec spec, double payload)
+        {
+            FcSettings s = BuildersLoop;
+            Sym3 inertia = spec.BuildMass(new Loadout { Payload = payload, Legs = true }).Properties.Inertia;
+            double k = inertia.XX / inertia.ZZ;
+            s.p_pitch = s.p_roll * k;
+            s.i_pitch = s.i_roll * k;
+            s.d_pitch = s.d_roll * k;
+            s.d_min_pitch = s.d_min_roll * k;
+            return s;
+        }
+
+        /// <summary>The punch's loop gain over the descent's (design 2: the thrust a unit of duty makes at full throttle, 1.37 of
+        /// the hover's, over the 25 % descent's 0.58 with the airmode-off mixer): the descent flown on the builder's numbers times
+        /// it is a known-wrong, the descent's loop at the arrest's gain (its map's peak at 8.7 Hz against 5.6 Hz, 1.4b).</summary>
+        public const double ArrestGain = 2.36;
+
         const double Dt = FlightCore.Dt, Fs = 1 / FlightCore.Dt, Deg = 57.29577951308232, TwoPi = 2 * Math.PI;
         const int Arm = 16;
 

@@ -31,11 +31,12 @@ namespace Fpv450.FlightBench
             // The punches: the light, fresh, hard punch on the builder's loop and on its numbers; the known-wrongs.
             Console.WriteLine();
             Console.WriteLine($"== The punch: hover {HoverSeconds:F0} s, then the throttle stick to full for {PunchSeconds:F1} s, sticks centred; a full pack; measured over the hold ==");
-            Measure[] loop = Cell("0.8 kg, the builder's loop (× 1.34)", seeds, s => Punch(Setup(Spec, 0.8, s, BuildersLoop)), "the design: 0.1–0.5° (§8), at least 0.10° on half the seeds, above 3.5° on none (spec)");
-            Measure[] numbers = Cell("0.8 kg, the builder's numbers", seeds, s => Punch(Setup(Spec, 0.8, s, BuildersNumbers)), "the design: 0.10° (§8), the median at most 0.7 of the builder's loop's (spec)");
+            Measure[] loop = Cell("0.8 kg, the builder's loop (× 1.34)", seeds, s => Punch(Setup(Spec, 0.8, s, BuildersLoop)), "the design: 0.1–0.5° (§8); the spec: at least 0.10° on half the seeds, above 3.5° on none, roll at least 1.2 × pitch on the median seed (the design's hand 1.5)");
+            Measure[] numbers = Cell("0.8 kg, the builder's numbers", seeds, s => Punch(Setup(Spec, 0.8, s, BuildersNumbers)), "the design: 0.10° (§8); the spec: the median at most 0.8 of the builder's loop's (the design's hand 0.7)");
             Measure[] bare = Cell("0.8 kg, the builder's loop, no filter chain (known-wrong)", seeds, s => Punch(Setup(Spec, 0.8, s, NoFilters(BusRatio))), "must not peak at 8.5–11 Hz above twice its 4–6 Hz level");
             Measure[] heavy = Cell("3 kg, the builder's loop (known-wrong)", seeds, s => Punch(Setup(Spec, 3, s, BuildersLoop)), "fewer than half the seeds at 0.10°");
-            Console.WriteLine($"  the builder's numbers' median over the builder's loop's: {F(Median(numbers.Select(m => m.Roll)) / Median(loop.Select(m => m.Roll)), "0.000")} (spec at most 0.7)");
+            Cell("0.8 kg, the builder's loop with pitch flying roll's loop (known-wrong)", seeds, s => Punch(Setup(Spec, 0.8, s, PitchFliesRollsLoop(Spec, 0.8))), "roll over pitch under 1.2 on the median seed");
+            Console.WriteLine($"  the builder's numbers' median over the builder's loop's: {F(Median(numbers.Select(m => m.Roll)) / Median(loop.Select(m => m.Roll)), "0.000")} (spec at most 0.8; the design's hand 0.7)");
             Console.WriteLine($"  [{clock.Elapsed.TotalSeconds:F0} s]");
 
             // The arrest of a 9 m/s descent, on the board's gyro and on the ideal one, the same seeds.
@@ -50,14 +51,23 @@ namespace Fpv450.FlightBench
             int few = Math.Max(1, seeds / 5);
             Console.WriteLine();
             Console.WriteLine($"== The descent: hover, then {DescentThrottle * 100:F0} % mixer throttle held, SimPilot keeping it level; 0.8 kg; measured {DescentFrom:F1}–{DescentTo:F1} s after the cut (in the ring) ==");
-            Measure[] descent = Cell("0.8 kg, the board's gyro", few, s => Descent(Setup(Spec, 0.8, s, BuildersNumbers)), "the design: about 0.3° on roll and pitch, peak 4–7 Hz (§8, §12)");
+            Measure[] descent = Cell("0.8 kg, the board's gyro", few, s => Descent(Setup(Spec, 0.8, s, BuildersNumbers)), "the design: about 0.3° on roll and pitch (§8); the spec: both over 0.088°, a peak at 3–6 Hz (the design's hand 4–7 Hz)");
             Wallow(descent);
+            Measure[] fast = Cell($"0.8 kg, the builder's numbers × {F(ArrestGain, "0.00")}, the arrest's loop gain (known-wrong)", few, s => Descent(Setup(Spec, 0.8, s, LoopScenario.Scaled(BuildersNumbers, ArrestGain))), "must peak above 6 Hz");
+            Wallow(fast);
+            Measure[] ringless = Cell("0.8 kg, no ring (known-wrong)", few, s =>
+            {
+                FlightSetup setup = Setup(Spec, 0.8, s, BuildersNumbers);
+                setup.VortexRing = null;
+                return Descent(setup);
+            }, "must not wallow: an axis under 0.088°");
+            Wallow(ringless);
             Console.WriteLine($"  [{clock.Elapsed.TotalSeconds:F0} s]");
 
             // The heavy, gentle hover.
             Console.WriteLine();
             Console.WriteLine("== The heavy hover: 3 kg, 60 s in Calm, 20 m up, held by SimPilot; the builder's numbers ==");
-            Cell("3 kg", few, s => Hover(CalmSetup(Spec, 3, s), 60), "the design: 0.03°, under 0.05° on every seed, no D-108 field (spec)");
+            Cell("3 kg", few, s => Hover(CalmSetup(Spec, 3, s), 60), "the design: 0.03°; the spec: under 0.05° on every seed, a D-108 field on at most 4 of 40 seeds (the design's hand: none)");
             Console.WriteLine($"  [{clock.Elapsed.TotalSeconds:F0} s]");
 
             // The damaged prop.
@@ -75,8 +85,8 @@ namespace Fpv450.FlightBench
             LoopScenario.Margins board = PunchMap(Spec, new GyroSpec(), BuildersNumbers), ideal = PunchMap(Spec, Ideal, BuildersNumbers);
             LoopScenario.Trim t = LoopScenario.TrimAt(LoopScenario.Drone(Spec), 0.8, LoopScenario.Regime.Full, 1, BuildersNumbers);
             LoopScenario.Margins ramp = LoopScenario.Measure(LoopScenario.Loop(LoopScenario.Snapshot(BuildersNumbers, t), LoopScenario.PlantAt(t), 0));
-            Console.WriteLine($"  the board's gyro (model 113): {board}  [design: a peak of 6.0 ± 1.0 at 8–10.5 Hz]");
-            Console.WriteLine($"  the ideal gyro:               {ideal}  [design: 0.73 ± 0.08 of the board's, 4.4]");
+            Console.WriteLine($"  the board's gyro (model 113): {board}  [the spec: a peak of 7.5 ± 1.0 at 8–10.5 Hz; the design's hand 6.0]");
+            Console.WriteLine($"  the ideal gyro:               {ideal}  [the spec: 0.76 ± 0.05 of the board's, under 6.5; the design's hand 0.73, 4.4]");
             Console.WriteLine($"  model 112's ramp (1.1's map): {ramp}  [design: 5.3; 1.1's bench 6.99]");
             Console.WriteLine($"  the ideal gyro's peak over the board's: {F(ideal.Peak / board.Peak, "0.000")}");
             LoopScenario.Trim h = LoopScenario.TrimAt(LoopScenario.Drone(Spec), 1, LoopScenario.Regime.Hover, 1, BuildersNumbers);
@@ -136,7 +146,7 @@ namespace Fpv450.FlightBench
             double[] ratio = roll.Zip(pitch, (r, p) => r / p).ToArray();
             (double hz, _) = PeakOf(MeanSpectrum(runs));
             Console.WriteLine($"  3–8 Hz, °: roll {Spread(roll)}, pitch {Spread(pitch)}; roll over pitch {Spread(ratio, "0.00")}, within a factor of 2 on {ratio.Count(r => r >= 0.5 && r <= 2)} of {runs.Length}");
-            Console.WriteLine($"  the seeds' mean roll rate spectrum peaks at {F(hz, "0.0")} Hz [design 4–7 Hz]; each seed's own peak {Spread(runs.Select(m => m.PeakHz).ToArray(), "0.0")} Hz");
+            Console.WriteLine($"  the seeds' mean roll rate spectrum peaks at {F(hz, "0.0")} Hz [the spec 3–6 Hz; the design's hand 4–7 Hz]; each seed's own peak {Spread(runs.Select(m => m.PeakHz).ToArray(), "0.0")} Hz");
         }
 
         static void DamagePairs()
@@ -153,13 +163,18 @@ namespace Fpv450.FlightBench
             {
                 Damage s = sound[k], d = damaged[k];
                 Console.WriteLine($"  seed {k + 1}: the gyro's {GyroFromHz:F0}–{GyroToHz:F0} Hz, °/s: roll {F(s.GyroRoll, "0.0000")} → {F(d.GyroRoll, "0.0000")} (× {F(d.GyroRoll / s.GyroRoll, "0.0")}), "
-                    + $"pitch {F(s.GyroPitch, "0.0000")} → {F(d.GyroPitch, "0.0000")} (× {F(d.GyroPitch / s.GyroPitch, "0.0")}), yaw {F(s.GyroYaw, "0.0000")} → {F(d.GyroYaw, "0.0000")} (× {F(d.GyroYaw / s.GyroYaw, "0.0")}) [design × 13 roll, × 40 yaw; at least × 5 and × 15]");
-                Console.WriteLine($"    the roll D term at rr's rotation: hover {F(s.DHover, "0.00000")} → {F(d.DHover, "0.00000")} unit at {F(s.HoverHz, "0.0")} → {F(d.HoverHz, "0.0")} Hz [design under 0.01]; "
+                    + $"pitch {F(s.GyroPitch, "0.0000")} → {F(d.GyroPitch, "0.0000")} (× {F(d.GyroPitch / s.GyroPitch, "0.0")}), yaw {F(s.GyroYaw, "0.0000")} → {F(d.GyroYaw, "0.0000")} (× {F(d.GyroYaw / s.GyroYaw, "0.0")}) [the spec: roll at least × 5 a pair; the design's hand × 13 roll, × 40 yaw]");
+                Console.WriteLine($"    the roll D term at rr's rotation: hover {F(s.DHover, "0.00000")} → {F(d.DHover, "0.00000")} unit at {F(s.HoverHz, "0.0")} → {F(d.HoverHz, "0.0")} Hz [under 0.01]; "
                     + $"descent {F(s.DDescent, "0.00000")} → {F(d.DDescent, "0.00000")} unit (× {F(d.DDescent / s.DDescent, "0.0")}) at {F(s.DescentHz, "0.0")} → {F(d.DescentHz, "0.0")} Hz "
-                    + $"[design 0.0006 → 0.08, × 137; at least × 30, under 0.5]; the descent {F(d.DescentSink, "0.0")} m/s, in the ring {F(d.DescentInRing, "0.00")}");
-                Console.WriteLine($"    rr's current over the others' mean: {F(s.AmpsExcess * 100, "0.00")} % → {F(d.AmpsExcess * 100, "0.00")} % ({F(s.Amps[0], "0.00")} → {F(d.Amps[0], "0.00")} A) [design +2–4 %, at least +1.5 %]; "
-                    + $"its winding over theirs: {F(s.WindingExcess, "0.00")} → {F(d.WindingExcess, "0.00")} °C ({F(s.Winding[0], "0.0")} → {F(d.Winding[0], "0.0")} °C) [design +1.5–2.4 °C, at least +0.5 °C]");
+                    + $"[under 0.5; the design's hand 0.0006 → 0.08, × 137]; the descent {F(d.DescentSink, "0.0")} m/s, in the ring {F(d.DescentInRing, "0.00")}");
+                Console.WriteLine($"    rr against its sound self: {F(s.HoverHz, "0.0")} → {F(d.HoverHz, "0.0")} Hz ({F((d.HoverHz / s.HoverHz - 1) * 100, "+0.00;-0.00")} %), {F(s.Amps[0], "0.000")} → {F(d.Amps[0], "0.000")} A "
+                    + $"({F((d.Amps[0] / s.Amps[0] - 1) * 100, "+0.00;-0.00")} %), its winding {F(s.Winding[0], "0.00")} → {F(d.Winding[0], "0.00")} °C ({F(d.Winding[0] - s.Winding[0], "+0.00;-0.00")} °C) "
+                    + $"[the spec: at least 2 % faster, 1 % less current, 0.3 °C cooler; the design's hand: hotter]; over the others' mean {F(s.AmpsExcess * 100, "0.00")} % → {F(d.AmpsExcess * 100, "0.00")} %, "
+                    + $"{F(s.WindingExcess, "0.00")} → {F(d.WindingExcess, "0.00")} °C");
             }
+            double Pool(Func<Damage, double> x, Damage[] of) => Math.Sqrt(of.Sum(v => x(v) * x(v)));
+            Console.WriteLine($"  on the cell of {DamageSeeds} pairs: the gyro's yaw × {F(Pool(v => v.GyroYaw, damaged) / Pool(v => v.GyroYaw, sound), "0.00")} [the spec at least × 1.5]; "
+                + $"the descent's D-term line × {F(Pool(v => v.DDescent, damaged) / Pool(v => v.DDescent, sound), "0.0")} [the spec at least × 2]");
         }
 
         static double Median(System.Collections.Generic.IEnumerable<double> x)
