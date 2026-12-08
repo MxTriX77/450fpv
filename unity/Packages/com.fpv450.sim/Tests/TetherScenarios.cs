@@ -643,9 +643,9 @@ namespace Fpv450.Sim.Tests
         /// began (within 0.5 m of the body's axis, more than 0.3 m of line from the exit, so not the piece rising to it), and every
         /// node's loads against the field's law at the point it took them. seed is the flight's (its spool's peel and irregularity
         /// draws, which tip the line off the rear pair's stagnation line; the legs' and the blades' strengths, which no leg or
-        /// blade reaches here).
+        /// blade reaches here). edit, if given, changes the setup last (the lift's seed set flies the punch on three gyro readings).
         /// </summary>
-        public static Punch Liftoff(DroneSpec spec, bool full, bool design4 = false, ulong seed = 0x7D16, bool throughBody = false, Action<FlightSetup> edit = null, Action<FlightCore> each = null)
+        public static Punch Liftoff(DroneSpec spec, bool full, bool design4 = false, ulong seed = 0x7D16, bool throughBody = false, Action<FlightSetup> edit = null)
         {
             FlightSetup setup = Setup(spec, WindLevel.Still, seed: seed);
             setup.TetherDesign4Air = design4; // p7d-tether 1.6b: the known-wrong design 4 field, without the fountain
@@ -654,7 +654,7 @@ namespace Fpv450.Sim.Tests
             // nozzle's lead, 0.3 m behind the exit, so the scenario lays it explicitly where model 63's launch did, straight back
             // from under the body's rear (z −0.1 m, between the packs), and up from there to the exit.
             setup.TetherLayout = new[] { new Double3(setup.StartPosition.X, 0, setup.StartPosition.Z - 3.1), new Double3(setup.StartPosition.X, 0, setup.StartPosition.Z - 0.1) };
-            edit?.Invoke(setup); // PROBE
+            edit?.Invoke(setup);
             var r = new Punch { Rim = double.PositiveInfinity, LineRim = double.PositiveInfinity };
             var least = new double[400]; // the watched line's least distance to a rim, each step
             var core = new FlightCore(setup);
@@ -667,7 +667,7 @@ namespace Fpv450.Sim.Tests
                 if (k < 100) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 10 };
                 else if (full) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = true, Throttle = 1 };
                 else stick = pilot.Sticks(core, k * FlightCore.StepUs);
-                core.Advance(stick); each?.Invoke(core); // PROBE
+                core.Advance(stick);
                 FiberLine f = core.Tether;
                 CableChain line = f.Chain;
                 ref readonly FlightState s = ref core.State;
