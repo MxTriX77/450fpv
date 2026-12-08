@@ -2229,6 +2229,120 @@ namespace Fpv450.Tests.Session
             }
         }
 
+        // The host's readings off the scene's thread (host-readings-off-thread): the power mode's OS call waits 0.2–0.4 s, and
+        // the plan's waits behind it; read at the header and at the close, they froze the picture at each start and end, two
+        // freezes per R (EndFlight 250–290 ms at model 112). The session's watch reads them on its own thread. R's restart
+        // (BeginRestart: the last flight's end) and the new flight's hand-over (FinishStart: Fly, its header) take the scene's
+        // thread well under that, the first flight having warmed the code up, and the header and the close block still carry
+        // the plan and the mode in force.
+        [Test]
+        public void HostReadingsLeaveTheScenesThreadAndKeepThePowerMode()
+        {
+            var inputs = Inputs();
+            inputs.Clock = HostClock.Instance;
+            inputs.Threaded = true;
+            inputs.KeyboardAllowed = true;
+            using (var session = new FlightSession(inputs))
+            {
+                bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+                long until = HostClock.Instance.NowUs() + 10000000;
+                while (windows && session.PowerMode == HostState.Unknown && HostClock.Instance.NowUs() < until) Thread.Sleep(10);
+                string mode = session.PowerMode;
+                if (windows) Assert.That(mode, Is.Not.EqualTo(HostState.Unknown), "the watch's first reading");
+
+                session.Start();
+                Frames(session, 300000);
+                long t0 = HostClock.Instance.NowUs();
+                Assert.That(session.BeginRestart(), "R");
+                long endUs = HostClock.Instance.NowUs() - t0;
+                long flyUs = -1;
+                while (flyUs < 0)
+                {
+                    long t = HostClock.Instance.NowUs();
+                    if (session.FinishStart()) flyUs = HostClock.Instance.NowUs() - t;
+                    else Thread.Sleep(1);
+                }
+                Frames(session, 300000);
+                session.EndFlight();
+                TestContext.WriteLine("on the scene's thread: R's end " + (endUs / 1000.0).ToString("0.0") + " ms, the new flight's hand-over "
+                    + (flyUs / 1000.0).ToString("0.0") + " ms; power mode " + mode);
+                Assert.That(endUs, Is.LessThan(SceneThreadBoundUs), "R's end of the last flight (EndFlight)");
+                Assert.That(flyUs, Is.LessThan(SceneThreadBoundUs), "the new flight's hand-over (Fly)");
+
+                FlightSummary s = FlightSummary.Read(session.LogPath);
+                Assert.That(s.Complete, s.CutReason);
+                Assert.That((s.Header.Host.PowerMode, s.Closing.Host.PowerMode), Is.EqualTo((mode, mode)), "the mode in force at the start and at the close");
+                Assert.That(s.Closing.Host.PowerPlan, Is.EqualTo(s.Header.Host.PowerPlan));
+                if (windows) Assert.That(s.Header.Host.PowerPlan, Is.Not.EqualTo(HostState.Unknown), "the plan read with it");
+            }
+        }
+
+        // Measured on a loaded host (.NET): R's end 10–25 ms, the hand-over 3–6 ms. Four times the worst, and under half the
+        // power mode's one call (0.22–0.39 s), which a reading back on the scene's thread would add.
+        const long SceneThreadBoundUs = 100000;
+
+        // The power watch reads at the OS's change notices, never on a timer (host-readings-off-thread, the review: re-read every
+        // 5 s, the plan and mode cost the OS's power service 4 % of a core all through a flight). Once its first reads are in,
+        // a session at rest and a flight take none; each notice takes one. The notices come through the callbacks' own entry
+        // points, the power mode left as it is: the OS's own would need the pilot's mode switched.
+        [Test]
+        public void ThePowerWatchReadsOnlyAtTheOsNotices()
+        {
+            if (Environment.OSVersion.Platform != PlatformID.Win32NT) Assert.Ignore("the power plan and mode are read on Windows only");
+            var inputs = Inputs();
+            inputs.Clock = HostClock.Instance;
+            inputs.Threaded = true;
+            inputs.KeyboardAllowed = true;
+            using (var session = new FlightSession(inputs))
+            {
+                int reads = SettledReads(session);
+                string mode = session.PowerMode;
+                Assert.That(HostReadings.PowerWatch.Notified, "the OS took both registrations");
+
+                Frames(session, 2000000);
+                session.Start();
+                Frames(session, 3000000);
+                session.EndFlight();
+                TestContext.WriteLine("reads: " + reads + " as the session settled, " + HostReadings.PowerWatch.Reads + " after 2 s at rest and a 3 s flight");
+                Assert.That(HostReadings.PowerWatch.Reads, Is.EqualTo(reads), "no read while nothing changes");
+
+                HostReadings.PowerWatch.ModeChanged(1, IntPtr.Zero);
+                Assert.That(ReadsAfter(reads), Is.EqualTo(reads + 1), "one read at the mode's notice");
+                Assert.That(HostReadings.PowerWatch.PlanChanged(IntPtr.Zero, 0x8013, IntPtr.Zero), Is.EqualTo(0u), "ERROR_SUCCESS to the OS");
+                Assert.That(ReadsAfter(reads + 1), Is.EqualTo(reads + 2), "one read at the plan's notice (PBT_POWERSETTINGCHANGE)");
+                Assert.That(session.PowerMode, Is.EqualTo(mode), "the mode as it was");
+            }
+        }
+
+        // The watch's reads once its first are in and none has come for a second (each registration sends a notice as it is
+        // made, and one during a read takes one more).
+        static int SettledReads(FlightSession session)
+        {
+            long until = HostClock.Instance.NowUs() + 10000000;
+            while (session.PowerMode == HostState.Unknown && HostClock.Instance.NowUs() < until) Thread.Sleep(10);
+            Assert.That(session.PowerMode, Is.Not.EqualTo(HostState.Unknown), "the watch's first read");
+            int reads = HostReadings.PowerWatch.Reads;
+            long quietSince = HostClock.Instance.NowUs();
+            while (HostClock.Instance.NowUs() - quietSince < 1000000)
+            {
+                Assert.That(HostClock.Instance.NowUs(), Is.LessThan(until), "the first reads settle");
+                Thread.Sleep(10);
+                if (HostReadings.PowerWatch.Reads == reads) continue;
+                reads = HostReadings.PowerWatch.Reads;
+                quietSince = HostClock.Instance.NowUs();
+            }
+            return reads;
+        }
+
+        // The watch's reads once one more than these has come (within 5 s), and half a second on, so a second would show.
+        static int ReadsAfter(int reads)
+        {
+            long until = HostClock.Instance.NowUs() + 5000000;
+            while (HostReadings.PowerWatch.Reads == reads && HostClock.Instance.NowUs() < until) Thread.Sleep(10);
+            Thread.Sleep(500);
+            return HostReadings.PowerWatch.Reads;
+        }
+
         static void Frames(FlightSession session, long us)
         {
             long until = HostClock.Instance.NowUs() + us;
