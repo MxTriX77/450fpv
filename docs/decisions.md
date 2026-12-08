@@ -1171,3 +1171,9 @@ The pilot, 2026-12-07, under the houses' floors with the bottle against the floo
 - **D-128 stands:** the bottle touches first, and at 1.5 kg a lean of about 16° brings a blade up to the floor.
 - **Once a blade reaches the floor it strikes,** as on a wall: the blade's contact force and torque on the drone, the motor's load, the blade's damage (D-076's prop health), the shake and the log.
 - **The cause is found first,** in the pilot's own flights replayed bit for bit, before anything changes.
+
+## D-152 The close-the-physics scope (w26) lands on its own line until it compiles and its proofs run · Accepted
+The pilot, 2026-12-08: the "close the physics" scope (every piece of deep physics in the code proven against real data or removed; the contact, the air's temperature and altitude, the battery, the gyro and its noise, rain on the props; the reference clips as the judge), plus "we need to introduce video wobbling because of PID - sometimes it happens that it shakes when you fly, sometimes it doesn't … you must calculate for realism", and "Only coding for now. CPU is busy."
+- **Its own line:** `unity/physics/physics-integration-2--w26-close`, cut from the build branch at 8d12d47e (model 112). Each w26 change is a branch with a PR into that line, merged there on review. Nothing reaches the pilot's build branch until the line compiles, the model-112 proofs still owed from w24 and w25 run, and each w26 change's own tests and golden audits run, in that order, so every golden move can be attributed to one change.
+- **The PID wobble belongs with the gyro and its noise (the scope's B4):** one change, `w26-pid-wobble`, because both live in the controller's loop and its gyro path. The wobble must emerge from the modelled loop and airframe: never painted on the picture, never added to the pose.
+- **Model numbers** are assigned per change as each lands on the line, from 113.
