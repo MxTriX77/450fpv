@@ -1784,7 +1784,9 @@ namespace Fpv450.Tests.Session
         // model 76, the rotors' edgewise flow, 0.52 meets the body's sheet metal, and at model 79 0.53 meets the bumper with the
         // canister at 103°, 105° and 107°, 9.0–9.6 m/s, while 0.52 meets the sheet metal and 0.54 the glass or flies past; at
         // model 99 with the legs drawn (w15-player-physics 1.1) 0.525 meets the bumper with the payload at 103°, 105° and 107°,
-        // 7.0–10.4 m/s, while 0.52 and mostly 0.53 meet the sheet metal). The summary names the placed car by MapWorld.ObjectName, through the
+        // 7.0–10.4 m/s, while 0.52 and mostly 0.53 meet the sheet metal; at model 111, the build on the rotors' centre (D-148),
+        // 0.50 meets the bumper with the payload at 103°, 105° and 107°, 8.4–9.2 m/s, while 0.505 meets the sheet metal, 0.51
+        // the glass or flies past and 0.52 clears the car). The summary names the placed car by MapWorld.ObjectName, through the
         // log's world id and hash; without the world, or with another, it is "object N".
         [Test]
         public void ACrashIntoTheRangesCarNamesIt()
@@ -1805,7 +1807,7 @@ namespace Fpv450.Tests.Session
             FlightCore core = rig.Session.Core;
             for (int ms = 0; ms < 6000 && !core.State.Crashed; ms += 10)
             {
-                rig.Radio.Throttle = ms < 350 ? 0.62 : ms < 1000 ? 0.43 : 0.525; // lift, then low and level
+                rig.Radio.Throttle = ms < 350 ? 0.62 : ms < 1000 ? 0.43 : 0.50; // lift, then low and level
                 rig.Radio.Pitch = ms >= 350 && ms < 1000 ? 0.35 : 0; // forward, then held there (acro)
                 rig.Run(10);
             }
