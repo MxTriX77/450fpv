@@ -1200,7 +1200,8 @@ namespace Fpv450.Sim.Tests
         // p7d-tether designs 25 and 26's audit (model 108): with their known-wrongs (FlightSetup.TetherEdgeIntact, TetherLiftoffPhysical)
         // the tether golden is model 107's pin, every record and event; without them every record is the same and the events gain the
         // liftoff's two, so the pin moves on the events alone. Since model 111 (the start at rest, w24-flight-fixes 1.1) on its start:
-        // model 107's flight there (GoldenFlights.Model107OnTheRestTetherHash), its records the golden's.
+        // model 107's flight there (GoldenFlights.Model107OnTheRestTetherHash), its records the golden's. Re-pinned at model 112 (the
+        // canister's hang, the tip's shaft damping), its records still the golden's.
         [Test]
         public void WithoutTheEdgesWeibullAndTheLiftoffLawTheTetherGoldenIsModel107s()
         {
