@@ -279,6 +279,7 @@ namespace Fpv450.Sim.Contact
         double _massShare;              // m·share, kg, for the damping ratios (a loose piece's own, Reuse)
         readonly double _dt;            // the step it is called at: the flight's 1 ms, a loose piece's sub-step
         readonly StaticContact[] _buf = new StaticContact[Buffer];
+        int _mostContacts, _lostContacts; // the most one sweep has found, and the contacts dropped so far (MostContacts, LostContacts)
         readonly XZ[] _at;
         readonly GroundSample[] _samples;
         readonly Double3[] _ring;       // the rim's unit directions in the disc's plane (body xz)
@@ -750,6 +751,11 @@ namespace Fpv450.Sim.Contact
         public int ImpactCount => _impacts;
         public double ImpactPeakAccel => _lastPeak;
         public double ImpactImpulse => _lastImpulse;
+
+        /// <summary>The most contacts one sweep of a shape has found since the model was built (what Buffer is held to), and the
+        /// contacts dropped since: the ContactsLost events' sum.</summary>
+        public int MostContacts => _mostContacts;
+        public int LostContacts => _lostContacts;
 
         // ---- Props are parts at rest (p7f-damage 1.3b, design 16, D-082) ---------------------------------------------------
 
@@ -4120,6 +4126,7 @@ namespace Fpv450.Sim.Contact
                 QueryFilter filter = _terrain && shape.Role == ContactRole.Skid ? QueryFilter.NoGround : QueryFilter.None;
                 int found = !clear ? _world.StaticContacts(before, after, _spec.Margin, _buf, filter)
                     : filter == QueryFilter.NoGround ? 0 : _world.StaticContacts(before, after, _spec.Margin, _buf, QueryFilter.GroundOnly);
+                if (found > _mostContacts) _mostContacts = found;
                 if (found > Buffer) Lost(events, i, found - Buffer);
                 if (_terrain && shape.Role == ContactRole.Support) TerrainGround(i, found < Buffer ? found : Buffer, after, now, events);
                 Update(i, found < Buffer ? found : Buffer, after, now, events);
@@ -4661,6 +4668,7 @@ namespace Fpv450.Sim.Contact
 
         void Lost(StepEvents events, int i, int count)
         {
+            _lostContacts += count;
             FlightEvent e = FlightEvent.Of(EventKind.ContactsLost);
             e.Part = (ushort)_shapes[i].Part;
             e.Index = (byte)i;
@@ -4716,6 +4724,7 @@ namespace Fpv450.Sim.Contact
             Double3 hubWas = World(was, d.A), hubNow = World(now, d.A);
             _discFrom[i] = hubWas;
             int gate = _world.StaticContacts(new Capsule(hubWas, hubWas, r), new Capsule(hubNow, hubNow, r), 0, _buf);
+            if (gate > _mostContacts) _mostContacts = gate;
             int gated = gate < Buffer ? gate : Buffer;
             for (int j = 0; j < gated; j++) _gate[j] = _buf[j];
             int lost = 0;
@@ -4734,6 +4743,7 @@ namespace Fpv450.Sim.Contact
                     Double3 a = d.A + _ring[s] * d.Radius, b = d.A + _ring[s + 1] * d.Radius;
                     int found = _world.StaticContacts(new Capsule(World(was, a), World(was, b), d.HalfThickness),
                         new Capsule(World(now, a), World(now, b), d.HalfThickness), 0, _buf);
+                    if (found > _mostContacts) _mostContacts = found;
                     if (found > Buffer) lost += found - Buffer;
                     for (int j = 0; j < found && j < Buffer; j++)
                     {
