@@ -22,6 +22,46 @@ namespace Fpv450.Feed.Tests
             return q;
         }
 
+        // A swing of amplitudeDeg·sin(2π·hz·(t − zeroUs)) about axis (t µs of the field's time), against the camera at the
+        // field's reference instant, at the history's samples.
+        static Quaternion[] Swinging(Vector3 axis, double amplitudeDeg, double hz, double zeroUs)
+        {
+            var q = new Quaternion[RollingShutter.Samples];
+            double reference = Swing(amplitudeDeg, hz, RollingShutter.ReferenceUs - zeroUs);
+            for (int i = 0; i < q.Length; i++)
+            {
+                double t = (i - RollingShutter.SampleLead) * RollingShutter.SampleUs;
+                q[i] = Quaternion.CreateFromAxisAngle(axis, (float)((Swing(amplitudeDeg, hz, t - zeroUs) - reference) * DegToRad));
+            }
+            return q;
+        }
+
+        static double Swing(double amplitudeDeg, double hz, double us) => amplitudeDeg * Math.Sin(2 * Math.PI * hz * us * 1e-6);
+
+        // The most the history's 1 ms steps, blended linearly, miss a swing by: A·ω²·h²/8, degrees.
+        static double BlendDeg(double amplitudeDeg, double hz) => amplitudeDeg * Math.Pow(2 * Math.PI * hz * 1e-3, 2) / 8;
+
+        // A row's one tap is half the shortest exposure before its read.
+        static double TapUs(int row) => RollingShutter.RowReadUs(row) - 0.5 * RollingShutter.MinExposureS * 1e6;
+
+        // The turn about the optical axis (+z: the body's forward, the lens's at 0° uptilt), degrees: the twist of q's
+        // swing-twist split about z.
+        static double TwistDeg(Quaternion q) => 2 * Math.Atan2(q.Z, q.W) / DegToRad;
+
+        // Where the picture's centre looks after q, against where it looked before: the angle off +z, and its signed turn
+        // about x, degrees.
+        static double CentreDeg(Quaternion q)
+        {
+            Vector3 c = Vector3.Transform(Vector3.UnitZ, q);
+            return Math.Atan2(Math.Sqrt((double)c.X * c.X + (double)c.Y * c.Y), c.Z) / DegToRad;
+        }
+
+        static double CentreAboutXDeg(Quaternion q)
+        {
+            Vector3 c = Vector3.Transform(Vector3.UnitZ, q);
+            return Math.Atan2(-c.Y, c.Z) / DegToRad;
+        }
+
         [Test]
         public void TheRowsAreReadAtPalsLines()
         {
@@ -134,6 +174,56 @@ namespace Fpv450.Feed.Tests
             shutter.Clear();
             Assert.That(shutter.TapsOf(0), Is.EqualTo(1));
             Assert.That(shutter.TapOf(0, 0), Is.EqualTo(Quaternion.Identity));
+        }
+
+        // rate-loop-margins' "A 10 Hz roll twists a field" and "A 5 Hz roll twists half as much" (w26-pid-wobble design 8): a
+        // roll of 0.20° crossing zero at the field's reference instant turns each row about the optical axis by the roll at
+        // its read, unsmoothed, so the first row against the last by 2·A·sin(π·f·286·64 µs): 0.2175° at 10 Hz, 0.1134° at
+        // 5 Hz (tools/feedbench/handcalc/roll_twist.py). The picture's centre stays where it is.
+        [TestCase(10.0, 0.218)]
+        [TestCase(5.0, 0.113)]
+        public void ARollTwistsTheFieldAboutItsCentre(double hz, double twistDeg)
+        {
+            const double amplitude = 0.20;
+            var shutter = new RollingShutter();
+            shutter.Build(Swinging(Vector3.UnitZ, amplitude, hz, RollingShutter.ReferenceUs), RollingShutter.MinExposureS, PixelsPerRad);
+            double twist = TwistDeg(shutter.TapOf(RollingShutter.Rows - 1, 0)) - TwistDeg(shutter.TapOf(0, 0));
+            TestContext.WriteLine($"{hz} Hz: the first row against the last {twist:F5}°");
+            Assert.That(twist, Is.EqualTo(twistDeg).Within(0.005));
+            for (int r = 0; r < RollingShutter.Rows; r++)
+            {
+                Assert.That(shutter.TapsOf(r), Is.EqualTo(1), "row " + r);
+                Assert.That(TwistDeg(shutter.TapOf(r, 0)), Is.EqualTo(Swing(amplitude, hz, TapUs(r) - RollingShutter.ReferenceUs)).Within(BlendDeg(amplitude, hz)), "row " + r + ": the roll at its read");
+                Assert.That(CentreDeg(shutter.TapOf(r, 0)), Is.LessThan(0.001), "row " + r + ": the centre still");
+            }
+        }
+
+        // rate-loop-margins' "A pitch bob moves the centre": a 0.30° pitch at 5 Hz over the ten fields of its cycle. The scene
+        // is rendered with the camera at each field's reference instant and each row turned from it, so a row's centre looks
+        // along the pitch at its read: it moves by the pitch itself, up to 0.2999° (the bob's peaks fall in the field
+        // blanking, 0.84 ms from a read; roll_twist.py), and nothing turns about the optical axis.
+        [Test]
+        public void APitchBobMovesTheCentre()
+        {
+            const double amplitude = 0.30, hz = 5, fieldUs = 20000;
+            var shutter = new RollingShutter();
+            double most = 0;
+            for (int field = 0; field < 10; field++)
+            {
+                double zero = RollingShutter.ReferenceUs - field * fieldUs; // the bob crosses zero at field 0's reference
+                shutter.Build(Swinging(Vector3.UnitX, amplitude, hz, zero), RollingShutter.MinExposureS, PixelsPerRad);
+                var reference = Quaternion.CreateFromAxisAngle(Vector3.UnitX, (float)(Swing(amplitude, hz, RollingShutter.ReferenceUs - zero) * DegToRad));
+                for (int r = 0; r < RollingShutter.Rows; r++)
+                {
+                    Quaternion tap = shutter.TapOf(r, 0);
+                    double centre = CentreAboutXDeg(reference * tap);
+                    Assert.That(centre, Is.EqualTo(Swing(amplitude, hz, TapUs(r) - zero)).Within(BlendDeg(amplitude, hz) + 1e-6), $"field {field} row {r}: the pitch at its read");
+                    Assert.That(TwistDeg(tap), Is.EqualTo(0).Within(1e-6), $"field {field} row {r}: no turn about the axis");
+                    most = Math.Max(most, Math.Abs(centre));
+                }
+            }
+            TestContext.WriteLine($"the centre's furthest over the cycle: {most:F5}°");
+            Assert.That(most, Is.EqualTo(0.30).Within(0.001));
         }
     }
 }
