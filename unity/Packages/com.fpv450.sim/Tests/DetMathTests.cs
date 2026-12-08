@@ -15,6 +15,35 @@ namespace Fpv450.Sim.Tests
             Assert.That(BitConverter.DoubleToInt64Bits(DetMath.Sqrt(x)), Is.EqualTo(expectedBits));
         }
 
+        // Floor, Ceiling and Round to an integer are IEEE 754's exact roundToIntegral operations (r0-safety-net 2.6), so
+        // these bits hold on every runtime (derived): zero's sign kept, halves to even, the last halves below 2^52, a
+        // subnormal, NaN and ±∞ themselves. 0.49999999999999994 is the value a Round built as Floor(x + 0.5) gets wrong.
+        // Unity's Mono 6.13 (the editor's MonoBleedingEdge) gave every one of them in a probe on 2026-12-08.
+        [TestCase(-0.0, -0.0, -0.0, -0.0)]
+        [TestCase(0.3, 0.0, 1.0, 0.0)]
+        [TestCase(-0.3, -1.0, -0.0, -0.0)]
+        [TestCase(0.5, 0.0, 1.0, 0.0)]
+        [TestCase(-0.5, -1.0, -0.0, -0.0)]
+        [TestCase(1.5, 1.0, 2.0, 2.0)]
+        [TestCase(2.5, 2.0, 3.0, 2.0)]
+        [TestCase(-2.5, -3.0, -2.0, -2.0)]
+        [TestCase(0.49999999999999994, 0.0, 1.0, 0.0)]
+        [TestCase(2.5000000000000004, 2.0, 3.0, 3.0)]
+        [TestCase(-4.9406564584124654e-324, -1.0, -0.0, -0.0)]
+        [TestCase(4503599627370495.5, 4503599627370495.0, 4503599627370496.0, 4503599627370496.0)]
+        [TestCase(-4503599627370495.5, -4503599627370496.0, -4503599627370495.0, -4503599627370496.0)]
+        [TestCase(4503599627370497.0, 4503599627370497.0, 4503599627370497.0, 4503599627370497.0)]
+        [TestCase(double.NaN, double.NaN, double.NaN, double.NaN)]
+        [TestCase(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity, double.NegativeInfinity)]
+        public void FloorCeilingAndRound_AreExact(double x, double floor, double ceiling, double round)
+        {
+            static string Bits(double v) => double.IsNaN(v) ? "NaN" : "0x" + BitConverter.DoubleToInt64Bits(v).ToString("X16");
+            Assert.That(Bits(DetMath.Floor(x)), Is.EqualTo(Bits(floor)), "Floor");
+            Assert.That(Bits(DetMath.Ceiling(x)), Is.EqualTo(Bits(ceiling)), "Ceiling");
+            Assert.That(Bits(DetMath.Round(x)), Is.EqualTo(Bits(round)), "Round");
+        }
+
         // The cube root scales the payload (drone.json): exact on exact cubes, so the file's own mass leaves the part
         // as written, and close to the root elsewhere: within 2 ulp of System.Math.Cbrt (a test-only reference, itself
         // up to an ulp from the true root).

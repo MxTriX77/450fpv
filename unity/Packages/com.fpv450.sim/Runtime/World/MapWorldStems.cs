@@ -21,7 +21,7 @@
 // - StemsNear(centre, radius, height): every (cell, layer) with stems reaching `height` whose cell the circle overlaps with
 //   positive area, in canonical order (row north to south, then column, then layer), with the circle's area in the cell
 //   (exact: the circle's four signed quadrant boxes, one Atan2 pair each). Stems in the circle = Density × Area.
-// + − × ÷, √ and DetMath.Atan2 only; allocation-free and reentrant; load time allocates and throws FormatException.
+// + − × ÷, √, DetMath.Floor, Ceiling and Atan2 only; allocation-free and reentrant; load time allocates and throws FormatException.
 
 using System;
 using Fpv450.Sim.Flight;
@@ -126,7 +126,7 @@ namespace Fpv450.Sim.World
                     throw new FormatException(PlantNumbers + " " + prefab + ": stems is not the profile's most");
 
                 // Reach(h) over 0, ReachStep, … up to the first step at or past the tallest top, whose entry is 0.
-                int steps = (int)Math.Ceiling(f.HeightMax[l] / ReachStep) + 1;
+                int steps = (int)DetMath.Ceiling(f.HeightMax[l] / ReachStep) + 1;
                 var reach = new double[steps];
                 for (int k = 0; k < steps - 1; k++)
                 {
@@ -165,8 +165,8 @@ namespace Fpv450.Sim.World
                 return 0;
             int n = f.N;
             // The cells the circle's box meets: columns west to east, rows north (row 0) to south.
-            double c0 = Math.Floor((centre.X - radius - f.X0) / f.Side), c1 = Math.Floor((centre.X + radius - f.X0) / f.Side);
-            double r0 = Math.Floor((f.Z1 - (centre.Z + radius)) / f.Side), r1 = Math.Floor((f.Z1 - (centre.Z - radius)) / f.Side);
+            double c0 = DetMath.Floor((centre.X - radius - f.X0) / f.Side), c1 = DetMath.Floor((centre.X + radius - f.X0) / f.Side);
+            double r0 = DetMath.Floor((f.Z1 - (centre.Z + radius)) / f.Side), r1 = DetMath.Floor((f.Z1 - (centre.Z - radius)) / f.Side);
             if (!(c1 >= 0 && c0 < n && r1 >= 0 && r0 < n))
                 return 0;
             int col0 = (int)DetMath.Max(c0, 0), col1 = (int)DetMath.Min(c1, n - 1), row0 = (int)DetMath.Max(r0, 0), row1 = (int)DetMath.Min(r1, n - 1);
@@ -188,7 +188,7 @@ namespace Fpv450.Sim.World
                         double[] reach = f.Reach[l];
                         if (!(height < f.HeightMax[l])) // the table's last step reads past the tallest top: none there
                             continue;
-                        int k = Math.Min((int)h, reach.Length - 2); // h / step may round up onto the last entry
+                        int k = (int)h < reach.Length - 2 ? (int)h : reach.Length - 2; // h / step may round up onto the last entry
                         double per = reach[k] + (reach[k + 1] - reach[k]) * (h - k);
                         if (!(per > 0))
                             continue;

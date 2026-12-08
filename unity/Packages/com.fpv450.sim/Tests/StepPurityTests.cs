@@ -12,9 +12,8 @@ namespace Fpv450.Sim.Tests
     // the sim package's runtime folders the flight thread runs, with comments and literals removed.
     public sealed class StepPurityTests
     {
-        // The step's folders. World/ joins when the flight core consumes p6-world-query-gallery's queries (task 1.6);
-        // until then the world lane's own determinism suite covers it.
-        static readonly string[] StepFolders = { "Flight", "Control", "Contact", "Wind", "Tether", "Log", "Math", "Data" };
+        // The step's folders. World/ holds the queries a step asks (r0-safety-net 2.6).
+        static readonly string[] StepFolders = { "Flight", "Control", "Contact", "Wind", "Tether", "Log", "Math", "Data", "World" };
 
         sealed class Rule
         {
@@ -56,6 +55,19 @@ namespace Fpv450.Sim.Tests
             { "Log/LogStore.cs", "process-environment", "the logs' folder under the user's profile (LOG-05), found at a flight's start, never by a step" },
             { "Flight/HostState.cs", "process-environment", "the host block's LOG-05 guard (the machine's and user's names, never logged) and the logical processors, read when the header is made and the log closes, never by a step" },
             { "Wind/WindBatch.cs", "wall-clock", "the wind worker's 3 ms spin before it sleeps: when the worker sleeps, never what a point's wind is" },
+            // The world's folder (r0-safety-net 2.6).
+            { "World/FloorWorld.cs", "unordered-collection", "a HashSet refuses a material named twice as the floor is made; never walked, never read by a query" },
+            { "World/MapWorld.cs", "thread-id", "the thread's id picks the region cache a query tries first (Take): any cache, or none, tests the same items and inserts them in canonical order, so the same bits" },
+            { "World/MapWorld.cs", "process-environment", "the thread's id (Take) and the processor count that sizes the region caches (RegionCache.PerWorld): which cache and how many, never what a query returns; too few only walk the grid (RegionsShort)" },
+            { "World/MapWorld.cs", "system-math", "an integer Math.Max: how many region caches the world makes, never what a query returns" },
+            { "World/MapWorldLoad.cs", "unordered-collection", "the loader's lookups by name (vendor variants, material ids, metadata by path), done before any query; its one walk, the metadata's paths, is sorted ordinally before the world's hash" },
+            { "World/MapWorldMicro.cs", "system-math", "at load only: Math.Floor checks a file's index is whole (exact: the file loads or is refused), and an integer Math.Max sizes the micro detail's scratch marks" },
+            { "World/MapWorldSnags.cs", "unordered-collection", "the loader's material ids by name, looked up as a snag record is parsed at load" },
+            { "World/MapWorldSnags.cs", "system-math", "an integer Math.Max at load: the snags' scratch marks' words, never what a query returns" },
+            { "World/WakeGrid.cs", "unordered-collection", "Parallel.For spreads the first grid's rows over the cores before the flight: each cell from the obstacles and the direction alone, with its thread's own scratch, so the one-thread rebuild's bits" },
+            { "World/WakeGridWorker.cs", "wall-clock", "the last rebuild's time (LastBuildSeconds) for the benches: how long it took, never what it built" },
+            { "World/WakeGridWorker.cs", "process-environment", "the processor count sizes the rebuild's helpers (DefaultHelpers): rows on more threads, the same bits whatever the helpers; in the log only in the host block" },
+            { "World/WakeGridWorker.cs", "system-math", "an integer Math.Min caps the helpers (DefaultHelpers): how many threads rebuild, never what" },
         };
 
         [Test]
@@ -63,21 +75,32 @@ namespace Fpv450.Sim.Tests
         {
             string runtime = RuntimeDirectory();
             var violations = new List<string>();
+            var used = new bool[Allowed.GetLength(0)];
             int files = 0;
             foreach (string folder in StepFolders)
             {
                 string dir = Path.Combine(runtime, folder);
-                if (!Directory.Exists(dir)) continue;
+                if (!Directory.Exists(dir))
+                {
+                    // A folder renamed or gone would leave the step's code unscanned (r0-safety-net 2.6).
+                    violations.Add(folder + "/ is a step folder that does not exist: fix or remove it in StepFolders");
+                    continue;
+                }
                 string[] paths = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories);
                 Array.Sort(paths, StringComparer.Ordinal);
                 foreach (string path in paths)
                 {
                     files++;
                     string relative = path.Substring(runtime.Length + 1).Replace('\\', '/');
-                    foreach (string v in Scan(relative, File.ReadAllText(path)))
+                    foreach (string v in Scan(relative, File.ReadAllText(path), used))
                         violations.Add(v);
                 }
             }
+            // A row whose file no longer trips its rule is stale: it would let the rule back into that file unseen
+            // (r0-safety-net 2.6).
+            for (int i = 0; i < used.Length; i++)
+                if (!used[i])
+                    violations.Add(Allowed[i, 0] + " [" + Allowed[i, 1] + "] is allowed, but the file no longer trips the rule: remove the row");
             Assert.That(files, Is.GreaterThanOrEqualTo(10), "the scan must see the flight core's files");
             Assert.That(violations, Is.Empty, string.Join("\n", violations));
         }
@@ -110,9 +133,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // DetMath is the one file allowed System.Math, and inside it only the members IEEE 754 rounds correctly, so they
-        // give the same bits on every runtime: Sqrt, Abs, and Round to an integer. Its Cbrt, SinCos, Exp, Log and Atan2 are
-        // built from them and + − × ÷ (p7c-wind 1.4, p7d-tether 1.1); a transcendental call slipped in here would pass the step scan.
-        static readonly string[] ExactRuntimeMembers = { "Sqrt", "Abs", "Round" };
+        // give the same bits on every runtime: Sqrt, Abs, and Round, Floor and Ceiling to an integer (exact, so DetMath passes
+        // them through: r0-safety-net 2.6; DetMathTests pins their edges). Its Cbrt, SinCos, Exp, Log and Atan2 are built from
+        // them and + − × ÷ (p7c-wind 1.4, p7d-tether 1.1); a transcendental call slipped in here would pass the step scan.
+        static readonly string[] ExactRuntimeMembers = { "Sqrt", "Abs", "Round", "Floor", "Ceiling" };
 
         [Test]
         public void DetMathCallsOnlyTheRuntimesCorrectlyRoundedMembers()
@@ -142,26 +166,31 @@ namespace Fpv450.Sim.Tests
             return found;
         }
 
-        static List<string> Scan(string relative, string source)
+        // The lines that trip a rule the file has no row for; each row the file does trip is marked in used.
+        static List<string> Scan(string relative, string source, bool[] used = null)
         {
             var found = new List<string>();
             string[] lines = StripCommentsAndLiterals(source).Split('\n');
             foreach (Rule rule in Rules)
             {
-                if (IsAllowed(relative, rule.Id)) continue;
+                int row = AllowedRow(relative, rule.Id);
                 for (int i = 0; i < lines.Length; i++)
-                    if (rule.Pattern.IsMatch(lines[i]))
-                        found.Add(relative + ":" + (i + 1) + " [" + rule.Id + "] " + lines[i].Trim());
+                {
+                    if (!rule.Pattern.IsMatch(lines[i])) continue;
+                    if (row < 0) found.Add(relative + ":" + (i + 1) + " [" + rule.Id + "] " + lines[i].Trim());
+                    else if (used != null) used[row] = true;
+                }
             }
             return found;
         }
 
-        static bool IsAllowed(string relative, string rule)
+        // The row that allows the file the rule, or −1.
+        static int AllowedRow(string relative, string rule)
         {
             for (int i = 0; i < Allowed.GetLength(0); i++)
                 if (Allowed[i, 0] == relative && Allowed[i, 1] == rule)
-                    return true;
-            return false;
+                    return i;
+            return -1;
         }
 
         // Comments become nothing and string or character literals become empty ones; line breaks stay, so line

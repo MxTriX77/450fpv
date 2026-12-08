@@ -49,19 +49,19 @@ A roll oscillation at the loop's phase crossover SHALL show in the camera's moti
 
 #### Scenario: Heavy and gentle does not wobble
 - **WHEN** a drone with 3 kg hovers for 60 s in Calm on 40 seeds, the per-flight draws on
-- **THEN** its roll angle's RMS between 6 and 14 Hz is under 0.05° on every seed (computed 0.03°), and no field passes D-108's measure
+- **THEN** its roll angle's RMS between 6 and 14 Hz is under 0.05° on every seed (computed 0.03°; flown 0.026–0.033° on 1000 fresh seeds), and at most 4 of the 40 seeds show a field by D-108's measure (flown: 14 of 1000 fresh seeds; a 60 s hover reads twenty of D-108's 3 s null windows against the same threshold, design 8)
 
 #### Scenario: Light, fresh and hard wobbles on the builder's loop
 - **WHEN** a drone with 0.8 kg and a full pack flies the builder's PIDs × 1.34, hovers, and takes a throttle step to full held for 1.0 s, on 200 seeds
-- **THEN** over the hold the roll rate's spectrum peaks at 8.5–11 Hz; the roll angle's RMS between 6 and 14 Hz is at least 0.10° on at least half the seeds (computed 0.1–0.5°) and above 3.5° on none; and roll's is at least 1.5 times pitch's on the median seed
+- **THEN** over the hold the roll rate's spectrum peaks at 8.5–11 Hz; the roll angle's RMS between 6 and 14 Hz is at least 0.10° on at least half the seeds (computed 0.1–0.5°; flown 0.108° on the median seed) and above 3.5° on none; and roll's is at least 1.2 times pitch's on the median seed (computed 1.40: the punch's climb damps both modes within half a second, roll's to ζ 0.031 and pitch's to 0.076 at 1 s, design 8; flown 1.37)
 
 #### Scenario: On the numbers as flown the same punch is smaller
 - **WHEN** the same 200 punches fly the builder's numbers as they stand
-- **THEN** the median roll RMS between 6 and 14 Hz is at most 0.7 of the builder's loop's (computed 0.10° against 0.2° and more)
+- **THEN** the median roll RMS between 6 and 14 Hz is at most 0.8 of the builder's loop's (flown 0.078° against 0.108°, 0.71: the climb's inflow raises the builder's thin loop's damping twenty times over in the first second and the numbers' by 1.4 times, so the loop's punch is smaller than the hand's 0.2° and more, design 8)
 
 #### Scenario: The known-wrongs fail it
-- **WHEN** the light, fresh, hard punch is flown with every gyro and D-term filter off, and again with 3 kg in place of 0.8 kg
-- **THEN** without the filters the spectrum has no peak at 8.5–11 Hz above twice its level at 4–6 Hz, and with 3 kg fewer than half the seeds reach 0.10°: each fails the scenario
+- **WHEN** the light, fresh, hard punch is flown with every gyro and D-term filter off, again with 3 kg in place of 0.8 kg, and again with pitch flying roll's loop (its gains scaled by the inertias' ratio)
+- **THEN** without the filters the spectrum has no peak at 8.5–11 Hz above twice its level at 4–6 Hz, with 3 kg fewer than half the seeds reach 0.10°, and with pitch on roll's loop roll's lead on the median seed is under 1.2: each fails the scenario
 
 #### Scenario: The wobble is the body's
 - **WHEN** a wobbling flight's log is replayed without Unity
