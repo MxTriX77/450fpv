@@ -375,14 +375,18 @@ def wind():
 
 def drift():
     b1, b2 = MASS["1 kg"], MASS["2 kg"]
-    ds = v(CLAMP, "socket_outer_diameter_m")
-    zs = math.pi * (ds ** 4 - D_O ** 4) / (32 * ds)
+    # The socket as drawn (w26-contact-step 1.16, D-164): clamp_rr's box (x across its arm, y its height, z along it) less the
+    # bore, on its diagonal (a drift along body x meets the box turned along the diagonal arm there), at its root (the box's top),
+    # as the clamp edge's moment: S_face/sqrt(2) times L/(L + h).
+    box = v(PARTS["clamp_rr"], "size_m")
+    face = (box[0] * box[2] ** 3 / 12 - math.pi * D_O ** 4 / 64) / (box[2] / 2)
+    zs = face / math.sqrt(2) * L / (L + box[1])
     lo, hi = (x * zs for x in v(CLAMP, "interlayer_strength_bounds_pa"))
     m_socket = v(CLAMP, "interlayer_strength_pa") * zs
     f = m_socket / L
     sy = v(TUBE, "yield_stress_pa")
     print("== §7.5: a drift landing ==")
-    print("  the socket cracks at %.1f MPa x %.4e m^3 = %.3f N m (%.2f-%.2f): %.2f N across at the tip (%.1f-%.1f); the tube yields at %.3f N m,"
+    print("  the socket cracks (on its diagonal, at its root) at %.1f MPa x %.4e m^3 = %.3f N m at the clamp's edge (%.2f-%.2f): %.2f N across at the tip (%.1f-%.1f); the tube yields at %.3f N m,"
           " its plastic moment %.2f" % (v(CLAMP, "interlayer_strength_pa") / 1e6, zs, m_socket, lo, hi, f, lo / L, hi / L,
                                         sy * I_TUBE / (D_O / 2), sy * (D_O ** 3 - D_I ** 3) / 6))
     for ratio in (0.5, 0.8235):

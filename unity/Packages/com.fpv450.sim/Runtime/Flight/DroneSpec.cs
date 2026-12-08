@@ -421,10 +421,10 @@ namespace Fpv450.Sim.Flight
         /// <summary>The bolt's preload, N.</summary>
         public double Preload => Torque.Value / (NutFactor.Value * BoltDiameter);
 
-        /// <summary>The printed socket (w17-four-legs, photo W's): the tube's free play in it (rad, the whole clearance), its outer diameter
-        /// (m) and its print's strength across its layers (Pa); default for a clamp without them (model 105's wing-nut clamps).</summary>
+        /// <summary>The printed socket (w17-four-legs, photo W's): the tube's free play in it (rad, the whole clearance) and its print's
+        /// strength across its layers (Pa); default for a clamp without them (model 105's wing-nut clamps). Its section is the clamp
+        /// part's drawn box (w26-contact-step 1.16).</summary>
         public LegBound Play, Interlayer;
-        public double SocketDiameter;
 
         /// <summary>The pull the two jaws hold before the tube slides, 2μP, N.</summary>
         public double SlipForce => 2 * Friction.Value * Preload;
@@ -955,16 +955,21 @@ namespace Fpv450.Sim.Flight
                 YieldStress = Legs.Tube.YieldStress, Elongation = Legs.Tube.Elongation, EdgeFactor = Legs.Clamp.EdgeFactor,
                 ClampTorque = Legs.Clamp.Torque, NutFactor = Legs.Clamp.NutFactor, Friction = Legs.Clamp.Friction,
                 StubStiffness = Legs.Clamp.MountSideStiffness, StubStiffnessUp = Legs.Clamp.MountStiffness,
-                SocketDiameter = Legs.Clamp.SocketDiameter, Interlayer = Legs.Clamp.Interlayer, Play = Legs.Clamp.Play,
+                Interlayer = Legs.Clamp.Interlayer, Play = Legs.Clamp.Play,
             };
             for (int c = 0; c < 4; c++)
             {
-                DronePart leg = Parts[Legs.Parts[c]], clamp = Parts[PartIndex("clamp_" + corners[c])];
+                DronePart leg = Parts[Legs.Parts[c]], clamp = Parts[PartIndex("clamp_" + corners[c])], arm = Parts[PartIndex("arm_" + corners[c])];
                 Double3 half = leg.Axis * (leg.Length / 2), tip = half.Y > 0 ? leg.Position - half : leg.Position + half;
                 d.Parts[c] = Legs.Parts[c];
                 d.TJointParts[c] = d.SkidParts[c] = d.Sibling[c] = -1;
                 d.Clamp[c] = new Double3(leg.Position.X, clamp.Position.Y - clamp.Size.Y / 2, leg.Position.Z);
                 d.Foot[c] = d.Bore[c] = new Double3(leg.Position.X, tip.Y, leg.Position.Z);
+                // The printed socket as drawn (w26-contact-step 1.16, D-164): the clamp part's box, turned along its arm in plan as
+                // drone.py's _clamp draws it (size_m's z along the arm, x across), so its section reads the drawing's own source.
+                double ax = arm.Axis.X, az = arm.Axis.Z, plan = DetMath.Sqrt(ax * ax + az * az);
+                d.SocketSize[c] = clamp.Size;
+                d.SocketAxis[c] = new Double3(ax / plan, 0, az / plan);
             }
             d.AirDensity = Aero != null ? Aero.AirDensity : 0;
             return d;
@@ -1596,7 +1601,7 @@ namespace Fpv450.Sim.Flight
                 if (!IsObject(p, at)) return c;
                 Members(p, at, "material", "modulus_pa", "grip_length_m", "bolt_diameter_m", "mount_stiffness_n_per_m", "mount_side_stiffness_n_per_m",
                     "torque_n_m", "torque_bounds_n_m", "nut_factor", "nut_factor_bounds", "friction", "friction_bounds", "edge_stress_factor", "edge_stress_factor_bounds",
-                    "play_rad", "play_bounds_rad", "socket_outer_diameter_m", "interlayer_strength_pa", "interlayer_strength_bounds_pa");
+                    "play_rad", "play_bounds_rad", "interlayer_strength_pa", "interlayer_strength_bounds_pa");
                 c.Material = Text(p, "material", at, PrintMaterials);
                 c.Modulus = Positive(p, "modulus_pa", at);
                 c.GripLength = Positive(p, "grip_length_m", at);
@@ -1610,7 +1615,6 @@ namespace Fpv450.Sim.Flight
                 if (c.EdgeFactor.Min < 1) Fail(at + ".edge_stress_factor_bounds", "a stress raiser never lowers the stress: at least 1");
                 // A printed socket (w17-four-legs): its play and its print's strength, each with its bounds.
                 if (p.Member("play_rad") != null) c.Play = Bounded(p, "play_rad", "play_bounds_rad", at);
-                if (p.Member("socket_outer_diameter_m") != null) c.SocketDiameter = Positive(p, "socket_outer_diameter_m", at);
                 if (p.Member("interlayer_strength_pa") != null) c.Interlayer = Bounded(p, "interlayer_strength_pa", "interlayer_strength_bounds_pa", at);
                 return c;
             }
