@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using System.Threading.Tasks;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
@@ -186,8 +188,8 @@ namespace Fpv450.Sim.Tests
             Assert.That(full.LiftOverWeight, Is.GreaterThan(1), "the wall jet lifts the line lying in it off the floor");
             Assert.That(full.Lift, Is.GreaterThan(hover.Lift), "it rises higher");
             Assert.That(full.Speed, Is.GreaterThan(hover.Speed), "and moves faster");
-            Approach(false, out double fullMean, out double hoverMean, out int faster);
-            Approach(true, out double wrongFullMean, out double wrongHoverMean, out int wrongFaster);
+            Approach(false, out double fullMean, out double hoverMean, out int faster, out double[] lift);
+            Approach(true, out double wrongFullMean, out double wrongHoverMean, out int wrongFaster, out double[] wrongLift);
             Print($"over seeds 1–30 the fastest approach to a rim at full throttle {fullMean:F3} m/s on the mean, at hover {hoverMean:F3}, full faster on {faster} of 30; "
                 + $"design 4's field {wrongFullMean:F3} against {wrongHoverMean:F3}, full faster on {wrongFaster}");
             Assert.That(fullMean, Is.GreaterThan(hoverMean), "toward the nearest disc's edge faster than at hover, over the flight's draws");
@@ -203,7 +205,29 @@ namespace Fpv450.Sim.Tests
             // field leaves it at 297 mm unmoved. So the known-wrong is judged at full throttle, the rims at 0.15 m, and the approach
             // at full; and the fountain's law (ExpectedAir writes it without the body's blocking, model 61) is checked on the punch
             // with the fountain through the body, where the blocked flight's nodes in the lee differ from it by design.
-            Assert.That(wrongFull.Lift, Is.LessThan(full.Lift - 0.05), "design 4's field lifts the line far less at full throttle: the known-wrong fails");
+            // Since model 113 (the board's gyro, w26-pid-wobble 1.2) the known-wrong is judged on the lift over seeds 1–30, each seed's
+            // fountain against design 4's field on the same draws, whose drone climbs and tilts alike (335 mm in the 0.3 s, 1.62° at
+            // most): the fountain lifts the line beside the skids 134 mm higher on the mean (126–171 mm). The approach no longer parts
+            // them: it is the fastest 10 ms fall of a distance that never falls below where the line lay (297.1 mm on every flight),
+            // its seeds spread by 0.30 m/s, and its single-seed clause (faster than design 4's field at full throttle; 1.459 against
+            // 1.608 m/s on 0x7D16) failed on fresh seeds 31–330 on 43 % on the board's gyro, 11 % on model 112's reading and 49 % on
+            // the ideal gyro. The lift's clause failed on none of 100,000 fresh 30-seed sets on any of the three (D-053): the fountain
+            // lifts the line 136–138 mm higher on their mean, and only one fresh seed of the 900 (the ideal gyro's, 34 mm) parts the
+            // two by 50 mm or less (ThePunchsLiftOnFreshSeeds). A field without the fountain parts from design 4's by nothing: it fails.
+            double higherMean = 0;
+            int higher = 0;
+            for (int i = 0; i < 30; i++)
+            {
+                higherMean += (lift[i] - wrongLift[i]) / 30;
+                if (lift[i] - wrongLift[i] > 0.05) higher++;
+            }
+            Print($"over seeds 1–30 at full throttle the fountain lifts the line beside the skids {higherMean * 1000:F1} mm higher than design 4's field "
+                + $"on the mean, by more than 50 mm on {higher} of 30");
+            Clauses.All(clause =>
+            {
+                clause.That(higherMean, Is.GreaterThan(0.05), "design 4's field lifts the line far less at full throttle, over the flight's draws: the known-wrong fails");
+                clause.That(higher, Is.GreaterThan(15), "on most seeds");
+            });
             foreach ((TetherScenarios.Punch p, TetherScenarios.Punch wrong) in new[] { (full, wrongFull), (hover, wrongHover) })
             {
                 Assert.That(wrong.Rim, Is.GreaterThan(0.2), "design 4's field alone holds the line beside the skids off the rims: the known-wrong");
@@ -211,7 +235,6 @@ namespace Fpv450.Sim.Tests
                 Assert.That(p.Crossed, Is.EqualTo(0), "no segment crosses a turning disc");
                 Assert.That(p.LineRim, Is.LessThan(wrong.LineRim), "and carries the line rising to the exit nearer the rear discs' inboard rims");
             }
-            Assert.That(full.PeakApproach, Is.GreaterThan(wrongFull.PeakApproach), "faster than design 4's field at full throttle");
             TetherScenarios.Punch lawFull = TetherScenarios.Liftoff(Spec, true, throughBody: true), lawHover = TetherScenarios.Liftoff(Spec, false, throughBody: true);
             Print($"the fountain through the body: air within {lawFull.AirError:E2} at full, {lawHover.AirError:E2} at hover; with the body's blocking "
                 + $"{full.AirError:E2} and {hover.AirError:E2} (its lee)");
@@ -221,17 +244,63 @@ namespace Fpv450.Sim.Tests
                 Assert.That(p.DragError, Is.LessThan(0.01), "its drag the law's");
         }
 
-        // The punch's fastest approach to a rim over seeds 1–30 (the spool's draws), at full throttle and at hover thrust.
-        static void Approach(bool design4, out double fullMean, out double hoverMean, out int faster)
+        // The punch's fastest approach to a rim over seeds 1–30 (the spool's draws), at full throttle and at hover thrust, and each
+        // seed's lift at full throttle.
+        static void Approach(bool design4, out double fullMean, out double hoverMean, out int faster, out double[] lift)
         {
             fullMean = hoverMean = 0;
             faster = 0;
+            lift = new double[30];
             for (ulong seed = 1; seed <= 30; seed++)
             {
-                double f = TetherScenarios.Liftoff(Spec, true, design4, seed).PeakApproach, h = TetherScenarios.Liftoff(Spec, false, design4, seed).PeakApproach;
+                TetherScenarios.Punch full = TetherScenarios.Liftoff(Spec, true, design4, seed);
+                double f = full.PeakApproach, h = TetherScenarios.Liftoff(Spec, false, design4, seed).PeakApproach;
                 fullMean += f / 30;
                 hoverMean += h / 30;
                 if (f > h) faster++;
+                lift[seed - 1] = full.Lift;
+            }
+        }
+
+        // The lift's seed set (D-053: a false failure under 1 % on a fresh set) on the board's gyro, model 112's reading and the
+        // ideal gyro: fresh seeds 31–330 each flown at full throttle with the fountain and with design 4's field, the clause judged
+        // on 30-seed sets drawn from them (a fixed resampling), and the approach's old single-seed clause counted beside it.
+        [Test, Explicit("the punch's lift over fresh seeds on three gyro readings, printed and judged: minutes")]
+        public void ThePunchsLiftOnFreshSeeds()
+        {
+            const int n = 300, sets = 100000;
+            var readings = new (string, Action<FlightSetup>)[]
+                { ("the board's gyro", s => { }), ("model 112's reading", s => s.Gyro = null), ("the ideal gyro", s => s.Gyro.Chain = false) };
+            foreach ((string name, Action<FlightSetup> gyro) in readings)
+            {
+                var d = new double[n];
+                var slower = new bool[n];
+                Parallel.For(0, n, i =>
+                {
+                    TetherScenarios.Punch f = TetherScenarios.Liftoff(Spec, true, false, (ulong)(31 + i), edit: gyro);
+                    TetherScenarios.Punch w = TetherScenarios.Liftoff(Spec, true, true, (ulong)(31 + i), edit: gyro);
+                    d[i] = f.Lift - w.Lift;
+                    slower[i] = !(f.PeakApproach > w.PeakApproach);
+                });
+                double mean = d.Average(), sd = Math.Sqrt(d.Sum(x => (x - mean) * (x - mean)) / (n - 1));
+                var draw = new Random(1);
+                int failed = 0;
+                for (int t = 0; t < sets; t++)
+                {
+                    double setMean = 0;
+                    int most = 0;
+                    for (int j = 0; j < 30; j++)
+                    {
+                        double x = d[draw.Next(n)];
+                        setMean += x / 30;
+                        if (x > 0.05) most++;
+                    }
+                    if (!(setMean > 0.05 && most > 15)) failed++;
+                }
+                Print($"{name}, seeds 31–{30 + n}: the fountain lifts the line {mean * 1000:F1} mm higher than design 4's field on the mean (sd {sd * 1000:F1}, "
+                    + $"least {d.Min() * 1000:F1}), by 50 mm or less on {d.Count(x => x <= 0.05)}; the clause failed on {failed} of {sets} 30-seed sets; "
+                    + $"the approach's single-seed clause failed on {slower.Count(x => x)} of {n}");
+                Assert.That((double)failed / sets, Is.LessThan(0.01), name);
             }
         }
 

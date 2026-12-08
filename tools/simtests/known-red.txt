@@ -35,12 +35,6 @@ Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 # Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
-# Model 113 (w26-pid-wobble 1.2, the board's gyro): seed 0x7D16's punch draws the line toward a rim at 1.459 m/s at full throttle
-# against design 4's field's 1.608, so "faster than design 4's field at full throttle" fails. Over seeds 1-30 the fountain is the
-# faster on 17 (1.478 against 1.452 m/s on the mean); on model 112's reading on 29 (1.571 against 1.452), on the ideal gyro on 13.
-# The approach turns on the punch's reading by up to 12 % while the two fields part it by 5 %: its discriminator needs restating
-# (the lift, 342 against 211 mm, still fails design 4's field). A physics finding, its own task.
-Fpv450.Sim.Tests.TetherTests.ALineUnderAPunchIsLiftedAndDrawn
 # w26-contact-step 1.1 (D-163): the 1 ms step misses its 1/16 ms run on rigid ground and saturated sod, by evidence;
 # they turn green with the contact remedy's unit (sub-steps or an implicit damper), which edits this list.
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s)
