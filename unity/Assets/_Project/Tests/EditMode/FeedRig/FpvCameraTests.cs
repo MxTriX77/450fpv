@@ -276,15 +276,27 @@ namespace Fpv450.Feed.Tests
         }
 
         /// Every quality level's URP renderer carries the feed feature with the feed shader, and the shader has its
-        /// three blits in order. The shader is compared as a Unity object (its instance id), not by C# reference: on a
-        /// first import the active pipeline's renderer (High) is loaded before Feed.shader is imported, and its feature
-        /// then holds another C# wrapper of the same shader (same instance id, GUID and file id).
+        /// five blits (the analog chain's three, then the lens's two, w21-rain-on-camera 1.2) at FeedFeature's indices. The
+        /// shader is compared as a Unity object (its instance id), not by C# reference: on a first import the active
+        /// pipeline's renderer (High) is loaded before Feed.shader is imported, and its feature then holds another C#
+        /// wrapper of the same shader (same instance id, GUID and file id).
         [Test]
         public void EveryRendererCarriesTheFeed()
         {
             var shader = AssetDatabase.LoadAssetAtPath<Shader>(FeedSetup.ShaderPath);
             Assert.That(shader, Is.Not.Null);
-            Assert.That(shader.passCount, Is.EqualTo(3));
+            Assert.That(shader.passCount, Is.EqualTo(5));
+            var passes = new Material(shader);
+            try
+            {
+                Assert.That(new[] { FeedFeature.EncodePass, FeedFeature.FieldPass, FeedFeature.OutputPass, FeedFeature.LensScenePass, FeedFeature.LensPass },
+                    Is.EqualTo(new[] { passes.FindPass("Encode"), passes.FindPass("Field"), passes.FindPass("Output"), passes.FindPass("LensScene"), passes.FindPass("Lens") }),
+                    "each blit at its index");
+            }
+            finally
+            {
+                Object.DestroyImmediate(passes);
+            }
             foreach (string level in new[] { "Low", "Medium", "High" })
             {
                 var renderer = AssetDatabase.LoadAssetAtPath<UniversalRendererData>($"Assets/_Project/Settings/URP-{level}-Renderer.asset");
