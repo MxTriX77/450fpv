@@ -66,12 +66,12 @@ namespace Fpv450.Sim.Tests
         }
 
         static ContactScenarios.PoleStrike Fly(Double3 foot, double height, double speed, List<FlightEvent> events, DroneSpec spec = null,
-            System.Action<FlightCore> observe = null, System.Action<FlightCore, StickSample> advance = null)
+            System.Action<FlightCore> observe = null, System.Action<FlightCore, StickSample> advance = null, System.Action<FlightSetup> edit = null)
         {
             MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong hash);
             var site = new ContactScenarios.Site(new FlightWorld(World), foot, 0);
             ContactScenarios.PoleStrike r = ContactScenarios.Into(spec ?? SkidsDrone.Spec(), m, hash, site, height, speed, _ => 0, null, 3000, 0, events,
-                null, observe, advance);
+                edit, observe, advance);
             TestContext.Out.WriteLine($"first {r.FirstPart} on {r.FirstObject} ({r.FirstMaterial}) at {r.FirstFlightSpeed:F2} m/s; "
                 + $"crash ({r.Cause}) by {r.Part} on {r.Object} ({r.Material}) at {r.FlightSpeed:F2} m/s, {r.Height:F2} m up; "
                 + $"peak {r.PeakAccel:F0} m/s², impulse {r.Impulse:F2} N·s; {r.Tunnels} tunnels, {r.Lost} lost");
@@ -110,7 +110,10 @@ namespace Fpv450.Sim.Tests
         static readonly FieldInfo Counts = typeof(ContactModel).GetField("_count", BindingFlags.Instance | BindingFlags.NonPublic);
 
         /// <summary>The drone from Room09's floor north at 3 m/s through partition_door1 along its centre line at 1.6 m, flown once
-        /// a drone (the skids' fixture ends lodged in the next room's window frame; the pilot's meets the same frame and crashes).</summary>
+        /// a drone (the skids' fixture ends lodged in the next room's window frame; the pilot's meets the same frame and crashes).
+        /// On model 112's gyro (FlightSetup.Gyro null, as the kept audits fly), the reading 1.14 found and proved its table on: on the
+        /// board's gyro (model 113) the skids' fixture meets the frame elsewhere and no shape holds more than 17 pairs, so the
+        /// window frame's 26 boxes, the most any flight of the suite finds, would go untested.</summary>
         static Doorway Through(DroneSpec spec)
         {
             if (Flown.TryGetValue(spec, out Doorway d)) return d;
@@ -155,7 +158,7 @@ namespace Fpv450.Sim.Tests
                 if (!touched) return;
                 d.Allocated += AllocProbe.After(before);
                 d.TouchedSteps++;
-            });
+            }, s => s.Gyro = null);
             return Flown[spec] = d;
         }
 
