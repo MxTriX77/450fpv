@@ -194,6 +194,8 @@ namespace Fpv450.Sim.Log
             "LateralGrowth", "SetDownMin", "SetDownMax",
             // w20-hunter-track design 11's addendum, in its own entry (TagFlat)
             "FlatFaces",
+            // w26-contact-step 1.17, in its own entry (TagLayerFace)
+            "LayerFace",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -435,6 +437,8 @@ namespace Fpv450.Sim.Log
         const ushort TagLens = 39;
         // w26-contact-step 1.16: the separate legs' sockets as drawn (41: the gyro's line takes 40).
         const ushort TagSockets = 41;
+        // w26-contact-step 1.17: a part inside a layer's piece presses the face it came in by.
+        const ushort TagLayerFace = 42;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1602,6 +1606,13 @@ namespace Fpv450.Sim.Log
                     V3(e, l.SocketAxis[k]);
                 }
             });
+            // A part inside a layer's piece presses the face it came into the layer by since w26-contact-step 1.17 (model 116), an entry of
+            // its own (no format change). A log without it flew model 115's nearest face.
+            Entry(w, TagLayerFace, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts != null) e.Write(Contacts.LayerFace);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1660,7 +1671,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1847,6 +1858,14 @@ namespace Fpv450.Sim.Log
                                 var play = new LegBound { Value = r.ReadDouble(), Min = r.ReadDouble(), Max = r.ReadDouble() };
                                 if (Contacts?.Legs != null) Contacts.Legs.Play = play;
                             }
+                        }
+                        break;
+                    case TagLayerFace:
+                        sawLayerFace = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool layerFace = r.ReadBoolean();
+                            if (Contacts != null) Contacts.LayerFace = layerFace;
                         }
                         break;
                     case TagSockets:
@@ -2306,6 +2325,8 @@ namespace Fpv450.Sim.Log
             if (!sawPartStems && Contacts != null) Contacts.PartStems = false;
             // Before w20-hunter-track design 11's addendum no blade met a face inside its root (model 108).
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
+            // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
+            if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

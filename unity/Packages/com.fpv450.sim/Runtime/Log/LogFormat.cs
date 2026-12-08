@@ -1132,8 +1132,18 @@ namespace Fpv450.Sim.Log
         ///    set no longer turns against its push. A tube whose edge reaches its tearing curvature before its kink folds at a hinge
         ///    to TearRotation, as a kinked one does, before it parts (0.16 rad past the 6 x 1 mm tube's 3.55 deg). A bow's moment
         ///    reaches the socket bounded by the section's capacity. The sockets' boxes are in the header (entry 41).
+        /// 116: a part inside a layer's piece presses the face it came into the layer by (w26-contact-step 1.17, on 115). A contact on a
+        ///    layer's box (S04's straw tiles) found with the part's core inside and no first touch in the step takes the box's face
+        ///    nearest the plane the part already presses that layer on (its own or its part's deepest pair on the layer's pieces), else
+        ///    the face the line from the body's side enters by, where model 115 took the query's nearest face: past a tile's middle its
+        ///    bottom, which no part that came in from above can press. In the range golden's landing a leg's tube took a second tile's
+        ///    bottom face 38 times from step 9,166 (26.6 N on average, 41.0 N at most, held 1–5 ms; the landing 16.3 mm/s at 12 s, now
+        ///    4.4); at rest on S04 in the storm a tip latched on a tile's top lost that pair as the seam of an overlapping tile's
+        ///    bottom and was pulled down (the legs up to 126.5 N for a 45.2 N drone, a socket off in the rest; now 44.6 N). Logged
+        ///    as ContactSpec.LayerFace in its own header entry (42); a log without it flew 115's face. A flight with no part inside a
+        ///    layer's piece steps as 115 did.
         /// </summary>
-        public const int ModelVersion = 115;
+        public const int ModelVersion = 116;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
