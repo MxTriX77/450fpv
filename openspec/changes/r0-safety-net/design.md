@@ -68,9 +68,9 @@ Never because a refactor unit moved it a little. `docs/reviews/refactor-baseline
 
 **3. Three verdicts.** Every comparer answers **pass**, **fail** or **not comparable**. Not comparable covers battery power, another GPU or driver than the baseline's, another power limit, a busy machine, another window size, an option the run did not apply, and an instrument of another version. It is never a pass: the unit hands back "paused".
 
-**4. Pin first, then change.** A pin recorded after an edit blesses the edit (as `r1-measurements`, decision 2, has it for the header). So the reach is measured at the base, and a unit that would edit a method no pinned flight reaches stops; the flight that reaches it is recorded on the base in its own small PR, and the unit goes on from there.
+**4. Pin first, then change.** A pin recorded after an edit blesses the edit (as `r1-measurements`, decision 2, has it for the header). So the reach is measured at the base, and a unit that would change a line no pinned flight executes stops; the flight that executes it is recorded on the base in its own small PR, and the unit goes on from there.
 
-**5. Reach is measured by method.** The pinned set is every fixture that asserts a hash. Its reach over `sim/**` is collected with the test SDK's own coverage collector. Its package (17.14.1) is already restored on this machine as the test SDK's dependency (**measured**); that it collects on this SDK is **assumed**, so the unit checks with a one-test run first, and no new tool is installed without the orchestrator's word. The table gives, per file, the share of methods reached, and for the hub files of the refactor's plan each method by name, crossed with the fences of the `r2-*` units. Line counts are informational: in Release the lines of inlined methods merge.
+**5. Reach is measured by line and published by method.** The pinned set is every fixture that asserts a hash. Its reach over `sim/**` is collected with the test SDK's own coverage collector. Its package (17.14.1) is already restored on this machine as the test SDK's dependency (**measured**); that it collects on this SDK is **assumed**, so the unit checks with a one-test run first, and no new tool is installed without the orchestrator's word. The page gives, per file, the share of lines reached, and for the hub files of the refactor's plan each method with its lines that no pinned flight runs, crossed with the fences of the `r2-*` units. The check a unit runs is on its own diff: **every line of the core it changes is executed by the pinned set, at its base and at its head.** At the base, so the old behaviour was held; at the head, so the new code is the code that was proven. Lines that hold no code (comments, attributes, declarations) are not counted. The tool measures both sides itself, because line numbers move with every merge and a committed table of lines would be stale by the next one. Its run time is `TBD` (two runs of the pinned set under the collector; measured by 2.1).
 
 **6. The characterization flights.** Seeded, scripted, short, flown by the core as it is, each pinned as the goldens are (every encoded step record and event) and registered in `flightbench --golden`, so simbench inherits them. The list below is **assumed** until 2.1's table confirms each hole, and it grows by decision 4:
 
@@ -178,7 +178,7 @@ A unit shows its own effect by interleaved runs of two players, base and head (d
 |---|---|---|
 | the names | one red test fixed and one other broken, the count unchanged | the comparer names both |
 | the pinned flights | one operand order swapped in a sum of the line's loads | the heavy case and a golden |
-| the reach rule | a method made unreachable from every pinned flight | the reach table lists it |
+| the reach rule | a line changed inside a branch that no pinned flight takes | the diff check, naming the file, the method and the line |
 | the record's pin | two fields' offsets swapped; a new field with no filler value | the pin; the filler |
 | the world goldens | one contact answer moved by one unit in the last place | the line-queries file |
 | the session's pins | one per-flight draw left out of the app's setup | a session pin |
@@ -243,7 +243,7 @@ A unit shows its own effect by interleaved runs of two players, base and head (d
 | Area | Exists | Gap | New test | Baseline | Tolerance |
 |---|---|---|---|---|---|
 | Suites by name | the sim suite's red list | four more suites, the smoke's lines and shots, the times, the evidence file | the comparer and the ledger (1.1); the freeze (1.2) | `tools/simtests/known-red.txt`, `tools/nets/baseline/names/` | by name |
-| Physics results | 6 goldens, pins elsewhere in the suite | reach unmeasured; no pinned flight on the track map or of the heavy case; the damage, cut, run-out, stand, storm-start and restart paths unconfirmed; one seed each | the reach table (2.1); the flights and the sweep (2.2) | hashes in the test files, recorded at the restart base | exact |
+| Physics results | 6 goldens, pins elsewhere in the suite | reach unmeasured, so nothing says whether a changed line is held; no pinned flight on the track map or of the heavy case; the damage, cut, run-out, stand, storm-start and restart paths unconfirmed; one seed each | the reach table (2.1); the flights and the sweep (2.2) | hashes in the test files, recorded at the restart base | exact |
 | The pilot's flight as built | one pinned session flight | one map, one weather; pin stale | the session's pins (2.9) | hashes, on .NET and Mono | exact |
 | Runtimes | .NET Release | Debug, Mono, IL2CPP have no standing row | the rows (5.5); the logs by index (2.5) | the same hashes on each | exact |
 | Concurrency | the wind worker, the wake rows, four threads on the farmland | the world's folder outside the purity scan | the scan widened (2.6) | the allowed rows | exact |

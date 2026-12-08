@@ -7,19 +7,23 @@ What holds the physics, the log and the world query bit for bit while the sim co
 ## ADDED Requirements
 
 ### Requirement: The pinned flights' reach is measured and published
-The share of the sim core that the hash-asserting fixtures reach SHALL be measured by method at the restart base and published in `docs/reviews/refactor-baseline/reach.md`: per file of the core, and method by method for the hub files of the refactor's plan. A unit SHALL NOT edit a method that no pinned flight reaches: the flight that reaches it is recorded at the base first. The table SHALL be measured again at gates R1, R2 and R3.
+The share of the sim core that the hash-asserting fixtures execute SHALL be measured by line at the restart base and published in `docs/reviews/refactor-baseline/reach.md`: per file of the core, and for the hub files of the refactor's plan each method with the lines no pinned flight runs. A unit SHALL NOT change a line of the sim core that the pinned set does not execute, at its base or at its head: the flight that executes it is recorded at the base first. The page SHALL be measured again at gates R1, R2 and R3.
 
 #### Scenario: The table reproduces
 - **WHEN** `python tools/nets/reach.py` runs twice at the restart base
-- **THEN** both runs list the same methods as reached, and the page gives each method of the hub files as reached or not
+- **THEN** both runs list the same lines as executed, and the page gives each method of the hub files with its lines that no pinned flight runs
 
 #### Scenario: An unreached edit stops the unit
-- **WHEN** `python tools/nets/reach.py --diff <base>..<head>` reads a branch that edits a method the table lists as unreached
-- **THEN** it exits 1 and names the method
+- **WHEN** `python tools/nets/reach.py --diff <base>..<head>` measures a branch that changes a line inside a branch of the code that no pinned flight takes at the base
+- **THEN** it exits 1 and names the file, the method and the line
+
+#### Scenario: New code must be flown too
+- **WHEN** a branch adds a path to the core that no pinned flight executes at its head
+- **THEN** the same command exits 1 and names the new lines
 
 #### Scenario: A hole is closed before the edit
-- **WHEN** a characterization flight for that method is recorded on the base and the table is measured again
-- **THEN** the method is listed as reached and the same command exits 0
+- **WHEN** a characterization flight that executes those lines is recorded on the base and the branch is measured again
+- **THEN** the same command exits 0
 
 ### Requirement: Characterization flights pin what the refactor edits
 The paths the refactor edits and no golden flies SHALL each be flown by a seeded, scripted flight whose every encoded step record and event is hashed and pinned, registered in `flightbench --golden` and in the sim suite: the heavy case (the track map, Severe wind, the Severe thunderstorm, 1.5 kg, legs on, a line of 50 to 60 nodes beside the houses); a leg bent, broken and detached; a blade chipped with the drone flying on; a tip onto soil, dry and in rain; the line run out, and the line cut by a prop; a wire met; the stand; both ends of the cargo; a storm start that is refused and settles; the wind turning until the wake grid's rebuild takes over; a second flight on the same world; and the lens's water through a storm flight, hashed a field, since it is not in the step record. One seed sweep per play map SHALL pin the per-flight draws over 16 seeds as one combined hash (the count assumed, sized by its run time).
