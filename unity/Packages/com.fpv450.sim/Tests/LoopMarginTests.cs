@@ -36,16 +36,16 @@ namespace Fpv450.Sim.Tests
             Margins roll = RollAt(Drone, 1, Regime.Hover, 1, Builder);
             Margins pitch = RollAt(Drone, 1, Regime.Hover, 1, Builder, 1);
             Margins yaw = RollAt(Drone, 1, Regime.Hover, 1, Builder, 2);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(roll.GainCrossoverHz, Is.InRange(6.5 - 0.7, 6.5 + 0.7), "roll's gain crossover, Hz");
-                Assert.That(roll.PhaseMarginDeg, Is.InRange(24 - 5, 24 + 5), "roll's phase margin, °");
-                Assert.That(roll.PhaseCrossoverHz, Is.InRange(10.8 - 0.8, 10.8 + 0.8), "roll's phase crossover, Hz");
-                Assert.That(roll.GainMarginDb, Is.InRange(5.8 - 1.2, 5.8 + 1.2), "roll's gain margin, dB");
-                Assert.That(roll.Peak, Is.InRange(2.9 - 0.5, 2.9 + 0.5), "the peak of 1/(1 + L)");
-                Assert.That(roll.PeakHz, Is.InRange(7, 9), "the peak's frequency, Hz");
-                Assert.That(pitch.GainMarginDb, Is.GreaterThanOrEqualTo(roll.GainMarginDb + 1), "pitch's gain margin, dB");
-                Assert.That(yaw.GainMarginDb, Is.GreaterThanOrEqualTo(roll.GainMarginDb + 12), "yaw's gain margin, dB");
+                clause.That(roll.GainCrossoverHz, Is.InRange(6.5 - 0.7, 6.5 + 0.7), "roll's gain crossover, Hz");
+                clause.That(roll.PhaseMarginDeg, Is.InRange(24 - 5, 24 + 5), "roll's phase margin, °");
+                clause.That(roll.PhaseCrossoverHz, Is.InRange(10.8 - 0.8, 10.8 + 0.8), "roll's phase crossover, Hz");
+                clause.That(roll.GainMarginDb, Is.InRange(5.8 - 1.2, 5.8 + 1.2), "roll's gain margin, dB");
+                clause.That(roll.Peak, Is.InRange(2.9 - 0.5, 2.9 + 0.5), "the peak of 1/(1 + L)");
+                clause.That(roll.PeakHz, Is.InRange(7, 9), "the peak's frequency, Hz");
+                clause.That(pitch.GainMarginDb, Is.GreaterThanOrEqualTo(roll.GainMarginDb + 1), "pitch's gain margin, dB");
+                clause.That(yaw.GainMarginDb, Is.GreaterThanOrEqualTo(roll.GainMarginDb + 12), "yaw's gain margin, dB");
             });
         }
 
@@ -55,13 +55,13 @@ namespace Fpv450.Sim.Tests
             double full = RollAt(Drone, 0.8, Regime.Full, 1, Builder).GainMarginDb;
             double heavy = RollAt(Drone, 3, Regime.Hover, 1, Builder).GainMarginDb;
             double descent = RollAt(Drone, 0.8, Regime.Descent, 1, Builder).GainMarginDb;
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(full, Is.InRange(3.3 - 1.2, 3.3 + 1.2), "0.8 kg at full throttle, dB");
-                Assert.That(heavy, Is.InRange(8.3 - 1.2, 8.3 + 1.2), "3 kg in a hover, dB");
-                Assert.That(descent, Is.InRange(9.3 - 1.5, 9.3 + 1.5), "0.8 kg at 25 % throttle, dB");
-                Assert.That(full < heavy && heavy < descent, Is.True, "least to most: full, the 3 kg hover, the descent");
-                Assert.That(full, Is.GreaterThan(0), "no state under 0 dB");
+                clause.That(full, Is.InRange(3.3 - 1.2, 3.3 + 1.2), "0.8 kg at full throttle, dB");
+                clause.That(heavy, Is.InRange(8.3 - 1.2, 8.3 + 1.2), "3 kg in a hover, dB");
+                clause.That(descent, Is.InRange(9.3 - 1.5, 9.3 + 1.5), "0.8 kg at 25 % throttle, dB");
+                clause.That(full < heavy && heavy < descent, Is.True, "least to most: full, the 3 kg hover, the descent");
+                clause.That(full, Is.GreaterThan(0), "no state under 0 dB");
             });
         }
 
@@ -77,12 +77,12 @@ namespace Fpv450.Sim.Tests
                 TestContext.Out.WriteLine($"{F(hz, "0")} Hz: the flown plant {F(flown.SizeRatio, "0.0000")} × the map's, {F(flown.PhaseDeg, "0.00")}°"
                     + $" (map {F(flown.Map.Magnitude, "0.000")} °/s a unit of duty); the controller as run {F(run.SizeRatio, "0.0000")} × its sum,"
                     + $" {F(run.PhaseDeg, "0.00")}°");
-                Assert.Multiple(() =>
+                Clauses.All(clause =>
                 {
-                    Assert.That(flown.SizeRatio, Is.InRange(0.95, 1.05), $"the flown plant's size at {hz} Hz over the map's");
-                    Assert.That(Math.Abs(flown.PhaseDeg), Is.LessThanOrEqualTo(3), $"the flown plant's phase at {hz} Hz against the map's, °");
-                    Assert.That(run.SizeRatio, Is.InRange(0.99, 1.01), $"the controller as run at {hz} Hz over its sum");
-                    Assert.That(Math.Abs(run.PhaseDeg), Is.LessThanOrEqualTo(0.5), $"the controller as run at {hz} Hz against its sum, °");
+                    clause.That(flown.SizeRatio, Is.InRange(0.95, 1.05), $"the flown plant's size at {hz} Hz over the map's");
+                    clause.That(Math.Abs(flown.PhaseDeg), Is.LessThanOrEqualTo(3), $"the flown plant's phase at {hz} Hz against the map's, °");
+                    clause.That(run.SizeRatio, Is.InRange(0.99, 1.01), $"the controller as run at {hz} Hz over its sum");
+                    clause.That(Math.Abs(run.PhaseDeg), Is.LessThanOrEqualTo(0.5), $"the controller as run at {hz} Hz against its sum, °");
                 });
             }
         }
@@ -133,12 +133,12 @@ namespace Fpv450.Sim.Tests
                     + (k >= 3 ? $", swing {F(ring.Swings[k - 3], "0.000")} of the one a cycle before" : ""));
             TestContext.Out.WriteLine($"rings at {F(ring.Hz, "0.000")} Hz");
             Assert.That(ring.Swings.Length, Is.GreaterThanOrEqualTo(2), "at least two swings a cycle apart above 2 % of the first extremum");
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(ring.Hz, Is.InRange(hz - bandHz, hz + bandHz), "the ringing's frequency against the map's pole, Hz");
+                clause.That(ring.Hz, Is.InRange(hz - bandHz, hz + bandHz), "the ringing's frequency against the map's pole, Hz");
                 foreach (double r in ring.Swings)
-                    Assert.That(r, Is.InRange(perCycle - bandCycle, perCycle + bandCycle), "each swing over the one a cycle before");
-                Assert.That(Math.Abs(rule - perCycle), Is.GreaterThan(bandCycle), "the peak's rule falls outside the band");
+                    clause.That(r, Is.InRange(perCycle - bandCycle, perCycle + bandCycle), "each swing over the one a cycle before");
+                clause.That(Math.Abs(rule - perCycle), Is.GreaterThan(bandCycle), "the peak's rule falls outside the band");
             });
         }
 
@@ -146,11 +146,11 @@ namespace Fpv450.Sim.Tests
         public void WithoutTheFilterChainTheLoopIsWellDamped()
         {
             Margins builder = RollAt(Drone, 1, Regime.Hover, 1, Builder), none = RollAt(Drone, 1, Regime.Hover, 1, NoFilters());
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(none.PhaseMarginDeg, Is.GreaterThan(40), "roll's phase margin without the filters, °");
-                Assert.That(InTheLightHoversBand(none), Is.False, "the known-wrong fails the light hover's band");
-                Assert.That(InTheLightHoversBand(builder), Is.True, "the builder's chain holds it");
+                clause.That(none.PhaseMarginDeg, Is.GreaterThan(40), "roll's phase margin without the filters, °");
+                clause.That(InTheLightHoversBand(none), Is.False, "the known-wrong fails the light hover's band");
+                clause.That(InTheLightHoversBand(builder), Is.True, "the builder's chain holds it");
             });
         }
 
@@ -162,13 +162,13 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < cargo.Length; k++) hover[k] = RollAt(Drone, cargo[k], Regime.Hover, 1, Builder).GainMarginDb;
             double used = RollAt(Drone, 1, Regime.Hover, 0.2, Builder).GainMarginDb;
             double full = RollAt(Drone, 0.8, Regime.Full, 1, Builder).GainMarginDb;
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
                 for (int k = 1; k < cargo.Length; k++)
-                    Assert.That(hover[k], Is.GreaterThan(hover[k - 1]), $"the gain margin rises from {cargo[k - 1]} to {cargo[k]} kg");
-                Assert.That(hover[3] - hover[0], Is.InRange(2.7 - 0.7, 2.7 + 0.7), "from 0.8 to 3 kg, dB");
-                Assert.That(used - hover[1], Is.InRange(1.6 - 0.5, 1.6 + 0.5), "from a full pack to 20 %, 1 kg hover, dB");
-                Assert.That(hover[0] - full, Is.InRange(2.3 - 0.8, 2.3 + 0.8), "from the hover to full throttle, 0.8 kg, dB (the fall)");
+                    clause.That(hover[k], Is.GreaterThan(hover[k - 1]), $"the gain margin rises from {cargo[k - 1]} to {cargo[k]} kg");
+                clause.That(hover[3] - hover[0], Is.InRange(2.7 - 0.7, 2.7 + 0.7), "from 0.8 to 3 kg, dB");
+                clause.That(used - hover[1], Is.InRange(1.6 - 0.5, 1.6 + 0.5), "from a full pack to 20 %, 1 kg hover, dB");
+                clause.That(hover[0] - full, Is.InRange(2.3 - 0.8, 2.3 + 0.8), "from the hover to full throttle, 0.8 kg, dB (the fall)");
             });
         }
 
@@ -183,15 +183,15 @@ namespace Fpv450.Sim.Tests
             foreach ((string name, Push p) in new[] { ("on", on), ("off", none) })
                 TestContext.Out.WriteLine($"anti-gravity {name}: P × {F(p.PeakP, "0.000")} at its peak, {F(p.LateP, "0.000")} from 0.4 s; I × {F(p.PeakI, "0.00")}"
                     + $" at its peak, {F(p.LateI, "0.000")} from 0.4 s; the I gain at rest {F(p.RestI, "0.0000")} of K_i; the filtered rate's peak {F(p.PeakAntiGravity, "0.000")}");
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(on.RestI, Is.InRange(0.99, 1.01), "the I gain at rest is K_i");
-                Assert.That(on.PeakP, Is.InRange(1.3, 1.5), "the roll P boost's peak");
-                Assert.That(on.PeakI, Is.InRange(8, 11), "the roll I gain's peak over its rest");
-                Assert.That(on.LateP, Is.LessThanOrEqualTo(1.1), "the P boost within 10 % of rest from 0.4 s");
-                Assert.That(on.LateI, Is.LessThanOrEqualTo(1.1), "the I gain within 10 % of rest from 0.4 s");
-                Assert.That(none.PeakP, Is.EqualTo(1).Within(1e-12), "off: no P boost");
-                Assert.That(none.PeakI, Is.InRange(0.99, 1.01), "off: the I gain stays");
+                clause.That(on.RestI, Is.InRange(0.99, 1.01), "the I gain at rest is K_i");
+                clause.That(on.PeakP, Is.InRange(1.3, 1.5), "the roll P boost's peak");
+                clause.That(on.PeakI, Is.InRange(8, 11), "the roll I gain's peak over its rest");
+                clause.That(on.LateP, Is.LessThanOrEqualTo(1.1), "the P boost within 10 % of rest from 0.4 s");
+                clause.That(on.LateI, Is.LessThanOrEqualTo(1.1), "the I gain within 10 % of rest from 0.4 s");
+                clause.That(none.PeakP, Is.EqualTo(1).Within(1e-12), "off: no P boost");
+                clause.That(none.PeakI, Is.InRange(0.99, 1.01), "off: the I gain stays");
             });
         }
 
@@ -208,10 +208,10 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"at 10 Hz: the fixture's thrust a unit of duty × {F(thrust, "0.0000")} the drone's; |L| of × 1.34 on 6S {F(l134, "0.0000")},"
                 + $" of the builder's numbers on 8S {F(l8, "0.0000")} (× {F(l8 / l134, "0.0000")}); the mixer × {F(c134.Transition, "0.000")} against"
                 + $" {F(c8.Transition, "0.000")}, TPA {F(c134.State.TpaFactor, "0.000")} against {F(c8.State.TpaFactor, "0.000")}");
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(thrust, Is.InRange(1.35 - 0.05, 1.35 + 0.05), "the 8S fixture's thrust a unit of duty over the drone's at 10 Hz");
-                Assert.That(l8 / l134, Is.InRange(0.95, 1.05), "the builder's loop on 8S over the drone's × 1.34 at 10 Hz");
+                clause.That(thrust, Is.InRange(1.35 - 0.05, 1.35 + 0.05), "the 8S fixture's thrust a unit of duty over the drone's at 10 Hz");
+                clause.That(l8 / l134, Is.InRange(0.95, 1.05), "the builder's loop on 8S over the drone's × 1.34 at 10 Hz");
             });
         }
     }

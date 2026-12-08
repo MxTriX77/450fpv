@@ -73,10 +73,10 @@ namespace Fpv450.Sim.Tests
             LoopScenario.Margins board = PunchMap(Spec, new GyroSpec(), BuildersNumbers);
             string at = "the board's gyro at the punch's state: " + board + " [design: 6.0 ± 1.0 at 8–10.5 Hz]";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(board.Peak, Is.InRange(5.0, 7.0), at);
-                Assert.That(board.PeakHz, Is.InRange(8.0, 10.5), at);
+                clause.That(board.Peak, Is.InRange(5.0, 7.0), at);
+                clause.That(board.PeakHz, Is.InRange(8.0, 10.5), at);
             });
         }
 
@@ -89,10 +89,10 @@ namespace Fpv450.Sim.Tests
             double ratio = ideal.Peak / board.Peak;
             string at = $"the ideal gyro: {ideal}; {F(ratio, "0.000")} of the board's {F(board.Peak, "0.00")} [design: 0.73 ± 0.08, 4.4, under 5.0]";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(ratio, Is.InRange(0.65, 0.81), at);
-                Assert.That(ideal.Peak, Is.LessThan(5.0), "the known-wrong must fail the scenario: " + at);
+                clause.That(ratio, Is.InRange(0.65, 0.81), at);
+                clause.That(ideal.Peak, Is.LessThan(5.0), "the known-wrong must fail the scenario: " + at);
             });
         }
 
@@ -114,10 +114,10 @@ namespace Fpv450.Sim.Tests
             string at = $"3 kg, 60 s, {Hovers} seeds: roll 6–14 Hz {Spread(roll)}°; fields on {runs.Count(m => m.Fields > 0)}; the closest seed's field peak "
                 + $"{F(closest, "0.00")} of its threshold [design: 0.03°, under 0.05° on every seed, no field]";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(roll.Max(), Is.LessThan(0.05), at);
-                Assert.That(runs.Sum(m => m.Fields), Is.EqualTo(0), at);
+                clause.That(roll.Max(), Is.LessThan(0.05), at);
+                clause.That(runs.Sum(m => m.Fields), Is.EqualTo(0), at);
             });
         }
 
@@ -142,12 +142,12 @@ namespace Fpv450.Sim.Tests
                 + $"{F(LevelOf(spectrum, 4, 6), "0.000")}); roll 6–14 Hz {Spread(roll)}°, at 0.10° or more on {reach}, above 3.5° on {above}; roll over pitch, "
                 + $"the median seed's {F(ratio, "0.00")} [design: a peak at 8.5–11 Hz, 0.10° on at least half, none above 3.5°, roll at least 1.5 × pitch]";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(PeaksIn(spectrum, 8.5, 11), Is.True, at);
-                Assert.That(reach, Is.GreaterThanOrEqualTo(Punches / 2), at);
-                Assert.That(above, Is.EqualTo(0), at);
-                Assert.That(ratio, Is.GreaterThanOrEqualTo(1.5), at);
+                clause.That(PeaksIn(spectrum, 8.5, 11), Is.True, at);
+                clause.That(reach, Is.GreaterThanOrEqualTo(Punches / 2), at);
+                clause.That(above, Is.EqualTo(0), at);
+                clause.That(ratio, Is.GreaterThanOrEqualTo(1.5), at);
             });
         }
 
@@ -175,10 +175,10 @@ namespace Fpv450.Sim.Tests
             string at = $"no filter chain: the 8.5–11 Hz peak {F(PeakOf(bare, 8.5, 11).Amplitude, "0.000")} °/s against its 4–6 Hz level {F(LevelOf(bare, 4, 6), "0.000")}; "
                 + $"3 kg: at 0.10° or more on {heavy} of {Punches}";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(PeaksIn(bare, 8.5, 11), Is.False, "no filters must have no peak: " + at);
-                Assert.That(heavy, Is.LessThan(Punches / 2), "3 kg must reach 0.10° on fewer than half: " + at);
+                clause.That(PeaksIn(bare, 8.5, 11), Is.False, "no filters must have no peak: " + at);
+                clause.That(heavy, Is.LessThan(Punches / 2), "3 kg must reach 0.10° on fewer than half: " + at);
             });
         }
 
@@ -240,12 +240,12 @@ namespace Fpv450.Sim.Tests
                 + $"with the elastic turn {F(fromSignal, "0.000000")}° (the measure's {F(m.Roll, "0.000000")}°), {F(Math.Abs(fromPose / fromSignal - 1), "0.0E+0")} apart; "
                 + $"the rates' worst step apart {F(worst * 57.29577951308232, "0.0E+0")} °/s against their RMS {F(Math.Sqrt(rms) * 57.29577951308232, "0.0")} °/s";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
-                Assert.That(m.Roll, Is.GreaterThanOrEqualTo(0.10), at);
-                Assert.That(fromSignal, Is.EqualTo(m.Roll).Within(1e-12), at);
-                Assert.That(Math.Abs(fromPose / fromSignal - 1), Is.LessThan(1e-5), at);
+                clause.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
+                clause.That(m.Roll, Is.GreaterThanOrEqualTo(0.10), at);
+                clause.That(fromSignal, Is.EqualTo(m.Roll).Within(1e-12), at);
+                clause.That(Math.Abs(fromPose / fromSignal - 1), Is.LessThan(1e-5), at);
             });
         }
 
@@ -266,10 +266,10 @@ namespace Fpv450.Sim.Tests
             string at = $"the arrest, {Punches} seeds: the mean spectrum's peak {F(hz, "0.0")} Hz ({F(peak, "0.000")} °/s, its 4–6 Hz level {F(LevelOf(spectrum, 4, 6), "0.000")}); "
                 + $"the 6–12 Hz roll rate {F(ratio, "0.000")} of the ideal gyro's [design: a peak at 8–11 Hz; 1.17 ± 0.08]";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(PeaksIn(spectrum, 8, 11), Is.True, at);
-                Assert.That(ratio, Is.InRange(1.09, 1.25), at);
+                clause.That(PeaksIn(spectrum, 8, 11), Is.True, at);
+                clause.That(ratio, Is.InRange(1.09, 1.25), at);
             });
         }
 
@@ -290,11 +290,11 @@ namespace Fpv450.Sim.Tests
                 + $"(within a factor of 2 on {within} seeds alone); the mean roll rate spectrum's peak {F(hz, "0.0")} Hz ({F(peak, "0.000")} °/s) [design: both move, "
                 + "within a factor of 2, a peak at 4–7 Hz]";
             TestContext.WriteLine(at);
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
-                Assert.That(Math.Min(r, p), Is.GreaterThanOrEqualTo(ShakeScenario.Visible), at);
-                Assert.That(r / p, Is.InRange(0.5, 2.0), at);
-                Assert.That(hz, Is.InRange(4.0, 7.0), at);
+                clause.That(Math.Min(r, p), Is.GreaterThanOrEqualTo(ShakeScenario.Visible), at);
+                clause.That(r / p, Is.InRange(0.5, 2.0), at);
+                clause.That(hz, Is.InRange(4.0, 7.0), at);
             });
         }
 
@@ -312,7 +312,7 @@ namespace Fpv450.Sim.Tests
         public void TheGyroReadsADamagedProp()
         {
             Damage[,] pairs = DamagePairs.Value;
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
                 for (int k = 0; k < Pairs; k++)
                 {
@@ -320,8 +320,8 @@ namespace Fpv450.Sim.Tests
                     string at = $"seed {k + 1}: 100–250 Hz roll {F(s.GyroRoll, "0.0000")} → {F(d.GyroRoll, "0.0000")} °/s (× {F(d.GyroRoll / s.GyroRoll, "0.0")}), "
                         + $"yaw {F(s.GyroYaw, "0.0000")} → {F(d.GyroYaw, "0.0000")} °/s (× {F(d.GyroYaw / s.GyroYaw, "0.0")}) [design: at least × 5 and × 15]";
                     TestContext.WriteLine(at);
-                    Assert.That(d.GyroRoll / s.GyroRoll, Is.GreaterThanOrEqualTo(5), at);
-                    Assert.That(d.GyroYaw / s.GyroYaw, Is.GreaterThanOrEqualTo(15), at);
+                    clause.That(d.GyroRoll / s.GyroRoll, Is.GreaterThanOrEqualTo(5), at);
+                    clause.That(d.GyroYaw / s.GyroYaw, Is.GreaterThanOrEqualTo(15), at);
                 }
             });
         }
@@ -335,7 +335,7 @@ namespace Fpv450.Sim.Tests
         public void TheDTermCarriesALineNotWork()
         {
             Damage[,] pairs = DamagePairs.Value;
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
                 for (int k = 0; k < Pairs; k++)
                 {
@@ -344,9 +344,9 @@ namespace Fpv450.Sim.Tests
                         + $"{F(s.DDescent, "0.00000")} → {F(d.DDescent, "0.00000")} (× {F(d.DDescent / s.DDescent, "0.0")}) at {F(d.DescentHz, "0.0")} Hz, "
                         + $"{F(d.DescentSink, "0.0")} m/s, in the ring {F(d.DescentInRing, "0.00")} [design: under 0.01; at least × 30 and under 0.5]";
                     TestContext.WriteLine(at);
-                    Assert.That(d.DHover, Is.LessThan(0.01), at);
-                    Assert.That(d.DDescent / s.DDescent, Is.GreaterThanOrEqualTo(30), at);
-                    Assert.That(d.DDescent, Is.LessThan(0.5), at);
+                    clause.That(d.DHover, Is.LessThan(0.01), at);
+                    clause.That(d.DDescent / s.DDescent, Is.GreaterThanOrEqualTo(30), at);
+                    clause.That(d.DDescent, Is.LessThan(0.5), at);
                 }
             });
         }
@@ -362,7 +362,7 @@ namespace Fpv450.Sim.Tests
         public void ItsMotorRunsHotter()
         {
             Damage[,] pairs = DamagePairs.Value;
-            Assert.Multiple(() =>
+            Clauses.All(clause =>
             {
                 for (int k = 0; k < Pairs; k++)
                 {
@@ -371,8 +371,8 @@ namespace Fpv450.Sim.Tests
                         + $"over its sound self {F((d.Amps[DamagedCorner] / s.Amps[DamagedCorner] - 1) * 100, "0.00")} %), its winding over theirs {F(d.WindingExcess, "0.00")} °C "
                         + $"(sound {F(s.WindingExcess, "0.00")} °C; over its sound self {F(d.Winding[DamagedCorner] - s.Winding[DamagedCorner], "0.00")} °C) [design: at least +1.5 %, +0.5 °C]";
                     TestContext.WriteLine(at);
-                    Assert.That(d.AmpsExcess, Is.GreaterThanOrEqualTo(0.015), at);
-                    Assert.That(d.WindingExcess, Is.GreaterThanOrEqualTo(0.5), at);
+                    clause.That(d.AmpsExcess, Is.GreaterThanOrEqualTo(0.015), at);
+                    clause.That(d.WindingExcess, Is.GreaterThanOrEqualTo(0.5), at);
                 }
             });
         }
