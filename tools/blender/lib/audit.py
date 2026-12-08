@@ -38,7 +38,8 @@ can beat the best value by PRECISION_M. The bounds are tight wherever the surfac
 only around chamfers, edges and openings:
 - primitive -> mesh: cells are the primitive's tessellation (curved shapes within CHORD_M); the distance to one
   convex mesh face is convex, so its largest value over a cell sits at a vertex. A cell that spans two faces
-  sharing an edge is clipped at the fold's bisector plane and each part bounded by its own face.
+  sharing an edge is clipped at the fold's bisector plane and each part bounded by its own face; one that spans two
+  faces apart (a gap between boards) at the plane bisecting their nearest points (_faces_bound).
 - mesh -> primitives: cells are the mesh's triangles; each primitive's signed distance is exact. Outside a convex
   primitive the distance is convex (a vertex bound); inside it, the depth is bounded through the shape's own
   planes, centre or axis (exact for a sphere, capsule or cylinder, the nearest face for a box).
@@ -178,7 +179,9 @@ def run(meta, lod0, *, soft=frozenset(), card_visuals=(), card_reach_m=None, pla
     hundreds of filler boxes run on under one another along every crease) bounds a primitive's cell by its parts
     outside the boxes that cover part of it, clipped exactly (_uncovered), instead of refining the cell down to the
     search's precision along each such line: the same maximum within PRECISION_M, found in minutes instead of an
-    hour; off, every other asset's lines stay as recorded. Problems name the primitive or slot, the deviation and
+    hour. Off, a cell is clipped only by the boxes holding one of its vertices, which ends the search the same way
+    at a seam between two boxes and along a box's edge across a primitive (T02: 400 boxes, a seam at every board),
+    and costs less where many boxes overlap. Problems name the primitive or slot, the deviation and
     the tolerance; the lines carry the measured numbers for every primitive, the mesh, every shell piece and slot
     and every gap, success or not."""
     shapes = [_Shape(s) for s in meta["collision"]]
@@ -223,16 +226,16 @@ def run(meta, lod0, *, soft=frozenset(), card_visuals=(), card_reach_m=None, pla
             d, which = index.nearest(v)
             return (0.0 if covering(v) else d), which
 
-        boxes = [s for s in others if s.kind == "box"] if clip_boxes else []
+        boxes = [s for s in others if s.kind == "box"] if clip_boxes else None
 
         def bound(cell, which, covering=covering, boxes=boxes):
             if covering.cell(cell):
                 return 0.0
-            parts = _uncovered(cell, boxes) if boxes else None
+            clipping = covering.boxes(cell) if boxes is None else boxes
+            parts = _uncovered(cell, clipping) if clipping else None
             if parts is None:
                 return _faces_bound(cell, which, faces)
-            return max((_faces_bound(tri, [index.nearest(v)[1] for v in tri], faces)
-                        for part in parts for tri in _fan(part)), default=0.0)
+            return max((_faces_bound(tri, which, faces) for part in parts for tri in _fan(part)), default=0.0)
 
         # A primitive farther from every gap and landing face than the zone reaches (with the zone edge's cells) has
         # no point in it: its zone search would find none and print nothing, so it is not run.
@@ -737,6 +740,58 @@ def _face_distance(p, face):
     return math.sqrt(best)
 
 
+def _bisector(a, b, centre):
+    """(origin, normal) of a plane between faces a and b near `centre`, its normal towards a: the plane bisecting a
+    near pair of their points (`centre` projected onto a, that onto b, and back onto a); where they touch, the plane
+    through the edge they meet at, bisecting the two as at a fold."""
+    pb = _face_closest(_face_closest(centre, a), b)
+    pa = _face_closest(pb, a)
+    w = _sub(pa, pb)
+    if _dot(w, w) > COVERED_M * COVERED_M:
+        return _mid(pa, pb), _normalize(w)
+    start, axis = min(_edge_at(pa, a), _edge_at(pb, b))[1:]
+    mean = _add(a.normal, b.normal)
+    w = _normalize(_cross(axis, mean if _dot(mean, mean) > 1e-12 else a.normal))
+    return start, (w if _dot(_sub(a.centroid(), start), w) >= 0 else (-w[0], -w[1], -w[2]))
+
+
+def _edge_at(p, face):
+    """(squared distance, start, vector) of the face's edge nearest to p."""
+    px, py, pz = p
+    best = (math.inf, None, None)
+    for (ax, ay, az), (bx, by, bz), length2, _ in face.edges:
+        apx, apy, apz = px - ax, py - ay, pz - az
+        t = 0.0 if length2 == 0 else (apx * bx + apy * by + apz * bz) / length2
+        t = 0.0 if t < 0 else 1.0 if t > 1 else t
+        dx, dy, dz = apx - t * bx, apy - t * by, apz - t * bz
+        d2 = dx * dx + dy * dy + dz * dz
+        if d2 < best[0]:
+            best = (d2, (ax, ay, az), (bx, by, bz))
+    return best
+
+
+def _face_closest(p, face):
+    """The point of a convex planar face nearest to p, as _face_distance finds it."""
+    px, py, pz = p
+    for (ax, ay, az), _, _, (mx, my, mz) in face.edges:
+        if (px - ax) * mx + (py - ay) * my + (pz - az) * mz < 0:
+            break
+    else:
+        (ox, oy, oz), (nx, ny, nz) = face.points[0], face.normal
+        h = (px - ox) * nx + (py - oy) * ny + (pz - oz) * nz
+        return (px - h * nx, py - h * ny, pz - h * nz)
+    best, at = math.inf, None
+    for (ax, ay, az), (bx, by, bz), length2, _ in face.edges:
+        apx, apy, apz = px - ax, py - ay, pz - az
+        t = 0.0 if length2 == 0 else (apx * bx + apy * by + apz * bz) / length2
+        t = 0.0 if t < 0 else 1.0 if t > 1 else t
+        dx, dy, dz = apx - t * bx, apy - t * by, apz - t * bz
+        d2 = dx * dx + dy * dy + dz * dz
+        if d2 < best:
+            best, at = d2, (ax + t * bx, ay + t * by, az + t * bz)
+    return at
+
+
 class _FaceIndex:
     """The mesh's faces in a uniform grid of buckets (each face in every bucket its bounding box touches), so the
     nearest face to a point is found among a few buckets instead of the whole mesh: a 12 m ground patch has twenty
@@ -861,6 +916,11 @@ class _Covering:
         a, b, c = (self.of(v) for v in cell)
         return bool(a and b and c and (a & b & c or _longest_edge(cell) <= SEAM_CELL_M))
 
+    def boxes(self, cell):
+        """The boxes among the primitives holding a vertex of the cell, in index order."""
+        held = set().union(*(self.of(v) for v in cell))
+        return [self.others[k] for k in sorted(held) if self.others[k].kind == "box"]
+
 
 def _uncovered(cell, boxes):
     """The parts of a cell outside every box of `boxes` (each grown by COVERED_M, as _Covering counts a point covered),
@@ -940,7 +1000,13 @@ def _fan(polygon):
 def _faces_bound(cell, which, faces):
     """An upper bound of the distance to the mesh over a cell, from the faces nearest to its vertices: the largest
     vertex distance to one face (convex, so its maximum sits at a vertex); when two candidate faces share an edge,
-    also the cell clipped at the fold's bisector plane, each part held to its own face."""
+    also the cell clipped at the fold's bisector plane, each part held to its own face; and for every two candidate
+    faces, the cell clipped at the plane between them near its centroid (_bisector), each part held to its own face.
+    Any plane gives a bound, each part's largest distance to its face sitting at its vertices; that one is exact
+    where the nearest face changes across a gap between two faces (two boards: the distance peaks along the gap's
+    middle line) or at an edge where two faces meet without sharing vertices (two courses of bricks), which the
+    fold's plane misses. Without it the search refined every such line down to PRECISION_M: a quarter of a million
+    cells for one wall of T02's boarded house."""
     candidates = sorted(set(which))
     upper = min(max(_face_distance(v, faces[i]) for v in cell) for i in candidates)
     if len(candidates) == 2:
@@ -954,6 +1020,13 @@ def _faces_bound(cell, which, faces):
                 w = (-w[0], -w[1], -w[2])
             side_a, side_b = _clip(cell, shared[0], w)
             upper = min(upper, max([_face_distance(v, a) for v in side_a] + [_face_distance(v, b) for v in side_b]))
+    if len(candidates) > 1:
+        centre = _centroid(*cell)
+        for n, i in enumerate(candidates):
+            for j in candidates[n + 1:]:
+                a, b = faces[i], faces[j]
+                side_a, side_b = _clip(cell, *_bisector(a, b, centre))
+                upper = min(upper, max([_face_distance(v, a) for v in side_a] + [_face_distance(v, b) for v in side_b]))
     return upper
 
 
