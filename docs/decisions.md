@@ -1242,3 +1242,48 @@ A check of model 112's legs (QA found no bent leg and no broken stub in 1,212 fl
   - an aluminium tube parts at 3.5° of set: the hinge's rotation is granted only after a kink, which this compact tube never reaches. drone.json's own note says "stays bent; it does not crack".
 - **Decision:** the socket's strength takes the drawn box's section, in the moment's direction in the box's axes (strength follows the visual, as collision does). The print's layer direction is labelled assumed (across the bending stress) until the pilot answers. The three defects are fixed in one unit (w26-contact-step 1.16) with its own model number; the leg states are swept again on soil and hard ground and handed to the smoke test's leg shots.
 - **Expected, not yet flown:** a push face-on bends the tube and can part it, while a push on the diagonal cracks the socket first. A 0.5 m/s touchdown with 1 m/s of drift on hard ground no longer takes two legs off on every seed.
+
+## D-165 The PID wobble is the roll loop at its phase crossover; it is flown, never drawn · Accepted
+The pilot, 2026-12-08: the picture sometimes wobbles "because of PID", distinctly, "a little bit like propwash … but still looks somehow different". From `w26-pid-wobble` (design 8, 15; tasks 1.1–1.6a).
+- **The cause** is the builder's own roll loop: about 6.5 Hz at the crossover with 24° of phase margin, −180° at 10.8 Hz, ringing at 8–10 Hz. The builder's filters spend three quarters of the D term's lead.
+- **"Sometimes"** is the margin moving with cargo, pack, thrust and anti-gravity: 9.3 dB in a descent, 8.3 dB with 3 kg, 2.6 dB at full throttle with 0.8 kg on the board's gyro (the punch state's peak 7.46 at 8.5 Hz).
+- **Flown on model 113 (the builder's numbers):** a light, fresh, hard punch rolls 0.078° (6–14 Hz, median of 200 seeds), above the feed's visible line; a 3 kg hover 0.03° with no field; an arrest from 9 m/s rings at 8.4 Hz. The wobble replays bit for bit and is the body's own motion.
+- **Ruled out, each with its number:** arm resonance, an ESC limit cycle, gyro noise in D, D min, the controller's mount.
+- **Nothing in the renderer, the feed or the pose adds it,** and no constant is tuned to make it show. The feed reads it as a twist about the picture's centre (rolling shutter), visible from about 0.08° at 10 Hz.
+- **The clips** (`pid-wobble-clips.md`) hold no light, fresh, hard punch, so they neither confirm nor rule out the wobble's size; no clip shows a regular 9–11 Hz roll line in the states they fly.
+
+## D-166 The player's tune stays the builder's numbers until the pilot names their own set · Accepted
+Supersedes design 15's proposal to fly the builder's loop (× 1.34). From `w26-pid-wobble` 1.6a (`loop-choice.md`, the three sets on the same seeds).
+- **Found:** the builder's numbers were set on 8S, where they make about 1.35 times the loop gain of the sim's 6S drive. The pilot's packs are 6S.
+- **The evidence per set:**
+  - **the numbers (65 / 20 / 70):** consistent with every target. The shake after a 9 m/s drop lasts 0.54 s (median), inside the pilot's 0.3–0.7 s on 178 of 200 seeds; the roll step overshoots 31.3 %; the punch's wobble is visible but broad (× 3.1).
+  - **the fleet's OTU10 (× 1.2):** no verdict. The drop's shake sits at the band's edge (131 of 200); the punch shows a line (× 6.0).
+  - **the builder's loop (× 1.34):** against, as the plant stands. The drop's shake runs 0.88 s, inside the band on 32 of 200. This rests on the re-ingested wash's strength, which no measurement of this drone pins.
+  - The roll step is inside D-045's band on all three sets (31–38 %). The clips tell none of them apart.
+- **Decision:** the player's default stays the builder's numbers; the sim core's `FcSettings.Default` and the goldens do not move.
+- **The pilot's kit answer decides** (`docs/pilot-questions.md`, next build): which set their 6S drones fly. A named set becomes the player's default through task 1.7. A blackbox log or a clip of the wobble would pin its frequency and size.
+
+## D-167 The gyro is the board's ICM-42688-P as Betaflight 4.5 sets it · Accepted
+From `w26-pid-wobble` 1.2 (model 113, header tag 40).
+- **Flown:** samples at 8 kHz of the board's rate at their own instants; the 258 Hz anti-alias section and the output section; the published rate noise from the stream `imu.noise`; 16-bit codes of 1/16.4 °/s, clipped at the code range. Model 112's ramp goes. The chain lags 0.952 ms; the board reads 0.20 ms after the old ramp.
+- **Written off with numbers:** the zero-rate drift, the bias instability, the scale's ±0.5 %, the cross-axis ±1.25 %, the controller's own 0.1–0.2 ms, the decimation's 0.09 ms.
+- **No data:** the part's response to vibration (rectification, g-sensitivity). Not modelled.
+- **The ideal gyro and model 112's ramp** are kept as known-wrongs, out of a pilot's reach.
+
+## D-168 The stack's mount, the blade passage and the commutation ripple are written off by numbers · Accepted
+From `w26-pid-wobble` design 15.
+- The controller's mount modes are at 0.45–1.2 kHz (derived from an assumed grommet): 0.1° at 10 Hz.
+- A blade passing its arm makes 0.045 °/s at 2/rev; the commutation 1e-6 °/s. Both are under the sensor's 0.05 °/s.
+- The 2-blade rotor's 2/rev hub moment, 0.2 °/s at the gyro, is the RPM filter's; its 1 m/s² at the camera belongs to the flapping unit (A4).
+
+## D-169 A damaged prop shows in the gyro and the motor; the D term carries a line, not work · Accepted
+From `w26-pid-wobble` 1.4 and 1.4b (flown, design 11). A 12.7 mm tip lost:
+- **The gyro's 100–250 Hz** rises 17–50 times on roll and 1.6–9 times on yaw (about 3 pooled): yaw's sound floor is the frame's own vibration.
+- **Its motor turns 4 % faster and runs 0.6–0.8 °C cooler on 2.1 % less current.** By the blades' own sum the lost tip takes more torque (0.907) than thrust (0.932). The scope's "raises motor temperature" is the physics reversed; the scenario states it so.
+- **The D term carries the rotor's line** at under 0.01 unit in a hover and 0.016–0.042 unit in a slow descent, 6.5–8.7 times a sound prop's pooled, and does no work: the builder's RPM filter and low-passes make it a line.
+
+## D-170 The builder's notches are not the measure of the arms; the arms shape the shake, not the wobble · Accepted
+From `w26-pid-wobble` 1.1's bench (design 15).
+- As built, on their assumed 30 kN/m mounts, the gyro-visible arm modes are 57–68 Hz, above the builder's 50 and 60 Hz notches. Either the mounts are much stiffer than assumed or the notches are not the arms' measure; the mounts' stiffness is a parameter for the gyro's spectrum to settle (with LA-005, LA-012).
+- Without the notches the modes' loop gain is 0.27–0.77 on the 6S drive at the sourced damping: the loop needs no notch for stability, so the notches do not favour the sourced damping. A builder notches a peak that is merely loud.
+- With them the mode is 17 dB or more from oscillating: the arms shape the punch-out shake's ring, not the PID wobble.
