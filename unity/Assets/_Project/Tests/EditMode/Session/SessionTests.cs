@@ -2229,6 +2229,58 @@ namespace Fpv450.Tests.Session
             }
         }
 
+        // The host's readings off the scene's thread (host-readings-off-thread): the power mode's OS call waits 0.2–0.4 s, and
+        // the plan's waits behind it; read at the header and at the close, they froze the picture at each start and end, two
+        // freezes per R (EndFlight 250–290 ms at model 112). The session's watch reads them on its own thread. R's restart
+        // (BeginRestart: the last flight's end) and the new flight's hand-over (FinishStart: Fly, its header) take the scene's
+        // thread well under that, the first flight having warmed the code up, and the header and the close block still carry
+        // the plan and the mode in force.
+        [Test]
+        public void HostReadingsLeaveTheScenesThreadAndKeepThePowerMode()
+        {
+            var inputs = Inputs();
+            inputs.Clock = HostClock.Instance;
+            inputs.Threaded = true;
+            inputs.KeyboardAllowed = true;
+            using (var session = new FlightSession(inputs))
+            {
+                bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+                long until = HostClock.Instance.NowUs() + 10000000;
+                while (windows && session.PowerMode == HostState.Unknown && HostClock.Instance.NowUs() < until) Thread.Sleep(10);
+                string mode = session.PowerMode;
+                if (windows) Assert.That(mode, Is.Not.EqualTo(HostState.Unknown), "the watch's first reading");
+
+                session.Start();
+                Frames(session, 300000);
+                long t0 = HostClock.Instance.NowUs();
+                Assert.That(session.BeginRestart(), "R");
+                long endUs = HostClock.Instance.NowUs() - t0;
+                long flyUs = -1;
+                while (flyUs < 0)
+                {
+                    long t = HostClock.Instance.NowUs();
+                    if (session.FinishStart()) flyUs = HostClock.Instance.NowUs() - t;
+                    else Thread.Sleep(1);
+                }
+                Frames(session, 300000);
+                session.EndFlight();
+                TestContext.WriteLine("on the scene's thread: R's end " + (endUs / 1000.0).ToString("0.0") + " ms, the new flight's hand-over "
+                    + (flyUs / 1000.0).ToString("0.0") + " ms; power mode " + mode);
+                Assert.That(endUs, Is.LessThan(SceneThreadBoundUs), "R's end of the last flight (EndFlight)");
+                Assert.That(flyUs, Is.LessThan(SceneThreadBoundUs), "the new flight's hand-over (Fly)");
+
+                FlightSummary s = FlightSummary.Read(session.LogPath);
+                Assert.That(s.Complete, s.CutReason);
+                Assert.That((s.Header.Host.PowerMode, s.Closing.Host.PowerMode), Is.EqualTo((mode, mode)), "the mode in force at the start and at the close");
+                Assert.That(s.Closing.Host.PowerPlan, Is.EqualTo(s.Header.Host.PowerPlan));
+                if (windows) Assert.That(s.Header.Host.PowerPlan, Is.Not.EqualTo(HostState.Unknown), "the plan read with it");
+            }
+        }
+
+        // Measured on a loaded host (.NET): R's end 10–25 ms, the hand-over 3–6 ms. Four times the worst, and under half the
+        // power mode's one call (0.22–0.39 s), which a reading back on the scene's thread would add.
+        const long SceneThreadBoundUs = 100000;
+
         static void Frames(FlightSession session, long us)
         {
             long until = HostClock.Instance.NowUs() + us;

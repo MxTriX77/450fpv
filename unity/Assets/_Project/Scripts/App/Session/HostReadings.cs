@@ -13,7 +13,8 @@ namespace Fpv450.App.Session
     /// - the power source (GetSystemPowerStatus)
     /// - the power plan, the active scheme's GUID as the OS names its own plans, "custom" for any other (one the user or the
     ///   maker named); the power mode, the effective overlay's GUID by the same fixed list as flightbench's. No text the user
-    ///   wrote reaches the log (LOG-05)
+    ///   wrote reaches the log (LOG-05). Both as the session's watch last read them, off this thread, at most 10 s before
+    ///   (PowerWatch)
     /// - the CPU's clock now and its maximum, the fastest processor's (CallNtPowerInformation)
     /// - this process's priority class, by .NET's name for it
     /// - the machine's logical processors, every processor group's (GetActiveProcessorCount)
@@ -34,9 +35,13 @@ namespace Fpv450.App.Session
         /// </summary>
         public int PlantThreads = -1;
 
+        readonly PowerWatch _power;
         IntPtr _thread; // the running flight thread's handle, opened on it at its first record; zero between threads
         long _cpuUs, _wallUs;
         int _threads; // flight threads whose times are summed
+
+        /// <summary>A flight's readings, its power plan and mode the session's watch's.</summary>
+        public HostReadings(PowerWatch power) => _power = power;
 
         public void Read(HostState s)
         {
@@ -48,8 +53,8 @@ namespace Fpv450.App.Session
             }
             if (!Windows) return;
             s.Power = Source();
-            s.PowerPlan = Plan();
-            s.PowerMode = Mode();
+            s.PowerPlan = _power.Plan;
+            s.PowerMode = _power.Mode;
             Clock(out s.CpuMhz, out s.CpuMaxMhz);
             s.Priority = Priority();
             s.MachineProcessors = Processors();
@@ -128,6 +133,88 @@ namespace Fpv450.App.Session
             }
         }
 
+        /// <summary>
+        /// The power plan and mode, read on a thread of their own, one for the process, while a session holds a watch. The
+        /// mode's OS call (Mode) waits 0.2–0.4 s on the OS's power service, which spends about 0.2 s of a core on it, and the
+        /// plan's (Plan) waits behind one under way (110–160 ms): on the scene's thread they froze the picture at each flight's
+        /// start and end. The thread reads both as it starts, with the first watch held, then every RefreshMs while one is.
+        /// Plan and Mode give the latest readings while they are at most MaxAgeUs old, counted from the start of the calls that
+        /// took them: a log's plan and mode are the ones in force at most 10 s before the moment its block describes (the
+        /// header's the flight's start, the close block's its end). Before the first readings (about 0.3 s after the first
+        /// watch; the session holds one from its making, its first flight starting after a 1.3 s preparation) and once the
+        /// last are older (a call stuck, the thread starved), unknown.
+        /// </summary>
+        public sealed class PowerWatch : IDisposable
+        {
+            /// <summary>The wait between readings: the service's 0.2 s each, 4 % of a core.</summary>
+            public const int RefreshMs = 5000;
+
+            /// <summary>The oldest reading given: a wait and the calls (0.4 s seen, longer while other processes read the
+            /// mode: the service takes one call at a time), with room.</summary>
+            public const long MaxAgeUs = 10000000;
+
+            static readonly object Gate = new object();
+            static int _held; // watches not yet disposed
+            static bool _running; // the thread is up, or starting
+            static string _plan = HostState.Unknown, _mode = HostState.Unknown;
+            static long _readUs; // HostClock µs as the latest readings' calls began; 0 before the first
+            bool _disposed;
+
+            /// <summary>A hold on the readings: the thread starts with the first, and stops at its next wake once none is held.</summary>
+            public PowerWatch()
+            {
+                if (!Windows) return;
+                lock (Gate)
+                {
+                    _held++;
+                    if (_running) return;
+                    _running = true;
+                }
+                new Thread(Run) { IsBackground = true, Name = "fpv450 power plan and mode" }.Start();
+            }
+
+            /// <summary>The latest readings while at most MaxAgeUs old, else unknown. Any thread: no wait, no allocation.</summary>
+            public string Plan => Latest(ref _plan);
+            public string Mode => Latest(ref _mode);
+
+            public void Dispose()
+            {
+                if (!Windows) return;
+                lock (Gate)
+                {
+                    if (_disposed) return;
+                    _disposed = true;
+                    _held--;
+                }
+            }
+
+            static string Latest(ref string reading)
+            {
+                long read = Volatile.Read(ref _readUs); // before the text: a newer text with an older time only ages it
+                string text = Volatile.Read(ref reading);
+                return read != 0 && HostClock.Instance.NowUs() - read <= MaxAgeUs ? text : HostState.Unknown;
+            }
+
+            static void Run()
+            {
+                while (true)
+                {
+                    long start = HostClock.Instance.NowUs();
+                    string plan = HostReadings.Plan(), mode = HostReadings.Mode();
+                    Volatile.Write(ref _plan, plan);
+                    Volatile.Write(ref _mode, mode);
+                    Volatile.Write(ref _readUs, start); // after the texts
+                    Thread.Sleep(RefreshMs);
+                    lock (Gate)
+                    {
+                        if (_held > 0) continue;
+                        _running = false;
+                        return;
+                    }
+                }
+            }
+        }
+
         static PowerSource Source()
         {
             try
@@ -142,7 +229,8 @@ namespace Fpv450.App.Session
         }
 
         // The OS's own plans by their fixed GUIDs (winnt.h's GUID_TYPICAL_POWER_SAVINGS, GUID_MIN_POWER_SAVINGS,
-        // GUID_MAX_POWER_SAVINGS, and Ultimate Performance's); any other scheme is one someone named: "custom".
+        // GUID_MAX_POWER_SAVINGS, and Ultimate Performance's); any other scheme is one someone named: "custom". It waits behind a
+        // Mode under way: PowerWatch's thread only.
         static string Plan()
         {
             try
@@ -172,7 +260,7 @@ namespace Fpv450.App.Session
             }
         }
 
-        // The power mode's overlay, flightbench's list (Power.Mode).
+        // The power mode's overlay, flightbench's list (Power.Mode). It waits 0.2–0.4 s on the OS: PowerWatch's thread only.
         static string Mode()
         {
             try
