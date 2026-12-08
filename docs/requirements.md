@@ -112,9 +112,11 @@ The pilot, 2026-10-17: "when i say realism i mean more than just abstract realis
 - **Legs:** on or off. Off means liftoff from the **four-post launch stand** (D-022), so the coil clears the ground.
 - **Time of day**, continuous; night is part of it.
 - **Wind:** Calm, Windy or Severe (D-010).
-- **Rain:** Sunny, Rain or Severe rain (D-021).
+- **Rain:** Sunny, Rain or Severe thunderstorm (D-021, D-146).
+- **Air:** Frost, Cold, Mild or Hot (−15, 0, 15, 30 °C), and the field's **elevation**, 0–2000 m (D-154).
+- **Packs:** kept warm or cold-soaked, offered only in Frost and Cold (D-156).
 
-*Accept:* the setup screen offers exactly these five, plus the start point. *Source:* V§3, D-010, D-021.
+*Accept:* the setup screen offers exactly these, plus the start point; Frost offers no rain. *Source:* V§3, D-010, D-021, D-154, D-156.
 
 **PRD-05 Menu.** The app opens to **Play / Calibrate / Exit** (Play since D-100), "prettier than uglier". No other item in any build: no **Explore**, and no text that only describes an item (the pilot, 2026-11-17, D-117). *Source:* V§3.
 
@@ -660,7 +662,9 @@ Train mode shows what the pilot needs; the layout positions come from the footag
 - legs on or off
 - time of day (continuous, night included)
 - wind (Calm / Windy / Severe)
-- rain (Sunny / Rain / Severe rain)
+- rain (Sunny / Rain / Severe thunderstorm)
+- air (Frost / Cold / Mild / Hot) and elevation (0–2000 m in 100 m steps) (D-154)
+- packs (Kept warm / Cold-soaked), only in Frost and Cold (D-156)
 - start point
 - **Fly**
 
