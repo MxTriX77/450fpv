@@ -20,6 +20,8 @@ namespace Fpv450.FlightBench
     // drone and prints the setpoint against the achieved rate and what limits it; `--rate-log <log>...` reads flight logs so.
     // `--loop` prints the rate loop's map, its margins over cargo, state, pack and tune, the factors that move them and the loop
     // gain at the arms' modes (w26-pid-wobble 1.1, LoopScenario).
+    // `--contact-modes` prints the contact's modes against the 1 ms step at 0–3 kg of cargo, legs on and off, against D-153's bounds
+    // and design §2's rows, and flies the step's proof, the contact chain alone at 1 ms against 1/16 ms (w26-contact-step 1.1).
     // `--turns [calm | windy | severe]` flies turning routes low over the farmland's bushes and judges the laid line's rest
     // (w3-farmland-ground 2.4); `--bench farmland-line-step [calm | windy | severe]` flies the line case in that wind.
     // `--bench heavy-step` flies the heavy case twice (r1-measurements 1.09: the slow flights' setup on hunter-09, HeavyStepCase):
@@ -218,6 +220,11 @@ namespace Fpv450.FlightBench
                 Console.WriteLine("flightbench: the rate loop's map (w26-pid-wobble 1.1, reference-notes/loop-margins.md)");
                 return LoopCase.Run() ? 0 : 1;
             }
+            if (args.Length == 1 && args[0] == "--contact-modes")
+            {
+                Console.WriteLine("flightbench: the contact's modes against the 1 ms step (w26-contact-step 1.1, design §2, D-153)");
+                return ContactModesCase.Run() ? 0 : 1;
+            }
             if (args.Length == 1 && args[0] == "--rate-tracking")
             {
                 Console.WriteLine("flightbench: how the drone tracks its controller's setpoint (reference-notes/rate-tracking.md)");
@@ -300,7 +307,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --loop | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --loop | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }
