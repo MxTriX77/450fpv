@@ -246,9 +246,15 @@ namespace Fpv450.FlightBench
             // 0.17 s at least). Tilting further is a rate too: on those seeds every one did, its tilt over the drone's 1.035 at
             // least; the third fresh trio flown after the restatements here (4801-4840) had one tilt less (seed 4834, empty from
             // 9 m/s: 1.71° against 1.93°), the drone's own tilt there set by D-064's spreads, not by a limit.
-            Check("40 A current protection (D-051's alternative): nearly every arrest held at the limit, every one longer, nearly every one tilting further",
-                protectHolds >= Nearly(arrests) && protectLonger == arrests && protectTilts >= Nearly(arrests),
-                $"held {protectHolds}/{arrests}, longer {protectLonger}/{arrests}, further {protectTilts}/{arrests}; its tilt over the drone's at least {ratios[0]:F2} "
+            // Restated with its own share (w26-pid-wobble 1.4b, D-053's rule): "nearly every" (NearlyEvery, 684 of 720) had no
+            // margin. The drone's own tilt from 9 m/s is the re-ingested wash's (its median 4.3°), so the 40 A drone tilts
+            // further there on 85 % of the empty arrests and 96.5 % at 2 kg, against 95-100 % from 2.5 and 5.3 m/s; over the six
+            // cells 95.9 % (3451 of 3600 on seeds 1-600, model 113; 682-697 of 720 a 120-seed set; model 112 read 684 on 1-120).
+            // A fresh 120 seeds drawn from them tilts further on 671 of 720 at its 0.1 % and under 670 (TiltsFurther) 0.06 % of
+            // the time. Without the protection (the drone against itself) it tilts further on none.
+            Check($"40 A current protection (D-051's alternative): nearly every arrest held at the limit, every one longer, at least {TiltsFurther * 100:F0} % of them tilting further",
+                protectHolds >= Nearly(arrests) && protectLonger == arrests && protectTilts >= Share(TiltsFurther, arrests),
+                $"held {protectHolds}/{arrests}, longer {protectLonger}/{arrests}, further {protectTilts}/{arrests} (at least {Share(TiltsFurther, arrests)}); its tilt over the drone's at least {ratios[0]:F2} "
                 + $"(median {Quantile(ratios, 0.5):F2})");
             // "The visible shake is the rigid body's".
             double rigidMedian = Median(rigid), flexMedian = Median(flexHeavy);
@@ -265,6 +271,12 @@ namespace Fpv450.FlightBench
 
         // "Nearly every" of a count: at least NearlyEvery of it, rounded up.
         static int Nearly(int of) => (int)Math.Ceiling(ShakeScenario.NearlyEvery * of - 1e-9);
+
+        // The 40 A variant's tilting further: its own share, under "nearly every" (the claim's restatement above).
+        const double TiltsFurther = 0.93;
+
+        // A share of a count, rounded up.
+        static int Share(double share, int of) => (int)Math.Ceiling(share * of - 1e-9);
 
         static void Check(string claim, bool ok, string measured, bool knownWrong = false)
         {
