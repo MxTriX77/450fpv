@@ -224,6 +224,11 @@ namespace Fpv450.Sim.Tests
         public static Hover FlyHover(DroneSpec spec, bool recirculation, double lift, Action<FlightCore, StickSample> onStep = null)
         {
             FlightSetup setup = HoverSetup(spec, recirculation, out double stand);
+            // The ideal gyro (GyroSpec.Chain off), so nothing but the wash stirs the hover (w26-pid-wobble 1.2): on the board's gyro
+            // its rate noise keeps every hover moving, 2.3e-4–5.4e-4 rad/s a block without the recirculation and 3 m up alike (the
+            // close hover 1.08e-2–2.01e-2), and its chain without the noise 6.4e-4–7.4e-4; on the ideal gyro 6.5e-7–1.3e-5 and
+            // 4.6e-7–1.0e-5 (the close hover 1.07e-2–1.98e-2).
+            setup.Gyro.Chain = false;
             var core = new FlightCore(setup);
             return FlyHover(core, spec, stand, lift, onStep);
         }

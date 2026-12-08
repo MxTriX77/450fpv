@@ -357,6 +357,17 @@ namespace Fpv450.Sim.Tests
 
         static Run _run;
 
+        /// <summary>The ideal gyro (GyroSpec.Chain off, w26-pid-wobble 1.2): the board's rate at each sample, with no noise, filter or
+        /// code, so the motors alone stir the scenario's pairs. On the board's gyro the rate noise walks the attitude too, 0.0028
+        /// °/s/√Hz × √30 s = 0.015° over the hover (derived), 5e-4 °/s: identical rotors read 4.4e-5–5.9e-4 °/s of roll and
+        /// 7.5e-5–7.9e-4 of yaw on seeds 1–5, four of the five inside the band, and vibrate 1.6e-5–2.6e-5 rad/s, 8–12 times 0.01 of
+        /// its lowest; and seed 3's heading ends at −0.0002° (−0.0147° on the ideal gyro), under the band's yaw.</summary>
+        static FlightSetup Ideal(FlightSetup setup)
+        {
+            setup.Gyro.Chain = false;
+            return setup;
+        }
+
         /// <summary>The scenario's flights and band, flown once per process.</summary>
         public static Run Flown(DroneSpec spec)
         {
@@ -364,8 +375,8 @@ namespace Fpv450.Sim.Tests
             var run = new Run();
             for (int i = 0; i < Seeds.Length; i++)
             {
-                run.Off[i] = Hover(Setup(spec, Seeds[i], false));
-                run.On[i] = Hover(Setup(spec, Seeds[i], true), out FlightCore core);
+                run.Off[i] = Hover(Ideal(Setup(spec, Seeds[i], false)));
+                run.On[i] = Hover(Ideal(Setup(spec, Seeds[i], true)), out FlightCore core);
                 if (i == 0) run.Model = Linearise(spec, run.Off[0]);
                 run.Predicted[i] = Predict(run.Model, core.Draws);
             }
