@@ -18,39 +18,48 @@ For a pair at the body's point r from the centre of mass with the normal n: m_ef
 
 - **The stability limit (derived).** The step maps (x, v) to v' = v − dt·(k·x + c·v)/m, x' = x + dt·v'. Its characteristic polynomial is λ² − (2 − c·dt/m − k·dt²/m)·λ + (1 − c·dt/m); both roots stay inside the unit circle while **S < 4** (with no damper the familiar ω·dt < 2; an explicit damper lowers it to ω·dt < 2(√(1 + ζ²) − ζ)).
 - **What a make or a break costs (derived).** Inside a contact the step keeps H̃ = ½mv² + ½kx² − ½k·dt·x·v exactly. A touch that begins δ₀ ∈ (0, v·dt] into the step enters with H̃ − ½mv² = ½k·δ₀·(δ₀ − v·dt), a loss of up to ⅛k·v²·dt²; the leaving step gains up to the same. So one bounce changes its impact's energy by at most **±¼(ω·dt)²**, either sign.
-- **Inputs.** `drone.json` at model 112: the legs, the shapes' springs and damping ratios, the tips at (±0.1422, −0.234, ±0.1422) m; the masses 3.958 kg with no cargo and a full spool, 5.958 kg at 2 kg (derived, the mass build as D-149 and `w17-four-legs` record it); the inertias about the centre of mass, pitch / roll / yaw 0.038 / 0.035 / 0.055 kg·m² with no cargo and 0.060 / 0.053 / 0.070 at 2 kg (derived, from the mass build's records in `fore-aft-balance.md` §5 and `w17-four-legs` 1.5; ±15 %, which moves ω·dt by ±7 %); `surfaces.json`'s tip resistances; dt 1 ms.
+- **Inputs.** `drone.json` at model 112: the legs, the shapes' springs and damping ratios, the tips at (±0.1422, −0.234, ±0.1422) m; the masses 3.958 kg with no cargo and a full spool, 5.958 kg at 2 kg (derived, the mass build as D-149 and `w17-four-legs` record it); the inertias about the centre of mass, pitch / roll / yaw 0.0370 / 0.0359 / 0.0552 kg·m² with no cargo and 0.0682 / 0.0578 / 0.0671 at 2 kg, the centre of mass 42.3 mm and 1.8 mm under the arm plane (derived: `DroneSpec.BuildMass` as `flightbench --contact-modes` prints it; before task 1.1 this line carried the records' 0.038 / 0.035 / 0.055 and 0.060 / 0.053 / 0.070); `surfaces.json`'s tip resistances; dt 1 ms.
 
-The lightest drone is the worst case (0 kg of cargo; the 2 kg values in brackets). "Steps" is steps in half a cycle, π/(ω·dt).
+The lightest drone is the worst case (0 kg of cargo; the 2 kg values in brackets). "Steps" is steps in half a cycle, π/(ω·dt). **The table is task 1.1's measurement** (`flightbench --contact-modes` from the files and the mass build: a six-degree-of-freedom modal analysis of the drone on its mounts, and every shape's worst end against a floor below, a floor above and 120 other normals; `contact_step.py` gives every row by hand within 0.5 %). Where it moved from the hand sums it replaced, the cause is under the table.
 
 | # | Pair | k, N/m | m_eff, kg | ω, rad/s | **ω·dt** | Steps | S | S / 4 | ¼(ω·dt)² |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | One tip on a rigid face (asphalt, a slab, an object) | 17 600 | 0.73 (1.13) | 155 (125) | **0.155** (0.125) | 20 | 0.19 | 5 % | 0.6 % |
+| 1 | One tip on a rigid face (asphalt, a slab, an object) | 17 600 | 0.73 (1.23) | 155 (120) | **0.155** (0.120) | 20 | 0.18 | 5 % | 0.6 % |
 | 2 | Four tips, heave | 70 400 | 3.96 (5.96) | 133 (109) | **0.133** (0.109) | 24 | 0.14 | 3 % | 0.4 % |
-| 3 | Four tips, rocking in roll (in pitch 0.19) | 1 424 N·m/rad | 0.035 kg·m² | 202 (164) | **0.202** (0.164) | 16 | 0.31 | 8 % | 1.0 % |
-| 4 | Tips in dry meadow sod, at rest (the unloading line, k_u 7.1–10.7 kN/m in series), rocking | 5 050–6 630 a leg | | 108–124 | **0.11–0.12** | 25–29 | 0.15 | 4 % | 0.4 % |
-| 5 | The same on the virgin loading line (K 1 697 N/m in series) | 1 547 a leg | | 60 | **0.06** | 52 | | | 0.1 % |
-| 6 | Tips in dry crust after a hard landing (z_m 15 mm, k_u 29.7 kN/m), rocking | 11 050 a leg | | 160 | **0.16** | 20 | | | 0.6 % |
-| 7 | Sway on four held feet, past the play (1 069 N/m in series with the anchor's 8 800) | 953 a leg | 3.96 | 31 | **0.03** | 101 | | | |
+| 3 | Four tips, rocking in roll (in pitch 0.206): the legs' 1 424 N·m/rad and the side chains' 140, coupled with the sway | 1 567 N·m/rad | 0.0359 kg·m² | 209 (168) | **0.209** (0.168) | 15 | 0.31 | 8 % | 1.1 % |
+| 4 | Tips in dry meadow sod at rest after a set-down of 1–1.5 (the unloading line, k_u 5.6–8.3 kN/m, and the grip's stick 0.5·k_u beside it, in series with the leg), rocking | 5 650–7 270 a leg along, 770–850 across | | 127–142 | **0.127–0.142** | 22–25 | 0.14–0.16 | 4 % | 0.4–0.5 % |
+| 5 | The same on the virgin loading line (K 1 696 N/m and the grip's rate, in series) | 1 600 a leg along, 770 across | | 85 | **0.085** | 37 | 0.05 | 1 % | 0.2 % |
+| 6 | Tips in dry crust after a hard landing (z_m 15 mm, k_u 29.7 kN/m), rocking | 12 830 a leg along, 1 000 across | | 182 | **0.182** | 17 | 0.18 | 4 % | 0.8 % |
+| 7 | Sway on four held feet, past the play (1 069 N/m in series with the anchor's 8 800, coupled with the rock) | 866 a leg | 3.96 | 30 | **0.030** | 106 | | | |
 | 8 | The same inside the play | 0 | | 0 | a mechanism: ±1.29 mm, ±0.37° of yaw | | | | |
-| 9 | A touch on a leg's tube (6 600 N/m, assumed, LA-030) | 6 600 | 0.75–1.0 | ≤ 94 | **≤ 0.09** | ≥ 33 | | | |
-| 10 | A resting blade on the ground or a floor (its mount's 12 kN/m at most) | ≤ 12 000 | 0.27 | ≤ 210 | **≤ 0.21** | ≥ 15 | | | ≤ 1.1 % |
-| 11 | Legs off: an arm on a stand's post, rocking (18 kN/m a post, ζ 0.1) | 1 440 N·m/rad | 0.035 kg·m² | 203 | **0.20** | 16 | 0.16 | 4 % | 1.0 % |
-| 12 | The bottle against a floor overhead, 2 kg (100 kN/m, assumed) | 100 000 | 3.3–5.96 | 130–174 | **0.13–0.17** | 18–24 | | | 0.7 % |
-| 13 | The canister's nozzle on the ground (100 kN/m, ζ 0.2, assumed) | 100 000 | 0.63 | 400 | **0.40** | 8 | 0.56 | 14 % | 4.0 % |
-| 14 | A motor's can in the arm's plane (200 kN/m, ζ 0.1) | 200 000 | 0.85 | 486 | **0.49** | 6.5 | 0.45 | 11 % | 5.9 % |
-| 15 | A leg's stub in its jaws, across (308 kN/m, ζ 0.2) | 308 000 | 1.01 | 552 | **0.55** | 5.7 | 0.74 | 19 % | 7.6 % |
-| 16 | An arm's edge in its plane (310 kN/m, ζ 0.1) | 310 000 | 0.87 | 597 | **0.60** | 5.3 | 0.61 | 15 % | 8.9 % |
-| 17 | The stack or the electronics on a rigid face, at a capsule's end (1 MN/m, ζ 0.1, assumed) | 1 000 000 | 2.19 (3.36) | 676 (545) | **0.68** (0.55) | 4.6 | 0.64 | 16 % | 11.4 % |
+| 9 | A touch on a leg's tube (6 600 N/m, assumed, LA-030), pushed across at its foot | 6 600 | 0.45 (0.58) | 121 (106) | **0.121** (0.106) | 26 | 0.16 | 4 % | 0.4 % |
+| 10 | A resting blade flat on the ground or a floor (its mount's 12 kN/m at most) | ≤ 12 000 | 0.27 | ≤ 210 | **≤ 0.21** | ≥ 15 | 0.06 | 2 % | ≤ 1.1 % |
+| 11 | Legs off: an arm on a stand's post, rocking (18 kN/m a post, ζ 0.1; the anchors across coupled) | 1 509 N·m/rad | 0.0343 kg·m² | 210 | **0.210** | 15 | 0.18 | 4 % | 1.1 % |
+| 12 | The bottle against a floor overhead, 2 kg, at its end (100 kN/m, assumed) | 100 000 | 2.81 | 189 | **0.189** | 17 | 0.15 | 4 % | 0.9 % |
+| 13 | The canister's nozzle on the ground (100 kN/m, ζ 0.2, assumed; the worst other way 0.44, S 0.68) | 100 000 | 0.61 | 404 | **0.40** | 7.8 | 0.57 | 14 % | 4.1 % |
+| 14 | A motor's can, the worst way (200 kN/m across its axis, 12 kN/m along it, ζ 0.1) | 200 000 | 0.78 | 507 | **0.51** | 6.2 | 0.49 | 12 % | 6.4 % |
+| 15 | A leg's stub in its jaws, the worst way (308 kN/m across, ζ 0.2) | 308 000 | 0.98 | 562 | **0.56** | 5.6 | 0.77 | 19 % | 7.9 % |
+| 16 | An arm's edge, the worst way (310 kN/m in its plane, ζ 0.1) | 310 000 | 0.83 | 610 | **0.61** | 5.2 | 0.64 | 16 % | 9.3 % |
+| 17 | The stack or the electronics at a capsule's end, the worst way (1 MN/m, ζ 0.1, assumed; legs off 0.744, S 0.77) | 1 000 000 | 1.86 (3.49) | 733 (535) | **0.73** (0.54) | 4.3 | 0.75 | 19 % | 13.4 % |
+
+**What task 1.1 moved, and why** (measured against the hand sums this table carried before):
+
+- **Rows 3, 7, 11: the side chains are coupled with the rock.** The four anchors across the tips, 4·k_h·h² = 140 N·m/rad at h 0.192 m under the centre of mass (206 at 2 kg), add to the legs' 1 424, and the rock drags the sway with it: roll 0.209 and pitch 0.206 against 0.202 and 0.19; the posts' anchors (9 kN/m at 39 mm) add 54 N·m/rad to row 11 (0.210 against 0.20).
+- **Rows 4–6: the grip's stick and the across chain.** At rest the shaft's grip sticks, 0.5·k_u in parallel with the unloading line, and the across chain at the tips' depth carries about as much rock as the vertical (114 against 129 N·m/rad on the loading line): 0.127–0.142 against 0.11–0.12, 0.085 against 0.06, 0.182 against 0.16. Every soil state still sits under the rigid face's 0.209 (the stiffest, 0.191, at `max_sink_m` in dry sod and rubble).
+- **Row 9: a tube pushed across at its foot** carries the body's rotation as well: m_eff 0.45 kg, not 0.75–1.0; 0.121 against ≤ 0.09.
+- **Row 12: the bottle's end overhead,** 113 mm fore of the centre: m_eff 2.81 kg, not 3.3–5.96; 0.189 against 0.13–0.17.
+- **Rows 14–17: the worst way** (120 normals at each end) finds a smaller m_eff than the one direction of the hand sums, and the build's inertias differ from the records by up to 3 %: 0.51 / 0.56 / 0.61 / 0.73 against 0.49 / 0.55 / 0.60 / 0.68; the worst S is 0.77, the jaws' and the stack's with the legs off, against 0.74.
+- **The bounds hold everywhere:** 0–3 kg, legs on and off (435–444 pairs and modes a build with the legs, 81–90 without); the worst ground pair is 0.210 (the posts' roll, legs off), the worst pair 0.744 and the worst S 0.771 (the stack, legs off). The legs 64 times stiffer put the bearing rows at 1.15–1.60 and 4–13 pairs past their bounds.
 
 Soil in series can only soften a leg: its stiffest state is the unloading line after a deep sink, and the series never passes the leg's own 17.6 kN/m (rows 4–6). The firm layer past `max_sink_m` adds 1e8 N/m³ × A_t = 2 827 N/m, soft.
 
 ## 3. The diagnosis
 
-**3.1 Nothing is unstable.** The worst pair sits at 19 % of the limit (row 15), the legs at 3–8 %.
+**3.1 Nothing is unstable.** The worst pair sits at 19 % of the limit (rows 15 and 17), the legs at 3–8 %.
 
-**3.2 The legs, the soil and the sockets are resolved.** The drone on its legs has ω·dt 0.06–0.20: 16–52 steps a half cycle, and a touch or a release that moves an impact's energy by at most 1 %. The lateral chain is softer still (row 7), and the play adds no stiffness (row 8). The massless tube in its socket carries no mode of its own.
+**3.2 The legs, the soil and the sockets are resolved.** The drone on its legs has ω·dt 0.085–0.21: 15–37 steps a half cycle, and a touch or a release that moves an impact's energy by at most 1.1 %. The lateral chain is softer still (row 7), and the play adds no stiffness (row 8). The massless tube in its socket carries no mode of its own.
 
-**3.3 The frame's own shapes on rigid faces are coarse** (rows 13–17): 5–8 steps a contact, and 4–11 % of an impact's energy lost or gained at its make and break. They meet the ground only in a crash or a tip-over, and their stiffnesses are assumed (LA-031: 1 MN/m "the frame's own", 100 kN/m "straps, which give"), with a band far wider than 11 %. This is the only energy the step can make; no run in the records shows a gain on the legs.
+**3.3 The frame's own shapes on rigid faces are coarse** (rows 13–17): 4–8 steps a contact, and 4–14 % of an impact's energy lost or gained at its make and break. They meet the ground only in a crash or a tip-over, and their stiffnesses are assumed (LA-031: 1 MN/m "the frame's own", 100 kN/m "straps, which give"), with a band far wider than 11 %. This is the only energy the step can make; no run in the records shows a gain on the legs.
 
 **3.4 The faults on B1's list, each from its evidence:**
 
@@ -71,7 +80,7 @@ Soil in series can only soften a leg: its stiffest state is the unloading line a
 
 k·θ̇·dt·(2z_e² + (z_e + z_j)·z_j) = 52 300 × 2.513e-4 × (2 × 0.22² + 0.3225 × 0.1025) = **1.707 N·m** (derived)
 
-with the skids' 52.3 kN/m, their ends at z 0.22 m and their joints at 0.1025 m. That is the measured number to four figures. The limit, a fifth of LegK·sink·z_e = W/4 × 0.22 = 2.55 N·m, does not scale with the stiffness, so the check fails for any leg stiffer than 15.7 kN/m whatever the law does. The probe reads `skid_right` and cannot build the four-legs drone at all. What it was meant to guard (PHB-05's first lesson: a support moment that changes smoothly) is restated on the real law in §7.6.
+with the skids' 52.3 kN/m, their ends at z 0.22 m and their joints at 0.1025 m. That is the measured number to four figures. The limit, a fifth of LegK·sink·z_e = W/4 × 0.22 = 2.55 N·m, does not scale with the stiffness, so the check fails for any leg stiffer than 15.6 kN/m whatever the law does. The probe reads `skid_right` and cannot build the four-legs drone at all. What it was meant to guard (PHB-05's first lesson: a support moment that changes smoothly) is restated on the real law in §7.6.
 
 **3.6 The real discontinuities of the law, by size:**
 
@@ -107,6 +116,8 @@ with the skids' 52.3 kN/m, their ends at z 0.22 m and their joints at 0.1025 m. 
 ### 4.3 If the proof fails
 
 If task 1.1's refined-step runs disagree with the 1 ms runs beyond the tolerance on a ground pair, the rule's remedy is built instead of argued: `FlightCore.Advance` runs N = 4 fixed passes of [`ContactModel.Forces` at h = 250 µs → `RigidBody.Step(h)` with the step's other forces held → the pairs' depths against their latched planes and held ground samples at the new pose], then `Sense` once from the step's start pose. `ContactModel` already takes its step as a constructor value (`LoosePieces` flies it at 250 µs for the same reason: an 18 g tube at ω·dt 1.4). That would be a new unit with its own golden audit; it is not in `tasks.md`.
+
+**Measured by task 1.1: the proof fails on rigid ground, so this remedy is owed.** The chain alone (`ContactStepTests`, the legs alike, gravity only) at 1 ms against 1/16 ms: dry crust and dry meadow sod agree within the spec's tolerances; asphalt does not. The peak leg load is 3.5 % high at 0.5 m/s (68.9 against 66.6 N) and 3.9 % at 1.0 m/s (129.6 against 124.7 N), the rebound 2.3–2.5 % high; the 10° tilted touch 6.4 % on the load and 3.5 % on the rebound, with 7.1 against 5.3 mm of slide; a 0.3 m/s slide along 30.9 against 26.3 mm; saturated sod at 1.0 m/s rebounds 9.9 % high (4.8 mm/s, and never at rest in 2.5 s either way). Cause (derived, the size checked by the convergence): the leg's explicit damper reads the speed half a step behind the spring, about c·a·dt/2 = 1.3 N of the 2.3 N at 0.5 m/s, plus where in the step the touch falls; both first order in ζ·ω·dt. At N = 4 every drop is within 0.2–0.5 % of N = 16 on the loads and the rebound and the slides settle by N = 8, so N = 4 meets the tolerances. The leg 64 times stiffer moves the level drops' rebound only 0.5–4.6 % (10.9 % on saturated sod, where the nominal leg already moves 9.9 %), so the spec's known-wrong passes for the wrong reason; its peak load does fail (1 296 against 1 109 N at 1.0 m/s on asphalt, 17 %) and is the criterion to keep.
 
 ## 5. The sockets' friction (LB-001, LA-006 across the tube, LA-007, LA-024)
 
@@ -239,7 +250,7 @@ Two known-wrongs recur. **Legs alike:** every per-leg draw at its nominal (`leg.
 | Ground | Sink at the start (1–1.5× the share) | A leg's hold | The deepest leg over the next | Alone for | Turn in that time |
 |---|---|---|---|---|---|
 | dry meadow sod | 7.2–10.2 mm | 0.29–0.59 N | up to 0.30 N | about 45 ms | about 0.1° |
-| wet meadow sod | 24–35 mm | 1.9–3.5 N | up to 1.6 N | about 400 ms | 0.5° within 34–46 ms |
+| wet meadow sod | 24–35 mm | 1.9–3.4 N | up to 1.6 N | about 400 ms | 0.5° within 35–47 ms |
 | dry dirt track | 2.7–3.5 mm | 0.11–0.18 N | up to 0.07 N | about 10 ms | none to see |
 
   So the pilot's order (sometimes, more often on soft ground, most of the time in rain) follows from depth and wetness; rain meets design 13's 20 ms and 0.5°; dry ground meets it only after a rougher landing (a 1.5 m/s touchdown on dry crust leaves 15 mm and a hold of about 2.5 N: 0.5° in about 40 ms). §6's rows move these numbers with them (a deeper sink under the derived damper, a pinned r_s).
@@ -253,7 +264,7 @@ Two known-wrongs recur. **Legs alike:** every per-leg draw at its nominal (`leg.
 ### 7.2 P7, the crust's bounce, the sod's settle: held sticks bounce, a cut stays
 
 - **The mechanism:** the rebound is the leg's and the soil's returned energy. With the sticks where a steady 0.5 m/s descent had them the thrust is the weight (and 1.4 % more in ground effect at the hub's 0.27 m, Cheeseman–Bennett), so a rebound of e·v keeps rising; with the throttle cut it comes back under g.
-- **By hand** (derived; `w17-four-legs` design §3's table on its 10 mm tips and the carried damper, to be reprinted for the 6 mm tips and §6.1's damper by `contact_step.py`): asphalt e 0.50–0.55, a cut 0.5 m/s landing rebounds about 3 mm and a 1.0 m/s one about 14 mm; dry crust e about 0.5; dry meadow sod under 2 mm; wet and saturated sod none (and the wet tips hold 1.9–3.5 N a leg against a ground-effect excess of 0.7 N: held sticks stay down in mud).
+- **By hand** (derived; `contact_step.py`: a quarter of the 1 kg drone on one leg, the 6 mm tip's face in series with its damper c_s·A_t, the carried and §6.1's derived damper): asphalt e 0.51–0.55, a cut 0.5 m/s landing rebounds 3.4 mm and a 1.0 m/s one 15.4 mm (the chain at 1/16 ms: 3.6 and 15.2 mm); the dirt track e 0.52–0.60; dry crust e 0.45–0.49; dry meadow sod 1.5 mm at 0.5 m/s on the derived damper (0.8 mm on the carried); wet sod e about 0.2 to the face, under 1 mm at 0.5 m/s before the grip, and the wet tips hold 1.9–3.4 N a leg against a ground-effect excess of 0.7 N: held sticks stay down in mud.
 - **The tests** (`HoldOrCutTests`, the repository's drone, seeds as written in the test):
   - on asphalt, the dirt track, dry crust and dry meadow sod, a steady 0.5 m/s descent with the sticks frozen through the touch leaves the ground again within 1 s, clear for at least 0.3 s and at least 20 mm up; with the throttle cut at the touch it stays (on dry sod a rebound of at most 3 mm and at most 2 contacts lost: target 6 on today's tips, hand 1–2.2 mm, §6.1);
   - a cut landing's rebound is highest on asphalt, lower on crust, lowest on sod, and each is within 5 % of the refined-step reference of the same law (task 1.1);
@@ -285,7 +296,7 @@ Realistic for the kit as modelled, not a bug.
 - **What a socket takes** (derived): the print cracks across its layers at σ_i·π(D_s⁴ − D⁴)/(32·D_s) = 18 MPa × 2.603e-7 m³ = 4.69 N·m (3.64–5.73 over the published 14–22 MPa): **21.8 N** across at the tip (17.0–26.7). The tube's own first yield is 4.70 N·m and its plastic moment 7.0 N·m, so in an overload the socket goes at or before the tube's yield and always before its hinge.
 - **Energy:** the drift carries ½·m·v² = 5.6 J (1 kg) to 6.7 J (2 kg). The four legs' chains store 4 × ½F²/k = 0.96 J at 21.8 N. The rest must go into sliding feet or into turning the drone over its feet.
 - **The feet hold:** a foot slides only while μ·Fn is under the push; on asphalt that needs Fn < 44 N a leg, and a 1 m/s drop presses about 250 N at its peak. On soil the shaft's soil holds besides.
-- **Tripping:** with the feet held the body turns over them at ω = √(4k/m_eff), m_eff = 1/(1/m + h²/I) = 0.87–0.94 kg: 68 rad/s. By the load across alone the chains reach the socket's moment at 1.43–1.49 m/s for four equal legs (1.1–1.8 over the print's strength). The axial load on the bent tube adds P·δ to the socket's moment, M = δ·(k·L + P): with the impact's 100–250 N still on the leg the same moment comes at a sideways speed of 0.7–1.0 m/s.
+- **Tripping:** with the feet held the body turns over them at ω = √(4k/m_eff), m_eff = 1/(1/m + h²/I) = 0.84–0.90 kg (the build's roll and pitch inertias at 1 kg, 0.0464 and 0.0504 kg·m²): 67–69 rad/s. By the load across alone the chains reach the socket's moment at 1.46–1.51 m/s for four equal legs (1.1–1.8 over the print's strength). The axial load on the bent tube adds P·δ to the socket's moment, M = δ·(k·L + P): with the impact's 100–250 N still on the leg the same moment comes at a sideways speed of 0.7–1.0 m/s.
 - So at 1.5 m/s sideways at least one socket cracks in every flight, and at 0.3 m/s none does (2.0 N·m at the worst timing, under the weakest print's 3.6). A rigid drone would need 1.18 m/s to go over held tips at all (derived: its centre of mass rises 43 mm over the tips' line), so on this stance a caught landing folds legs before it flips. The pilot's own model-103 landings touched at 0.45–2 m/s along: that is the flag for the gate, not a question about physics.
 - **The test** (`DriftLandingTests`, 40 seeds a cell, a 1.0 m/s drop on asphalt and on dry meadow sod): no leg parts at 0.3 m/s sideways; at least one parts in 36 of 40 at 1.8 m/s; the speed where half the flights lose a leg lies in 0.6–1.7 m/s; every parted leg logs `SocketFracture` or a set before it. Known-wrong: frictionless feet (the ground's μ at 0) part none at 1.8 m/s.
 - **What rides on assumed numbers:** the tube's 1 mm wall; that a cracked socket lets the tube go; the socket's section modulus as a plain ring.
