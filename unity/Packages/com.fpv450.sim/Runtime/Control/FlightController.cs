@@ -79,7 +79,7 @@ namespace Fpv450.Sim.Control
 
         readonly FcSettings _s;
         readonly FilterBank _bank;
-        Axes3 _pterm, _dterm, _fterm; // the last loop's terms (PTerm, DTerm, FTerm), for the record
+        Axes3 _pterm = default, _dterm = default, _fterm = default; // the last loop's terms (PTerm, DTerm, FTerm), for the record
 
         // Battery sag compensation (mixer_init.c 347–357): the factor and the cell range it works over, cV; the sag
         // filter's gain at the battery task's rate.
