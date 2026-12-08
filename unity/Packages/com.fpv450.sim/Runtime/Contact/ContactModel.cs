@@ -166,10 +166,20 @@ namespace Fpv450.Sim.Contact
             public double Pull, Clinging;
         }
 
-        /// <summary>The (object, shape) pairs one shape holds at once; more is a ContactsLost event. Measured (w3-farmland-ground
-        /// 2.7): a part lodged in a ruin's window frame holds up to 14 of its boxes at once, and a prop's disc 7–10 crown pieces
-        /// where a crown's shell is densest (w4a-farmland-vegetation); 24 holds both with room (Buffer, the query's, is 32).</summary>
-        public const int PairsPerShape = 24;
+        /// <summary>The contacts one sweep of a shape takes from the query; a sweep that finds more keeps the first in canonical
+        /// order and logs ContactsLost. A sweep finds every world shape within the margin (0.1 m) of its part, touching or not.
+        /// Measured (w26-contact-step 1.14, MostContacts): 26 for an arm's edge of the skids' drone lodged in N01's window frame
+        /// (RuinContactTests' doorway flight; w3-farmland-ground 2.7 measured 14 there), the most of the suite's flights; 64 holds
+        /// that 2.4 times over (the factor assumed, the test holds a flight to half of it).</summary>
+        public const int Buffer = 64;
+
+        /// <summary>The (object, shape) pairs one shape holds at once: two sweeps' contacts, so its table drops none the query
+        /// gave (derived). A shape's pairs after a step are among that step's contacts, at most Buffer; the next step's new ones,
+        /// at most Buffer more, join them before the ones it no longer finds go (Update). Model 112's 24 stood under the query's
+        /// own 32, and the arm's edge above lost one or two of its 26 in each of 10,857 steps. A prop's disc holds the pieces its
+        /// ring touches (7–10 crown pieces where a crown's shell is densest, w4a-farmland-vegetation); past its table it logs
+        /// ContactsLost.</summary>
+        public const int PairsPerShape = 2 * Buffer;
 
         /// <summary>The rim's segments under one chord of the disc's second gate (1.7): 3 of 12 make four chords.</summary>
         public const int ChordSegments = 3;
@@ -190,8 +200,6 @@ namespace Fpv450.Sim.Contact
         // a layer's underside and its soil's top, or two abutting pieces' sides, are 180° apart, a face's pieces and its edges
         // within 90°), so neither is the other's seam (1.12).
         const double FacingAway = -0.5;
-
-        const int Buffer = 32;
 
         struct Pair
         {
@@ -4208,7 +4216,6 @@ namespace Fpv450.Sim.Contact
                 _pairs[first + k].Seen = false;
                 _pairs[first + k].Suppressed = false;
             }
-            int lost = 0;
             for (int j = 0; j < found; j++)
             {
                 StaticContact c = _buf[j];
@@ -4229,12 +4236,7 @@ namespace Fpv450.Sim.Contact
                     Double3 at = c.Point, normal = c.Normal;
                     bool slot = blade && Slot(c, side, shape.Radius, ref at, ref normal);
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
-                    if (k == PairsPerShape)
-                    {
-                        lost++;
-                        continue;
-                    }
-                    _count[i]++;
+                    _count[i]++; // it fits: at most Buffer pairs came into the step and at most Buffer contacts are here (PairsPerShape)
                     if (!blade && !(c.Time > 0 && c.Time < 1) && c.Distance < -shape.Radius) BodySide(c, side, shape.Radius, ref at, ref normal);
                     _pairs[first + k] = new Pair
                     {
@@ -4285,7 +4287,6 @@ namespace Fpv450.Sim.Contact
                     p.Flipped = true;
                 }
             }
-            if (lost > 0) Lost(events, i, lost);
 
             int kept = 0;
             for (int k = 0; k < _count[i]; k++)

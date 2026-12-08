@@ -1118,8 +1118,13 @@ namespace Fpv450.Sim.Log
         ///    EventKind.SetDown (44) in the first step. FiberLine.Launch's spacing stops where a step no longer lowers the
         ///    material coordinate (a launch far from the origin threw). Every legs-on start moves: its play is taken up at
         ///    the start instead of in its first steps.
+        /// 114: a shape's contact table holds two sweeps' contacts (w26-contact-step 1.14, on 113). ContactModel.PairsPerShape is
+        ///    twice the query's buffer (ContactModel.Buffer, 32 to 64), so the table drops no contact the query gave. Model 112's 24
+        ///    pairs stood under the query's own 32: a part with more than 24 world shapes within its 0.1 m margin dropped the last
+        ///    ones found in every step (ContactsLost; an arm's edge of the skids' drone lodged in N01's window frame, 26 boxes, in
+        ///    10,857 steps of RuinContactTests' doorway flight). No law moved: a flight that lost no contact steps as 113 did.
         /// </summary>
-        public const int ModelVersion = 112;
+        public const int ModelVersion = 114;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
