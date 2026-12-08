@@ -41,7 +41,7 @@ The refactor's rule is "the same as before", and today most of "before" is not w
 
 - No product behaviour changes: no physics result, no drawn pixel on any tier, no screen, no setting.
 - No red test is fixed, skipped or loosened (D-130). A unit touches one only when it is in its own files.
-- No tier is designed here. What a lower tier may drop, and its bound against the top tier, belong to `r3-look-tiers` and to the pilot at gate R3.
+- No tier is designed here. What a lower tier may drop, and its bound against the top tier, belong to the plan's phase 3 (its change `r3-look-tiers`, not written yet) and to the pilot at gate R3.
 - No reference comparison is judged again: the baseline is the look that passed its side-by-side (REAL-03), and "unchanged" keeps that verdict.
 - No number is invented. Every budget and tolerance is `TBD` until it is measured at the restart base, and says what measures it.
 - No new test framework and no CI service: NUnit, pytest, the existing benches and capture tools.

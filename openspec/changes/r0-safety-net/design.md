@@ -17,7 +17,7 @@ Short paths: `sim/` = `unity/Packages/com.fpv450.sim/Runtime/` · `simtests/` = 
 | **Golden flights** | 6 pinned flights (powered, rain, contact, tether, range, tumble), hashed over every encoded step record and event; 70 kept audits of older models; pins elsewhere in the suite (the storm's powered flight, six stem-wash flights, the wet contact, the map's wind, the chain) | `flightbench --golden`; `GoldenFlightTests` on .NET and on Mono | Yes, by one bit. **Reach unmeasured.** No pinned flight is on the track map; none of the six detaches a leg; the heavy case is flown and not pinned |
 | **The header's pin** | the golden setups and one full pilot setup per map | `LogHeaderPinTests` | Yes: a planted one-byte change failed it (`r1-measurements` 1.02) |
 | **World goldens** | 6 files: the floor, the test range, the wakes, the farmland's terrain, objects and stems, its wind rows, its shelter | `worldbench --golden` | Yes, by one bit. No file for the track map. `ShapeContact`, the line's most frequent query, is in none |
-| **Benches** | flightbench's 14 cases, the heavy case, the flight's build; worldbench's batch and wakes; PLT-04's lines printed | on AC, the power state printed | No verdict: "nothing here is a pass or a fail". The heavy case compares its two runs with each other and pins nothing. Text only |
+| **Benches** | flightbench's 14 cases, the heavy case, the flight's build; worldbench's batch and wakes; PLT-04's lines printed | on AC, the power state printed | Their times carry no verdict (the build's bench says so itself: "nothing here is a pass or a fail"). The heavy case fails on an allocation or when its two runs' hashes differ, and pins nothing. Text only |
 | **feedtests** | the feed's core: the schedule (10 digests of the Godot original, 11 of its own), the OSD's ROM and grid cell by cell against Godot's, the link, the uniforms, the lens map, the rolling shutter | `dotnet test tools/feedtests`, and EditMode | Yes for what it covers. **The shader's pixels are not covered** |
 | **inputtests** | the radio (calibration, timing, the latency on a synthetic stream with each part explained, rates, the restart switch, the stores), the session (arming, failsafe, pause, restart, the start built off the frame, the summary, one pinned flight on .NET and Mono), the OSD's model | `dotnet test tools/inputtests`, and EditMode | Mostly yes. No red list by name (the plan's notes counted 6 red at the old base). The pinned flight's pin is stale (owed since model 112) |
 | **EditMode** (8 assemblies) | assets and materials, LOD parity, impostors, the importer, the scenes, the look setup, the wet look, the app's keys and quality preset, the player's files, "the log is the same with the plants or the lens drawn", the feed's rig | Unity batch mode | Mixed: 4 files name a known-wrong. No red list by name. The whole run does not finish while it holds the sim suite |
@@ -139,10 +139,10 @@ Two set sizes: **core** (about a dozen L2 cases and the whole card) for a unit's
 
 **14. The top tier does not move; a lower tier moves only by named drops.**
 - **High:** an exact case stays exact on the same bench state; a noisy case stays within `TBD` times its floor. Three captures give the class and a first floor, not a rate: the factor is set from them and then checked against every later capture at an unchanged base (each unit's "before" is one), the bar being one false failure in 20 captures of the full set (**assumed**). A tolerance that fails falsely is widened as an instrument change, with its evidence. A drift below a noisy case's floor is the render pin's to catch, which is why the pin comes first.
-- **A lower tier:** its own baseline once the pilot has accepted it (R3), a stated bound against High for each named drop (`r3-look-tiers` sets them), and the things that never scale: the feed card exact on every tier, the drawn terrain equal to the touched one near the drone, every physics-driven layer present.
+- **A lower tier:** its own baseline once the pilot has accepted it (R3), a stated bound against High for each named drop (the plan's `r3-look-tiers`, not written yet, sets them), and the things that never scale: the feed card exact on every tier, the drawn terrain equal to the touched one near the drone, every physics-driven layer present.
 - Until then Medium and Low are captured as they stand, for the record: the plan deletes and rebuilds them.
 
-**15. The net build.** `Fpv450.Build.Windows` takes one more option that turns on strict shader variant matching for that build alone and puts the setting back. With it a missing variant draws the error shader and logs an error, which the smoke test already counts. The pilot's build never passes it. The misses of the base's own build, if any, are frozen by name like a red list.
+**15. The net build.** `Fpv450.Build.Windows` takes one more option that turns on strict shader variant matching for that build alone and puts the setting back. With it a missing variant draws the error shader and logs an error, which the smoke test's count of error lines should catch (**assumed**: the unit checks that the engine's message reaches that count). The pilot's build never passes it. The misses of the base's own build, if any, are frozen by name like a red list.
 
 **16. Bench states.** A budget belongs to a state; a run in another state is not comparable.
 
@@ -198,11 +198,11 @@ A unit shows its own effect by interleaved runs of two players, base and head (d
 | Gate | Before | Needs |
 |---|---|---|
 | **N1 names** | any unit of the resumed refactor | 1.1, 1.2 |
-| **N2 bits** | the first unit that edits `sim/**` (the `r2-*` sim, log and step changes, `r3-portable-determinism`) | 2.1 to 2.6, 2.9, 5.1; and 5.5, which needs `r1-test-loop` 1.06 and 1.12 and `r1-measurements` 1.11 |
+| **N2 bits** | the first unit that edits `sim/**` (the `r2-*` sim, log and step changes, and phase 3's portable-determinism units) | 2.1 to 2.6, 2.9, 5.1; and 5.5, which needs `r1-test-loop` 1.06 and 1.12 and `r1-measurements` 1.11 |
 | **N2s speed** | the first unit that claims a gain or "not worse" (`r2-flight-threads` 2.01 on) | N2, 2.7, 2.8, and 5.1's base-against-base run |
-| **N3 picture** | the first unit that can move a drawn pixel: `r1-build-time` 1.08 and 1.13, `r2-render-seams`, `r2-app-seams` 2.36 and 2.37, `r3-look-tiers` | 3.1 to 3.6, 5.2 |
+| **N3 picture** | the first unit that can move a drawn pixel: `r1-build-time` 1.08 and 1.13, `r2-render-seams`, `r2-app-seams` 2.36 and 2.37, phase 3's tier units | 3.1 to 3.6, 5.2 |
 | **N4 time** | the first unit whose risk is frame time, pacing, loading or memory: `r1-build-time` 1.13, `r2-flight-threads` 2.01 and 2.18, `r2-map-catalog`, `r2-app-seams` 2.43, `r2-render-seams` 2.46 and 2.47, the plan's 3.15 | 4.1, 4.2, 5.3 |
-| **N5 weak** | `r3-look-tiers` 3.01 to 3.07 | 5.4 ◇, or the pilot's no on record |
+| **N5 weak** | the plan's 3.01 to 3.07, the tiers rebuilt | 5.4 ◇, or the pilot's no on record |
 
 **What can follow:** 5.4 (it waits on the pilot); the Debug row's time; the reach table's refresh at each gate; a second x64 machine (LOG-04, owed to the release). `r1-test-loop` 1.06 and 1.12, `r1-measurements` 1.11 and 1.14 and `r1-build-time` 1.03 change no product behaviour and run beside this change.
 
