@@ -2290,12 +2290,13 @@ namespace Fpv450.Sim.Log
         // The lens's glass (TagLens), in the order Encode writes it.
         static LensSpec ReadLens(BinaryReader r)
         {
+            const double Pi = 3.141592653589793;
             bool coated = r.ReadBoolean();
             double wear = r.ReadDouble(), advancing = r.ReadDouble(), receding = r.ReadDouble();
             var draws = new ParameterDraw[r.ReadUInt16()];
             for (int i = 0; i < draws.Length; i++)
                 draws[i] = new ParameterDraw(Text(r), Text(r), r.ReadDouble(), r.ReadDouble(), r.ReadDouble(), r.ReadUInt64());
-            if (!(receding > 0 && advancing >= receding && advancing < Math.PI))
+            if (!(receding > 0 && advancing >= receding && advancing < Pi))
                 throw new FlightLogException("the header is malformed: its lens's angles are not water's on a glass");
             return LensSpec.Recorded(coated, wear, advancing, receding, draws);
         }

@@ -1835,19 +1835,22 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
-        // p7g-legs 1.5, "The summary names the damage": the drone dropped level at 1.4 m/s, disarmed, from 10 mm over its
-        // stand, with a steel kerb 8 mm tall under the rear-left foot (seed 38's leg strengths and stiffness; seed 3's until
-        // model 50, where its rear left holds; seed 14's at 1.5 m/s until model 99 with the legs drawn (w15-player-physics 1.1),
-        // where all four legs crack or part; of seeds 10–39 at 1.0–1.5 m/s only this one leaves the two below). The rear-left foot meets the kerb first and the drone pivots onto the front-right leg, which lands on the ground, cracks and keeps a set; rocking back,
-        // the rear left parts at its clamp's edge on the kerb. That ends nothing; the summary lists both legs with their state,
-        // the landing or the object, and the speed, worded from the log. R's restart (the drone standing, as a flight starts)
-        // has four intact legs on its own draws.
+        // p7g-legs 1.5, "The summary names the damage": the drone dropped at 1.0 m/s and carried at 1.5 m/s towards its front
+        // right, disarmed, from 10 mm over its stand, with a steel kerb 8 mm tall under the rear-left foot (seed 7's leg
+        // strengths, stiffness and build). A level drop at 1.4 m/s on seed 38 (seeds 3 and 14 before it) bent the front right on
+        // the ground and broke the rear left on the kerb before the legs were drawn as they are. On the four aluminium legs in printed clamps (D-117,
+        // D-119, D-120) with model 111's build (D-148), no level drop at 1.4 m/s over seeds 1–40 leaves a leg bent and still on
+        // with the rear left lost on the kerb, and carried towards the front right every drop parts the front right (seeds
+        // 1–40). Seed 7: the rear left slides out of its clamp on the kerb, the front left lands on the ground, cracks its clamp
+        // and keeps a set, and the two right legs part on the ground. That ends nothing; the summary lists every damaged leg
+        // with its state, the landing or the object, and the speed, worded from the log. R's restart (the drone standing, as a
+        // flight starts) has four intact legs on its own draws.
         [Test]
         public void TheSummaryNamesTheDamage()
         {
             const int rr = 0, fr = 1, rl = 2, fl = 3; // Corners order
-            const double kerb = 0.008, drop = 1.4;
-            ulong seed = 38;
+            const double kerb = 0.008, drop = 1.0, across = 1.5;
+            ulong seed = 7;
             bool first = true;
             Rig rig = Make(i =>
             {
@@ -1856,9 +1859,10 @@ namespace Fpv450.Tests.Session
                 {
                     if (!first) return; // the restart stands as a flight does
                     first = false;
-                    Double3 foot = s.Contacts.Legs.Foot[rl];
+                    Double3 foot = s.Contacts.Legs.Foot[rl], to = s.Contacts.Legs.Foot[fr] - foot;
+                    to = new Double3(to.X, 0, to.Z) * (1 / Math.Sqrt(to.X * to.X + to.Z * to.Z));
                     s.StartPosition = s.StartPosition + new Double3(0, kerb + 0.002, 0);
-                    s.StartVelocity = new Double3(0, -drop, 0);
+                    s.StartVelocity = new Double3(0, -drop, 0) + to * across;
                     ShapeGeometry box = Box(new Double3(s.StartPosition.X + foot.X, kerb / 2, s.StartPosition.Z + foot.Z), new Double3(0.05, kerb / 2, 0.015),
                         s.World.Query.MaterialId("steel"));
                     s.RuntimeObjects = new List<RuntimeObject>(s.RuntimeObjects) { new RuntimeObject("kerb", new[] { box }) }.ToArray();
@@ -1873,32 +1877,35 @@ namespace Fpv450.Tests.Session
             PostFlight p = rig.Session.ReadSummary();
             TestContext.WriteLine(string.Join("\n", p.Lines()));
             Assert.That(p.Log.Complete, p.Log.CutReason);
-            DamagedLeg bent = p.Legs.Find(l => l.Corner == fr), lost = p.Legs.Find(l => l.Corner == rl);
-            Assert.That(p.Legs.ConvertAll(l => l.Corner), Is.EqualTo(new[] { fr, rl }), "the two damaged legs, in Corners order");
-            Assert.That(bent.State, Is.EqualTo(LegFlags.Set | LegFlags.Cracked), "front right bent and cracked, still on");
-            Assert.That(bent.State, Is.EqualTo((LegFlags)(byte)(core.Trace.LegState >> (8 * fr))), "as the flight left it");
-            Assert.That(bent.Set, Is.EqualTo(core.Trace.LegSet[fr]));
-            Assert.That((bent.Cause.Event.Kind, (int)bent.Cause.Event.Part, bent.Cause.Event.Object), Is.EqualTo((EventKind.LegCracked, _spec.PartIndex("leg_fr"), (int)WorldIds.Ground)),
+            Assert.That(p.Legs.ConvertAll(l => l.Corner), Is.EqualTo(new[] { rr, fr, rl, fl }), "every damaged leg once, in Corners order");
+            foreach (DamagedLeg l in p.Legs)
+            {
+                Assert.That(l.State, Is.EqualTo((LegFlags)(byte)(core.Trace.LegState >> (8 * l.Corner))), "as the flight left it");
+                Assert.That(p.Lines(), Has.Member(p.Describe(l)));
+            }
+            DamagedLeg bent = p.Legs.Find(l => l.Corner == fl), lost = p.Legs.Find(l => l.Corner == rl);
+            Assert.That(bent.State, Is.EqualTo(LegFlags.Set | LegFlags.Cracked), "front left bent and cracked, still on");
+            Assert.That(bent.Set, Is.EqualTo(core.Trace.LegSet[fl]));
+            Assert.That((bent.Cause.Event.Kind, (int)bent.Cause.Event.Part, bent.Cause.Event.Object), Is.EqualTo((EventKind.LegCracked, _spec.PartIndex("leg_fl"), (int)WorldIds.Ground)),
                 "its worst state's event, on a landing");
-            Assert.That(lost.State & LegFlags.Broken, Is.EqualTo(LegFlags.Broken), "rear left broken");
-            Assert.That((lost.Cause.Event.Kind, (int)lost.Cause.Event.Part, lost.Object, lost.Material), Is.EqualTo((EventKind.LegBroken, _spec.PartIndex("leg_rl"), "kerb", "steel")),
+            Assert.That(lost.State & LegFlags.Detached, Is.EqualTo(LegFlags.Detached), "rear left off");
+            Assert.That((lost.Cause.Event.Kind, (int)lost.Cause.Event.Part, lost.Object, lost.Material), Is.EqualTo((EventKind.LegDetached, _spec.PartIndex("leg_rl"), "kerb", "steel")),
                 "its worst state's event, on the kerb");
             Assert.That((bent.Cause.Event.C > 0, lost.Cause.Event.C > 0), Is.EqualTo((true, true)), "the speeds they touched at");
             string bentLine = p.Describe(bent), lostLine = p.Describe(lost);
-            Assert.That(p.Lines(), Has.Member(bentLine).And.Member(lostLine));
-            StringAssert.StartsWith("leg front right bent ", bentLine);
+            StringAssert.StartsWith("leg front left bent ", bentLine);
             StringAssert.Contains(", cracked at ", bentLine);
             Assert.That(bent.Object, Is.EqualTo("the ground"));
             StringAssert.EndsWith(": landed on the ground" + (bent.Material.Length > 0 ? " (" + bent.Material + ")" : "") + " at "
                 + bent.Cause.Event.C.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m/s", bentLine);
-            StringAssert.StartsWith("leg rear left broken at ", lostLine);
+            StringAssert.StartsWith("leg rear left off at ", lostLine);
             StringAssert.EndsWith(": hit kerb (steel) at " + lost.Cause.Event.C.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + " m/s", lostLine);
 
             // R's restart: a new flight, its legs intact on their own draws, standing.
             Assert.That(rig.Session.Restart(), Is.True);
             FlightCore again = rig.Session.Core;
             Assert.That(again, Is.Not.SameAs(core));
-            Assert.That(rig.Session.Seed, Is.EqualTo(39UL), "the next flight's own seed");
+            Assert.That(rig.Session.Seed, Is.EqualTo(8UL), "the next flight's own seed");
             rig.Run(500);
             ref readonly PosePair pair = ref rig.Session.Poses.Read();
             for (int c = rr; c <= fl; c++)
@@ -1937,7 +1944,9 @@ namespace Fpv450.Tests.Session
         // model 76, the rotors' edgewise flow, 0.52 meets the body's sheet metal, and at model 79 0.53 meets the bumper with the
         // canister at 103°, 105° and 107°, 9.0–9.6 m/s, while 0.52 meets the sheet metal and 0.54 the glass or flies past; at
         // model 99 with the legs drawn (w15-player-physics 1.1) 0.525 meets the bumper with the payload at 103°, 105° and 107°,
-        // 7.0–10.4 m/s, while 0.52 and mostly 0.53 meet the sheet metal). The summary names the placed car by MapWorld.ObjectName, through the
+        // 7.0–10.4 m/s, while 0.52 and mostly 0.53 meet the sheet metal; at model 111, the build on the rotors' centre (D-148),
+        // 0.50 meets the bumper with the payload at 103°, 105° and 107°, 8.4–9.2 m/s, while 0.505 meets the sheet metal, 0.51
+        // the glass or flies past and 0.52 clears the car). The summary names the placed car by MapWorld.ObjectName, through the
         // log's world id and hash; without the world, or with another, it is "object N".
         [Test]
         public void ACrashIntoTheRangesCarNamesIt()
@@ -1958,7 +1967,7 @@ namespace Fpv450.Tests.Session
             FlightCore core = rig.Session.Core;
             for (int ms = 0; ms < 6000 && !core.State.Crashed; ms += 10)
             {
-                rig.Radio.Throttle = ms < 350 ? 0.62 : ms < 1000 ? 0.43 : 0.525; // lift, then low and level
+                rig.Radio.Throttle = ms < 350 ? 0.62 : ms < 1000 ? 0.43 : 0.50; // lift, then low and level
                 rig.Radio.Pitch = ms >= 350 && ms < 1000 ? 0.35 : 0; // forward, then held there (acro)
                 rig.Run(10);
             }

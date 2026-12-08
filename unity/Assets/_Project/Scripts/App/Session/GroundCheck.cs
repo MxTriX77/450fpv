@@ -13,8 +13,9 @@ namespace Fpv450.App.Session
     /// test, a physics bug), and at every step each contact shape of the drone, at the step's pose, measured against the
     /// world's ground under each of its core's ends as a support's sample is: r − n_y·(y − h) past the facet's plane
     /// (design 2.2's Sunk). The shapes are the header's, rigid on the body: a leg's support and skid ride their spring, so
-    /// theirs is an upper bound by the leg's compression; the body's parts (the frame, the motors, the leg tubes, the
-    /// payload) are where they are.
+    /// theirs is an upper bound by the leg's compression; the body's parts (the frame, the motors, the payload) are where
+    /// they are. A leg's tube counts with the legs: from model 106 its foot is its support's (D-119, D-120: the tips dig
+    /// into the soil).
     /// </summary>
     public static class GroundCheck
     {
@@ -23,8 +24,8 @@ namespace Fpv450.App.Session
             public long Steps;
             public int Tunnels;
 
-            /// <summary>The deepest a body part and a support or skid went past the ground, m (≤ 0: never touched), by which
-            /// shape and at which step.</summary>
+            /// <summary>The deepest a body part and a leg (its support, skid or tube) went past the ground, m (≤ 0: never
+            /// touched), by which shape and at which step.</summary>
             public double BodyDepth, LegDepth;
             public string BodyBy, LegBy;
             public long BodyStep, LegStep;
@@ -48,6 +49,7 @@ namespace Fpv450.App.Session
             using (FlightLogReader reader = FlightLogReader.Open(logPath))
             {
                 ContactShape[] shapes = reader.Header.Contacts?.Shapes ?? throw new ArgumentException("the log carries no contact shapes");
+                int[] legParts = reader.Header.Contacts.Legs?.Parts;
                 var r = new Result
                 {
                     BodyDepth = double.NegativeInfinity, LegDepth = double.NegativeInfinity, BodyBy = "none", LegBy = "none",
@@ -80,7 +82,8 @@ namespace Fpv450.App.Session
                     foreach (ContactShape s in shapes)
                     {
                         if (s.Role == ContactRole.Disc) continue;
-                        bool leg = s.Role == ContactRole.Support || s.Role == ContactRole.Skid;
+                        bool leg = s.Role == ContactRole.Support || s.Role == ContactRole.Skid
+                            || (legParts != null && Array.IndexOf(legParts, s.Part) >= 0);
                         for (int end = 0; end < 2; end++)
                         {
                             Double3 x = p + step.State.Attitude.Rotate(end == 0 ? s.A : s.B);
