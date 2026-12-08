@@ -129,7 +129,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // The pilot's case at its top throttle recorded and replayed headless: heating, shorting, failing and fouling motors, every step
-        // bit for bit; and its steps through them allocate nothing.
+        // bit for bit; and its steps through them allocate nothing. 12 s of throttle since the board's gyro (w26-pid-wobble 1.2, model
+        // 113; 7 s before): on it the first short comes at 8.94 s of throttle (8.30 s with the chip's chain but no noise, 5.47 s on
+        // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
+        // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s).
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
@@ -143,7 +146,7 @@ namespace Fpv450.Sim.Tests
             var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
             long steps = 0, allocated = 0;
             int health = 0;
-            for (int k = 0; k < 9000; k++)
+            for (int k = 0; k < 14000; k++)
             {
                 var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
                 long before = AllocProbe.Before();
@@ -156,7 +159,7 @@ namespace Fpv450.Sim.Tests
             }
             recorder.Close();
             Assert.That(recorder.Fault, Is.Null);
-            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 6.9 s of throttle");
+            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 11.9 s of throttle");
             Assert.That(health, Is.GreaterThan(3), "the motors short and fail");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
