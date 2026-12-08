@@ -13,7 +13,8 @@ using Part = Fpv450.App.LegPlacement.Part;
 namespace Fpv450.Tests.App
 {
     // p7g-legs 1.5: the legs as the app draws them (LegPlacement, LegView), against the contact model's own shapes and the
-    // loose pieces' builds, on the repository's drone over the floor.
+    // loose pieces' builds, on the repository's drone over the floor: four separate legs (w17-four-legs), each a tube in its
+    // printed socket ending in its own tip, no T-joint or skid.
     public sealed class LegPlacementTests
     {
         const int rr = 0, fr = 1, rl = 2, fl = 3; // Corners order
@@ -45,35 +46,33 @@ namespace Fpv450.Tests.App
 
         static void Near(Double3 a, Double3 b, string what) => Assert.That((a - b).Length(), Is.LessThan(Tolerance), what + ": " + a + " against " + b);
 
-        // Each shape of corner c's leg tube and skid half as the contact model has placed it, against the drawing's move of its
-        // build: the tube by the leg's Leg part, the skid's supports and skid capsule by its Skid part.
+        // Each shape of corner c's leg, its tube and its tip, as the contact model has placed it, against the drawing's move of its
+        // build by the leg's Leg part; its tube on.
         static void ShapesAsDrawn(FlightCore core, in PoseFrame pose, int c)
         {
             ContactModel m = core.Contacts;
             LegDamageSpec legs = m.Spec.Legs;
-            int tube = 0, skid = 0;
+            Assert.That(LegPlacement.Corner(pose, c), Is.EqualTo(CornerState.None), "corner " + c + "'s tube on");
+            LegPlacement.Place place = LegPlacement.Of(pose, legs, Part.Leg, c);
+            Assert.That((place.Drawn, place.Slot), Is.EqualTo((true, -1)), "corner " + c + "'s leg drawn on the drone");
+            int tube = 0, tip = 0;
             for (int i = 0; i < m.ShapeCount; i++)
             {
                 ContactShape b = m.Base(i);
-                Part? part = b.Role == ContactRole.Body && b.Part == legs.Parts[c] ? Part.Leg
-                    : b.Corner == c && (b.Role == ContactRole.Support || b.Role == ContactRole.Skid) ? Part.Skid : (Part?)null;
-                if (part == null || m.ShapeOff(i)) continue;
-                LegPlacement.Place place = LegPlacement.Of(pose, legs, part.Value, c);
-                Assert.That((place.Drawn, place.Slot), Is.EqualTo((true, -1)), b.Name + " drawn on the drone");
+                if (b.Part != legs.Parts[c] || m.ShapeOff(i)) continue;
                 Near(place.Body.Apply(b.A), m.Shape(i).A, b.Name + "'s A");
                 Near(place.Body.Apply(b.B), m.Shape(i).B, b.Name + "'s B");
-                if (part == Part.Leg) tube++;
-                else skid++;
+                if (b.Role == ContactRole.Support) tip++;
+                else tube++;
             }
-            Assert.That(skid, Is.GreaterThan(0), "corner " + c + "'s skid shapes checked");
-            Assert.That(tube, Is.EqualTo((LegPlacement.Corner(pose, c) & (CornerState.Stub | CornerState.TubeGone)) == 0 ? 1 : 0), "and its tube while it is on");
+            Assert.That((tube > 0, tip), Is.EqualTo((true, 1)), "corner " + c + "'s tube and its tip checked");
         }
 
         [Test]
         public void ASetLegIsDrawnWhereItsShapesAre()
         {
             // The front right leg bent across and along and twisted in its clamp (FlightCore's test hook), in the air: its tube
-            // and its skid half turn about its clamp's edge as the contact model turns its shapes, by LegDamage.SetRotation.
+            // and its tip turn about its clamp's edge as the contact model turns its shapes, by LegDamage.SetRotation.
             FlightCore core = Core(5, s => s.StartPosition = s.StartPosition + new Double3(0, 1, 0));
             var set = new Double3(0.04, -0.03, -0.06);
             core.PresetLeg(fr, set);
@@ -92,43 +91,48 @@ namespace Fpv450.Tests.App
         }
 
         [Test]
-        public void AMissingLegsSkidHalfHangsFromTheOtherLeg()
+        public void AMissingLegIsGoneWithItsStub()
         {
-            // The rear left leg off (the test hook) and the front left one bent, in the air: rear left's tube and stub are gone,
-            // its skid half hangs from front left's T-joint and is drawn with front left's set, where the contact model has it.
+            // The rear left leg off (the test hook) and the front left one bent, in the air: rear left's tube left its socket
+            // whole, so its stub and its leg are not drawn and every shape of it is off; nothing hangs from another leg (no skid);
+            // front left is drawn where the contact model has its shapes.
             FlightCore core = Core(5, s => s.StartPosition = s.StartPosition + new Double3(0, 1, 0));
             LegDamageSpec legs = core.Contacts.Spec.Legs;
-            Assert.That(legs.Sibling[rl], Is.EqualTo(fl), "rear left's skid half hangs from front left");
+            Assert.That(legs.Sibling, Is.All.EqualTo(-1), "four separate legs: no skid between two");
             core.PresetLeg(fl, new Double3(-0.05, 0.02, 0.03));
             core.RemoveLeg(rl);
             core.Advance(StickSample.Neutral);
             PoseFrame pose = Pose(core);
-            Assert.That(LegPlacement.Corner(pose, rl), Is.EqualTo(CornerState.TubeGone | CornerState.Hanging));
+            Assert.That(LegPlacement.Corner(pose, rl), Is.EqualTo(CornerState.TubeGone));
             Assert.That(LegPlacement.Of(pose, legs, Part.Leg, rl).Drawn, Is.False, "its tube gone");
-            Assert.That(LegPlacement.Of(pose, legs, Part.Stub, rl).Drawn, Is.False, "with its stub: it slid out of the clamp");
-            ShapesAsDrawn(core, pose, rl);
+            Assert.That(LegPlacement.Of(pose, legs, Part.Stub, rl).Drawn, Is.False, "with its stub: it slid out of the socket");
+            ContactModel m = core.Contacts;
+            int off = 0;
+            for (int i = 0; i < m.ShapeCount; i++)
+                if (m.Base(i).Part == legs.Parts[rl])
+                {
+                    Assert.That(m.ShapeOff(i), m.Base(i).Name + " gone with it");
+                    off++;
+                }
+            Assert.That(off, Is.GreaterThan(1), "its tube and its tip");
             ShapesAsDrawn(core, pose, fl);
-
-            // A fold turns the half about front left's bore, wherever front left's set has put it.
-            pose.SkidFold[rl] = new Double3(0.2, 0, -0.1);
-            Rigid held = LegPlacement.Set(pose, legs, fl), half = LegPlacement.SkidHalf(pose, legs, rl);
-            Near(half.Apply(legs.Bore[fl]), held.Apply(legs.Bore[fl]), "the bore stays where its leg holds it");
-            Near(half.Apply(legs.Foot[rl]) - held.Apply(legs.Bore[fl]), LegPlacement.Turn(pose.SkidFold[rl]).Rotate(held.Apply(legs.Foot[rl]) - held.Apply(legs.Bore[fl])),
-                "the rest turned about it by the fold");
         }
 
-        // The summary's flight (SessionTests.TheSummaryNamesTheDamage): dropped level at 1.4 m/s onto a steel kerb 8 mm tall
-        // under the rear left foot, seed 38 (seed 3 until model 50, where its rear left holds; seed 14 at 1.5 m/s until model 99
-        // with the legs drawn, w15-player-physics 1.1, where its rear left only cracks): rear left parts at its clamp's edge and
-        // drops its piece, front right cracks and keeps a set of hundredths of a degree.
+        // The summary's flight (SessionTests.TheSummaryNamesTheDamage): dropped at 1.0 m/s and carried at 1.5 m/s towards its
+        // front right onto a steel kerb 8 mm tall under the rear left foot, seed 7 (on the skids: seed 3 until model 50, seed 14
+        // until model 99, seed 38 level at 1.4 m/s until model 105). On the four legs no tube parts at its clamp's edge: in 1,212
+        // flights at model 112 (kerb drops, drops to 8 m/s, rolled 20–50°, bars at the tube to 10 m/s) every parted leg slid out
+        // at its socket's fracture and none broke. Here rear left slides out of its socket on the kerb and flies whole, front
+        // left cracks and keeps a set of a hundredth of a degree, and the two right legs part on the ground.
         static FlightCore Kerb(int steps)
         {
-            const double kerb = 0.008;
-            FlightCore core = Core(38, s =>
+            const double kerb = 0.008, drop = 1.0, across = 1.5;
+            FlightCore core = Core(7, s =>
             {
-                Double3 foot = s.Contacts.Legs.Foot[rl];
+                Double3 foot = s.Contacts.Legs.Foot[rl], to = s.Contacts.Legs.Foot[fr] - foot;
+                to = new Double3(to.X, 0, to.Z) * (1 / System.Math.Sqrt(to.X * to.X + to.Z * to.Z));
                 s.StartPosition = s.StartPosition + new Double3(0, kerb + 0.002, 0);
-                s.StartVelocity = new Double3(0, -1.4, 0);
+                s.StartVelocity = new Double3(0, -drop, 0) + to * across;
                 s.RuntimeObjects = new[]
                 {
                     new RuntimeObject("kerb", new[]
@@ -147,30 +151,26 @@ namespace Fpv450.Tests.App
         }
 
         [Test]
-        public void ABrokenLegKeepsItsStubAndItsPieceIsDrawnWhereItFlies()
+        public void ALostLegFliesWholeAndIsDrawnWhereItFlies()
         {
             FlightCore core = Kerb(1500);
             PoseFrame pose = Pose(core);
             LegDamageSpec legs = core.Contacts.Spec.Legs;
-            Assert.That(LegPlacement.Corner(pose, rl) & CornerState.Stub, Is.EqualTo(CornerState.Stub), "rear left broken at its clamp's edge");
-            LegPlacement.Place stub = LegPlacement.Of(pose, legs, Part.Stub, rl);
-            Assert.That((stub.Drawn, stub.Slot), Is.EqualTo((true, -1)), "its stub stays in the clamp");
-            Assert.That(pose.LegSway[fr], Is.EqualTo(core.Contacts.Legs.Sway(fr)).And.Not.EqualTo(0.0), "the pose carries front right's frame sway");
-            ShapesAsDrawn(core, pose, fr); // the bent front right, its skid half turned by its set less its sway
+            Assert.That(LegPlacement.Corner(pose, rl), Is.EqualTo(CornerState.TubeGone), "rear left slid out of its socket");
+            Assert.That(pose.LegSet[fl], Is.EqualTo(core.Contacts.Legs.Set(fl)).And.Not.EqualTo(default(Double3)), "the pose carries front left's set");
+            ShapesAsDrawn(core, pose, fl); // the bent front left, still on
 
-            LegPlacement.Place leg = LegPlacement.Of(pose, legs, Part.Leg, rl), joint = LegPlacement.Of(pose, legs, Part.TJoint, rl);
-            Assert.That(leg.Slot, Is.GreaterThanOrEqualTo(0), "its tube below the edge flies in a piece");
-            Assert.That(joint.Slot, Is.EqualTo(leg.Slot), "with its T-joint");
+            LegPlacement.Place leg = LegPlacement.Of(pose, legs, Part.Leg, rl), stub = LegPlacement.Of(pose, legs, Part.Stub, rl);
+            Assert.That((leg.Drawn, leg.Slot >= 0), Is.EqualTo((true, true)), "its tube flies in a piece");
+            Assert.That((stub.Drawn, stub.Slot), Is.EqualTo((true, leg.Slot)), "with its stub: the whole tube");
             int slot = leg.Slot;
-            Assert.That(core.Loose.PartsOf(slot), Is.EqualTo(1 << (4 + rl) | 1 << (8 + rl)), "the piece: the tube below the break and its T-joint");
+            Assert.That(core.Loose.PartsOf(slot), Is.EqualTo(1 << rl), "the piece: the whole tube");
             Assert.That(pose.Loose[slot].Position, Is.EqualTo(core.Loose.State(slot).Position));
 
-            // The piece's centre of mass in its frame is its parts' as built, turned by the leg's set as it left: the drawing's
-            // move of them.
+            // The piece's centre of mass in its frame is the tube's as built, turned by the leg's set as it left: the drawing's
+            // move of it.
             MassModel built = _spec.BuildMass(new Loadout { Payload = 1.0, Legs = true });
-            LoosePieces.Cut(built.Part(legs.Parts[rl]), legs.Clamp[rl], out DronePart lower, out _);
-            DronePart tj = built.Part(legs.TJointParts[rl]);
-            Double3 centre = (lower.Position * lower.Mass + tj.Position * tj.Mass) * (1 / (lower.Mass + tj.Mass));
+            Double3 centre = built.Part(legs.Parts[rl]).Position;
             Assert.That((leg.Body.Apply(centre) - core.Loose.Body(slot).CenterOfMass).Length(), Is.LessThan(1e-9), "drawn as it flies");
 
             // In the drone's frame the piece is where the pose puts it in the world.
@@ -196,28 +196,29 @@ namespace Fpv450.Tests.App
                     t.SetParent(model.transform, false);
                     return t;
                 }
-                Transform bentLeg = Child("D01_legs_on_LOD0_leg_fr"), stub = Child("D01_legs_on_LOD1_stub_rl"), lostLeg = Child("D01_legs_on_LOD0_leg_rl"),
-                    skid = Child("D01_legs_on_LOD2_skid_rl"), body = Child("D01_legs_on_LOD0"), pack = Child("D01_legs_on_LOD0_coil_pack");
+                Transform bentLeg = Child("D01_legs_on_LOD0_leg_fl"), bentStub = Child("D01_legs_on_LOD1_stub_fl"), lostLeg = Child("D01_legs_on_LOD0_leg_rl"),
+                    lostStub = Child("D01_legs_on_LOD2_stub_rl"), body = Child("D01_legs_on_LOD0"), pack = Child("D01_legs_on_LOD0_coil_pack");
                 var view = new LegView();
                 view.Bind(model, legs);
                 Assert.That(view.Count, Is.EqualTo(4), "the four leg parts, not the body or the coil's pack");
                 view.Draw(pose);
 
-                Rigid set = LegPlacement.Set(pose, legs, fr);
+                Rigid set = LegPlacement.Set(pose, legs, fl);
                 Assert.That((bentLeg.localPosition - V(set.T)).magnitude, Is.LessThan(1e-6f), "the bent leg moved by its set");
                 Assert.That(Quaternion.Angle(bentLeg.localRotation, Q(set.Q)), Is.LessThan(1e-3f));
                 Assert.That(bentLeg.localRotation, Is.Not.EqualTo(Quaternion.identity), "turned");
-                Assert.That(stub.gameObject.activeSelf && stub.localPosition == Vector3.zero, "the broken leg's stub, where it was built");
+                Assert.That(bentStub.gameObject.activeSelf && bentStub.localPosition == Vector3.zero && bentStub.localRotation == Quaternion.identity,
+                    "its stub straight in the socket, where it was built");
                 LegPlacement.Place lost = LegPlacement.Of(pose, legs, Part.Leg, rl);
                 Rigid flies = LegPlacement.Piece(pose, pose.Loose[lost.Slot]).After(lost.Body);
-                Assert.That(lostLeg.gameObject.activeSelf && (lostLeg.localPosition - V(flies.T)).magnitude < 1e-5f, "its piece where it flies");
-                Assert.That(skid.gameObject.activeSelf, Is.EqualTo(LegPlacement.Of(pose, legs, Part.Skid, rl).Drawn));
+                Assert.That(lostLeg.gameObject.activeSelf && (lostLeg.localPosition - V(flies.T)).magnitude < 1e-5f, "the lost leg's piece where it flies");
+                Assert.That(lostStub.gameObject.activeSelf && (lostStub.localPosition - V(flies.T)).magnitude < 1e-5f, "its stub with it");
                 Assert.That((body.localPosition, body.localRotation, pack.localPosition), Is.EqualTo((Vector3.zero, Quaternion.identity, Vector3.zero)), "the rest untouched");
 
                 // R: a new flight's pose, its legs intact; the view bound to it draws every part as built.
                 FlightCore again = Core(4);
                 again.Advance(StickSample.Neutral);
-                foreach (Transform t in new[] { bentLeg, stub, lostLeg, skid })
+                foreach (Transform t in new[] { bentLeg, bentStub, lostLeg, lostStub })
                 {
                     t.localPosition = Vector3.zero;
                     t.localRotation = Quaternion.identity;
@@ -225,7 +226,7 @@ namespace Fpv450.Tests.App
                 }
                 view.Bind(model, again.Contacts.Spec.Legs);
                 view.Draw(Pose(again));
-                foreach (Transform t in new[] { bentLeg, stub, lostLeg, skid })
+                foreach (Transform t in new[] { bentLeg, bentStub, lostLeg, lostStub })
                     Assert.That((t.gameObject.activeSelf, t.localPosition, t.localRotation), Is.EqualTo((true, Vector3.zero, Quaternion.identity)), t.name + " intact");
             }
             finally
@@ -238,9 +239,9 @@ namespace Fpv450.Tests.App
         public void TheViewBindsD01sPartsAtEveryLod()
         {
             // The flight's legs-on D01 as FlightScene draws it (an instance under the body): its root in the body's frame, every
-            // LOD's leg parts bound (four kinds a corner, no T-joint at LOD3: 60), and each LOD's parts drawn alike: rear left's
-            // tube and stub gone and its skid half hanging from front left's set, front left and front right turned by theirs,
-            // rear right as built.
+            // LOD's leg parts bound (on four legs a stub and a leg a corner: 32), and each LOD's parts drawn alike: rear left's
+            // tube and stub gone, front left's and front right's legs turned by their sets about their straight stubs, rear right
+            // as built.
             DroneModels models = DroneModels.Load();
             Assert.That(models != null && models.legsOn != null, "ProjectSetup.Apply's D01 prefabs");
             FlightCore core = Core(5, s => s.StartPosition = s.StartPosition + new Double3(0, 1, 0));
@@ -257,7 +258,7 @@ namespace Fpv450.Tests.App
                     "the model's root is the body's frame");
                 var view = new LegView();
                 view.Bind(model, legs);
-                Assert.That(view.Count, Is.EqualTo(4 * 4 * 4 - 4), "every LOD's leg parts");
+                Assert.That(view.Count, Is.EqualTo(4 * 4 * 2), "every LOD's leg parts");
                 view.Draw(pose);
                 Transform Part(int q, string kind, int c) => model.transform.Find($"{models.legsOn.name}_LOD{q}_{kind}_{LegDamage.Names[c]}");
                 void At(Transform t, Rigid move, string what)
@@ -270,17 +271,13 @@ namespace Fpv450.Tests.App
                 {
                     string lod = "LOD" + q + " ";
                     Assert.That(Part(q, "leg", rl).gameObject.activeSelf || Part(q, "stub", rl).gameObject.activeSelf, Is.False, lod + "rear left's tube and stub gone");
-                    At(Part(q, "skid", rl), LegPlacement.SkidHalf(pose, legs, rl), lod + "rear left's skid half, hanging");
                     foreach (int c in new[] { fl, fr })
                     {
                         At(Part(q, "leg", c), LegPlacement.Set(pose, legs, c), lod + LegDamage.Names[c] + "'s leg");
-                        At(Part(q, "skid", c), LegPlacement.Set(pose, legs, c), lod + LegDamage.Names[c] + "'s skid half");
                         At(Part(q, "stub", c), Rigid.Identity, lod + LegDamage.Names[c] + "'s stub, straight");
-                        if (q < 3) At(Part(q, "tjoint", c), LegPlacement.Set(pose, legs, c), lod + LegDamage.Names[c] + "'s T-joint");
                     }
-                    foreach (string kind in LegPlacement.Kinds)
-                        if (q < 3 || kind != "tjoint")
-                            At(Part(q, kind, rr), Rigid.Identity, lod + "rear right's " + kind + ", as built");
+                    foreach (string kind in new[] { "stub", "leg" })
+                        At(Part(q, kind, rr), Rigid.Identity, lod + "rear right's " + kind + ", as built");
                 }
             }
             finally
