@@ -37,6 +37,7 @@
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/FlappingScenario.cs" Link="FlappingScenario.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/RotorInterferenceScenario.cs" Link="RotorInterferenceScenario.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/ShakeScenario.cs" Link="ShakeScenario.cs" />
+    <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LoopScenario.cs" Link="LoopScenario.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LandingStability.cs" Link="LandingStability.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LandingScenarios.cs" Link="LandingScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LegScenarios.cs" Link="LegScenarios.cs" />

@@ -6,10 +6,10 @@ Model, header-tag and decision numbers are `TBD` (the orchestrator assigns them,
 
 ## 0. The answer
 
-- **The mechanism.** The PID wobble is the roll rate loop ringing at its own phase crossover. On the builder's PIDs and heavy filters the loop is stable but lightly damped: in a 1 kg hover it crosses unity gain at 6.5 Hz with 24° of phase margin, reaches −180° at 10.8 Hz with 5.8 dB of gain margin, and amplifies a disturbance 2.9 times at 7.9 Hz (derived). Nothing structural, no limit cycle of the ESC and no sensor noise is needed to explain it.
+- **The mechanism.** The PID wobble is the roll rate loop ringing at its own phase crossover. On the builder's PIDs and heavy filters the loop is stable but lightly damped: in a 1 kg hover it crosses unity gain at 6.5 Hz with 24° of phase margin, reaches −180° at 10.8 Hz with 5.8 dB of gain margin, and amplifies a disturbance 2.9 times at 7.9 Hz (derived; the bench, task 1.1: 6.6 Hz, 23°, 10.7 Hz, 5.5 dB, 3.1 at 7.8 Hz, and a flown ring-down at 7.3 Hz losing four fifths of each swing a cycle, a damping ratio of 0.25). Nothing structural, no limit cycle of the ESC and no sensor noise is needed to explain it.
 - **Why "sometimes".** The margin is not fixed. It falls with lighter cargo, a fuller pack and high static thrust, and Betaflight's own anti-gravity cuts it for about 0.1 s after a brisk throttle move. It rises with cargo, a used pack and low throttle. As flown: 3.3 dB at full throttle with 0.8 kg, 8.3 dB in a 3 kg hover, 9.3 dB in a descent (derived, §4).
 - **Frequency and size.** 9–11 Hz, roll first. As built the hover's wobble is 0.036° RMS at 7.9 Hz (derived; the sim measures 0.042° above 4 Hz, D-106), under the visible line of 0.088°. In a full punch with 0.8 kg and a full pack it reaches about 0.10° RMS, at the line.
-- **What the sim lacks.** Not a mechanism: the loop is built, Betaflight line for line. It lacks the loop gain of the aircraft the tune was made on. The builder's batch ran on 8S; the same numbers on the sim's 6S 900 KV drive give 2.6 dB less gain near crossover (derived, §6). On its own bus the builder's loop has about 3 dB of margin in a light hover and under 1 dB in a hard punch-out, where anti-gravity takes the rest: bursts of 0.1–0.5° at 9–10 Hz. It also lacks the sensor (1.2° of phase at 10 Hz), the loop's margins as a measured, tested quantity, and the PID terms in the log.
+- **What the sim lacks.** Not a mechanism: the loop is built, Betaflight line for line. It lacks the loop gain of the aircraft the tune was made on. The builder's batch ran on 8S; the same numbers on the sim's 6S 900 KV drive give 2.6 dB less gain at the same mixer throttle (derived, §6; 1.9 dB of margin in a hover, where the 8S drive sits at a lower throttle, measured). On its own bus the builder's loop has 3.4–3.7 dB of margin in a light hover and under 1 dB in a hard punch-out (the bench), where anti-gravity takes the rest: bursts of 0.1–0.5° at 9–10 Hz. It also lacks the sensor (1.2° of phase at 10 Hz), the loop's margins as a measured, tested quantity, and the PID terms in the log.
 - **Why it reads differently from propwash.** It is one axis, regular, and it turns the picture about its centre: through the line-by-line read a 10 Hz roll of amplitude A twists a field's first row against its last by 1.09 A while the centre stays put. The propwash in a descent is 4–6 Hz, irregular and on every axis, so the whole picture bobs. The punch-out shake is the same loop mode as the wobble, driven by the wash: "a little bit like propwash … but somehow different" (§8).
 
 ## 1. The loop as built
@@ -61,9 +61,11 @@ Other states, 0.8 kg (derived):
 |---|---|---|---|---|---|---|
 | Descent | 25 % | 599 rad/s | 25.0 V | 47.3 ms | 31.5 N, and × 0.75 in the mixer | × 0.58 |
 | Hover | 44 % | 913 rad/s | 24.6 V | 43.1 ms | 43.6 N, × 0.94 in the mixer | 1 |
-| Cruise, 20 m/s, 12 m/s through the discs | 67 % | 1253 rad/s | 23.8 V | 38.4 ms | 45.4 N | × 1.11 |
+| Cruise, 20 m/s, flown: tilted 22°, 7.6 m/s through the discs | 47 % | 956 rad/s (925–987) | 24.4 V | | | the gain margin 0.4 dB under the hover's |
 | Static, 75 % (a climb, an acceleration) | 75 % | 1319 rad/s | 23.3 V | 38.6 ms | 54.2 N | × 1.32 |
 | Static, full | 100 % | 1549 rad/s | 21.8 V | 36.0 ms | 56.3 N | × 1.37 |
+
+The cruise row is the bench's flown trim (task 1.1, measured: SimPilot holds 20 m/s for 40 s, the last 5 s averaged). *Corrected:* the first hand row took 12 m/s through the discs, a 37° tilt. The sim's airframe holds 20 m/s at 22°, as clip P's flight state does (22.7°, `wind.md`), so the rotors turn slower and the mixer sits at 47 %, not 67 %. The margin lands where §4 put it.
 
 ## 3. The controller at a frequency
 
@@ -97,10 +99,11 @@ Roll, the builder's numbers on the 6S drive, a full pack, D min at rest, dynamic
 - **Yaw** (no D, I × 2.5, the rotors' spin-up reaction a lead from 1.0 Hz): 1.5 Hz, 63°, 19 Hz, 21 dB. Not a candidate.
 - **No state is unstable.** The loop also has no lower gain margin to lose: with the gain cut to a third (3 kg, a used pack, a descent) the crossover falls to 2.3 Hz with 49° of margin.
 - **Checks against the sim** (four measurements the hand map was not fitted to):
-  - the roll step overshoots 34 % and swings back 40–55 % (measured, `PropulsionTests`, rate-tracking §2.1): a damping ratio near 0.13–0.17, as a peak of 2.9 says
-  - after the stick is centred the rate is inside 10 % in about 0.2–0.3 s (measured, rate-tracking §2.1): a swing of 55 % dying at ζ·ω = 0.17 × 50 /s takes 0.2 s
+  - the roll step overshoots 34 % and swings back 40–55 % (measured, `PropulsionTests`, rate-tracking §2.1): read as a half cycle's decay, a damping ratio of 0.19–0.28. The closed loop's pole, continued off the axis from the map (`LoopScenario.Pole`), is −11.8 ± j45.7 /s: 7.3 Hz at a damping ratio of 0.25, each swing 0.20 of the one a cycle before. The flown ring-down gives 7.34 Hz and 0.19–0.20 (task 1.1, measured). *Corrected:* this line first read the damping ratio as one over twice the peak of 1/(1 + L), 0.13–0.17. That rule is the closed-loop peak of a second-order loop, not the sensitivity peak of a loop with lag: it has a third of each swing surviving a cycle (0.36) where a fifth does. The peak of 1/(1 + L) stays what it is, the disturbance's gain
+  - after the stick is centred the rate is inside 10 % in about 0.2–0.3 s (measured, rate-tracking §2.1): a swing of 55 % dying at the pole's 11.8 /s is under 10 % 0.15 s later, with the first swing's rise and the setpoint's smoothing before it
   - without the filters the step overshoots 10 % (measured, rate-tracking §3): the map gives 54° of phase margin there
   - the hover's roll above 4 Hz is 0.042° (measured, D-106) against 0.036° from §8's sum
+- **The bench** (task 1.1, `flightbench --loop`, measured; the print in `docs/reference-notes/loop-margins.md`), roll's gain margin: descent 9.07 dB; hover 3 / 2 / 1 / 0.8 kg 8.02 / 6.74 / 5.54 / 5.30 dB; cruise 4.88 dB; static 75 % 3.62 dB; full 2.79 dB, and 3.23 / 5.13 / 6.65 dB at 1 / 2 / 3 kg. The 1 kg hover: 6.60 Hz, 23.1°, 10.69 Hz, 5.54 dB, a peak of 3.08 at 7.80 Hz; pitch 6.85 dB, yaw 20.35 dB. Every number is inside its band, and each is 0.2–0.5 dB under the hand's. At 10 Hz the bench's plant has 1.4 % more gain and 0.6° more lag than the hand's (L 0.576 at −176.0° against 0.568 at −175.4°), which moves the phase crossover 0.1 Hz lower, where |L| is higher. The hand leaves out the props' table slopes, the sub-steps' exact timing and the full inertia tensor (not decomposed). `tools/flightbench/handcalc/loop_margins.py`, these sums as a script, reproduces the hand's table within 0.2 dB
 
 ## 5. What moves the margin
 
@@ -108,43 +111,43 @@ Roll, the builder's numbers on the 6S drive, a full pack, D min at rest, dynamic
 |---|---|---|---|
 | Cargo 3 → 2 → 1 → 0.8 kg, hover | roll inertia 0.0688 → 0.0441 against a slower rotor | 8.3 → 6.9 → 5.8 → 5.6 | derived |
 | Static thrust, hover → 75 % → full | ∂T/∂ω with ω₀, less the sag; TPA takes D to 0.60 and 0.35 | 5.6 → 4.0 → 3.3 | derived |
-| A fast cruise | the inflow holds the gain within 11 % of the hover's | 5.3 | derived |
+| A fast cruise | flown at 22° of tilt, 7.6 m/s through the discs (§2) | 5.3; the bench 4.9 | derived; measured |
 | A descent | 0.58 of the hover's gain, the airmode-off mixer included | 9.3 | derived |
 | The pack, full → 50 % → 20 % | the bus 24.6 → 21.7 → 20.5 V | +1.1, +1.6 | derived (the assumed OCV; B3) |
 | Cold air, −15 °C | ρ +11.6 %, the rotor 5 % slower, the cold winding and magnets: +3.7 % on a warm pack, 0 on a cold one | −0.3 to 0 | derived (B2 flies it) |
-| Anti-gravity, a punch 0.2 → 0.9 in 80 ms | D_f peaks near 0.7: P × 1.19, K_i × 4.9 for about 0.1 s | about −2.5 while it lasts (1.1 of gain, 8° of phase) | derived |
-| Anti-gravity, a chop 0.7 → 0.3 in 60 ms | D_f near 1.5: P × 1.41, K_i × 9.3 for about 0.15 s | −4 to −5 (1.4–2.3 of gain, 14–30° of phase): 0.7–1.8 dB left, at the boundary for a harder chop | derived |
+| Anti-gravity, a punch 0.2 → 0.9 in 80 ms | D_f peaks near 0.7: P × 1.19, K_i × 4.9 for about 0.1 s | about −2.5 while it lasts (1.1 of gain, 8° of phase); the bench −2.2 (3.3 dB, 10° of phase margin at the peak) | derived; measured |
+| Anti-gravity, a chop 0.7 → 0.3 in 60 ms | D_f near 1.5: P × 1.42, K_i × 9.5 for about 0.15 s | **−6.7 at the boost's peak: −1.2 dB and −2° of phase margin, past the boundary** for that tenth of a second. *Corrected* from −4 to −5: the I boost's lag pulls the phase crossover from 10.7 Hz down to 7.0 Hz, beside the gain crossover, where the hand kept it near 10 Hz | measured (task 1.1) |
 | D min | 0.4 % at a 10 °/s wobble | 0 | derived |
-| Dynamic notches at 60 Hz, not at their start | 2.8° more lag at 10 Hz | −0.45 | derived |
+| Dynamic notches at 60 Hz, not at their start | 2.8° more lag at 10 Hz | −0.45; where a full build's 8 s hover leaves them (67 / 84 / 91 Hz), −0.27 | derived; measured |
 | The sensor's chain in place of the ramp | 0.35 ms more: 1.2° at 10 Hz | −0.2 | derived (§10) |
-| The rotor inertia, ±30 % | the gain at the crossover as 1/J (∓2.3 to 3.1 dB) against the motor's lag (±5–8° at 10 Hz) | about ∓1: a lighter rotor has less | derived (drone.json's own band) |
-| The winding at 0.085 Ω (the other published bench) | the gain at the crossover as 1/R, × 1.29; τ_m 35 ms, 4° less lag | about −1.2 | derived |
+| The rotor inertia, ±30 % | the gain at the crossover as 1/J (∓2.3 to 3.1 dB) against the motor's lag (±5–8° at 10 Hz) | −1.6 / +1.2: a lighter rotor has less. *Corrected* from about ∓1, the hand's net of the two by eye | measured (task 1.1; drone.json's own band) |
+| The winding at 0.085 Ω (the other published bench) | the gain at the crossover as 1/R, × 1.29; τ_m 35 ms, 4° less lag | about −1.2; the bench −1.35 | derived; measured |
 | The prop at k_T 1.55–1.69e-5 (the bench's own, LA-001) | ∂T/∂ω at the hover as √k_T: +5 to +10 % | −0.4 to −0.8 | derived |
-| The builder's bus, 8S, for the same numbers | × 1.35 at the crossover | **−2.6** | derived (§6) |
+| The builder's bus, 8S, for the same numbers | × 1.34 in the thrust a unit of duty; in a hover the 8S drive sits at a 36 % mixer throttle against 45 %, where the airmode-off mixer takes × 0.91 back and TPA leaves D at 0.99 against 0.90 | **−1.9 to −2.4 in a hover** (0.8–3 kg), −3.1 at 75 % (the 8S rotor turns 1532 rad/s against 1319), −2.6 at full. *Corrected* from −2.6 everywhere | measured (task 1.1); the hand script agrees |
 | Airmode on, as the builder's configs have it, at a 45 % hover | × 1.05 | −0.4 | derived |
 
 **The plant's own bands are as large as the bus.** R (0.085–0.127 Ω over the two published benches), J (±30 %) and k_T (1.40–1.69e-5) together move every margin of §4 by about ±2 dB. So "no state is unstable" holds at the nominal drone.json and is within one band of not holding in a full punch. A2's bench rows (rpm, thrust and current by throttle) pin R and k_T; no inertia is published for the class's prop.
 
-Anti-gravity's wobble is known to its authors: the 4.3 tuning notes warn of "significant P and I wobble during throttle chops" at high gains (published). Here its I boost is the same absolute 27.2·D_f on a K_i of 4.89, where Betaflight's default I of 80 makes 19.6, so it is four times as large in proportion.
+Anti-gravity's wobble is known to its authors: the 4.3 tuning notes warn of "significant P and I wobble during throttle chops" at high gains (published). Here its I boost is the same absolute 27.2·D_f on a K_i of 4.89, where Betaflight's default I of 80 makes 19.6, so it is four times as large in proportion. The bench agrees: a hard chop is the one boost that takes the light hover past the boundary as flown on 6S, for its tenth of a second.
 
 ## 6. The builder's bus
 
 fc-profiles §1: the PIDs come from an OTU batch on **8S** (33.6–33.8 V full). The sim's drone is 6S with 900 KV motors (D-066).
 
 - **The batch's motors.** Its idle test turned 1186–1214 rpm at a 5 % command. The back-EMF cannot pass the 1.69 V applied, so K_v ≥ 712 rpm/V; with the DC model's own losses (1.2–1.4 A, 0.12 Ω) it is about 800 (derived). These are not 8S-matched 675 KV motors.
-- **The gain.** At the crossover the loop gain goes as K_e·V/(R·J). The winding's share of R goes as K_e², the ESC's and the leads' share does not, so the ratio barely depends on K_v: 1.34 at 900 KV, 1.36 at 800 and at 750, 1.35 at 675, on a hover-loaded bus of 33.0 V against 24.6 V (derived). **The same numbers make 2.6 dB more loop gain on the builder's aircraft than on the sim's.** The motor is also a little faster there (39 ms at 800 KV).
-- **The builder's loop on its own bus** (the map less 2.6 dB; the phase crossovers move under 0.3 Hz; derived):
+- **The gain.** At the crossover the loop gain goes as K_e·V/(R·J). The winding's share of R goes as K_e², the ESC's and the leads' share does not, so the ratio barely depends on K_v: 1.34 at 900 KV, 1.36 at 800 and at 750, 1.35 at 675, on a hover-loaded bus of 33.0 V against 24.6 V (derived). **The same numbers make 2.6 dB more loop gain on the builder's aircraft than on the sim's, at the same mixer throttle.** The motor is also a little faster there (39 ms at 800 KV). *Corrected* (the bench, measured): in a hover the 8S drive sits at a lower throttle (36 % against 45 % at 1 kg), where the airmode-off mixer takes × 0.91 back and TPA leaves more D, so the hover's margin is 1.9 dB lower, not 2.6; at 75 % the 8S rotor turns faster and it is 3.1 dB lower.
+- **The builder's loop on its own bus** (the bench, measured: the 8S fixture flying the builder's numbers, and the 6S drive flying them × 1.34. *Corrected* from the map less 2.6 dB, which is the × 1.34 column alone):
 
-| State | Cargo | Gain margin as flown on 6S | On the builder's bus | Peak there |
-|---|---|---|---|---|
-| Hover | 3 / 2 / 1 / 0.8 kg | 8.3 / 6.9 / 5.8 / 5.6 dB | 5.8 / 4.4 / 3.3 / 3.1 dB | 3 to 4.7 |
-| Cruise, 20 m/s | 0.8 kg | 5.3 dB | 2.8 dB | 5.5 |
-| Static, 75 % | 0.8 kg | 4.0 dB | 1.5 dB | 11 |
-| Static, full | 0.8 / 1 / 2 / 3 kg | 3.3 / 3.7 / 5.6 / 7.1 dB | 0.7 / 1.2 / 3.1 / 4.6 dB | 26 at 0.8 kg |
+| State | Cargo | As flown on 6S | × 1.34 on 6S | On the 8S fixture | Peak on the fixture |
+|---|---|---|---|---|---|
+| Hover | 3 / 2 / 1 / 0.8 kg | 8.0 / 6.7 / 5.5 / 5.3 dB | 5.5 / 4.2 / 3.0 / 2.8 dB | 5.6 / 4.8 / 3.7 / 3.4 dB | 2.9 to 4.2 |
+| Cruise, 20 m/s | 0.8 kg | 4.9 dB | 2.3 dB | 3.0 dB | 4.7 |
+| Static, 75 % | 0.8 kg | 3.6 dB | 1.1 dB | 0.6 dB | 26 |
+| Static, full | 0.8 / 1 / 2 / 3 kg | 2.8 / 3.2 / 5.1 / 6.7 dB | 0.3 / 0.7 / 2.6 / 4.1 dB | 0.2 / 0.6 / 2.5 / 4.0 dB | 109 at 0.8 kg |
 
-With anti-gravity's 2.5 dB in the first tenth of a second of a punch, the light, fresh drone is past the boundary there. That window is about one cycle of the mode: a push that starts the ringing, after which the thin margin keeps it going. That is a wobble that comes "sometimes": on a light load and a fresh pack when the throttle goes up hard, and not with 2–3 kg or in gentle flight.
+With anti-gravity's 2.5 dB in the first tenth of a second of a punch, the light, fresh drone is past the boundary there. That window is about one cycle of the mode: a push that starts the ringing, after which the thin margin keeps it going. That is a wobble that comes "sometimes": on a light load and a fresh pack when the throttle goes up hard, and not with 2–3 kg or in gentle flight. A hard chop does it even as flown on 6S (§5).
 
-- **Is the tune as flown on 6S the right input? No.** A set of PID numbers means nothing apart from its plant. PHB-03's check ("the builder's PIDs give a stable, well-damped loop": a check that the plant is realistic) passes today partly because the plant has a quarter less gain than the one the numbers were set on. The right input is the builder's loop: the numbers times the loaded bus ratio, 33.0 / 24.6 = 1.34. FpvPrep's own step is 10 %, three steps are 1.33, and the pilot's fleet already holds the set at × 1.2 (rate-tracking §4b, "OTU10": roll 45 ms to 90 % and 38 % overshoot, measured). D-TBD-2 puts the choice.
+- **Is the tune as flown on 6S the right input? No.** A set of PID numbers means nothing apart from its plant. PHB-03's check ("the builder's PIDs give a stable, well-damped loop": a check that the plant is realistic) passes today partly because the plant has a quarter less gain than the one the numbers were set on. The right input is the builder's loop: the numbers times the loaded bus ratio, 33.0 / 24.6 = 1.34. The bench refines it: × 1.34 matches the fixture at full throttle within 0.1 dB, is 0.65 dB hotter in a hover and 0.5 dB cooler at 75 %; the hover alone would take × 1.24. FpvPrep's own step is 10 %, three steps are 1.33, and the pilot's fleet already holds the set at × 1.2 (rate-tracking §4b, "OTU10": roll 45 ms to 90 % and 38 % overshoot, measured). D-TBD-2 puts the choice.
 - **What speaks against it, stated plainly.** D-068 and D-106: in cruise the sim's camera is already livelier than clip P above 4 Hz, and a hotter loop raises that band by about a third. The cause named there is the excitation's spectrum (A8), not the loop, but the two cannot be told apart until A8 is validated. So the choice lands with the clips' band (task 1.5), not before.
 - **Not known:** the batch's motor, prop and rotor inertia. The ratio above assumes the sim's. Which pack the pilot flies on which build is a question about their kit, not about physics (the handback lists it).
 
@@ -159,7 +162,7 @@ With anti-gravity's 2.5 dB in the first tenth of a second of a punch, the light,
 | Mixer and motor saturation | a 10 Hz wobble reaches the idle floor or the PID-sum limit at 146–208 °/s, 2.3–3.4° of roll. It bounds an unstable loop; it adds no phase, so it cannot start one | the wobble's ceiling |
 | ESC slew or current limit | the class's ESC has neither (D-069). Its low-rpm protection (LA-038, logged, not flown) caps the duty only under 5000 rpm: 21 % at 1200, 53 % at 2500, 81 % at 4000. Every trimmed state turns faster (the 25 % descent is at 5720 rpm), and at 4000 rpm the loop would need ±0.6 of duty to meet the cap, past the idle floor | none on the wobble. It delays a punch from idle by about 14 ms and so shapes PHY-10's kick: its own unit |
 | Gyro noise into the D term | the sensor's 0.047 °/s RMS makes 0.09 PID unit of D, 8e-5 of duty | none |
-| **Arm resonance** (LA-005, LA-012) | the cantilever's own 48 Hz (the inventory's estimate) is the mode with the diagonal pairs opposed, which turns nothing at the centre, and the heave mode is at 51 Hz. The gyro sees the two antisymmetric bending modes, raised by the body's own counter-turn: roll 53.9–58.4 Hz and pitch 52.4–57.5 Hz over 0.8–3 kg at E 55 GPa (51.4–55.7 and 50.0–54.8 at 50 GPa). They sit inside the builder's 50 Hz gyro notch and 60 Hz D-term notch at every cargo and at either modulus: the notches are evidence for the modes. The loop gain at the roll mode's peak is 0.0011/ζ: 0.046 at the flown ζ 0.02 with the prop's 0.004, 0.10 at the sourced 0.007. **Without the two notches it is 0.015/ζ on the 6S drive (0.62 at the flown damping, 1.35 at the sourced one) and 0.020/ζ on the builder's bus.** So the notches are needed for stability only if the arm's whole damping is under 0.015–0.020: the sourced range is, the flown 0.024 is not. A builder also notches a peak that is merely loud, so this favours the sourced damping without proving it. With the notches the mode is 17–27 dB from oscillating on either bus | not the wobble; the builder's notches and the sourced ζ agree with the modelled arm |
+| **Arm resonance** (LA-005, LA-012) | the cantilever's own 48 Hz (the inventory's estimate) is the mode with the diagonal pairs opposed, which turns nothing at the centre. The gyro sees the two antisymmetric bending modes, raised by the body's own counter-turn. **As built** (the bench, measured) the cargo, the coil and the pack ride on their 30 kN/m mounts (assumed), whose own modes are at 20–37 Hz, so above those only the plates counter-turn: roll's mode is at 64.4–67.9 Hz and pitch's at 56.7–65.1 Hz over 3–0.8 kg, the heave at 55 Hz. *Corrected:* the hand took the mounted masses as turning with the plates; with the mounts made rigid the bench gives the hand's 53.9–58.4 and 52.4–57.5 Hz (and 51 Hz) exactly. So as built the modes sit above the builder's 50 Hz gyro notch and 60 Hz D-term notch, not inside them; the notches sit on them only if the mounts are much stiffer than assumed. The loop gain at the modes with the notches: at most 0.11 at ζ 0.02 and 0.14 at the sourced 0.007, on either bus. **Without the two notches: 0.19–0.48 and 0.27–0.77 on the 6S drive, 0.21–0.62 and 0.29–0.98 on the builder's bus** (pitch with 3 kg at 56.7 Hz the highest). *Corrected* from 0.62 and 1.35: higher up the loop's low-passes take more, and the props' damping of the hubs' motion (∂T/∂v, flown) adds about 0.015–0.025 to the mode's ζ by the two dampings' ratio, where the hand took 0.004 (derived). So without the notches the arms stay stable at either damping on 6S and reach the boundary only for pitch with 3 kg on the builder's bus at the sourced damping: the notches no longer tell the two dampings apart. With them the mode is 17 dB or more from oscillating | not the wobble |
 | Flight-controller mount | the class's stack rides on four silicone grommets. Derived from their size and hardness: 1.0–1.2 kHz when snug, about 0.45 kHz when loose. 0.1° at 10 Hz | none (D-TBD-4) |
 | Cargo and coil mounts | collocated modes at 16–37 Hz (30 kN/m, assumed): at 10 Hz the 3 kg bottle's takes 12 % off the gain and adds 2.8° | stabilising as modelled; a mount softer than about 5 kN/m would not be (LA-033, LA-034) |
 | Prop damage | one rotor's gain falls: stabilising. Its 1/rev is the gyro's, §11 | none |
@@ -200,7 +203,7 @@ All derived. The visible line is one luma sample, 0.088° (D-106). The wash re-i
 
 ## 9. What the sim lacks today
 
-1. **The builder's loop gain** (§6): the tune's numbers fly on a drive with 2.6 dB less gain than the one they were set on. A decision, D-TBD-2.
+1. **The builder's loop gain** (§6): the tune's numbers fly on a drive with 2.6 dB less gain than the one they were set on (1.9–2.4 dB of margin in a hover, 2.6–3.1 under thrust; the bench). A decision, D-TBD-2.
 2. **The loop as a measured quantity.** Nothing computes or asserts a margin; the only pin is the step's overshoot band (20–40 %). QA cannot say where the wobble should be.
 3. **The sensor** (LA-010): the gyro is a ramp of the body's rate. The real chain is 0.35 ms longer in all, has a noise floor and codes, and reads the board at 8 kHz. Small for the wobble (1.2° at 10 Hz), needed for the propwash's size, the damaged prop and the notches' behaviour.
 4. **The PID terms in the log.** The record holds the I term and the filters' outputs; P, D and F are not there, and D cannot be rebuilt from 1 kHz. Forensics cannot say "the loop did this".
@@ -231,7 +234,7 @@ All derived. The visible line is one luma sample, 0.088° (D-106). The wash re-i
 - the frame's elastic turn rate is the modes' rate plus their last acceleration times the time into the step
 - the two 8 kHz samples a loop takes are ω_b at the loop and at the half loop before it
 - the next step starts again from the true state, so the predictor never drifts: it differs from the body's own step only by M_held's age
-- so the frame's vibration reaches the gyro at 4 kHz, not through the 1 kHz state: the props' unbalance, a chipped blade's and a bent shaft's 1/rev loads (`DamagedRotor`, `MotorShaft`), and the arms' in-plane bend (88 Hz) and twist (318 Hz, `ArmFlex`) are already made per sub-step; the arms' bending along the rotor's axis (52–58 Hz at the gyro) comes with the modes
+- so the frame's vibration reaches the gyro at 4 kHz, not through the 1 kHz state: the props' unbalance, a chipped blade's and a bent shaft's 1/rev loads (`DamagedRotor`, `MotorShaft`), and the arms' in-plane bend (88 Hz) and twist (318 Hz, `ArmFlex`) are already made per sub-step; the arms' bending along the rotor's axis (57–68 Hz at the gyro as built, §7) comes with the modes
 
 **The sensor on each sample, per axis:** the rate plus the noise; the anti-alias section; the output section; rounding to a code; the clip. Then Betaflight's own chain as today (LPF2 on the two samples is its 8 kHz to 4 kHz filter). The sections are `Biquad`s at 125 µs, their coefficients from `DetMath` at the flight's start.
 
@@ -305,13 +308,13 @@ Published anchor: a 40 mg tip loss on a 100 mm-radius prop of a 690 g quadcopter
 The pilot, 2026-12-08: video wobbling "because of PID", sometimes there and sometimes not, "a little bit like propwash … but still looks somehow different".
 - **The cause** is the builder's own loop: 6.5 Hz and 24° at the crossover, −180° at 10.8 Hz with 5.8 dB in hand in a 1 kg hover, and it rings at 8–10 Hz. The filters spend three quarters of the D term's lead.
 - **"Sometimes"** is the margin moving with cargo, pack, thrust and anti-gravity: 9.3 dB in a descent, 8.3 dB with 3 kg, 3.3 dB at full throttle with 0.8 kg.
-- **Ruled out, each with its number:** arm resonance (0.05–0.10 of loop gain behind the builder's notches), an ESC limit cycle (no slew, no current limit; the low-rpm cap acts under 5000 rpm), gyro noise in D (0.09 unit), D min (0.4 %), the controller's mount (0.1°).
+- **Ruled out, each with its number:** arm resonance (0.06–0.14 of loop gain with the builder's notches, the bench), an ESC limit cycle (no slew, no current limit; the low-rpm cap acts under 5000 rpm), gyro noise in D (0.09 unit), D min (0.4 %), the controller's mount (0.1°).
 - **It emerges from the loop.** Nothing in the renderer, the feed or the pose adds it, and no constant is tuned to make it show.
 - **The feed** reads it as a twist about the picture's centre, visible from about 0.08° at 10 Hz.
 
 **D-TBD-2 The builder's PIDs are a loop, and its plant ran on 8S.**
-- **Found:** the same numbers make 1.35 times the loop gain on the builder's 8S aircraft that they make on the sim's 6S 900 KV drive (2.6 dB), whatever its motor between 675 and 900 KV. The batch's idle test puts its motors near 800 KV.
-- **So the sim flies a loop the builder never flew:** 5.8 dB in a light hover where the builder's own had about 3.3, and 3.3 dB in a full punch where it had about 0.7.
+- **Found:** the same numbers make 1.35 times the loop gain on the builder's 8S aircraft that they make on the sim's 6S 900 KV drive (2.6 dB) at the same mixer throttle, whatever its motor between 675 and 900 KV; in a hover, where the 8S drive sits at a lower throttle, 1.9 dB of margin (the bench). The batch's idle test puts its motors near 800 KV.
+- **So the sim flies a loop the builder never flew:** 5.5 dB in a light hover where the builder's own had 3.7, and 2.8 dB in a full punch where it had 0.2 (the bench).
 - **The choice:**
   - **Keep the numbers** (65 / 20 / 70 on 6S). + nothing moves, the roll step keeps its 34 %. − the wobble stays at the visible line and under; the batch's behaviour is under-flown. Risk: none new.
   - **Fly the builder's loop:** the player's default PIDs × 1.34, the loaded bus ratio (roll 87 / 27 / 94, D min 80; pitch 80 / 27 / 87; yaw 60 / 40), or FpvPrep's three steps, 1.33. + the margins the builder accepted; the wobble where the pilot describes it. − the roll step overshoots more than D-045's band, the punch-out shake comes more often than D-108's 21.5 %, and the cruise's 4–15 Hz band rises by about a third where the sim is already livelier than clip P. Risk: medium; the excitation's spectrum (A8) and the loop cannot be told apart until the clips are compared.
@@ -335,9 +338,9 @@ The pilot, 2026-12-08: video wobbling "because of PID", sometimes there and some
 - The D term carries its line at under 0.01 unit in a hover and 0.08 unit in a slow descent: 137 times a sound prop's, and no work. The builder's RPM filter and low-passes are why. "D-term activity" is asserted as that line's ratio.
 
 **D-TBD-6 The builder's notches are the measure of the arms.**
-- The gyro-visible arm modes (the antisymmetric pairs) are 52–58 Hz over the cargo range at 55 GPa: inside the builder's 50 Hz and 60 Hz notches. At 50 GPa they are 50–56 Hz, also inside. Either modulus passes; one modulus should fly (LA-005).
-- Without the notches the roll mode's loop gain is 0.015/ζ on the 6S drive and 0.020/ζ on the builder's bus: the loop needs them only if the arm's whole damping (its own plus the prop's 0.004) is under 0.015–0.020. The sourced 0.004–0.013 is; the flown 0.02 is not. This favours the sourced damping (LA-012) without proving it: a builder also notches a peak that is merely loud.
-- With them the mode is 17–27 dB from oscillating at any sourced damping: the arms shape the punch-out shake's ring, not the PID wobble.
+- The gyro-visible arm modes (the antisymmetric pairs) are 52–58 Hz over the cargo range at 55 GPa with the cargo, the coil and the pack turning with the plates: inside the builder's 50 Hz and 60 Hz notches. At 50 GPa they are 50–56 Hz, also inside. *Corrected* (the bench): as built, on their assumed 30 kN/m mounts, the mounted masses do not turn with the plates at these frequencies and the modes are 57–68 Hz, above the notches. Either the mounts are much stiffer than assumed, or the notches are not the measure of the arms. One modulus should fly (LA-005), and the mounts' stiffness is a third parameter for the gyro's spectrum to settle (task 1.2's sensor).
+- Without the notches the modes' loop gain is 0.27–0.77 on the 6S drive and up to 0.98 on the builder's bus at the sourced ζ 0.007, 0.19–0.62 at the flown 0.02 (the bench; the props' own damping of the hubs adds about 0.015–0.025). *Corrected* from 0.015/ζ and 0.020/ζ: the loop does not need the notches for stability at either damping on 6S, so they no longer favour the sourced damping (LA-012). A builder notches a peak that is merely loud.
+- With them the mode is 17 dB or more from oscillating at any sourced damping (the bench): the arms shape the punch-out shake's ring, not the PID wobble.
 
 ## 16. What this change waits on, and what waits on it
 
