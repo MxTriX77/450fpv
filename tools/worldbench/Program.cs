@@ -20,8 +20,8 @@ namespace Fpv450.WorldBench
     // golden/test-range.txt; TestRange.cs), the map of D-047; the wake grid over its synthetic layout (golden/wakes.txt); and
     // the farmland's terrain and objects (w3-farmland-ground 1.1, 1.2; golden/farmland.txt; Farmland.cs); and the farmland's wind
     // rows over its hills (w7-farmland-wind 1.1; golden/farmland-wind.txt; FarmlandWind.cs) and behind its hedges, trees and ruins
-    // (1.2; golden/farmland-shelter.txt; FarmlandShelter.cs); and the track map hunter-09 (r0-safety-net 2.4; golden/hunter-09.txt;
-    // HunterTrack.cs).
+    // (1.2; golden/farmland-shelter.txt; FarmlandShelter.cs); the track map hunter-09 (r0-safety-net 2.4; golden/hunter-09.txt;
+    // HunterTrack.cs); and the fiber line's queries on each play map (2.4; golden/line-queries.txt; LineQueries.cs).
     internal static partial class Program
     {
         private const int GoldenCount = 10000;
@@ -285,7 +285,9 @@ namespace Fpv450.WorldBench
                 + GoldenFile("farmland-shelter", "the farmland's shelter rows behind its hedges and trees and among the village's ruins "
                     + "(w7-farmland-wind 1.2)", FarmlandShelterCases(), record, "every printed number's bits and the two grids",
                     "a WakeGrid.Version bump")
-                + GoldenFile("hunter-09", "the track map's terrain, objects and stem field (r0-safety-net 2.4)", HunterCases(), record);
+                + GoldenFile("hunter-09", "the track map's terrain, objects and stem field (r0-safety-net 2.4)", HunterCases(), record)
+                + GoldenFile("line-queries", "the fiber line's queries on each play map (r0-safety-net 2.4)", LineQueryCases(), record,
+                    "every answer's bits, case by case, asked singly, in a batch and from four threads");
             if (record)
                 return failures == 0 ? 0 : 1;
             Console.WriteLine(failures == 0 ? "worldbench: ALL PASS" : $"worldbench: {failures} FAILED");
