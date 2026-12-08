@@ -9,8 +9,11 @@
 # Off the list, passing since model 112: TipTests.ALandingOnSodHasTheDronesWeight (2.028 against at most 1.0 on 111; the canister's
 # hang alone or #339's contact fixes alone each make it pass) and TipTests.TipsInTheSoilHoldAPushAcross (1.035 against under 0.05 on
 # 111, 0.613 with the canister alone; #339's soil damping over a gripped tip's shaft, 8611ad86, makes it pass).
-# Model 113's re-record (w26-pid-wobble 1.2, the board's gyro): no name added or removed; the three held range names' model-113 values
-# are in their reasons, for the capsule-carry fix to re-pin from.
+# Model 113's re-record (w26-pid-wobble 1.2, the board's gyro): the three held range names' model-113 values are in their reasons, for
+# the capsule-carry fix to re-pin from. One name added, TetherTests.ALineUnderAPunchIsLiftedAndDrawn (its reason above it). Off the
+# list, passing since model 113: RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway: on the board's gyro the flight no longer
+# lodges in the next room's window frame (1,375 touches past the doorway, no pair lost); the carry's capacity regression stands, unmet
+# on this path (on model 112's reading, FlightSetup.Gyro null, it is the same red flight).
 # Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
@@ -31,12 +34,14 @@ Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
 Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheAreaLawsTheRangeGoldenIsModel32s
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
-# Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression. On the skids fixture lodged in the
-# next room's window frame, the arm capsule arm_fr_a holds a pair for each box past its carrying sphere's depth: 10,857 ContactsLost
-# events (1-2 pairs each past the 24 a shape), and ContactMade 4,881 against 701 before 58533438. No tunnel. A physics fix, its own task.
-Fpv450.Sim.Tests.RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway
 # Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
+# Model 113 (w26-pid-wobble 1.2, the board's gyro): seed 0x7D16's punch draws the line toward a rim at 1.459 m/s at full throttle
+# against design 4's field's 1.608, so "faster than design 4's field at full throttle" fails. Over seeds 1-30 the fountain is the
+# faster on 17 (1.478 against 1.452 m/s on the mean); on model 112's reading on 29 (1.571 against 1.452), on the ideal gyro on 13.
+# The approach turns on the punch's reading by up to 12 % while the two fields part it by 5 %: its discriminator needs restating
+# (the lift, 342 against 211 mm, still fails design 4's field). A physics finding, its own task.
+Fpv450.Sim.Tests.TetherTests.ALineUnderAPunchIsLiftedAndDrawn
 # w26-contact-step 1.1 (D-163): the 1 ms step misses its 1/16 ms run on rigid ground and saturated sod, by evidence;
 # they turn green with the contact remedy's unit (sub-steps or an implicit damper), which edits this list.
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s)
