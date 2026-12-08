@@ -53,7 +53,7 @@ One bench SHALL fly the flight view on each play map, in Sunny and in the Severe
 - **THEN** the pilot's setup, quality, calibration and settings files and the window's saved state are byte for byte what they were
 
 ### Requirement: Loading, restarts and memory are benched
-One bench SHALL measure: the process's start to the menu; the menu to flyable on each play map, split into the scene, the flight's build and the first drawn field; 30 restarts in the Severe thunderstorm on the track map, each with its build time, the longest frame at the hand-over and the time to flying; the memory after each restart and its growth per restart; the return to the menu and a second map; and the frames over 40 ms in the first flight's first 10 s. The second of two runs SHALL be the budget's, and the first printed beside it.
+One bench SHALL measure: the process's start to the menu; the menu to flyable on each play map, split into the scene, the flight's build and the first drawn field; 30 restarts in the Severe thunderstorm on the track map, each with its build time, the longest frame at the hand-over and the time to flying; the memory after each restart and its growth per restart; the return to the menu and a second map; the frames over 40 ms in the first flight's first 10 s; and the player's own files, their count and bytes by kind. The second of two runs SHALL be the budget's, and the first printed beside it.
 
 #### Scenario: Thirty restarts
 - **WHEN** the load bench runs on the track map in the storm
@@ -62,6 +62,10 @@ One bench SHALL measure: the process's start to the menu; the menu to flyable on
 #### Scenario: The requirement's lines carry their margin
 - **WHEN** the load bench's report is read
 - **THEN** it prints each map's time to flyable against PLT-06's 20 s, and the peak video memory and RAM against PLT-05's 4.5 GB and 8 GB, each with its margin and "met" or "not met"
+
+#### Scenario: The player's files are held
+- **WHEN** a build packs or compresses its assets differently, or leaves a file out
+- **THEN** the count or the bytes of that kind differ from the budget's line, whose direction is "equal", and the line fails until the change is recorded in the ledger
 
 #### Scenario: A slower start is seen
 - **WHEN** a wait of 1 s is planted in the flight's build
