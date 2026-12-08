@@ -147,7 +147,8 @@ namespace Fpv450.App.Session
     /// - **is timed** (p7h-step-budget 1.1): each step's advance on the host clock, across its pauses (StepTimes), goes to
     ///   its log's end block, and Ended tells the host once it has ended
     /// - **logs its host** (r1-measurements 1.10): the host's readings (HostReadings) fill the log's host block as the flight
-    ///   starts and again as it closes, the close with the flight threads' own time and the core's phase times
+    ///   starts and again as it closes, the close with the flight threads' own time and the core's phase times; the power
+    ///   plan and mode are its watch's, read off the scene's thread at each change the OS reports (HostReadings.PowerWatch)
     /// The session never starts or stops the app's radio (the app does, on quit and on a domain reload); it sets the
     /// reader's inbox for each flight and clears it at the end, and its map and restart switch (the profile's) at each
     /// start on the radio.
@@ -170,6 +171,7 @@ namespace Fpv450.App.Session
         FlightScheduler _scheduler;
         FlightRecorder _log;
         HostReadings _host;
+        readonly HostReadings.PowerWatch _power; // a hold on the power plan and mode, read off the scene's thread, for every log
         StickInbox _inbox;
         KeyboardSticks _keyboard;
         long _startUs, _shiftUs, _pausedAtUs, _hitches;
@@ -200,6 +202,7 @@ namespace Fpv450.App.Session
             if (inputs.Materials == null) throw new ArgumentException("the session needs the physics materials", nameof(inputs));
             if (inputs.Clock == null) throw new ArgumentException("the session needs a clock", nameof(inputs));
             if (inputs.Threaded) _period = TimerPeriod.Begin();
+            _power = new HostReadings.PowerWatch();
         }
 
         public SessionState State { get; private set; }
@@ -246,6 +249,10 @@ namespace Fpv450.App.Session
                 if (_host != null) _host.PlantThreads = value;
             }
         }
+
+        /// <summary>The power mode a log's host block would carry now (HostReadings.PowerWatch): unknown until the watch's
+        /// first read, about 0.3 s after the session is made (the first of the sessions alive together).</summary>
+        public string PowerMode => _power.Mode;
 
         /// <summary>Called on the scene's thread once each flight has ended and its log is closed (before a Restart's new
         /// flight starts): Flights, End, StepTimes and LogPath are the ended flight's.</summary>
@@ -348,6 +355,7 @@ namespace Fpv450.App.Session
             if (!radio && !_in.KeyboardAllowed) return false;
             seed = _in.NewSeed != null ? _in.NewSeed() : RandomSeed();
             Starting?.Invoke(seed);
+            _power.Refresh(); // a read where the OS sends no notices
             return true;
         }
 
@@ -369,7 +377,7 @@ namespace Fpv450.App.Session
             FlightCore core = built.Core;
             Loadout loadout = built.Loadout;
             RadioReader reader = _in.Reader;
-            var host = new HostReadings();
+            var host = new HostReadings(_power);
             LogHeader header;
             long startUs;
             string path;
@@ -533,6 +541,7 @@ namespace Fpv450.App.Session
             Abandon();
             _period?.Dispose();
             _period = null;
+            _power.Dispose();
         }
 
         // A start under way that will never fly (the session disposed while Starting): the session is as before it, and its
@@ -616,6 +625,7 @@ namespace Fpv450.App.Session
             Task.Run(_core.Wind.Dispose);
             if (_keyboard == null && _in.Reader != null && _in.Reader.Inbox == _inbox) _in.Reader.Inbox = null;
             _log.Close(_inbox.Dropped, _times.Summary(), _core.Phases, _host);
+            _power.Refresh();
             LogFault = _log.Fault;
             End = end;
             State = SessionState.Ended;
