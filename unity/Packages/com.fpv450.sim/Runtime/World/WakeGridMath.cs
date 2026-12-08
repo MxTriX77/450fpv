@@ -23,7 +23,7 @@ namespace Fpv450.Sim.World
         {
             if (x < -708) return 0;
             if (x > 709) return double.PositiveInfinity;
-            double k = Math.Round(x * InvLn2); // an integer: one correctly rounded op
+            double k = DetMath.Round(x * InvLn2); // an integer: one correctly rounded op
             double r = x - k * Ln2Hi - k * Ln2Lo;
             double p = 1 + r * (1 + r * (1.0 / 2 + r * (1.0 / 6 + r * (1.0 / 24 + r * (1.0 / 120 + r * (1.0 / 720
                 + r * (1.0 / 5040 + r * (1.0 / 40320 + r * (1.0 / 362880 + r * (1.0 / 3628800 + r * (1.0 / 39916800
