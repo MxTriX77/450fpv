@@ -7,7 +7,7 @@ namespace Fpv450.Sim.Contact
     /// <summary>A corner's leg tip in soil as the last Forces left it (w17-four-legs, ContactModel.TipOf): the leg's deflection
     /// along the soil's normal (m, below 0 stretched by a hold), the tip's sink below the soil's surface and its deepest (m), the
     /// soil's push on its face, the shaft's grip along it (+ against its going in) and the wet face's suction (N), the net force
-    /// along the normal with the face's damping (N, below 0 a hold), the soil's resistance before the shaft across (N), the anchor's
+    /// along the normal with the soil's damping (N, below 0 a hold), the soil's resistance before the shaft across (N), the anchor's
     /// friction this step (world N) and the series solve's residual (N).</summary>
     public struct TipSoil
     {
@@ -67,8 +67,9 @@ namespace Fpv450.Sim.Contact
     /// - The shaft (design 2): the soil grips the embedded shaft, r_s·q(z) over πD·dz and, wet, the interface's adhesion c_a·πD·z_e,
     ///   both ways: a stick element along the leg, its spring FrictionStiffnessRatio times the face's unloading stiffness, held to
     ///   H(z_e) = r_s·k_t·πD·z_e²/2 + c_a·πD·z_e, so it adds to the face's resistance on the way in and holds on the way out, falling
-    ///   to nothing as the tip comes out. Wet, the face's suction by the table's cohesive law over A_t (Soil.Cohesion). Nothing is
-    ///   stored but the leg's and the stick's few microjoules: a held leg lets go over its depth, never by a snap.
+    ///   to nothing as the tip comes out. While it holds, the soil's damping c_s over the wall πD·z_e joins the face's, in series with
+    ///   the leg's (w25). Wet, the face's suction by the table's cohesive law over A_t (Soil.Cohesion). Nothing is stored but the
+    ///   leg's and the stick's few microjoules: a held leg lets go over its depth, never by a snap.
     /// - Across (design 3): the anchor holds while the tip is in the soil (z_e &gt; 0) or presses, to μ·Fn + c_a·A_t + P(z_e), P the
     ///   soil before the shaft, Matlock 1970's p_u = (3 + J·z/D)·c_u·D up to 9·c_u·D on c_u = q(z)/N_kt, integrated over the shaft;
     ///   its spring FrictionStiffnessRatio times the face's unloading stiffness in series with the leg's side give.
@@ -261,8 +262,8 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>
         /// Corner c's tip in soil (design 1–3): the series solve with the leg along the soil's normal (its springs this step, as the
-        /// half-skid's: LegGive, the side give by the tilt, the lever's rise, the anchor's stretch), the face's force with its damping,
-        /// the shaft's grip and the suction, and the corner's one point for the legs' law (TipTrial). False leaves the corner to the
+        /// half-skid's: LegGive, the side give by the tilt, the lever's rise, the anchor's stretch), the face's force, the shaft's grip,
+        /// their damping and the suction, and the corner's one point for the legs' law (TipTrial). False leaves the corner to the
         /// leg alone on its points (no soil under the tip, a rigid surface, or an object under it).
         /// </summary>
         bool TipCorner(int c, in FlightState s, ref Corners compression)
@@ -364,14 +365,24 @@ namespace Fpv450.Sim.Contact
             double z = delta - x;
             double force = TipForce(set, t, k, ku, kg, z, out double stiffness, out double bearing, out double grip, out double pull);
 
-            // The face's damping c_s·A_t in series with the leg's while it presses, at its closing speed.
+            // The soil's damping c_s over what of the tip moves it, in series with the leg's, at its closing speed: the face's A_t while
+            // it presses, and the shaft's wall πD·z_e while its grip holds (w25: the grip's stick is the soil around the shaft, and its
+            // spring alone left a tip held by it undamped, a drone at rest on such tips rocking for good); each part's share by its
+            // area, the face's never pulling, the grip's within its hold.
             Double3 point = centre - n * _shapes[i].Radius;
             double vn = Double3.Dot(PointVelocity(s, point), n);
-            double cs = bearing > 0 && set.Damping > 0 ? Series(c0leg, set.Damping * _tipArea) : 0;
-            double face = bearing - cs * vn;
+            double embedded = z > 0 ? z : 0, lateral = TipLateral(set, embedded), hold = TipHold(set, embedded, out _, out _);
+            double faceArea = bearing > 0 ? _tipArea : 0, wall = embedded > 0 && grip < hold && grip > -hold ? TipPi * _spec.ShaftDiameter * embedded : 0;
+            double area = faceArea + wall, cs = area > 0 && set.Damping > 0 ? Series(c0leg, set.Damping * area) : 0, face = bearing, held = grip;
+            if (cs > 0)
+            {
+                face -= cs * vn * (faceArea / area);
+                held -= cs * vn * (wall / area);
+            }
             if (face < 0) face = 0;
-            double fn = face + grip - pull;
-            double embedded = z > 0 ? z : 0, lateral = TipLateral(set, embedded);
+            if (held > hold) held = hold;
+            else if (held < -hold) held = -hold;
+            double fn = face + held - pull;
 
             // The hold's peak and its main part since the face last pressed; a tip out of the soil with nothing holding it lets go.
             if (bearing > 0 && fn > 0) t.Peak = t.PeakDepth = 0;
