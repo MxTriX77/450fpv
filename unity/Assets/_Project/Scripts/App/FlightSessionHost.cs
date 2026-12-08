@@ -17,7 +17,8 @@ namespace Fpv450.App
     /// House's test range or Village's farmland), with
     /// surfaces.json's ground and tether.json's line, each read once,
     /// prepares its flights off the frame (SessionSetup.Prepare, Preparing), then
-    /// starts a flight once the radio is connected (or after StartWaitSeconds on the development keyboard), ticks it
+    /// starts a flight once the radio is connected (or after StartWaitSeconds on the development keyboard), each built off
+    /// the frame and handed over once built (FlightSession.BeginStart, FinishStart: w25-async-start), ticks it
     /// once a frame and ends it when disabled. FlightScene draws it: Session's Poses, State and summary. Without a radio
     /// where the keyboard may not fly, it waits for one; it never gives up on the pilot's radio.
     /// </summary>
@@ -45,6 +46,9 @@ namespace Fpv450.App
 
         // The seed of the start under way, told before its flight is built (FlightSession.Starting); null before it.
         ulong? _starting;
+
+        // The start under way's wall time, from the press to the hand-over, for Player.log (w25-async-start).
+        readonly System.Diagnostics.Stopwatch _startTime = new System.Diagnostics.Stopwatch();
 
         // A flight is wanted: the first once enabled, then one for each Fly. It starts when it can.
         bool _wanted;
@@ -96,7 +100,8 @@ namespace Fpv450.App
         void Update()
         {
             if (Session == null) return;
-            if (_wanted && !Preparing && (AppRadio.Reader.Connected || (Inputs.KeyboardAllowed && Time.unscaledTime - _enabledAt >= StartWaitSeconds)))
+            if (Session.State == SessionState.Starting) Handover();
+            else if (_wanted && !Preparing && (AppRadio.Reader.Connected || (Inputs.KeyboardAllowed && Time.unscaledTime - _enabledAt >= StartWaitSeconds)))
                 Begin();
             Session?.Tick(Keys());
         }
@@ -111,47 +116,70 @@ namespace Fpv450.App
         /// is (or on the development keyboard).</summary>
         public void Fly()
         {
-            if (Session == null || Session.State == SessionState.Flying || Session.State == SessionState.Paused) return;
+            if (Session == null || Session.State == SessionState.Flying || Session.State == SessionState.Paused || Session.State == SessionState.Starting) return;
             _wanted = true;
         }
 
+        // The wanted flight begins: its build off the frame (FlightSession.BeginStart), handed over by Update once built.
         void Begin()
         {
             _wanted = false;
             _starting = null;
+            _startTime.Restart();
             try
             {
-                Session.Start();
-                Logged();
+                Session.BeginStart();
             }
             catch (Exception e)
             {
-                if (Session.Flights > 0)
-                {
-                    Failed(e); // a Restart that waited for the radio, or the setup's Fly: the last flight's summary stays
-                    return;
-                }
-                Problems.Add(e.Message);
-                Debug.LogError("[FlightSessionHost] " + e.Message + Seed());
-                Session.Dispose();
-                Session = null;
+                StartFailed(e);
             }
+        }
+
+        // Each frame while Starting: the built flight handed over on this thread once its build is done (w25-async-start).
+        void Handover()
+        {
+            try
+            {
+                if (Session.FinishStart()) Logged();
+            }
+            catch (Exception e)
+            {
+                StartFailed(e);
+            }
+        }
+
+        // A start that threw, as it began or as its build ended: after a flight, the last flight's summary stays with the
+        // error; the first flight's leaves no session, its error the scene's hint.
+        void StartFailed(Exception e)
+        {
+            if (Session.Flights > 0)
+            {
+                Failed(e); // a Restart, one that waited for the radio, or the setup's Fly: the last flight's summary stays
+                return;
+            }
+            Problems.Add(e.Message);
+            Debug.LogError("[FlightSessionHost] " + e.Message + Seed());
+            Session.Dispose();
+            Session = null;
         }
 
         public void Pause() => Session?.Pause();
         public void Resume() => Session?.Resume();
 
-        /// <summary>Ends the flight by the pilot and starts a new one from the start point (APP-04); without the radio the
-        /// new one is wanted, as Fly's, and starts once the radio is in. A new flight that throws as it starts leaves the
-        /// session Ended with the last flight's summary, StartError set (w24-flight-fixes 1.7).</summary>
+        /// <summary>Ends the flight by the pilot and starts a new one from the start point (APP-04), its build off the frame
+        /// (FlightSession.BeginRestart, w25-async-start): the scene keeps drawing while it builds, and Update hands it over.
+        /// Without the radio the new one is wanted, as Fly's, and starts once the radio is in. While a start is under way,
+        /// nothing: it is the new flight. A new flight that throws as it starts leaves the session Ended with the last
+        /// flight's summary, StartError set (w24-flight-fixes 1.7).</summary>
         public void Restart()
         {
-            if (Session == null) return;
+            if (Session == null || Session.State == SessionState.Starting) return;
             _starting = null;
+            _startTime.Restart();
             try
             {
-                if (Session.Restart()) Logged();
-                else _wanted = true;
+                if (!Session.BeginRestart()) _wanted = true;
             }
             catch (Exception e)
             {
@@ -184,7 +212,8 @@ namespace Fpv450.App
             StartError = null;
             Debug.Log("[Flight] flight " + Session.Flights + " at '" + Session.StartPoint.Name + "' on " + Session.Input + ", legs "
                       + (Session.Choices.Legs ? "on" : "off") + ", payload " + Session.Choices.Payload.ToString("0.0") + " kg, wind " + Session.Choices.Wind
-                      + ", seed 0x" + Session.Seed.ToString("X16") + ", log " + Session.LogPath);
+                      + ", seed 0x" + Session.Seed.ToString("X16") + ", built off the frame in " + _startTime.ElapsedMilliseconds + " ms, log "
+                      + Session.LogPath);
         }
     }
 }

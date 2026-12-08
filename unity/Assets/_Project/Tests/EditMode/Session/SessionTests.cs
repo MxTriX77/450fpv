@@ -1293,6 +1293,159 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
+        // w25-async-start: the app builds each flight off the scene's thread (BeginStart, FinishStart), and that is the same
+        // flight bit for bit: AFlightIsTheSameInUnityAndHeadless's Windy flight over the test range, its wake grid built anew
+        // each time (the kept grid forgotten), has the same records built on a worker as built by Start on this thread.
+        [Test]
+        public void AFlightBuiltOffTheFrameIsTheSameFlight()
+        {
+            FlightWorldChoice range = FlightWorlds.TestRange(RepositoryRoot());
+            int scene = Environment.CurrentManagedThreadId;
+            ulong Flown(bool offTheFrame, out int builtOn)
+            {
+                int on = -1;
+                WakeGridCache.Clear();
+                Rig rig = Make(i =>
+                {
+                    range.ApplyTo(i);
+                    i.Surfaces = _surfaces;
+                    i.Tether = _tether;
+                    i.Choices = new FlightChoices { Legs = true, Payload = 1.0, Wind = WindLevel.Windy };
+                    i.NewSeed = () => 0x450F;
+                    i.Adjust = s => on = Environment.CurrentManagedThreadId;
+                });
+                if (offTheFrame)
+                {
+                    rig.Session.BeginStart();
+                    Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Core), Is.EqualTo((SessionState.Starting, 0, (FlightCore)null)), "Starting, no flight yet");
+                    Handover(rig.Session);
+                }
+                else rig.Session.Start();
+                Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Core.State.Step), Is.EqualTo((SessionState.Flying, 1, 0L)));
+                rig.ArmCycle();
+                for (int ms = 0; ms < 3000; ms += 10)
+                {
+                    rig.Radio.Throttle = ms < 600 ? 0.62 : ms < 1400 ? 0.53 : ms < 2200 ? 0.5 : 0.42;
+                    rig.Radio.Pitch = ms >= 600 && ms < 1000 ? 0.25 : ms >= 1400 && ms < 1800 ? -0.25 : 0;
+                    rig.Run(10);
+                }
+                rig.Session.EndFlight();
+                ulong records = RecordsHash(rig.Session.LogPath, out _, out long steps);
+                TestContext.WriteLine((offTheFrame ? "built off the frame" : "built by Start") + ": " + steps + " steps, records 0x" + records.ToString("X16"));
+                rig.Session.Dispose();
+                builtOn = on;
+                return records;
+            }
+
+            ulong start = Flown(false, out int startOn);
+            ulong offFrame = Flown(true, out int workerOn);
+            Assert.That(startOn, Is.EqualTo(scene), "Start builds on its caller's thread");
+            Assert.That(workerOn, Is.Not.EqualTo(scene), "BeginStart builds on a worker");
+            Assert.That(offFrame, Is.EqualTo(start), "the same flight, bit for bit");
+        }
+
+        // w25-async-start: R while the next flight builds builds no second one (BeginRestart and BeginStart do nothing, Start
+        // and Restart throw), the last flight ended by the pilot as R came and its values kept until the hand-over; the next
+        // flies once, on the radio. A session disposed while Starting flies nothing, whatever its build does after.
+        [Test]
+        public void ASecondRWhileStartingBuildsNoSecondFlight()
+        {
+            using (var gate = new ManualResetEventSlim(false))
+            {
+                int builds = 0, builtOn = -1;
+                Rig rig = Make(i => i.Adjust = s =>
+                {
+                    if (Interlocked.Increment(ref builds) == 1) return; // Start's, on this thread
+                    builtOn = Environment.CurrentManagedThreadId;
+                    gate.Wait();
+                });
+                var seeds = new List<ulong>();
+                rig.Session.Starting = seeds.Add;
+                rig.Session.Start();
+                rig.ArmCycle();
+                rig.Run(100);
+                ulong seed = rig.Session.Seed;
+                string log = rig.Session.LogPath;
+                FlightCore old = rig.Session.Core;
+
+                Assert.That(rig.Session.BeginRestart(), Is.True, "R: the next flight begins");
+                Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Seed, rig.Session.LogPath, rig.Session.Core),
+                    Is.EqualTo((SessionState.Starting, 1, seed, log, old)), "Starting, the last flight's values kept");
+                Assert.That(rig.Session.End.Kind, Is.EqualTo(FlightEndKind.Pilot), "the last flight ended by the pilot");
+                Assert.That(PostFlight.Read(log).Log.Complete, "its log closed");
+                Assert.That(rig.Reader.Inbox, Is.Null, "no flight reads the radio while the next builds");
+
+                Assert.That(rig.Session.BeginRestart(), Is.True, "a second R: the start under way is the next flight");
+                rig.Session.BeginStart();
+                Assert.Throws<InvalidOperationException>(() => rig.Session.Restart());
+                Assert.Throws<InvalidOperationException>(() => rig.Session.Start());
+                rig.Run(50); // the frames tick on
+                Assert.That(rig.Session.FinishStart(), Is.False, "still building");
+                Assert.That((Volatile.Read(ref builds), seeds.Count, rig.Session.State), Is.EqualTo((2, 2, SessionState.Starting)), "one build, one seed told");
+
+                gate.Set();
+                Handover(rig.Session);
+                Assert.That(builtOn, Is.Not.EqualTo(Environment.CurrentManagedThreadId), "built on a worker");
+                Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Seed, rig.Session.Core.State.Step), Is.EqualTo((SessionState.Flying, 2, seeds[1], 0L)));
+                Assert.That(rig.Session.LogPath, Is.Not.EqualTo(log), "a new log");
+                Assert.That(rig.Reader.Inbox, Is.Not.Null, "the new flight reads the radio");
+                rig.Run(50);
+                Assert.That((rig.Session.State, Volatile.Read(ref builds), seeds.Count), Is.EqualTo((SessionState.Flying, 2, 2)), "it flies, once");
+
+                gate.Reset();
+                Assert.That(rig.Session.BeginRestart(), Is.True);
+                rig.Session.Dispose();
+                Assert.That((rig.Session.State, rig.Session.FinishStart(), rig.Reader.Inbox), Is.EqualTo((SessionState.Ended, false, (StickInbox)null)), "disposed while Starting");
+                gate.Set();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                while (Volatile.Read(ref builds) < 3 && watch.ElapsedMilliseconds < 10000) Thread.Sleep(1);
+                Thread.Sleep(50);
+                Assert.That((rig.Session.State, rig.Session.FinishStart(), rig.Session.Flights), Is.EqualTo((SessionState.Ended, false, 2)), "its build flies nothing");
+            }
+        }
+
+        // w25-async-start: a start that throws on its worker leaves the last flight as Start's does (the test above): the
+        // hand-over throws its exception, the session Ended with the last flight's seed, log and summary; the next R starts.
+        [Test]
+        public void AStartThatThrowsOffTheFrameLeavesTheLastFlight()
+        {
+            int builds = 0;
+            Rig rig = Make(i => i.Adjust = s =>
+            {
+                if (Interlocked.Increment(ref builds) == 2) throw new InvalidOperationException("material coordinates must rise");
+            });
+            rig.Session.Start();
+            rig.Run(100);
+            ulong seed = rig.Session.Seed;
+            string log = rig.Session.LogPath;
+
+            Assert.That(rig.Session.BeginRestart(), Is.True);
+            var e = Assert.Throws<InvalidOperationException>(() => Handover(rig.Session));
+            Assert.That(e.Message, Is.EqualTo("material coordinates must rise"));
+            Assert.That((rig.Session.State, rig.Session.Flights, rig.Session.Seed, rig.Session.LogPath, rig.Session.End.Kind),
+                Is.EqualTo((SessionState.Ended, 1, seed, log, FlightEndKind.Pilot)), "the last flight, ended by the pilot, as it was");
+            Assert.That(rig.Reader.Inbox, Is.Null, "no flight reads the radio");
+            Assert.That(rig.Session.ReadSummary().Log.Complete, "its summary reads");
+
+            Assert.That(rig.Session.BeginRestart(), Is.True, "the next R starts");
+            Handover(rig.Session);
+            Assert.That((rig.Session.State, rig.Session.Flights), Is.EqualTo((SessionState.Flying, 2)));
+            rig.Run(50);
+            Assert.That(rig.Session.State, Is.EqualTo(SessionState.Flying));
+            rig.Session.Dispose();
+        }
+
+        // The scene's frames while the next flight builds: FinishStart each, until it hands the flight over.
+        static void Handover(FlightSession session)
+        {
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            while (!session.FinishStart())
+            {
+                if (watch.ElapsedMilliseconds > 60000) Assert.Fail("the build did not end in 60 s");
+                Thread.Sleep(1);
+            }
+        }
+
         // The test radio's layout as a calibration: AETR on channels 1–4, the arm on channel 5, and the restart switch on
         // channel 6 (on near its top) or none.
         static CalibrationProfile Tx12Profile(bool restart)
