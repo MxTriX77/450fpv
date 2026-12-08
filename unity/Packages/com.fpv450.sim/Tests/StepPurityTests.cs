@@ -75,21 +75,32 @@ namespace Fpv450.Sim.Tests
         {
             string runtime = RuntimeDirectory();
             var violations = new List<string>();
+            var used = new bool[Allowed.GetLength(0)];
             int files = 0;
             foreach (string folder in StepFolders)
             {
                 string dir = Path.Combine(runtime, folder);
-                if (!Directory.Exists(dir)) continue;
+                if (!Directory.Exists(dir))
+                {
+                    // A folder renamed or gone would leave the step's code unscanned (r0-safety-net 2.6).
+                    violations.Add(folder + "/ is a step folder that does not exist: fix or remove it in StepFolders");
+                    continue;
+                }
                 string[] paths = Directory.GetFiles(dir, "*.cs", SearchOption.AllDirectories);
                 Array.Sort(paths, StringComparer.Ordinal);
                 foreach (string path in paths)
                 {
                     files++;
                     string relative = path.Substring(runtime.Length + 1).Replace('\\', '/');
-                    foreach (string v in Scan(relative, File.ReadAllText(path)))
+                    foreach (string v in Scan(relative, File.ReadAllText(path), used))
                         violations.Add(v);
                 }
             }
+            // A row whose file no longer trips its rule is stale: it would let the rule back into that file unseen
+            // (r0-safety-net 2.6).
+            for (int i = 0; i < used.Length; i++)
+                if (!used[i])
+                    violations.Add(Allowed[i, 0] + " [" + Allowed[i, 1] + "] is allowed, but the file no longer trips the rule: remove the row");
             Assert.That(files, Is.GreaterThanOrEqualTo(10), "the scan must see the flight core's files");
             Assert.That(violations, Is.Empty, string.Join("\n", violations));
         }
@@ -155,26 +166,31 @@ namespace Fpv450.Sim.Tests
             return found;
         }
 
-        static List<string> Scan(string relative, string source)
+        // The lines that trip a rule the file has no row for; each row the file does trip is marked in used.
+        static List<string> Scan(string relative, string source, bool[] used = null)
         {
             var found = new List<string>();
             string[] lines = StripCommentsAndLiterals(source).Split('\n');
             foreach (Rule rule in Rules)
             {
-                if (IsAllowed(relative, rule.Id)) continue;
+                int row = AllowedRow(relative, rule.Id);
                 for (int i = 0; i < lines.Length; i++)
-                    if (rule.Pattern.IsMatch(lines[i]))
-                        found.Add(relative + ":" + (i + 1) + " [" + rule.Id + "] " + lines[i].Trim());
+                {
+                    if (!rule.Pattern.IsMatch(lines[i])) continue;
+                    if (row < 0) found.Add(relative + ":" + (i + 1) + " [" + rule.Id + "] " + lines[i].Trim());
+                    else if (used != null) used[row] = true;
+                }
             }
             return found;
         }
 
-        static bool IsAllowed(string relative, string rule)
+        // The row that allows the file the rule, or −1.
+        static int AllowedRow(string relative, string rule)
         {
             for (int i = 0; i < Allowed.GetLength(0); i++)
                 if (Allowed[i, 0] == relative && Allowed[i, 1] == rule)
-                    return true;
-            return false;
+                    return i;
+            return -1;
         }
 
         // Comments become nothing and string or character literals become empty ones; line breaks stay, so line
