@@ -9,17 +9,25 @@
 # Off the list, passing since model 112: TipTests.ALandingOnSodHasTheDronesWeight (2.028 against at most 1.0 on 111; the canister's
 # hang alone or #339's contact fixes alone each make it pass) and TipTests.TipsInTheSoilHoldAPushAcross (1.035 against under 0.05 on
 # 111, 0.613 with the canister alone; #339's soil damping over a gripped tip's shaft, 8611ad86, makes it pass).
+# Model 113's re-record (w26-pid-wobble 1.2, the board's gyro): no name added or removed; the three held range names' model-113 values
+# are in their reasons, for the capsule-carry fix to re-pin from.
 # Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
 # The carry is this audit's whole move: model 22's drone's range flight leaves model 25's pin at step 9142 (at most 0.17 mm and 0.05°).
+# Model 113: it flies model 112's gyro (an older record), so the board's gyro does not move it: the range reads 0x4DA7F341C2742D77
+# against model 25's 0x0D5350CB2E68C6B8.
 Fpv450.Sim.Tests.GoldenFlightTests.OnModel22sDroneEachGoldenIsModel25s
 # Red since the base: its at-rest check, 16.3 mm/s at 12 s against the landings' 1 cm/s (15.5 on 111), fails before its pin. Its pin is
 # also held at model 111's for the capsule-carry fix (PR #339's carry, 58533438), which moves it from step 9171.
+# Model 113: the flight is 0xFF2E6AC731C5E329 (model 112's, 0x8D0D6E817EA1CE40, is GoldenFlights.Model112RangeHash, which the fix
+# re-pins too). Its at-rest check now passes (0.218 mm/s at 12 s, on 10 pairs 0.1778 m up), so it fails on the held pin alone.
 Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
 # Held for the capsule-carry fix (PR #339's carry, 58533438): its capacity and chatter regression, ThroughItsDoorNothingTouchesTheDoorway.
 # The carry is this audit's whole move: the range flight in Rain without the area laws leaves model 32's pin at step 9226 (at most
 # 30.6 mm and 8.9°); dry it is still model 32's.
+# Model 113: it flies model 112's gyro (an older record), so the board's gyro does not move it: in Rain 0x8C54AFFC68926AFD against
+# model 32's 0x20B0DB29D33AD18E; dry still model 32's.
 Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheAreaLawsTheRangeGoldenIsModel32s
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
