@@ -300,3 +300,15 @@ The board reads 0.20 ms after the ramp (0.6° at the 8.1 Hz crossover): the ramp
 - **The new bound.** `flightbench --shake` restates the row as at least 93 % over the six cells. A fresh 120 seeds falls under it (670 of 720) 0.06 % of the time; "nearly every" (684) would fail 13 % of the time.
 - **What fails it.** Without the protection the drone tilts further than itself on none.
 - **Still to restate.** The airframe-effects spec of `p7b-airframe` states this row as "nearly every"; its wording is the orchestrator's to restate.
+
+### The causes behind 1.6a's re-read of design §8 and D-TBD-2
+
+1.6a's bench (`loop-choice.md` §2, §4) found five of the design's numbers stale. Their causes, measured on model 113:
+
+| Number | Flown (1.6a) | Cause |
+|---|---|---|
+| Light hover, "0.036° on either loop" | 0.046° / 0.056° | The wake alone drives it: 0.0003° / 0.0005° with it off; Calm and still air within 0.4 %. The map's peaks are 3.25 at 7.9 Hz and 5.77 at 9.1 Hz, not 2.9 and 4.7. The 6–14 Hz band under the wake (corner 15 Hz) puts the loop at 1.16 × the numbers. |
+| 75 % climb, 0.05° / 0.05–0.07° | 0.038° / 0.057° | The climb's inflow, as in the punch (seed 1, frozen maps). Numbers: 5.1 at 8.8 Hz static → 3.9–4.3 at 1–4 s, 8–17 m/s up. Loop: 17.6 at 10.2 Hz → 7.8–10.2. |
+| The step "keeps its 34 %" | 31.3 % | The 34 % is `PropulsionTests`' comment, an older model's. The test prints 31.3 %. |
+| The loop's step "past D-045's band" | 38.3 %, inside | It started from the 34 %; × 1.34 adds 7 points to 31.3 %. |
+| The cruise band "up about a third" | × 1.26 / × 1.29 in 6–14 Hz | The band rises by the loop's sensitivity under the wake: × 1.21 (0.8 kg) and × 1.19 (3 kg) on the cruise's maps (wake corner 31 Hz), not by the gain's 1.34. |
