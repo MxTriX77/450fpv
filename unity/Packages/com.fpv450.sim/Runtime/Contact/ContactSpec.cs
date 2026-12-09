@@ -369,6 +369,16 @@ namespace Fpv450.Sim.Contact
         /// (tag 42); a log without it flew model 115's.</summary>
         public bool LayerFace = true;
 
+        /// <summary>The contacts' passes in a step that touches (w26-contact-step 1.15, D-163, design §4.3): a step in which a pair
+        /// touches, or may touch at its closing speed, runs ContactModel.Forces and the rigid body this many times at the step over it,
+        /// the step's other forces held, each pass's depths read against the latched planes and the held ground samples and its touches
+        /// made and broken by them (ContactModel.Step); one world sweep a step. The 1 ms step itself never varies (PHB-01). 4 is the
+        /// proof's (derived: `ContactStepTests`, every drop within its tolerance of the 1/16 ms run). 1: model 116's one pass, the
+        /// known-wrong: on asphalt the touch is felt only from the step after it and the leg's damper reads the speed half a step
+        /// behind its spring, a peak load 3.5–3.9 % over the finer run's. The header records it in its own entry (tag 44); a log
+        /// without it flew 1.</summary>
+        public int SubSteps = 4;
+
         /// <summary>The props meet the stems (w9-village-physics 2.2, PropStems): a map's stem field and its drawn straws and stems,
         /// laid over by the slipstream, pushed aside by a leaning or slow blade, the rest cut and paid for. On for every flight; off
         /// only for the kept audits of earlier models and a known-wrong's comparison.</summary>

@@ -209,6 +209,7 @@ namespace Fpv450.Sim.Contact
             public Double3 P, N, Entry; // the plane, and the normal the part came in by
             public bool Latched, Flipped, Seen, Touching, Suppressed;
             public bool Beside;         // its part's core left a round member's side this step (RollOff): not pressed, its latch let go
+            public bool Carried;        // a capsule's touch a sphere of its part carries whole at a pass's pose (Redepth): held aside
             public double Depth;        // at the pose Sense last saw, m (a carried capsule's touch: past its Carry)
             public double Slack;        // a blade's overlap its spring does not read: what it came back to rest in, as it shrinks since, m
             public double Carry;        // a capsule's touch: the depth of the sphere of its part that carries it (SameSupport), m; 0 none
@@ -285,7 +286,11 @@ namespace Fpv450.Sim.Contact
         readonly Row[] _byMaterial;     // world material id → its row
         readonly Row _groundRow;
         double _massShare;              // m·share, kg, for the damping ratios (a loose piece's own, Reuse)
-        readonly double _dt;            // the step it is called at: the flight's 1 ms, a loose piece's sub-step
+        readonly double _dt;            // the step between two Senses: the flight's 1 ms, a loose piece's sub-step
+        double _pass;                   // the pass Forces is called at: _dt, or a step's passes' share of it (Step)
+        bool _lastPass = true;          // Forces is the step's last pass: the bells' step into the rotors (Step)
+        int _passUnits;                 // the impact window's count a pass takes off it: SubSteps a whole step, 1 a pass of Step's
+        readonly byte[] _plane;         // a support's ground the passes read, by shape: 0 none (a hole), Sampled or Swept (Redepth)
         readonly StaticContact[] _buf = new StaticContact[Buffer];
         int _mostContacts, _lostContacts; // the most one sweep has found, and the contacts dropped so far (MostContacts, LostContacts)
         readonly XZ[] _at;
@@ -419,8 +424,9 @@ namespace Fpv450.Sim.Contact
             FlightRandom random = null, double dt = FlightCore.Dt)
         {
             _stroke = stroke;
-            _dt = dt;
+            _dt = _pass = dt;
             _spec = (spec ?? throw new ArgumentNullException(nameof(spec))).Clone();
+            _passUnits = Units;
             _world = world ?? throw new ArgumentNullException(nameof(world));
             _terrain = !_world.Geometry(WorldIds.Ground, 0, out _);
             _shapes = _spec.Shapes;
@@ -430,6 +436,7 @@ namespace Fpv450.Sim.Contact
             _count = new int[n];
             _crownPair = new int[n];
             _ground = new Pair[n];
+            _plane = new byte[n];
             _order = new int[n];
             int at = 0, supports = 0;
             for (int pass = 0; pass < 3; pass++)
@@ -1303,7 +1310,7 @@ namespace Fpv450.Sim.Contact
                         {
                             double y = s.Attitude.InverseRotate(p.Point - s.Position).Y;
                             _health.Scrape(bell, fn, s.RotorSpeed[bell] * _bells.Radius(bell), DetMath.Min(y - _bells.Lip(bell), _bells.Top(bell) - y),
-                                _soil[p.Surface], _dt);
+                                _soil[p.Surface], _pass);
                         }
                         // The ring's share of the pair's load goes to the shaft (p7f-damage 1.6); past the gap the teeth carry the rest.
                         if (_shafts != null && fn > 0 && ringLoad > 0)
@@ -1344,7 +1351,7 @@ namespace Fpv450.Sim.Contact
             }
 
             _shafts?.Finish(s, events);
-            _bells?.Finish(s, _dt, ref trace, events);
+            if (_lastPass) _bells?.Finish(s, _dt, ref trace, events); // the step's bells into the rotors, once a step (Step)
             if (series) LegSums(s, axis, com, ref f, ref m, ref load, ref touching, ref strongest, ref strongestPair, ref strongestForce, events);
             LegTrace(ref trace);
             if (_restLoads != null) RestTrace(ref trace);
@@ -1365,7 +1372,7 @@ namespace Fpv450.Sim.Contact
             if (_impactLeft > 0)
             {
                 _impactPeak = DetMath.Max(_impactPeak, accel);
-                _impactImpulse = _impactImpulse + f * _dt;
+                _impactImpulse = _impactImpulse + f * _pass;
                 _lastPeak = _impactPeak;
                 _lastImpulse = _impactImpulse.Length();
             }
@@ -1374,7 +1381,7 @@ namespace Fpv450.Sim.Contact
                 ref Pair p = ref strongestPair < 0 ? ref _ground[strongest] : ref _pairs[strongest * PairsPerShape + strongestPair];
                 Crash(ref s, events, strongest, p, CrashCause.Acceleration, p.MadeSpeed);
             }
-            if (_impactLeft > 0 && --_impactLeft == 0)
+            if (_impactLeft > 0 && (_impactLeft -= _passUnits) <= 0)
             {
                 _impact.A = _impactPeak;
                 _impact.B = _impactImpulse.Length();
@@ -1689,9 +1696,9 @@ namespace Fpv450.Sim.Contact
                             if (k < 0 ? role != ContactRole.Support || !p.Touching : !p.Touching || p.Suppressed) continue;
                             if (frame)
                                 FrameLeverTrial(ref p, s, axis, _frameAxis[c], sum, push, ka, ca, ks, _spec.LegLeverLength, _frameGive[c], _spec.LegFrameLeverLength,
-                                    cap, anchor, cl, clf, moved, along, across, _dt, ref tube, ref side, ref tubeF, ref sideF, ref lean);
+                                    cap, anchor, cl, clf, moved, along, across, _pass, ref tube, ref side, ref tubeF, ref sideF, ref lean);
                             else
-                                LeverTrial(ref p, s, axis, sum, push, ka, ca, ks, _spec.LegLeverLength, cap, anchor, cl, moved, along, across, _dt,
+                                LeverTrial(ref p, s, axis, sum, push, ka, ca, ks, _spec.LegLeverLength, cap, anchor, cl, moved, along, across, _pass,
                                     ref tube, ref side, ref lean, _tips != null ? PlayRadius(c) : 0);
                         }
                     }
@@ -1712,11 +1719,11 @@ namespace Fpv450.Sim.Contact
                     ContactRole role = _shapes[i].Role;
                     if (_shapes[i].Corner != c || role != ContactRole.Support && role != ContactRole.Skid) continue;
                     if (role == ContactRole.Support && _ground[i].Touching)
-                        Trial(ref _ground[i], s, up, sum, push, ka, ca, kl, cl, moved, along, across, _dt, frame, klf, clf, _frameAxis[c]);
+                        Trial(ref _ground[i], s, up, sum, push, ka, ca, kl, cl, moved, along, across, _pass, frame, klf, clf, _frameAxis[c]);
                     for (int k = 0; k < _count[i]; k++)
                     {
                         ref Pair p = ref _pairs[i * PairsPerShape + k];
-                        if (p.Touching && !p.Suppressed) Trial(ref p, s, up, sum, push, ka, ca, kl, cl, moved, along, across, _dt, frame, klf, clf, _frameAxis[c]);
+                        if (p.Touching && !p.Suppressed) Trial(ref p, s, up, sum, push, ka, ca, kl, cl, moved, along, across, _pass, frame, klf, clf, _frameAxis[c]);
                     }
                 }
                 CapCrown(c, s);
@@ -2591,7 +2598,7 @@ namespace Fpv450.Sim.Contact
             f = f + force;
             m = m + Double3.Cross(s.Attitude.InverseRotate(p.Point - p.Stretch - s.Position) - com, s.Attitude.InverseRotate(force));
             touching++;
-            p.Impulse += fn * _dt;
+            p.Impulse += fn * _pass;
             if (fn > p.PeakForce) p.PeakForce = fn;
             if (fn > strongestForce)
             {
@@ -3021,12 +3028,12 @@ namespace Fpv450.Sim.Contact
             if (!(p.Depth > 0)) return default;
             double w = p.Depth / total, share = fn * w;
             Double3 ft = slip ? Slip(ref p, share, v, row)
-                : Friction(ref p, share, _spec.FrictionStiffnessRatio * kn * w, DetMath.Sqrt(_spec.FrictionStiffnessRatio) * cn * w, v, row, _dt);
+                : Friction(ref p, share, _spec.FrictionStiffnessRatio * kn * w, DetMath.Sqrt(_spec.FrictionStiffnessRatio) * cn * w, v, row, _pass);
             Double3 fw = p.N * share + ft;
             f = f + fw;
             m = m + Double3.Cross(s.Attitude.InverseRotate(p.Point - s.Position) - com, s.Attitude.InverseRotate(fw));
             touching++;
-            p.Impulse += share * _dt;
+            p.Impulse += share * _pass;
             if (share > p.PeakForce) p.PeakForce = share;
             if (share > strongestForce)
             {
@@ -3454,7 +3461,7 @@ namespace Fpv450.Sim.Contact
             if (!series)
             {
                 ref Pair credit = ref obj == WorldIds.Ground ? ref _ground[k.End] : ref soil;
-                credit.Impulse += fn * _dt;
+                credit.Impulse += fn * _pass;
                 if (fn > credit.PeakForce) credit.PeakForce = fn;
                 if (fn > strongestForce)
                 {
@@ -3678,7 +3685,7 @@ namespace Fpv450.Sim.Contact
                         p.Anchored = true;
                         p.Sliding = false;
                     }
-                    else p.Stretch = p.Stretch + vt * _dt;
+                    else p.Stretch = p.Stretch + vt * _pass;
                     p.Stretch = p.Stretch - pn * Double3.Dot(pn, p.Stretch);
                     Double3 d = pn * x - p.Stretch;
                     double a = Double3.Dot(up, d) - along, va = Double3.Dot(up, v);
@@ -3764,7 +3771,7 @@ namespace Fpv450.Sim.Contact
             m = m + Double3.Cross(s.Attitude.InverseRotate(q.Point - q.Stretch - s.Position) - com, s.Attitude.InverseRotate(force));
             touching++;
             ref Pair credit = ref sp.Pair < 0 ? ref _ground[sp.Shape] : ref _pairs[sp.Shape * PairsPerShape + sp.Pair];
-            credit.Impulse += fn * _dt;
+            credit.Impulse += fn * _pass;
             if (fn > credit.PeakForce) credit.PeakForce = fn;
             if (fn > strongestForce)
             {
@@ -4109,6 +4116,7 @@ namespace Fpv450.Sim.Contact
                 g.Depth = hole ? -1 : Sunk(gs, x.Y, _shapes[i].Radius); // K§7.1 step 2
                 g.Point = new Double3(x.X, hole ? x.Y : gs.Height, x.Z);
                 g.P = g.Point;
+                _plane[i] = hole ? (byte)0 : Sampled;
                 if (!_terrain) Transition(ref g, i, now, events, false); // on a terrain its own sweep finishes it (TerrainGround)
             }
 
@@ -4138,6 +4146,163 @@ namespace Fpv450.Sim.Contact
                 if (found > Buffer) Lost(events, i, found - Buffer);
                 if (_terrain && shape.Role == ContactRole.Support) TerrainGround(i, found < Buffer ? found : Buffer, after, now, events);
                 Update(i, found < Buffer ? found : Buffer, after, now, events);
+            }
+        }
+
+        // ---- The step's passes (w26-contact-step 1.15, D-163, design §4.3) ----------------------------------------------------
+
+        /// <summary>A pair its closing speed brings within this of touching by the step's end takes the step in passes, m (assumed: well
+        /// past what the step's change of speed adds to its approach, ½·a·dt² = 0.5 mm at 1,000 m/s², and the body's turn across the
+        /// shapes' reach at 10 rad/s, 0.03 mm; a pair farther off is not met in the step).</summary>
+        public const double PassReach = 0.001;
+
+        // The impact window's count a whole step takes off it (ContactSpec.SubSteps, at least 1): a pass of Step's takes 1.
+        int Units => _spec.SubSteps > 1 ? _spec.SubSteps : 1;
+
+        /// <summary>
+        /// The passes the step from s takes (ContactSpec.SubSteps, design §4.3): SubSteps when a pair touches, or a support's ground or
+        /// a pair lies within PassReach of touching at the step's end on its closing speed now, or a leg's tip or half-skid is in its
+        /// soil, or a corner clings to a wet layer; else 1, the step as model 116 flew it (a step in the air keeps its bits).
+        /// </summary>
+        public int Passes(in FlightState s)
+        {
+            int n = Units;
+            if (n == 1) return 1;
+            for (int c = 0; c < 4; c++)
+                if (_tips != null && _tips[c].Engaged || _skids != null && _skids[c].Engaged || _cling != null && _cling[c] > 0) return n;
+            for (int k = 0; k < _supports.Length; k++)
+            {
+                int i = _supports[k];
+                if (!_off[i] && (_ground[i].Touching || _plane[i] != 0 && Near(s, _ground[i]))) return n;
+            }
+            for (int i = 0; i < _shapes.Length; i++)
+            {
+                if (_off[i] || _shapes[i].Role == ContactRole.Disc) continue;
+                for (int k = 0; k < _count[i]; k++)
+                {
+                    ref Pair p = ref _pairs[i * PairsPerShape + k];
+                    if (!p.Suppressed && (p.Touching || Near(s, p))) return n;
+                }
+            }
+            return 1;
+        }
+
+        // A support's ground in the passes (_plane): its sample's plane, the point under the support's centre as Sense takes it (K§7.1
+        // step 2), or the plane its terrain sweep found, the point along its normal (TerrainGround's Depth).
+        const byte Sampled = 1, Swept = 2;
+
+        // A pair its closing speed now brings within PassReach of touching by the step's end.
+        bool Near(in FlightState s, in Pair p) => p.Depth - Opening(s, p) * _dt > -PassReach;
+
+        /// <summary>
+        /// One step of the contacts and the rigid body in passes (design §4.3, the proof's chain), passes 1 or SubSteps: each pass
+        /// Forces on the state as it is (the pairs' depths at its pose), then the rigid body over the pass by the step's other forces,
+        /// held (force, world N, and moment, body N·m about the centre of mass: the propulsion's, the air's, the line's), with the
+        /// contacts'; then the depths and touches at the moved pose (Redepth) for the next pass. One world sweep a step: the caller's
+        /// Sense after it, from the step's start. A leg or a T-joint that lets go in a pass (RestructurePending) holds that pass's
+        /// forces through the step's rest, as a step of one pass holds its own: its pieces leave after the move. Returns in force and
+        /// moment the passes' mean with the contacts' (the step's impulse over the step); the trace's contact force and moment are the
+        /// passes' mean, its other fields the last pass's. pass, when given, sees each pass's end by its index (a test's peaks).
+        /// Allocates nothing.
+        /// </summary>
+        public void Step(ref FlightState s, in MassProperties body, int passes, ref Double3 force, ref Double3 moment, ref StepTrace trace,
+            StepEvents events, Action<int> pass = null)
+        {
+            if (passes != 1 && passes != Units) throw new ArgumentOutOfRangeException(nameof(passes), "a step takes 1 pass or ContactSpec.SubSteps");
+            Double3 f0 = force, m0 = moment, f = force, m = moment, sumF = default, sumM = default, sumCF = default, sumCM = default;
+            _pass = _dt / passes;
+            _passUnits = Units / passes;
+            bool held = false;
+            for (int j = 0; j < passes; j++)
+            {
+                _lastPass = j == passes - 1;
+                if (!held)
+                {
+                    f = f0;
+                    m = m0;
+                    Forces(ref s, body, ref f, ref m, ref trace, events);
+                }
+                else if (_lastPass) _bells?.Finish(s, _dt, ref trace, events);
+                RigidBody.Step(ref s, in body, FlightCore.Gravity + f * body.InverseMass, m, _pass);
+                sumF = sumF + f;
+                sumM = sumM + m;
+                sumCF = sumCF + trace.ContactForce;
+                sumCM = sumCM + trace.ContactMoment;
+                held = _restructure;
+                if (!_lastPass && !held) Redepth(s, events);
+                pass?.Invoke(j);
+            }
+            _pass = _dt;
+            _passUnits = Units;
+            _lastPass = true;
+            if (passes == 1)
+            {
+                // As Forces left them.
+                force = f;
+                moment = m;
+                return;
+            }
+            double share = 1.0 / passes;
+            force = sumF * share;
+            moment = sumM * share;
+            trace.ContactForce = sumCF * share;
+            trace.ContactMoment = sumCM * share;
+        }
+
+        // The pairs at a pass's pose (design §4.3): each support's ground against the plane its last sample or sweep held, then each
+        // shape's pairs in Sense's order (the spheres before the capsules) against their latched planes as Update reads them (a round
+        // member's own depth, a crown's reach, a blade's slack, a capsule's touch past the depth of the sphere of its part that bears
+        // beside it, SameSupport, or held aside while that sphere carries it whole), and the touches made or broken there
+        // (Transition, its events in the step). No sweep, no latch and no new pair: those are Sense's, once a step. A half-skid's
+        // ground node stays as the last Sense left it (the skids' fixture).
+        void Redepth(in FlightState now, StepEvents events)
+        {
+            for (int k = 0; k < _supports.Length; k++)
+            {
+                int i = _supports[k];
+                if (_off[i] || _plane[i] == 0) continue;
+                ref Pair g = ref _ground[i];
+                Double3 a = World(now, _shapes[i].A);
+                if (_plane[i] == Swept) Depth(ref g, new Capsule(a, a, _shapes[i].Radius));
+                else
+                {
+                    // Sunk on the held sample's plane: r − n·(a − P), its point the plane's under a (Sense's at the sample's own).
+                    double h = Double3.Dot(g.N, a - g.P);
+                    g.Depth = _shapes[i].Radius - h;
+                    g.Point = new Double3(a.X, a.Y - h / g.N.Y, a.Z);
+                }
+                Transition(ref g, i, now, events, false);
+            }
+            for (int o = 0; o < _order.Length; o++)
+            {
+                int i = _order[o];
+                ContactShape shape = _shapes[i];
+                if (_off[i] || shape.Role == ContactRole.Disc || _count[i] == 0) continue;
+                var part = new Capsule(World(now, shape.A), World(now, shape.B), shape.Radius);
+                bool blade = shape.Role == ContactRole.Blade, capsule = !Same(shape.A, shape.B);
+                for (int k = 0; k < _count[i]; k++)
+                {
+                    ref Pair p = ref _pairs[i * PairsPerShape + k];
+                    if (p.Suppressed && !p.Carried) continue;
+                    Depth(ref p, part);
+                    Member(ref p, part);
+                    CrownRow crown = RowOf(p).Crown;
+                    if (crown != null) Yield(ref p, crown.TwigReach);
+                    if (blade) p.Slack = DetMath.Min(p.Slack, DetMath.Max(p.Depth, 0));
+                    if (capsule)
+                    {
+                        var at = new StaticContact { Point = p.Point, Distance = -p.Depth, Object = p.Object, Shape = p.Shape };
+                        p.Carry = SameSupport(i, at, out p.CarryPoint, out p.CarryN);
+                        p.Carried = p.Suppressed = p.Carry > 0 && !(p.Depth - p.Carry > SeamTie);
+                        if (p.Carried)
+                        {
+                            if (p.Touching) Broken(ref p, i, now.Step, events);
+                            continue;
+                        }
+                        if (p.Carry > 0) p.Depth -= p.Carry;
+                    }
+                    Transition(ref p, i, now, events, true);
+                }
             }
         }
 
@@ -4196,6 +4361,7 @@ namespace Fpv450.Sim.Contact
                 g.N = _buf[j].Normal;
                 g.P = _buf[j].Point;
                 Depth(ref g, part);
+                _plane[i] = Swept;
                 break;
             }
             Transition(ref g, i, now, events, false);
@@ -4215,6 +4381,7 @@ namespace Fpv450.Sim.Contact
             {
                 _pairs[first + k].Seen = false;
                 _pairs[first + k].Suppressed = false;
+                _pairs[first + k].Carried = false;
             }
             // Inside a layer's piece the part presses the face it came into the layer by, before any rule here reads the contacts.
             if (_spec.LayerFace)
@@ -4763,7 +4930,7 @@ namespace Fpv450.Sim.Contact
         void StartImpact(in FlightEvent cause, double speed)
         {
             if (_impactLeft > 0) return;
-            _impactLeft = (int)(_spec.ImpactWindow / _dt + 0.5);
+            _impactLeft = (int)(_spec.ImpactWindow / _dt + 0.5) * Units; // in passes of Step's (Units a whole step)
             _impactPeak = 0;
             _impactImpulse = default;
             _impacts++;

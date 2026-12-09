@@ -692,20 +692,42 @@ namespace Fpv450.Sim.Flight
             force = force + airWorld;
             moment = moment + airMoment;
             _phases?.Mark(StepPhase.Forces);
-            if (_contacts != null) _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
-            Guard(force, moment, s, "contacts");
-            _phases?.Mark(StepPhase.Rest);
-            if (_tether != null) TetherForce(s, body, ref force, ref moment);
-            Guard(force, moment, s, "tether");
+            FlightState was;
+            int passes = _contacts != null ? _contacts.Passes(s) : 1;
+            if (passes > 1)
+            {
+                // A step that touches (ContactSpec.SubSteps, w26-contact-step 1.15, D-163): the contacts and the rigid body in passes,
+                // the line's pull from the last step's end held through them with the step's other forces; one sweep after.
+                _phases?.Mark(StepPhase.Rest);
+                if (_tether != null) TetherForce(s, body, ref force, ref moment);
+                Guard(force, moment, s, "tether");
+                _phases?.Mark(StepPhase.Forces);
+                was = s;
+                _contacts.Step(ref s, body, passes, ref force, ref moment, ref _trace, _events);
+                Guard(force, moment, s, "contacts");
+                Guard(default, default, s, "rigid body");
+                _phases?.Mark(StepPhase.Rest);
+                // The airframe's modes under the step's mean load, as below.
+                if (_modes != null)
+                    _modes.Advance(ref s.ModeShape, ref s.ModeRate, out _modeAccel, _rotorThrust, was.Attitude.InverseRotate(force), moment, Dt);
+            }
+            else
+            {
+                if (_contacts != null) _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
+                Guard(force, moment, s, "contacts");
+                _phases?.Mark(StepPhase.Rest);
+                if (_tether != null) TetherForce(s, body, ref force, ref moment);
+                Guard(force, moment, s, "tether");
 
-            // The airframe's modes under the rotors' thrust and the relief of the body's whole load (AirframeModes).
-            if (_modes != null)
-                _modes.Advance(ref s.ModeShape, ref s.ModeRate, out _modeAccel, _rotorThrust, s.Attitude.InverseRotate(force), moment, Dt);
+                // The airframe's modes under the rotors' thrust and the relief of the body's whole load (AirframeModes).
+                if (_modes != null)
+                    _modes.Advance(ref s.ModeShape, ref s.ModeRate, out _modeAccel, _rotorThrust, s.Attitude.InverseRotate(force), moment, Dt);
 
-            // Semi-implicit Euler (RigidBody): the velocities first, then the positions with the new velocities.
-            FlightState was = s;
-            RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
-            Guard(default, default, s, "rigid body");
+                // Semi-implicit Euler (RigidBody): the velocities first, then the positions with the new velocities.
+                was = s;
+                RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
+                Guard(default, default, s, "rigid body");
+            }
             _trace.NetForce = force + Gravity * body.Mass;
             _trace.NetMoment = moment;
             // The moment the board's gyro holds through the next step's sub-steps: all but the rotors' own (Propel).
@@ -797,10 +819,9 @@ namespace Fpv450.Sim.Flight
             for (int k = 0; k < SettleSteps; k++)
             {
                 Double3 force = default, moment = default;
-                _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
-                Guard(force, moment, s, "contacts");
                 FlightState was = s;
-                RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
+                _contacts.Step(ref s, body, _contacts.Passes(s), ref force, ref moment, ref _trace, _events); // in passes as it touches (Advance)
+                Guard(force, moment, s, "contacts");
                 Guard(default, default, s, "rigid body");
                 s.Step++;
                 _contacts.Sense(was, ref s, _events);
