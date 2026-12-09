@@ -285,6 +285,218 @@ namespace Fpv450.Sim.Tests
             if (sink == 0) Assert.That(worstMoment, Is.LessThan(0.5), "at rest the moment runs on too: the springs' 2 N a step at their levers");
         }
 
+        // One model through the cap's first touch: the legs-off drone level over the floor, its canister's aft cap (coil_aft) 0.3 mm
+        // clear of it at first, sinking 10 µm a step and creeping 1 µm a step across (x). Each step's contact force across (N, world
+        // x) at its pose, and the shapes whose pairs were made and broken after the first Sense.
+        static double[] SinkingAcross(bool byDepth, List<string> made, List<string> broken)
+        {
+            const double sink = 1e-5, creep = 1e-6;
+            DroneSpec spec = RepositoryDrone.Spec();
+            MaterialRow[] m = Materials(out ulong h);
+            Loadout off = spec.Nominal;
+            off.Legs = false;
+            ContactSpec contacts = spec.BuildContacts(off, m, h);
+            contacts.SupportByDepth = byDepth;
+            MassModel mass = spec.BuildMass(off);
+            ContactShape aft = Array.Find(contacts.Shapes, x => x.Name == "coil_aft");
+            var model = new ContactModel(contacts, FlightWorld.Floor(), mass.Properties.Mass, random: new FlightRandom(1));
+            var s = new FlightState
+            {
+                Attitude = Quat.Identity, Position = new Double3(0, aft.Radius - aft.A.Y + 3e-4, 0),
+                Velocity = new Double3(creep / FlightCore.Dt, -sink / FlightCore.Dt, 0),
+            };
+            var events = new StepEvents();
+            model.Sense(s, ref s, events);
+            var across = new double[60];
+            for (int k = 0; k < across.Length; k++)
+            {
+                Double3 f = default, moment = default;
+                var trace = new StepTrace();
+                events.Clear();
+                model.Forces(ref s, mass.Properties, ref f, ref moment, ref trace, events);
+                across[k] = f.X;
+                FlightState was = s;
+                s.Step++;
+                s.Position = s.Position + new Double3(creep, -sink, 0);
+                model.Sense(was, ref s, events);
+                for (int i = 0; i < events.Count; i++)
+                {
+                    if (events[i].Kind == EventKind.ContactMade) made.Add(contacts.Shapes[events[i].Index].Name);
+                    if (events[i].Kind == EventKind.ContactBroken) broken.Add(contacts.Shapes[events[i].Index].Name);
+                }
+            }
+            return across;
+        }
+
+        [Test]
+        public void ASphereStartingToBearLeavesTheCapsulesAnchor()
+        {
+            // w26-contact-step 1.14: the carry resets no friction anchor. The cone and the nozzle bear from the start, each stick
+            // anchor stretching 1 µm a step on its 50 kN/m (half its pair's 100 kN/m): 0.05 N a step each, over their dampers'
+            // 0.19 N. After 30 steps the aft cap touches and carries the cone's touch up to its own depth: the cone's pair lives on
+            // with its anchor, so the force across runs on at the anchors' rate (the cap's own anchor and its damper's 0.09 N
+            // joining), 3.1 N by then and 7.6 N at the end, and nothing breaks. The known-wrong is the whole carry (SupportByDepth
+            // off: model 100's, and model 111's here, where the cap bears by its own depth): the cone's pair breaks as the cap
+            // touches, and its anchor's hold, about 1.5 N by then, goes in that step.
+            var made = new List<string>();
+            var broken = new List<string>();
+            double[] across = SinkingAcross(true, made, broken);
+            double worst = 0;
+            for (int k = 1; k < across.Length; k++) worst = Math.Max(worst, Math.Abs(across[k] - across[k - 1]));
+            TestContext.Progress.WriteLine($"by depth: across {across[0]:F3} N at first, {across[29]:F3} N after 30 steps, {across[across.Length - 1]:F3} N at the end; "
+                + $"a step moves it by up to {worst:G3} N; made {string.Join(", ", made)}; broken {string.Join(", ", broken)}");
+            Assert.That(broken, Is.Empty, "no pair breaks as the cap starts to bear");
+            Assert.That(made, Is.EqualTo(new[] { "coil_aft" }), "the cap's own pair is the only one made");
+            Assert.That(worst, Is.LessThan(0.3), "the force across runs on: the anchors' 0.05 N a step each and the cap's damper once");
+            Assert.That(across[across.Length - 1], Is.LessThan(-7), "three anchors hold at the end");
+
+            var wrongMade = new List<string>();
+            var wrongBroken = new List<string>();
+            double[] wrong = SinkingAcross(false, wrongMade, wrongBroken);
+            double wrongWorst = 0;
+            for (int k = 1; k < wrong.Length; k++) wrongWorst = Math.Max(wrongWorst, Math.Abs(wrong[k] - wrong[k - 1]));
+            TestContext.Progress.WriteLine($"model 100's whole carry: a step moves it by up to {wrongWorst:G3} N; broken {string.Join(", ", wrongBroken)}");
+            Assert.That(wrongBroken, Does.Contain("coil_cone"), "the known-wrong breaks the cone's pair");
+            Assert.That(wrongWorst, Is.GreaterThan(1), "and its anchor's hold goes in a step");
+        }
+
+        // A stack of `plates` timber plates 1 mm apart, the lowest 10 mm over the bottle of a drone hovering at `under` (x, m), 1 m
+        // up: every plate lies within the 0.1 m margin of the bottle's three shapes.
+        static ShapeGeometry[] Plates(ContactSpec contacts, FlightWorld world, int plates, double under)
+        {
+            ContactShape bottle = Array.Find(contacts.Shapes, x => x.Name == "payload");
+            var stack = new ShapeGeometry[plates];
+            for (int i = 0; i < plates; i++)
+                stack[i] = new ShapeGeometry
+                {
+                    Kind = ShapeKind.Box, Center = new Double3(under, 1 + bottle.A.Y + bottle.Radius + 0.01 + 0.001 * i, 0), AxisX = new Double3(1, 0, 0),
+                    AxisY = new Double3(0, 1, 0), AxisZ = new Double3(0, 0, 1), HalfExtents = new Double3(0.05, 0.0004, 0.05), Material = world.Query.MaterialId("timber"),
+                };
+            return stack;
+        }
+
+        [TestCase(60)]
+        [TestCase(70)]
+        public void AShapeAmongMoreBoxesThanItsTableHeldLosesNone(int plates)
+        {
+            // w26-contact-step 1.14: a shape's table holds two sweeps' contacts (ContactModel.PairsPerShape = 2 x Buffer), so it
+            // drops none the query gave. Under one stack each of the bottle's three shapes finds every plate; a hop in one step to
+            // under a second stack finds that one's while the first one's pairs are still in the table. 60 plates: 120 pairs at
+            // once, none lost (model 112's table of 24 under its query's 32 dropped 36 of each sweep's 60). 70 plates, more than a
+            // sweep's buffer gives: each sweep leaves 6 out, and every one of them is logged (ContactsLost), never silent.
+            DroneSpec spec = RepositoryDrone.Spec();
+            MaterialRow[] m = Materials(out ulong h);
+            ContactSpec contacts = spec.BuildContacts(spec.Nominal, m, h);
+            FlightWorld world = FlightWorld.Floor();
+            world.Query.AddObject("plates_a", Plates(contacts, world, plates, 0));
+            world.Query.AddObject("plates_b", Plates(contacts, world, plates, 0.5));
+            var model = new ContactModel(contacts, world, spec.BuildMass(spec.Nominal).Properties.Mass, random: new FlightRandom(1));
+            var events = new StepEvents(StepEvents.ForContacts(contacts.Shapes.Length));
+            var s = new FlightState { Attitude = Quat.Identity, Position = new Double3(0, 1, 0) };
+            model.Sense(s, ref s, events);
+            int lostEvents = 0;
+            double lostEach = 0;
+            for (int hop = 0; hop < 2; hop++)
+            {
+                for (int i = 0; i < events.Count; i++)
+                {
+                    if (events[i].Kind != EventKind.ContactsLost) continue;
+                    lostEvents++;
+                    lostEach = Math.Max(lostEach, events[i].A);
+                }
+                if (hop == 1) break;
+                FlightState was = s;
+                s.Step++;
+                s.Position = new Double3(0.5, 1, 0);
+                events.Clear();
+                model.Sense(was, ref s, events);
+            }
+            TestContext.Progress.WriteLine($"{plates} plates: the most contacts a sweep found {model.MostContacts}, {model.LostContacts} dropped in {lostEvents} events, "
+                + $"at most {lostEach} an event");
+            Assert.That(model.MostContacts, Is.EqualTo(plates), "a sweep finds every plate of the stack over it");
+            int over = Math.Max(0, plates - ContactModel.Buffer);
+            Assert.That(model.LostContacts, Is.EqualTo(over * 6), "what a sweep's buffer leaves out, of the bottle's three shapes' two sweeps: no more");
+            Assert.That(lostEvents, Is.EqualTo(over > 0 ? 6 : 0), "each of them logged");
+            Assert.That(lostEach, Is.EqualTo(over));
+        }
+
+        [Test]
+        public void OnTheGroundNoSweepNearsItsBuffer()
+        {
+            // w26-contact-step 1.14: the pilot's drone on the ground, the contact golden's flight (from the floor, a held bounce, a cut
+            // and the rest) and the range golden's (the same on S04's straw mat, its tiles all the ground there is): no contact
+            // dropped, and no sweep fills half the query's buffer.
+            DroneSpec spec = RepositoryDrone.Spec();
+            GoldenFlights.FlyContact(spec, out FlightCore floor);
+            GoldenFlights.FlyRange(spec, out FlightCore straw);
+            foreach ((string name, FlightCore core) in new[] { ("the floor", floor), ("the straw mat", straw) })
+            {
+                TestContext.Out.WriteLine($"on {name}: the most contacts a sweep found {core.Contacts.MostContacts} of {ContactModel.Buffer}, "
+                    + $"{core.Contacts.LostContacts} dropped");
+                Assert.That(core.Contacts.LostContacts, Is.EqualTo(0), "on " + name + ": no contact dropped");
+                Assert.That(core.Contacts.MostContacts, Is.InRange(1, ContactModel.Buffer / 2), "on " + name + ": a sweep fills at most half the buffer");
+            }
+        }
+
+        // w26-contact-step 1.17: in the range golden's landing on S04's straw (the tips 67–78 mm into the 125 mm mat) no leg's tube
+        // takes a pair on a tile's far face, normal down: a part inside a layer's piece presses the face it came in by, and its tip
+        // bears what the tube meets there (ContactSpec.LayerFace). The landing comes to rest under the landings' 1 cm/s at 12 s
+        // (TheRangeGoldenFlightIsPinned's check). Known-wrong: model 115's nearest face, 38 tube pairs on bottom faces from step
+        // 9,166 (26.6 N on average, 41.0 N at most, held 1–5 ms) and 16.3 mm/s at 12 s.
+        [Test]
+        public void InTheRangeLandingNoTubePressesAFarFace()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            (int down, int made, double speed) = RangeTubes(spec, true);
+            (int wrongDown, int wrongMade, double wrongSpeed) = RangeTubes(spec, false);
+            TestContext.Out.WriteLine($"the range landing: {made} tube pairs made on the mat, {down} on a far face, {speed * 1e3:F2} mm/s at "
+                + $"12 s; model 115's nearest face {wrongMade} made, {wrongDown} on a far face, {wrongSpeed * 1e3:F2} mm/s");
+            Assert.That(down, Is.EqualTo(0), "no tube pair on a far face");
+            Assert.That(speed, Is.LessThan(1e-2), "at rest under the landings' 1 cm/s");
+            Assert.That(wrongDown, Is.GreaterThan(0), "known-wrong: model 115's nearest face pushes a tube down");
+            Assert.That(wrongSpeed, Is.GreaterThan(1e-2), "known-wrong: and the landing is not at rest");
+        }
+
+        // The range golden's flight: the leg tubes' pairs made on the world's boxes (a tube: a body shape on a tip's part), those on
+        // a face whose outward normal points down (by the made point's face), and the speed at the end.
+        static (int Down, int Made, double Speed) RangeTubes(DroneSpec spec, bool layerFace)
+        {
+            int down = 0, made = 0;
+            bool[] tube = null;
+            GoldenFlights.FlyRange(spec, out FlightCore core, edit: s => s.Contacts.LayerFace = layerFace, observe: c =>
+            {
+                ContactModel m = c.Contacts;
+                if (tube == null)
+                {
+                    tube = new bool[m.ShapeCount];
+                    for (int i = 0; i < tube.Length; i++)
+                        for (int t = 0; t < tube.Length; t++)
+                            tube[i] |= m.Shape(i).Role == ContactRole.Body && m.Shape(t).Role == ContactRole.Support && m.Shape(t).Part == m.Shape(i).Part;
+                }
+                for (int k = 0; k < c.Events.Count; k++)
+                {
+                    FlightEvent e = c.Events[k];
+                    if (e.Kind != EventKind.ContactMade || e.Index >= tube.Length || !tube[e.Index] || e.Object == WorldIds.Ground
+                        || !c.World.Query.Geometry(e.Object, e.Shape, out ShapeGeometry g) || g.Kind != ShapeKind.Box) continue;
+                    made++;
+                    if (BoxFace(g, e.Point).Y < -0.5) down++;
+                }
+            });
+            ref readonly FlightState s = ref core.State;
+            return (down, made, DetMath.Sqrt(Double3.Dot(s.Velocity, s.Velocity)));
+        }
+
+        // The outward normal of box g's face that x lies on (the nearest).
+        static Double3 BoxFace(in ShapeGeometry g, Double3 x)
+        {
+            Double3 d = x - g.Center;
+            double px = Double3.Dot(d, g.AxisX), py = Double3.Dot(d, g.AxisY), pz = Double3.Dot(d, g.AxisZ);
+            double ex = Math.Abs(Math.Abs(px) - g.HalfExtents.X), ey = Math.Abs(Math.Abs(py) - g.HalfExtents.Y), ez = Math.Abs(Math.Abs(pz) - g.HalfExtents.Z);
+            if (ey <= ex && ey <= ez) return py < 0 ? -g.AxisY : g.AxisY;
+            if (ex <= ez) return px < 0 ? -g.AxisX : g.AxisX;
+            return pz < 0 ? -g.AxisZ : g.AxisZ;
+        }
+
         [Test]
         public void ATunnelIsLoggedAsABug()
         {

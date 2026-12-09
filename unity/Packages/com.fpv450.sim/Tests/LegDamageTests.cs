@@ -545,6 +545,315 @@ namespace Fpv450.Sim.Tests
                 Assert.That(LegDamage.OffsetRatio(m, f), Is.EqualTo(delta).Within(1e-4 * delta + 1e-9), $"δ_p at m {m}");
             }
             Assert.That(LegDamage.RotationRatio(1, f), Is.EqualTo(0), "none at the edge's first yield");
+            // w26-contact-step 1.16: past the rectangle's own shape factor 1.5 (an axial load's f(1 + s)) the law is the power
+            // κ/κ_c = ((f − 1)/(f − m))^(f − 1); its forms against the same quadrature, through f = 2 (where the power's integral is a
+            // logarithm) and past it, and at 1.5 the two laws are one.
+            foreach (double fp in new[] { 1.6, 1.8, 2.0, 2.0000001, 2.4 })
+                foreach (double m in new[] { 1.05, 1.2, 1.35, 1.5 })
+                {
+                    double theta = 0, delta = 0;
+                    const int n = 200000;
+                    double reach = 1 - 1 / m;
+                    for (int i = 0; i < n; i++)
+                    {
+                        double x = reach * (i + 0.5) / n, local = m * (1 - x), kp = Math.Pow((fp - 1) / (fp - local), fp - 1) - local;
+                        theta += kp * reach / n;
+                        delta += kp * (1 - x) * reach / n;
+                    }
+                    Assert.That(theta, Is.GreaterThan(0), $"the power's set is the push's way, f {fp}, m {m}");
+                    Assert.That(LegDamage.RotationRatio(m, fp), Is.EqualTo(theta).Within(1e-4 * theta + 1e-9), $"θ_p at f {fp}, m {m}");
+                    Assert.That(LegDamage.OffsetRatio(m, fp), Is.EqualTo(delta).Within(1e-4 * delta + 1e-9), $"δ_p at f {fp}, m {m}");
+                }
+            Assert.That(LegDamage.RotationRatio(1.3, 1.5), Is.EqualTo(LegDamage.RotationRatio(1.3, 1.5 + 1e-12)).Within(1e-9), "one law at 1.5");
+        }
+
+        [Test]
+        public void UnderAnAxialLoadASetLegBendsTheWayItIsPushed()
+        {
+            // The four legs' 6/4 mm tube (drone.json) under 1000 N along it, pushed across along +x at its foot, the moment raised
+            // 1 mN·m a step to 1.2 times its yield under that load (short of its parting), its socket held so the tube's law alone
+            // judges it. A plastic curvature is never below the elastic one: the set turns the foot the way the load pushes it.
+            // The set's closed forms take the shape factor f·(1 + s) under the axial share s; the
+            // rectangle's κ/κ_c = √((f − 1)/(f − m)) meets the elastic branch with slope 2(f − 1), above 1 past f = 1.5 (33 N
+            // along this tube), where RotationRatio goes negative (−0.005 at m 1.2 under 1000 N).
+            MaterialRow[] materials = Materials(out ulong h);
+            DroneSpec four = RepositoryDrone.Spec();
+            ContactSpec contacts = four.BuildContacts(four.Nominal, materials, h);
+            LegDamageSpec legs = contacts.Legs;
+            legs.Interlayer = default;
+            var d = new LegDamage(legs, new FlightRandom(1));
+            const int leg = 0;
+            const double axial = 1000;
+            double lever = d.Lever(leg), to = 1.2 * d.YieldMoment(leg, axial);
+            var events = new StepEvents();
+            FlightEvent cause = FlightEvent.Of(EventKind.None);
+            for (int i = 1; i * 0.001 <= to; i++)
+            {
+                events.Clear();
+                var loads = new LegLoads { LawAxial = axial, LawLateral = new Double3(i * 0.001 / lever, 0, 0), AxialStiffness = contacts.LegStiffness };
+                d.Step(leg, loads, out LegRelief _, events, cause, 0);
+            }
+            TestContext.Out.WriteLine($"to {to:F3} N·m under {axial} N: {d.Flags(leg)}, set {d.Set(leg).X * 180 / Math.PI:F4}° along +x");
+            Assert.That(d.Flags(leg) & (LegFlags.Set | LegFlags.Broken | LegFlags.Detached), Is.EqualTo(LegFlags.Set), "the tube yielded and is on");
+            Assert.That(d.Set(leg).X, Is.GreaterThan(0), "its set turns the foot along +x, the way the load pushes it");
+        }
+
+        // ---- w26-contact-step 1.16 (D-164): the legs bend, break or come off by the drawn parts' own sections ----------------
+
+        // drone.json's four legs' law, every strength at its file value (the bounds pinned there), on a seed.
+        static LegDamage Nominal(Func<LegDamageSpec, LegDamageSpec> edit = null)
+        {
+            MaterialRow[] materials = Materials(out ulong h);
+            DroneSpec four = RepositoryDrone.Spec();
+            LegDamageSpec l = four.BuildContacts(four.Nominal, materials, h).Legs.Clone();
+            LegBound Pin(LegBound b) => new LegBound { Value = b.Value, Min = b.Value, Max = b.Value };
+            l.YieldStress = Pin(l.YieldStress);
+            l.Elongation = Pin(l.Elongation);
+            l.EdgeFactor = Pin(l.EdgeFactor);
+            l.ClampTorque = Pin(l.ClampTorque);
+            l.NutFactor = Pin(l.NutFactor);
+            l.Friction = Pin(l.Friction);
+            l.Interlayer = Pin(l.Interlayer);
+            l.Play = Pin(l.Play);
+            return new LegDamage(edit != null ? edit(l) : l, new FlightRandom(1));
+        }
+
+        [Test]
+        public void TheSocketHoldsByItsDrawnBoxInTheMomentsWay()
+        {
+            // The hand calculation (D-164): the drawn socket clamp_<c>, a 14 × 16.5 × 14 mm PETG box turned along its arm as drone.py
+            // draws it, less the tube's 6 mm bore, cracks across its layers at 18 MPa [14, 22] (published) at its root: 8.07 N·m
+            // [6.28, 9.86] loaded face-on, 5.71 [4.44, 6.97] on its diagonal; the root, the box's top, is (L + h)/L = 1.077 of the
+            // clamp's edge's lever. The legs stand on the diagonal arms, so body x and z are the box's diagonals. The known-wrong,
+            // model 114's 14 mm ring, held 4.685 every way.
+            MaterialRow[] materials = Materials(out ulong h);
+            DroneSpec four = RepositoryDrone.Spec();
+            LegDamageSpec spec = four.BuildContacts(four.Nominal, materials, h).Legs;
+            for (int c = 0; c < 4; c++)
+            {
+                DronePart clamp = four.Parts[four.PartIndex("clamp_" + LegDamage.Names[c])], arm = four.Parts[four.PartIndex("arm_" + LegDamage.Names[c])];
+                Assert.That(spec.SocketSize[c], Is.EqualTo(clamp.Size), "the law reads the drawn part's box");
+                double plan = Math.Sqrt(arm.Axis.X * arm.Axis.X + arm.Axis.Z * arm.Axis.Z);
+                Assert.That(spec.SocketAxis[c].X, Is.EqualTo(arm.Axis.X / plan).Within(1e-15), "turned along its arm");
+                Assert.That(spec.SocketAxis[c].Z, Is.EqualTo(arm.Axis.Z / plan).Within(1e-15), "turned along its arm");
+            }
+            double ring = spec.Interlayer.Value * Math.PI * (Math.Pow(0.014, 4) - Math.Pow(spec.OuterDiameter, 4)) / (32 * 0.014);
+            foreach ((double at, double face, double diagonal) in new[] { (spec.Interlayer.Value, 8.07, 5.71), (spec.Interlayer.Min, 6.28, 4.44), (spec.Interlayer.Max, 9.86, 6.97) })
+            {
+                LegDamage d = Nominal(l =>
+                {
+                    l.Interlayer = new LegBound { Value = at, Min = at, Max = at };
+                    return l;
+                });
+                for (int c = 0; c < 4; c++)
+                {
+                    Double3 along = spec.SocketAxis[c], across = new Double3(-along.Z, 0, along.X);
+                    TestContext.Out.WriteLine($"{LegDamage.Names[c]} at {at / 1e6:F0} MPa: face-on {d.SocketMoment(c, along):F3} (across {d.SocketMoment(c, across):F3}), "
+                        + $"on the diagonal {d.SocketMoment(c, new Double3(1, 0, 0)):F3} (body z {d.SocketMoment(c, new Double3(0, 0, -1)):F3}) N·m; root {d.RootFactor(c):F4}");
+                    Assert.That(d.SocketMoment(c, along), Is.EqualTo(face).Within(0.01 * face), "face-on, along its arm");
+                    Assert.That(d.SocketMoment(c, across * 3), Is.EqualTo(face).Within(0.01 * face), "face-on, across its arm (any length)");
+                    Assert.That(d.SocketMoment(c, new Double3(1, 0, 0)), Is.EqualTo(diagonal).Within(0.01 * diagonal), "on its diagonal: body x");
+                    Assert.That(d.SocketMoment(c, new Double3(0, 0, -1)), Is.EqualTo(diagonal).Within(0.01 * diagonal), "on its diagonal: body z");
+                    Assert.That(d.RootFactor(c), Is.EqualTo((d.Lever(c) + 0.0165) / d.Lever(c)).Within(1e-12), "the root's lever");
+                    Assert.That(d.RootFactor(c), Is.EqualTo(1.077).Within(0.001));
+                }
+                Assert.That(Math.Abs(ring / spec.Interlayer.Value * at - diagonal), Is.GreaterThan(0.01 * diagonal), "the known-wrong ring misses the diagonal");
+            }
+        }
+
+        // The 6 × 1 mm tube's own moment at curvature κ under an axial load n (compression +), elastic–perfectly plastic fibres
+        // integrated across its height by the annulus's chord width, the axial strain found by bisection (a test's quadrature).
+        static double TubeMoment(double outer, double inner, double e, double sy, double n, double kappa)
+        {
+            const int strips = 2000;
+            double r = outer / 2, ri = inner / 2, lo = -0.03, hi = 0.03, moment = 0;
+            for (int it = 0; it <= 50; it++)
+            {
+                double e0 = lo + (hi - lo) / 2, force = 0;
+                moment = 0;
+                for (int i = 0; i < strips; i++)
+                {
+                    double y = -r + 2 * r * (i + 0.5) / strips;
+                    double w = 2 * Math.Sqrt(r * r - y * y) - (Math.Abs(y) < ri ? 2 * Math.Sqrt(ri * ri - y * y) : 0);
+                    double s = Math.Max(-sy, Math.Min(sy, e * (e0 + kappa * y))), da = w * 2 * r / strips;
+                    force += s * da;
+                    moment += s * da * y;
+                }
+                if (it == 50) break;
+                if (force < n) lo = e0;
+                else hi = e0;
+            }
+            return moment;
+        }
+
+        // The tube's own curve under n from its first yield, (μ, φ) = (M/M_c(n), κ/κ_c(n)) nodes until μ passes to.
+        static List<(double Mu, double Phi)> TubeCurve(double outer, double inner, double e, double sy, double n, double to)
+        {
+            double i = Math.PI * (Math.Pow(outer, 4) - Math.Pow(inner, 4)) / 64, area = Math.PI * (outer * outer - inner * inner) / 4;
+            double mc = (sy - n / area) * i / (outer / 2), kc = mc / (e * i);
+            var nodes = new List<(double, double)> { (1, 1) };
+            for (double phi = 1.005; nodes[nodes.Count - 1].Item1 < to; phi *= 1.005)
+                nodes.Add((TubeMoment(outer, inner, e, sy, n, phi * kc) / mc, phi));
+            return nodes;
+        }
+
+        // The set per κ_c·L of the cantilever whose clamp carries m·M_c(n), by the tube's own curve: (1/m)·∫₁^m (φ(μ) − μ) dμ.
+        static double TubeRotation(List<(double Mu, double Phi)> curve, double m)
+        {
+            double sum = 0;
+            for (int j = 0; j + 1 < curve.Count; j++)
+            {
+                (double mu, double phi) = curve[j];
+                (double muNext, double phiNext) = curve[j + 1];
+                if (muNext >= m)
+                {
+                    double phiAt = phi + (m - mu) / (muNext - mu) * (phiNext - phi);
+                    return (sum + 0.5 * ((phi - mu) + (phiAt - m)) * (m - mu)) / m;
+                }
+                sum += 0.5 * ((phi - mu) + (phiNext - muNext)) * (muNext - mu);
+            }
+            throw new ArgumentOutOfRangeException(nameof(m));
+        }
+
+        [Test]
+        public void UnderALoadAlongTheLegTheSetFollowsTheTubesOwnCurve()
+        {
+            // The set's sign and size under 0, 500 and 1500 N along the 6 × 1 mm tube (the buckling load 1543 N): the law (the rectangle
+            // up to its shape factor 1.5, past it the power ((f − 1)/(f − m))^(f − 1) at f(1 + s)) against the tube's own integrated
+            // moment–curvature, the cantilever's set per κ_c·L at m·M_c(P) for m 1.3–1.48. Measured by the hand calculation: the law
+            // sets 1.4–2.1 times the tube's own unloaded, 2.8–3.4 at 500 N, 2.0–2.4 at 1500 N, never less. Through the step, a push
+            // to 1.4·M_c(P) sets the foot the way it is pushed by RotationRatio·κ_c·L. The known-wrong, model 114's rectangle at
+            // f(1 + s), sets against the push at 500 and 1500 N; and the other remedy, the unloaded f with the load in M_c alone,
+            // sets 7–9 times the tube's own at 1.48 under load and parts the tube at 1.4887·M_c(P), where the tube holds 1.68 (500 N)
+            // and 2.27 (1500 N).
+            LegDamage d = Nominal(l =>
+            {
+                l.Interlayer = default;
+                return l;
+            });
+            LegDamageSpec spec = d.Spec;
+            const int leg = 0;
+            double sy = d.YieldMoment(leg) * (spec.OuterDiameter / 2) / spec.SecondMoment, f0 = spec.ShapeFactor;
+            foreach (double axial in new[] { 0.0, 500, 1500 })
+            {
+                double s = 1 - d.YieldMoment(leg, axial) / d.YieldMoment(leg), f = f0 * (1 + s);
+                List<(double, double)> curve = TubeCurve(spec.OuterDiameter, spec.InnerDiameter, spec.Modulus, sy, axial, 1.48);
+                foreach (double m in new[] { 1.3, 1.4, 1.45, 1.48 })
+                {
+                    double law = LegDamage.RotationRatio(m, f), own = TubeRotation(curve, m);
+                    double rectangle = (2 * (f - 1) - 2 * Math.Sqrt((f - 1) * (f - m)) - (m * m - 1) / 2) / m;
+                    TestContext.Out.WriteLine($"P {axial,4:F0} N (f {f:F4}), m {m:F2}: the law {law:F5}, the tube's own {own:F5} ({law / own:F2}x); model 114's {rectangle:+0.00000;-0.00000}");
+                    Assert.That(law, Is.GreaterThan(0), $"P {axial}, m {m}: the set is the push's way");
+                    Assert.That(law, Is.InRange(own, 3.5 * own), $"P {axial}, m {m}: within the hand calculation's band of the tube's own");
+                    if (axial > 1000) Assert.That(rectangle, Is.LessThan(0), "the known-wrong sets against the push");
+                    if (axial > 0 && m == 1.48) Assert.That(LegDamage.RotationRatio(m, f0), Is.GreaterThan(5 * own), "the other remedy overstates it");
+                }
+                if (axial > 0)
+                    Assert.That((2 * (f - 1) - 2 * Math.Sqrt((f - 1) * (f - 1.2)) - (1.2 * 1.2 - 1) / 2) / 1.2, Is.LessThan(0), "the known-wrong sets against the push at m 1.2");
+                // Through the step: the moment raised 1 mN·m a step to 1.4·M_c(P), nothing relieved, the socket held.
+                LegDamage step = Nominal(l =>
+                {
+                    l.Interlayer = default;
+                    return l;
+                });
+                double lever = step.Lever(leg), to = 1.4 * step.YieldMoment(leg, axial), last = 0;
+                var events = new StepEvents();
+                FlightEvent cause = FlightEvent.Of(EventKind.None);
+                for (int i = 1; i * 0.001 <= to; i++)
+                {
+                    events.Clear();
+                    last = i * 0.001;
+                    var loads = new LegLoads { LawAxial = axial, LawLateral = new Double3(last / lever, 0, 0), AxialStiffness = 17600 };
+                    step.Step(leg, loads, out LegRelief _, events, cause, 0);
+                }
+                double mc = step.YieldMoment(leg, axial), expected = LegDamage.RotationRatio(last / mc, f) * mc / (spec.Modulus * spec.SecondMoment) * lever;
+                TestContext.Out.WriteLine($"  pushed to {last:F3} N·m under {axial} N: {step.Flags(leg)}, set {step.Set(leg).X * 180 / Math.PI:F4}° along +x (the closed form's {expected * 180 / Math.PI:F4}°)");
+                Assert.That(step.Flags(leg) & (LegFlags.Set | LegFlags.Broken | LegFlags.Detached), Is.EqualTo(LegFlags.Set), "set and on");
+                Assert.That(step.Set(leg).X, Is.GreaterThan(0), "the way it is pushed");
+                Assert.That(step.Set(leg).Z, Is.EqualTo(0));
+                Assert.That(step.Set(leg).X, Is.EqualTo(expected).Within(1e-6 * expected), "by the closed form");
+            }
+        }
+
+        // Pushes one leg's foot across by a spring of stiffness k along way, its rest moved a little each step so the force grows
+        // by about 1 mN·m of moment at the clamp a step, and the law's relief taken back off it, until stop says or 400 000 steps.
+        static void Push(LegDamage d, int leg, Double3 way, double k, double axial, StepEvents events, Func<LegDamage, bool> stop)
+        {
+            double lever = d.Lever(leg), du = 0.001 / (lever * k), u = 0;
+            Double3 relieved = default;
+            FlightEvent cause = FlightEvent.Of(EventKind.None);
+            for (int i = 0; i < 400000 && !stop(d); i++)
+            {
+                u += du;
+                var loads = new LegLoads
+                {
+                    LawAxial = axial, LawLateral = way * (k * u) - relieved, LawTouching = true, LateralStiffness = k, AxialStiffness = 17600,
+                };
+                d.Step(leg, loads, out LegRelief relief, events, cause, 0);
+                relieved = relieved + relief.Lateral;
+                if ((d.Flags(leg) & (LegFlags.Broken | LegFlags.Detached)) != 0) break;
+            }
+        }
+
+        [Test]
+        public void ATubeBentPast35DegreesStaysOnWhileItsSocketHolds()
+        {
+            // Pushed face-on (along its arm), where the drawn socket holds 7.49 N·m at the clamp's edge against the tube's parting
+            // 6.99, the 6 × 1 mm 6061 tube yields, sets past the spread zone's 3.55° (where model 114 parted it: its tear granted no
+            // hinge) and stays on, bent: its hinge folds to TearRotation, 0.16 rad, and only then it parts, at about 3.55° + 9.2°
+            // ("stays bent; it does not crack", drone.json). Pushed on its diagonal (body x), where the socket holds 5.30, the tube
+            // yields first (4.70) and the socket cracks with the leg set: the leg comes off. Every strength at its file value.
+            const int leg = 0;
+            const double k = 1069; // the tube's 3EI/L³ at its foot (N/m, derived)
+            LegDamage face = Nominal();
+            double partAt = LegDamage.RotationRatio(face.PartingMoment(leg) / face.YieldMoment(leg), face.Spec.ShapeFactor)
+                * face.YieldMoment(leg) / (face.Spec.Modulus * face.Spec.SecondMoment) * face.Lever(leg);
+            var events = new StepEvents(256);
+            Push(face, leg, face.Spec.SocketAxis[leg], k, 0, events, d => LegScenarios.SetDegrees(d.Set(leg)) > 5);
+            double bent = LegScenarios.SetDegrees(face.Set(leg));
+            TestContext.Out.WriteLine($"face-on: {face.Flags(leg)}, set {bent:F2}° (the spread zone's at the parting {partAt * 180 / Math.PI:F2}°); the socket holds "
+                + $"{face.SocketMoment(leg, face.Spec.SocketAxis[leg]) / face.RootFactor(leg):F3} N·m at the edge, the tube parts at {face.PartingMoment(leg):F3}");
+            Assert.That(partAt * 180 / Math.PI, Is.EqualTo(3.55).Within(0.01), "premise: model 114 parted it at 3.55°");
+            Assert.That(face.Flags(leg) & (LegFlags.Set | LegFlags.Broken | LegFlags.Detached), Is.EqualTo(LegFlags.Set), "bent past 3.5° and on");
+            Assert.That(bent, Is.GreaterThan(5));
+            Push(face, leg, face.Spec.SocketAxis[leg], k, 0, events, d => false);
+            double parted = LegScenarios.SetDegrees(face.Set(leg));
+            TestContext.Out.WriteLine($"  pushed on: {face.Flags(leg)} at {parted:F2}° (3.55° + TearRotation {face.TearRotation(leg) * 180 / Math.PI:F2}°)");
+            Assert.That(face.Flags(leg) & (LegFlags.Broken | LegFlags.Detached), Is.EqualTo(LegFlags.Broken), "it parts, the socket on");
+            Assert.That(parted, Is.EqualTo((partAt + face.TearRotation(leg)) * 180 / Math.PI).Within(0.1), "at its hinge's tear");
+
+            LegDamage diagonal = Nominal();
+            events.Clear();
+            Push(diagonal, leg, new Double3(1, 0, 0), k, 0, events, d => false);
+            FlightEvent off = default;
+            for (int i = 0; i < events.Count; i++)
+                if (events[i].Kind == EventKind.LegDetached) off = events[i];
+            TestContext.Out.WriteLine($"on the diagonal: {diagonal.Flags(leg)}, set {LegScenarios.SetDegrees(diagonal.Set(leg)):F3}°; {(LegMode)off.Index} at {off.A:F3} past {off.B:F3} N·m at its root");
+            Assert.That(diagonal.Flags(leg) & (LegFlags.Set | LegFlags.Broken | LegFlags.Detached), Is.EqualTo(LegFlags.Set | LegFlags.Detached), "set, then off");
+            Assert.That((LegMode)off.Index, Is.EqualTo(LegMode.SocketFracture), "its socket cracked");
+            Assert.That(off.B, Is.EqualTo(5.705).Within(0.01), "at its diagonal's strength");
+            Assert.That(off.A, Is.GreaterThanOrEqualTo(off.B), "the root's moment passed it");
+            Assert.That(diagonal.Set(leg).X, Is.GreaterThan(0), "the leg left set the way it was pushed");
+        }
+
+        [Test]
+        public void TheFourLegsLawAllocatesNothingInAStep()
+        {
+            // Through the four legs' new branches, each step 0 B: a set under 500 N along the leg (the power's closed forms), the
+            // hinge's fold to its tear, and the socket's crack on the diagonal.
+            const double k = 1069;
+            LegDamage face = Nominal(), diagonal = Nominal();
+            var events = new StepEvents(256);
+            Func<LegDamage, bool> never = d => false;
+            Push(face, 1, face.Spec.SocketAxis[1], k, 500, events, d => d.Moment(1) > 0.5); // warm: every call site once
+            events.Clear();
+            long before = AllocProbe.Before();
+            Push(face, 1, face.Spec.SocketAxis[1], k, 500, events, never);
+            Push(diagonal, 2, new Double3(1, 0, 0), k, 0, events, never);
+            long allocated = AllocProbe.After(before);
+            Assert.That(face.Flags(1) & LegFlags.Broken, Is.EqualTo(LegFlags.Broken), "the face-on leg set, folded and parted");
+            Assert.That(diagonal.Flags(2) & LegFlags.Detached, Is.EqualTo(LegFlags.Detached), "the diagonal one's socket cracked");
+            Assert.That(allocated, Is.Zero, "every step of both" + AllocProbe.Report());
         }
     }
 }

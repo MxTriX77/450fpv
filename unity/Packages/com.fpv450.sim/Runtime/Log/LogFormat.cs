@@ -1133,8 +1133,32 @@ namespace Fpv450.Sim.Log
         ///    the ICM-42688-P's chain as Betaflight 4.5 sets it (GyroSensor: the rate noise from stream imu.noise, the 258 Hz
         ///    anti-alias and 2096 Hz output sections, 16.4 codes per °/s and the code's range). FlightSetup.Gyro null flies model
         ///    112's ramp, bit for bit over its 3536 bytes (the kept audits); its Chain off is the ideal gyro (a known-wrong).
+        /// 114: a shape's contact table holds two sweeps' contacts (w26-contact-step 1.14, on 113). ContactModel.PairsPerShape is
+        ///    twice the query's buffer (ContactModel.Buffer, 32 to 64), so the table drops no contact the query gave. Model 112's 24
+        ///    pairs stood under the query's own 32: a part with more than 24 world shapes within its 0.1 m margin dropped the last
+        ///    ones found in every step (ContactsLost; an arm's edge of the skids' drone lodged in N01's window frame, 26 boxes, in
+        ///    10,857 steps of RuinContactTests' doorway flight). No law moved: a flight that lost no contact steps as 113 did.
+        /// 115: the legs bend, break or come off by the drawn parts' own sections (w26-contact-step 1.16, D-164). A separate
+        ///    leg's printed socket is the drawn box (clamp_c's size_m, turned along its arm as drone.py draws it) less the tube's
+        ///    bore, judged at its root (lever L + h) in the moment's way in the box's axes, on the moment the tube carries after its
+        ///    set: 8.07 N.m face-on, 5.71 on the diagonal at the print's 18 MPa, where model 114 took a 14 mm ring's 4.69 every way
+        ///    on the step's elastic moment. The set's law is the rectangle's up to its shape factor 1.5 and past it (an axial load's
+        ///    f(1 + s)) the power ((f - 1)/(f - m))^(f - 1), whose slope at first yield is elastic: under a load along the leg the
+        ///    set no longer turns against its push. A tube whose edge reaches its tearing curvature before its kink folds at a hinge
+        ///    to TearRotation, as a kinked one does, before it parts (0.16 rad past the 6 x 1 mm tube's 3.55 deg). A bow's moment
+        ///    reaches the socket bounded by the section's capacity. The sockets' boxes are in the header (entry 41).
+        /// 116: a part inside a layer's piece presses the face it came into the layer by (w26-contact-step 1.17, on 115). A contact on a
+        ///    layer's box (S04's straw tiles) found with the part's core inside and no first touch in the step takes the box's face
+        ///    nearest the plane the part already presses that layer on (its own or its part's deepest pair on the layer's pieces), else
+        ///    the face the line from the body's side enters by, where model 115 took the query's nearest face: past a tile's middle its
+        ///    bottom, which no part that came in from above can press. In the range golden's landing a leg's tube took a second tile's
+        ///    bottom face 38 times from step 9,166 (26.6 N on average, 41.0 N at most, held 1–5 ms; the landing 16.3 mm/s at 12 s, now
+        ///    4.4); at rest on S04 in the storm a tip latched on a tile's top lost that pair as the seam of an overlapping tile's
+        ///    bottom and was pulled down (the legs up to 126.5 N for a 45.2 N drone, a socket off in the rest; now 44.6 N). Logged
+        ///    as ContactSpec.LayerFace in its own header entry (42); a log without it flew 115's face. A flight with no part inside a
+        ///    layer's piece steps as 115 did.
         /// </summary>
-        public const int ModelVersion = 113;
+        public const int ModelVersion = 116;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

@@ -62,7 +62,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true),
                 Is.EqualTo(GoldenFlights.Model112StormPoweredHash), "storm");
             Assert.That(GoldenFlights.FlyContact(spec, out _), Is.EqualTo(GoldenFlights.Model112ContactHash), "contact");
-            Assert.That(GoldenFlights.FlyRange(spec, out _), Is.EqualTo(GoldenFlights.Model112RangeHash), "range");
+            // w26-contact-step 1.17 (model 116): the range flight on the drone's four tips presses the face it came into the straw by;
+            // with model 115's nearest face (ContactSpec.LayerFace off) it is model 112's flight. 1.14 and 1.16 move no golden.
+            Assert.That(GoldenFlights.FlyRange(spec, out _, edit: s => s.Contacts.LayerFace = false), Is.EqualTo(GoldenFlights.Model112RangeHash), "range");
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _), Is.EqualTo(GoldenFlights.Model112TumbleHash), "tumble");
             Assert.That(GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false), Is.EqualTo(GoldenFlights.Model112TetherHash), "tether");
             GoldenFlights.FlyPowered(spec, out FlightCore board, layout: LogFormat.StepSize);
@@ -490,8 +492,19 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel26Legs(DroneSpec.Parse(Model63Drone.Text()))); // since model 46 on model 26's legs
             const int at = GoldenFlights.Model28Layout; // since model 34 the record's end is the line's block
             Assert.That(GoldenFlights.FlyRange(spec, out _, materials: GoldenFlights.WithoutTheAreaLaws(), layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model32RangeHash), "dry");
+            // Since model 116 the Rain flight on #339's carry (58533438, model 112), its whole move from model 32's (GoldenFlights.Model32RainRangeOn112Hash).
             Assert.That(GoldenFlights.FlyRange(spec, out _, rain: RainLevel.Rain, table: SoilScenarios.Table(), materials: GoldenFlights.WithoutTheAreaLaws(), layout: at, yawI: false, airmode: true),
-                Is.EqualTo(GoldenFlights.Model32RainRangeHash), "in Rain with surfaces.json");
+                Is.EqualTo(GoldenFlights.Model32RainRangeOn112Hash), "in Rain with surfaces.json");
+        }
+
+        // w26-contact-step 1.17's audit (model 116, merged on the gyro's 113 with 1.14 and 1.16): with model 115's nearest face in the
+        // straw (ContactSpec.LayerFace off) the range golden over the whole record is model 113's flight, every record and event. So the
+        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing.
+        [Test]
+        public void WithModel115sFaceTheRangeGoldenIsModel113s()
+        {
+            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s => s.Contacts.LayerFace = false),
+                Is.EqualTo(GoldenFlights.Model113RangeHash));
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned
@@ -1505,7 +1518,8 @@ namespace Fpv450.Sim.Tests
                 Is.EqualTo(GoldenFlights.Model25RainPoweredHash), "rain");
             Assert.That(GoldenFlights.FlyContact(Model22(), out _, soil: false, layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model25ContactHash), "contact");
             Assert.That(GoldenFlights.FlyTumble(Model22(), out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model25TumbleHash), "tumble");
-            Assert.That(GoldenFlights.FlyRange(Model22(), out _, materials: GoldenFlights.WithoutTheAreaLaws(), layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model25RangeHash),
+            // Since model 116 the range on #339's carry (58533438, model 112), its whole move from model 25's (GoldenFlights.Model25RangeOn112Hash).
+            Assert.That(GoldenFlights.FlyRange(Model22(), out _, materials: GoldenFlights.WithoutTheAreaLaws(), layout: at, yawI: false, airmode: true), Is.EqualTo(GoldenFlights.Model25RangeOn112Hash),
                 "range, without 1.12's area laws (model 33)");
         }
 

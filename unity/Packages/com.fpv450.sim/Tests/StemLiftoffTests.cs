@@ -52,6 +52,47 @@ namespace Fpv450.Sim.Tests
             Liftoffs("S04 patch", () => new FlightWorld(SoilScenarios.Range()), w => SoilScenarios.PatchMat(w));
         }
 
+        // w26-contact-step 1.17: at rest on the S04 mat (the straw liftoff's own idle rest, the Severe storm, seed 1, vertical) the legs
+        // carry the drone's weight along them and no more: the mean of their four axial loads over the rest's last half second within
+        // 5 % of m·g (the idle rotors' thrust takes the rest). A part inside a straw tile presses the face it came in by, so a tube in
+        // the straw its tip bears takes no pair and a tip keeps its tile's top (ContactSpec.LayerFace). Known-wrong: model 115's nearest
+        // face, where the tubes were pushed down on the overlapping tiles' bottom faces, a tip past a tile's middle lost its top to a
+        // bottom face and was pulled down, the legs carried up to 126.5 N, a socket came off at 0.57 s and the drone lay on that corner.
+        [Test]
+        public void AtRestOnTheStrawTheLegsCarryTheDronesWeight()
+        {
+            (double legs, double weight, double low, double high) = StrawRest(true);
+            (double wrong, double wrongWeight, double wrongLow, double wrongHigh) = StrawRest(false);
+            TestContext.Out.WriteLine($"at rest on S04's straw: the legs carry {legs:F2} N along them (each step {low:F2}–{high:F2}) for a "
+                + $"{weight:F2} N drone; model 115's nearest face {wrong:F2} N ({wrongLow:F2}–{wrongHigh:F2}) for {wrongWeight:F2} N");
+            Assert.That(legs, Is.EqualTo(weight).Within(5).Percent, "the legs carry the drone's weight");
+            Assert.That(Math.Abs(wrong - wrongWeight), Is.GreaterThan(0.05 * wrongWeight), "known-wrong: model 115's nearest face misses it");
+        }
+
+        // The straw liftoff's idle rest (2 s armed): the mean of the legs' four axial loads over its last 0.5 s, the mean weight m·g
+        // there, and the least and most of the sum in a step.
+        static (double Legs, double Weight, double Low, double High) StrawRest(bool layerFace)
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            var world = new FlightWorld(SoilScenarios.Range());
+            double legs = 0, weight = 0, low = double.PositiveInfinity, high = double.NegativeInfinity;
+            int steps = 0;
+            LiftoffScenarios.Fly(spec, world, SoilScenarios.PatchMat(world), 0.478, RainLevel.SevereThunderstorm, 1, false,
+                edit: s => s.Contacts.LayerFace = layerFace, observe: core =>
+                {
+                    long k = core.State.Step;
+                    if (k <= 1500 || k > 2000) return;
+                    double sum = 0;
+                    for (int c = 0; c < 4; c++) sum += core.Trace.LegLoad[c];
+                    legs += sum;
+                    weight += core.Body.Mass * -FlightCore.Gravity.Y;
+                    low = Math.Min(low, sum);
+                    high = Math.Max(high, sum);
+                    steps++;
+                });
+            return (legs / steps, weight / steps, low, high);
+        }
+
         // Village's densest tall cell: the field's stems stand round the legs and under the discs as the rotors spin up.
         [Test]
         public void ALiftoffFromVillagesTallStemsIsFlown()

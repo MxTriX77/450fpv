@@ -1850,12 +1850,19 @@ namespace Fpv450.Tests.Session
         // and keeps a set, and the two right legs part on the ground. That ends nothing; the summary lists every damaged leg
         // with its state, the landing or the object, and the speed, worded from the log. R's restart (the drone standing, as a
         // flight starts) has four intact legs on its own draws.
+        // Since model 116 (w26-contact-step 1.16: each socket holds by its drawn box, 8.07 N·m face-on and 5.71 on its diagonal
+        // at 18 MPa, where model 113's ring held 4.69 every way) the drop is carried towards the front left, along the body's
+        // axis, the boxes' diagonal, on seed 15. Towards the front right the sockets are face-on and the rear left stays on the
+        // kerb on every seed of 1–60 (seed 7: all four cracked, none off). Towards the front left the rear left comes off on the
+        // kerb with a leg left bent and on on 10 of seeds 1–20; on seed 15 the front left cracks its clamp and keeps 8.3° of
+        // set, the rear right cracks and keeps 0.2°, and the front right comes off on the ground. (Towards the rear right on
+        // seed 7 the front left's set is 2.4e-7 rad, a bend the summary prints as 0.0°.)
         [Test]
         public void TheSummaryNamesTheDamage()
         {
             const int rr = 0, fr = 1, rl = 2, fl = 3; // Corners order
             const double kerb = 0.008, drop = 1.0, across = 1.5;
-            ulong seed = 7;
+            ulong seed = 15;
             bool first = true;
             Rig rig = Make(i =>
             {
@@ -1864,7 +1871,7 @@ namespace Fpv450.Tests.Session
                 {
                     if (!first) return; // the restart stands as a flight does
                     first = false;
-                    Double3 foot = s.Contacts.Legs.Foot[rl], to = s.Contacts.Legs.Foot[fr] - foot;
+                    Double3 foot = s.Contacts.Legs.Foot[rl], to = s.Contacts.Legs.Foot[fl] - foot;
                     to = new Double3(to.X, 0, to.Z) * (1 / Math.Sqrt(to.X * to.X + to.Z * to.Z));
                     s.StartPosition = s.StartPosition + new Double3(0, kerb + 0.002, 0);
                     s.StartVelocity = new Double3(0, -drop, 0) + to * across;
@@ -1910,7 +1917,7 @@ namespace Fpv450.Tests.Session
             Assert.That(rig.Session.Restart(), Is.True);
             FlightCore again = rig.Session.Core;
             Assert.That(again, Is.Not.SameAs(core));
-            Assert.That(rig.Session.Seed, Is.EqualTo(8UL), "the next flight's own seed");
+            Assert.That(rig.Session.Seed, Is.EqualTo(16UL), "the next flight's own seed");
             rig.Run(500);
             ref readonly PosePair pair = ref rig.Session.Poses.Read();
             for (int c = rr; c <= fl; c++)

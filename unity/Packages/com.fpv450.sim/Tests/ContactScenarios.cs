@@ -497,11 +497,12 @@ namespace Fpv450.Sim.Tests
         /// The legs-on drone takes off from the site's foot, the pilot climbs to height (m over the foot) and holds it there
         /// for climbSteps, then holds speed (m/s) along the heading at that height into whatever stands ahead, and keeps the
         /// sticks there for 1.5 s past the first crash (or to 20 s). Touched lists the parts that touch the target object
-        /// (target(core) gives its id: a runtime object or a placed one), in order.
+        /// (target(core) gives its id: a runtime object or a placed one), in order. advance, if given, makes each step's
+        /// core.Advance call itself (a caller's 0 B window around it, the pilot's sticks outside).
         /// </summary>
         public static PoleStrike Into(DroneSpec spec, MaterialRow[] materials, ulong materialsHash, Site site, double height, double speed,
             System.Func<FlightCore, int> target, RuntimeObject[] objects = null, int climbSteps = 3000, double climbRate = 0, List<FlightEvent> events = null,
-            System.Action<FlightSetup> edit = null, System.Action<FlightCore> observe = null)
+            System.Action<FlightSetup> edit = null, System.Action<FlightCore> observe = null, System.Action<FlightCore, StickSample> advance = null)
         {
             ContactSpec probe = spec.BuildContacts(spec.Nominal, materials, materialsHash);
             double stand = Standing(probe);
@@ -528,7 +529,9 @@ namespace Fpv450.Sim.Tests
                 if (climbRate > 0 && k >= climbSteps) pilot.Target = foot + new Double3(0, height + climbRate * (k - climbSteps) * FlightCore.Dt, 0);
                 lastSpeed = DetMath.Sqrt(Double3.Dot(s.Velocity, s.Velocity));
                 lastHeight = s.Position.Y;
-                core.Advance(pilot.Sticks(core, s.Step * FlightCore.StepUs));
+                StickSample stick = pilot.Sticks(core, s.Step * FlightCore.StepUs);
+                if (advance != null) advance(core, stick);
+                else core.Advance(stick);
                 observe?.Invoke(core); // a trace (read-only)
                 for (int i = 0; i < core.Events.Count; i++)
                 {

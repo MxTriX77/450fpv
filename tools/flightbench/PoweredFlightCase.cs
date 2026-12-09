@@ -170,15 +170,15 @@ namespace Fpv450.FlightBench
             }
             // p7a-ground 1.12's audit (model 33), restated at the physics integration 2 (model 34): without the layers' area laws
             // the range flight is p7d-tether's model 31 flight over the whole record, and model 32's over model 28's 1904 bytes,
-            // dry and in Rain.
+            // dry and in Rain; since model 116 the Rain flight on #339's carry (model 112), its whole move from model 32's.
             ulong r31 = GoldenFlights.FlyRange(Bare(), out _, materials: GoldenFlights.WithoutTheAreaLaws(), yawI: false, layout: m38, airmode: true);
             ulong r32 = GoldenFlights.FlyRange(Bare(), out _, materials: GoldenFlights.WithoutTheAreaLaws(), layout: m28, yawI: false, airmode: true);
             ulong w32 = GoldenFlights.FlyRange(Bare(), out _, rain: RainLevel.Rain, table: Fpv450.Sim.Tests.SoilScenarios.Table(), materials: GoldenFlights.WithoutTheAreaLaws(),
                 layout: m28, yawI: false, airmode: true);
-            bool a32 = r31 == GoldenFlights.Model31RangeHash && r32 == GoldenFlights.Model32RangeHash && w32 == GoldenFlights.Model32RainRangeHash;
+            bool a32 = r31 == GoldenFlights.Model31RangeHash && r32 == GoldenFlights.Model32RangeHash && w32 == GoldenFlights.Model32RainRangeOn112Hash;
             rangeOk &= a32;
             Console.WriteLine($"range-flight without the layers' area laws: 0x{r31:X16}, over 1904 bytes 0x{r32:X16}, in Rain with surfaces.json 0x{w32:X16} "
-                + $"({(a32 ? "model 31's and model 32's, bit for bit" : "NOT model 31's and 32's")}): {(a32 ? "PASS" : "FAIL")}");
+                + $"({(a32 ? "model 31's and model 32's (in Rain on #339's carry), bit for bit" : "NOT model 31's and 32's")}): {(a32 ? "PASS" : "FAIL")}");
             // The physics integration 2's audit against p7c-wind's cavity (model 34): with the map's cuts dropped from
             // WindSetup.ForMap the range flight is the same bits (it never enters a cut's opening).
             WindSetup uncut = WindSetup.ForMap(Fpv450.Sim.Tests.RangeScenarios.World, WindLevel.Calm);
@@ -218,15 +218,16 @@ namespace Fpv450.FlightBench
             // D-064 (model 23): over the record's first 1808 bytes, without the rotor wakes and the motors' new spreads; the
             // contact flight's re-ingested wash moved to published numbers, so its audit was a temporary edit (GoldenFlights).
             // D-066's audit (model 23 on p7b-airframe--power), kept: on model 22's drone every golden is model 22's there and the
-            // landing's merge's model 25 here (the merge at model 26), every record and event.
+            // landing's merge's model 25 here (the merge at model 26), every record and event; since model 116 the range on #339's carry
+            // (model 112), its whole move from model 25's.
             ulong p22 = GoldenFlights.FlyPowered(M22(), out _, layout: m28, yawI: false, airmode: true), c22 = GoldenFlights.FlyContact(M22(), out _, soil: false, layout: m28, yawI: false, airmode: true),
                 g22 = GoldenFlights.FlyRange(M22(), out _, materials: GoldenFlights.WithoutTheAreaLaws(), layout: m28, yawI: false, airmode: true);
             ulong w22 = GoldenFlights.FlyPowered(M22(), out _, wind: WindSetup.Of(WindLevel.Calm), rain: RainLevel.SevereThunderstorm, layout: m28, yawI: false, airmode: true);
             ulong t22 = GoldenFlights.FlyTumble(M22(), out _, out _, layout: m28);
-            bool m22 = p22 == GoldenFlights.Model25PoweredHash && c22 == GoldenFlights.Model25ContactHash && g22 == GoldenFlights.Model25RangeHash
+            bool m22 = p22 == GoldenFlights.Model25PoweredHash && c22 == GoldenFlights.Model25ContactHash && g22 == GoldenFlights.Model25RangeOn112Hash
                 && w22 == GoldenFlights.Model25RainPoweredHash && t22 == GoldenFlights.Model25TumbleHash;
             Console.WriteLine($"model 22's drone (the 40 A limit, 1.0 A no-load, 0.92 kg packs, 0.25 kg electronics): powered 0x{p22:X16}, contact 0x{c22:X16}, "
-                + $"range 0x{g22:X16}, rain 0x{w22:X16}, tumble 0x{t22:X16} ({(m22 ? "model 25's, bit for bit" : "NOT model 25's")}): {(m22 ? "PASS" : "FAIL")}");
+                + $"range 0x{g22:X16}, rain 0x{w22:X16}, tumble 0x{t22:X16} ({(m22 ? "model 25's (the range on #339's carry), bit for bit" : "NOT model 25's")}): {(m22 ? "PASS" : "FAIL")}");
             DroneSpec main = GoldenFlights.WithoutTheBlade(GoldenFlights.WithModel22Drone(GoldenFlights.WithRotorDrag(Repository(GoldenFlights.Model63DronePath), GoldenFlights.TunedHForce)));
             WindSetup still = WindSetup.Of(WindLevel.Still);
             const int m19 = GoldenFlights.Model19Layout;

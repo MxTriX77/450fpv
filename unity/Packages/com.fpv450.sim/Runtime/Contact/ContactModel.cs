@@ -166,10 +166,20 @@ namespace Fpv450.Sim.Contact
             public double Pull, Clinging;
         }
 
-        /// <summary>The (object, shape) pairs one shape holds at once; more is a ContactsLost event. Measured (w3-farmland-ground
-        /// 2.7): a part lodged in a ruin's window frame holds up to 14 of its boxes at once, and a prop's disc 7–10 crown pieces
-        /// where a crown's shell is densest (w4a-farmland-vegetation); 24 holds both with room (Buffer, the query's, is 32).</summary>
-        public const int PairsPerShape = 24;
+        /// <summary>The contacts one sweep of a shape takes from the query; a sweep that finds more keeps the first in canonical
+        /// order and logs ContactsLost. A sweep finds every world shape within the margin (0.1 m) of its part, touching or not.
+        /// Measured (w26-contact-step 1.14, MostContacts): 26 for an arm's edge of the skids' drone lodged in N01's window frame
+        /// (RuinContactTests' doorway flight; w3-farmland-ground 2.7 measured 14 there), the most of the suite's flights; 64 holds
+        /// that 2.4 times over (the factor assumed, the test holds a flight to half of it).</summary>
+        public const int Buffer = 64;
+
+        /// <summary>The (object, shape) pairs one shape holds at once: two sweeps' contacts, so its table drops none the query
+        /// gave (derived). A shape's pairs after a step are among that step's contacts, at most Buffer; the next step's new ones,
+        /// at most Buffer more, join them before the ones it no longer finds go (Update). Model 112's 24 stood under the query's
+        /// own 32, and the arm's edge above lost one or two of its 26 in each of 10,857 steps. A prop's disc holds the pieces its
+        /// ring touches (7–10 crown pieces where a crown's shell is densest, w4a-farmland-vegetation); past its table it logs
+        /// ContactsLost.</summary>
+        public const int PairsPerShape = 2 * Buffer;
 
         /// <summary>The rim's segments under one chord of the disc's second gate (1.7): 3 of 12 make four chords.</summary>
         public const int ChordSegments = 3;
@@ -190,8 +200,6 @@ namespace Fpv450.Sim.Contact
         // a layer's underside and its soil's top, or two abutting pieces' sides, are 180° apart, a face's pieces and its edges
         // within 90°), so neither is the other's seam (1.12).
         const double FacingAway = -0.5;
-
-        const int Buffer = 32;
 
         struct Pair
         {
@@ -279,6 +287,7 @@ namespace Fpv450.Sim.Contact
         double _massShare;              // m·share, kg, for the damping ratios (a loose piece's own, Reuse)
         readonly double _dt;            // the step it is called at: the flight's 1 ms, a loose piece's sub-step
         readonly StaticContact[] _buf = new StaticContact[Buffer];
+        int _mostContacts, _lostContacts; // the most one sweep has found, and the contacts dropped so far (MostContacts, LostContacts)
         readonly XZ[] _at;
         readonly GroundSample[] _samples;
         readonly Double3[] _ring;       // the rim's unit directions in the disc's plane (body xz)
@@ -750,6 +759,11 @@ namespace Fpv450.Sim.Contact
         public int ImpactCount => _impacts;
         public double ImpactPeakAccel => _lastPeak;
         public double ImpactImpulse => _lastImpulse;
+
+        /// <summary>The most contacts one sweep of a shape has found since the model was built (what Buffer is held to), and the
+        /// contacts dropped since: the ContactsLost events' sum.</summary>
+        public int MostContacts => _mostContacts;
+        public int LostContacts => _lostContacts;
 
         // ---- Props are parts at rest (p7f-damage 1.3b, design 16, D-082) ---------------------------------------------------
 
@@ -4120,6 +4134,7 @@ namespace Fpv450.Sim.Contact
                 QueryFilter filter = _terrain && shape.Role == ContactRole.Skid ? QueryFilter.NoGround : QueryFilter.None;
                 int found = !clear ? _world.StaticContacts(before, after, _spec.Margin, _buf, filter)
                     : filter == QueryFilter.NoGround ? 0 : _world.StaticContacts(before, after, _spec.Margin, _buf, QueryFilter.GroundOnly);
+                if (found > _mostContacts) _mostContacts = found;
                 if (found > Buffer) Lost(events, i, found - Buffer);
                 if (_terrain && shape.Role == ContactRole.Support) TerrainGround(i, found < Buffer ? found : Buffer, after, now, events);
                 Update(i, found < Buffer ? found : Buffer, after, now, events);
@@ -4201,7 +4216,9 @@ namespace Fpv450.Sim.Contact
                 _pairs[first + k].Seen = false;
                 _pairs[first + k].Suppressed = false;
             }
-            int lost = 0;
+            // Inside a layer's piece the part presses the face it came into the layer by, before any rule here reads the contacts.
+            if (_spec.LayerFace)
+                for (int j = 0; j < found; j++) LayerFace(i, ref _buf[j], part, side);
             for (int j = 0; j < found; j++)
             {
                 StaticContact c = _buf[j];
@@ -4222,12 +4239,7 @@ namespace Fpv450.Sim.Contact
                     Double3 at = c.Point, normal = c.Normal;
                     bool slot = blade && Slot(c, side, shape.Radius, ref at, ref normal);
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
-                    if (k == PairsPerShape)
-                    {
-                        lost++;
-                        continue;
-                    }
-                    _count[i]++;
+                    _count[i]++; // it fits: at most Buffer pairs came into the step and at most Buffer contacts are here (PairsPerShape)
                     if (!blade && !(c.Time > 0 && c.Time < 1) && c.Distance < -shape.Radius) BodySide(c, side, shape.Radius, ref at, ref normal);
                     _pairs[first + k] = new Pair
                     {
@@ -4278,7 +4290,6 @@ namespace Fpv450.Sim.Contact
                     p.Flipped = true;
                 }
             }
-            if (lost > 0) Lost(events, i, lost);
 
             int kept = 0;
             for (int k = 0; k < _count[i]; k++)
@@ -4339,6 +4350,73 @@ namespace Fpv450.Sim.Contact
             if (!RigidBox(c, out ShapeGeometry g) || !Enters(g, side, Core(c, radius), out Double3 n)) return;
             point = OnFace(g, n, point);
             normal = n;
+        }
+
+        // A part inside a layer's piece presses the face it came into the layer by (w26-contact-step 1.17, ContactSpec.LayerFace,
+        // derived). A layer's overlapping pieces are one loose mass (Buried), which a part enters by the layer's surface and
+        // compresses ahead of it, so the mass pushes the part back out the way it came: toward that surface, never toward the face
+        // on the mass's far side, which bears on what lies under it (S04's tiles on their soil). Contact c on a layer's box found
+        // with the part's core inside and no first touch in the step (a part that crossed a buried face into the next piece, a
+        // carried tube's touch, a pair the step before did not keep) has no entry of its own, and the query gives the nearest
+        // face: past the piece's middle its far one. It takes instead the box's face nearest the plane the part already presses
+        // that layer on (Pressed: its own or its part's deepest pair on the layer's pieces), else the face the line from the
+        // body's side enters by (BodySide's rule: the drone is never inside a mat), at the core the query found, so every rule
+        // after it (Buried, Seam, SameSupport, a new pair's plane) reads the face the part can press. Model 115's nearest face:
+        // in the range golden's landing a leg's tube 52–64 mm into the 125 mm mat took a second tile's bottom face, its tip latched
+        // on the top of the one it entered by, and was pushed down 26.6 N a time (41.0 N at most, 38 times); at rest on S04 in the
+        // storm a tip latched on a tile's top, its core past the middle, lost that pair as the seam of an overlapping tile's
+        // bottom (Seam on the query's faces: that tile's contact from the step's start lay 0.15 mm deeper) and took that bottom,
+        // pulled down, and the four legs carried up to 126.5 N for a 45.2 N drone. A part that came in by the far face (from
+        // under a raised piece) presses that face, as its pair says.
+        void LayerFace(int i, ref StaticContact c, in Capsule part, Double3 side)
+        {
+            if (c.Time > 0 && c.Time < 1 || !(c.Distance < -part.Radius) || !LayerBox(c, out ShapeGeometry g)) return;
+            Double3 n, core = Core(c, part.Radius);
+            if (Pressed(i, c, out Double3 by)) n = FaceToward(g, by);
+            else if (!Enters(g, side, core, out n)) return;
+            c.Point = OnFace(g, n, core);
+            c.Normal = n;
+            c.Distance = Double3.Dot(n, core - c.Point) - part.Radius;
+        }
+
+        // A contact on a layer's box: a placed or runtime box whose row has an area law (S04's straw tiles, LayerFace).
+        bool LayerBox(in StaticContact c, out ShapeGeometry g)
+        {
+            g = default;
+            if (c.Object == WorldIds.Ground || c.Surface != WorldIds.NoSurface || c.Material >= _byMaterial.Length
+                || _byMaterial[c.Material].Law == AreaLaw.None) return false;
+            return _world.Geometry(c.Object, c.Shape, out g) && g.Kind == ShapeKind.Box;
+        }
+
+        // The normal of the deepest touching pair that shape i's part has on c's layer (the same object and material), any piece:
+        // the plane the part already presses that layer on (LayerFace). False when it presses none.
+        bool Pressed(int i, in StaticContact c, out Double3 by)
+        {
+            by = default;
+            double deepest = double.NegativeInfinity;
+            int part = _shapes[i].Part;
+            for (int s = 0; s < _shapes.Length; s++)
+            {
+                if (_shapes[s].Part != part || _off[s] || _shapes[s].Role == ContactRole.Disc) continue;
+                for (int k = 0; k < _count[s]; k++)
+                {
+                    ref Pair p = ref _pairs[s * PairsPerShape + k];
+                    if (!p.Touching || p.Suppressed || p.Object != c.Object || p.Material != c.Material || !(p.Depth > deepest)) continue;
+                    deepest = p.Depth;
+                    by = p.N;
+                }
+            }
+            return deepest > double.NegativeInfinity;
+        }
+
+        // The outward normal of box g's face nearest direction d (a tie to the box's y, then x).
+        static Double3 FaceToward(in ShapeGeometry g, Double3 d)
+        {
+            double x = Double3.Dot(d, g.AxisX), y = Double3.Dot(d, g.AxisY), z = Double3.Dot(d, g.AxisZ);
+            double ax = DetMath.Abs(x), ay = DetMath.Abs(y), az = DetMath.Abs(z);
+            if (ay >= ax && ay >= az) return y < 0 ? -g.AxisY : g.AxisY;
+            if (ax >= az) return x < 0 ? -g.AxisX : g.AxisX;
+            return z < 0 ? -g.AxisZ : g.AxisZ;
         }
 
         // x moved along a box's face normal n onto that face's plane.
@@ -4661,6 +4739,7 @@ namespace Fpv450.Sim.Contact
 
         void Lost(StepEvents events, int i, int count)
         {
+            _lostContacts += count;
             FlightEvent e = FlightEvent.Of(EventKind.ContactsLost);
             e.Part = (ushort)_shapes[i].Part;
             e.Index = (byte)i;
@@ -4716,6 +4795,7 @@ namespace Fpv450.Sim.Contact
             Double3 hubWas = World(was, d.A), hubNow = World(now, d.A);
             _discFrom[i] = hubWas;
             int gate = _world.StaticContacts(new Capsule(hubWas, hubWas, r), new Capsule(hubNow, hubNow, r), 0, _buf);
+            if (gate > _mostContacts) _mostContacts = gate;
             int gated = gate < Buffer ? gate : Buffer;
             for (int j = 0; j < gated; j++) _gate[j] = _buf[j];
             int lost = 0;
@@ -4734,6 +4814,7 @@ namespace Fpv450.Sim.Contact
                     Double3 a = d.A + _ring[s] * d.Radius, b = d.A + _ring[s + 1] * d.Radius;
                     int found = _world.StaticContacts(new Capsule(World(was, a), World(was, b), d.HalfThickness),
                         new Capsule(World(now, a), World(now, b), d.HalfThickness), 0, _buf);
+                    if (found > _mostContacts) _mostContacts = found;
                     if (found > Buffer) lost += found - Buffer;
                     for (int j = 0; j < found && j < Buffer; j++)
                     {
