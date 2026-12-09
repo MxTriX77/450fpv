@@ -112,6 +112,33 @@ Each task is one unit for one fresh agent (D-029), on its own branch `unity/phys
   - **Seen on the way, not this task's** (both on model 111's carry as well, so neither is #339's; each wants its own unit, switch and audit):
     - **A leg's tube in the straw mat pushes itself down.** In the range golden's landing (steps 9,166 on, the tips 67–78 mm into the 125 mm mat) the tube's capsule takes a pair on a second tile's bottom face, normal down, 53–64 mm deep on the tile's soft spring: 26 N a time on average, 41 N at most, held 1–5 steps, 38 times (40 on model 111's carry). The tip's sphere is latched on the top face of the tile it entered by; the tube, found inside the other tile with no first touch, gets the query's nearest face, the far one past the mat's middle, and nothing carries it. `StemLiftoffTests.ALiftoffFromTheRangesStrawIsFlown` counts 5,700 pairs of the drone's leg tubes made and then broken by the carry on the same mat (not traced). Whether this feeds the range golden's 16 mm/s at rest is not measured.
     - **A loose leg's tube flickers.** A tube with a sphere at each end (`LoosePieces`) makes and breaks its own pair in single sub-steps where it lies across coplanar boxes or tilts end to end: 35,390 times in `FiberCutTests.ThePilotsCausesOnEightSeeds` (29,546 on model 111's carry). Its events are not logged. A capsule's line contact on a face made of several boxes is one pair a box where a sphere's is one (`Seam`): a seam rule for capsules belongs there.
+- [ ] 1.15 [physics-engineer] **The contact step's remedy, flown through the proof and costed** (§4.3; D-163; PHB-01, PLT-04). Complex. Closes the five `ContactStepTests` cases on known-red.
+  - **First, an independent read.** Read the proof's chain in `ContactStepScenarios` (`Soil.State`, the modes, `Fly`: `Forces` → `RigidBody.Step(h)` → `Sense`, `s.Step` on the last sub-step) and every use of `_dt` in `ContactModel*.cs`. One is known: an event's duration at `ContactModel.cs:4647`. `PropStrikes`, `PropStems` and `PartStems` use `FlightCore.Dt`. State in the handoff whether the 1/16 ms reference is itself sound, and list any quantity that does not scale with the step.
+  - **The candidates.** Each is flown through `ContactStepTests`:
+    - **(a) Four fixed sub-steps** (§4.3). Each sub-step runs `ContactModel.Forces` at h = 250 µs and `RigidBody.Step(h)`, holding the step's other forces. Depths are read against the latched planes and held ground samples. There is one world sweep a step, and `Sense` runs once.
+    - **(b) An implicit or half-step damper on the ground chain:** the leg's damper along its tube, and the soil's damper under a tip. It removes the damper's half-step lag without adding a damper nobody built. A bounce keeps its stored energy (§4.1). Show the undamped mode's amplitude per cycle under both candidates.
+  - **The criterion.**
+    - The peak load separates them. The leg made 64 times stiffer must fail on it: 1,296 against 1,109 N at 1.0 m/s on asphalt.
+    - Every drop of the proof must land within its tolerance of N = 16.
+    - The cheapest candidate that passes every drop wins.
+  - **The cost.** Measure each candidate on a step that touches: the contact phase's mean and p99, on this laptop, on AC. Scale it to the floor phone the way `r2-step-speed`'s step-budget bar does: Geekbench 6 single-core, the iPhone 11's ≈ 1,750 against this laptop's ≈ 2,100–2,150. Hold it against PLT-04's 300 µs p99 for the whole step.
+  - **The 1 ms step itself is never varied** (PHB-01). The remedy uses DetMath only, allocates nothing in steady state and replays bit for bit.
+  - **The files:**
+    - `Runtime/Flight/FlightCore.cs` (`Advance`) and `Runtime/Contact/ContactModel*.cs`;
+    - `Tests/ContactStepScenarios.cs` and `Tests/ContactStepTests.cs`;
+    - `LogHeader.cs` and `LogFormat.cs`: header tag 44 if the sub-step count or the damper's form enters the header, and the line's next physics model number.
+  - **Run:**
+    - `dotnet test tools/simtests -c Release --filter "FullyQualifiedName~ContactStepTests|FullyQualifiedName~ContactModesTests|FullyQualifiedName~StartRestTests|FullyQualifiedName~TipTests|FullyQualifiedName~LegDamageTests|FullyQualifiedName~LogHeaderPinTests"`;
+    - `dotnet run -c Release --project tools/worldbench -- --golden`;
+    - `dotnet run -c Release --project tools/flightbench -- --restarts 30`;
+    - `--replay-step … --phases`;
+    - `python -m pytest tools`.
+  - **Proof:**
+    - the five `ContactStepTests` cases green and off known-red;
+    - the stiff leg red on the peak load;
+    - each candidate's cost printed, with the floor phone's figure;
+    - the goldens red by this change alone (re-recorded in 1.12).
+  - **The record:** the orchestrator writes the decision on the trunk from the handback's numbers.
 - [x] 1.16 [physics-engineer] **The legs bend, break or come off by the drawn parts' own sections** (D-164; D-079, PHB-05, PHY-02, LOG-02, TST-06). Complex: the legs' law in the hot path. Model 115 (on the gyro's 113 and the capsule's 114). Stands alone; its header and version pins move by the model number and the new header entry, re-pinned with 113 and 114.
   - **Files:** `Runtime/Contact/LegDamage.cs` (`LegDamageSpec.SocketSize` and `SocketAxis`, `SocketMoment(leg, way)`, `RootFactor`, `Step`'s socket judgment, `CurvatureMoment`, `RotationRatio`, `OffsetRatio` and `PowerIntegral`; `TearsFirst` gone), `Runtime/Flight/DroneSpec.cs` (`BuildTipLegDamage` reads `clamp_<c>`'s box and `arm_<c>`'s way; `LegClamp.SocketDiameter` gone), `Runtime/Log/LogHeader.cs` (entry 41, the sockets' boxes; 40 is the gyro's), `Runtime/Log/LogFormat.cs` (the model number and its line), `assets-src/drone/drone.json` (the clamp's `socket_outer_diameter_m` gone, the interlayer note), `tools/flightbench/handcalc/contact_step.py` (§7.5's socket by the box), `Tests/LegDamageTests.cs`.
   - **Found** (by hand and by the law's own code, D-164's check; numbers at the file's values, the 6 × 1 mm 6061-T6 tube: first yield 4.697 N·m, parting 6.986, squash 4,335 N, buckling 1,543 N, f 1.4887):
