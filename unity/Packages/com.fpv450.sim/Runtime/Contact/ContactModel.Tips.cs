@@ -18,6 +18,17 @@ namespace Fpv450.Sim.Contact
         public Double3 Friction;
     }
 
+    /// <summary>A leg's tube in its socket's play as the last Forces left it (w26-contact-step 1.2, design §5.2, ContactModel.SocketOf):
+    /// its offset at the tip (body, m, within the play's radius), the seat's static and kinetic holds there in that step (N, μ·|P|·g/L;
+    /// 0 when nothing held it: the tube free in its play, Played's), the push across past it that the tube's give and the anchor carried
+    /// (m; 0 when free), whether the seat slid, and whether the tube stood at its stop (the socket's wall bearing).</summary>
+    public struct TubeSocket
+    {
+        public Double3 Offset;
+        public double Hold, Slip, Push;
+        public bool Sliding, AtStop;
+    }
+
     /// <summary>How the start's set-down left the drone (ContactModel.SetDown, w24-flight-fixes 1.1; EventKind.SetDown's Index, low
     /// 4 bits).</summary>
     public enum SetDownOutcome : byte
@@ -134,6 +145,10 @@ namespace Fpv450.Sim.Contact
         // which the flight's first step takes for its fresh anchor (LegTrials); held until then. Allocated at the start.
         bool[] _restHeld;
         Double3[] _restStretch;
+
+        // Each leg's tube in its socket's play (w26-contact-step 1.2, design §5.2): its offset (body) and its seat's state, moved once
+        // a step (Socket).
+        readonly TubeSocket[] _sockets = new TubeSocket[4];
 
         // The tips (design 1–4) from the spec: each corner's one support, its draw, the face's constants, and the wet sets' checks.
         Tip[] Tips(FlightRandom random)
@@ -338,7 +353,7 @@ namespace Fpv450.Sim.Contact
             {
                 Double3 d0 = n * t.X - dt;
                 double a0 = Double3.Dot(legUp, d0) - along;
-                Double3 lat0 = Played(d0 - legUp * Double3.Dot(legUp, d0) - across, PlayRadius(c));
+                Socket(c, d0 - legUp * Double3.Dot(legUp, d0) - across, s, _side[c], false, out Double3 lat0, out _);
                 Lever(a0, lat0.Length(), k0, 0, legSide, _spec.LegLeverLength, SwayCap(c), out double secant0, out rise);
                 kq0 = OnAnchor(secant0, ratio * k0);
             }
@@ -432,6 +447,7 @@ namespace Fpv450.Sim.Contact
             double k0, double legSide, double legSideDamp, double along, Double3 across, in SoilSet set, double lateral, double embedded,
             int creditPair, int creditShape)
         {
+            double give = _side[c]; // the last step's, which the socket's law reads (w26-contact-step 1.2)
             ref SoilPoint sp = ref _soilPoint[c];
             double ratio = _spec.FrictionStiffnessRatio, anchor = ratio * t.Unload;
             double kq = legSide > 0 ? Series(legSide, anchor) : 0;
@@ -479,7 +495,7 @@ namespace Fpv450.Sim.Contact
             Double3 v = PointVelocity(s, held);
             Double3 d = n * x - dt;
             double a = Double3.Dot(up, d) - along, va = Double3.Dot(up, v);
-            Double3 lat = Played(d - up * Double3.Dot(up, d) - across, PlayRadius(c));
+            Socket(c, d - up * Double3.Dot(up, d) - across, s, give, true, out Double3 lat, out _);
             Double3 trial;
             if (lever)
             {
@@ -671,9 +687,65 @@ namespace Fpv450.Sim.Contact
             return l > play ? lat * ((l - play) / l) : default;
         }
 
+        // Leg c's push across its tube past its socket (w26-contact-step 1.2, design §5.2, LB-001): lat the foot's push across the tube
+        // before the play (world), give the leg's give across with its anchor in series as the last step left it. The tube's offset u in
+        // its play is a state held by Coulomb friction at its seat, μ·|P|·g/L at the tip (μ the leg's drawn friction, its kinetic value
+        // while it slides; P the leg's axial load of the last step; g the socket's depth, L the free length): stuck while the chain's push
+        // on it, |k|·|lat − u|, is within the hold; else slid to where the chain carries the kinetic hold, then kept within the play's
+        // radius (the wall bears, the rest of the push bends the tube). With no hold (no load, no kinetic value or no play) the tube lies
+        // where the push puts it: Played's operations and bits. keep moves the state, the step's one pass; without it the law is read at
+        // lat and nothing moves. True when the seat held the tube; push the push past the socket, offset the tube's (world).
+        bool Socket(int c, Double3 lat, in FlightState s, double give, bool keep, out Double3 push, out Double3 offset)
+        {
+            double play = PlayRadius(c);
+            double hold = _legs != null && play > 0 ? DetMath.Abs(_lastAxial[c]) * (_spec.Legs.GripLength / _spec.Legs.FreeLength) : 0;
+            double slip = hold > 0 ? hold * _legs.KineticFriction(c) : 0;
+            ref TubeSocket t = ref _sockets[c];
+            if (!(slip > 0))
+            {
+                push = Played(lat, play);
+                offset = lat - push;
+                if (keep)
+                {
+                    t.Offset = s.Attitude.InverseRotate(offset);
+                    t.Hold = t.Slip = t.Push = 0;
+                    t.Sliding = false;
+                    t.AtStop = push.X != 0 || push.Y != 0 || push.Z != 0;
+                }
+                return false;
+            }
+            hold *= _legs.Friction(c);
+            offset = s.Attitude.Rotate(t.Offset);
+            Double3 e = lat - offset;
+            double f = DetMath.Abs(give) * e.Length();
+            bool sliding = f > (t.Sliding ? slip : hold), stop = t.AtStop;
+            if (sliding)
+            {
+                offset = lat - e * (slip / f);
+                double size = offset.Length();
+                stop = size > play;
+                if (stop) offset = offset * (play / size);
+            }
+            push = lat - offset;
+            if (keep)
+            {
+                if (sliding) t.Offset = s.Attitude.InverseRotate(offset);
+                t.Hold = hold;
+                t.Slip = slip;
+                t.Push = push.Length();
+                t.Sliding = sliding;
+                t.AtStop = stop;
+            }
+            return true;
+        }
+
         /// <summary>Corner c's tip in soil as the last Forces left it (default when it is not in soil, on skids, or without
         /// surfaces.json).</summary>
         public TipSoil TipOf(int corner) => _tips != null && _tips[corner].Engaged ? _tips[corner].Last : default;
+
+        /// <summary>Leg c's tube in its socket's play as the last Forces that moved it left it (w26-contact-step 1.2; default before
+        /// that, or without the sockets' play).</summary>
+        public TubeSocket SocketOf(int corner) => _sockets[corner];
 
         /// <summary>Whether the legs stand on their tips in this flight (ContactSpec.LegTips with surfaces.json).</summary>
         public bool OnTips => _tips != null;

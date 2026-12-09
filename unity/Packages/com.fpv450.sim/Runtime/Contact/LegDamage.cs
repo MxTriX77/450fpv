@@ -108,6 +108,13 @@ namespace Fpv450.Sim.Contact
         public LegBound Play;
 
         /// <summary>
+        /// The tube's kinetic friction on its socket's seat (w26-contact-step 1.2, design §5.1–5.2): a leg whose clamp.friction draw is μ
+        /// slides on its seat at μ·FrictionKinetic/Friction (LegDamage.KineticFriction), no draw of its own. Default (0) for none: the tube
+        /// free in its play, as model 116 flew it (and the skids, which have no play).
+        /// </summary>
+        public LegBound FrictionKinetic;
+
+        /// <summary>
         /// Four separate legs' printed sockets (w26-contact-step 1.16, D-164): each the drawn box, clamp_&lt;c&gt;'s size_m (x across
         /// its arm, y its height, z along its arm, m), and its arm's way in plan (body, unit), along which drone.py turns the box. Its
         /// section less the tube's bore and its root, the box's top, are what crack across the print's layers. Zero for none (the skids'
@@ -115,8 +122,8 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public Double3[] SocketSize = new Double3[4], SocketAxis = new Double3[4];
 
-        /// <summary>The spread a drawn build flies: σ 3 %, bound 10 % (assumed, design 12: the clamps' and T-joints' fit and the
-        /// tube's stock; nothing is published for a hand-cut PVC-U leg).</summary>
+        /// <summary>The spread a drawn build flies: σ 3 %, bound 10 % (assumed, design 12: the sockets' fit and the tube's stock;
+        /// nothing is published for a hand-cut aluminium leg in a printed socket).</summary>
         public const double DrawnSigma = 0.03, DrawnBound = 0.10;
 
         /// <summary>Draws the legs' stiffness on this spec's flights (DrawnSigma, DrawnBound).</summary>
@@ -309,8 +316,10 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The tube's kink (w9-village-physics 2.6): a non-compact round tube buckles locally on its compression side between
         /// its first yield and its plastic moment, at M_n = (C·E/(D/t) + σ_y)·S (AISC 360-16, F8-2; published for round HSS,
-        /// applied to PVC-U by analogy: assumed). The 10/8 tube's (D/t)·σ_y/E is 0.183, between AISC's compact 0.07 and slender
-        /// 0.31. Past it the leg folds and holds nothing, so the law ends it there (Broken), as at its edge's tearing strain.
+        /// applied to the leg's tube by analogy: assumed). The 6 × 1 mm 6061-T6 tube's (D/t)·σ_y/E is 0.024, under AISC's compact
+        /// 0.07, so its kink (M_n/M_y 1.87) lies past its plastic moment (shape factor 1.49) and its edge's tearing governs; the 10/8 mm
+        /// PVC-U tube this was written for was 0.183, between compact and slender 0.31. Past it the leg folds and holds nothing, so
+        /// the law ends it there (Broken), as at its edge's tearing strain.
         /// </summary>
         public const double KinkCoefficient = 0.021;
 
@@ -352,6 +361,10 @@ namespace Fpv450.Sim.Contact
         readonly double _jawStiffness;
         readonly double[] _jawFriction = new double[Legs];
 
+        // Each leg's drawn friction (clamp.friction) and, beside it, the kinetic value its socket's seat slides at (w26-contact-step 1.2):
+        // the draw times the file's kinetic over its static value, 0 without a kinetic value.
+        readonly double[] _friction = new double[Legs], _kinetic = new double[Legs];
+
         /// <summary>Each leg's strengths drawn from its stream, recorded with their bounds in random's draws. jawStiffness is
         /// the clamp's jaws' bed at the foot (ContactSpec.LegJawSideStiffness): with it the jaws turn by their friction (1.3).</summary>
         public LegDamage(LegDamageSpec spec, FlightRandom random, double jawStiffness = 0)
@@ -372,6 +385,8 @@ namespace Fpv450.Sim.Contact
                 double torque = Draw(random, ref s, "clamp.torque_n_m", _spec.ClampTorque);
                 double nut = Draw(random, ref s, "clamp.nut_factor", _spec.NutFactor);
                 double mu = Draw(random, ref s, "clamp.friction", _spec.Friction);
+                _friction[k] = mu;
+                _kinetic[k] = _spec.FrictionKinetic.Value > 0 && _spec.Friction.Value > 0 ? mu * (_spec.FrictionKinetic.Value / _spec.Friction.Value) : 0;
                 _yieldMoment[k] = yieldStress * i / _c;
                 _squash[k] = yieldStress * area;
                 _edge[k] = edge;
@@ -455,6 +470,11 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>The leg's drawn play in its socket, rad (the whole clearance; 0 without the sockets' play).</summary>
         public double Play(int leg) => _play[leg];
+
+        /// <summary>The leg's drawn friction (its clamp.friction draw), and the kinetic value its socket's seat slides at beside it, the
+        /// draw times FrictionKinetic over Friction (w26-contact-step 1.2; 0 without a kinetic value).</summary>
+        public double Friction(int leg) => _friction[leg];
+        public double KineticFriction(int leg) => _kinetic[leg];
 
         /// <summary>The leg spring's rest moved by the leg's give: along the leg (the bow's shortening less the clamp's slip,
         /// m) and across it at the foot by the jaws' turn (body, m). The set and the twist move the leg's shapes instead

@@ -213,6 +213,7 @@ namespace Fpv450.Sim.Log
             "FrameTopShare", "FrameJointShare", "FrameSelfStiffness", "StiffnessSigma", "StiffnessBound",
             "Play", // w17-four-legs, in its own entry (TagTips)
             "SocketSize", "SocketAxis", // w26-contact-step 1.16, in their own entry (TagSockets)
+            "FrictionKinetic", // w26-contact-step 1.2, in its own entry (TagSocketFriction)
         };
         public static readonly string[] ContactShapeFieldsLogged =
             { "Name", "Part", "Role", "Corner", "Material", "A", "B", "Radius", "HalfThickness", "Stiffness", "StiffnessUp", "DampingRatio" };
@@ -444,6 +445,8 @@ namespace Fpv450.Sim.Log
         const ushort TagSockets = 41;
         // w26-contact-step 1.17: a part inside a layer's piece presses the face it came in by.
         const ushort TagLayerFace = 42;
+        // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
+        const ushort TagSocketFriction = 43;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1637,6 +1640,18 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.LayerFace);
             });
+            // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 117), an entry of its own (no format change):
+            // the file's kinetic value and its bounds (each leg's static value is its clamp.friction draw, in the randomness entry). A log
+            // without it flew no friction in the play.
+            Entry(w, TagSocketFriction, e =>
+            {
+                LegDamageSpec l = Contacts?.Legs;
+                e.Write(l != null);
+                if (l == null) return;
+                e.Write(l.FrictionKinetic.Value);
+                e.Write(l.FrictionKinetic.Min);
+                e.Write(l.FrictionKinetic.Max);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1900,6 +1915,13 @@ namespace Fpv450.Sim.Log
                         {
                             bool layerFace = r.ReadBoolean();
                             if (Contacts != null) Contacts.LayerFace = layerFace;
+                        }
+                        break;
+                    case TagSocketFriction:
+                        if (r.ReadBoolean())
+                        {
+                            var kinetic = new LegBound { Value = r.ReadDouble(), Min = r.ReadDouble(), Max = r.ReadDouble() };
+                            if (Contacts?.Legs != null) Contacts.Legs.FrictionKinetic = kinetic;
                         }
                         break;
                     case TagSockets:

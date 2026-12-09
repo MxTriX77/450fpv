@@ -1157,8 +1157,16 @@ namespace Fpv450.Sim.Log
         ///    bottom and was pulled down (the legs up to 126.5 N for a 45.2 N drone, a socket off in the rest; now 44.6 N). Logged
         ///    as ContactSpec.LayerFace in its own header entry (42); a log without it flew 115's face. A flight with no part inside a
         ///    layer's piece steps as 115 did.
+        /// 117: the sockets hold by friction (w26-contact-step 1.2, design 5, LB-001, on 116). Each leg's tube keeps its offset in its
+        ///    socket's play as a state (body axes) held by Coulomb friction at its seat, mu.|P|.g/L at the tip (mu the leg's clamp.friction
+        ///    draw, P its axial load of the last step, g the socket's depth over L the free length), sliding at the file's kinetic over
+        ///    static value of it (0.20/0.27, Stoimenov et al. 2024's PETG on steel at 30 N) and kept within the play's radius: one explicit
+        ///    pass a step on the last step's load and give, a leg with several points moved by its deepest. With no load the tube lies
+        ///    where the push puts it, 116's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
+        ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
+        ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
         /// </summary>
-        public const int ModelVersion = 116;
+        public const int ModelVersion = 117;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
