@@ -92,7 +92,7 @@ Each task is one unit for one fresh agent (D-029), on its own branch `unity/phys
 - [ ] 1.12 [physics-engineer; qa-engineer audits] **The goldens re-recorded and audited** (§8). Complex. After 1.1–1.11, and after the model-112 re-record that w24 and w25 owe.
   - **Files:** `Tests/GoldenFlights.cs`, `Tests/GoldenFlightTests.cs`, `Tests/LogHeaderPinTests.cs`, `tools/worldbench/golden/farmland-shelter.txt` and `farmland-wind.txt` (the version line), `unity/Assets/_Project/Tests/EditMode/Session/SessionTests.cs` (the `SessionFlightRecords` pin only), `tools/simtests/known-red.txt`.
   - The audit by values first: with `friction_kinetic` 0, the jaws' friction 0.30 in 0.20–0.40, the ratio 0.5 and model 112's `surfaces.json`, every golden is its model-112 pin bit for bit (a kept test). Then the new pins, each case by §8's table: its first differing step, the field, the cause; a case that moves where no socket and no soil bears is a bug, handed back.
-  - `known-red.txt` loses `TheRangeGoldenFlightIsPinned`, `ALandingOnSodHasTheDronesWeight` and `TipsInTheSoilHoldAPushAcross`, each named in the handoff with its new value.
+  - `known-red.txt` loses `TheRangeGoldenFlightIsPinned`, `ALandingOnSodHasTheDronesWeight` and `TipsInTheSoilHoldAPushAcross`, each named in the handoff with its new value. (All three are off already: the two `TipTests` since model 112's audit, the range golden since model 116's integration, re-pinned there on 1.17's face and #339's carry; this task re-records it with the rest.)
   - **Run later:** `dotnet run -c Release --project tools/flightbench -- --golden`; `dotnet test tools/simtests -c Release` (the whole suite); `dotnet run -c Release --project tools/worldbench -- --golden`; `dotnet test tools/inputtests -c Release`; Unity EditMode (the whole run); `python -m pytest tools`; `python tools/hygiene/precommit.py --tree HEAD`; `openspec validate w26-contact-step --strict`.
   - **Proof:** every line of `--golden` PASS; the suite red only by the names left in `known-red.txt`; the audit's lines in `GoldenFlights` and in the handoff.
 
@@ -196,6 +196,11 @@ Each task is one unit for one fresh agent (D-029), on its own branch `unity/phys
   - **Seen on the way, not this task's:**
     - **A tip's pair is traded between overlapping tiles** whenever a tile earlier in the query's order (or deeper by the step's motion) reports the same face: `Seam` keeps the earlier contact and drops the kept pair, so the tip's friction anchor starts again on the new tile (at the S04 rest front right's pair on tile 58 was made again at step 266, and rear right's moved from tile 60 to tile 58 at step 731, both on their tops). A seam rule that keeps the pair already latched belongs with `Seam`.
     - **The range golden's at-rest speed was this defect:** 16.32 mm/s on 115, 4.37 on 116, under the landings' 1 cm/s. The golden stays red by its pin (1.12's re-record).
+- **Integrated at model 116** (1.14, 1.16 and 1.17 merged on the gyro's 113, with the w26 line at f52147dd; branch `unity/physics/physics-integration-2--w26-integrate-116`), each move audited case by case:
+  - the log headers re-pinned at 116 (the flight, drone, drone internals and contacts entries; 41 and 42 new); `LogRecordPinTests` unmoved;
+  - the range golden and its two kept audits held for #339's carry re-pinned on it and off `known-red.txt` (`RangeHash` 0x2ACBDB4C4B45216E, `Model25RangeOn112Hash`, `Model32RainRangeOn112Hash`; the audits in `GoldenFlights`); the doorway flight flies model 112's gyro, where it lodges in the window frame 1.14's table was proved on;
+  - worldbench's version lines at 1.116 and 2.116; the powered, rain, storm, contact, tether and tumble goldens and `SessionFlightRecords` unmoved (model 113's pins bit for bit);
+  - `SessionTests.TheSummaryNamesTheDamage` restated on 1.16's sockets: towards the front right they are face-on and the rear left never comes off the kerb (seeds 1–60), so the drop is carried towards the front left on seed 15.
 
 ## 2. Close
 
