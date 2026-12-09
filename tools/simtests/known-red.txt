@@ -10,7 +10,8 @@
 # hang alone or #339's contact fixes alone each make it pass) and TipTests.TipsInTheSoilHoldAPushAcross (1.035 against under 0.05 on
 # 111, 0.613 with the canister alone; #339's soil damping over a gripped tip's shaft, 8611ad86, makes it pass).
 # Model 113's re-record (w26-pid-wobble 1.2, the board's gyro): the three held range names' model-113 values are in their reasons, for
-# the capsule-carry fix to re-pin from. One name added, TetherTests.ALineUnderAPunchIsLiftedAndDrawn (its reason above it). Off the
+# the capsule-carry fix to re-pin from. One name added, TetherTests.ALineUnderAPunchIsLiftedAndDrawn, off again since
+# #387 (its known-wrong judged on the lift over seeds 1-30, not on one seed's approach speed). Off the
 # list, passing since model 113: RuinContactTests.ThroughItsDoorNothingTouchesTheDoorway: on the board's gyro the flight no longer
 # lodges in the next room's window frame (1,375 touches past the doorway, no pair lost); the carry's capacity regression stands, unmet
 # on this path (on model 112's reading, FlightSetup.Gyro null, it is the same red flight).
