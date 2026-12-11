@@ -66,8 +66,10 @@ namespace Fpv450.Sim.Tests
             Assert.That(signals.PackLow, Is.False, "at 20 % the loaded cell is above the 3.00 V warning");
         }
 
-        // Full throttle on the heavy corner from 30 % to empty, in 1 % steps: where the low-voltage signal first sets, and
-        // the margin at the cut-off.
+        // Full throttle on the heavy corner from 50 % to empty, in 1 % steps: where the low-voltage signal first sets, and
+        // the margin at the cut-off. By hand (cell_model.py section 5, held 2 s from the pairs at rest at 15 °C, on the three-blade
+        // plant since model 121): the 3.00 V warning sets at 33 % and below (model 121's packs without the block: 41 %; D-048's 13 %
+        // was the two-blade plant's), the corner's T/W 1.48 at the 2.5 V cut-off (4 %) and 1.09 empty.
         [Test]
         public void TheLowVoltageSignalAndTheCutOffUnderFullThrottle()
         {
@@ -75,7 +77,7 @@ namespace Fpv450.Sim.Tests
             double weight = PropulsionTests.Heavy.Properties.Mass * G;
             string line = "6.5 kg corner, full throttle, loaded V a cell (T/W):";
             double lastV = double.MaxValue, lastTw = double.MaxValue, setBelow = double.NaN, twEmpty = double.NaN;
-            for (int pct = 30; pct >= 0; pct -= 1)
+            for (int pct = 50; pct >= 0; pct -= 1)
             {
                 FullThrottle(spec, pct / 100.0, weight, out double tw, out double v);
                 if (pct % 5 == 0) line += $" {pct} % {F(v)} ({F(tw, "0.00")})";
@@ -87,7 +89,7 @@ namespace Fpv450.Sim.Tests
                 twEmpty = tw;
             }
             TestContext.Out.WriteLine(line + $"; the low-voltage signal sets at {setBelow} % and below");
-            Assert.That(setBelow, Is.InRange(10, 14), "the warning under full throttle, near the knee");
+            Assert.That(setBelow, Is.InRange(32, 34), "the warning under full throttle: the hand's 33 %, within 1 %");
             Assert.That(twEmpty, Is.LessThan(1), "at the cut-off the heavy corner has no margin left: it cannot hold its weight");
         }
 
@@ -130,8 +132,8 @@ namespace Fpv450.Sim.Tests
             + $"the drop {F(r.Drop)} V; under the twin's hover 0.5 s after {F(r.Under05)} V, 5 s {F(r.Under5)} V, 30 s {F(r.Under30)} V; the packs end at {F(r.Temperature, "0.0")} °C";
 
         // spec "The lag and the recovery" (design 2.7): the 3 kg drone's punch 60 s into a hover on full packs at 15 °C, held (the load
-        // the hover's and full command's; BatteryScenario.Bench). By hand (cell_model.py, section 4, Mild): the drop 0.50 V, under the
-        // twin 0.62 V at 0.5 s, 0.32 V at 5 s, 0.04 V at 30 s.
+        // the hover's and full command's; BatteryScenario.Bench). By hand (cell_model.py, section 4, Mild): the drop 0.70 V, under the
+        // twin 0.97 V at 0.5 s, 0.48 V at 5 s, 0.05 V at 30 s (the three-blade plant since model 121).
         [Test]
         public void APunchOutSagsWithALagAndRecovers()
         {
@@ -175,7 +177,7 @@ namespace Fpv450.Sim.Tests
 
         // spec "A cold pack sags hard and warms in flight": the 3 kg drone lifts off in Frost on cold-soaked packs (the air's −15 °C)
         // and on kept-warm ones (20 °C) and hovers 5 minutes. By hand (cell_model.py, section 4's cold hover; a static hover): over the
-        // warm 4.14 points at liftoff, 25.6 K warmer, the excess 7.58 points at its largest (35 s) and 2.26 at 5 min, 5.32 back.
+        // warm 4.00 points at liftoff, 29.1 K warmer, the excess 7.17 points at its largest (33 s) and 1.85 at 5 min, 5.32 back.
         [Test]
         public void AColdPackSagsHardAndWarms()
         {
@@ -194,7 +196,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // spec "An isothermal pack fails it": the same cold flight on packs of an infinite heat capacity (BatteryScenario.Isothermal).
-        // By hand: its excess grows to 23.97 points at 5 min, never back.
+        // By hand: its excess grows to 27.99 points at 5 min, never back.
         [Test]
         public void AnIsothermalPackFailsIt()
         {
@@ -211,7 +213,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // The kept-warm pack (design 1.6's Packs row, D-TBD-c's 20 °C): in Frost its losses hold it near its start against the cold air
-        // and the wash, so its bus stays above the cold-soaked pack's throughout. By hand: within 1.6 K of 20 °C over the 5 minutes.
+        // and the wash, so its bus stays above the cold-soaked pack's throughout. By hand: within 4.1 K of 20 °C over the 5 minutes.
         [Test]
         public void AKeptWarmPackHolds()
         {
