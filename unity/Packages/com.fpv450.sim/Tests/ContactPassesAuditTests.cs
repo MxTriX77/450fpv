@@ -6,16 +6,19 @@ using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
 {
-    // w26-contact-step 1.15's audit (model 120, a touching step's contacts in passes, on the cascade's 119), kept: with the
-    // contacts in one pass (FlightSetup.ContactsInOnePass) each golden that touches is model 119's pin over the whole record,
-    // every record and event, so the passes are the whole move. Printed: where each flight parts from model 119's, how far
-    // apart they fly, and how each ends. The goldens that touch nothing (powered, rain, storm, tumble) do not move.
+    // w26-contact-step 1.15's audit (model 121, a touching step's contacts in passes, on the sockets' 120), kept: with the
+    // contacts in one pass (FlightSetup.ContactsInOnePass) each golden that touches is model 120's flight over the whole record,
+    // every record and event, so the passes are the whole move. Model 120's are the sockets' line's own flights (Model120...Hash,
+    // flown on its build); on the cascade's 119 this audit held the one pass to 119's pins the same way. The passes' own pins are
+    // the golden tests' (GoldenFlightTests.The...GoldenFlightIsPinned), held red with 1.2's until 1.12 re-records them. Printed:
+    // where each flight parts from model 120's, how far apart they fly, and how each ends. The goldens that touch nothing
+    // (powered, rain, storm, tumble) do not move.
     public sealed class ContactPassesAuditTests
     {
         [TestCase("contact")]
         [TestCase("range")]
         [TestCase("tether")]
-        public void InOnePassEachGoldenIsModel119s(string which)
+        public void InOnePassEachGoldenIsModel120s(string which)
         {
             DroneSpec spec = RepositoryDrone.Spec();
             var hashes = new List<ulong>();
@@ -38,16 +41,14 @@ namespace Fpv450.Sim.Tests
                 }
                 k++;
             }, out FlightCore passes);
-            TestContext.Out.WriteLine($"{which}: model 119 (one pass) 0x{was:X16}, model 120 (the passes) 0x{now:X16}; the records part at step {first} of {k}; "
+            TestContext.Out.WriteLine($"{which}: model 120 (one pass) 0x{was:X16}, model 121 (the passes) 0x{now:X16}; the records part at step {first} of {k}; "
                 + $"at most {far * 1e3:F2} mm (step {farAt}) and {turn:F3}° (step {turnAt}) apart; the ends {(passes.State.Position - one.State.Position).Length() * 1e3:F2} mm apart");
-            foreach ((string name, FlightCore c) in new[] { ("model 119", one), ("model 120", passes) })
+            foreach ((string name, FlightCore c) in new[] { ("model 120", one), ("model 121", passes) })
                 TestContext.Out.WriteLine($"  {name}: {c.State.Step} steps, {c.State.Position.Y:F4} m up, {c.Contacts.ImpactCount} impacts, {c.Trace.ContactsTouching} pairs touching, "
                     + $"{Math.Sqrt(Double3.Dot(c.State.Velocity, c.State.Velocity)) * 1e3:F3} mm/s, crashed {c.State.Crashed}"
                     + (c.Tether != null ? $", the line {(c.Tether.Broken ? "cut" : "whole")}, {c.Tether.PaidOut:F3} m paid out, {c.Tether.Liftoff.Count} liftoff draws" : ""));
-            Assert.That(was, Is.EqualTo(which == "contact" ? GoldenFlights.Model119ContactHash : which == "range" ? GoldenFlights.Model119RangeHash
-                : GoldenFlights.Model119TetherHash), "in one pass: model 119's pin, every record and event");
-            Assert.That(now, Is.EqualTo(which == "contact" ? GoldenFlights.ContactHash : which == "range" ? GoldenFlights.RangeHash : GoldenFlights.TetherHash),
-                "in passes: the pin");
+            Assert.That(was, Is.EqualTo(which == "contact" ? GoldenFlights.Model120ContactHash : which == "range" ? GoldenFlights.Model120RangeHash
+                : GoldenFlights.Model120TetherHash), "in one pass: model 120's flight, every record and event");
             Assert.That(first, Is.GreaterThanOrEqualTo(0), "the passes move it");
         }
 
