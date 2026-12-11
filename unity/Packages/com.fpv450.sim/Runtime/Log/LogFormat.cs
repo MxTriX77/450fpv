@@ -1157,7 +1157,7 @@ namespace Fpv450.Sim.Log
         ///    bottom and was pulled down (the legs up to 126.5 N for a 45.2 N drone, a socket off in the rest; now 44.6 N). Logged
         ///    as ContactSpec.LayerFace in its own header entry (42); a log without it flew 115's face. A flight with no part inside a
         ///    layer's piece steps as 115 did.
-        /// 119 (provisional: 117 and 118 are in flight): a thunderstorm flight starts in a burst (w27-pilot-flight 1.1, D-172, on
+        /// 117: a thunderstorm flight starts in a burst (w27-pilot-flight 1.1, D-172, on
         ///    116). The storm's history begins at a point in a burst's hold, drawn uniformly over the held time of the chain's bursts
         ///    whose holds begin by its own second 0 (StormWind.ChainSecond, stream wind.storm's draw 0, which spell 0 never read),
         ///    where model 116 read the chain from its own second 0 (S(0) under 0.35 U on 10.1 % of 4,000 seeds). The chain is
@@ -1165,7 +1165,7 @@ namespace Fpv450.Sim.Log
         ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
         ///    flight without the storm steps as 116 did; the storm golden moves.
         /// </summary>
-        public const int ModelVersion = 119;
+        public const int ModelVersion = 117;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

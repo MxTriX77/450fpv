@@ -420,7 +420,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(storm, Is.Not.EqualTo(rain), "the storm's wind moves the flight");
             Assert.That(first, Is.LessThan(stormy.Count), "and the records part");
 
-            // w27-pilot-flight 1.1's audit (model 119, D-172): with model 116's read (FlightSetup.StormWithoutBurstStart) the storm
+            // w27-pilot-flight 1.1's audit (model 117, D-172): with model 116's read (FlightSetup.StormWithoutBurstStart) the storm
             // golden is model 116's pin, every record and event, so the start in a burst is the whole move. Prints each read's
             // spells over the flight's 10 s, where the two flights part and how far apart they end.
             var old = new List<ulong>();
@@ -438,12 +438,12 @@ namespace Fpv450.Sim.Tests
             }
             TestContext.Progress.WriteLine($"model 116's read (hash 0x{before:X16}): the chain from its own second 0, {F(w.SpeedAt(0))} m/s at the start and "
                 + $"{F(w.SpeedAt(10))} at 10 s, turned {F(w.TurnDegAt(0), "0.0")} degrees: {Spells(w)}");
-            TestContext.Progress.WriteLine($"model 119's read (hash 0x{storm:X16}): from the chain's second {F(s.ChainSecond, "0.0")}: {Spells(s)}");
+            TestContext.Progress.WriteLine($"model 117's read (hash 0x{storm:X16}): from the chain's second {F(s.ChainSecond, "0.0")}: {Spells(s)}");
             TestContext.Progress.WriteLine($"the records part at step {parted} of {stormy.Count}; at 10 s the ends {F((c.State.Position - b.State.Position).Length(), "0.00")} m apart, "
                 + $"{F(c.State.Position.Y, "0.00")} against {F(b.State.Position.Y, "0.00")} m up, crashed {c.State.Crashed} and {b.State.Crashed}");
             Assert.That(before, Is.EqualTo(GoldenFlights.Model116StormPoweredHash), "with model 116's read the storm golden is model 116's");
             Assert.That(w.SpeedAt(0), Is.LessThan(w.Strength + w.Preset.BurstRiseLeast), "model 116's golden started out of a burst");
-            Assert.That(StartsInABurst(s), Is.True, "model 119's starts in one");
+            Assert.That(StartsInABurst(s), Is.True, "model 117's starts in one");
         }
     }
 }

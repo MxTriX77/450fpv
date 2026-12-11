@@ -511,11 +511,11 @@ namespace Fpv450.Sim.Tests
         // standing), the pose from step 20, the first command; 0.02 mm and 0.002° at 1 s, 2.8 mm and 0.020° at 4 s, at most 0.128°
         // (6.12 s), 17.2 mm at 10 s, 140.857 m up against 140.859, not crashed. Without the noise 6.7 mm and 0.102°, the noise alone
         // 11.1 mm and 0.036°; the ideal gyro 27.9 mm and 0.375°. Without the storm it is RainPoweredHash (the test's own audit).
-        // Model 119 (w27-pilot-flight 1.1, D-172: the storm starts in a burst; provisional number): re-recorded once; was model 116's
+        // Model 117 (w27-pilot-flight 1.1, D-172: the storm starts in a burst): re-recorded once; was model 116's
         // 0xB0AF29F0C404A9CE (Model116StormPoweredHash: with FlightSetup.StormWithoutBurstStart the flight is that pin, every record
         // and event, so the start is the whole move). Audited in StormWindTests.TheStormMovesTheRainGoldenAndReplays: model 116 read
         // the chain from its own second 0, a lull of 0.524 m/s turned -13.3° (its ramp from -212.4 s, held to 58.1 s) through the
-        // whole 10 s; model 119 reads it from the chain's second -2688.9, a burst of 8.057 m/s (U + 6.61) turned 42.8° (its ramp from
+        // whole 10 s; model 117 reads it from the chain's second -2688.9, a burst of 8.057 m/s (U + 6.61) turned 42.8° (its ramp from
         // -318.3 s over 189.6 s, held to 50.1 s) through the whole 10 s. The records part at step 0 (the wind of the first step); at
         // 10 s 147.05 m up against 140.86, the ends 67.36 m apart, neither crashed. Without the storm it is RainPoweredHash.
         public const ulong StormPoweredHash = 0x523705A7E806B864UL, Model116StormPoweredHash = 0xB0AF29F0C404A9CEUL;
@@ -706,7 +706,7 @@ namespace Fpv450.Sim.Tests
         /// pins (w24-flight-fixes 1.2 and the w25 contact fixes). The range's is model 112's flight, 0x8D0D6E817EA1CE40 (its audit at
         /// RangeHash). The capsule-carry fix (w26-contact-step 1.14) kept #339's carry and moved no golden, so it stays model 112's
         /// flight; since model 116 (1.17) it is flown with model 115's nearest face in the straw (ContactSpec.LayerFace off), which
-        /// leaves it from step 7741. Since model 119 (w27-pilot-flight 1.1) the storm's is flown with model 116's read of the storm
+        /// leaves it from step 7741. Since model 117 (w27-pilot-flight 1.1) the storm's is flown with model 116's read of the storm
         /// (FlightSetup.StormWithoutBurstStart).</summary>
         public const int Model112Layout = LogFormat.Model112StepSize;
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,

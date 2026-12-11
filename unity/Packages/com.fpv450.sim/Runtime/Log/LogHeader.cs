@@ -368,7 +368,7 @@ namespace Fpv450.Sim.Log
         public NamedValue[] StormParameters = new NamedValue[0];
 
         /// <summary>The storm's chain read from its own second 0 (FlightSetup.StormWithoutBurstStart, w27-pilot-flight 1.1), recorded
-        /// as the storm preset's start_in_burst: a storm log without the name flew it (every model before 119).</summary>
+        /// as the storm preset's start_in_burst: a storm log without the name flew it (every model before 117).</summary>
         public bool StormWithoutBurstStart;
 
         /// <summary>The contacts; null for none.</summary>
@@ -650,7 +650,7 @@ namespace Fpv450.Sim.Log
         }
 
         // Whether a log's storm started in a burst (D-172): a log without the name read the chain from its own second 0 (every
-        // model before 119).
+        // model before 117).
         static bool StartInBurstIn(NamedValue[] storm)
         {
             foreach (NamedValue v in storm)

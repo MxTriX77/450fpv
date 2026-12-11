@@ -71,7 +71,7 @@ def spell_after(kind, level, turn, hold_end, u, rng, top, burst_hold, rest_hold)
 def history(u, seconds, rng, start="burst", burn_in=10):
     """The storm's speed and turn at each second (StormWind's law), and the spells that reach into it. The chain starts
     burn_in cycles before its own second 0 in a burst; start "burst" places the history's second 0 at a point uniform over
-    the held time of the bursts whose holds begin by then (D-172, model 119), "chain" reads from the chain's own second 0
+    the held time of the bursts whose holds begin by then (D-172, model 117), "chain" reads from the chain's own second 0
     (model 116; with burn_in 0, a fresh burst at second 0)."""
     top, _, _, _, _, _, burst_hold, rest_hold = derived(u)
     t = -burn_in * CYCLE
@@ -123,11 +123,11 @@ def kinds_over(spells, seconds):
 
 def start_statistics(name, u, flights, batches, seconds=600):
     """D-172's start: whether second 0 is in a burst's hold, and the first seconds' shares against the chain's own (the
-    burst's share and the rests' halves, derived), for model 119's start, model 116's read and a fresh burst at second 0;
+    burst's share and the rests' halves, derived), for model 117's start, model 116's read and a fresh burst at second 0;
     the scatter of `flights` flights' pooled shares over `batches` batches."""
     top, _, _, _, share, *_ = derived(u)
     own = {"burst": share, "half": 0.5 * (1 - share), "lull": 0.5 * (1 - share)}
-    for label, start, burn_in in (("model 119, a burst's hold", "burst", 10), ("model 116, the chain's second 0", "chain", 10),
+    for label, start, burn_in in (("model 117, a burst's hold", "burst", 10), ("model 116, the chain's second 0", "chain", 10),
                                   ("a fresh burst at second 0", "chain", 0)):
         rng = random.Random(119)
         held = calm = 0
