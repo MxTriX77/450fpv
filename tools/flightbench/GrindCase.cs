@@ -50,10 +50,10 @@ namespace Fpv450.FlightBench
             return ok;
         }
 
-        public static bool One(string ground, double stick, ulong seed, double seconds)
+        public static bool One(string ground, double stick, ulong seed, double seconds, Fpv450.Sim.Wind.RainLevel rain = Fpv450.Sim.Wind.RainLevel.Sunny)
         {
             DroneSpec spec = PoweredFlightCase.Drone();
-            GrindScenarios.Run r = GrindScenarios.Grind(spec, ground, stick, seed, seconds);
+            GrindScenarios.Run r = GrindScenarios.Grind(spec, ground, stick, seed, seconds, rain);
             Console.WriteLine("  " + r.Summary());
             foreach ((double t, string what) in r.Events) Console.WriteLine($"    {t,7:F3} s  {what}");
             for (int c = 0; c < 4; c++)

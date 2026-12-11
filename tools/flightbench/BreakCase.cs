@@ -36,7 +36,7 @@ namespace Fpv450.FlightBench
                         + $"arm load {set.Max(r => r.ArmLoad):F3} max, {set.Count(r => !double.IsNaN(r.BrokeAt))} arms broke; cmd {set.Average(r => r.Command):F2}, {set.Average(r => r.Saturated) * 100:F0} % full"));
                 }
             Console.WriteLine("\n  rr's root break in the hover, seed 1, every 50 ms:");
-            Console.WriteLine("        t    rpm   cmd   tilt°  drop m  yaw°/s  rate°/s  gyro°/s  pull N  arm load  twist°   P roll  D roll  I roll");
+            Console.WriteLine("        t    rpm   cmd   tilt°  height m  yaw°/s  rate°/s  gyro°/s  pull N  arm load  twist°   P roll  D roll  I roll");
             BreakScenarios.Fly(spec, 0, 0, false, 1, 2, (core, t) =>
             {
                 int k = (int)Math.Round(t * 1000);
@@ -46,7 +46,7 @@ namespace Fpv450.FlightBench
                 double w = s.RotorSpeed[0], u = Math.Sqrt(rotor.UnbalanceP * rotor.UnbalanceP + rotor.UnbalanceQ * rotor.UnbalanceQ);
                 double tilt = Math.Acos(Math.Max(-1, Math.Min(1, s.Attitude.Rotate(new Fpv450.Sim.Double3(0, 1, 0)).Y))) * 57.29577951308232;
                 Console.WriteLine((
-                    $"    {t,5:F2}  {w * 60 / (2 * Math.PI),5:F0}  {s.EscCommand[0],4:F2}  {tilt,5:F1}  {s.Position.Y,6:F2}  {s.BodyRate.Y * 57.29577951308232,6:F0}  {Math.Sqrt(s.BodyRate.X * s.BodyRate.X + s.BodyRate.Z * s.BodyRate.Z) * 57.29577951308232,7:F0}  "
+                    $"    {t,5:F2}  {w * 60 / (2 * Math.PI),5:F0}  {s.EscCommand[0],4:F2}  {tilt,5:F1}  {s.Position.Y,8:F2}  {s.BodyRate.Y * 57.29577951308232,6:F0}  {Math.Sqrt(s.BodyRate.X * s.BodyRate.X + s.BodyRate.Z * s.BodyRate.Z) * 57.29577951308232,7:F0}  "
                     + $"{core.Trace.GyroPeak,7:F0}  {u * w * w,6:F0}  {core.Trace.ArmLoad[0],8:F3}  {s.ArmTwist[0] * 57.29577951308232,6:F2}  {core.Controller.PTerm.Roll,7:F0}  {core.Controller.DTerm.Roll,6:F0}  {s.Fc.ITerm.Roll,6:F0}"));
             });
             Console.WriteLine($"  ({clock.Elapsed.TotalSeconds:F0} s)");

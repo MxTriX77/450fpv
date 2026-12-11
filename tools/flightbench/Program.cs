@@ -13,7 +13,7 @@ namespace Fpv450.FlightBench
     // mechanics (1.6c, D-067). `--factory [seeds] [first]` flies the factory imbalance's baseline shake on 20 000 seeds by
     // default (p7f-damage 1.2). `--damage [seeds]` flies the damage harness's first cells along H01_D's wall, 8 seeds a cell by
     // default (p7f-damage 1.3). `--grind [seeds] [--seconds s] [--csv dir]` holds the throttle with the drone tipped onto its side,
-    // a prop in the ground, on asphalt, dry soil, sod and grass, and `--grind-one <surface> <stick> <seed> [seconds]` one such run
+    // a prop in the ground, on asphalt, dry soil, sod and grass, and `--grind-one <surface> <stick> <seed> [seconds] [rain]` one such run
     // with its 10 ms table; `--blade-break [seeds] [--seconds s]` cuts a blade in flight (root, half span, tip chip; every rotor;
     // hover and cruise); `--strike-rates [seeds]` flies walls, poles, branches and the ground at 3–10 m/s and `--strike-one
     // <wall|pole|branch|ground> <speed> <seed>` one with its passes (w27-prop-damage). `--floor [seconds]` flies full throttle under a timber floor until a motor fails, 180 s by default
@@ -209,12 +209,14 @@ namespace Fpv450.FlightBench
                 Console.WriteLine($"flightbench: props grinding the ground at the pilot's setup (w27-prop-damage), {grindSeeds} seeds a cell");
                 return GrindCase.Run(grindSeeds, grindSeconds, grindCsv) ? 0 : 1;
             }
-            if (args.Length >= 4 && args.Length <= 5 && args[0] == "--grind-one" && double.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double oneStick)
+            if (args.Length >= 4 && args.Length <= 6 && args[0] == "--grind-one" && double.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double oneStick)
                 && ulong.TryParse(args[3], out ulong oneSeed))
             {
                 double oneSeconds = 30;
-                if (args.Length < 5 || double.TryParse(args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out oneSeconds))
-                    return GrindCase.One(args[1], oneStick, oneSeed, oneSeconds) ? 0 : 1;
+                RainLevel oneRain = RainLevel.Sunny;
+                if ((args.Length < 5 || double.TryParse(args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out oneSeconds))
+                    && (args.Length < 6 || Enum.TryParse(args[5], out oneRain)))
+                    return GrindCase.One(args[1], oneStick, oneSeed, oneSeconds, oneRain) ? 0 : 1;
             }
             if (args.Length >= 1 && args.Length <= 2 && args[0] == "--legs")
             {
@@ -363,7 +365,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }
