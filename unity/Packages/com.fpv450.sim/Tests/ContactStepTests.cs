@@ -8,9 +8,10 @@ using static Fpv450.Sim.Tests.ContactStepScenarios;
 namespace Fpv450.Sim.Tests
 {
     /// <summary>
-    /// w26-contact-step 1.1 (design §4.2's proof, D-153): the contact chain alone (ContactModel and the rigid body under gravity, the legs
-    /// alike, ContactStepScenarios.Fly) gives the same landing at 1 ms as at 1/16 ms within the spec's tolerances on its eleven drops, and
-    /// the legs 64 times stiffer (the known-wrong) do not.
+    /// w26-contact-step 1.1 (design §4.2's proof, D-153) and 1.15 (§4.3's remedy, D-163): the contact chain alone (ContactModel and the
+    /// rigid body under gravity, the legs alike, ContactStepScenarios.Fly) gives the same landing at 1 ms, a step that touches taken in
+    /// ContactModel's four passes, as at 1/16 ms within the spec's tolerances on its eleven drops; the legs 64 times stiffer in one pass
+    /// a millisecond (the known-wrong) do not, on the peak load.
     /// </summary>
     public sealed class ContactStepTests
     {
@@ -46,7 +47,7 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>The proof's teeth (1.15): a chain known wrong for the step fails it on the peak load. The legs 64 times stiffer
-        /// flown in one pass a millisecond (model 118's step) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
+        /// flown in one pass a millisecond (the step of every model before 119) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
         [Test]
         public void TheProofCanFail()
         {

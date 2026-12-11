@@ -370,14 +370,14 @@ namespace Fpv450.Sim.Contact
             // spring alone left a tip held by it undamped, a drone at rest on such tips rocking for good); each part's share by its
             // area, the face's never pulling, the grip's within its hold.
             Double3 point = centre - n * _shapes[i].Radius;
-            double vn = Double3.Dot(PointVelocity(s, point), n), vd = vn + Double3.Dot(n, HalfStep(s, point));
+            double vn = Double3.Dot(PointVelocity(s, point), n);
             double embedded = z > 0 ? z : 0, lateral = TipLateral(set, embedded), hold = TipHold(set, embedded, out _, out _);
             double faceArea = bearing > 0 ? _tipArea : 0, wall = embedded > 0 && grip < hold && grip > -hold ? TipPi * _spec.ShaftDiameter * embedded : 0;
             double area = faceArea + wall, cs = area > 0 && set.Damping > 0 ? Series(c0leg, set.Damping * area) : 0, face = bearing, held = grip;
             if (cs > 0)
             {
-                face -= cs * vd * (faceArea / area);
-                held -= cs * vd * (wall / area);
+                face -= cs * vn * (faceArea / area);
+                held -= cs * vn * (wall / area);
             }
             if (face < 0) face = 0;
             if (held > hold) held = hold;
@@ -478,12 +478,12 @@ namespace Fpv450.Sim.Contact
             if (Reached(c, ref dt)) t.Anchor = held - dt;
             Double3 v = PointVelocity(s, held);
             Double3 d = n * x - dt;
-            double a = Double3.Dot(up, d) - along, va = Double3.Dot(up, v), vd = va + Double3.Dot(up, HalfStep(s, held));
+            double a = Double3.Dot(up, d) - along, va = Double3.Dot(up, v);
             Double3 lat = Played(d - up * Double3.Dot(up, d) - across, PlayRadius(c));
             Double3 trial;
             if (lever)
             {
-                double delta = lat.Length(), force = Lever(a, delta, k0, -cn * vd, legSide, _spec.LegLeverLength, SwayCap(c), out double secant, out _);
+                double delta = lat.Length(), force = Lever(a, delta, k0, -cn * va, legSide, _spec.LegLeverLength, SwayCap(c), out double secant, out _);
                 kq = OnAnchor(secant, anchor);
                 _side[c] = kq;
                 _tubeSide[c] = secant;
@@ -491,7 +491,7 @@ namespace Fpv450.Sim.Contact
                 _lean[c] = delta;
                 trial = up * force + lat * kq - (v - up * va) * cq;
             }
-            else trial = up * (k0 * a - cn * vd) + lat * kq - (v - up * va) * cq;
+            else trial = up * (k0 * a - cn * va) + lat * kq - (v - up * va) * cq;
             q.Force = n * fn + (trial - n * Double3.Dot(n, trial));
             q.Stretch = dt;
             q.Drift = lat;

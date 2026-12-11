@@ -634,17 +634,16 @@ namespace Fpv450.Sim.Tests
         /// ContactModel.Step (Forces → RigidBody.Step, in the passes ContactModel.Passes gives it where a pair touches or nears, or in
         /// `passes` when given) → Sense, gravity only (no rotors, no air, no line), from 2 mm over the floor of d's surface at the
         /// speed that touches at d.Down. Flown `seconds` (1 ms samples for the rest; every pass for the peaks). The reference is n = 16
-        /// in one pass a sweep (passes 1): 1.1's chain, Forces → RigidBody.Step(dt/16) → Sense. halfStep flies 1.15's candidate (b).
+        /// in one pass a sweep (passes 1): 1.1's chain, Forces → RigidBody.Step(dt/16) → Sense.
         /// </summary>
-        public static Landing Fly(DroneSpec spec, in DropCase d, int n, double legScale = 1, double seconds = 2.5, ulong seed = 0x450F, int? passes = null,
-            bool halfStep = false)
+        public static Landing Fly(DroneSpec spec, in DropCase d, int n, double legScale = 1, double seconds = 2.5, ulong seed = 0x450F, int? passes = null)
         {
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
             ContactSpec contacts = LegsAlike(spec.BuildContacts(spec.Nominal, materials, hash, SoilScenarios.Table()));
             contacts.LegStiffness *= legScale;
             MassProperties body = spec.BuildMass(spec.Nominal).Properties;
             FlightWorld world = SoilScenarios.Floor(d.Surface);
-            var model = new ContactModel(contacts, world, body.Mass, d.Moisture, random: new FlightRandom(seed), dt: Dt / n) { HalfStepDamper = halfStep };
+            var model = new ContactModel(contacts, world, body.Mass, d.Moisture, random: new FlightRandom(seed), dt: Dt / n);
             var events = new StepEvents(StepEvents.ForContacts(contacts.Shapes.Length));
             var trace = new StepTrace();
 

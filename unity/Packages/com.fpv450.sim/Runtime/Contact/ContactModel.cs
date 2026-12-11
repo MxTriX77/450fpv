@@ -290,14 +290,6 @@ namespace Fpv450.Sim.Contact
         double _pass;                   // the pass Forces is called at: _dt, or a step's passes' share of it (Step)
         bool _lastPass = true;          // Forces is the step's last pass: the bells' step into the rotors (Step)
         int _passUnits;                 // the impact window's count a pass takes off it: SubSteps a whole step, 1 a pass of Step's
-        Double3 _accel, _alpha;         // the body's acceleration over the last move, world m/s², and its rate's, body rad/s² (Sense; HalfStep)
-
-        /// <summary>CANDIDATE (b), 1.15's comparison only, removed with the loser: the leg's damper along its tube and the soil's under
-        /// a tip read their point's speed half a pass on (HalfStep).</summary>
-        public bool HalfStepDamper;
-
-        /// <summary>1.15's comparison only, removed after it: every step in one pass (the baseline, model 118's step, and candidate (b)).</summary>
-        public bool OnePass;
         readonly byte[] _plane;         // a support's ground the passes read, by shape: 0 none (a hole), Sampled or Swept (Redepth)
         readonly StaticContact[] _buf = new StaticContact[Buffer];
         int _mostContacts, _lostContacts; // the most one sweep has found, and the contacts dropped so far (MostContacts, LostContacts)
@@ -1704,10 +1696,10 @@ namespace Fpv450.Sim.Contact
                             if (k < 0 ? role != ContactRole.Support || !p.Touching : !p.Touching || p.Suppressed) continue;
                             if (frame)
                                 FrameLeverTrial(ref p, s, axis, _frameAxis[c], sum, push, ka, ca, ks, _spec.LegLeverLength, _frameGive[c], _spec.LegFrameLeverLength,
-                                    cap, anchor, cl, clf, moved, along, across, _pass, ref tube, ref side, ref tubeF, ref sideF, ref lean, HalfStep(s, p.Point));
+                                    cap, anchor, cl, clf, moved, along, across, _pass, ref tube, ref side, ref tubeF, ref sideF, ref lean);
                             else
                                 LeverTrial(ref p, s, axis, sum, push, ka, ca, ks, _spec.LegLeverLength, cap, anchor, cl, moved, along, across, _pass,
-                                    ref tube, ref side, ref lean, _tips != null ? PlayRadius(c) : 0, HalfStep(s, p.Point));
+                                    ref tube, ref side, ref lean, _tips != null ? PlayRadius(c) : 0);
                         }
                     }
                     _side[c] = side;
@@ -1727,11 +1719,11 @@ namespace Fpv450.Sim.Contact
                     ContactRole role = _shapes[i].Role;
                     if (_shapes[i].Corner != c || role != ContactRole.Support && role != ContactRole.Skid) continue;
                     if (role == ContactRole.Support && _ground[i].Touching)
-                        Trial(ref _ground[i], s, up, sum, push, ka, ca, kl, cl, moved, along, across, _pass, frame, klf, clf, _frameAxis[c], HalfStep(s, _ground[i].Point));
+                        Trial(ref _ground[i], s, up, sum, push, ka, ca, kl, cl, moved, along, across, _pass, frame, klf, clf, _frameAxis[c]);
                     for (int k = 0; k < _count[i]; k++)
                     {
                         ref Pair p = ref _pairs[i * PairsPerShape + k];
-                        if (p.Touching && !p.Suppressed) Trial(ref p, s, up, sum, push, ka, ca, kl, cl, moved, along, across, _pass, frame, klf, clf, _frameAxis[c], HalfStep(s, p.Point));
+                        if (p.Touching && !p.Suppressed) Trial(ref p, s, up, sum, push, ka, ca, kl, cl, moved, along, across, _pass, frame, klf, clf, _frameAxis[c]);
                     }
                 }
                 CapCrown(c, s);
@@ -1791,7 +1783,7 @@ namespace Fpv450.Sim.Contact
         // the stick anchor, the dampers as Trial's; its shares of the leg's secant, its give with the anchor and its lean summed.
         static void LeverTrial(ref Pair p, in FlightState s, Double3 up, double sum, double deepest, double ka, double ca, double kt, double l0,
             double cap, double anchor, double cl, bool moved, double along, Double3 across, double dt, ref double tube, ref double side, ref double lean,
-            double play = 0, Double3 dv = default)
+            double play = 0)
         {
             if (!(p.Overlap > 0)) return;
             double w = p.Overlap / sum;
@@ -1818,7 +1810,7 @@ namespace Fpv450.Sim.Contact
             }
             if (play > 0) lat = Played(lat, play); // four legs' sockets' play (w17-four-legs)
             double va = Double3.Dot(up, v), delta = lat.Length();
-            double force = Lever(a, delta, ka, -ca * (va + Double3.Dot(up, dv)), kt, l0, cap, out double secant, out _);
+            double force = Lever(a, delta, ka, -ca * va, kt, l0, cap, out double secant, out _);
             double kl = OnAnchor(secant, anchor);
             p.Force = (up * force + lat * kl - (v - up * va) * cl) * w;
             p.Share = w;
@@ -1919,8 +1911,7 @@ namespace Fpv450.Sim.Contact
         // One leg point's force: its share of its leg's push along and across the tube, less the dampers; the stick anchor
         // stretched by the touching material's slip, as Friction does.
         static void Trial(ref Pair p, in FlightState s, Double3 up, double sum, double deepest, double ka, double ca, double kl, double cl,
-            bool moved, double along, Double3 across, double dt, bool frame = false, double klf = 0, double clf = 0, Double3 frameAxis = default,
-            Double3 dv = default)
+            bool moved, double along, Double3 across, double dt, bool frame = false, double klf = 0, double clf = 0, Double3 frameAxis = default)
         {
             if (!(p.Overlap > 0)) return;
             double w = p.Overlap / sum;
@@ -1946,7 +1937,7 @@ namespace Fpv450.Sim.Contact
                 lat = lat - across;
             }
             double va = Double3.Dot(up, v);
-            p.Force = (up * (ka * a - ca * (va + Double3.Dot(up, dv))) + Across(lat, kl, klf, frame, frameAxis) - Across(v - up * va, cl, clf, frame, frameAxis)) * w;
+            p.Force = (up * (ka * a - ca * va) + Across(lat, kl, klf, frame, frameAxis) - Across(v - up * va, cl, clf, frame, frameAxis)) * w;
             p.Share = w;
             p.Drift = lat;
         }
@@ -1957,7 +1948,7 @@ namespace Fpv450.Sim.Contact
         // anchor, the dampers each way's.
         static void FrameLeverTrial(ref Pair p, in FlightState s, Double3 up, Double3 frameAxis, double sum, double deepest, double ka, double ca,
             double kt, double l0, double ktf, double l0f, double cap, double anchor, double cl, double clf, bool moved, double along, Double3 across,
-            double dt, ref double tube, ref double side, ref double tubeF, ref double sideF, ref double lean, Double3 dv = default)
+            double dt, ref double tube, ref double side, ref double tubeF, ref double sideF, ref double lean)
         {
             if (!(p.Overlap > 0)) return;
             double w = p.Overlap / sum;
@@ -1984,9 +1975,8 @@ namespace Fpv450.Sim.Contact
             }
             double va = Double3.Dot(up, v), delta = lat.Length(), lf = Double3.Dot(lat, frameAxis);
             double share = delta > 0 ? lf * lf / (delta * delta) : 0;
-            double vd = va + Double3.Dot(up, dv);
-            double fs = Lever(a, delta, ka, -ca * vd, kt, l0, cap, out double secant, out _);
-            double ff = Lever(a, delta, ka, -ca * vd, ktf, l0f, cap, out double secantF, out _);
+            double fs = Lever(a, delta, ka, -ca * va, kt, l0, cap, out double secant, out _);
+            double ff = Lever(a, delta, ka, -ca * va, ktf, l0f, cap, out double secantF, out _);
             double kl = OnAnchor(secant, anchor), klf = OnAnchor(secantF, anchor);
             p.Force = (up * (fs + (ff - fs) * share) + Across(lat, kl, klf, true, frameAxis) - Across(v - up * va, cl, clf, true, frameAxis)) * w;
             p.Share = w;
@@ -4073,17 +4063,6 @@ namespace Fpv450.Sim.Contact
             return p.Carry > 0 ? v - Double3.Dot(PointVelocity(s, p.CarryPoint), p.CarryN) : v;
         }
 
-        // CANDIDATE (b): what the point's speed gains in half a pass at the body's acceleration over the last move, ½·h·(a + α × r +
-        // ω × (ω × r)), so a damper reads the speed at its spring's time (the step's velocity is its move's, half a step behind its
-        // pose); nothing with HalfStepDamper off.
-        Double3 HalfStep(in FlightState s, Double3 point)
-        {
-            if (!HalfStepDamper) return default;
-            Double3 r = s.Attitude.InverseRotate(point - s.Position), w = s.BodyRate;
-            Double3 turn = Double3.Cross(_alpha, r) + Double3.Cross(w, Double3.Cross(w, r));
-            return (_accel + s.Attitude.Rotate(turn)) * (0.5 * _pass);
-        }
-
         // ---- Sense: after the move ----------------------------------------------------------------------------------------
 
         /// <summary>
@@ -4093,8 +4072,6 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public void Sense(in FlightState was, ref FlightState now, StepEvents events)
         {
-            _accel = (now.Velocity - was.Velocity) * (1 / _dt);
-            _alpha = (now.BodyRate - was.BodyRate) * (1 / _dt);
             if (_rotors != null) PlaceBlades(was, now, events);
             _inCrown = false;
             for (int i = 0; i < _crownPair.Length; i++) _crownPair[i] = -1;
@@ -4187,12 +4164,11 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The passes the step from s takes (design §4.3): SubSteps when a pair touches, or a support's ground or a pair lies within
         /// PassReach of touching at the step's end on its closing speed now, or a leg's tip or half-skid is in its soil, or a corner
-        /// clings to a wet layer; else 1, the step as model 118 flew it (a step in the air keeps its bits).
+        /// clings to a wet layer; else 1, the step of every model before 119 (a step in the air keeps its bits).
         /// </summary>
         public int Passes(in FlightState s)
         {
             const int n = SubSteps;
-            if (OnePass) return 1;
             for (int c = 0; c < 4; c++)
                 if (_tips != null && _tips[c].Engaged || _skids != null && _skids[c].Engaged || _cling != null && _cling[c] > 0) return n;
             for (int k = 0; k < _supports.Length; k++)
