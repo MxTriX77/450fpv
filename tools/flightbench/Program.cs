@@ -20,6 +20,8 @@ namespace Fpv450.FlightBench
     // drone and prints the setpoint against the achieved rate and what limits it; `--rate-log <log>...` reads flight logs so.
     // `--liftoff-yaw` flies the pilot's own settings file through the game's chain: the curves, the lift-off and hover over cargo, and
     // the rate steps with what limits yaw; `--liftoff-log <log>...` reads the lift-offs and near-hovers of flight logs (w27, LiftoffYawCase).
+    // `--abrasion [seeds]` stands the drone on its legs at a held throttle up to 30 s on each ground and judges the line's wear;
+    // `--abrasion trace [csv]` traces the w27 cut on the slow lift-off ramp at the hunter-09 spawn (AbrasionCase).
     // `--loop` prints the rate loop's map, its margins over cargo, state, pack and tune, the factors that move them and the loop
     // gain at the arms' modes (w26-pid-wobble 1.1, LoopScenario). `--wobble [seeds]` flies the PID wobble's, the propwash's and the
     // damaged prop's scenarios, 200 seeds a punch and arrest cell by default, and prints them against the design (1.4, WobbleScenario).
@@ -307,6 +309,13 @@ namespace Fpv450.FlightBench
             }
             if (args.Length >= 2 && args[0] == "--liftoff-log")
                 return LiftoffYawCase.RunLogs(args[1..]) ? 0 : 1;
+            if (args.Length >= 1 && args.Length <= 2 && args[0] == "--abrasion" && (args.Length == 1 || int.TryParse(args[1], out _)))
+            {
+                Console.WriteLine("flightbench: the line under a drone standing on its legs at a held throttle (docs/reviews/w27-tether-abrasion.md)");
+                return AbrasionCase.Run(args.Length == 2 ? int.Parse(args[1], CultureInfo.InvariantCulture) : 8) ? 0 : 1;
+            }
+            if (args.Length >= 2 && args.Length <= 3 && args[0] == "--abrasion" && args[1] == "trace")
+                return AbrasionCase.Trace(args.Length == 3 ? args[2] : null) ? 0 : 1;
             if (args.Length >= 2 && args[0] == "--replay-step")
             {
                 double from = 0, to = double.MaxValue;
@@ -339,7 +348,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --abrasion [seeds] | --abrasion trace [csv] | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }

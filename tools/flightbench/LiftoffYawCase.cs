@@ -92,7 +92,7 @@ namespace Fpv450.FlightBench
             return inputs;
         }
 
-        static FlightCore Armed(SessionInputs inputs, ulong seed)
+        internal static FlightCore Armed(SessionInputs inputs, ulong seed)
         {
             var core = new FlightCore(SessionSetup.Build(inputs, seed, out _, out _));
             for (int k = 0; k < 8; k++) core.Advance(new StickSample { Arm = false });
@@ -111,7 +111,7 @@ namespace Fpv450.FlightBench
 
         static double Mixer(FlightController fc, double stick) => (fc.ThrottleCommandOf(stick) - 1000) / 1000;
 
-        static double StickFor(FlightController fc, double throttle)
+        internal static double StickFor(FlightController fc, double throttle)
         {
             double lo = 0, hi = 1;
             for (int it = 0; it < 60; it++)
@@ -229,11 +229,22 @@ namespace Fpv450.FlightBench
         static string F(double x, string f) => double.IsNaN(x) ? "-" : x.ToString(f, C);
         static string Ms(double s) => double.IsNaN(s) ? "never" : (1000 * s).ToString("0", C);
 
-        public static bool Run()
+        /// <summary>The drone, the materials and the session's setup, once (Run and AbrasionCase).</summary>
+        internal static void Prepare()
         {
             _spec = PoweredFlightCase.Drone();
             _materials = ContactScenarios.RepositoryMaterials(out _hash);
             RateTrackingCase.SessionSetupPrepare(_spec);
+        }
+
+        internal static ulong SeedOf(int i) => Seeds[i];
+
+        /// <summary>The 1.7 kg hover's mixer throttle 100 m up in Calm on the straight curve (§3a's row, Measure's hover).</summary>
+        internal static double HoverMixer(in FcSettings file) => Measure(PilotsPayload, Curve(file, 50, 0), 1).Hover;
+
+        public static bool Run()
+        {
+            Prepare();
             bool ok = true;
 
             // ---- 1. The file against the flight ----
@@ -330,6 +341,36 @@ namespace Fpv450.FlightBench
 
         // ---- 3b. The lift-off at the pilot's spawn ----
 
+        /// <summary>The pilot's setup at the hunter-09 spawn, Calm, the rain's soil without the storm's wind (RainWithoutStorm: the
+        /// ground alone), the line flown with its cuts or without them (TetherWithoutCuts); adjust edits the setup after.</summary>
+        internal static SessionInputs SpawnInputs(in FcSettings file, Rain rain, bool cuts, double payload = PilotsPayload, Action<FlightSetup> adjust = null) =>
+            WorldInputs(file, rain, cuts, payload, adjust, x =>
+            {
+                HunterWorld.Value.ApplyTo(x);
+                x.Choices.StartPoint = "spawn";
+            });
+
+        /// <summary>As SpawnInputs on the world place puts the session in (its world and start points).</summary>
+        internal static SessionInputs WorldInputs(in FcSettings file, Rain rain, bool cuts, double payload, Action<FlightSetup> adjust, Action<SessionInputs> place) =>
+            Inputs(payload, file, x => { x.RainWithoutStorm = true; x.TetherWithoutCuts = !cuts; adjust?.Invoke(x); }, x =>
+            {
+                place(x);
+                x.Surfaces = SurfacesTable.Value;
+                x.Tether = TetherFile.Value;
+                x.Choices.Rain = rain;
+            });
+
+        // hunter-09 and the two tables, loaded once and shared by the flights (MapWorld's own rule).
+        internal static readonly Lazy<FlightWorldChoice> HunterWorld = new Lazy<FlightWorldChoice>(() =>
+        {
+            string root = Path.GetDirectoryName(ContactScenarios.RepositoryFile(Path.Combine("maps", FlightWorlds.HunterMap, "layout.json")));
+            return FlightWorlds.Hunter(Path.GetDirectoryName(Path.GetDirectoryName(root)));
+        });
+        static readonly Lazy<SurfaceTable> SurfacesTable = new Lazy<SurfaceTable>(() =>
+            SurfaceTable.Parse(File.ReadAllText(ContactScenarios.RepositoryFile(SurfaceTable.RelativePath))));
+        static readonly Lazy<TetherTable> TetherFile = new Lazy<TetherTable>(() =>
+            TetherTable.Parse(File.ReadAllText(ContactScenarios.RepositoryFile(TetherTable.RelativePath))));
+
         // The pilot's own flights lift off the hunter-09 spawn in their setup's Severe thunderstorm. The same ramp there, Calm and
         // the rain's soil without the storm's wind (RainWithoutStorm: the ground alone), dry, wet and saturated, on the pilot's
         // curve, three seeds (each draws the legs' stiffness): the lift-off's mixer throttle and the ground's least vertical
@@ -338,11 +379,6 @@ namespace Fpv450.FlightBench
         // seed 0 dry at 9 s), which the pilot's quick lift-offs never do.
         static bool Spawn(in FcSettings file, double hover)
         {
-            string root = Path.GetDirectoryName(ContactScenarios.RepositoryFile(Path.Combine("maps", FlightWorlds.HunterMap, "layout.json")));
-            root = Path.GetDirectoryName(Path.GetDirectoryName(root));
-            SurfaceTable surfaces = SurfaceTable.Parse(File.ReadAllText(ContactScenarios.RepositoryFile(SurfaceTable.RelativePath)));
-            TetherTable tether = TetherTable.Parse(File.ReadAllText(ContactScenarios.RepositoryFile(TetherTable.RelativePath)));
-            FlightWorldChoice hunter = FlightWorlds.Hunter(root);
             Rain[] weathers = { Rain.Sunny, Rain.Rain, Rain.SevereThunderstorm };
             var runs = new Lift[weathers.Length, Seeds.Length];
             FcSettings fs = file;
@@ -350,14 +386,7 @@ namespace Fpv450.FlightBench
             {
                 int w = i / Seeds.Length, n = i % Seeds.Length;
                 var r = new Lift { Hover = hover };
-                Ramp(Inputs(PilotsPayload, fs, x => { x.RainWithoutStorm = true; x.TetherWithoutCuts = true; }, x =>
-                {
-                    hunter.ApplyTo(x);
-                    x.Surfaces = surfaces;
-                    x.Tether = tether;
-                    x.Choices.Rain = weathers[w];
-                    x.Choices.StartPoint = "spawn";
-                }), Seeds[n], r);
+                Ramp(SpawnInputs(fs, weathers[w], false), Seeds[n], r);
                 runs[w, n] = r;
             });
             double minCheck = fs.min_check;
