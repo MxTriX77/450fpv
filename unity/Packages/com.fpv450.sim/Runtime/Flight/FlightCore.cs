@@ -696,7 +696,7 @@ namespace Fpv450.Sim.Flight
             int passes = _contacts != null ? _contacts.Passes(s) : 1;
             if (passes > 1)
             {
-                // A step that touches (ContactSpec.SubSteps, w26-contact-step 1.15, D-163): the contacts and the rigid body in passes,
+                // A step that touches (ContactModel.SubSteps, w26-contact-step 1.15, D-163): the contacts and the rigid body in passes,
                 // the line's pull from the last step's end held through them with the step's other forces; one sweep after.
                 _phases?.Mark(StepPhase.Rest);
                 if (_tether != null) TetherForce(s, body, ref force, ref moment);
