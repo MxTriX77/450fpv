@@ -44,11 +44,13 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // P47, the overheat. BLHeli_S's low-rpm power protection holds a motor that cannot turn to its floor duty, 25/255 (the
-        // BLHeli_S source, researched in p7f-damage 1.5: duty ≈ 9·255/Comm_Period4x_H, floor 25/255, full above about 5000 rpm;
-        // FlightCore.BlheliSLowRpmFloor): about 0.098·25 V/0.11 Ω ≈ 22 A however hard the stick asks. The known-wrong, model 116's
-        // unprotected stall (drone.json: "acts only in the spin-up from idle and is left out"), draws d·V/R: 83–93 A at stick 0.4,
-        // which shorts a coil in 5–8.5 s and fails the motor in 13–20 s.
+        // P47, the overheat. BLHeli_S never holds a stalled motor at full duty (the BLHeli_S source, SiLabs/BLHeli_S.asm, published,
+        // docs/reviews/w27-prop-damage.md E1): below about 5000 rpm set_pwm_limit_low_rpm caps the duty at 9·(255 div Comm_Period4x_H),
+        // never under Pwm_Limit_Beg 25/255 (FlightCore.BlheliSLowRpmFloor); with no zero crossings it leaves run mode, retries the
+        // start at that limit, and after the 4th stall stops the motor. A held motor so draws about 0.098·25 V/0.11 Ω ≈ 22 A while it
+        // tries, then nothing, however hard the stick asks. The known-wrong, model 116's unprotected stall (drone.json: "acts only in
+        // the spin-up from idle and is left out"), draws d·V/R: 70–132 A at stick 0.4, which shorts a coil in 3–11 s and fails the
+        // motor in 8–20 s.
         [Test]
         public void AStalledMotorDrawsTheLowRpmLimit()
         {
