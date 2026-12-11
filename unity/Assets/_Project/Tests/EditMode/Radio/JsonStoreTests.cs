@@ -204,10 +204,11 @@ namespace Fpv450.Tests.Radio
 
         // ---- fc-settings.json ----
 
-        // Today's format as FcSettingsStore writes it: every row, then each other setting off the player default.
+        // Today's format as FcSettingsStore writes it: every row, the Rates page's then the Tuning page's, then each other
+        // setting off the player default.
         static readonly string FcSettingsFile = Lines(
             "{",
-            "  \"format\": \"fpv450 fc settings 3\",",
+            "  \"format\": \"fpv450 fc settings 4\",",
             "  \"settings\": {",
             "    \"roll_rc_rate\": 6,",
             "    \"roll_srate\": 25,",
@@ -220,6 +221,29 @@ namespace Fpv450.Tests.Radio
             "    \"yaw_expo\": 20,",
             "    \"thr_mid\": 52,",
             "    \"thr_expo\": 50,",
+            "    \"p_roll\": 65,",
+            "    \"i_roll\": 20,",
+            "    \"d_roll\": 70,",
+            "    \"f_roll\": 80,",
+            "    \"p_pitch\": 60,",
+            "    \"i_pitch\": 20,",
+            "    \"d_pitch\": 65,",
+            "    \"f_pitch\": 80,",
+            "    \"p_yaw\": 120,",
+            "    \"i_yaw\": 80,",
+            "    \"d_yaw\": 0,",
+            "    \"f_yaw\": 0,",
+            "    \"feedforward_transition\": 40,",
+            "    \"feedforward_jitter_factor\": 12,",
+            "    \"feedforward_boost\": 0,",
+            "    \"dshot_idle_value\": 900,",
+            "    \"tpa_rate\": 65,",
+            "    \"tpa_breakpoint\": 1750,",
+            "    \"deadband\": 4,",
+            "    \"yaw_deadband\": 5,",
+            "    \"rc_smoothing_auto_factor\": 80,",
+            "    \"rc_smoothing_setpoint_cutoff\": 25,",
+            "    \"rc_smoothing_feedforward_cutoff\": 0,",
             "    \"airmode\": true",
             "  }",
             "}");
@@ -231,6 +255,7 @@ namespace Fpv450.Tests.Radio
             FcSettings s = FcSettingsStore.Load(_dir, out string error);
             Assert.IsNull(error);
             Assert.AreEqual((6.0, 25.0, true), (s.roll_rc_rate, s.roll_srate, s.airmode));
+            Assert.AreEqual((900.0, 1750.0, 25.0), (s.dshot_idle_value, s.tpa_breakpoint, s.rc_smoothing_setpoint_cutoff));
             Assert.AreEqual(FcSettingsFile, FcSettingsStore.ToJson(s), "read field for field");
             FcSettingsStore.Save(_dir, s);
             Assert.AreEqual(FcSettingsFile, File.ReadAllText(FcSettingsStore.PathIn(_dir)), "saved, the same file");

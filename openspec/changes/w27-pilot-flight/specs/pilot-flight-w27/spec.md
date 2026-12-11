@@ -10,12 +10,12 @@ The pilot's model-113 flight of 2026-12-11 (D-171 to D-173; ledger P47–P54). E
 The plant SHALL be the heavy 10-inch class's on its published and measured benches (D-171). The motor, the prop's tables, the winding and the pack SHALL each be labelled with their source. The hover's mixer at each take-off mass SHALL fall inside the class's band in `docs/reference-notes/heavy-quad-propulsion.md` §4, and never be tuned to it.
 
 #### Scenario: The hover at each cargo
-- **WHEN** the hover is solved on a full pack, in calm air on dry ground, at 0, 1, 1.7, 2 and 3 kg of cargo
-- **THEN** at 1.7 kg (5.66 kg take-off mass) the mixer is within the class's 43–46 %, and each other cargo is inside the band the note's §4 gives for its mass
+- **WHEN** the hover is solved on a full pack, in calm air on dry ground, at 0, 1, 1.7, 2 and 3 kg of cargo, on the three-blade prop's tables (D-174)
+- **THEN** at 1.7 kg (5.66 kg take-off mass) the mixer is within the class's three-blade band in `docs/reviews/w27-propulsion.md` §2.1 (42.1–43.8 %, with the band's own spread as its tolerance), and each cargo's row is printed beside the note's. Model 117's two-blade plant (49.6 %) is the known-wrong
 
 #### Scenario: The lift-off on the pilot's curves
-- **WHEN** the drone lifts off from dry ground at 1.7 kg on a builder's curve (thr_mid 100, thr_expo 48) and on FpvPrep's 4UMA curve (12 / 62)
-- **THEN** the stick at lift-off is inside the pilot's 20–35 % on the builder's curve. Both are printed with the OSD's number. Model 116's plant, flown on the same curves, fails this scenario.
+- **WHEN** the drone lifts off from dry ground at 1.7 kg on the player's default curve (thr_mid 100, thr_expo 48), and on the pilot's saved 12 / 12 and FpvPrep's 4UMA 12 / 62
+- **THEN** the stick at lift-off on the default curve is inside the pilot's 20–35 % of the OSD. The other two curves are printed with their OSD numbers, and the wet holds of `w27-liftoff-yaw.md` beside them
 
 ### Requirement: A thunderstorm flight starts in a burst
 A Severe thunderstorm flight SHALL start its storm chain at a point where a burst holds, chosen by the flight's seed. Lulls, half spells and shifts SHALL follow at D-146's timings (D-172).
