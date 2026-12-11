@@ -69,7 +69,8 @@ def test_a_file_keeps_the_format(path):
                 assert math.isfinite(float(row[column])), f"{column} is a number: {row[column]}"
 
 
-@pytest.mark.parametrize("name", ("prop/uiuc-apce-10x5-advance.csv", "prop/uiuc-apcsf-10x4.7-advance.csv"))
+@pytest.mark.parametrize("name", ("prop/uiuc-apce-10x5-advance.csv", "prop/uiuc-apcsf-10x4.7-advance.csv",
+                                  "prop/uiuc-v2-blades-advance.csv"))
 def test_a_tunnel_runs_efficiency_is_its_coefficients(name):
     for row in rows_of(name):
         j, ct, cp, eta = (number(row, c) for c in ("j", "ct", "cp", "eta"))
@@ -82,6 +83,35 @@ def test_the_tunnels_static_rows_rise_in_speed():
     for name in ("prop/uiuc-apce-10x5-static.csv", "prop/uiuc-apcsf-10x4.7-static.csv"):
         speeds = [number(r, "rpm") for r in rows_of(name)]
         assert speeds == sorted(speeds) and len(speeds) == 16
+
+
+def test_the_blade_count_pairs_are_one_blade_in_two_hubs():
+    static, runs = rows_of("prop/uiuc-v2-blades-static.csv"), rows_of("prop/uiuc-v2-blades-advance.csv")
+    for prop in ("da4022-9x6.75", "da4052-9x6.75", "nr640-9-15deg"):
+        for blades in ("2", "3"):
+            speeds = [number(r, "rpm") for r in static if r["prop"] == prop and r["blades"] == blades]
+            assert speeds == sorted(speeds) and len(speeds) >= 18
+            assert len({r["rpm"] for r in runs if r["prop"] == prop and r["blades"] == blades}) == 2
+    for row in static + runs:   # the 3-blade hub's files carry "_3b_" in their names
+        assert ("_3b_" in row["locator"]) == (row["blades"] == "3") and row["locator"].startswith(row["prop"].split("-")[0])
+
+
+def test_t_motors_v3115_rows_agree_with_themselves():
+    rows = rows_of("prop/t-motor-hq-10x5x3-static.csv")
+    motors = ("v3115-kv400", "v3115-kv640", "v3115-kv900")
+    assert [(r["motor"], int(r["throttle_pct"])) for r in rows] == [(m, t) for m in motors for t in range(10, 101, 10)]
+    misprinted = {("v3115-kv900", "60", "supply_current_a"), ("v3115-kv400", "60", "efficiency_g_per_w"),
+                  ("v3115-kv400", "70", "efficiency_g_per_w")}   # the file's note names them
+    for row in rows:
+        key = (row["motor"], row["throttle_pct"])
+        volts, amps, power, thrust = (number(row, c) for c in ("supply_v", "supply_current_a", "power_electric_w", "thrust_g"))
+        # The power is volts x amps, the volts printed to the volt (within 0.6 V: 23.48 V reads 24 at the 900 KV's 70 %) and
+        # the watts to the watt; the thrust per watt is printed to 0.1.
+        assert (abs(power - volts * amps) <= 0.6 * amps + 0.5) != (key + ("supply_current_a",) in misprinted)
+        given = number(row, "efficiency_g_per_w")
+        assert (abs(given - thrust / power) <= 0.05 + thrust * 0.5 / power ** 2) != (key + ("efficiency_g_per_w",) in misprinted)
+        if int(row["throttle_pct"]) >= 40:   # 0.18 N.m and up: the torque's rounding under 3 %
+            assert 0.017 < number(row, "torque_nm") / (thrust * 9.80665 / 1000) < 0.019
 
 
 def test_a_computed_static_thrust_is_its_coefficient():
