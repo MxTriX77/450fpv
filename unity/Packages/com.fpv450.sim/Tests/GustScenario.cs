@@ -423,6 +423,10 @@ namespace Fpv450.Sim.Tests
             /// mean over σ = ResidualSigma, its std and kurtosis (T9a, T9b), deg (roll, pitch, yaw).</summary>
             public double[] ResidualStd = new double[3], ResidualKurtosis = new double[3];
 
+            /// <summary>The residual's kicks past 3σ (its own σ): the share of the time beyond (a Gaussian's 0.27 %) and the kicks a
+            /// minute (each entry from inside 3σ counted once), roll, pitch and yaw.</summary>
+            public double[] ResidualBeyond3 = new double[3], ResidualKicks3 = new double[3];
+
             /// <summary>The along-wind air at the body: its integral time scale (the autocorrelation summed to its first zero), s;
             /// and the time scale's two readings from the field's own scale at the height, L(z)/U: at the reference height's
             /// mean (the frozen drift as built) and at the height's own mean (Taylor at the local mean, Kaimal's frame).</summary>
@@ -667,6 +671,7 @@ namespace Fpv450.Sim.Tests
                 double[] res = Residual(angle[a], ResidualSigma * RecordHz);
                 r.ResidualStd[a] = Std(res);
                 r.ResidualKurtosis[a] = Kurtosis(res);
+                Kicks(res, 3, RecordHz, out r.ResidualBeyond3[a], out r.ResidualKicks3[a]);
             }
             r.GradientKurtosis = Kurtosis(gf);
             r.AxialKurtosis = Kurtosis(a0);
@@ -694,17 +699,20 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>The field alone at a fixed point (no drone): the along-wind turbulence's integral time scale, s, and two
         /// points' vertical turbulence's difference (the increment over a horizontal separation along the mean wind), its
-        /// kurtosis. A Severe field (or its one-scale known-wrong) on a seed, sampled at `hz` for `seconds` at a height over
-        /// flat ground; the strength and the scale at the height, for the readings' expectations.</summary>
+        /// kurtosis. A Severe field (or its one-scale known-wrong, or its Gaussian one: w27-gusts design 2's) on a seed, sampled at
+        /// `hz` for `seconds` at a height over flat ground; the strength and the scale at the height, for the readings'
+        /// expectations.</summary>
         public struct FieldReading
         {
             public double Strength, Scale, IntegralTime, IncrementKurtosis, IncrementSigma;
         }
 
-        public static FieldReading Field(ulong seed, double height, double separation, double seconds, double hz = 20, bool oneScale = false)
+        public static FieldReading Field(ulong seed, double height, double separation, double seconds, double hz = 20, bool oneScale = false,
+            bool gaussian = false)
         {
             WindSetup setup = WindSetup.Of(WindLevel.Severe);
             setup.OneScale = oneScale;
+            setup.Gaussian = gaussian;
             using (var field = new WindField(setup, new FlightRandom(seed)))
             {
                 int n = (int)(seconds * hz), stride = (int)(1000 / hz);
@@ -726,6 +734,30 @@ namespace Fpv450.Sim.Tests
                     Strength = field.MeanSpeed, Scale = preset.HorizontalScaleAt(height),
                     IntegralTime = IntegralTime(Detrend(along), hz), IncrementKurtosis = Kurtosis(dw), IncrementSigma = Std(dw),
                 };
+            }
+        }
+
+        /// <summary>The field's stationarity near the ground (w27-pilot-flight 1.5): the along-wind air's difference between two
+        /// heights over one point of flat ground (Severe on a seed, sampled at `hz` for `seconds`), its σ over the first minute and
+        /// over the last, m/s. Sheared: each height read where design 1 as written carries its air, at its own drift r(z)·X(t), r
+        /// the log profile's ratio to the reference height's mean (w27-gusts §5's known-wrong).</summary>
+        public static void Shear(ulong seed, double low, double high, double seconds, double hz, bool sheared, out double first, out double last)
+        {
+            using (var field = new WindField(WindSetup.Of(WindLevel.Severe), new FlightRandom(seed)))
+            {
+                int n = (int)(seconds * hz), stride = (int)(1000 / hz), minute = (int)(60 * hz);
+                double b = field.FromDeg * DegToRad, ux = -Math.Sin(b), uz = -Math.Cos(b);
+                double rl = LocalMean(1, low) - 1, rh = LocalMean(1, high) - 1;
+                var d = new double[n];
+                for (int i = 0; i < n; i++)
+                {
+                    field.Begin((long)i * stride, new Double3(0, low, 0), 0);
+                    Double3 x = sheared ? field.Drift : default;
+                    Double3 a = field.Turbulence(new Double3(-rl * x.X, low, -rl * x.Z)), c = field.Turbulence(new Double3(-rh * x.X, high, -rh * x.Z));
+                    d[i] = (c.X - a.X) * ux + (c.Z - a.Z) * uz;
+                }
+                first = Std(d, 0, minute);
+                last = Std(d, n - minute, n);
             }
         }
 
@@ -777,6 +809,16 @@ namespace Fpv450.Sim.Tests
             return Math.Sqrt(v / x.Length);
         }
 
+        /// <summary>The std of x[from] to x[to − 1].</summary>
+        public static double Std(double[] x, int from, int to)
+        {
+            double m = 0, v = 0;
+            for (int i = from; i < to; i++) m += x[i];
+            m /= to - from;
+            for (int i = from; i < to; i++) v += (x[i] - m) * (x[i] - m);
+            return Math.Sqrt(v / (to - from));
+        }
+
         /// <summary>The kurtosis (the fourth moment over the variance squared: 3 for a Gaussian).</summary>
         public static double Kurtosis(double[] x)
         {
@@ -791,6 +833,27 @@ namespace Fpv450.Sim.Tests
             }
             v /= x.Length;
             return v > 0 ? q / x.Length / (v * v) : 0;
+        }
+
+        /// <summary>A record's excursions past `sigmas` of its own σ about its mean: the share of the samples beyond, and the
+        /// excursions a minute (one per entry from inside), the record sampled at `hz`.</summary>
+        public static void Kicks(double[] x, double sigmas, double hz, out double beyond, out double perMinute)
+        {
+            double m = 0;
+            foreach (double a in x) m += a;
+            m /= x.Length;
+            double limit = sigmas * Std(x);
+            int outside = 0, entries = 0;
+            bool was = false;
+            foreach (double a in x)
+            {
+                bool now = Math.Abs(a - m) > limit;
+                if (now) outside++;
+                if (now && !was) entries++;
+                was = now;
+            }
+            beyond = (double)outside / x.Length;
+            perMinute = entries / (x.Length / hz / 60);
         }
 
         /// <summary>A record's integral time scale, s: its autocorrelation summed to its first zero.</summary>

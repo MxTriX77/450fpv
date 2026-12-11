@@ -274,7 +274,7 @@ namespace Fpv450.Sim.Log
         };
         public static readonly string[] AeroFieldsLogged = { "AirDensity", "BodyArea", "BodyCenterOfPressure", "DragCoefficient", "CoilPart",
             "HullFrontalArea", "HullSize", "HullRatios", "HullAngles", "HullMoments", "HullAddedVolume", "HullPotential", "HullOn" }; // the hull's in its own entry, TagHull (p7c-wind design 12)
-        public static readonly string[] WindFieldsLogged = { "Level", "SteadySpeed", "SteadyFromDeg", "SteadyOnsetSeconds", "StartSecond", "Wakes", "Front", "Canopies", "Cuts", "OneScale" }; // OneScale as the preset's height_scaled
+        public static readonly string[] WindFieldsLogged = { "Level", "SteadySpeed", "SteadyFromDeg", "SteadyOnsetSeconds", "StartSecond", "Wakes", "Front", "Canopies", "Cuts", "OneScale", "Gaussian" }; // OneScale as the preset's height_scaled, Gaussian as its intermittency_exponent
         public static readonly string[] WakeFieldsLogged = { "OriginX", "OriginZ", "NX", "NZ", "Volumes", "Version" };
         public static readonly string[] VolumeFieldsLogged = { "Kind", "X", "Z", "BaseM", "TopM", "HalfX", "HalfZ", "Radius", "Yaw", "Porosity" };
         public static readonly string[] FrontFieldsLogged = { "Start", "Normal", "Delta", "Speed", "Width", "Uniform" };
@@ -536,7 +536,7 @@ namespace Fpv450.Sim.Log
                 Gyro = setup.Gyro?.Clone(),
                 Aero = setup.Aero?.Clone(),
                 Wind = setup.Wind,
-                WindParameters = PresetOf(setup.Wind.Level, setup.Wind.OneScale),
+                WindParameters = PresetOf(setup.Wind.Level, setup.Wind.OneScale, setup.Wind.Gaussian),
                 Rain = setup.Rain,
                 RainParameters = RainPreset.Named(setup.Rain),
                 RainWithoutStorm = setup.RainWithoutStorm,
@@ -614,10 +614,15 @@ namespace Fpv450.Sim.Log
 
         /// <summary>The same for the field a flight flies: the level's, or its one-scale field (WindSetup.OneScale, p7c-wind
         /// design 16's known-wrong), named by height_scaled.</summary>
-        public static NamedValue[] PresetOf(WindLevel level, bool oneScale)
+        public static NamedValue[] PresetOf(WindLevel level, bool oneScale) => PresetOf(level, oneScale, false);
+
+        /// <summary>The same with the Gaussian field (WindSetup.Gaussian, w27-gusts design 2's known-wrong), named by
+        /// intermittency_exponent 0.</summary>
+        public static NamedValue[] PresetOf(WindLevel level, bool oneScale, bool gaussian)
         {
             if (level == WindLevel.Still || level == WindLevel.Steady) return new NamedValue[0];
             WindPreset p = oneScale ? WindPreset.Of(level).OneScale() : WindPreset.Of(level);
+            if (gaussian) p = p.Gaussian();
             return new[]
             {
                 new NamedValue("mean_lo_m_s", p.MeanLo), new NamedValue("mean_hi_m_s", p.MeanHi),
@@ -630,6 +635,8 @@ namespace Fpv450.Sim.Log
                 new NamedValue("vertical_scale_over_height", p.VerticalScaleOverHeight),
                 new NamedValue("modes", p.Modes), new NamedValue("shortest_wavelength_m", p.ShortestWavelength),
                 new NamedValue("longest_over_knee", p.LongestFraction),
+                new NamedValue(IntermittencyName, p.IntermittencyExponent), new NamedValue("cascade_waves", p.CascadeWaves),
+                new NamedValue("cascade_root_over_scale", p.CascadeRootOverScale),
                 new NamedValue("wake_eddy_min_over_h", p.WakeEddyMin), new NamedValue("wake_eddy_max_over_h", p.WakeEddyMax),
                 new NamedValue("wake_modes", p.WakeModes),
                 new NamedValue("canopy_sigma_u_over_ustar", p.CanopySigmaU), new NamedValue("canopy_sigma_v_over_ustar", p.CanopySigmaV),
@@ -646,6 +653,18 @@ namespace Fpv450.Sim.Log
 
         /// <summary>The preset's name for its scales by height (p7c-wind design 16): 1 the level's field, 0 its one-scale field.</summary>
         public const string HeightScaledName = "height_scaled";
+
+        /// <summary>The preset's name for the gusts' intermittency exponent (w27-gusts design 2): 0 the Gaussian field.</summary>
+        public const string IntermittencyName = "intermittency_exponent";
+
+        // Whether a log's preset flew the open modes' cascade: a log without the name flew the Gaussian field (every model
+        // before 119).
+        static bool IntermittentIn(NamedValue[] preset)
+        {
+            foreach (NamedValue v in preset)
+                if (v.Name == IntermittencyName) return v.Value > 0;
+            return false;
+        }
 
         // Whether a log's preset flew the scales by height: a log without the name flew the one-scale field (every model
         // before design 16).
@@ -1672,7 +1691,7 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.BearingLifeMinimum);
                 e.Write(Contacts.BearingLifeTail);
             });
-            // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 119), an entry of its own (no format change):
+            // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 120), an entry of its own (no format change):
             // the file's kinetic value and its bounds (each leg's static value is its clamp.friction draw, in the randomness entry). A log
             // without it flew no friction in the play.
             Entry(w, TagSocketFriction, e =>
@@ -2078,6 +2097,7 @@ namespace Fpv450.Sim.Log
                         WindParameters = new NamedValue[r.ReadUInt16()];
                         for (int i = 0; i < WindParameters.Length; i++) WindParameters[i] = new NamedValue(Text(r), r.ReadDouble());
                         Wind.OneScale = Wind.Level != WindLevel.Still && Wind.Level != WindLevel.Steady && !HeightScaledIn(WindParameters);
+                        Wind.Gaussian = Wind.Level != WindLevel.Still && Wind.Level != WindLevel.Steady && !Wind.OneScale && !IntermittentIn(WindParameters);
                         if (r.ReadBoolean())
                         {
                             int wakeVersion = r.ReadInt32();

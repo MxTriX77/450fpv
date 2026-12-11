@@ -198,7 +198,8 @@ namespace Fpv450.Sim.Tests
             {
                 var random = new FlightRandom(0x450F);
                 var wind = new WindField(WindSetup.Of(level), random);
-                Assert.That(random.Opened, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence" }));
+                Assert.That(random.Opened, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence", "wind.cascade" }),
+                    "the open modes' cascade (w27-gusts design 2) opens its own");
                 Assert.That(random.Draws.Count, Is.EqualTo(2));
                 foreach (ParameterDraw d in random.Draws)
                 {
@@ -366,13 +367,15 @@ namespace Fpv450.Sim.Tests
 
         // p7c-wind design 16: the table is the band energy. At each height the field by height is, mode for mode, the one-scale
         // field built at that height's own scales (the same draws and wave vectors: its longest wavenumber held by the
-        // longest-scale fraction), within the table's linear interpolation; above the profile's top it holds.
+        // longest-scale fraction), within the table's linear interpolation; above the profile's top it holds. The table alone: the
+        // field's cascade (w27-gusts design 2) off, WindSetup.Gaussian; its multipliers keep each mode's mean square
+        // (GustTests.TheGustsAreIntermittentAtTheArmsSpacing).
         [Test]
         public void TheScaledModesAreTheBandEnergyAtEachHeight()
         {
             foreach (double z in new[] { 0.35, 0.7, 1.25, 3, 10, 35, 80, 150 })
             {
-                var scaled = new WindField(WindSetup.Of(WindLevel.Windy), new FlightRandom(21));
+                var scaled = new WindField(new WindSetup { Level = WindLevel.Windy, Gaussian = true }, new FlightRandom(21));
                 WindPreset p = scaled.Preset, exact = p.OneScale();
                 exact.VerticalRatio = p.VerticalRatio;
                 exact.HorizontalScale = p.HorizontalScaleAt(z);

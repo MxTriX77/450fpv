@@ -171,11 +171,23 @@ namespace Fpv450.Sim.Wind
                     double sw = DetMath.Min(DetMath.Max(parts.Lambda * _perStep + _wA, _wB), _sTop);
                     int jh = (int)sh, jw = (int)sw;
                     double th = sh - jh, tw = sw - jw;
+                    // The cascade's multipliers at the point for the frame's drift (w27-gusts design 2): each mode's amplitude at the
+                    // frame, its change slow beside its phase's (a step's field lies an octave or more above the mode's scale).
+                    int nodes = _cascade != null ? _cascade.Steps + 1 : 0;
+                    Span<double> eh = stackalloc double[nodes];
+                    Span<double> ew = stackalloc double[nodes];
+                    if (_cascade != null) _cascade.Nodes(point, sh, sw, false, drift, eh, ew);
                     for (int m = 0; m < _wave.Length; m++)
                     {
                         Double3 k = _wave[m], c = _pol[m];
                         int ih = m + jh, iw = m + jw;
                         double ah = (_unit[ih] + th * _rise[ih]) * share, aw = (_unit[iw] + tw * _rise[iw]) * share;
+                        if (_cascade != null)
+                        {
+                            int n = _cascade.Node[m];
+                            ah *= eh[n];
+                            aw *= ew[n];
+                        }
                         double phase = k.X * point.X + k.Y * point.Y + k.Z * point.Z + _phase[m] - (k.X * drift.X + k.Z * drift.Z);
                         sink.Mode(new Double3(c.X * ah, c.Y * aw, c.Z * ah), phase, k.X * reference.X + k.Z * reference.Z);
                     }
@@ -229,6 +241,19 @@ namespace Fpv450.Sim.Wind
             }
             for (int m = 0; m < _wave.Length; m++)
                 into[m] = new PlantMode { Wave = _wave[m], Amplitude = _amp[m], Phase = _phase[m], Scale = 1 };
+        }
+
+        /// <summary>The open modes' cascade (w27-gusts design 2) for the drawn side's port, or null for the Gaussian field.</summary>
+        internal WindCascade PlantCascade => _level ? _cascade : null;
+
+        /// <summary>The cascade's roots at a load point whose profile's log is lambda: the horizontal and the vertical scale's
+        /// places on its octaves, log2(L_top/L) (WindCascade.Place of Scaled's rows).</summary>
+        internal void PlantCascadeRoots(double lambda, out double horizontal, out double vertical)
+        {
+            double sh = DetMath.Min(DetMath.Max(lambda * _perStep + _hA, _hB), _sTop);
+            double sw = DetMath.Min(DetMath.Max(lambda * _perStep + _wA, _wB), _sTop);
+            horizontal = _cascade.Place(sh);
+            vertical = _cascade.Place(sw);
         }
 
         /// <summary>The wooded strips' count, and a strip's index (−1 for none).</summary>

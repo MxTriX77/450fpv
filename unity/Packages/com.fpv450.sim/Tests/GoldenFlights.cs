@@ -379,7 +379,12 @@ namespace Fpv450.Sim.Tests
         // the same Windy weave, the largest body rate 367 °/s both, 137.686 m up against 137.704; armed, no contact, no crash. Split
         // on the same flight: without the noise 33.4 mm and 0.104°, the noise alone 4.8 mm and 0.036°; the ideal gyro (no sensor)
         // 95.5 mm and 0.321°, so the sensor's lag, nearer 112's ramp than none, carries the move.
-        public const ulong PoweredHash = 0x6B24B15CFC1915D1UL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
+        // Model 119 (w27-pilot-flight 1.5, the gusts' lognormal cascade, w27-gusts design 2): re-recorded once; was model
+        // 117's 0x6B24B15CFC1915D1 (Model117PoweredHash: with model 117's air, WindSetup.Gaussian, the flight is that pin, every record and
+        // event, so the cascade is the whole move: GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s). In Windy the record's air
+        // moves from step 0; the path 0.10 m and 0.1° by 2 s, 0.44 m by 4 s, at most 1.45° (8 s) and 1.54 m (10 s) apart, the same weave,
+        // the largest body rate 365 °/s against 367, 137.751 m up at 10 s against 137.686; armed, no contact, no crash.
+        public const ulong PoweredHash = 0x737C493A9ABB3416UL, Model117PoweredHash = 0x6B24B15CFC1915D1UL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
 
         // The powered golden in Calm air and Severe rain (p7c-wind 1.7, first recorded with ModelVersion 9): the drops'
         // drag and film on top of the Calm flight, which it leaves from step 1 (the drops' force at rest).
@@ -518,7 +523,13 @@ namespace Fpv450.Sim.Tests
         // whole 10 s; model 117 reads it from the chain's second -2688.9, a burst of 8.057 m/s (U + 6.61) turned 42.8° (its ramp from
         // -318.3 s over 189.6 s, held to 50.1 s) through the whole 10 s. The records part at step 0 (the wind of the first step); at
         // 10 s 147.05 m up against 140.86, the ends 67.36 m apart, neither crashed. Without the storm it is RainPoweredHash.
-        public const ulong StormPoweredHash = 0x523705A7E806B864UL, Model116StormPoweredHash = 0xB0AF29F0C404A9CEUL;
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x523705A7E806B864
+        // (Model117StormPoweredHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
+        // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: the burst's air moves from step 0; 0.16 m by 2 s, 0.72 m by 4 s, at
+        // most 1.70° and 2.32 m (10 s) apart, the largest body rate 346 °/s against 342, 146.573 m up at 10 s against 147.047, not
+        // crashed. The storm's chain is model 117's (the same burst from the chain's second -2688.9). Without the storm it is
+        // RainPoweredHash.
+        public const ulong StormPoweredHash = 0x42B83CE940C3EE45UL, Model117StormPoweredHash = 0x523705A7E806B864UL, Model116StormPoweredHash = 0xB0AF29F0C404A9CEUL;
         // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0xCE112CE607AD956A. Audited as the powered
         // flight: the canister is the whole move (#339 changes no bit), from step 1, 5.5 mm and 0.74° at 1 s, at most 23.6° apart, 138.80 m
         // up at 10 s against 142.99, 5.95 m from 111's end; armed, no contact, no crash.
@@ -527,7 +538,12 @@ namespace Fpv450.Sim.Tests
         // standing), the pose from step 20, the first command; 0.01 mm and 0.001° at 1 s, 2.8 mm and 0.021° at 4 s, at most 0.106°
         // (6.11 s), 18.1 mm at 10 s, 138.793 m up against 138.796; armed, no contact, no crash. Without the noise 18.0 mm and 0.095°, the
         // noise alone 8.1 mm and 0.021°; the ideal gyro 35.8 mm and 0.345°.
-        public const ulong RainPoweredHash = 0xEC983FE6CA6F4490UL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0xEC983FE6CA6F4490
+        // (Model117RainPoweredHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
+        // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: Calm's air moves from step 0; 0.02 m by 2 s, 0.11 m by 4 s, at most
+        // 0.26° and 0.34 m (10 s) apart, the largest body rate 361 °/s both, 138.764 m up at 10 s against 138.793; armed, no contact,
+        // no crash.
+        public const ulong RainPoweredHash = 0x0AD3D9A6013E16A4UL, Model117RainPoweredHash = 0xEC983FE6CA6F4490UL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
 
         /// <summary>The merge's audit against unity/main (GoldenFlightTests.InStillAirTheGoldenFlightsAreModel15s): main's
         /// model 15 in still air over its 1656-byte layout, the powered golden (pinned from main's code with its air set still,
@@ -1183,7 +1199,12 @@ namespace Fpv450.Sim.Tests
         // and 0.003° at 1 s, 0.14 mm and 0.004° at 8 s, at most 0.97 mm (11.33 s) and 0.035° (11.73 s), on its tips after the cut; the same
         // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.26 mm from 112's end. Without the noise 0.22 mm and 0.006°, the noise alone 0.75 mm
         // and 0.030°; the ideal gyro 0.64 mm and 0.021°.
-        public const ulong ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x3AFB85CA84DC9013
+        // (Model117ContactHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
+        // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: in Calm the records are model 117's for 273 steps; at most 10.2 mm and
+        // 0.36° apart (under 0.01 m to 10 s), the largest body rate 73 °/s against 68; the same 2 impacts, at rest 0.2010 m up on 4
+        // pairs, 4.9 mm from model 117's end.
+        public const ulong ContactHash = 0x67112BD298387B56UL, Model117ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1581,7 +1602,12 @@ namespace Fpv450.Sim.Tests
         // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.25 mm from 112's end, the line whole, 0.709 m paid out as 112's, one liftoff draw.
         // Without the noise 0.23 mm and 0.008°, the noise alone 0.70 mm and 0.027°; the ideal gyro 2.5 mm and 0.184°, each with the line
         // whole at 0.709 m.
-        public const ulong TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x03605E587254CFD3 (Model117TetherHash: with
+        // WindSetup.Gaussian the flight is that pin, every record and event). Audited in GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s
+        // as the contact golden: in Calm the records are model 117's for 272 steps; at most 9.8 mm and 0.35° apart, the largest body
+        // rate 72 °/s against 68; the same 2 impacts, at rest 0.2010 m up on 4 pairs, 4.3 mm from model 117's end, the line whole,
+        // 0.712 m paid out against 0.709.
+        public const ulong TetherHash = 0xBEDD31CCB2247669UL, Model117TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin
@@ -2024,7 +2050,12 @@ namespace Fpv450.Sim.Tests
         // board's gyro moves the landing by under 1 mm (0.82 mm and 0.12° against the flight on model 112's gyro) where model 113's
         // landing parted them by 59 mm.
         // Model 113: 0xFF2E6AC731C5E329 (Model113RangeHash). Model 111: 0xBAE1C52EA6391496.
-        public const ulong RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x2ACBDB4C4B45216E
+        // (Model117RangeHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
+        // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: in the map's Calm the records are model 117's for 250 steps; at most
+        // 11.9 mm and 1.04° apart, the largest body rate 51 °/s against 50; the same 4 impacts, at rest 0.2074 m up on its four tips (4
+        // pairs, 4.45 mm/s at 12 s, sunk 26.57 mm into the straw), 9.7 mm from model 117's end.
+        public const ulong RangeHash = 0xC77AB19B9DEA02A6UL, Model117RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>
         public const ulong Model76RangeHash = 0xAF745CC52447E017UL;
@@ -2316,6 +2347,7 @@ namespace Fpv450.Sim.Tests
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout));
+            Model117Air(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2554,6 +2586,7 @@ namespace Fpv450.Sim.Tests
             // p7c-wind design 16: every kept audit of an older line flies the one-scale field too (an older trail, cut-off or exit).
             bool olderLine = airlessTrail == true || wakeReach4R == true || beforeDesign18 == true || slidingTrail == true || linearStep == true;
             Scales(setup, heightScaled ?? (olderLine ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
+            Model117Air(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2648,6 +2681,7 @@ namespace Fpv450.Sim.Tests
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
+            Model117Air(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -2826,6 +2860,14 @@ namespace Fpv450.Sim.Tests
         public static void Scales(FlightSetup setup, bool scaled)
         {
             if (!scaled) setup.Wind.OneScale = true;
+        }
+
+        /// <summary>Model 117's air (w27-pilot-flight 1.5, model 119's cascade off: WindSetup.Gaussian): every golden flown over a record
+        /// short of LogFormat.StepSize (each golden's default, and every older one) flies the Gaussian field, so each kept audit stays
+        /// bit for bit; the current pins fly the intermittent field. A one-scale flight is Gaussian by its own preset.</summary>
+        public static void Model117Air(FlightSetup setup, int layout)
+        {
+            if (layout < LogFormat.StepSize && !setup.Wind.OneScale) setup.Wind.Gaussian = true;
         }
 
         /// <summary>The airframe's drag with the hull's moment flown (AeroSpec.HullOn).</summary>

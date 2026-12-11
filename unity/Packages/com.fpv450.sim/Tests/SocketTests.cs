@@ -370,7 +370,7 @@ namespace Fpv450.Sim.Tests
         [TestCase("meadow_sod")]
         public void AKineticValueOfNothingFliesAsTheFileWithoutIt(string surface)
         {
-            // Design §5.2: with no kinetic value the tube lies where the push puts it, model 118's play; the value 0 on the built drone
+            // Design §5.2: with no kinetic value the tube lies where the push puts it, model 119's play; the value 0 on the built drone
             // and the file without the field give the same records bit for bit, and the file's 0.20 flies otherwise.
             DroneSpec without = WithoutKinetic();
             Assert.That(without.Legs.Clamp.FrictionKinetic.Value, Is.Zero, "premise: the field is gone");
