@@ -84,6 +84,11 @@ namespace Fpv450.Sim.Flight
         /// only when the flight carries the storm. The header's storm entry records it as the preset's start_in_burst.</summary>
         public bool StormWithoutBurstStart;
 
+        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 123, the
+        /// known-wrong of w26-contact-step 1.15 (D-163) and the kept audits' switch. The header records it in its own entry (tag 44;
+        /// a log without the entry flew it).</summary>
+        public bool ContactsInOnePass;
+
         /// <summary>The camera's lens, body m (drone.json's camera block, DroneSpec.CameraPosition): where the feed's air
         /// velocity at the camera is taken. The body's origin by default.</summary>
         public Double3 CameraPosition;
@@ -219,6 +224,15 @@ namespace Fpv450.Sim.Flight
         /// alone, never by the empirical law of the pilot's account (LiftoffCuts), and the hole's edge keeps its Weibull through it.
         /// TetherBeforeDesign23 and every switch it is implied by imply it. The known-wrong for the pilot's liftoff rows.</summary>
         public bool TetherLiftoffPhysical;
+
+        /// <summary>The known-wrong line before p7d-tether design 27 (model 120's): the launch lays the line straight from the anchor
+        /// behind the start whatever world shape lies on that path (at the hunter-09 spawn 0.76 m of it 50–77 mm inside a concrete
+        /// barrier, let out at design 21's 10 mm/s), and a point of the line rubbed in place wears at the unworn Hertz pressure for its
+        /// whole depth, where Archard's volume law reads the scar's widening area (7 times faster at 1 N, 720 at 1 mN). With
+        /// tether.json's model 120 coating (H 70.7 MPa, E 1 GPa, ν 0.4: assumed then) it flies model 120's line bit for bit.
+        /// TetherBeforeDesign23 and every switch it is implied by imply it. The audit against model 120 and the known-wrong for the
+        /// standing line at the spawn, never a pilot's flight.</summary>
+        public bool TetherBeforeDesign27;
 
         /// <summary>tether.json's table for the stems' air with StemWash in a flight without the line (w9-village-physics
         /// 2.13): the props' stems (PropStems) read the rotors' wash by its rotor_air rows, design 19's law the line reads
@@ -546,7 +560,8 @@ namespace Fpv450.Sim.Flight
             if (setup.Contacts != null)
             {
                 Contact.Moisture moisture = Contact.SurfaceTable.MoistureOf(setup.Rain);
-                _contacts = new Contact.ContactModel(contacts, World, _mass.Properties.Mass, moisture, random: Random);
+                _contacts = new Contact.ContactModel(contacts, World, _mass.Properties.Mass, moisture, random: Random)
+                    { OnePass = setup.ContactsInOnePass };
                 // Props are parts at rest (p7f-damage 1.3b): a resting rotor's blades are contact shapes from the first Sense.
                 if (_propulsion != null && setup.Propulsion.Rotor != null && setup.Contacts.BladeStrikes && setup.Contacts.BladeRest)
                 {
@@ -764,20 +779,42 @@ namespace Fpv450.Sim.Flight
             force = force + airWorld;
             moment = moment + airMoment;
             _phases?.Mark(StepPhase.Forces);
-            if (_contacts != null) _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
-            Guard(force, moment, s, "contacts");
-            _phases?.Mark(StepPhase.Rest);
-            if (_tether != null) TetherForce(s, body, ref force, ref moment);
-            Guard(force, moment, s, "tether");
+            FlightState was;
+            int passes = _contacts != null ? _contacts.Passes(s) : 1;
+            if (passes > 1)
+            {
+                // A step that touches (ContactModel.SubSteps, w26-contact-step 1.15, D-163): the contacts and the rigid body in passes,
+                // the line's pull from the last step's end held through them with the step's other forces; one sweep after.
+                _phases?.Mark(StepPhase.Rest);
+                if (_tether != null) TetherForce(s, body, ref force, ref moment);
+                Guard(force, moment, s, "tether");
+                _phases?.Mark(StepPhase.Forces);
+                was = s;
+                _contacts.Step(ref s, body, passes, ref force, ref moment, ref _trace, _events);
+                Guard(force, moment, s, "contacts");
+                Guard(default, default, s, "rigid body");
+                _phases?.Mark(StepPhase.Rest);
+                // The airframe's modes under the step's mean load, as below.
+                if (_modes != null)
+                    _modes.Advance(ref s.ModeShape, ref s.ModeRate, out _modeAccel, _rotorThrust, was.Attitude.InverseRotate(force), moment, Dt);
+            }
+            else
+            {
+                if (_contacts != null) _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
+                Guard(force, moment, s, "contacts");
+                _phases?.Mark(StepPhase.Rest);
+                if (_tether != null) TetherForce(s, body, ref force, ref moment);
+                Guard(force, moment, s, "tether");
 
-            // The airframe's modes under the rotors' thrust and the relief of the body's whole load (AirframeModes).
-            if (_modes != null)
-                _modes.Advance(ref s.ModeShape, ref s.ModeRate, out _modeAccel, _rotorThrust, s.Attitude.InverseRotate(force), moment, Dt);
+                // The airframe's modes under the rotors' thrust and the relief of the body's whole load (AirframeModes).
+                if (_modes != null)
+                    _modes.Advance(ref s.ModeShape, ref s.ModeRate, out _modeAccel, _rotorThrust, s.Attitude.InverseRotate(force), moment, Dt);
 
-            // Semi-implicit Euler (RigidBody): the velocities first, then the positions with the new velocities.
-            FlightState was = s;
-            RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
-            Guard(default, default, s, "rigid body");
+                // Semi-implicit Euler (RigidBody): the velocities first, then the positions with the new velocities.
+                was = s;
+                RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
+                Guard(default, default, s, "rigid body");
+            }
             _trace.NetForce = force + Gravity * body.Mass;
             _trace.NetMoment = moment;
             // The moment the board's gyro holds through the next step's sub-steps: all but the rotors' own (Propel).
@@ -869,10 +906,9 @@ namespace Fpv450.Sim.Flight
             for (int k = 0; k < SettleSteps; k++)
             {
                 Double3 force = default, moment = default;
-                _contacts.Forces(ref s, body, ref force, ref moment, ref _trace, _events);
-                Guard(force, moment, s, "contacts");
                 FlightState was = s;
-                RigidBody.Step(ref s, in body, Gravity + force * body.InverseMass, moment, Dt);
+                _contacts.Step(ref s, body, _contacts.Passes(s), ref force, ref moment, ref _trace, _events); // in passes as it touches (Advance)
+                Guard(force, moment, s, "contacts");
                 Guard(default, default, s, "rigid body");
                 s.Step++;
                 _contacts.Sense(was, ref s, _events);

@@ -32,7 +32,7 @@ namespace Fpv450.Sim.Log
     /// to its last whole block: Next then returns false with CutAt at the first byte it could not use and CutReason
     /// saying why. A log closed properly ends with its close block (format 73: Closing) and its end block (Complete, End). A
     /// block kind this build does not know is skipped by its length. The header must be whole and of this format version, of
-    /// format 74 (LogFormat.Format74, its step record without the packs' pairs and temperatures, Model121StepSize bytes), of
+    /// format 74 (LogFormat.Format74, its step record without the packs' pairs and temperatures, Model123StepSize bytes), of
     /// format 73 (LogFormat.Format73, its step record without the loop's terms as well, Model112StepSize bytes), of format 72
     /// (LogFormat.Format72, without the host state and the close block as well) or of format 69 (LogFormat.Format69, its end
     /// block without the step times as well), or the constructor throws FlightLogException.
@@ -110,7 +110,7 @@ namespace Fpv450.Sim.Log
                 ushort kind = BinaryPrimitives.ReadUInt16LittleEndian(_head);
                 int length = BinaryPrimitives.ReadUInt16LittleEndian(_head.AsSpan(2));
                 int expected = kind == LogFormat.StepBlock ? (Header.FormatVersion == LogFormat.Version ? LogFormat.StepSize
-                        : Header.FormatVersion == LogFormat.Format74 ? LogFormat.Model121StepSize : LogFormat.Model112StepSize)
+                        : Header.FormatVersion == LogFormat.Format74 ? LogFormat.Model123StepSize : LogFormat.Model112StepSize)
                     : kind == LogFormat.EventBlock ? LogFormat.EventSize
                     : kind == LogFormat.EndBlock ? (Header.FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndSize : LogFormat.EndSize)
                     : kind == LogFormat.LooseBlock ? Contact.LoosePieces.RecordSize : -1;

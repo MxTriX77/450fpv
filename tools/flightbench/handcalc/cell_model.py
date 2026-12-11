@@ -19,7 +19,7 @@ The default reads the file's cell block and prints:
   5. the 6.5 kg heavy corner at full throttle, held at rest for 2 s from the pairs at rest at 15 °C, from 50 % charge to
      empty: the loaded cell, the thrust over the weight, where the 3.00 V warning sets and the margin at the 2.5 V cut-off
      (TheLowVoltageSignalAndTheCutOffUnderFullThrottle's and TheHeavyCornerAtLowCharge's literals), on the cells and on the
-     packs' law without them (n_s·OCV behind n_s·R/n_p, r_cell_ohm: model 121's).
+     packs' law without them (n_s·OCV behind n_s·R/n_p, r_cell_ohm: model 123's).
 The cell is integrated here with exact exponentials for the pairs and explicit Euler for the charge and the temperature,
 at 0.25 ms for a cell and 10 ms for the drone: a scheme of its own, not the core's. It flies nothing.
 Labels: published (P), derived (D), assumed (A); "provisional, task 1.3" on every cell number.
@@ -396,7 +396,7 @@ def drone(c, b, q_ah, series, parallel):
 
 
 class Stiff:
-    """The packs' law without the cell block (model 121's): n_s·OCV(s) behind n_s·R/(2·n_p), both packs as one."""
+    """The packs' law without the cell block (model 123's): n_s·OCV(s) behind n_s·R/(2·n_p), both packs as one."""
 
     def __init__(self, pack, series, parallel, q_ah):
         self.ocv, self.r = pack["ocv_v"]["value"], pack["r_cell_ohm"]["value"]
@@ -421,7 +421,7 @@ def corner(c, pack, q_ah, series, parallel):
     weight = CORNER * G
     dt = 0.01
     for name, make in (("the cells", lambda: Packs(c, series, parallel, q_ah, 15.0, 15.0, 1.0)),
-                       ("without the block (model 121's law)", lambda: Stiff(pack, series, parallel, q_ah))):
+                       ("without the block (model 123's law)", lambda: Stiff(pack, series, parallel, q_ah))):
         rows = []
         for pct in range(50, -1, -1):
             p = make()

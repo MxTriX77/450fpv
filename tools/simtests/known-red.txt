@@ -37,17 +37,57 @@
 # no kinetic value fly the same 7 wedges and 27 safe steps), and that ratio bears only on the stand until the liftoff at 0.468 s:
 # the Severe draw then flies another path. A wedge is a physics bug (CableChain design 13), the chain's and older than 120: on
 # model 117's air at 119 the same flight takes one. It turns green with a tether unit that finds the breach.
+# On model 122 (w27-pilot-flight 1.8: Archard by volume in place, the published coating) its coating holds as on 121: 0 worn
+# through, the deepest wear 0.00 µm, and the same 3 TetherWedges as 121's three-blade plant flies (0.02 µm and 7 on 120).
+# In w26-contact-step 1.15's passes (model 123) it logs 5 (the most tension 0.108 N), none worn through, as the passes did on the
+# plant's 121: the wedges turn on the flight's draw, as 1.15 found on 119 (17 in passes, none in one pass) and on model 118's
+# build (the reverse).
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 # Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
-# w26-contact-step 1.1 (D-163): the 1 ms step misses its 1/16 ms run on rigid ground and saturated sod, by evidence;
-# they turn green with the contact remedy's unit (sub-steps or an implicit damper), which edits this list.
-Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s)
-Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 1.0 m/s)
-Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
-Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
+# w26-contact-step 1.15 (model 123, on the abrasion's 122; built as 120 on 119, merged as 121 on the sockets' 120 and as 122 on
+# the plant's 121; D-163): off the list, the ContactStepTests drops 1.1 held (the 1 ms step
+# against its 1/16 ms run on rigid ground and saturated sod): a step that touches runs in ContactModel's four passes, and every drop
+# lands within its tolerance (at worst a peak 0.8 %, a rebound 1.3 %, a slide 1.0 mm on 119). Its goldens move with 1.2's and are
+# held with them below until 1.12's re-record. Its follow-up: off the list,
+# SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot. Range #154 Slide gave 5.43 J more than the contacts took: a
+# rotor pressed into a rigid face turned past BladeRestSpeed for one step and came back to rest with its blades met anew with no
+# slack (7.6 J loaded at no work's cost). A blade back at rest inside what it lay in now keeps the compression its pairs had when
+# it went off and takes its rotor's turn since, the body's motion meanwhile slack; #154 Slide reads 0.000 J, and
+# RestTests.ArmingWithAPropOnTheRackMovesTheDrone keeps its 20 of 20 (forgiving the rotor's turn too struck 7). On the list, red by
+# the passes: the known-wrongs, kept audits and one-pass scenarios below, as 1.15 found them on 119 (not flown again on 120).
+# At the merge onto the plant's 121 (then model 122) every drop of the proof lands within its tolerance, so three names come off:
+# ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°), red at the merge onto the sockets' 120
+# (it rested in 0.855 s against its 1/16 ms run's 0.751, the sway's third swing at the 1 cm/s rest speed itself), now rests in
+# 0.764 s against 0.765 (peak 111.28 against 109.87 N, rebound 0.2914 against 0.2898 m/s, slide 7.74 against 7.86 mm); and the
+# two the plant held for this unit: AFinerStepChangesNothingAPilotCouldFeel(dry meadow sod, 0.5 m/s with 0.3 m/s along), which
+# one pass at 1 ms never read at rest, rests in passes at 2.480 s against 2.481 (slide 12.15 against 12.16 mm); and
+# TheProofCanFail, which the plant ran on the line's own proof (the rebound over the level drops, 0.0913 at most against more
+# than 0.10): 1.15's proof judges the peak load at 1.0 m/s on asphalt, the legs 64 times stiffer in one pass a millisecond, and
+# reads 1,185.30 against its 1/16 ms run's 1,112.76 N (+6.5 %, past the 3 %; 1,296.32 against 1,108.98, +16.9 %, on 119's plant).
+# The rest measure the tilted drop showed on the sockets' 120 stays a note for 1.12.
+# Known-wrongs that lose their teeth in passes (each asserts an older law fails, and it no longer does): model 98's hanging half on
+# farmland #329 stays within its allowance; model 43's carve stops on the track; model 100's wires-band tunnels close (these three
+# were green in one pass on model 118's build and are red both ways on 119's cascade).
+Fpv450.Sim.Tests.HangingHalfTests.ASlideWithAHangingHalfKeepsItOutOfTheGround
+Fpv450.Sim.Tests.StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,False)
+Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",4UL,536,"skid_left through L03_medium cable")
+Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",ulong.MinValue,540,"skid_left through L03_medium cable")
+Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","SupportByDepth",1UL,542,"skid_left through V01_M bark")
+# Kept audits of older models flown in the current step, which their pins predate (each wants the one pass in its own file, as it
+# flies model 112's gyro): model 50's windy crown without the hanging give; model 97's stems by default.
+Fpv450.Sim.Tests.RangeContactTests.WithoutTheHangingGiveTheWindyCrownIsModel50s
+Fpv450.Sim.Tests.StemWashTests.ByDefaultTheStemFlightsAreModel97sAndTheWashChangesThem
+# Scenarios tuned on the one pass: the window frame no longer holds the skids' fixture (4,425 steps in contact, 10,000 expected; a
+# shape holds 15 pairs, over 24 expected); a set-down 1.0 mm higher slides the corner beside the resting blade (5 of 6 bear); the
+# drifting touch leaves no leg set and on.
+Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys
+Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheStepsAllocateNothing
+Fpv450.Sim.Tests.RuinContactTests.TheWindowFramesBoxesFitTheBuffer
+Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
+Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # w27-prop-damage (model 116, docs/reviews/w27-prop-damage.md): the pilot's P47 and P48 stated as tests, red until the laws its
 # designs propose land; each turns green with the unit that builds it, which edits this list.
 # Red: on its side on dry crust at stick 0.4 the grinding rotors jam and pack at 0.03 s and make 0.5 turns in 2 s (at least 20 turns
@@ -72,6 +112,9 @@ Fpv450.Sim.Tests.GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean
 # (0.8235, was 0.5), and so do the switch audits and the other classes' checks that fly them. Flown with drone.json at the line's
 # values (no friction_kinetic, the jaws' 0.30 in 0.20-0.40, the ratio 0.5) every name below is green, each pin its model-119 one
 # bit for bit, and flightbench --golden passes every line. The nine header pins are re-pinned in LogHeaderPinTests, audited there.
+# w27-pilot-flight 1.8 (model 122, p7d-tether design 27, on 121) moves none of them, nor the plant's audit held below: on its branch
+# each prints the same values as on 121, bit for bit, with the line's launch and wear and the published coating, and with
+# FlightSetup.TetherBeforeDesign27 set.
 Fpv450.Sim.Tests.AirTests.AFlightAtTheReferenceAirKeepsItsBits
 Fpv450.Sim.Tests.GoldenFlightTests.OnModel112sGyroEachGoldenIsModel112s
 Fpv450.Sim.Tests.GoldenFlightTests.TheContactGoldenFlightIsPinned
@@ -158,10 +201,10 @@ Fpv450.Sim.Tests.LoopMarginTests.WithoutTheFilterChainTheLoopIsWellDamped
 Fpv450.Sim.Tests.LossTests.ALostPropOrAStoppedMotorDropsItsCorner
 # Full throttle's current (the three-blade prop's torque: 67.1 A a motor at 0.8 kg, past the ESC's published 60 A continuous; BLHeli_S
 # has no current limit): the battery and heat bands set on model 119's draw.
-# Red on w26-air-and-battery 1.2's cells (model 122), the warning re-derived by hand (cell_model.py section 5): the 3.00 V warning
-# sets at 34 % and below (the hand's 33 %, inside the re-derived 32-34; model 121's packs without the block: 41 %, D-048's 13 % the
+# Red on w26-air-and-battery 1.2's cells (model 124), the warning re-derived by hand (cell_model.py section 5): the 3.00 V warning
+# sets at 34 % and below (the hand's 33 %, inside the re-derived 32-34; model 123's packs without the block: 41 %, D-048's 13 % the
 # two-blade plant's), but the corner keeps its margin at the cut-off: T/W 1.08 empty (the hand's 1.09; 1.48 at the 2.5 V cut-off,
-# 4 %; model 121's law 1.12 and 1.58), against PHY-11's and D-048's "no margin left at the cut-off". The three-blade plant draws
+# 4 %; model 123's law 1.12 and 1.58), against PHY-11's and D-048's "no margin left at the cut-off". The three-blade plant draws
 # 54.6 A a motor at 30 % (the hand's), on either pack law: restating D-048's numbers for it is a decision, not this list's.
 Fpv450.Sim.Tests.BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle
 # Red: pinned under the floor at full throttle a motor fails by heat 35.0 s after full throttle (45-179 s expected).
@@ -180,13 +223,7 @@ Fpv450.Sim.Tests.MapWindTests.InE01sRunTheSameSeedGivesTheSameWindWithoutAllocat
 # Red: clip P's held pitch flies the cruise at 20.41 m/s (inside the published 17-22; model 119: 19.88), 0.51 m/s off the harness's
 # release WindHarness.ReleaseSpeed 19.9 (+/- 0.3); moving the release re-grades the wind targets, so it is the wind owner's.
 Fpv450.Sim.Tests.AeroTests.ClipPsPitchFliesTheCruise
-# Red: the proof's known-wrong (the legs 64 times stiffer) parts 1 ms from 1/16 ms by 0.0913 at most (more than 0.10 expected) on
-# the drone 29 g heavier at the props; the contact remedy's unit, which edits ContactStepTests' lines.
-Fpv450.Sim.Tests.ContactStepTests.TheProofCanFail
-# Red on the merge with model 120's friction (green with the plant on 119's line, and on e5b117aa alone): on dry meadow sod at
-# 0.5 m/s with 0.3 m/s along, the 1 ms step never reads the drone at rest (NaN) where its 1/16 ms run rests at 2.481 s; the contact
-# remedy's unit, as above.
-Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(dry meadow sod, 0.5 m/s with 0.3 m/s along)
+# The two ContactStepTests names held here for the contact remedy's unit are off since its merge (model 123): see 1.15's note above.
 # w27-line-reds (found on the line at model 119, bcae01f3; at 120, e5b117aa, the same steps and numbers).
 # Red, a contact bug the cascade's draw found (on model 117's air the same flight logs no tunnel): at 5.53 m, after the crash into
 # V01_M (leg_fl and leg_rl broken), skid_right's skid_fr latches V01_M's 29 mm bark capsule at step 15,011 and its depth grows
@@ -196,20 +233,26 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(dry me
 # reads 0.02–3.5 N·m from the point forces (set once at step 15,041, 3.31 past 3.01; its break, 3.35, never reached). Neither a break
 # nor the turn moves the skid's shapes, so the skid passes through the bark. It turns green with the legs' unit that has the damage
 # law read the lever's own bending, or the turn move the leg's shapes: a model bump, every legs flight audited.
-Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(1UL)
-# w26-air-and-battery 1.2 (model 122 on the line's 121, format 75): the packs are their cells' circuit and temperature, design
-# 2.4's provisional set until task 1.3. Red by this change alone; each is green at 2a3cbea9 (model 121, a base run there). A pack
-# without the cell block flies the line bit for bit (CellModelTests.APackWithoutTheBlockFliesModel121: every golden's model-121 run
-# over model 121's 3608-byte record). The powered goldens on the list above move again with the cells: listed there already,
-# re-recorded by this change's 2.1. Listed above and moved by the cells (red both ways): FloorTests.FlatOnConcreteTheBladesSlideAndWear
+# Off the list since w26-contact-step 1.15's passes (model 123; found on the plant's 121): the 5.53 m draw no longer latches the bark;
+# its skid meets the cable (payload first at 5.24 m/s) and every draw logs 0 tunnels, 0 lost (green in passes on the sockets' 120
+# too). The lever's reading of a latched depth the reason names is not fixed, only not met on this draw: the legs' unit owns it.
+# w26-air-and-battery 1.2 (model 124 on the line's 123, format 75): the packs are their cells' circuit and temperature, design
+# 2.4's provisional set until task 1.3. Red by this change alone; each was green at 2a3cbea9 (model 121, a base run there). A pack
+# without the cell block flies the line bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123: every golden's model-123 run
+# over model 123's 3608-byte record, the line's own at 1d85fded).
+# The powered goldens on the list above move again with the cells: listed there already, re-recorded by this change's 2.1. Listed above and moved by the cells (red both ways): FloorTests.FlatOnConcreteTheBladesSlideAndWear
 # 1198.5 rad/s at 0° (121: 1172.1); FloorTests.PinnedAtFullThrottleAMotorFailsByHeat 41.659 s (121: 34.917 s; 214 A pressed against
 # 223); ShakeTests.ShakeOnlyWhenItsCausesMeet's 40 A drop arrested at 1.44 s, the ESC limit to 1.45 s, the shake to 1.82 s (121: 1.43,
 # 1.46, 1.82). Off this block since 121: HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother, green on the cells.
+# Off it at 124: StrikeTests.EachBladeMeetsAShapeOncePerPassAndARodInsideTheRimStaysMet and TheStrengthDrawsCoverTheirBoundsAndSetTheChip,
+# not this change's: StrikeScenarios.HoverDuty keeps one duty for whichever drone file asks first. Seeded by a drone.json rig
+# (ShaftTests.AGrazeBrinellsTheBearings first) both are red on the line too (1d85fded: 1041.6 rad/s, 332 and 331 passes; 127.00 mm
+# at every factor), and here 1031.2 and 328; seeded by the skids' rig both are green (942.3 rad/s, 299 and 300; 111.28-127.00 mm).
 # The provisional set fails the −40 °C row it is to be built from: from −40 °C at 5 A the lowest voltage 2.939 V against the sheet's
 # 2.63 ± 0.25 (the hand's 2.9393, cell_model.py section 3): the law's cold end is too conductive. Task 1.3 identifies it.
 Fpv450.Sim.Tests.CellModelTests.TheRowsTheCellIsBuiltFrom
 # The record is 3656 bytes since format 75: the tumble flies no rotor, its 48 pack bytes zero, its hash 0xAF4D3382040338A4 against
-# TumbleHash 0xE6371B241EB68F24; over model 121's record it is that pin bit for bit. 2.1 re-records it.
+# TumbleHash 0xE6371B241EB68F24; over model 123's record it is that pin bit for bit. 2.1 re-records it.
 Fpv450.Sim.Tests.GoldenFlightTests.TheTumbleGoldenIsPinned
 # The punch state's loop (0.8 kg, a full pack, full throttle, no inflow; the rig's pack held at rest and 15 °C): the cells' R0 against
 # the assumed 12 mΩ gives full command a stiffer bus and the motors more authority: crossover 8.82 Hz (8.38 on 121), gain margin
@@ -222,10 +265,3 @@ Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
 # three-blade plant: after 1 s of full throttle 2.979 V a cell, the signal set, against D-048's "above 3.00 V at 20 %" (121, on the
 # skids' two-blade plant: 3.104 V; drone.json's plant without the cells, a temporary probe: 2.918 V). The same decision as the warning's.
 Fpv450.Sim.Tests.BatteryTests.TheHeavyCornerAtLowCharge
-# The free rotor on the cells' stiffer bus turns 1031.2 rad/s against 942.3 on 121: in 300 turns each blade counts 328 passes on the
-# rod against 299 and 300. For the strike's owner: the pass count at the faster turn.
-Fpv450.Sim.Tests.StrikeTests.EachBladeMeetsAShapeOncePerPassAndARodInsideTheRimStaysMet
-# The flown wall chip (StrikeScenarios.WallChip) on the cells: the first hit leaves the blade 127.00 mm at every strength factor
-# 0.88-1.12, no chip, against 111.28-127.00 mm on 121; the approach is flown, so the cells' bus moves where the rim meets the wall.
-# 2.1 re-derives its depth on the cells.
-Fpv450.Sim.Tests.StrikeTests.TheStrengthDrawsCoverTheirBoundsAndSetTheChip

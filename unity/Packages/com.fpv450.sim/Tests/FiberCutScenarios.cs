@@ -900,6 +900,36 @@ namespace Fpv450.Sim.Tests
             return r;
         }
 
+        /// <summary>
+        /// p7d-tether design 27: a line pressing one point of it on an arris of edge radius (m) by press (N), its own (two 1 m pieces
+        /// at 5 N turned over the arris; no gravity), slid across the line in place at 0.1 m/s on a hard member (the severe band),
+        /// FiberCuts.Wear alone each step (the chain never stepped, so the press and the slide are exact): the slide at which the
+        /// coating wears through, m, or +∞ within most (m). table: tether.json's, or another coating's.
+        /// </summary>
+        public static double RubInPlace(double press, double edge, bool beforeDesign27, double most, TetherTable table = null)
+        {
+            TetherTable t = table ?? Table;
+            const double T = 5, Speed = 0.1;
+            double ea = t.Number("fiber.axial_stiffness_n"), sin = press / (2 * T), drop = sin / Math.Sqrt(1 - sin * sin); // 2·T·sin, the pieces' turn
+            var chain = new CableChain(3, t.Number("fiber.mass_per_m_kg"), ea);
+            double length = Math.Sqrt(1 + drop * drop), rest = length / (1 + T / ea);
+            chain.Reset(new[] { new Double3(-1, -drop, 0), default, new Double3(1, -drop, 0) }, new[] { 0.0, rest, 2 * rest }, 3);
+            CableContact c = CableContact.On(default, new Double3(0, 1, 0), default, 1e4, 0, 1e4, 0.30, 0.25, true);
+            c.MemberKind = (byte)FiberMember.Shape;
+            c.Member = (7UL << 32) | 3;
+            c.Edge = edge;
+            c.Abrasive = true;
+            c.Through = rest;
+            c.NormalForce = 1; // the member's spring past the line's own press: the wear reads the own (design 21)
+            chain[1].Contact0 = c;
+            chain[1].Velocity = new Double3(0, 0, Speed);
+            var cuts = new FiberCuts(t, new FlightRandom(1), beforeDesign27: beforeDesign27);
+            var events = new StepEvents(64);
+            for (long k = 1; k * Dt * Speed <= most; k++)
+                if (cuts.Wear(chain, Dt, null, events)) return k * Dt * Speed;
+            return double.PositiveInfinity;
+        }
+
         // ---- "Each mechanism on its own": the line held on the drone, the drone climbing ----
 
         /// <summary>The coil with metres of line left (so it runs out and the line holds the drone at the exit), its line laid

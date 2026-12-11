@@ -133,9 +133,11 @@ namespace Fpv450.Sim.Log
             "TetherHoldWithoutPress",
             "TetherEdgeIntact",
             "TetherLiftoffPhysical",
+            "TetherBeforeDesign27",
             "StemAir", "StemWash",
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
+            "ContactsInOnePass", // w26-contact-step 1.15, in its own entry (TagPasses)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
             "Air", // w26-air-and-battery 1.1, in its own entry (TagAir)
             "StartPackTemperature", // w26-air-and-battery 1.2, in the battery's entry (TagBattery)
@@ -386,6 +388,10 @@ namespace Fpv450.Sim.Log
         /// as the storm preset's start_in_burst: a storm log without the name flew it (every model before 117).</summary>
         public bool StormWithoutBurstStart;
 
+        /// <summary>Every step's contacts in one pass (FlightSetup.ContactsInOnePass, w26-contact-step 1.15; its own entry, TagPasses):
+        /// a log without the entry flew it (every model before 123).</summary>
+        public bool ContactsInOnePass;
+
         /// <summary>The contacts; null for none.</summary>
         public ContactSpec Contacts;
 
@@ -440,6 +446,7 @@ namespace Fpv450.Sim.Log
         public bool TetherHoldWithoutPress;
         public bool TetherEdgeIntact;
         public bool TetherLiftoffPhysical;
+        public bool TetherBeforeDesign27;
 
         /// <summary>The stems' air (w9-village-physics 2.13, its own entry, TagStemAir): whether the stems read the rotors' wash
         /// with distance (FlightSetup.StemWash with a table to read; no log without the entry did), and tether.json's rows and hash
@@ -468,6 +475,8 @@ namespace Fpv450.Sim.Log
         const ushort TagBearingPull = 46;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
+        // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
+        const ushort TagPasses = 44;
 
         /// <summary>The flight's air (FlightSetup.Air, w26-air-and-battery 1.1, its own entry, TagAir): its temperature, the field's
         /// elevation and the humidity. Null for a log without the entry, which flew its specs' own air (the reference's).</summary>
@@ -567,6 +576,7 @@ namespace Fpv450.Sim.Log
                 RainWithoutStorm = setup.RainWithoutStorm,
                 StormParameters = core.Wind.Storm != null ? core.Wind.Storm.Preset.Named() : new NamedValue[0],
                 StormWithoutBurstStart = setup.StormWithoutBurstStart,
+                ContactsInOnePass = setup.ContactsInOnePass,
                 CameraPosition = setup.CameraPosition,
                 Contacts = setup.Contacts?.Clone(),
                 Asymmetry = setup.Asymmetry?.Clone(),
@@ -600,6 +610,7 @@ namespace Fpv450.Sim.Log
                 TetherHoldWithoutPress = setup.TetherHoldWithoutPress,
                 TetherEdgeIntact = setup.TetherEdgeIntact,
                 TetherLiftoffPhysical = setup.TetherLiftoffPhysical,
+                TetherBeforeDesign27 = setup.TetherBeforeDesign27,
                 StemWash = setup.StemWash && (setup.Tether ?? setup.StemAir) != null,
                 StemAir = setup.StemWash && setup.Tether == null ? setup.StemAir : null,
                 RuntimeObjects = (RuntimeObject[])(setup.RuntimeObjects ?? new RuntimeObject[0]).Clone(),
@@ -750,6 +761,7 @@ namespace Fpv450.Sim.Log
                 Rain = Rain,
                 RainWithoutStorm = RainWithoutStorm,
                 StormWithoutBurstStart = StormWithoutBurstStart,
+                ContactsInOnePass = ContactsInOnePass,
                 CameraPosition = CameraPosition,
                 Contacts = Contacts?.Clone(),
                 Asymmetry = Asymmetry?.Clone(),
@@ -783,6 +795,7 @@ namespace Fpv450.Sim.Log
                 TetherHoldWithoutPress = TetherHoldWithoutPress,
                 TetherEdgeIntact = TetherEdgeIntact,
                 TetherLiftoffPhysical = TetherLiftoffPhysical,
+                TetherBeforeDesign27 = TetherBeforeDesign27,
                 StemAir = StemAir,
                 StemWash = StemWash,
                 RuntimeObjects = (RuntimeObject[])RuntimeObjects.Clone(),
@@ -1382,6 +1395,7 @@ namespace Fpv450.Sim.Log
                 e.Write(TetherHoldWithoutPress); // design 24's C1: after it, so a log without it reads as the slots before it
                 e.Write(TetherEdgeIntact); // design 25: after it, so a log without it reads as the edge before it
                 e.Write(TetherLiftoffPhysical); // design 26: after it, so a log without it reads as the liftoffs before it
+                e.Write(TetherBeforeDesign27); // design 27: after it, so a log without it reads as the launch and the wear before it
             });
             Entry(w, TagRuntimeObjects, e =>
             {
@@ -1773,6 +1787,9 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrictionKinetic.Min);
                 e.Write(l.FrictionKinetic.Max);
             });
+            // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 123), an entry of
+            // its own (no format change): the switch that flies one pass. A log without it flew one pass.
+            Entry(w, TagPasses, e => e.Write(ContactsInOnePass));
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1832,7 +1849,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2031,6 +2048,10 @@ namespace Fpv450.Sim.Log
                                 if (Contacts?.Legs != null) Contacts.Legs.Play = play;
                             }
                         }
+                        break;
+                    case TagPasses:
+                        sawPasses = true;
+                        ContactsInOnePass = r.ReadBoolean();
                         break;
                     case TagLayerFace:
                         sawLayerFace = true;
@@ -2428,6 +2449,9 @@ namespace Fpv450.Sim.Log
                         TetherEdgeIntact = r.BaseStream.Position >= end || r.ReadBoolean();
                         // Before design 26 (model 107 and older) a liftoff cut the line by its own mechanics alone.
                         TetherLiftoffPhysical = r.BaseStream.Position >= end || r.ReadBoolean();
+                        // Before design 27 (model 120 and older) the launch laid the line through world shapes and the wear in place
+                        // read the unworn Hertz pressure.
+                        TetherBeforeDesign27 = r.BaseStream.Position >= end || r.ReadBoolean();
                         break;
                     case TagRuntimeObjects:
                         RuntimeObjects = new RuntimeObject[r.ReadUInt16()];
@@ -2546,6 +2570,8 @@ namespace Fpv450.Sim.Log
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
             // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
+            // Before w26-contact-step 1.15 (model 123) a step that touched ran the contacts and the rigid body once.
+            if (!sawPasses) ContactsInOnePass = true;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

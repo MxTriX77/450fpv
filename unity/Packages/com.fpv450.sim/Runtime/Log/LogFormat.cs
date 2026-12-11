@@ -326,16 +326,16 @@ namespace Fpv450.Sim.Log
         ///    the header's gyro entry (tag 40: the sensor's filters, noise density, codes per °/s and chain; a log without it read
         ///    model 112's ramp). The events, the end block and every other header entry are 73's, so this build still reads and
         ///    replays a format-73, 72 or 69 log over its 3536-byte record (Format73StepFields, Model112StepSize).
-        /// 75: w26-air-and-battery 1.2, the packs' cells (model 121, on 74; assigned by the orchestrator): after 74's 3608 bytes each
+        /// 75: w26-air-and-battery 1.2, the packs' cells (model 124, on 74; assigned by the orchestrator): after 74's 3608 bytes each
         ///    pack's fast and slow pair (V a cell) and its temperature (°C): pack_pair_fast0/1, pack_pair_slow0/1, pack_temperature0/1
         ///    (48 bytes, 3656 in all; zero without the cell block), and the header's battery entry (tag 48: the packs' cell blocks
         ///    whole and FlightSetup.StartPackTemperature; written only for packs with the block). The events, the end block, the close
         ///    block and every other header entry are 74's, so this build still reads and replays a format-74 log over its 3608-byte
-        ///    record (Format74StepFields, Model121StepSize), and a format-73, 72 or 69 one over its 3536 bytes.
+        ///    record (Format74StepFields, Model123StepSize), and a format-73, 72 or 69 one over its 3536 bytes.
         /// </summary>
         public const int Version = 75;
 
-        /// <summary>The format before the packs' cells, read as well (its record the first Model121StepSize bytes of 75's).</summary>
+        /// <summary>The format before the packs' cells, read as well (its record the first Model123StepSize bytes of 75's).</summary>
         public const int Format74 = 74;
 
         /// <summary>The format before the loop's terms, read as well (its record the first Model112StepSize bytes of 75's).</summary>
@@ -1207,7 +1207,34 @@ namespace Fpv450.Sim.Log
         ///    blade sheet and the blade count stay as before (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
         ///    a new optional field DroneSpec checks the sheet against in place of the part. Logged in the header's drone, props and
         ///    motors as before (no new field or tag); every powered flight moves: the 1.7 kg hover from 49.7 % of mixer to 42.3 %.
-        /// 122: the packs are cells with a temperature (w26-air-and-battery 1.2, design 2.3-2.6, D-TBD-c, on 121). With drone.json's
+        /// 122: the standing line keeps its coating (w27-pilot-flight 1.8, p7d-tether design 27, on 121). The launch's station stands
+        ///    where the line it lays to the drone lies clear of every rigid world shape, behind the start or at the nearest bearing
+        ///    5 degrees apart that is (FiberLine.LaunchTurn), where model 121 laid it straight through whatever lay there (at the
+        ///    hunter-09 spawn 0.76 m of it 50-77 mm inside a concrete barrier: 384 of 399 standing flights cut by abrasion on 120). A point
+        ///    rubbed in place wears by Archard's volume, its scar widening as it deepens (pi.R.h^2 on crossed cylinders), where model
+        ///    121 kept the unworn Hertz pressure for the whole depth (7 times faster at 1 N, 720 at 1 mN). tether.json's coating is
+        ///    the published double-coated acrylate's, H 123 MPa, E 2079 MPa, nu 0.44 (Padilla Michel et al. 2015, Table 3; was
+        ///    70.7 MPa, 1 GPa, 0.4 assumed), so straw and plastic wear it on the mild band. Logged as FlightSetup.TetherBeforeDesign27,
+        ///    last in the header's tether entry; a log without it flew 121's line. A flight whose lay crosses no shape and whose line
+        ///    wears none through steps as 121 did.
+        /// 123: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
+        ///    122; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
+        ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
+        ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth), the bearings' lives
+        ///    spent over each pass's revolutions at its loads (MotorShaft.Finish), the sockets' seats (120) moved each pass on the
+        ///    last pass's load and give; one world sweep a step, the 1 ms step itself unchanged (PHB-01). The one pass met a touch
+        ///    only at the step's start after it and read the leg's
+        ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
+        ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
+        ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
+        ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 122 did.
+        ///    A blade back at rest before any pass inside what it lay in (no first touch in the sweep) keeps the compression its
+        ///    pairs had when its rotor took it off and takes what the rotor's turn since pressed in; what the body's motion took it
+        ///    into meanwhile is slack (ContactModel.Returned, 1.15's follow-up). 122 met that overlap with no slack: on range #154
+        ///    Slide (measured on 120) a rotor turning past BladeRestSpeed for a step loaded its blades' springs with 7.6 J that no work paid for.
+        /// 124: the packs are cells with a temperature (w26-air-and-battery 1.2, design 2.3-2.6, D-TBD-c, on 123). With drone.json's
         ///    cell block (DronePack.Cell, Battery) each cell is U(s, T) behind R0 and two resistor-capacitor pairs (the seconds' and
         ///    the minutes'), each resistance R°·g(s)·a(T), U = U0(s) + (T − T_r)·D(s): the coefficients once a step, the pairs by
         ///    backward Euler each sub-step with the bus (the source written at the sub-step's end: E = n_s(U − Σ(1 − d)v), r =
@@ -1215,10 +1242,10 @@ namespace Fpv450.Sim.Log
         ///    entropic heat and its conductance to the air (Churchill and Bernstein at the hubs' mean airspeed and in the rotors'
         ///    wash on the share under the discs, Churchill and Chu, radiation, the wrap). FlightSetup.StartPackTemperature (unset:
         ///    the air's) starts it. Design 2.4's provisional numbers until task 1.3. The state (6 doubles) is in the record (format
-        ///    75) and the cell blocks in the header's battery entry (48); packs without the block fly 121's n_s·OCV behind n_s·R/n_p
-        ///    bit for bit (CellModelTests.APackWithoutTheBlockFliesModel121), and every powered golden on drone.json moves.
+        ///    75) and the cell blocks in the header's battery entry (48); packs without the block fly 123's n_s·OCV behind n_s·R/n_p
+        ///    bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123), and every powered golden on drone.json moves.
         /// </summary>
-        public const int ModelVersion = 122;
+        public const int ModelVersion = 124;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1251,9 +1278,9 @@ namespace Fpv450.Sim.Log
         /// (w26-air-and-battery 1.2).</summary>
         public const int StepSize = 3656, EventSize = 72, EndSize = 96;
 
-        /// <summary>The record before the packs' cells (models 113–121's, format 74: through the loop's terms), over which a flight
+        /// <summary>The record before the packs' cells (models 113–123's, format 74: through the loop's terms), over which a flight
         /// on packs without the cell block keeps model 121's bits, and a format-74 log's whole record.</summary>
-        public const int Model121StepSize = 3608;
+        public const int Model123StepSize = 3608;
 
         /// <summary>The record before the loop's terms (models 70–112's, formats 65–73: through the arms' block), over which a flight
         /// on model 112's gyro (FlightSetup.Gyro null) keeps model 112's bits, and a format-73, 72 or 69 log's whole record.</summary>
@@ -1342,7 +1369,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
-        public static readonly LogField[] Format74StepFields = BuildStepFields(Model121StepSize);
+        public static readonly LogField[] Format74StepFields = BuildStepFields(Model123StepSize);
         public static readonly LogField[] Format73StepFields = BuildStepFields(Model112StepSize);
         public static readonly LogField[] EventFields = BuildEventFields();
         public static readonly LogField[] EndFields = BuildEndFields(true);
@@ -1361,7 +1388,7 @@ namespace Fpv450.Sim.Log
         }
 
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
-        // (Model121StepSize, without the packs' cells) or this format's (StepSize).
+        // (Model123StepSize, without the packs' cells) or this format's (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1548,7 +1575,7 @@ namespace Fpv450.Sim.Log
             b.Axes("fc.pterm", "PID units, the last loop's P term (after the yaw low-pass and anti-gravity)");
             b.Axes("fc.dterm", "PID units, the last loop's D term (after D min and TPA)");
             b.Axes("fc.fterm", "PID units, the last loop's feedforward term");
-            if (size == Model121StepSize) return b.Done(Model121StepSize);
+            if (size == Model123StepSize) return b.Done(Model123StepSize);
             // The packs' cells (w26-air-and-battery 1.2): zero without the cell block.
             b.Add("pack_pair_fast0", "V a cell, the fast pair's (seconds) sag", LogFieldType.F64);
             b.Add("pack_pair_fast1", "V a cell", LogFieldType.F64);
@@ -1790,11 +1817,11 @@ namespace Fpv450.Sim.Log
             w.F64(s.PackTemperature1);
         }
 
-        /// <summary>A step record of StepSize bytes, a format-74 one of Model121StepSize (its packs' cells stay zero), or a format-73, 72
+        /// <summary>A step record of StepSize bytes, a format-74 one of Model123StepSize (its packs' cells stay zero), or a format-73, 72
         /// or 69 one of Model112StepSize (its loop's terms stay zero too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model121StepSize ? Model121StepSize : Model112StepSize;
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
             k = default;
@@ -1962,7 +1989,7 @@ namespace Fpv450.Sim.Log
             t.PTerm = r.A3();
             t.DTerm = r.A3();
             t.FTerm = r.A3();
-            if (size == Model121StepSize) return;
+            if (size == Model123StepSize) return;
             s.PackPairFast0 = r.F64();
             s.PackPairFast1 = r.F64();
             s.PackPairSlow0 = r.F64();

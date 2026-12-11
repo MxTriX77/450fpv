@@ -387,8 +387,8 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 75, ModelVersion 122 ----
-        // Format 75 (w26-air-and-battery 1.2, model 122), audited: the step record gains each pack's two pair voltages and its temperature
+        // ---- the pins: LogFormat.Version 75, ModelVersion 124 ----
+        // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
         // the fields the filler gives a value: a field added to a block's structs is named until it is listed here, so a format step's

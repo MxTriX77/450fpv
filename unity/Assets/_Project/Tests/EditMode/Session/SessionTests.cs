@@ -580,7 +580,7 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
-        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 121 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
+        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 123 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
         /// at model 111; model 112's contact fixes move its legs' contact force from step 2, standing): re-pin it only with the
         /// physics or the session's setup changed, audited as a golden is. Model 113 (w26-pid-wobble 1.2, the board's gyro; was
         /// model 112's 0x9207E332603A8790), audited on a temporary switch (not kept): with FlightSetup.Gyro null and each step block
@@ -599,8 +599,20 @@ namespace Fpv450.Tests.Session
         /// over the lift-off's window against 1.39 on model 119's plant (3.3 m/s up at 0.6 s against 1.8), so design 26's lift-off cut
         /// (the pilot's account: a very sharp lift-off cuts the line) reads a chance of 0.568 against 0.134, past its draw of 0.336:
         /// the fiber parts at the hole's edge at 0.701 s. The link's failsafe follows (0.8, 1.1 and 2.2 s, its throttle from 1.5 s),
-        /// it disarms at 2.2 s and lands from 4.6 m at 9.1-9.5 m/s, the canister's crash at 2.660 s; it replays bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x351FB77DF19902FA;
+        /// it disarms at 2.2 s and lands from 4.6 m at 9.1-9.5 m/s, the canister's crash at 2.660 s; it replays bit for bit.
+        /// Model 122 (w27-pilot-flight 1.8, the standing line's coating) keeps the plant's records.
+        /// Model 123 (w26-contact-step 1.15, a step that touches takes its contacts in four passes, merged on the abrasion's 122; was
+        /// 0x351FB77DF19902FA): 0xED6561BADFBE170A, audited on a temporary switch (not kept): with FlightSetup.ContactsInOnePass on
+        /// by default the records are 0x351FB77DF19902FA, the line's own flight, so the passes are the whole move (on the plant's 121
+        /// the same, and that one-pass log replayed bit for bit: 3041 steps, 62 events); in passes the log replays headless bit for
+        /// bit (3041 steps, 63 events, 78 loose-piece records).
+        /// Model 124 (w26-air-and-battery 1.2, the packs are their cells with a temperature, format 75's 3656-byte record, on the
+        /// contact passes' 123; was 0xED6561BADFBE170A): 0x0C09C0253AE89196 (the headless twin, tools/inputtests), audited on a
+        /// temporary switch (not kept): with drone.json's packs stripped of their cell blocks and each step record hashed over its
+        /// first 3608 bytes (model 123's record) the records are 0xED6561BADFBE170A, the line's own flight, so the cells are the whole
+        /// move; that log replayed bit for bit (3041 steps, 63 events, 78 loose-piece records). On the cells the log replays headless
+        /// bit for bit (3041 steps, 63 events, 72 loose-piece records).</summary>
+        const ulong SessionFlightRecords = 0x0C09C0253AE89196;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)

@@ -262,7 +262,7 @@ namespace Fpv450.Sim.Tests
                 keep(r);
                 if (old) for (int i = at; i < at + skip; i++) if (r[i] != 0) block++;
             };
-            int At(bool old) => old ? at : GoldenFlights.Model121Layout; // since w26-air-and-battery 1.2 (format 75) model 121's record
+            int At(bool old) => old ? at : GoldenFlights.Model123Layout; // since w26-air-and-battery 1.2 (format 75) model 123's record
             int Skip(bool old) => old ? skip : 0;
             const string sw = "airmode on and the heat off";
             Audit("powered", "model 72", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, At(old), Skip(old), onRecord: Zero(old, keep), heat: !old, airmode: old, ownWake: !old), c),
@@ -522,19 +522,20 @@ namespace Fpv450.Sim.Tests
 
         // w26-contact-step 1.17's audit (model 116, merged on the gyro's 113 with 1.14 and 1.16): with model 115's nearest face in the
         // straw (ContactSpec.LayerFace off) the range golden over the whole record is model 113's flight, every record and event. So the
-        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing.
+        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 123 (w26-contact-step
+        // 1.15) flown in one pass (FlightSetup.ContactsInOnePass), the step of every model before it.
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
             // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian); since model 121
-            // (w27-pilot-flight 1.3d) on model 119's plant (GoldenFlights.WithModel119sPlant). Since model 122 (w26-air-and-battery 1.2)
-            // over model 121's record, its packs without their cells (GoldenFlights.Model121Packs).
-            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: GoldenFlights.Model121Layout, edit: s =>
+            // (w27-pilot-flight 1.3d) on model 119's plant (GoldenFlights.WithModel119sPlant). Since model 124 (w26-air-and-battery 1.2)
+            // over model 123's record, its packs without their cells (GoldenFlights.Model123Packs).
+            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: GoldenFlights.Model123Layout, edit: s =>
                 {
                     s.Contacts.LayerFace = false;
                     s.Wind.Gaussian = true;
                     GoldenFlights.WithModel119sPlant(s);
-                }),
+                }, onePass: true),
                 Is.EqualTo(GoldenFlights.Model113RangeHash));
         }
 
@@ -549,7 +550,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "the Gaussian field";
-            const int at = GoldenFlights.Model121Layout; // since model 122 (w26-air-and-battery 1.2) model 121's record and packs
+            const int at = GoldenFlights.Model123Layout; // since model 124 (w26-air-and-battery 1.2) model 123's record and packs
             Action<FlightSetup> Air(bool old) => s =>
             {
                 GoldenFlights.WithModel119sPlant(s);
@@ -561,13 +562,15 @@ namespace Fpv450.Sim.Tests
                 layout: at, edit: Air(old)), c), GoldenFlights.Model117RainPoweredHash, GoldenFlights.Model119RainPoweredHash, sw);
             Audit("storm", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
                 onRecord: keep, layout: at, edit: Air(old)), c), GoldenFlights.Model117StormPoweredHash, GoldenFlights.Model119StormPoweredHash, sw);
-            Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
+            // Since model 123 (w26-contact-step 1.15) the three that touch fly the one pass (FlightSetup.ContactsInOnePass), the step of
+            // every model before it.
+            Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117ContactHash, GoldenFlights.Model119ContactHash, sw);
-            Audit("range", "model 117", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
+            Audit("range", "model 117", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117RangeHash, GoldenFlights.Model119RangeHash, sw);
             // The tether golden's own line named outright: an edit alone makes FlyContact fly the kept audits' older line.
             Audit("tether", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
-                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Air(old)), c),
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117TetherHash, GoldenFlights.Model119TetherHash, sw);
         }
 
@@ -586,7 +589,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "model 119's plant";
-            const int at = GoldenFlights.Model121Layout; // since model 122 (w26-air-and-battery 1.2) model 121's record and packs
+            const int at = GoldenFlights.Model123Layout; // since model 124 (w26-air-and-battery 1.2) model 123's record and packs
             Action<FlightSetup> Plant(bool old) => old ? GoldenFlights.WithModel119sPlant : (Action<FlightSetup>)null;
             Audit("powered", "model 119", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
                 GoldenFlights.Model119PoweredHash, GoldenFlights.PoweredHash, sw, plant: true);
@@ -594,12 +597,13 @@ namespace Fpv450.Sim.Tests
                 layout: at, edit: Plant(old)), c), GoldenFlights.Model119RainPoweredHash, GoldenFlights.RainPoweredHash, sw, plant: true);
             Audit("storm", "model 119", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
                 onRecord: keep, layout: at, edit: Plant(old)), c), GoldenFlights.Model119StormPoweredHash, GoldenFlights.StormPoweredHash, sw, plant: true);
-            Audit("contact", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+            // Since model 123 (w26-contact-step 1.15) the three that touch fly the one pass, as both pins predate the passes.
+            Audit("contact", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old), onePass: true), c),
                 GoldenFlights.Model119ContactHash, GoldenFlights.ContactHash, sw, plant: true);
-            Audit("range", "model 119", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+            Audit("range", "model 119", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old), onePass: true), c),
                 GoldenFlights.Model119RangeHash, GoldenFlights.RangeHash, sw, plant: true);
             Audit("tether", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
-                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Plant(old)), c),
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Plant(old), onePass: true), c),
                 GoldenFlights.Model119TetherHash, GoldenFlights.TetherHash, sw, plant: true);
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at, edit: GoldenFlights.WithModel119sPlant), Is.EqualTo(GoldenFlights.Model119TumbleHash),
                 "tumble with model 119's props: model 119's");

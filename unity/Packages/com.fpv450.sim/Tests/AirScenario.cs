@@ -12,7 +12,7 @@ namespace Fpv450.Sim.Tests
     /// air HoverHeight above the floor on a full pack under the closed-loop pilot for HoverSeconds; the last MeanSeconds are
     /// averaged. No contacts: the motors stay at the reference's 15 °C, so the moves are the density's alone, as the
     /// hand calculation's (tools/flightbench/handcalc/air.py) are. The suite asserts it (AirTests). Since w26-air-and-battery 1.2 the
-    /// packs fly without their cell blocks (model 121's n_s·OCV behind n_s·R/n_p, air.py's bus), so a cold air's cold pack (1.2's own
+    /// packs fly without their cell blocks (model 123's n_s·OCV behind n_s·R/n_p, air.py's bus), so a cold air's cold pack (1.2's own
     /// scenario, BatteryScenario) does not move the density's numbers.
     /// </summary>
     public static class AirScenario
@@ -83,7 +83,7 @@ namespace Fpv450.Sim.Tests
             PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
             foreach (DronePack pack in spec.Packs)
             {
-                pack.Cell = null; // model 121's pack (w26-air-and-battery 1.2), made stiff
+                pack.Cell = null; // model 123's pack (w26-air-and-battery 1.2), made stiff
                 pack.CellResistance = 1e-9;
                 pack.CellCapacity = 1e9;
             }

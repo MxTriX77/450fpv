@@ -68,7 +68,7 @@ namespace Fpv450.Sim.Tests
 
         // Full throttle on the heavy corner from 50 % to empty, in 1 % steps: where the low-voltage signal first sets, and
         // the margin at the cut-off. By hand (cell_model.py section 5, held 2 s from the pairs at rest at 15 °C, on the three-blade
-        // plant since model 121): the 3.00 V warning sets at 33 % and below (model 121's packs without the block: 41 %; D-048's 13 %
+        // plant since model 121): the 3.00 V warning sets at 33 % and below (model 123's packs without the block: 41 %; D-048's 13 %
         // was the two-blade plant's), the corner's T/W 1.48 at the 2.5 V cut-off (4 %) and 1.09 empty.
         [Test]
         public void TheLowVoltageSignalAndTheCutOffUnderFullThrottle()
