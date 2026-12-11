@@ -15,7 +15,7 @@ Each task is its own branch off the w26 line (`unity/physics/physics-integration
 
 ## 1. Build
 
-- [ ] 1.1 [physics-engineer] **The air's state and its reach** (B2; design 1; `D-TBD-a`, `D-TBD-b`). Opus, Complex.
+- [x] 1.1 [physics-engineer] **The air's state and its reach** (B2; design 1; `D-TBD-a`, `D-TBD-b`). Opus, Complex.
   - **New:** `Runtime/Flight/Air.cs`: the air's spec (temperature °C, elevation m, humidity; the reference by default) and its state (the ratios of design 1.2, the temperature's difference from 15 °C, the pressure, the density at 1.225), every constant labelled with its source as design 1.2's table has it.
   - **`Runtime/Flight/FlightCore.cs`:** `FlightSetup.Air` (null: untouched); the constructor makes the state and applies it to its own copies before it builds anything: `AirDensity` × σ on the vortex ring's, the ground effect's, the wake's, the flapping's, the interference's and the aero's copies (`:364–369`, `:408–419`); a clone of the contact spec with the legs' `AirDensity` × σ, `AirTemperature` = t, `AirViscosity` × ν's ratio, `AirConductivity` × μ's ratio (`:452–455`); the derived tether table to the line and the stems (`:479`, `:501`); σ to the rain (`:384`) and to the propulsion (`:419`); the rain's guard below 0 °C; a public `Air`.
   - **`Runtime/Flight/Propulsion.cs`:** the constructor takes σ (1 by default): `_kT`, `_kQ`, `_hPerSpeed` × σ (`:317–320`); the static C_T at `:383` from the unscaled pair.

@@ -978,6 +978,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(InstanceFields(typeof(MotorInternals)), Is.EquivalentTo(LogHeader.InternalsFieldsLogged));
             Assert.That(InstanceFields(typeof(DamagedRotorSpec)), Is.EquivalentTo(LogHeader.RotorFieldsLogged));
             Assert.That(InstanceFields(typeof(GyroSpec)), Is.EquivalentTo(LogHeader.GyroFieldsLogged));
+            Assert.That(InstanceFields(typeof(AirSpec)), Is.EquivalentTo(LogHeader.AirFieldsLogged));
 
             foreach ((LogField[] fields, int size) in new[] { (LogFormat.StepFields, LogFormat.StepSize), (LogFormat.EventFields, LogFormat.EventSize),
                          (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize) })
