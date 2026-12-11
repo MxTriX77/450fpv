@@ -65,3 +65,26 @@ Fpv450.Sim.Tests.GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean
 # The vertical air's increment over the arms' 0.32 m spacing has kurtosis 2.819 (2.765-2.887; at least 3.3 published, 3.5 by
 # Anselmet et al.'s exponents): the random-phase modes are Gaussian, sub-Gaussian at that spacing; the footage's pitch is 3.85 (T9b).
 Fpv450.Sim.Tests.GustTests.TheGustsAreIntermittentAtTheArmsSpacing
+# w26-contact-step 1.2 (model 118, on the storm's 117): the sockets hold by friction. Red by this change alone until 1.12 audits the
+# goldens and re-pins them. The nine header pins move by the model number (entry 1), drone.json's bytes (4, 26), the contacts' entry
+# (13: the tangential ratio 0.8235, was 0.5; the jaws' friction 0.27 in 0.22-0.30, was 0.30 in 0.20-0.40), the randomness entry (7:
+# each leg's clamp.friction draw in its new bounds) and the new entry 43 (the kinetic value, 0.20 in 0.18-0.26).
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("golden contact")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("golden powered")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("golden rain")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("golden range")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("golden tether")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("golden tumble")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("pilot farmland")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("pilot hunter-09")
+Fpv450.Sim.Tests.LogHeaderPinTests.TheHeaderIsPinned("pilot test-range")
+# The goldens that start or end on their legs move with the seats' hold and the tangential ratio, and so do two switch audits that
+# fly the sockets. Flown with drone.json at the line's values (no friction_kinetic, the jaws' 0.30 in 0.20-0.40, the ratio 0.5),
+# every GoldenFlightTests name is green (its model-117 pin bit for bit) and flightbench --golden prints the line's 72 lines.
+Fpv450.Sim.Tests.GoldenFlightTests.OnModel112sGyroEachGoldenIsModel112s
+Fpv450.Sim.Tests.GoldenFlightTests.TheContactGoldenFlightIsPinned
+Fpv450.Sim.Tests.GoldenFlightTests.ThePoweredGoldenFlightIsPinned
+Fpv450.Sim.Tests.GoldenFlightTests.TheRangeGoldenFlightIsPinned
+Fpv450.Sim.Tests.GoldenFlightTests.TheTetherGoldenFlightIsPinned
+Fpv450.Sim.Tests.GoldenFlightTests.WithModel115sFaceTheRangeGoldenIsModel113s
+Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheEdgesWeibullAndTheLiftoffLawTheTetherGoldenIsModel107s
