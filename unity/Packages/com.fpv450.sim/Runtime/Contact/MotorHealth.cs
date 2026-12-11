@@ -27,7 +27,9 @@ namespace Fpv450.Sim.Contact
     /// - What heat does: the magnets on the bell (at the rest's temperature) lose remanence by their reversible coefficient, so
     ///   Kt (= Ke) falls, ×(1 + α_B·θ_S); past their maximum working temperature the loss doubles, its extra share kept on
     ///   cooling (assumed: the load line passes the knee there), ×(1 + α_B·(T_peak − T_max)). The copper's rise raises the
-    ///   chain's resistance (Propulsion.SetWinding). Past the insulation's class rating the enamel fails between turns and one
+    ///   chain's resistance (Propulsion.SetWinding). Both from the reference air's 15 °C, at which the file's resistance and Kv
+    ///   are taken (w26-air-and-battery 1.1): a motor in a colder air starts with less resistance and more flux, ×(1 + α_B·(θ_S
+    ///   + T_air − 15)) and R_W(T_W) − R_W(15 °C). Past the insulation's class rating the enamel fails between turns and one
     ///   coil shorts (assumed: one of the stator's slots' coils, where the windings are hottest and pressed): the phase loses
     ///   that coil's EMF and resistance, so Kt and R_W × (1 − 1/slots) (derived, averaged over the six commutation sectors), and
     ///   the shorted coil is a loop the magnets drive, E_c = Ke·ω/n, R_c = R_W/n, X_c = p·ω·τ_w·R/n (n = 2·slots/3, the coil's
@@ -76,6 +78,11 @@ namespace Fpv450.Sim.Contact
         // bell's spinning side, the motor's still side, the top), its diameter, radius and height (m), the emissivity; the dirt's
         // openings (m²), the stator's face (m²), radius (m) and the gap (m); the soils' particle density (kg/m³, 0 without surfaces.json).
         readonly double[] _cw = new double[4], _cs = new double[4], _gws = new double[4], _rw20 = new double[4], _rwa = new double[4];
+        // The winding at the reference air's 15 °C (Ω), the zero of the chain's rise: drone.json's resistance and Kv are a bench's, taken
+        // as the reference's (w26-air-and-battery 1.1, design 1.4: the makers' benches at room temperature, 5–10 K above, 0.6–1.2 % of
+        // Kt, inside the per-flight Kv draw's 2 %); and the air's difference from 15 °C (K), the zero of the magnets' law.
+        readonly double[] _rw15 = new double[4];
+        readonly double _cold;
         readonly double[] _endArea = new double[4], _endDiameter = new double[4], _line = new double[4], _coil = new double[4], _poles = new double[4];
         readonly double[] _rating = new double[4], _breakdown = new double[4], _tmax = new double[4], _remanence = new double[4];
         readonly double[] _spinSide = new double[4], _stillSide = new double[4], _top = new double[4], _diameter = new double[4], _radius = new double[4];
@@ -111,6 +118,7 @@ namespace Fpv450.Sim.Contact
             double b = DetMath.Cbrt(0.4 / pr);
             _bernstein = DetMath.Sqrt(DetMath.Sqrt(1 + b * b));
             _particle = spec.Surfaces != null ? spec.Surfaces.ParticleDensity : 0;
+            _cold = spec.AirTemperature - Air.ReferenceTemperature;
             for (int c = 0; c < 4; c++)
             {
                 MotorInternals m = spec.Motors[c];
@@ -121,6 +129,7 @@ namespace Fpv450.Sim.Contact
                 _gws[c] = m.WindingConductance;
                 _rw20[c] = m.WindingResistance;
                 _rwa[c] = m.WindingResistance * (1 + spec.CopperTemperatureCoefficient * (spec.AirTemperature - 20));
+                _rw15[c] = m.WindingResistance * (1 + spec.CopperTemperatureCoefficient * (Air.ReferenceTemperature - 20));
                 _endArea[c] = m.EndTurnArea;
                 _endDiameter[c] = m.EndTurnDiameter;
                 _line[c] = 2.0 * m.StatorSlots / 3;
@@ -144,6 +153,11 @@ namespace Fpv450.Sim.Contact
                 _face[c] = TwoPi * rs * hs;
                 _gap[c] = m.Gap;
                 _tw[c] = _ts[c] = _peak[c] = spec.AirTemperature;
+                // A motor starts at the air's temperature, its copper and its magnets as cold as it (design 1.4): from the first
+                // sub-step, as Step leaves them for the next one. At 15 °C a rise of 0 and a ratio of 1: the drawn motor, bit for bit.
+                _kt[c] = 1 + _remanence[c] * _cold;
+                propulsion.SetWinding(c, _rwa[c] - _rw15[c]);
+                propulsion.SetMotor(c, bells.KtRatio(c) * _kt[c], 0);
             }
         }
 
@@ -272,10 +286,11 @@ namespace Fpv450.Sim.Contact
                 _propulsion.Fail(c);
             }
 
-            // The magnets' flux and the copper's resistance for the next step.
+            // The magnets' flux and the copper's resistance for the next step, each from the reference air's 15 °C (design 1.4): the
+            // stator's rise over the air plus the air's own difference, and the winding less its value at 15 °C.
             double past = _peak[c] - _tmax[c];
-            _kt[c] = keep * (1 + _remanence[c] * thS + (past > 0 ? _remanence[c] * past : 0));
-            _propulsion.SetWinding(c, keep * WindingResistanceAt(c, _tw[c]) - _rwa[c]);
+            _kt[c] = keep * (1 + _remanence[c] * (thS + _cold) + (past > 0 ? _remanence[c] * past : 0));
+            _propulsion.SetWinding(c, keep * WindingResistanceAt(c, _tw[c]) - _rw15[c]);
             _loopDrag[c] = speed > 0 ? loop / speed : 0;
 
             // The dirt: a layer thinner than the gap rides the magnets; filled, it shears at its cohesion over the face, and packed past

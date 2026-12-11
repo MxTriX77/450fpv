@@ -1181,20 +1181,33 @@ namespace Fpv450.Sim.Log
         ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
         ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 118's turbulence (117's) bit for bit. A flight in
         ///    still or steady air, or in the one-scale field, steps as 118 did; every flight in a pilot's level moves.
-        /// 120: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
-        ///    119; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        /// 120: the sockets hold by friction (w26-contact-step 1.2, design 5, LB-001, on 119). Each leg's tube keeps its offset in its
+        ///    socket's play as a state (body axes) held by Coulomb friction at its seat, mu.|P|.g/L at the tip (mu the leg's clamp.friction
+        ///    draw, P its axial load of the last step, g the socket's depth over L the free length), sliding at the file's kinetic over
+        ///    static value of it (0.20/0.27, Stoimenov et al. 2024's PETG on steel at 30 N) and kept within the play's radius: one explicit
+        ///    pass a step on the last step's load and give, a leg with several points moved by its deepest. With no load the tube lies
+        ///    where the push puts it, 119's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
+        ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
+        ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
+        /// 121: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
+        ///    120; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
         ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
         ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
         ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth), the bearings' lives
-        ///    spent over each pass's revolutions at its loads (MotorShaft.Finish); one world sweep a step, the 1 ms step itself
-        ///    unchanged (PHB-01). The one pass met a touch only at the step's start after it and read the leg's
+        ///    spent over each pass's revolutions at its loads (MotorShaft.Finish), the sockets' seats (120) moved each pass on the
+        ///    last pass's load and give; one world sweep a step, the 1 ms step itself unchanged (PHB-01). The one pass met a touch
+        ///    only at the step's start after it and read the leg's
         ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
         ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
         ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
         ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
-        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 119 did.
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 120 did.
+        ///    A blade back at rest before any pass inside what it lay in (no first touch in the sweep) keeps the compression its
+        ///    pairs had when its rotor took it off and takes what the rotor's turn since pressed in; what the body's motion took it
+        ///    into meanwhile is slack (ContactModel.Returned, 1.15's follow-up). 120 met that overlap with no slack: on range #154
+        ///    Slide a rotor turning past BladeRestSpeed for a step loaded its blades' springs with 7.6 J that no work paid for.
         /// </summary>
-        public const int ModelVersion = 120;
+        public const int ModelVersion = 121;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

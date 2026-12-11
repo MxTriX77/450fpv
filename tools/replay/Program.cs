@@ -17,7 +17,7 @@ namespace Fpv450.Replay
             + "                                         replay the flight; compare every record bit for bit, on the world\n"
             + "                                         the log names: 'floor', or the repository's maps/<id>\n"
             + "  replay --summary <log>                 the flight's summary; a cut log reads to its last whole record\n"
-            + "  replay --record <log> [--seconds S] [--realtime] [--wind still|calm|windy|severe] [--rain sunny|rain|severethunderstorm] [--wakes | --canopy] [--map <id> [--foot x,y,z,heading]] [--drone <drone.json>] [--line | --tether <tether.json>] [--coil-left M] [--disarm-at-touch] [--descent M/S]\n"
+            + "  replay --record <log> [--seconds S] [--realtime] [--wind still|calm|windy|severe] [--rain sunny|rain|severethunderstorm] [--wakes | --canopy] [--map <id> [--foot x,y,z,heading]] [--drone <drone.json>] [--line | --tether <tether.json>] [--coil-left M] [--disarm-at-touch] [--descent M/S] [--air T[,H[,PHI]]]\n"
             + "  replay --record <log> --graze [--drone <drone.json>]\n"
             + "                                         fly the test range's wall graze (p7f-damage 1.3: a blade strike\n"
             + "                                         that chips the front-left blades, the drone flying on) and log it\n"
@@ -34,7 +34,8 @@ namespace Fpv450.Replay
             + "                                         flies it on the fiber (the repository's tether.json, or the file given);\n"
             + "                                         --coil-left M leaves M of line on the coil (p7d-tether 1.8: it runs out, the line holds the drone and breaks); --disarm-at-touch disarms as the legs first touch, not 2.5 s after;\n"
             + "                                         --descent: its last metres' descent (0.5 m/s; 1.9 lands hard\n"
-            + "                                         enough to bend a leg, p7g-legs 1.2)\n"
+            + "                                         enough to bend a leg, p7g-legs 1.2); --air: the flight's air, its\n"
+            + "                                         temperature (°C), the field's elevation (m, 0) and humidity (0)\n"
             + "  replay --record <log> --legs [--drone <drone.json>]\n"
             + "                                         p7g-legs 1.3's damage flight: the free body up into a bar that\n"
             + "                                         slides leg_rr out, a fabric cushion over it, down onto a straw\n"
@@ -176,6 +177,16 @@ namespace Fpv450.Replay
             if (!RainLevels.TryParse(Option(args, "--rain") ?? "sunny", out RainLevel rain))
                 throw new ArgumentException("--rain is sunny, rain or severethunderstorm (severerain, its name to model 109, reads as it)");
 
+            // --air (w26-air-and-battery 1.1): the flight's air, its temperature (°C), the field's elevation (m) and the humidity (0–1).
+            AirSpec air = null;
+            if (Option(args, "--air") is string airText)
+            {
+                string[] parts = airText.Split(',');
+                if (parts.Length < 1 || parts.Length > 3) throw new ArgumentException("--air is T[,H[,PHI]]: °C, m and 0–1");
+                double[] v = Array.ConvertAll(parts, p => double.Parse(p, System.Globalization.CultureInfo.InvariantCulture));
+                air = new AirSpec { Temperature = v[0], Elevation = v.Length > 1 ? v[1] : 0, Humidity = v.Length > 2 ? v[2] : 0 };
+            }
+
             string map = Option(args, "--map"), footText = Option(args, "--foot");
             double[] foot = null;
             if (footText != null)
@@ -222,7 +233,7 @@ namespace Fpv450.Replay
             if (!(last > 0 && last <= 2)) throw new ArgumentException("--descent must be in (0, 2] m/s");
             ScriptedFlight.Recorded r = ScriptedFlight.Fly(path, drone, (long)(duration * 1000), realtime, wind, Array.IndexOf(args, "--wakes") >= 0, rain,
                 Array.IndexOf(args, "--canopy") >= 0, map, foot, tether, Array.IndexOf(args, "--disarm-at-touch") >= 0, last,
-                Option(args, "--coil-left") is string left ? double.Parse(left, System.Globalization.CultureInfo.InvariantCulture) : -1);
+                Option(args, "--coil-left") is string left ? double.Parse(left, System.Globalization.CultureInfo.InvariantCulture) : -1, air);
             LogEnd c = r.Counts;
             double perStep = (double)(r.Bytes - r.HeaderBytes) / c.Steps;
             Console.WriteLine($"record {Path.GetFileName(path)}: {(realtime ? "real time on the flight thread" : "virtual clock, the scheduler and the flush worker")}, {map ?? "floor"}, {wind} wind, {RainLevels.Name(rain)}, "

@@ -577,19 +577,24 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
-        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 113 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
+        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 121 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
         /// at model 111; model 112's contact fixes move its legs' contact force from step 2, standing): re-pin it only with the
         /// physics or the session's setup changed, audited as a golden is. Model 113 (w26-pid-wobble 1.2, the board's gyro; was
         /// model 112's 0x9207E332603A8790), audited on a temporary switch (not kept): with FlightSetup.Gyro null and each step block
         /// hashed over its first 3536 bytes the flight is model 112's pin, so the sensor is the whole move. The pose and the ESC
         /// commands leave 112's from step 12, the first command; 0.14 mm and 0.010° at 0.5 s, 4.1 mm and 0.018° at 2 s, at most
-        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.
-        /// Model 120 (w26-contact-step 1.15, a step that touches takes its contacts in four passes, on the cascade's 119), audited
-        /// on a temporary switch (not kept): with FlightSetup.ContactsInOnePass the records are 0x322C14E24B176F88, model 119's flight
-        /// (the cascade moved it from 0x56C8D4ABBC036FDB, model 113's above, held to 118), and its log replays headless bit for bit; so the passes
-        /// are the whole move from 119. The passes' log, its passes entry set to the one pass, replays apart from step 1, the drone on
-        /// the ground (x 0.03 µm apart); as logged it replays bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x169A6864CB4A7BFF;
+        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit. Model 120
+        /// (w26-contact-step 1.2, the sockets' friction; was model 113's 0x56C8D4ABBC036FDB, unmoved through 118; model 119's gusts
+        /// fly it as 0x322C14E24B176F88, leaving 118's from step 302, and were not pinned here), audited on a temporary drone.json
+        /// (not kept) at the line's values (no friction_kinetic, the jaws' 0.30 in 0.20-0.40, the ratio 0.5): the flight is
+        /// 0x322C14E24B176F88, 119's, so the friction is the whole move on top of the gusts. Standing on its legs the drone is 5.6 µm
+        /// and 0.0013° from 119's at step 0; it is 5 mm up at step 166 (167), at most 0.17° off 119's (step 400, the liftoff) and
+        /// 29.4 mm off at the end, 6.3841 m up against 6.3833. Model 121 (w26-contact-step 1.15, a step that touches takes its
+        /// contacts in four passes, merged on the sockets' 120; was 120's 0xA16A8699774FCA23), audited on a temporary switch (not
+        /// kept): with FlightSetup.ContactsInOnePass on by default the records are 0xA16A8699774FCA23, the sockets' pin above (their
+        /// line flew the same on its own build), and that log replays headless bit for bit (3041 steps, 28 events); so the passes
+        /// are the whole move from 120, and 120's own is the sockets' above.</summary>
+        const ulong SessionFlightRecords = 0x5EC7CFA32839CD6D;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)
@@ -1862,12 +1867,17 @@ namespace Fpv450.Tests.Session
         // kerb with a leg left bent and on on 10 of seeds 1–20; on seed 15 the front left cracks its clamp and keeps 8.3° of
         // set, the rear right cracks and keeps 0.2°, and the front right comes off on the ground. (Towards the rear right on
         // seed 7 the front left's set is 2.4e-7 rad, a bend the summary prints as 0.0°.)
+        // Since model 120 (w26-contact-step 1.2: the sockets hold by friction) the drop falls on seed 8. Carried towards the front
+        // left, the rear left comes off on the kerb on 11 of seeds 1–20 on model 119 and on 120, with a leg left bent and on on 10
+        // and 9 of them; the whole case holds on seeds 8, 9 and 15 on 119 and on 3, 8 and 9 on 120. On seed 15 the rear left now
+        // cracks and keeps 0.1° on the kerb, all four on. On seed 8 the front left cracks its clamp and keeps 6.7° of set (6.8° on
+        // 119), the rear right cracks and keeps 0.0°, and the front right comes off on the ground.
         [Test]
         public void TheSummaryNamesTheDamage()
         {
             const int rr = 0, fr = 1, rl = 2, fl = 3; // Corners order
             const double kerb = 0.008, drop = 1.0, across = 1.5;
-            ulong seed = 15;
+            ulong seed = 8;
             bool first = true;
             Rig rig = Make(i =>
             {
@@ -1922,7 +1932,7 @@ namespace Fpv450.Tests.Session
             Assert.That(rig.Session.Restart(), Is.True);
             FlightCore again = rig.Session.Core;
             Assert.That(again, Is.Not.SameAs(core));
-            Assert.That(rig.Session.Seed, Is.EqualTo(16UL), "the next flight's own seed");
+            Assert.That(rig.Session.Seed, Is.EqualTo(9UL), "the next flight's own seed");
             rig.Run(500);
             ref readonly PosePair pair = ref rig.Session.Poses.Read();
             for (int c = rr; c <= fl; c++)

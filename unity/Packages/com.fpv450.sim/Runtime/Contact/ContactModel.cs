@@ -1718,6 +1718,7 @@ namespace Fpv450.Sim.Contact
                 }
                 double kl = ks > 0 ? Series(ks, ratio * ka) : 0;
                 double cl = cs > 0 ? Series(cs, DetMath.Sqrt(ratio) * ca) : 0;
+                double give = _side[c]; // the last step's, which the socket's law reads (w26-contact-step 1.2)
                 _axial[c] = ka;
                 _side[c] = kl;
                 _tubeSide[c] = hanging ? 0 : ks;
@@ -1746,6 +1747,12 @@ namespace Fpv450.Sim.Contact
                     double anchor = ratio * ka, cap = SwayCap(c), tube = 0, side = 0, lean = 0, tubeF = 0, sideF = 0;
                     Double3 axis = LeverAxis(c, s, up);
                     if (frame) _frameAxis[c] = FrameAxis(s, axis, up);
+                    // The socket (w26-contact-step 1.2, design §5.2): the deepest point's push moves the tube's one offset; every point
+                    // reads it.
+                    double play = _tips != null ? PlayRadius(c) : 0;
+                    bool held = false;
+                    Double3 offset = default;
+                    if (play > 0) held = Socket(c, LeverPush(deep, s, axis, push, moved, across, _pass), s, give, true, out _, out offset);
                     for (int i = 0; i < _shapes.Length; i++)
                     {
                         ContactRole role = _shapes[i].Role;
@@ -1759,7 +1766,7 @@ namespace Fpv450.Sim.Contact
                                     cap, anchor, cl, clf, moved, along, across, _pass, ref tube, ref side, ref tubeF, ref sideF, ref lean);
                             else
                                 LeverTrial(ref p, s, axis, sum, push, ka, ca, ks, _spec.LegLeverLength, cap, anchor, cl, moved, along, across, _pass,
-                                    ref tube, ref side, ref lean, _tips != null ? PlayRadius(c) : 0);
+                                    ref tube, ref side, ref lean, play, held, offset);
                         }
                     }
                     _side[c] = side;
@@ -1840,10 +1847,11 @@ namespace Fpv450.Sim.Contact
 
         // One leg point's force on the lever (p7g-legs 1.4): its push into the leg as Trial's, along the leg the lever's statics
         // at it (the foot's rise taken off, the axial force along the leaned link), across it the lever's secant in series with
-        // the stick anchor, the dampers as Trial's; its shares of the leg's secant, its give with the anchor and its lean summed.
+        // the stick anchor, the dampers as Trial's; its shares of the leg's secant, its give with the anchor and its lean summed. Across
+        // the tube, past its socket: the offset its seat holds (held, world; w26-contact-step 1.2), else the play taken up freely.
         static void LeverTrial(ref Pair p, in FlightState s, Double3 up, double sum, double deepest, double ka, double ca, double kt, double l0,
             double cap, double anchor, double cl, bool moved, double along, Double3 across, double dt, ref double tube, ref double side, ref double lean,
-            double play = 0)
+            double play = 0, bool held = false, Double3 offset = default)
         {
             if (!(p.Overlap > 0)) return;
             double w = p.Overlap / sum;
@@ -1868,7 +1876,8 @@ namespace Fpv450.Sim.Contact
                 a -= along;
                 lat = lat - across;
             }
-            if (play > 0) lat = Played(lat, play); // four legs' sockets' play (w17-four-legs)
+            if (held) lat = lat - offset; // the tube's offset its socket's seat holds (w26-contact-step 1.2)
+            else if (play > 0) lat = Played(lat, play); // four legs' sockets' play (w17-four-legs)
             double va = Double3.Dot(up, v), delta = lat.Length();
             double force = Lever(a, delta, ka, -ca * va, kt, l0, cap, out double secant, out _);
             double kl = OnAnchor(secant, anchor);
@@ -1878,6 +1887,17 @@ namespace Fpv450.Sim.Contact
             tube += secant * w;
             side += kl * w;
             lean += delta * w;
+        }
+
+        // A leg point's push across the tube before its socket, as LeverTrial takes it (its anchor stretched by this step's slip, the
+        // same operations), the point left as it is: the deepest point's moves the socket's offset (w26-contact-step 1.2).
+        static Double3 LeverPush(in Pair p, in FlightState s, Double3 up, double deepest, bool moved, Double3 across, double dt)
+        {
+            Double3 n = p.N, v = PointVelocity(s, p.Point);
+            Double3 stretch = p.Anchored ? p.Stretch + (v - n * Double3.Dot(n, v)) * dt : default;
+            stretch = stretch - n * Double3.Dot(n, stretch);
+            Double3 d = n * deepest - stretch, lat = d - up * Double3.Dot(up, d);
+            return moved ? lat - across : lat;
         }
 
         // A leg's springs this step (p7g-legs 1.3): along it, k0 with its damper c0 (the tube's EA/L share scaled by its

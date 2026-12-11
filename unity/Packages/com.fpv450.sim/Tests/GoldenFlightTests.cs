@@ -500,7 +500,7 @@ namespace Fpv450.Sim.Tests
 
         // w26-contact-step 1.17's audit (model 116, merged on the gyro's 113 with 1.14 and 1.16): with model 115's nearest face in the
         // straw (ContactSpec.LayerFace off) the range golden over the whole record is model 113's flight, every record and event. So the
-        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 120 (w26-contact-step
+        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 121 (w26-contact-step
         // 1.15) flown in one pass (FlightSetup.ContactsInOnePass), the step of every model before it.
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
@@ -532,7 +532,7 @@ namespace Fpv450.Sim.Tests
                 layout: at, edit: Air(old)), c), GoldenFlights.Model117RainPoweredHash, GoldenFlights.RainPoweredHash, sw);
             Audit("storm", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
                 onRecord: keep, layout: at, edit: Air(old)), c), GoldenFlights.Model117StormPoweredHash, GoldenFlights.StormPoweredHash, sw);
-            // Since model 120 (w26-contact-step 1.15) the three that touch fly the one pass (FlightSetup.ContactsInOnePass), the step of
+            // Since model 121 (w26-contact-step 1.15) the three that touch fly the one pass (FlightSetup.ContactsInOnePass), the step of
             // every model before it: their new pins are the cascade's own (Model119...Hash).
             Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117ContactHash, GoldenFlights.Model119ContactHash, sw);

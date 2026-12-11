@@ -329,6 +329,7 @@ namespace Fpv450.Sim.Log
                     : h.Rain == RainLevel.SevereThunderstorm ? ", the rain alone (no storm's wind)" : "")
                 + "; camera lens at " + h.CameraPosition.X.ToString("R", CultureInfo.InvariantCulture) + ", "
                 + h.CameraPosition.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + h.CameraPosition.Z.ToString("R", CultureInfo.InvariantCulture) + " m");
+            w.WriteLine("  air: " + AirLine(h));
             if (h.Aero != null)
                 w.WriteLine("  aero: air " + G(h.Aero.AirDensity) + " kg/m3, body silhouette side/top/front " + V(h.Aero.BodyArea, "0.0000")
                     + " m2 at " + V(h.Aero.BodyCenterOfPressure, "0.000") + " m, C_d " + G(h.Aero.DragCoefficient) + ", coil "
@@ -771,6 +772,19 @@ namespace Fpv450.Sim.Log
         }
 
         static string G(double v) => v.ToString("G6", CultureInfo.InvariantCulture);
+
+        // The flight's air (w26-air-and-battery design 1.8): its settings and the state they make, the density at the aero block's
+        // reference (or the standard's 1.225).
+        static string AirLine(LogHeader h)
+        {
+            if (h.Air == null) return "the specs' own, the standard atmosphere's sea level (no air entry)";
+            var a = new Air(h.Air);
+            CultureInfo c = CultureInfo.InvariantCulture;
+            double rho = (h.Aero != null ? h.Aero.AirDensity : Air.ReferenceDensity) * a.DensityRatio;
+            return a.Temperature.ToString("0.#", c) + " °C, " + h.Air.Elevation.ToString("0", c) + " m, humidity " + h.Air.Humidity.ToString("0.00", c)
+                + ": " + a.Pressure.ToString("0", c) + " Pa, " + rho.ToString("0.000", c) + " kg/m³ (× " + a.DensityRatio.ToString("0.0000", c)
+                + "), viscosity × " + a.ViscosityRatio.ToString("0.000", c);
+        }
 
         static string V(Double3 v, string format) =>
             "(" + v.X.ToString(format, CultureInfo.InvariantCulture) + ", " + v.Y.ToString(format, CultureInfo.InvariantCulture) + ", "

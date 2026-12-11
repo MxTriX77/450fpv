@@ -27,7 +27,7 @@ namespace Fpv450.FlightBench
     {
         const double ArmAt = 0.2, Warm = 1, ToolsP99 = 300, PhoneScore = 1750, LaptopLo = 2100, LaptopHi = 2150;
 
-        static readonly string[] Names = { "one pass (before 120)", "the passes (120)" };
+        static readonly string[] Names = { "one pass (before 121)", "the passes (121)" };
 
         sealed class Timed
         {
