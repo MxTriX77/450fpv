@@ -104,7 +104,7 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>A log's blocks from byte from to byte to as format 73 (and 72, 69) wrote them: each step record its first
         /// LogFormat.Model112StepSize bytes (w26-pid-wobble 1.2's loop terms follow them), every other block as it is. With size
-        /// LogFormat.Model120StepSize, as format 74 wrote them (w26-air-and-battery 1.2's packs follow them).</summary>
+        /// LogFormat.Model121StepSize, as format 74 wrote them (w26-air-and-battery 1.2's packs follow them).</summary>
         public static void WriteFormat73Blocks(Stream into, byte[] log, int from, int to, int size = LogFormat.Model112StepSize)
         {
             var head = new byte[LogFormat.BlockHeaderSize];
@@ -598,7 +598,7 @@ namespace Fpv450.Sim.Tests
             byte[] head = header.Encode();
             var old = new MemoryStream();
             old.Write(head, 0, head.Length);
-            WriteFormat73Blocks(old, bytes, (int)headerLength, bytes.Length, LogFormat.Model120StepSize);
+            WriteFormat73Blocks(old, bytes, (int)headerLength, bytes.Length, LogFormat.Model121StepSize);
             byte[] format74 = old.ToArray();
             Assert.That(BitConverter.ToUInt32(format74, 8), Is.EqualTo((uint)LogFormat.Format74), "the prologue's version");
 
@@ -1045,7 +1045,7 @@ namespace Fpv450.Sim.Tests
 
             foreach ((LogField[] fields, int size) in new[] { (LogFormat.StepFields, LogFormat.StepSize), (LogFormat.EventFields, LogFormat.EventSize),
                          (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize),
-                         (LogFormat.Format74StepFields, LogFormat.Model120StepSize) })
+                         (LogFormat.Format74StepFields, LogFormat.Model121StepSize) })
             {
                 int at = 0;
                 foreach (LogField f in fields)

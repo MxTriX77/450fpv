@@ -10,7 +10,7 @@ namespace Fpv450.Sim.Tests
 {
     // air-and-battery's "The pack is an equivalent circuit from published data" (w26-air-and-battery 1.2, design 2.3-2.6): the cell of
     // drone.json's block (design 2.4's provisional set until task 1.3) driven through Battery as the core drives it, a step's
-    // coefficients and four sub-steps' sources and pairs; and a pack without the block, model 120's. The literals are
+    // coefficients and four sub-steps' sources and pairs; and a pack without the block, model 121's. The literals are
     // tools/flightbench/handcalc/cell_model.py's, from the file's block.
     public sealed class CellModelTests
     {
@@ -268,15 +268,15 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // spec "No golden moves" for the packs (design 2.6): a pack without the cell block flies model 120's lines bit for bit. Each golden
-        // over model 120's record (GoldenFlights.Model120Layout: drone.json's packs without their blocks, GoldenFlights.Model120Packs) is
-        // the line's model-120 flight at e5b117aa, every record and event, and its packs' 48 bytes stay zero.
+        // spec "No golden moves" for the packs (design 2.6): a pack without the cell block flies model 121's lines bit for bit. Each golden
+        // over model 121's record (GoldenFlights.Model121Layout: drone.json's packs without their blocks, GoldenFlights.Model121Packs) is
+        // the line's model-121 flight at 2a3cbea9, every record and event, and its packs' 48 bytes stay zero.
         [Test]
-        public void APackWithoutTheBlockFliesModel120()
+        public void APackWithoutTheBlockFliesModel121()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             Assert.That(spec.Packs[0].Cell, Is.Not.Null, "drone.json's packs carry their cells: the stripped flight is the test");
-            const int at = GoldenFlights.Model120Layout;
+            const int at = GoldenFlights.Model121Layout;
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             int nonzero = 0;
             Action<byte[]> Zero() => r =>
@@ -291,17 +291,17 @@ namespace Fpv450.Sim.Tests
             ulong range = GoldenFlights.FlyRange(spec, out _, layout: at, onRecord: Zero());
             ulong tether = GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: at, onRecord: Zero());
             ulong tumble = GoldenFlights.FlyTumble(spec, out _, out _, layout: at);
-            TestContext.Out.WriteLine($"over model 120's record without the cells: powered 0x{powered:X16}, rain 0x{rain:X16}, storm 0x{storm:X16}, contact 0x{contact:X16}, "
+            TestContext.Out.WriteLine($"over model 121's record without the cells: powered 0x{powered:X16}, rain 0x{rain:X16}, storm 0x{storm:X16}, contact 0x{contact:X16}, "
                 + $"range 0x{range:X16}, tether 0x{tether:X16}, tumble 0x{tumble:X16}; {nonzero} nonzero bytes in the cells' block");
             Clauses.All(c =>
             {
-                c.That(powered, Is.EqualTo(GoldenFlights.Model120PoweredHash), "powered");
-                c.That(rain, Is.EqualTo(GoldenFlights.Model120RainPoweredHash), "rain");
-                c.That(storm, Is.EqualTo(GoldenFlights.Model120StormPoweredHash), "storm");
-                c.That(contact, Is.EqualTo(GoldenFlights.Model120ContactHash), "contact");
-                c.That(range, Is.EqualTo(GoldenFlights.Model120RangeHash), "range");
-                c.That(tether, Is.EqualTo(GoldenFlights.Model120TetherHash), "tether");
-                c.That(tumble, Is.EqualTo(GoldenFlights.Model120TumbleHash), "tumble");
+                c.That(powered, Is.EqualTo(GoldenFlights.Model121PoweredHash), "powered");
+                c.That(rain, Is.EqualTo(GoldenFlights.Model121RainPoweredHash), "rain");
+                c.That(storm, Is.EqualTo(GoldenFlights.Model121StormPoweredHash), "storm");
+                c.That(contact, Is.EqualTo(GoldenFlights.Model121ContactHash), "contact");
+                c.That(range, Is.EqualTo(GoldenFlights.Model121RangeHash), "range");
+                c.That(tether, Is.EqualTo(GoldenFlights.Model121TetherHash), "tether");
+                c.That(tumble, Is.EqualTo(GoldenFlights.Model121TumbleHash), "tumble");
                 c.That(nonzero, Is.EqualTo(0), "the cells' 48 bytes are zero without the block");
             });
         }

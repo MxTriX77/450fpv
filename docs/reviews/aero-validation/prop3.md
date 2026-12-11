@@ -223,13 +223,104 @@ There is nothing to hold the sheet to: neither HQProp nor anyone else publishes 
 
 ## 10. Result
 
-TBD: the case is not written (1.3d).
+`w27-pilot-flight` 1.3d (model 121): `dotnet run -c Release --project tools/flightbench -- --aero-validation prop` on the tables `tools/flightbench/handcalc/prop_tables.py` built into `drone.json`. **It exits 1: the hold-out fails at its two top rows.**
+
+- **The tables are the rule's (identity):** every step within 0.01 % of section 7.2, C_T and κ. They are on the D-161 axis: each bench rpm is rebased to the reference air (× 0.9413 at A1's 25 °C), so k_T at 9,000 rpm is 2.136e-5 and κ 0.01787 m (section 7.3's 2.125e-5 and 0.01795 were the bench's own axis: +0.53 % and −0.46 %).
+- **The hold-out (Hobbywing's rows, their air stated): 5 of 7 pass.** From 40 to 80 % (6,999–12,713 rpm) the model is 0.4–2.7 % under the sheet. At 90 % it is 4.15 % under (±4 %) and at 100 % 5.31 % under: there the rebased 13,339 rpm is past the table's last step (13,051), where the table is held. Both rows lie above the drone's own full throttle (12,530 rpm in the reference air, static, a full pack). The two benches of the same prop part by 4 % at the top: T-MOTOR's C_T flattens from 80 % (0.1717 to 0.1749) while Hobbywing's keeps rising (0.1776 to 0.1847). **Measured against measured;** the table is not tuned to it.
+- **κ has no hold-out:** Hobbywing prints no torque. κ is built from measured rows, not validated.
+- **The known-wrongs fail on every hold-out row:** models 105–119's flown table (the APC 10×4.5MR computed, two blades) is 32–40 % under; the two-blade 10×5E's measured static line (D-158) 38–46 % under.
+- **Reported:** Flash Hobby's HQ1050 rows 5.8–8.2 % under the model and its GF1050 rows 20–22 % under (no air, torque or blade count printed: the GF1050 is not the same prop). The inflow ratios against the two-blade 10×5E: 0.006 under at J 0.1, 0.027 at 0.4, 0.056 at 0.6, inside the props' range section 7.5 prints; zero thrust at J 0.648 against the 10×5E's 0.678.
+
+```
+# aero-validation prop: docs/reviews/aero-validation/prop3.md
+drone.json 0xB5E88E6A6BBC559C, physics model 121; the model's air 1.225 kg/m³ at 15 °C; T-MOTOR's bench assumed and Hobbywing's stated 1.1839 kg/m³ (25 °C, 101.325 kPa); Flash Hobby's 1.1800 (26 °C stated); D-161: a bench rpm in 25 °C air is the reference air's x 0.9413
+  tools/flightbench/data/aero-validation/prop/t-motor-hq-10x5x3-static.csv: 30 rows, 0x909B27BDD7E62E5C
+  tools/flightbench/data/aero-validation/prop/hobbywing-xrotor-3115-hq-10x5x3-static.csv: 7 rows, 0x79E8C2028B8EB728
+  tools/flightbench/data/aero-validation/motor-prop/flash-hobby-a3115-900kv.csv: 18 rows, 0x8F2AC21EDD39DF6B
+  tools/flightbench/data/aero-validation/prop/uiuc-apce-10x5-static.csv: 16 rows, 0x0862F5AD1E58358E
+  tools/flightbench/data/aero-validation/prop/uiuc-apce-10x5-advance.csv: 104 rows, 0xAD3C9059EFA24918
+
+## 1. The tables at the rule's steps (T-MOTOR's V3115 rows of the HQ1050-3, three motors averaged): identity, validates nothing
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| t-motor-v3115 | mean of the three motors' rows | 20 %, 3857 rpm (reference air 3631): C_T | 0.12899  | 0.12900  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 30 %, 5346 rpm (reference air 5032): C_T | 0.14733  | 0.14734  | 0.00 % | ±0.5 % | 0.50 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 40 %, 6903 rpm (reference air 6498): C_T | 0.15820  | 0.15822  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 40 %, 6903 rpm (reference air 6498): κ | 0.01807 m | 0.01807 m | -0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 50 %, 8376 rpm (reference air 7884): C_T | 0.16356  | 0.16358  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 50 %, 8376 rpm (reference air 7884): κ | 0.01804 m | 0.01804 m | -0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 60 %, 9607 rpm (reference air 9043): C_T | 0.16544  | 0.16545  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 60 %, 9607 rpm (reference air 9043): κ | 0.01786 m | 0.01786 m | 0.00 % | ±0.5 % | 0.50 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 70 %, 10976 rpm (reference air 10331): C_T | 0.16951  | 0.16952  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 70 %, 10976 rpm (reference air 10331): κ | 0.01801 m | 0.01801 m | 0.00 % | ±0.5 % | 0.50 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 80 %, 12027 rpm (reference air 11321): C_T | 0.17174  | 0.17175  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 80 %, 12027 rpm (reference air 11321): κ | 0.01794 m | 0.01794 m | 0.00 % | ±0.5 % | 0.50 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 90 %, 13094 rpm (reference air 12325): C_T | 0.17336  | 0.17337  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 90 %, 13094 rpm (reference air 12325): κ | 0.01802 m | 0.01802 m | 0.00 % | ±0.5 % | 0.50 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 100 %, 13865 rpm (reference air 13051): C_T | 0.17488  | 0.17489  | +0.01 % | ±0.5 % | 0.49 % | identity | PASS |
+| t-motor-v3115 | mean of the three motors' rows | 100 %, 13865 rpm (reference air 13051): κ | 0.01811 m | 0.01811 m | 0.00 % | ±0.5 % | 0.50 % | identity | PASS |
+
+## 2. Static thrust against Hobbywing's XRotor 3115 rows of the HQ10x5x3 (25 °C, sea level stated): the hold-out; κ: no torque printed, no hold-out
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 40 %, 6999 rpm (reference air 6588): C_T | 0.15927  | 0.15857  | -0.44 % | ±4.0 % | 3.56 % | hold-out | PASS |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 40 %, 6999 rpm (reference air 6588): C_T | 0.15927  | 0.10757  | -32.46 % | ±4.0 % | -28.46 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 40 %, 6999 rpm (reference air 6588): C_T | 0.15927  | 0.09940  | -37.59 % | ±4.0 % | -33.59 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 50 %, 8663 rpm (reference air 8154): C_T | 0.16496  | 0.16402  | -0.57 % | ±4.0 % | 3.43 % | hold-out | PASS |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 50 %, 8663 rpm (reference air 8154): C_T | 0.16496  | 0.10806  | -34.49 % | ±4.0 % | -30.49 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 50 %, 8663 rpm (reference air 8154): C_T | 0.16496  | 0.09940  | -39.74 % | ±4.0 % | -35.74 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 60 %, 10072 rpm (reference air 9481): C_T | 0.16970  | 0.16683  | -1.69 % | ±4.0 % | 2.31 % | hold-out | PASS |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 60 %, 10072 rpm (reference air 9481): C_T | 0.16970  | 0.10859  | -36.01 % | ±4.0 % | -32.01 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 60 %, 10072 rpm (reference air 9481): C_T | 0.16970  | 0.09940  | -41.43 % | ±4.0 % | -37.43 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 70 %, 11403 rpm (reference air 10733): C_T | 0.17367  | 0.17042  | -1.87 % | ±4.0 % | 2.13 % | hold-out | PASS |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 70 %, 11403 rpm (reference air 10733): C_T | 0.17367  | 0.10916  | -37.14 % | ±4.0 % | -33.14 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 70 %, 11403 rpm (reference air 10733): C_T | 0.17367  | 0.09940  | -42.76 % | ±4.0 % | -38.76 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 80 %, 12713 rpm (reference air 11967): C_T | 0.17758  | 0.17279  | -2.69 % | ±4.0 % | 1.31 % | hold-out | PASS |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 80 %, 12713 rpm (reference air 11967): C_T | 0.17758  | 0.10978  | -38.18 % | ±4.0 % | -34.18 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 80 %, 12713 rpm (reference air 11967): C_T | 0.17758  | 0.09940  | -44.02 % | ±4.0 % | -40.02 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 90 %, 13779 rpm (reference air 12970): C_T | 0.18229  | 0.17472  | -4.15 % | ±4.0 % | -0.15 % | hold-out | FAIL |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 90 %, 13779 rpm (reference air 12970): C_T | 0.18229  | 0.11038  | -39.45 % | ±4.0 % | -35.45 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 90 %, 13779 rpm (reference air 12970): C_T | 0.18229  | 0.09940  | -45.47 % | ±4.0 % | -41.47 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 100 %, 14171 rpm (reference air 13339), past the table's last step: C_T | 0.18469  | 0.17489  | -5.31 % | ±4.0 % | -1.31 % | hold-out | FAIL |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 100 %, 14171 rpm (reference air 13339), past the table's last step: C_T | 0.18469  | 0.11060  | -40.11 % | ±4.0 % | -36.11 % | known-wrong: model 119's flown table (APC 10x4.5MR, computed, two blades) | FAILS (as it must) |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | 100 %, 14171 rpm (reference air 13339), past the table's last step: C_T | 0.18469  | 0.09940  | -46.18 % | ±4.0 % | -42.18 % | known-wrong: the two-blade APC 10x5E's measured static line (UIUC, held past 6,708 rpm) | FAILS (as it must) |
+
+## 3. Flash Hobby's HQ1050 and GF1050 rows (26 °C stated; no pressure, torque or blade count): reported
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| flash-hobby-a3115 | Test Data table | GF1050 50 %, 8941 rpm: C_T | 0.13515  | 0.16436  | +21.61 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 60 %, 10378 rpm: C_T | 0.13695  | 0.16756  | +22.35 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 70 %, 11647 rpm: C_T | 0.13958  | 0.17080  | +22.37 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 80 %, 12825 rpm: C_T | 0.14133  | 0.17285  | +22.30 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 90 %, 13713 rpm: C_T | 0.14373  | 0.17443  | +21.36 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 100 %, 14391 rpm: C_T | 0.14595  | 0.17489  | +19.83 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 50 %, 8678 rpm: C_T | 0.15158  | 0.16396  | +8.17 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 60 %, 10006 rpm: C_T | 0.15407  | 0.16646  | +8.04 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 70 %, 11162 rpm: C_T | 0.15762  | 0.16977  | +7.71 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 80 %, 12134 rpm: C_T | 0.16087  | 0.17180  | +6.80 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 90 %, 12825 rpm: C_T | 0.16327  | 0.17285  | +5.86 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 100 %, 13363 rpm: C_T | 0.16420  | 0.17375  | +5.81 % | - | - | reported | REPORT |
+
+## 4. The inflow ratios (C_T(J) over static) against the two-blade 10x5E's runs near 6,710 rpm: reported, no hold-out (no three-blade 10-inch run exists; A6 adds UIUC volume 2's mean 3 - 2 blade difference, whose range over its three props is -0.018 to -0.006 at J 0.2, -0.045 to -0.017 at 0.4, -0.105 to -0.028 at 0.6: prop3.md 7.5)
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| uiuc-v1 | apce_10x5_kt0825_6707, kt0826_6710 | J 0.1: thrust over static | 0.95708  | 0.95113  | -0.0059  | - | - | reported | REPORT |
+| uiuc-v1 | apce_10x5_kt0825_6707, kt0826_6710 | J 0.2: thrust over static | 0.88177  | 0.86975  | -0.0120  | - | - | reported | REPORT |
+| uiuc-v1 | apce_10x5_kt0825_6707, kt0826_6710 | J 0.3: thrust over static | 0.75352  | 0.73310  | -0.0204  | - | - | reported | REPORT |
+| uiuc-v1 | apce_10x5_kt0825_6707, kt0826_6710 | J 0.4: thrust over static | 0.52197  | 0.49475  | -0.0272  | - | - | reported | REPORT |
+| uiuc-v1 | apce_10x5_kt0825_6707, kt0826_6710 | J 0.5: thrust over static | 0.32857  | 0.28556  | -0.0430  | - | - | reported | REPORT |
+| uiuc-v1 | apce_10x5_kt0825_6707, kt0826_6710 | J 0.6: thrust over static | 0.14926  | 0.09372  | -0.0555  | - | - | reported | REPORT |
+| uiuc-v1 | apce_10x5_kt0826_6710 | the zero-thrust J | 0.67767  | 0.64820  | -0.0295  | - | - | reported | REPORT |
+κ: Hobbywing prints no torque, so κ has no hold-out and is not called validated (prop3.md 9).
+
+aero-validation prop: 23 asserted, 21 pass, 2 fail; 2 known-wrong, 2 fail as they must (on every row of theirs, 14 in all); 19 reported; worst margin -1.31 % at hobbywing-xrotor-3115 100 %, 14171 rpm (reference air 13339), past the table's last step: C_T
+```
 
 ## 11. Verdict by loose-end row
 
 | Row | Proposed resolution | By |
 |---|---|---|
-| LA-001 (the flown table is not the drone's prop) | the tables are rebuilt from a measured three-blade 10 × 5. **Validated** only when Hobbywing's rows are read and pass; until then, built from measured rows on an assumed air and not validated | 1.3b (this), the download, 1.3d |
+| LA-001 (the flown table is not the drone's prop) | **built** from a measured three-blade 10 × 5 (model 121). Static C_T **validated to 80 % throttle** by Hobbywing's rows (within 2.7 %); the top two rows, past the flown range, fail by 0.15 and 1.31 points of margin (section 10). κ and the inflow ratios: built, not validated (no data) | 1.3d (done); the top end stays open |
 | LA-002 (the blade sheet) | **open**: no geometry of the prop (section 8) | 1.3d, `w26-aero-validation` 1.5 |
 
 ## 12. What has no data

@@ -355,7 +355,7 @@ namespace Fpv450.FlightBench
             public string Outcome, Load;
         }
 
-        // cells false: the packs without their cell blocks (model 120's packs; w26-air-and-battery 1.2's "The step's cost": the
+        // cells false: the packs without their cell blocks (model 121's packs; w26-air-and-battery 1.2's "The step's cost": the
         // propulsion phase's p50 with and without them).
         public static bool Run(bool cells = true)
         {

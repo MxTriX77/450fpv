@@ -222,7 +222,7 @@ namespace Fpv450.Sim.Flight
         public double[] Ocv;
 
         /// <summary>The cell's equivalent circuit and the pack's heat (w26-air-and-battery 1.2, drone.json's cell block), or null: a pack
-        /// without the block is Ocv behind CellResistance, model 120's, bit for bit (a bench's, drone_skids.json, the kept audits).
+        /// without the block is Ocv behind CellResistance, model 121's, bit for bit (a bench's, drone_skids.json, the kept audits).
         /// With it, CellResistance and Ocv are unused; CellCapacity is the cell's Q either way.</summary>
         public CellSpec Cell;
     }
@@ -1434,7 +1434,9 @@ namespace Fpv450.Sim.Flight
             }
 
             // One blade as a structure (p7f-damage design 1), every value with its note: equal spans whose last ends at the
-            // tip, sections thinner than their chords, and the blades and the hub weighing the prop part ("prop_rr") within 0.1 g.
+            // tip, sections thinner than their chords, and the blades and the hub weighing the prop part ("prop_rr") within 0.1 g,
+            // or the sheet's own prop_mass_kg while its blades are not the flown prop's (model 121: the 16 g two-blade sheet under
+            // the 23.3 g three-blade part, until w27-pilot-flight 1.3d's second part).
             PropBlade ReadBlade(JsonNode n, in DroneProps props, DroneSpec spec)
             {
                 const string at = "props.blade";
@@ -1444,7 +1446,7 @@ namespace Fpv450.Sim.Flight
                 int before = Problems.Count;
                 Members(n, at, "stations_r_over_r", "chord_m", "thickness_m", "section_angle_rad", "fill", "hub_diameter_m", "hub_thickness_m",
                     "hub_bore_m", "moisture", "density_kg_m3", "flexural_modulus_pa", "flexural_strength_pa", "crush_strength_pa",
-                    "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa");
+                    "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa", "prop_mass_kg");
                 b.Stations = Numbers(n, "stations_r_over_r", at, 2);
                 b.Chord = Numbers(n, "chord_m", at, 2);
                 b.Thickness = Numbers(n, "thickness_m", at, 2);
@@ -1488,9 +1490,12 @@ namespace Fpv450.Sim.Flight
                 _noted = false;
                 int prop = spec.PartIndex("prop_rr");
                 if (Problems.Count > before || prop < 0 || double.IsNaN(props.Diameter) || props.Blades < 1) return b;
-                double mass = props.Blades * b.BladeMass(props.Diameter / 2) + b.HubMass, part = spec.Parts[prop].Mass;
+                bool own = n.Member("prop_mass_kg") != null;
+                double mass = props.Blades * b.BladeMass(props.Diameter / 2) + b.HubMass;
+                double part = own ? Positive(n, "prop_mass_kg", at) : spec.Parts[prop].Mass;
                 if (!(DetMath.Abs(mass - part) <= 1e-4))
-                    Fail(at + ".thickness_m", "the blades and the hub weigh " + mass * 1000 + " g, not the prop part's " + part * 1000 + " g (within 0.1 g)");
+                    Fail(at + ".thickness_m", "the blades and the hub weigh " + mass * 1000 + " g, not " + (own ? "the sheet's prop_mass_kg " : "the prop part's ")
+                        + part * 1000 + " g (within 0.1 g)");
                 return b;
             }
 

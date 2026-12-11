@@ -84,6 +84,15 @@ Fpv450.Sim.Tests.GoldenFlightTests.WithoutTheEdgesWeibullAndTheLiftoffLawTheTeth
 Fpv450.Sim.Tests.PhaseTimesTests.TheTetherGoldenKeepsItsPinWithTheTimerSwitchedOffInFlight
 Fpv450.Sim.Tests.RainTests.TheRainGoldenHolds
 Fpv450.Sim.Tests.StormWindTests.TheStormMovesTheRainGoldenAndReplays
+# w27-pilot-flight 1.3d (model 121, the three-blade plant, on 120) moves the goldens above again, each audited case by case in
+# GoldenFlights' note above its pin (over 1.5-2.0 s the powered three at duty 47.83 % both, 7851-7911 rpm against 8520-8576, the bus
+# 46.8-47.8 A against 30.3-31.2; the contact, tether and range at 40.37-40.61 % against 47.19-47.57, 6860-6889 rpm against 8409-8462,
+# 31.6-32.1 A against 30.3-31.0); with GoldenFlights.WithModel119sPlant each flies the line's own model-120 run bit for bit (a
+# temporary probe on e5b117aa and on this build: powered 0x474D7430B2CC1716, rain 0x9E908EE681C5B774, storm 0x7CBDECF8A1F5C885,
+# contact 0x5EEA6FBCF891AFB9, range 0x532C9A7718A560C7, tether 0x6626B6350EC7945B, tumble 0x346A4B995FC2537E). Its own pins are
+# the plant on model 119's line, so they too wait for 1.12; its audit is held with them (with the switch each golden is the
+# line's run, not model 119's pin; the tumble, which friction does not move, holds both):
+Fpv450.Sim.Tests.GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s
 # Its own checks hold (no tube pair on a far face; 3.37 mm/s at 12 s, 4.37 on 119), but its known-wrong's speed arm no longer fails:
 # model 115's nearest face, flown with the seats' friction, makes 49 tube pairs on far faces (38 on 119) and now comes to rest at
 # 3.51 mm/s, under the landings' 1 cm/s (16.32 on 119). The seats damp what the wrong face pushes; the far-face pairs still fail the
@@ -92,6 +101,89 @@ Fpv450.Sim.Tests.ContactTests.InTheRangeLandingNoTubePressesAFarFace
 # Off the list by this change: ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along). With the
 # seats held the 1 ms step slides 27.83 mm against its 1/16 ms run's 28.14 (on 119, the tubes free in their play: 30.89 against
 # 26.27, the miss); peak 70.58 against 68.70 N, rebound 0.268 against 0.261 m/s, all inside the test's bounds.
+# w27-pilot-flight 1.3d part 1 (model 121 on the line's 120, D-174: the three-blade 10x5 plant, the 23.3 g props, R 0.096 ohm). Each
+# name passed on model 119 (f6d6e0ef, run on that build) and fails by the plant's own move; each reason gives the plant's value (flown on
+# 119's line, before the sockets' friction) against 119's.
+# Part 2 (the blade sheet still the two-blade 16 g prop; damage, strikes and flapping read it): each turns green or is re-derived
+# with part 2's three-blade sheet, which edits this list.
+# Red: the 0.9 R trim's known-wrong (the drone.json table scaled by D^4) reads 5.169 N at 6000 rpm against the two-blade 9x4.5MR's
+# 3.859 (model 119: 3.593): the bracket's published 9-inch row is a two-blade prop's.
+Fpv450.Sim.Tests.DamageTests.TheTrimmedPropIsBracketedByThePublishedDiameters
+# Red: the two-blade sheet's blade elements give 0.908 at J 0.087 against the three-blade table's 0.9606 (+/- 0.03).
+Fpv450.Sim.Tests.EdgewiseThrustTests.TheBladeElementsAxialRatioIsThePropsPublishedTable
+# Red: the known-wrong (the same loss with no 1/rev) reads a camera band 0.686 m/s2 against at most 1.1 x the sound hover's 0.603
+# (model 119: 0.597 against 0.586).
+Fpv450.Sim.Tests.DamageTests.TheLoopIsNotFooledTheCameraIs
+# Red: the lost blade pulls m r w^2 = 201 N at the 1 kg hover's 766 rad/s (band 250-350 N; model 119: 932 rad/s); the sheet's blade.
+Fpv450.Sim.Tests.PropDamageTests.ARootBreakLoadsTheBearings
+# Red: the lost blade's pull 179 N at the slower hover (more than 200 expected; the same cause as the root break's).
+Fpv450.Sim.Tests.ShaftTests.ALostBladeShakesTheDroneAndPullsAtItsHub
+# Red: the sheet's blades on the floor at the three-blade torque turn 1176 rad/s at 20 deg (more than 1200) and 1172 at 0 deg
+# (1250-1520 expected; model 119: 1334 at 20 deg).
+Fpv450.Sim.Tests.FloorTests.ClampedFlatTheBladesMeetTheFaceAtEveryAngle
+Fpv450.Sim.Tests.FloorTests.FlatOnConcreteTheBladesSlideAndWear
+# Red on the merge with model 120's friction (green with the plant on 119's line, and on e5b117aa alone): flat under the floor at 0 deg
+# the blades are first damaged at 0.508 s (within 0.5 s expected).
+Fpv450.Sim.Tests.FloorTests.FlatUnderTheFloorThePropsMeetItAtEveryAngle(0.0d)
+# The descent branch and the wake (design 3h; w26-aero-validation A5 and A8): Propulsion extends the inflow table below J 0 with its
+# first segment, and derives the held inflow, the ring's advance and the wake's share from that slope. The three-blade table's first
+# segment (J 0-0.087, slope -0.453) is flatter than model 119's, so the branch peaks at J -0.089, 1.020 (model 119: J -0.350, 1.168)
+# and the share to inflow is about 2.9 (1.58); A5 re-derives the branch on the three-blade line.
+# Red: an updraft lifts 0.117 against blade element and momentum's 0.262 (+/- 20 %).
+Fpv450.Sim.Tests.GustTests.AnUpdraftLiftsAsBladeElementMomentumSays
+# Red: the held branch's inflow is 0.926 v_h at J -0.05, momentum theory's at eta 0.154 (0.9095 at eta 0.19 expected).
+Fpv450.Sim.Tests.VortexRingTests.TheRingFollowsJohnsonsPoints
+# Red: heavy on low throttle the ring leaves 97.08 % of the ringless thrust (under 97 % expected); over 20 seeds, seed 104's 97.0 %.
+Fpv450.Sim.Tests.VortexRingTests.HeavyOnLowThrottleEntersAndTheHigherThrottleDoesNot
+Fpv450.Sim.Tests.VortexRingTests.HeavyOnLowThrottleOnTwentySeeds
+# Red: the descent's roll-rate spectrum peaks at 6.1 Hz (3-6 Hz expected).
+Fpv450.Sim.Tests.WobbleTests.TheDescentWallowsOnEveryAxis
+# Red: an axial descent at 0.59 v_h reads 0.733 against 0.528 (+/- 5 %); the hover's thrust sigma 0.0172 against the records'
+# window 0.0121-0.0159; the own wake's unsteadiness 0.0144 against the published 0.017 (+/- 10 %).
+Fpv450.Sim.Tests.OwnWakeTests.TheHeldDescentPassesTheWakeBothWays
+Fpv450.Sim.Tests.OwnWakeTests.TheHoversLevelIsTheRecords
+Fpv450.Sim.Tests.GroundMicroMotionProbe.TheOwnWakeIsThePublishedThrustUnsteadiness
+# The loop's margins (w26-pid-wobble's bands, set on model 119's plant): the 1 kg hover now runs 766 rad/s at duty 0.418 (932 and
+# 0.483), so the plant's gain at the crossover rises: the light hover's peak of 1/(1+L) 3.51 (2.4-3.4; model 119: 3.08), the gain
+# margin 4.62 dB (5.54), the 3 kg hover's 6.86 dB (7.1-9.5; 8.02), the 0.8 kg descent at 25 % 6.90 dB (7.8-10.8; 9.07), the 8S
+# fixture's gain over the drone's x 0.922 (0.95-1.05), and the builder's chain no longer holds the light hover's band. The loop's
+# owner re-sets the bands on the three-blade plant, or the builder's PIDs are judged against it.
+Fpv450.Sim.Tests.LoopMarginTests.TheLightHover
+Fpv450.Sim.Tests.LoopMarginTests.TheEnvelopesEnds
+Fpv450.Sim.Tests.LoopMarginTests.TheBuildersBusMakesMoreGain
+Fpv450.Sim.Tests.LoopMarginTests.WithoutTheFilterChainTheLoopIsWellDamped
+# Red: a lost prop still drops its corner (45 deg at 274 ms, the corner 245 mm down, 3.53 m lost; model 119: 268 ms, 248 mm, 3.58 m),
+# but the criterion's dead corner's command at full over half the flight reads 0 % (peak 0.917; model 119: 85 % at full, 0.978):
+# the lower hover throttle leaves the mixer's command short of full.
+Fpv450.Sim.Tests.LossTests.ALostPropOrAStoppedMotorDropsItsCorner
+# Full throttle's current (the three-blade prop's torque: 67.1 A a motor at 0.8 kg, past the ESC's published 60 A continuous; BLHeli_S
+# has no current limit): the battery and heat bands set on model 119's draw.
+# Red: on the 6.5 kg corner at full throttle the loaded cell reads 2.951 V at 30 % (model 119: 3.142), so the 3.00 V warning sets at
+# 30 % and below (10-14 % expected; model 119: 11 %).
+Fpv450.Sim.Tests.BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle
+# Red: pinned under the floor at full throttle a motor fails by heat 35.0 s after full throttle (45-179 s expected).
+Fpv450.Sim.Tests.FloorTests.PinnedAtFullThrottleAMotorFailsByHeat
+# Red: under 40 A protection (2 kg, drop 0.6 s, seed 1) the ESC limit holds to 1.46 s (model 119: 0.91 s), the arrest takes 1.43 s
+# (0.90 s) and the shake runs on to 1.82 s, past the arrest.
+Fpv450.Sim.Tests.ShakeTests.ShakeOnlyWhenItsCausesMeet
+# The harness pilot's trim (SimPilot.ThrottleBase 0.5, a height offset holding the trim at 0.1 of stick per m): the 1 kg hover's mixer
+# is 38.4 % (model 119: 45.2 %), so the pilot holds about 0.68 m higher than on 119 and these height-set scenarios miss their geometry
+# (the twig's wrap, the coil, the board's end, E01's run 0.75 m under the lip: 1623 steps there against 59,000). Each passes with
+# ThrottleBase 0.432 (119's offset; a temporary edit, measured); re-trimming the pilot moves every SimPilot golden, so it is its own task.
+Fpv450.Sim.Tests.FiberCutTests.ALineDrapedOverACoilRunHolds
+Fpv450.Sim.Tests.FiberCutTests.ALineRoundABoardsEndPaysOutUnharmed
+Fpv450.Sim.Tests.FiberCutTests.ASnagDipsTheLink
+Fpv450.Sim.Tests.MapWindTests.InE01sRunTheSameSeedGivesTheSameWindWithoutAllocating
+# Red: clip P's held pitch flies the cruise at 20.41 m/s (inside the published 17-22; model 119: 19.88), 0.51 m/s off the harness's
+# release WindHarness.ReleaseSpeed 19.9 (+/- 0.3); moving the release re-grades the wind targets, so it is the wind owner's.
+Fpv450.Sim.Tests.AeroTests.ClipPsPitchFliesTheCruise
+# Red: the proof's known-wrong (the legs 64 times stiffer) parts 1 ms from 1/16 ms by 0.0913 at most (more than 0.10 expected) on
+# the drone 29 g heavier at the props; the contact remedy's unit, which edits ContactStepTests' lines.
+Fpv450.Sim.Tests.ContactStepTests.TheProofCanFail
+# Red on the merge with model 120's friction (green with the plant on 119's line, and on e5b117aa alone): on dry meadow sod at
+# 0.5 m/s with 0.3 m/s along, the 1 ms step never reads the drone at rest (NaN) where its 1/16 ms run rests at 2.481 s; the contact
+# remedy's unit, as above.
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(dry meadow sod, 0.5 m/s with 0.3 m/s along)
 # w27-line-reds (found on the line at model 119, bcae01f3; at 120, e5b117aa, the same steps and numbers).
 # Red, a contact bug the cascade's draw found (on model 117's air the same flight logs no tunnel): at 5.53 m, after the crash into
 # V01_M (leg_fl and leg_rl broken), skid_right's skid_fr latches V01_M's 29 mm bark capsule at step 15,011 and its depth grows

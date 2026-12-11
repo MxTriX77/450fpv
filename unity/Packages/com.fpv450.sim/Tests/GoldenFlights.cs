@@ -384,7 +384,17 @@ namespace Fpv450.Sim.Tests
         // event, so the cascade is the whole move: GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s). In Windy the record's air
         // moves from step 0; the path 0.10 m and 0.1° by 2 s, 0.44 m by 4 s, at most 1.45° (8 s) and 1.54 m (10 s) apart, the same weave,
         // the largest body rate 365 °/s against 367, 137.751 m up at 10 s against 137.686; armed, no contact, no crash.
-        public const ulong PoweredHash = 0x737C493A9ABB3416UL, Model117PoweredHash = 0x6B24B15CFC1915D1UL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0x737C493A9ABB3416 (Model119PoweredHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). The records part from step 0. At the same stick the three-blade plant lifts more: over 1.5-2.0 s
+        // the duty 47.83 % both, 7882 rpm against 8539, the bus 47.3 A against 30.9, sinking 2.35 m/s against 5.10; the path 2.3 m and
+        // 1.0° apart at 2 s, 9.4 m at 4 s, at most 13.8° (6 s) and 19.2 m (10 s), the largest body rate 328 °/s against 365, 151.723 m
+        // up at 10 s against 137.751; armed, no contact, no crash.
+        // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
+        // reads 0x83D4FBE08CF91C8B, and with model 119's plant 0x474D7430B2CC1716, the line's own run bit for bit; the plant's duty, rpm and
+        // current over 1.5-2.0 s are the numbers above.
+        public const ulong PoweredHash = 0xCD95DD527F84EA8BUL, Model119PoweredHash = 0x737C493A9ABB3416UL, Model117PoweredHash = 0x6B24B15CFC1915D1UL, Model98PoweredHash = 0xB55BD5DCB5C7C252UL, Model90PoweredHash = 0x8106C2D393DFAA8DUL, Model92PoweredHash = 0xC26EFDA0A6C746DFUL, Model94PoweredHash = 0x71571798E9C97719UL;
 
         // The powered golden in Calm air and Severe rain (p7c-wind 1.7, first recorded with ModelVersion 9): the drops'
         // drag and film on top of the Calm flight, which it leaves from step 1 (the drops' force at rest).
@@ -529,7 +539,17 @@ namespace Fpv450.Sim.Tests
         // most 1.70° and 2.32 m (10 s) apart, the largest body rate 346 °/s against 342, 146.573 m up at 10 s against 147.047, not
         // crashed. The storm's chain is model 117's (the same burst from the chain's second -2688.9). Without the storm it is
         // RainPoweredHash.
-        public const ulong StormPoweredHash = 0x42B83CE940C3EE45UL, Model117StormPoweredHash = 0x523705A7E806B864UL, Model116StormPoweredHash = 0xB0AF29F0C404A9CEUL;
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0x42B83CE940C3EE45 (Model119StormPoweredHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). The records part from step 0: over 1.5-2.0 s the duty 47.83 % both, 7911 rpm against 8576, the bus
+        // 46.8 A against 30.3, sinking 0.69 m/s against 3.71; 2.6 m and 1.1° apart at 2 s, at most 11.1° and 17.3 m, the largest body
+        // rate 324 °/s against 346, 159.347 m up at 10 s against 146.573; armed, no contact, no crash. Model 116's read on model 119's
+        // plant and air is model 116's pin (StormWindTests.TheStormMovesTheRainGoldenAndReplays).
+        // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
+        // reads 0x251F65EB5E2F2F30, and with model 119's plant 0x7CBDECF8A1F5C885, the line's own run bit for bit; the plant's duty, rpm and
+        // current over 1.5-2.0 s are the numbers above.
+        public const ulong StormPoweredHash = 0xF4281A6CDE9C30A0UL, Model119StormPoweredHash = 0x42B83CE940C3EE45UL, Model117StormPoweredHash = 0x523705A7E806B864UL, Model116StormPoweredHash = 0xB0AF29F0C404A9CEUL;
         // Model 112 (w24-flight-fixes 1.2, the canister's hang): re-recorded once; was model 111's 0xCE112CE607AD956A. Audited as the powered
         // flight: the canister is the whole move (#339 changes no bit), from step 1, 5.5 mm and 0.74° at 1 s, at most 23.6° apart, 138.80 m
         // up at 10 s against 142.99, 5.95 m from 111's end; armed, no contact, no crash.
@@ -543,7 +563,16 @@ namespace Fpv450.Sim.Tests
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: Calm's air moves from step 0; 0.02 m by 2 s, 0.11 m by 4 s, at most
         // 0.26° and 0.34 m (10 s) apart, the largest body rate 361 °/s both, 138.764 m up at 10 s against 138.793; armed, no contact,
         // no crash.
-        public const ulong RainPoweredHash = 0x0AD3D9A6013E16A4UL, Model117RainPoweredHash = 0xEC983FE6CA6F4490UL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0x0AD3D9A6013E16A4 (Model119RainPoweredHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). The records part from step 0: over 1.5-2.0 s the duty 47.83 % both, 7851 rpm against 8520, the bus
+        // 47.8 A against 31.2, sinking 3.61 m/s against 6.17; 2.2 m and 0.3° apart at 2 s, at most 10.6° and 15.6 m, the largest body
+        // rate 334 °/s against 361, 149.214 m up at 10 s against 138.764; armed, no contact, no crash.
+        // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
+        // reads 0x03E063F2C9A2F37B, and with model 119's plant 0x9E908EE681C5B774, the line's own run bit for bit; the plant's duty, rpm and
+        // current over 1.5-2.0 s are the numbers above.
+        public const ulong RainPoweredHash = 0xA839E036C51DECFBUL, Model119RainPoweredHash = 0x0AD3D9A6013E16A4UL, Model117RainPoweredHash = 0xEC983FE6CA6F4490UL, Model98RainPoweredHash = 0xB99BBA8B544EE74BUL, Model90RainPoweredHash = 0x94CF8CDFA5E5E538UL, Model92RainPoweredHash = 0x1E65DE44C92861ECUL, Model94RainPoweredHash = 0x78EC41F77E2DC817UL;
 
         /// <summary>The merge's audit against unity/main (GoldenFlightTests.InStillAirTheGoldenFlightsAreModel15s): main's
         /// model 15 in still air over its 1656-byte layout, the powered golden (pinned from main's code with its air set still,
@@ -726,15 +755,16 @@ namespace Fpv450.Sim.Tests
         /// (FlightSetup.StormWithoutBurstStart).</summary>
         public const int Model112Layout = LogFormat.Model112StepSize;
 
-        /// <summary>Model 120's record (format 74, w26-air-and-battery 1.2: the record before the packs' cells), over which a golden flown
-        /// on packs without their cell blocks (Model120Packs) keeps model 120's bits: the board's gyro and the intermittent wind on, the
-        /// packs model 120's. Its pins (each golden of the line at e5b117aa, flown over its whole 3608-byte record before the cells; the
-        /// powered, rain, storm, contact, range and tether pins still red there on the sockets' friction until w26-contact-step 1.12
-        /// re-pins them, the tumble its pin) are CellModelTests.APackWithoutTheBlockFliesModel120's.</summary>
-        public const int Model120Layout = LogFormat.Model120StepSize;
-        public const ulong Model120PoweredHash = 0x474D7430B2CC1716UL, Model120RainPoweredHash = 0x9E908EE681C5B774UL,
-            Model120StormPoweredHash = 0x7CBDECF8A1F5C885UL, Model120ContactHash = 0x5EEA6FBCF891AFB9UL, Model120RangeHash = 0x532C9A7718A560C7UL,
-            Model120TetherHash = 0x6626B6350EC7945BUL, Model120TumbleHash = 0x346A4B995FC2537EUL;
+        /// <summary>Model 121's record (format 74, w26-air-and-battery 1.2: the record before the packs' cells), over which a golden flown
+        /// on packs without their cell blocks (Model121Packs) keeps model 121's bits: the board's gyro, the intermittent wind and the
+        /// three-blade plant on, the packs model 121's. Its pins are each golden of the line at 2a3cbea9 (model 121), flown over its
+        /// whole 3608-byte record before the cells: the powered, rain, storm, contact, range and tether flights' own runs there (each
+        /// pin's note: "on model 120's line ... the flight reads"; their pins still red on the line on the sockets' friction until
+        /// w26-contact-step 1.12 re-records them), the tumble its pin. CellModelTests.APackWithoutTheBlockFliesModel121's.</summary>
+        public const int Model121Layout = LogFormat.Model121StepSize;
+        public const ulong Model121PoweredHash = 0x83D4FBE08CF91C8BUL, Model121RainPoweredHash = 0x03E063F2C9A2F37BUL,
+            Model121StormPoweredHash = 0x251F65EB5E2F2F30UL, Model121ContactHash = 0xA471EEDE0AB72B9BUL, Model121RangeHash = 0xB0D74C09CD4474B9UL,
+            Model121TetherHash = 0x13310D3415021C82UL, Model121TumbleHash = 0xE6371B241EB68F24UL;
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -1214,7 +1244,18 @@ namespace Fpv450.Sim.Tests
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: in Calm the records are model 117's for 273 steps; at most 10.2 mm and
         // 0.36° apart (under 0.01 m to 10 s), the largest body rate 73 °/s against 68; the same 2 impacts, at rest 0.2010 m up on 4
         // pairs, 4.9 mm from model 117's end.
-        public const ulong ContactHash = 0x67112BD298387B56UL, Model117ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0x67112BD298387B56 (Model119ContactHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). The records part from step 0. The held stick hovers it lower in duty and higher: over 1.5-2.0 s the
+        // duty 40.37 % against 47.19, 6860 rpm against 8409, the bus 31.6 A against 30.3 (the three-blade prop's lower figure of
+        // merit), climbing 0.48 m/s against 0.34; 2.20 m up at 4 s against 1.49 (0.71 m apart at most), the largest body rate 56 °/s
+        // against 73, at most 2.96° apart; it lands and ends at rest on its four legs, 0.1995 m up against 0.2010, 61.0 mm apart, 2
+        // impacts both, legs 11.6 N rear right.
+        // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
+        // reads 0xA471EEDE0AB72B9B, and with model 119's plant 0x5EEA6FBCF891AFB9, the line's own run bit for bit; the plant's duty, rpm and
+        // current over 1.5-2.0 s are the numbers above.
+        public const ulong ContactHash = 0xAF8CB2DC4966D210UL, Model119ContactHash = 0x67112BD298387B56UL, Model117ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1617,7 +1658,18 @@ namespace Fpv450.Sim.Tests
         // as the contact golden: in Calm the records are model 117's for 272 steps; at most 9.8 mm and 0.35° apart, the largest body
         // rate 72 °/s against 68; the same 2 impacts, at rest 0.2010 m up on 4 pairs, 4.3 mm from model 117's end, the line whole,
         // 0.712 m paid out against 0.709.
-        public const ulong TetherHash = 0xBEDD31CCB2247669UL, Model117TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0xBEDD31CCB2247669 (Model119TetherHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). The contact golden's move (the same duty, rpm, bus and heights) with the line: it
+        // pays out 8.569 m against 0.712. On model 119's plant the pack stops paying at 2.5 s (1.42 m up); hovering at 2.20 m the
+        // hanging line's pull passes this flight's drawn peel (a lightly bonded pack: spool.peel's band 0.01-2 g), so the line pours
+        // out of the pack at 1.2-1.6 m/s, its exit tension 0.0011-0.0019 N against 0.0012-0.0014, until the descent shortens it
+        // (7.25 s, 1.10 m up); the line whole, 0.1995 m up at the end against 0.2010, 60.4 mm apart.
+        // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
+        // reads 0x13310D3415021C82 (the line 7.930 m paid out against 0.729), and with model 119's plant 0x6626B6350EC7945B, the line's own run bit for bit; the plant's duty, rpm and
+        // current over 1.5-2.0 s are the numbers above.
+        public const ulong TetherHash = 0x1C3B7EFE642C0CA4UL, Model119TetherHash = 0xBEDD31CCB2247669UL, Model117TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin
@@ -1798,7 +1850,14 @@ namespace Fpv450.Sim.Tests
         // must not move, and does not: it has no propulsion, so no controller and no sensor (no stream opened); over model 112's 3536 bytes
         // it is 112's pin, every record, and the format-74 record's 72 bytes of the loop's terms are zero in each of its 10 000 records.
         // The pin moves by those hashed zeros alone; the checks are 112's to the digit.
-        public const ulong TumbleHash = 0x346A4B995FC2537EUL;
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0x346A4B995FC2537E (Model119TumbleHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). It flies no rotor: the body's four props 16 to 23.3 g (the mass
+        // build; the tumble has them, the switch puts back 16 g) move its inertia; momentum within 9.7e-13, energy within 1.9e-12, the
+        // CoM 5.0e-11 m off its parabola, the body rate wandering 5.699 rad/s against 5.62.
+        // Model 120's friction flies no leg here: on its line this pin and model 119's hold, with the plant and with WithModel119sPlant.
+        public const ulong TumbleHash = 0xE6371B241EB68F24UL, Model119TumbleHash = 0x346A4B995FC2537EUL;
         public const int TumbleSteps = 10000;
 
         // 1.6b: first recorded with ModelVersion 7, on the test range's content RangeContent (MapWorld.ContentHash, query
@@ -2065,7 +2124,17 @@ namespace Fpv450.Sim.Tests
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: in the map's Calm the records are model 117's for 250 steps; at most
         // 11.9 mm and 1.04° apart, the largest body rate 51 °/s against 50; the same 4 impacts, at rest 0.2074 m up on its four tips (4
         // pairs, 4.45 mm/s at 12 s, sunk 26.57 mm into the straw), 9.7 mm from model 117's end.
-        public const ulong RangeHash = 0xC77AB19B9DEA02A6UL, Model117RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
+        // Model 121 (w27-pilot-flight 1.3d part 1, D-174: the class's plant on three blades, the HQ MacroQuad 10x5x3's tables, its
+        // 23.3 g props and 8.0e-5 kg·m² rotor, 0.096 ohm): re-recorded once, on model 119's line before model 120's sockets' friction; was model 119's 0xC77AB19B9DEA02A6 (Model119RangeHash: with model 119's
+        // plant, GoldenFlights.WithModel119sPlant, the flight is that pin, every record and event, so the plant is the whole move:
+        // GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s). The records part from step 0: over 1.5-2.0 s the duty 40.61 % against 47.57, 6889 rpm against 8462,
+        // the bus 32.1 A against 31.0, climbing 0.46 m/s against 0.30; at most 0.71 m and 3.87° apart, the largest body rate 110 °/s
+        // against 51 (its landing on the straw); 4 impacts and 4 touching both, 0.2074 m up both, the ends 97.3 mm apart, sunk 26.55 mm
+        // into the straw at 5.22 mm/s (the at-rest check's 12 s).
+        // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
+        // reads 0xB0D74C09CD4474B9, and with model 119's plant 0x532C9A7718A560C7, the line's own run bit for bit; the plant's duty, rpm and
+        // current over 1.5-2.0 s are the numbers above.
+        public const ulong RangeHash = 0x66E23AB7260FCDCBUL, Model119RangeHash = 0xC77AB19B9DEA02A6UL, Model117RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>
         public const ulong Model76RangeHash = 0xAF745CC52447E017UL;
@@ -2354,11 +2423,12 @@ namespace Fpv450.Sim.Tests
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
-            Model120Packs(setup, layout);
+            Model121Packs(setup, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout));
             Model117Air(setup, layout);
+            Model119Plant(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2592,13 +2662,14 @@ namespace Fpv450.Sim.Tests
             Heat(setup, heat, layout);
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
-            Model120Packs(setup, layout);
+            Model121Packs(setup, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
             // p7c-wind design 16: every kept audit of an older line flies the one-scale field too (an older trail, cut-off or exit).
             bool olderLine = airlessTrail == true || wakeReach4R == true || beforeDesign18 == true || slidingTrail == true || linearStep == true;
             Scales(setup, heightScaled ?? (olderLine ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             Model117Air(setup, layout);
+            Model119Plant(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2690,11 +2761,12 @@ namespace Fpv450.Sim.Tests
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
-            Model120Packs(setup, layout);
+            Model121Packs(setup, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             Model117Air(setup, layout);
+            Model119Plant(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -2773,12 +2845,14 @@ namespace Fpv450.Sim.Tests
         /// leaves out the momentum's transport into the new axes, or turns at the start's rate, fails its checks.
         /// </summary>
         public static ulong FlyTumble(DroneSpec spec, out FlightCore core, out TumbleChecks checks, int skipAt = Model112Layout, int skipBytes = 0,
-            int layout = Model112Layout)
+            int layout = Model112Layout, Action<FlightSetup> edit = null)
         {
             FlightSetup setup = TumbleSetup(spec);
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
-            Model120Packs(setup, layout);
+            Model121Packs(setup, layout);
+            Model119Plant(setup, layout);
+            edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
             Double3 c = b.CenterOfMass;
@@ -2877,12 +2951,98 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>Model 117's air (w27-pilot-flight 1.5, model 119's cascade off: WindSetup.Gaussian): every golden flown over a record
-        /// short of model 120's (Model120Layout: each golden's default, and every older one) flies the Gaussian field, so each kept audit
-        /// stays bit for bit; the current pins and model 120's fly the intermittent field. A one-scale flight is Gaussian by its own preset.</summary>
+        /// short of model 121's (Model121Layout: each golden's default, and every older one) flies the Gaussian field, so each kept audit
+        /// stays bit for bit; the current pins and model 121's fly the intermittent field. A one-scale flight is Gaussian by its own preset.</summary>
         public static void Model117Air(FlightSetup setup, int layout)
         {
-            if (layout < Model120Layout && !setup.Wind.OneScale) setup.Wind.Gaussian = true;
+            if (layout < Model121Layout && !setup.Wind.OneScale) setup.Wind.Gaussian = true;
         }
+
+        /// <summary>Model 119's plant (w27-pilot-flight 1.3d, D-174: models 105-119's props, the APC 10x4.5MR computed on two blades,
+        /// their 16 g and 6.0e-5 kg·m² rotor, and the motors' 0.11 ohm): every golden flown over a record short of model 121's (Model121Layout; each
+        /// golden's default, and every older one) flies it on drone.json's drone, so each kept audit stays bit for bit; the current pins and
+        /// model 121's fly the three-blade plant (since model 122, w26-air-and-battery 1.2, the record before the cells is model 121's). The
+        /// audit of model 121 against 119 is GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s.</summary>
+        public static void Model119Plant(FlightSetup setup, int layout)
+        {
+            if (layout < Model121Layout) WithModel119sPlant(setup);
+        }
+
+        /// <summary>Model 119's props tables, props' mass (the four prop parts and the factory imbalance's prop), rotor inertia and
+        /// motors' resistance in place of model 121's (drone.json's three-blade plant, by its k_T); any other plant (an older drone's
+        /// fixture, the skids drone's, a test's own) is left as it is.</summary>
+        public static void WithModel119sPlant(FlightSetup setup)
+        {
+            if (setup.Propulsion != null && setup.Propulsion.Props.ThrustCoefficient == Model121ThrustCoefficient) Model119Propulsion(setup.Propulsion);
+            Model119Props(setup);
+        }
+
+        // Model 119's tables, rotor inertia and resistance.
+        static void Model119Propulsion(PropulsionSpec propulsion)
+        {
+            ref DroneProps p = ref propulsion.Props;
+            p.ThrustCoefficient = 1.4e-5;
+            p.TorqueRatio = 0.0144;
+            p.ReferenceRpm = 9000;
+            p.StaticRpm = new double[] { 1000, 2000, 3000, 4000, 5000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000, 14000, 15000, 16000, 17000, 18000, 19000, 20000 };
+            p.StaticThrustRatio = new[] { 0.9788, 0.9815, 0.9843, 0.9861, 0.988, 0.9908, 0.9935, 0.9963, 1, 1.0037, 1.0083, 1.0129, 1.0185, 1.024, 1.0314, 1.0388, 1.0462, 1.0554, 1.0656, 1.0766 };
+            p.StaticTorqueRatio = new[] { 1.2274, 1.1214, 1.0749, 1.0465, 1.0284, 1.0155, 1.0078, 1.0026, 1, 0.9974, 0.9974, 1, 1.0026, 1.0052, 1.0129, 1.0181, 1.0284, 1.0388, 1.0517, 1.0749 };
+            p.InflowAdvanceRatio = new[] { 0, 0.0405, 0.0811, 0.1216, 0.1621, 0.2027, 0.2432, 0.2837, 0.3242, 0.3648, 0.4053, 0.4458, 0.4864, 0.5269, 0.5674, 0.5877 };
+            p.InflowThrustRatio = new[] { 1, 0.9612, 0.9178, 0.8689, 0.8163, 0.7581, 0.6944, 0.626, 0.5522, 0.4737, 0.3924, 0.3075, 0.2207, 0.132, 0.0443, 0 };
+            p.InflowTorqueRatio = new[] { 1, 1.0026, 1.0026, 0.9974, 0.9819, 0.9587, 0.9276, 0.8889, 0.8372, 0.7752, 0.7054, 0.6253, 0.5349, 0.4367, 0.3307, 0.2765 };
+            for (int i = 0; i < propulsion.Motors.Length; i++)
+            {
+                if (propulsion.Motors[i].Resistance == 0.096) propulsion.Motors[i].Resistance = 0.11;
+                if (propulsion.Motors[i].RotorInertia == 8.0e-5) propulsion.Motors[i].RotorInertia = 6.0e-5;
+            }
+        }
+
+        // Model 119's 16 g props where drone.json's 23.3 g ones fly (the tumble's body has them too): the mass build, the factory
+        // imbalance's prop and the arms' modes.
+        static void Model119Props(FlightSetup setup)
+        {
+            if (setup.Mass == null) return;
+            bool moved = false;
+            for (int k = 0; k < setup.Mass.PartCount; k++)
+            {
+                string name = setup.Mass.Part(k).Name;
+                if (name == null || !name.StartsWith("prop_", StringComparison.Ordinal) || setup.Mass.Part(k).Mass != 0.0233) continue;
+                setup.Mass.SetPartMass(k, 0.016);
+                moved = true;
+            }
+            if (setup.Asymmetry != null && setup.Asymmetry.PropMass == 0.0233) setup.Asymmetry.PropMass = 0.016;
+            // The arms' tip masses and twist on those props, in DroneSpec.BuildModes' arithmetic.
+            if (!moved || setup.Modes == null) return;
+            string[] corners = { "rr", "fr", "rl", "fl" };
+            for (int i = 0; i < 4; i++)
+            {
+                int motor = PartOf(setup.Mass, "motor_" + corners[i]), prop = PartOf(setup.Mass, "prop_" + corners[i]), arm = PartOf(setup.Mass, "arm_" + corners[i]);
+                if (motor < 0 || prop < 0 || arm < 0) return;
+                setup.Modes.TipMass[i] = setup.Mass.Part(motor).Mass + setup.Mass.Part(prop).Mass + setup.Modes.ArmTipShare * setup.Mass.Part(arm).Mass;
+                double plane = setup.Mass.Part(arm).Position.Y;
+                setup.Modes.TwistMoment[i] = 0;
+                setup.Modes.TwistInertia[i] = 0;
+                foreach (int k in new[] { motor, prop })
+                {
+                    DronePart part = setup.Mass.Part(k);
+                    double h = part.Position.Y - plane;
+                    setup.Modes.TwistMoment[i] += part.Mass * h;
+                    setup.Modes.TwistInertia[i] += part.Mass * h * h + (part.Kind == PartKind.Cylinder
+                        ? part.Mass * (3 * part.Diameter * part.Diameter / 4 + part.Length * part.Length) / 12
+                        : part.Mass * (part.Size.Y * part.Size.Y + part.Size.Z * part.Size.Z) / 12);
+                }
+            }
+        }
+
+        static int PartOf(MassModel mass, string name)
+        {
+            for (int k = 0; k < mass.PartCount; k++)
+                if (mass.Part(k).Name == name) return k;
+            return -1;
+        }
+
+        /// <summary>drone.json's k_T since model 121, N/(rad/s)²: what marks its plant.</summary>
+        public const double Model121ThrustCoefficient = 2.136e-5;
 
         /// <summary>The airframe's drag with the hull's moment flown (AeroSpec.HullOn).</summary>
         public static AeroSpec WithTheHull(AeroSpec aero)
@@ -2921,23 +3081,23 @@ namespace Fpv450.Sim.Tests
             setup.GyroRange = 0;
         }
 
-        /// <summary>Model 112's gyro (w26-pid-wobble 1.2): every golden flown over a record short of model 120's (Model120Layout;
+        /// <summary>Model 112's gyro (w26-pid-wobble 1.2): every golden flown over a record short of model 121's (Model121Layout;
         /// Model112Layout, each golden's default, and every older one) reads the ramp of models up to 112 (FlightSetup.Gyro null), so
-        /// each kept audit stays bit for bit; the current pins and model 120's fly the board's gyro.</summary>
+        /// each kept audit stays bit for bit; the current pins and model 121's fly the board's gyro.</summary>
         public static void Model112Gyro(FlightSetup setup, int layout)
         {
-            if (layout < Model120Layout) setup.Gyro = null;
+            if (layout < Model121Layout) setup.Gyro = null;
         }
 
-        /// <summary>Model 120's packs (w26-air-and-battery 1.2): every golden flown over a record short of LogFormat.StepSize
-        /// (Model120Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
+        /// <summary>Model 121's packs (w26-air-and-battery 1.2): every golden flown over a record short of LogFormat.StepSize
+        /// (Model121Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
         /// n_s·R/n_p), so each kept audit stays bit for bit; the current pins fly drone.json's cells over the whole record.</summary>
-        public static void Model120Packs(FlightSetup setup, int layout)
+        public static void Model121Packs(FlightSetup setup, int layout)
         {
             if (layout < LogFormat.StepSize) WithoutTheCells(setup);
         }
 
-        /// <summary>The setup's packs without their cell blocks (model 120's packs): a pack without the block flies model 120's lines.</summary>
+        /// <summary>The setup's packs without their cell blocks (model 121's packs): a pack without the block flies model 121's lines.</summary>
         public static void WithoutTheCells(FlightSetup setup)
         {
             if (setup.Propulsion == null) return;

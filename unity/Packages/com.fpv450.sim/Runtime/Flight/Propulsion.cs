@@ -147,7 +147,7 @@ namespace Fpv450.Sim.Flight
         readonly double[] _series = new double[2], _conductance = new double[2], _capacity = new double[2];
 
         // The packs' cells (w26-air-and-battery 1.2; DronePack.Cell): each pack's circuit and heat, or null for packs without the
-        // block, which fly n_s·OCV behind n_s·R/n_p, model 120's, bit for bit. Both packs have it, or neither (DroneSpec). The
+        // block, which fly n_s·OCV behind n_s·R/n_p, model 121's, bit for bit. Both packs have it, or neither (DroneSpec). The
         // hubs' mean airspeed this step (BeginStep) and 2ρA for the rotors' v_h, the packs' cooling.
         readonly Battery[] _packs;
         readonly double _washRhoArea;
