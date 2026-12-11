@@ -922,6 +922,8 @@ namespace Fpv450.App
             yield return Shot("calibrate_radio");
             _calibrate.Tab = 1;
             yield return Shot("calibrate_rates");
+            _calibrate.Tab = 2; // D-173: the PIDs, feedforward, idle and TPA, the deadbands and RC smoothing
+            yield return Shot("calibrate_tuning");
             _calibrate.Back();
             yield return null;
             Check(_view == View.Menu && _calibrate == null, "Calibrate opens from the menu, and its Back returns to the menu");

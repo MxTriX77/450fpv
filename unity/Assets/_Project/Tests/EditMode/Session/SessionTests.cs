@@ -2126,8 +2126,8 @@ namespace Fpv450.Tests.Session
         // w27 (docs/reviews/w27-liftoff-yaw.md): the pilot's own fc-settings.json, the text the Calibrate screen saved (format 3,
         // its eleven rows: roll and pitch 5 / 22 / 45, yaw 8 / 24 / 20, thr_mid 12, thr_expo 12), is read from the profile with no
         // problem and is what the flight flies: the session's setup hands it to the flight core unchanged, the rest the player
-        // default's; Betaflight's numbers come out of it (220 and 240 °/s at full stick; the OSD's 42 %, rcData 1449 µs, a
-        // throttle command of 1387.6 µs on 12 / 12's table 1369 → 1462).
+        // default's (since D-173 the 4UMA's yaw PIDs, 120 / 80); Betaflight's numbers come out of it (220 and 240 °/s at full
+        // stick; the OSD's 42 %, rcData 1449 µs, a throttle command of 1387.6 µs on 12 / 12's table 1369 → 1462).
         [Test]
         public void ThePilotsSettingsFileIsTheOneFlown()
         {
@@ -2147,14 +2147,15 @@ namespace Fpv450.Tests.Session
             Clauses.All(clause =>
             {
                 clause.That(problems, Is.Empty, "the file reads with no problem");
-                clause.That(FcSettingRow.Rows.Length, Is.EqualTo(expected.Length), "the screen's rows");
-                for (int k = 0; k < FcSettingRow.Rows.Length; k++)
+                clause.That(FcSettingRow.Rates.Length, Is.EqualTo(expected.Length), "the Rates page's rows");
+                for (int k = 0; k < FcSettingRow.Rates.Length; k++)
                 {
-                    FcSettingRow row = FcSettingRow.Rows[k];
+                    FcSettingRow row = FcSettingRow.Rates[k];
                     clause.That(row.Get(flown), Is.EqualTo(expected[k]), row.Name + " flown as the file holds it");
                     row.Set(ref rest, expected[k]);
                 }
                 clause.That(flown, Is.EqualTo(rest), "the rest the player default's");
+                clause.That((flown.p_yaw, flown.i_yaw), Is.EqualTo((120.0, 80.0)), "the 4UMA's yaw (D-173)");
                 clause.That(core.Controller.SetpointOf(0, 1), Is.EqualTo(220).Within(1e-9), "roll at full stick, °/s");
                 clause.That(core.Controller.SetpointOf(2, 1), Is.EqualTo(240).Within(1e-9), "yaw at full stick, °/s");
                 clause.That(core.Controller.ThrottleCommandOf(0.449), Is.EqualTo(1387.6).Within(1e-9), "the OSD's 42 % on 12 / 12");

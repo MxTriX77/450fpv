@@ -11,11 +11,12 @@ namespace Fpv450.Input.Radio
     /// <summary>
     /// One setting the Calibrate screen edits (INP-03): the FcSettings field of its Betaflight CLI name, shown in the
     /// configurator's units (Shown = CLI value × Mul / Div), stepped as the screen steps it, and checked against
-    /// Betaflight 4.5's own range when a file is read. Curve names the screen's preview: 0–2 a rate axis, 3 the throttle.
+    /// Betaflight 4.5's own range when a file is read. Curve names the screen's preview: 0–2 a rate axis, 3 the throttle,
+    /// NoCurve none (the Tuning page's rows).
     /// </summary>
     public sealed class FcSettingRow
     {
-        public const int ThrottleCurve = 3;
+        public const int ThrottleCurve = 3, NoCurve = -1;
 
         public readonly string Name, Group, Label, Format, Unit;
         public readonly int Curve;
@@ -78,14 +79,70 @@ namespace Fpv450.Input.Radio
         static FcSettingRow Hundredths(string name, string group, int curve, string label) =>
             new FcSettingRow(name, group, curve, label, "0.00", "", 1, 100, 1, 0, 100, 0, 100, true);
 
-        /// <summary>The screen's settings in its order, a column a group. A new Betaflight setting is a new row.</summary>
-        public static readonly FcSettingRow[] Rows =
+        // The Tuning page's settings (D-173), each a whole number in the CLI (Betaflight's uint8 and uint16 settings), with
+        // Betaflight 4.5.0's range from src/main/cli/settings.c and the constants it names (flight/pid.h PID_GAIN_MAX 250,
+        // F_GAIN_MAX 1000, TPA_MAX 100; rx/rx.h RC_SMOOTHING_AUTO_FACTOR_MIN 0 and _MAX 250; PWM_RANGE_MIN 1000 and _MAX
+        // 2000; UINT8_MAX 255) (published). The slider spans that range, but for F's (assumed, 0–250: the pilot's quads fly
+        // 0–100); the steps reach the whole range.
+        static FcSettingRow Integer(string name, string group, string label, string format, string unit, double div,
+            double step, double low, double high, double sliderHigh) =>
+            new FcSettingRow(name, group, NoCurve, label, format, unit, 1, div, step, low, high, low, sliderHigh, true);
+
+        // P, I and D 0–250, F 0–1000, as the configurator shows them.
+        static FcSettingRow[] Pid(string axis, string group) => new[]
+        {
+            Integer("p_" + axis, group, "P", "0", "", 1, 1, 0, 250, 250),
+            Integer("i_" + axis, group, "I", "0", "", 1, 1, 0, 250, 250),
+            Integer("d_" + axis, group, "D", "0", "", 1, 1, 0, 250, 250),
+            Integer("f_" + axis, group, "F", "0", "", 1, 1, 0, 1000, 250),
+        };
+
+        // An RC smoothing cutoff, Hz, 0–255: 0 is auto.
+        static FcSettingRow Cutoff(string name, string label) => Integer(name, "RC smoothing", label, "0' Hz';;'auto'", "", 1, 1, 0, 255, 255);
+
+        /// <summary>The Rates page: the rates and the throttle curve, a column a group under its curve.</summary>
+        public static readonly FcSettingRow[] Rates =
         {
             Centre("roll_rc_rate", "Roll", 0), MaxRate("roll_srate", "Roll", 0), Hundredths("roll_expo", "Roll", 0, "Expo"),
             Centre("pitch_rc_rate", "Pitch", 1), MaxRate("pitch_srate", "Pitch", 1), Hundredths("pitch_expo", "Pitch", 1, "Expo"),
             Centre("yaw_rc_rate", "Yaw", 2), MaxRate("yaw_srate", "Yaw", 2), Hundredths("yaw_expo", "Yaw", 2, "Expo"),
             Hundredths("thr_mid", "Throttle", ThrottleCurve, "Mid"), Hundredths("thr_expo", "Throttle", ThrottleCurve, "Expo"),
         };
+
+        /// <summary>
+        /// The Tuning page (D-173): the PIDs per axis; feedforward's shaping; the motor idle (dshot_idle_value, hundredths
+        /// of a percent, shown in %) and TPA; the deadbands, in the stick's µs; and RC smoothing. Only what the flight
+        /// controller models: dyn_idle_min_rpm (dynamic idle) is not, so it has no row.
+        /// </summary>
+        public static readonly FcSettingRow[] Tuning = Join(
+            Pid("roll", "Roll"), Pid("pitch", "Pitch"), Pid("yaw", "Yaw"),
+            new[]
+            {
+                Integer("feedforward_transition", "Feedforward", "Transition", "0.00", "", 100, 1, 0, 100, 100),
+                Integer("feedforward_jitter_factor", "Feedforward", "Jitter", "0", "", 1, 1, 0, 20, 20),
+                Integer("feedforward_boost", "Feedforward", "Boost", "0", "", 1, 1, 0, 50, 50),
+                Integer("dshot_idle_value", "Idle and TPA", "Motor idle", "0.00", " %", 100, 10, 0, 2000, 2000),
+                Integer("tpa_rate", "Idle and TPA", "TPA rate", "0", " %", 1, 1, 0, 100, 100),
+                Integer("tpa_breakpoint", "Idle and TPA", "TPA breakpoint", "0", " µs", 1, 10, 1000, 2000, 2000),
+                Integer("deadband", "Deadband", "Roll, pitch", "0", " µs", 1, 1, 0, 32, 32),
+                Integer("yaw_deadband", "Deadband", "Yaw", "0", " µs", 1, 1, 0, 100, 100),
+                Integer("rc_smoothing_auto_factor", "RC smoothing", "Auto factor", "0", "", 1, 1, 0, 250, 250),
+                Cutoff("rc_smoothing_setpoint_cutoff", "Setpoint"),
+                Cutoff("rc_smoothing_feedforward_cutoff", "Feedforward"),
+            });
+
+        /// <summary>The screen's pages: Rates, then Tuning.</summary>
+        public static readonly FcSettingRow[][] Pages = { Rates, Tuning };
+
+        /// <summary>Every row the screen edits, page by page. A new Betaflight setting is a new row.</summary>
+        public static readonly FcSettingRow[] Rows = Join(Rates, Tuning);
+
+        static FcSettingRow[] Join(params FcSettingRow[][] parts)
+        {
+            var all = new List<FcSettingRow>();
+            foreach (FcSettingRow[] part in parts) all.AddRange(part);
+            return all.ToArray();
+        }
     }
 
     /// <summary>
@@ -96,23 +153,25 @@ namespace Fpv450.Input.Radio
     /// imported `diff all` can write the same form. Reading takes any FcSettings field by its CLI name, checks the rows
     /// against Betaflight's ranges and the whole set against the flight controller, and starts from the defaults for
     /// every name the file leaves out. Saving writes a temporary file and then swaps it in, as CalibrationStore does.
-    /// The format's number names the defaults a file was written with (D-076, D-150): a file of an older format is read
-    /// with today's defaults in place of every value that was a default then, and every other value, one the pilot
+    /// The format's number names the defaults a file was written with (D-076, D-150, D-173): a file of an older format is
+    /// read with today's defaults in place of every value that was a default then, and every other value, one the pilot
     /// changed, kept. Reading writes nothing; the next change saves it in today's format.
     /// </summary>
     public static class FcSettingsStore
     {
         public const string FileName = "fc-settings.json";
-        const string Format = "fpv450 fc settings 3", Format2 = "fpv450 fc settings 2", Format1 = "fpv450 fc settings 1";
+        const string Format = "fpv450 fc settings 4", Format3 = "fpv450 fc settings 3", Format2 = "fpv450 fc settings 2",
+            Format1 = "fpv450 fc settings 1";
 
         /// <summary>
         /// The player's defaults (D-150; fc-profiles.md §2d): FcSettings.Default with the rates the pilot named their own
         /// (fc-profiles §2: roll and pitch 50 / 250 °/s, expo 0.45; yaw 90 / 300 °/s, expo 0.20); the rest of the rate
         /// profile the pilot flies, as FpvPrep's presets and the pilot's saved quad configs hold it (D-076, §2b): the
-        /// deadband, the RC smoothing and the feedforward's shaping; the feedforward gains of the builder whose PIDs the
-        /// sim flies (fc-profiles §1); and a throttle curve of the pilot's quads, `thr_mid` 100 / `thr_expo` 48, on which
-        /// the drone with the pilot's usual 2 kg bottle lifts off at about 35 % of stick, measured headless (LiftoffTests).
-        /// The sim core's FcSettings.Default stays the controller of its tests and golden flights.
+        /// deadband, the RC smoothing and the feedforward's shaping; the feedforward gains of the builder whose roll and
+        /// pitch PIDs the sim flies (fc-profiles §1; D-165, D-166); the yaw PIDs of the pilot's latest 4UMA configs (D-173);
+        /// and a throttle curve of the pilot's quads, `thr_mid` 100 / `thr_expo` 48, on which the drone with the pilot's
+        /// usual 2 kg bottle lifts off at about 35 % of stick, measured headless (LiftoffTests). The sim core's
+        /// FcSettings.Default stays the controller of its tests and golden flights.
         /// </summary>
         public static FcSettings PlayerDefault
         {
@@ -124,10 +183,27 @@ namespace Fpv450.Input.Radio
                 s.thr_mid = 100; s.thr_expo = 48;
                 s.deadband = 4; s.yaw_deadband = 5;
                 s.rc_smoothing_auto_factor = 80;
-                s.f_roll = 80; s.f_pitch = 80; s.f_yaw = 0;
+                s.f_roll = 80; s.f_pitch = 80;
                 s.feedforward_transition = 40; s.feedforward_jitter_factor = 12; s.feedforward_boost = 0;
+                // pilot: the latest 4UMA configs' yaw (D-173; docs/reviews/w27-liftoff-yaw.md, "Whose tune"): p_yaw 120 and
+                // f_yaw 0 set in their PID profile; i_yaw and d_yaw left at Betaflight 4.5.0's PID_YAW_DEFAULT, 80 and 0
+                // (published, flight/pid.h). Roll and pitch stay the builder's, FcSettings.Default's (D-165, D-166).
+                s.p_yaw = 120; s.i_yaw = 80; s.d_yaw = 0; s.f_yaw = 0;
                 return s;
             }
+        }
+
+        // The defaults format 3 was written with (D-150): today's, but for the yaw PIDs, which were the builder's, the sim
+        // core's FcSettings.Default's (P 45, I 30). A value in a format-3 file equal to that field's was a default; any
+        // other value the pilot changed. The rows the screen edited then (the rates and the throttle curve) have the same
+        // defaults today, so a format-3 file's rows read as it holds them.
+        static readonly object[] Format3Defaults = { Format3PlayerDefault() };
+
+        static FcSettings Format3PlayerDefault()
+        {
+            FcSettings s = PlayerDefault;
+            s.p_yaw = FcSettings.Default.p_yaw; s.i_yaw = FcSettings.Default.i_yaw;
+            return s;
         }
 
         // The defaults format 1 was written with: the sim core's FcSettings.Default, then D-066's player default (FpvPrep's
@@ -144,14 +220,14 @@ namespace Fpv450.Input.Radio
             return s;
         }
 
-        // The defaults format 2 was written with: D-076's player default (FpvPrep's rates, the rest as today's) with its
+        // The defaults format 2 was written with: D-076's player default (FpvPrep's rates, the rest as format 3's) with its
         // throttle 52 / 50 (D-125), and with the 65 / 43 D-125 settled as the default-to-be, which the pilot's save holds.
         // A value in a format-2 file equal to that field's in either was a default; any other value the pilot changed.
         static readonly object[] Format2Defaults = { Format2PlayerDefault(52, 50), Format2PlayerDefault(65, 43) };
 
         static FcSettings Format2PlayerDefault(double thrMid, double thrExpo)
         {
-            FcSettings s = PlayerDefault;
+            FcSettings s = Format3PlayerDefault();
             s.roll_rc_rate = s.pitch_rc_rate = 5; s.roll_srate = s.pitch_srate = 22; s.roll_expo = s.pitch_expo = 45;
             s.yaw_rc_rate = 8; s.yaw_srate = 24; s.yaw_expo = 20;
             s.thr_mid = thrMid; s.thr_expo = thrExpo;
@@ -182,7 +258,7 @@ namespace Fpv450.Input.Radio
         public static FcSettings Load(string directory, out string error)
         {
             var problems = new List<string>();
-            Dictionary<string, object> root = JsonStore.Load(PathIn(directory), problems, Format, Format2, Format1);
+            Dictionary<string, object> root = JsonStore.Load(PathIn(directory), problems, Format, Format3, Format2, Format1);
             bool whole = true;
             FcSettings settings = root != null ? Read(root, problems, out whole) : PlayerDefault;
             error = JsonStore.Message(FileName, problems, whole, (whole ? "" : "for those, ") + "the defaults are in use, and the next change replaces it.");
@@ -216,7 +292,7 @@ namespace Fpv450.Input.Radio
         public static FcSettings FromJson(string json)
         {
             var problems = new List<string>();
-            FcSettings settings = Read(JsonStore.Parse(json, Format, Format2, Format1), problems, out _);
+            FcSettings settings = Read(JsonStore.Parse(json, Format, Format3, Format2, Format1), problems, out _);
             return problems.Count == 0 ? settings : throw new FormatException(string.Join("; ", problems));
         }
 
@@ -224,7 +300,7 @@ namespace Fpv450.Input.Radio
         static FcSettings Read(Dictionary<string, object> root, List<string> problems, out bool refused)
         {
             string format = JsonRead.Text(root, "format");
-            object[] past = format == Format1 ? Format1Defaults : format == Format2 ? Format2Defaults : null;
+            object[] past = format == Format1 ? Format1Defaults : format == Format2 ? Format2Defaults : format == Format3 ? Format3Defaults : null;
             Dictionary<string, object> set = JsonStore.Field(problems, new Dictionary<string, object>(),
                 () => JsonRead.Object(JsonRead.Member(root, "settings"), "'settings'"));
             object box = PlayerDefault;
