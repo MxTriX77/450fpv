@@ -425,7 +425,7 @@ namespace Fpv450.Sim.Tests
             // spells over the flight's 10 s, where the two flights part and how far apart they end.
             var old = new List<ulong>();
             ulong before = GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: Keep(old), storm: true,
-                layout: LogFormat.StepSize, edit: x =>
+                layout: GoldenFlights.Model120Layout, edit: x => // since model 121 (w26-air-and-battery 1.2) model 120's record and packs
                 {
                     x.StormWithoutBurstStart = true;
                     x.Wind.Gaussian = true; // since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field
