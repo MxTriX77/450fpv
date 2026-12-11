@@ -136,6 +136,29 @@ namespace Fpv450.Sim.Flight
         }
 
         /// <summary>
+        /// A per-flight draw of a life over its rated life L10 from a three-parameter Weibull (w27-pilot-flight 1.7: a rolling
+        /// bearing's, ISO 281:2007's a1): minimum + (1 − minimum)·(ln(1/(1 − F))/ln(1/0.9))^(1/slope) at the failure probability F,
+        /// uniform in [0, tail), so F = 0.1 gives the rated life and F = 0 the minimum; recorded for the header with the minimum and
+        /// the life at F = tail as its bounds.
+        /// </summary>
+        public double DrawLife(ref SeedStream stream, string parameter, double slope, double minimum, double tail)
+        {
+            if (!(slope > 0 && minimum >= 0 && minimum < 1 && tail > 0 && tail < 1))
+                throw new ArgumentException("a life's slope is positive, its minimum in [0, 1) and its tail in (0, 1): " + parameter);
+            ulong index = stream.Count;
+            double value = LifeAt(stream.NextUnit() * tail, slope, minimum);
+            _draws.Add(new ParameterDraw(stream.Name, parameter, minimum, LifeAt(tail, slope, minimum), value, index));
+            return value;
+        }
+
+        /// <summary>DrawLife's life over L10 at the failure probability failure (0 to below 1), DetMath only.</summary>
+        public static double LifeAt(double failure, double slope, double minimum)
+        {
+            double x = DetMath.Log(1 - failure) / DetMath.Log(0.9);
+            return minimum + (1 - minimum) * (x > 0 ? DetMath.Exp(DetMath.Log(x) / slope) : 0);
+        }
+
+        /// <summary>
         /// The stream key of (seed, name): Mix64(seed + Mix64(FNV-1a 64 of the name's ASCII bytes)). Fixed forever,
         /// because old logs replay through it (a change is a superseding decision and a new log version).
         /// </summary>
