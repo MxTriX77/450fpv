@@ -71,11 +71,11 @@ Each rotor's air SHALL act on fiber nodes near it from its own thrust: inflow to
 
 #### Scenario: A line under a punch is lifted and drawn
 - **WHEN** the drone sits legs-on on the field start with the line laid under it and goes to full throttle from rest, and again at hover thrust
-- **THEN** at full throttle the line beside the skids is lifted by the wall jet and moves toward the nearest disc's edge faster than at hover (on the mean and on most of 30 seeds of the flight's draws, which tip the line off the rear pair's stagnation line; design 4's field alone never does), the logged drag on each node matches the field's law at its position within 1 %, and a node that crosses a turning disc cuts the line
+- **THEN** at full throttle the line beside the skids is lifted by the wall jet and moves toward the nearest disc's edge faster than at hover (on the mean and on most of 30 seeds of the flight's draws, which tip the line off the rear pair's stagnation line), the logged drag on each node matches the field's law at its position within 1 %, and a node that crosses a turning disc cuts the line
 
 #### Scenario: Without the fountain the line stays off the discs
 - **WHEN** the same punch is flown on the rotors' air without the fountain and the ground vortex (the known-wrong)
-- **THEN** the line beside the skids stays more than 0.2 m from every rim and approaches them slower than with the fountain
+- **THEN** the line beside the skids stays more than 0.2 m from every rim, and at full throttle the fountain lifts it more than 50 mm higher than this field does, on the mean and on most of 30 seeds of the flight's draws
 
 #### Scenario: The fountain and the ground vortex follow their measurements
 - **WHEN** the field is built for the measured rotors: two rotors one diameter apart tip to tip at H/R 4 and 2, twin rotors at h/R 1 with tip gaps of 2.2, 0.95 and 0.45 R, and a full-scale rotor at h/R 1 at μ* 0.55 and 0.80

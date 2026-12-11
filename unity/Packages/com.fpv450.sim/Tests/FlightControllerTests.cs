@@ -171,6 +171,63 @@ namespace Fpv450.Sim.Tests
             Assert.That(fc.ThrottleCommandOf(1), Is.EqualTo(2000));
         }
 
+        // w27 (docs/reviews/w27-liftoff-yaw.md): the curves of the pilot's settings file (thr_mid 12, thr_expo 12), of FpvPrep's
+        // 4UMA profile (12 / 62) and of the player default (100 / 48, D-150), each worked by hand in rc.c initRcProcessing's
+        // integer arithmetic as above; and FpvPrep's 4UMA lift-off, the OSD's 42 % on 12 / 62 (rcData 1449 µs: rcCommand
+        // (1449 − 1050)·1000/950 = 420, then the table), Betaflight's 1255 µs, the model's interpolation 1255.6: its "liftoff: 26".
+        [Test]
+        public void ThePilotsCurvesAreBetaflightsTables()
+        {
+            (double mid, double expo, int[] table)[] curves =
+            {
+                (12, 12, new[] { 1000, 1103, 1190, 1278, 1369, 1462, 1556, 1659, 1766, 1876, 2000 }),
+                (12, 62, new[] { 1000, 1113, 1150, 1192, 1243, 1306, 1388, 1491, 1630, 1790, 2000 }),
+                (100, 48, new[] { 1000, 1190, 1344, 1475, 1586, 1680, 1764, 1832, 1894, 1948, 2000 }),
+            };
+            Clauses.All(clause =>
+            {
+                foreach ((double mid, double expo, int[] table) in curves)
+                {
+                    FcSettings s = FcSettings.Default;
+                    s.thr_mid = mid; s.thr_expo = expo;
+                    var fc = new FlightController(s, PropsIn);
+                    for (int k = 0; k <= 10; k++)
+                        clause.That(fc.ThrottleCommandOf((50 + 95 * k) / 1000.0), Is.EqualTo(table[k]).Within(1e-9), $"{mid} / {expo}, point {k}");
+                    if (mid == 12 && expo == 62)
+                        clause.That(fc.ThrottleCommandOf(0.449), Is.EqualTo(1255.6).Within(1e-9), "12 / 62 at the OSD's 42 %: FpvPrep's 4UMA lift-off, 25.6 %");
+                }
+            });
+        }
+
+        // w27: the pilot's rates (their settings file, FpvPrep's 4UMA profile: roll and pitch 5 / 22 / 45, yaw 8 / 24 / 20) with the
+        // player default's deadbands 4 and 5 µs give Betaflight's ACTUAL numbers: 220 and 240 °/s at full stick, 50 and 80 °/s
+        // per full stick at the centre over the deadband's divider (500 / 496, 500 / 495), read just past the deadband's edge
+        // (further out the expo's f² term adds to the slope).
+        [Test]
+        public void ThePilotsRatesAreBetaflightsActual()
+        {
+            FcSettings s = FcSettings.Default;
+            s.roll_rc_rate = s.pitch_rc_rate = 5; s.roll_srate = s.pitch_srate = 22; s.roll_expo = s.pitch_expo = 45;
+            s.yaw_rc_rate = 8; s.yaw_srate = 24; s.yaw_expo = 20;
+            s.deadband = 4; s.yaw_deadband = 5;
+            var fc = new FlightController(s, PropsIn);
+            Clauses.All(clause =>
+            {
+                foreach (double stick in new[] { -1, -0.75, -0.5, -0.25, 0.25, 0.5, 0.75, 1 })
+                {
+                    clause.That(fc.SetpointOf(0, stick), Is.EqualTo(Actual(stick, 4, 5, 22, 45)).Within(0.1), "roll " + stick);
+                    clause.That(fc.SetpointOf(1, stick), Is.EqualTo(Actual(stick, 4, 5, 22, 45)).Within(0.1), "pitch " + stick);
+                    clause.That(fc.SetpointOf(2, stick), Is.EqualTo(Actual(stick, 5, 8, 24, 20)).Within(0.1), "yaw " + stick);
+                }
+                clause.That(fc.SetpointOf(0, 1), Is.EqualTo(220).Within(1e-9), "roll at full stick");
+                clause.That(fc.SetpointOf(2, 1), Is.EqualTo(240).Within(1e-9), "yaw at full stick");
+                clause.That(fc.SetpointOf(0, 0.008), Is.EqualTo(0), "inside the 4 µs deadband");
+                clause.That(fc.SetpointOf(2, 0.01), Is.EqualTo(0), "inside the 5 µs yaw deadband");
+                clause.That((fc.SetpointOf(0, 0.00815) - fc.SetpointOf(0, 0.00805)) / 0.0001, Is.EqualTo(50 * 500 / 496.0).Within(0.05), "roll's centre sensitivity");
+                clause.That((fc.SetpointOf(2, 0.01015) - fc.SetpointOf(2, 0.01005)) / 0.0001, Is.EqualTo(80 * 500 / 495.0).Within(0.05), "yaw's centre sensitivity");
+            });
+        }
+
         // D-023: the defaults are fc-profiles.md's sim default column and the builder's PIDs, read from the note.
         [Test]
         public void TheDefaultsAreTheProfilesNote()
