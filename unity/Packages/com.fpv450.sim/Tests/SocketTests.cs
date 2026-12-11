@@ -115,8 +115,9 @@ namespace Fpv450.Sim.Tests
         public void TheSeatHoldsMuPGOverLAtRestAndAtATouchdownsLoad()
         {
             // Design §5.2–5.3: the hold is μ·|P|·g/L with P the leg's axial load of the last step: at rest on asphalt (the lever's path,
-            // 0.253 N a leg at 12.16 N by hand) and through a touchdown on dry sod at 0.5 m/s (the tips' path), at its peak load
-            // (w17-four-legs design §3's 48 N a leg, 1.0 N by hand). Each within 1 %; the kinetic hold at 0.20/0.27 of it.
+            // 0.253 N a leg at 12.16 N by hand) and through a touchdown on dry sod (the tips' path) past w17-four-legs design §3's 48 N a
+            // leg (1.0 N by hand; today's tips take 31 N at 0.5 m/s and 42 N at 0.8 m/s, so the drop is 1.0 m/s). Each within 1 %; the kinetic hold at
+            // 0.20/0.27 of it.
             var rest = new Chain("asphalt", Moisture.Dry, 0);
             var load = new double[4];
             for (int k = 0; k < 2000; k++)
@@ -140,7 +141,7 @@ namespace Fpv450.Sim.Tests
                 }
             });
 
-            var drop = new Chain("meadow_sod", Moisture.Dry, 0.5);
+            var drop = new Chain("meadow_sod", Moisture.Dry, 1.0);
             var peak = new double[4];
             var peakHold = new double[4];
             var peakWant = new double[4];
@@ -170,7 +171,7 @@ namespace Fpv450.Sim.Tests
                 for (int c = 0; c < 4; c++)
                 {
                     Print($"leg {c}: peak P {peak[c]:F2} N, hold {peakHold[c]:F4} N against {peakWant[c]:F4} N");
-                    cl.That(peak[c], Is.GreaterThan(30.0), $"premise: leg {c} takes a touchdown's load");
+                    cl.That(peak[c], Is.GreaterThan(48.0), $"premise: leg {c} passes a touchdown's 48 N");
                     cl.That(peakHold[c], Is.EqualTo(peakWant[c]).Within(1).Percent, $"leg {c}'s hold at its peak load");
                 }
                 cl.That(compared, Is.GreaterThan(1000), "premise: the tips bore");
@@ -183,33 +184,51 @@ namespace Fpv450.Sim.Tests
 
         struct Swayed
         {
-            /// <summary>The work the contacts took from the sway (J) and Σ μk·|P|·(g/L)·path over the legs and the steps (J).</summary>
-            public double Work, Seat, SeatAtStop;
+            /// <summary>The work the contacts took from the sway (J), each step's force taken at both ends of its move (the trapezoid),
+            /// and by the step's own force alone (Left: the explicit step's, which an elastic spring driven along a set path books
+            /// ½k·Δx² a step short of); Σ μk·|P|·(g/L)·path over the legs and the steps (J), and its share at the stop.</summary>
+            public double Work, Left, Seat, SeatAtStop;
 
-            /// <summary>The most |offset| over its stop's radius; the worst |k·push − F_k|/F_k on a sliding step off the stop.</summary>
-            public double MostOffset, WorstCarry;
+            /// <summary>The most |offset| over its stop's radius; the worst |k·push − F_k|/F_k on a sliding step off the stop, k the
+            /// give the step's chain carried (this step's), and the law's own (the last step's, which the slide reads).</summary>
+            public double MostOffset, WorstCarry, WorstLaw;
 
             /// <summary>Leg-steps that slid, that slid off the stop, and that moved an offset the seat held; steps flown.</summary>
             public int Slides, Carried, StuckMoves, Moves, Steps;
         }
 
-        // The chain at rest on asphalt (2 s), then its body swayed along x by ±amplitude at hz for `cycles`, its height and attitude held.
-        static Swayed Sway(double amplitude, double hz, int cycles)
+        // The chain at rest on asphalt (2 s), its pose there.
+        static Chain AtRest(out Double3 x0)
         {
             var chain = new Chain("asphalt", Moisture.Dry, 0);
             for (int k = 0; k < 2000; k++) chain.Step();
             Assert.That(chain.S.Velocity.Length(), Is.LessThan(1e-4), "premise: at rest");
-            Double3 x0 = chain.S.Position;
+            x0 = chain.S.Position;
+            return chain;
+        }
+
+        // Where step n of a sway along x by ±amplitude at hz puts the body.
+        static Double3 Swung(Double3 x0, double amplitude, double hz, int n) =>
+            x0 + new Double3(amplitude * Math.Sin(2 * Math.PI * hz * (n + 1) * Dt), 0, 0);
+
+        // The chain at rest on asphalt (2 s), then its body swayed along x by ±amplitude at hz for `cycles`, its height and attitude held.
+        static Swayed Sway(double amplitude, double hz, int cycles)
+        {
+            Chain chain = AtRest(out Double3 x0);
             var was = new TubeSocket[4];
             var give = new double[4];
             for (int c = 0; c < 4; c++) was[c] = chain.Model.SocketOf(c);
             var r = new Swayed { Steps = (int)Math.Round(cycles / (hz * Dt)) };
+            double before = 0; // the last step's move
             for (int n = 0; n < r.Steps; n++)
             {
                 for (int c = 0; c < 4; c++) give[c] = chain.Model.SideGive(c);
-                Double3 at = chain.S.Position, to = x0 + new Double3(amplitude * Math.Sin(2 * Math.PI * hz * (n + 1) * Dt), 0, 0);
+                Double3 at = chain.S.Position, to = Swung(x0, amplitude, hz, n);
                 chain.Drive(to);
-                r.Work -= Double3.Dot(chain.Force, to - at);
+                double move = to.X - at.X, f = chain.Force.X;
+                r.Left -= f * move;
+                r.Work -= f * 0.5 * (move + before);
+                before = move;
                 for (int c = 0; c < 4; c++)
                 {
                     TubeSocket t = chain.Model.SocketOf(c);
@@ -219,7 +238,6 @@ namespace Fpv450.Sim.Tests
                     if (moved && !t.Sliding) r.StuckMoves++;
                     r.Seat += t.Slip * d.Length();
                     if (t.AtStop) r.SeatAtStop += t.Slip * d.Length();
-                    if (n % 125 == 0 && c == 0) Print($"n {n} x {(to.X - x0.X) * 1e3:F4} off ({t.Offset.X * 1e3:F4},{t.Offset.Y * 1e3:F4},{t.Offset.Z * 1e3:F4}) push {t.Push * 1e3:F4} slip {t.Slip:F4} give {give[c]:F1} {(t.Sliding ? 'S' : 'H')}{(t.AtStop ? 'T' : '-')} F ({chain.Force.X:F4},{chain.Force.Y:F4},{chain.Force.Z:F4})");
                     r.MostOffset = Math.Max(r.MostOffset, t.Offset.Length() / chain.Radius(c));
                     if (t.Sliding)
                     {
@@ -227,7 +245,8 @@ namespace Fpv450.Sim.Tests
                         if (!t.AtStop)
                         {
                             r.Carried++;
-                            r.WorstCarry = Math.Max(r.WorstCarry, Math.Abs(Math.Abs(give[c]) * t.Push - t.Slip) / t.Slip);
+                            r.WorstCarry = Math.Max(r.WorstCarry, Math.Abs(Math.Abs(chain.Model.SideGive(c)) * t.Push - t.Slip) / t.Slip);
+                            r.WorstLaw = Math.Max(r.WorstLaw, Math.Abs(Math.Abs(give[c]) * t.Push - t.Slip) / t.Slip);
                         }
                     }
                     was[c] = t;
@@ -243,11 +262,15 @@ namespace Fpv450.Sim.Tests
             // The spec's scenario (design §5.3): the chain at rest on asphalt swayed ±3 mm at 2 Hz for five cycles. The work the
             // contacts take from the sway is Σ μk·|P|·(g/L) times each socket's offset's path within 5 % (the rest: the leg's and the
             // anchor's dampers and the stick-slip's (F_s − F_k)²/2k); no offset passes its stop; an offset the seat holds does not move in
-            // body axes (bit for bit); sliding off the stop, the chain carries F_k within 1 %.
+            // body axes (bit for bit); sliding off the stop, the chain carries F_k within 1 %. The work is the force along the path, each
+            // step's force at both ends of its move: the step's own force alone books an elastic spring driven along a set path ½k·Δx²
+            // short a step (the explicit step's, which a free flight does not drift by), about 1.3 mJ here from the tubes bent past their
+            // stops (derived: four legs at 947 N/m over the 1.5 mm past the stop, ten times), so it is printed beside it.
             Swayed r = Sway(0.003, 2, 5);
-            Print($"±3 mm at 2 Hz, 5 cycles: work {r.Work * 1e3:F4} mJ, the seats' {r.Seat * 1e3:F4} mJ ({(r.Work / r.Seat - 1) * 100:F2} %); "
-                + $"most offset {r.MostOffset:F6} of the stop; {r.Slides} sliding leg-steps, {r.Carried} off the stop (worst carry "
-                + $"{r.WorstCarry * 100:F4} %), {r.Moves} moves, {r.StuckMoves} while held; at the stop {r.SeatAtStop * 1e3:F4} mJ");
+            Print($"±3 mm at 2 Hz, 5 cycles: work {r.Work * 1e3:F4} mJ (the step's own force alone {r.Left * 1e3:F4} mJ), the seats' "
+                + $"{r.Seat * 1e3:F4} mJ ({(r.Work / r.Seat - 1) * 100:F2} %, at the stop {r.SeatAtStop * 1e3:F4} mJ); most offset "
+                + $"{r.MostOffset:F6} of the stop; {r.Slides} sliding leg-steps, {r.Carried} off the stop (worst carry {r.WorstCarry * 100:F4} % "
+                + $"on the step's give, {r.WorstLaw * 100:F6} % on the law's), {r.Moves} moves, {r.StuckMoves} while held");
             Clauses.All(c =>
             {
                 c.That(r.Slides, Is.GreaterThan(0), "premise: the seats slid");
@@ -437,21 +460,44 @@ namespace Fpv450.Sim.Tests
             return slides;
         }
 
+        // The chain swayed along x by ±3 mm at 2 Hz from step `from` to `to` (Sway's path, nothing booked): the sliding leg-steps.
+        static int Swing(Chain chain, Double3 x0, int from, int to)
+        {
+            int slides = 0;
+            for (int n = from; n < to; n++)
+            {
+                chain.Drive(Swung(x0, 0.003, 2, n));
+                for (int c = 0; c < 4; c++)
+                    if (chain.Model.SocketOf(c).Sliding) slides++;
+            }
+            return slides;
+        }
+
         [Test]
         public void TenSecondsOnTheGroundAllocateNothing()
         {
-            // Design §5.3: two Double3 and a flag a leg, 0 B in steady state.
+            // Design §5.3: two Double3 and a flag a leg, 0 B in steady state: ten seconds of a flight on the ground (the whole core,
+            // the seats holding) and ten seconds of the chain swayed as TheSwaysWorkIsTheSeats sways it (the seats sliding and at their
+            // stops).
             DroneSpec spec = Drone();
             var core = new FlightCore(Setup(spec, "asphalt"));
             double y0 = core.State.Position.Y;
             Ground(core, 0, 1000);
             long before = AllocProbe.Before();
-            int slides = Ground(core, 1000, 11000);
-            long allocated = AllocProbe.After(before);
-            Print($"{allocated} B over 10 s on the ground; {slides} sliding leg-steps; the body {(core.State.Position.Y - y0) * 1e3:F3} mm from its start");
+            int held = Ground(core, 1000, 11000);
+            long flight = AllocProbe.After(before);
+            Chain chain = AtRest(out Double3 x0);
+            Swing(chain, x0, 0, 1000);
+            before = AllocProbe.Before();
+            int slides = Swing(chain, x0, 1000, 11000);
+            long swayed = AllocProbe.After(before);
+            Print($"{flight} B over 10 s of a flight on the ground ({held} sliding leg-steps; the body {(core.State.Position.Y - y0) * 1e3:F3} mm "
+                + $"from its start); {swayed} B over 10 s of the chain swayed ({slides} sliding leg-steps)");
             Assert.That(core.State.Position.Y - y0, Is.LessThan(0.002), "premise: on the ground");
             Assert.That(core.Contacts.SocketOf(0).Hold, Is.GreaterThan(0), "premise: the seats hold");
-            Assert.That(allocated, Is.Zero, AllocProbe.Report());
+            Assert.That(slides, Is.GreaterThan(1000), "premise: the seats slid");
+            Assert.That(flight, Is.Zero, AllocProbe.Report());
+            Assert.That(swayed, Is.Zero, AllocProbe.Report());
         }
 
         // ---- The file ---------------------------------------------------------------------------------------------------------
