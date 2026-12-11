@@ -37,6 +37,8 @@
 # no kinetic value fly the same 7 wedges and 27 safe steps), and that ratio bears only on the stand until the liftoff at 0.468 s:
 # the Severe draw then flies another path. A wedge is a physics bug (CableChain design 13), the chain's and older than 120: on
 # model 117's air at 119 the same flight takes one. It turns green with a tether unit that finds the breach.
+# On model 121 (w27-pilot-flight 1.8: Archard by volume in place, the published coating) its coating holds as on 120: 0 worn
+# through, the deepest wear 0.02 µm; the same 7 TetherWedges.
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
@@ -72,6 +74,8 @@ Fpv450.Sim.Tests.GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean
 # (0.8235, was 0.5), and so do the switch audits and the other classes' checks that fly them. Flown with drone.json at the line's
 # values (no friction_kinetic, the jaws' 0.30 in 0.20-0.40, the ratio 0.5) every name below is green, each pin its model-119 one
 # bit for bit, and flightbench --golden passes every line. The nine header pins are re-pinned in LogHeaderPinTests, audited there.
+# w27-pilot-flight 1.8 (model 121, p7d-tether design 27) moves none of them: on its branch each prints the same values as on 120,
+# bit for bit, with the line's launch and wear and the published coating, and with FlightSetup.TetherBeforeDesign27 set.
 Fpv450.Sim.Tests.AirTests.AFlightAtTheReferenceAirKeepsItsBits
 Fpv450.Sim.Tests.GoldenFlightTests.OnModel112sGyroEachGoldenIsModel112s
 Fpv450.Sim.Tests.GoldenFlightTests.TheContactGoldenFlightIsPinned
