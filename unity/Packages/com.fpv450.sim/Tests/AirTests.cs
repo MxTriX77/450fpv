@@ -135,10 +135,12 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The hand calculation's hover (air.py, drone.json as it is; the spec's 0.948, 0.975, 1.029, 1.061, 1.093): rotor speed ×, then the
-        // mixer's move in points, Frost, Cold, Hot, 1000 m, 1500 m, with 1 kg and with 3 kg of cargo.
-        static readonly double[][] HandRpm = { new[] { 0.9476, 0.9749, 1.0293, 1.0607, 1.0930 }, new[] { 0.9480, 0.9751, 1.0291, 1.0603, 1.0923 } };
-        static readonly double[][] HandPoints = { new[] { -2.26, -1.08, +1.26, +2.62, +4.02 }, new[] { -2.74, -1.31, +1.54, +3.19, +4.90 } };
+        // The hand calculation's hover (air.py, drone.json as it is): rotor speed ×, then the mixer's move in points, Frost, Cold, Hot,
+        // 1000 m, 1500 m, with 1 kg and with 3 kg of cargo. Since model 121 (D-174) on the three-blade tables: the spec's 0.948, 0.975,
+        // 1.029, 1.061, 1.093 are model 119's two-blade plant's (air.py then: 1 kg 0.9476, 0.9749, 1.0293, 1.0607, 1.0930 and -2.26,
+        // -1.08, +1.26, +2.62, +4.02 points; 3 kg 0.9480, 0.9751, 1.0291, 1.0603, 1.0923 and -2.74, -1.31, +1.54, +3.19, +4.90).
+        static readonly double[][] HandRpm = { new[] { 0.9509, 0.9765, 1.0273, 1.0566, 1.0869 }, new[] { 0.9488, 0.9755, 1.0286, 1.0590, 1.0891 } };
+        static readonly double[][] HandPoints = { new[] { -1.76, -0.84, +0.98, +2.04, +3.13 }, new[] { -2.19, -1.05, +1.22, +2.54, +3.90 } };
         static readonly double[] Cargo = { 1, 3 };
 
         // The hovers of the spec's airs, [cargo][air], and the reference's [cargo].
@@ -200,8 +202,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // spec "Full command gains less than the density": the thrust is the motor law's root air.py prints for a stiff supply within
-        // 0.5 % (44.517 N at the reference, 47.364 in Frost, 40.003 at 1500 m), and it moves less than the density: the denser air
-        // loads the motor and its speed falls. A model that scaled full thrust by σ fails it.
+        // 0.5 % (53.411 N at the reference, 56.243 in Frost, 48.797 at 1500 m; model 119's two-blade tables: 44.517, 47.364, 40.003), and
+        // it moves less than the density: the denser air loads the motor and its speed falls. A model that scaled full thrust by σ fails it.
         [Test]
         public void FullCommandGainsLessThanTheDensity()
         {
@@ -211,9 +213,9 @@ namespace Fpv450.Sim.Tests
                 + $"1500 m {F(tt, "0.000")} N (× {F(tt / t0, "0.0000")} for σ {F(thin, "0.0000")})");
             Clauses.All(c =>
             {
-                c.That(t0, Is.EqualTo(44.517).Within(0.005 * 44.517), "the reference's root");
-                c.That(tf, Is.EqualTo(47.364).Within(0.005 * 47.364), "Frost's root");
-                c.That(tt, Is.EqualTo(40.003).Within(0.005 * 40.003), "1500 m's root");
+                c.That(t0, Is.EqualTo(53.411).Within(0.005 * 53.411), "the reference's root");
+                c.That(tf, Is.EqualTo(56.243).Within(0.005 * 56.243), "Frost's root");
+                c.That(tt, Is.EqualTo(48.797).Within(0.005 * 48.797), "1500 m's root");
                 c.That(tf / t0, Is.InRange(1.0, frost), "Frost gains, less than its density");
                 c.That(tt / t0, Is.InRange(thin, 1.0), "1500 m loses, less than its density");
             });

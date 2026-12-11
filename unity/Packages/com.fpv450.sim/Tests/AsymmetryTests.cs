@@ -153,7 +153,8 @@ namespace Fpv450.Sim.Tests
                 if (d.Stream == "prop.blade_pitch") Assert.That((d.Lo, d.Hi), Is.EqualTo((-a.BladePitchBound, a.BladePitchBound)));
                 if (d.Stream == "motor.inertia") Assert.That((d.Lo, d.Hi), Is.EqualTo((-a.InertiaBound, a.InertiaBound)));
             }
-            Assert.That(a.PermissibleUnbalance, Is.EqualTo(1.0695e-7).Within(1e-10), "16 g at G 6.3 and 9000 rpm: 0.107 g·mm");
+            // Model 121 (D-174): the three-blade prop's 23.3 g; model 119's 16 g gave 1.0695e-7.
+            Assert.That(a.PermissibleUnbalance, Is.EqualTo(1.5575e-7).Within(1e-10), "23.3 g at G 6.3 and 9000 rpm: 0.156 g·mm");
             for (int i = 0; i < 4; i++)
             {
                 Assert.That(core.Draws.KvScale[i], Is.Not.EqualTo(1));
