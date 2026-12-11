@@ -182,6 +182,17 @@ D-120, D-121 and D-122. Model 108 is in the pilot's build; QA's review of its cu
 | P67 | "a very sharp lift off - 87% gets cut. 95% if you lift off with max throttle", +10 with roll or pitch back, "throttle + pitch forward … down to 5%" | D-121 | PHY-19 | `Tether/LiftoffCuts.cs` (empirical, the pilot's account) | `--cuts 40`: 83 / 90 %, nose up 100 %, the safe launch 5 % | **built, unproven** |
 | P68 | "going backwards too much when lift off … around 40% … the more the spool looks at the ground vertically - the more the edge of the hole affects the fiber" | D-121 | PHY-19 | the edge's Weibull | `--cuts 40`: 43 % | **built, unproven** |
 
+### 1.10 The model-113 build, flown (2026-12-11)
+
+The pilot flew the w26 line's model-113 build (5b65c69c): 21 flights with 1.7 kg, legs on, in Severe wind and a severe thunderstorm, on their 4UMA rates. Each row is under investigation (a physics engineer, a game developer and a reference analyst, one agent each); the findings and the fix become a decision first.
+
+| # | The pilot's words | Source | Req | Where it is built | Proven by | Status |
+|---|---|---|---|---|---|---|
+| P69 | "so much spent on props grinding and it still doesnt work. … when you grind props they get damaged, as well as motors overheat because it requires more power for rotating against what the props are grinding at" | 2026-12-11 | PHY-05, PHY-26 | `PropStrikes`, `PropStems`, `DamagedRotor`, `MotorHealth` | under investigation | **contradicted** (the pilot's flights) |
+| P70 | "sometimes when i restart the grass is calm although i am playing on severe thunderstorm" (with P60: the plants must show the weather) | 2026-12-11 | PHY-14, WLD-16 | `App/Plants/FarmlandPlants.cs`, the restart path | under investigation | **contradicted** (the pilot's flights) |
+| P71 | "yaw is super slow"; the rates "seem to primitive or maybe the dont work as intended" (P21 again, on the pilot's own 4UMA rates) | 2026-12-11 | INP-03, PHB-03, PHY-12 | `Control/FcSettings`, the mixer, `drone.json`'s motors | under investigation | **contradicted** (the pilot's flights) |
+| P72 | "throttle lifts the drone off at 60+ throttle when in real life it lifts off at 20-35 (based on the drones and cargo weight)"; the motors: "look into real drones like CHUMA or OTU20" (P20 said 30–45) | 2026-12-11 | PHB-03, DRN-03 | `drone.json` power train, the throttle curve | under investigation | **contradicted** (the pilot's flights) |
+
 ## 2. Every physics requirement
 
 From `docs/requirements.md` (PHB, PHY, LOG, TST, PLT-04, DRN-02/03/07, and WLD-16's physics half). "P" numbers point at §1.
