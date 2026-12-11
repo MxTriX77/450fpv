@@ -577,14 +577,19 @@ namespace Fpv450.Tests.Session
             rig.Session.Dispose();
         }
 
-        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 113 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
+        /// <summary>AFlightIsTheSameInUnityAndHeadless's records at model 118 (0x2BCFA28885EDA4CE at model 99, 0x4A8373461E63BFCE
         /// at model 111; model 112's contact fixes move its legs' contact force from step 2, standing): re-pin it only with the
         /// physics or the session's setup changed, audited as a golden is. Model 113 (w26-pid-wobble 1.2, the board's gyro; was
         /// model 112's 0x9207E332603A8790), audited on a temporary switch (not kept): with FlightSetup.Gyro null and each step block
         /// hashed over its first 3536 bytes the flight is model 112's pin, so the sensor is the whole move. The pose and the ESC
         /// commands leave 112's from step 12, the first command; 0.14 mm and 0.010° at 0.5 s, 4.1 mm and 0.018° at 2 s, at most
-        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x56C8D4ABBC036FDB;
+        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit. Model 118
+        /// (w26-contact-step 1.2, the sockets' friction; was model 113's 0x56C8D4ABBC036FDB, unmoved through 117), audited on a
+        /// temporary drone.json (not kept) at the line's values (no friction_kinetic, the jaws' 0.30 in 0.20-0.40, the ratio 0.5):
+        /// the flight is 117's pin, so the friction is the whole move. Standing on its legs the drone is 5.6 µm and 0.0013° from
+        /// 117's at step 0; it is 5 mm up at step 166 (167), at most 0.17° off 117's (step 400, the liftoff) and 29.3 mm off at
+        /// the end, 6.3951 m up against 6.3939.</summary>
+        const ulong SessionFlightRecords = 0x37BBC0371D96C8AB;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)
@@ -1857,12 +1862,17 @@ namespace Fpv450.Tests.Session
         // kerb with a leg left bent and on on 10 of seeds 1–20; on seed 15 the front left cracks its clamp and keeps 8.3° of
         // set, the rear right cracks and keeps 0.2°, and the front right comes off on the ground. (Towards the rear right on
         // seed 7 the front left's set is 2.4e-7 rad, a bend the summary prints as 0.0°.)
+        // Since model 118 (w26-contact-step 1.2: the sockets hold by friction) the drop falls on seed 8. Carried towards the front
+        // left, the rear left comes off on the kerb on 12 of seeds 1–20 on model 117 and on 118, with a leg left bent and on on 10
+        // and 9 of them; the whole case holds on seeds 8, 9 and 15 on 117 and on 3, 8 and 9 on 118. On seed 15 the rear left now
+        // cracks and keeps 0.1° on the kerb, all four on. On seed 8 the front left cracks its clamp and keeps 6.7° of set (6.8° on
+        // 117), the rear right cracks and keeps 0.0°, and the front right comes off on the ground.
         [Test]
         public void TheSummaryNamesTheDamage()
         {
             const int rr = 0, fr = 1, rl = 2, fl = 3; // Corners order
             const double kerb = 0.008, drop = 1.0, across = 1.5;
-            ulong seed = 15;
+            ulong seed = 8;
             bool first = true;
             Rig rig = Make(i =>
             {
@@ -1917,7 +1927,7 @@ namespace Fpv450.Tests.Session
             Assert.That(rig.Session.Restart(), Is.True);
             FlightCore again = rig.Session.Core;
             Assert.That(again, Is.Not.SameAs(core));
-            Assert.That(rig.Session.Seed, Is.EqualTo(16UL), "the next flight's own seed");
+            Assert.That(rig.Session.Seed, Is.EqualTo(9UL), "the next flight's own seed");
             rig.Run(500);
             ref readonly PosePair pair = ref rig.Session.Poses.Read();
             for (int c = rr; c <= fl; c++)
