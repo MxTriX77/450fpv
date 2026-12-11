@@ -107,8 +107,8 @@ PHYSICS = {"carbon": "carbon_composite","metal": "steel", "prop": "plastic", "pl
            "lead": "cable", "bottle": "plastic", "shell": "plastic"}
 BLADE_MAX_TWIST_DEG = 35.0  # a blade's root turns no steeper than this into the hub (assumed: molded props)
 SWEEP_FROM = 0.35  # the mid-chord starts sweeping back here (r / R) and reaches prop.sweep_m at the tip
-NUT_H_M = 0.005  # the prop nut on the hub (assumed: an M5 nut)
-SHAFT_END_M = 0.007  # the shaft's silver end above the hub's top (T: about 7 mm, measured)
+NUT_H_M = 0.003  # the dark prop nut showing above the hub (T: about 3 mm, measured)
+SHAFT_M = 0.007  # the shaft's silver end above the nut (T: about 7 mm, measured)
 TE_M = 0.0003  # the trailing edge's own thickness
 STRAP_W_M, STRAP_T_M = 0.020, 0.0015  # hook-and-loop straps (assumed: 20 mm, the sheet's T)
 STRAP_EDGE = 0.1  # the purple edge band's share of a strap's width each side (T)
@@ -734,8 +734,8 @@ def _prop(m, q, params, layout, i):
     if q <= 1:  # the dark M5 nut and the shaft's silver end above it (T)
         nut = circle(hub[0], hub[2], 0.0046, 6, math.pi / 6)
         prism(m, AXES, nut, y1, y1 + NUT_H_M, ANODISED)
-        lathe(m, f, [(y1 + NUT_H_M, 0.0), (y1 + NUT_H_M, 0.0025), (y1 + SHAFT_END_M, 0.0025), (y1 + SHAFT_END_M, 0.0)],
-              8, [ZINC] * 3)
+        top = y1 + NUT_H_M + SHAFT_M
+        lathe(m, f, [(y1 + NUT_H_M, 0.0), (y1 + NUT_H_M, 0.0025), (top, 0.0025), (top, 0.0)], 8, [ZINC] * 3)
 
 
 def _blade_box(m, hub, R, r_hub, phi0):
@@ -1452,7 +1452,7 @@ def _collision(params, layout):
         shapes.append(_cylinder((x, my - motor["length_m"] / 2, z), (x, my + motor["length_m"] / 2, z),
                                 motor["diameter_m"] / 2, PHYSICS["metal"]))
         p = params["prop"]
-        top = hub[1] + p["hub_h_m"] / 2 + SHAFT_END_M
+        top = hub[1] + p["hub_h_m"] / 2 + NUT_H_M + SHAFT_M
         shapes.append(_cylinder((hub[0], hub[1] - p["hub_h_m"] / 2, hub[2]), (hub[0], top, hub[2]), p["hub_d_m"] / 2,
                                 plastic))
         chord = max(c for _, c in p["planform"])
