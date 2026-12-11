@@ -5,7 +5,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
 - [x] 1.1 [physics-engineer] **The storm starts in a burst** (D-172; spec "A thunderstorm flight starts in a burst"). Standard.
   - **Files:** `Runtime/Wind/StormWind.cs` (the read's start), its tests, and the storm golden.
   - **Proof:** the 1,000-seed start test, with the shares over the first 600 s; the storm golden audited.
-- [ ] 1.2 [game-developer] **The player's yaw and Calibrate's profile** (D-173; spec "The player's yaw is the pilot's"). Complex.
+- [x] 1.2 [game-developer] **The player's yaw and Calibrate's profile** (D-173; spec "The player's yaw is the pilot's"). Complex.
   - **Files:** `Scripts/Input/Radio/FcSettingsStore.cs` (`PlayerDefault`, format 4, the rows), the Calibrate screen and its tests.
   - The 4UMA yaw PIDs come from the pilot's FpvPrep config, read only. No hardware id goes into the repo.
   - **Proof:** the yaw step (fb `--liftoff-yaw`); the format-3 file test; the screen's rows within Betaflight's ranges; Unity EditMode.

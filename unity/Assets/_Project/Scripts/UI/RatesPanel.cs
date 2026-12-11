@@ -7,16 +7,19 @@ using UnityEngine;
 namespace Fpv450.UI
 {
     /// <summary>
-    /// The Calibrate screen's rates and throttle curve (p6-input-app 1.3, INP-03), plain IMGUI as the wizard is: a
-    /// column a group of FcSettingRow.Rows (roll, pitch, yaw, throttle), each under its curve from RatePreview, the
-    /// flight controller's own functions on the settings being edited. The rate curves share one scale so the axes
-    /// compare at a glance; the throttle's shows the straight line it would be with no curve. A slider and two steps
-    /// edit each CLI value on its row's step. A change is saved to fc-settings.json when the mouse button is let go,
-    /// and when the screen closes; a file that could not be read is left alone until then, and its reason shown.
+    /// The Calibrate screen's flight-controller settings (p6-input-app 1.3, INP-03; D-173), plain IMGUI as the wizard is,
+    /// a page of FcSettingRow.Pages at a time: a column a group, at most PerLine to a line. The Rates page's columns (roll,
+    /// pitch, yaw, throttle) each stand under their curve from RatePreview, the flight controller's own functions on the
+    /// settings being edited: the rate curves share one scale so the axes compare at a glance; the throttle's shows the
+    /// straight line it would be with no curve. The Tuning page's (the PIDs, feedforward, idle and TPA, the deadbands, RC
+    /// smoothing) have no curve. A slider and two steps edit each CLI value on its row's step, within Betaflight's range;
+    /// Defaults puts the page's rows back to the player's. A change is saved to fc-settings.json when the mouse button is
+    /// let go, and when the screen closes; a file that could not be read is left alone until then, and its reason shown.
     /// </summary>
     sealed class RatesPanel
     {
-        const float PlotHeight = 120, Gap = 16;
+        const float PlotHeight = 120, Gap = 16, LineGap = 20;
+        const int PerLine = 4;
 
         static readonly Color PlotColour = new Color(0.13f, 0.13f, 0.15f), GridColour = new Color(0.28f, 0.28f, 0.31f);
         static readonly Color CurveColour = new Color(0.95f, 0.95f, 0.95f);
@@ -70,13 +73,15 @@ namespace Fpv450.UI
         }
 
         /// <param name="width">The screen's content width.</param>
-        public void Draw(float width)
+        /// <param name="page">The page of FcSettingRow.Pages: 0 the rates, 1 the tuning.</param>
+        public void Draw(float width, int page)
         {
             Styles();
-            FcSettingRow[] rows = FcSettingRow.Rows;
+            FcSettingRow[] rows = FcSettingRow.Pages[page];
             int columns = 1;
             for (int i = 1; i < rows.Length; i++)
                 if (rows[i].Group != rows[i - 1].Group) columns++;
+            columns = Math.Min(columns, PerLine);
             float column = (width - Gap * (columns - 1)) / columns;
 
             // One scale for the rate curves: the highest full-stick rate, rounded up to 100 °/s.
@@ -84,12 +89,20 @@ namespace Fpv450.UI
             for (int a = 0; a < 3; a++) top = Math.Max(top, Math.Ceiling(_preview.Rate[a][RatePreview.Points - 1] / 100) * 100);
 
             GUILayout.BeginHorizontal();
-            for (int from = 0; from < rows.Length;)
+            for (int from = 0, inLine = 0; from < rows.Length;)
             {
                 int to = from + 1;
                 while (to < rows.Length && rows[to].Group == rows[from].Group) to++;
-                if (from > 0) GUILayout.Space(Gap);
+                if (inLine == PerLine)
+                {
+                    GUILayout.EndHorizontal();
+                    GUILayout.Space(LineGap);
+                    GUILayout.BeginHorizontal();
+                    inLine = 0;
+                }
+                if (inLine > 0) GUILayout.Space(Gap);
                 Column(rows, from, to, column, top);
+                inLine++;
                 from = to;
             }
             GUILayout.EndHorizontal();
@@ -108,16 +121,19 @@ namespace Fpv450.UI
         void Column(FcSettingRow[] rows, int from, int to, float width, double top)
         {
             FcSettingRow head = rows[from];
-            bool throttle = head.Curve == FcSettingRow.ThrottleCurve;
-            double[] curve = throttle ? _preview.Throttle : _preview.Rate[head.Curve];
             GUILayout.BeginVertical(GUILayout.Width(width));
             GUILayout.Label(head.Group, _head);
-            Rect plot = GUILayoutUtility.GetRect(width, PlotHeight, GUILayout.Width(width), GUILayout.Height(PlotHeight));
-            Plot(plot, curve, throttle ? 1 : top, throttle);
-            string caption = throttle
-                ? "Half stick " + curve[RatePreview.Points / 2].ToString("0.00", CultureInfo.InvariantCulture)
-                : "Full stick " + curve[RatePreview.Points - 1].ToString("0", CultureInfo.InvariantCulture) + " °/s";
-            GUILayout.Label(caption, _small);
+            if (head.Curve != FcSettingRow.NoCurve)
+            {
+                bool throttle = head.Curve == FcSettingRow.ThrottleCurve;
+                double[] curve = throttle ? _preview.Throttle : _preview.Rate[head.Curve];
+                Rect plot = GUILayoutUtility.GetRect(width, PlotHeight, GUILayout.Width(width), GUILayout.Height(PlotHeight));
+                Plot(plot, curve, throttle ? 1 : top, throttle);
+                string caption = throttle
+                    ? "Half stick " + curve[RatePreview.Points / 2].ToString("0.00", CultureInfo.InvariantCulture)
+                    : "Full stick " + curve[RatePreview.Points - 1].ToString("0", CultureInfo.InvariantCulture) + " °/s";
+                GUILayout.Label(caption, _small);
+            }
             for (int i = from; i < to; i++) Row(rows[i]);
             GUILayout.EndVertical();
         }

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using Fpv450.Input.Radio;
 using Fpv450.Sim.Control;
+using Fpv450.Sim.Tests;
 using NUnit.Framework;
 
 namespace Fpv450.Tests.Radio
@@ -69,20 +70,25 @@ namespace Fpv450.Tests.Radio
                 Assert.AreEqual(new[] { 90.0, 300, 0.2 }, new[] { Shown("yaw_rc_rate"), Shown("yaw_srate"), Shown("yaw_expo") }, "yaw");
                 Assert.AreEqual(new[] { 100.0, 48 }, new[] { s.thr_mid, s.thr_expo }, "thr_mid, thr_expo (CLI)");
                 Assert.AreEqual(new[] { 1.0, 0.48 }, new[] { Shown("thr_mid"), Shown("thr_expo") }, "thr_mid, thr_expo (shown)");
-                // Not on the screen in v1, from the same profile (D-076): the deadband, the RC smoothing, the
-                // feedforward's shaping, and the feedforward gains of the builder whose PIDs the sim flies.
+                // From the same profile (D-076), on the Tuning page since D-173: the deadband, the RC smoothing, the
+                // feedforward's shaping, and the feedforward gains of the builder whose roll and pitch PIDs the sim flies.
                 Assert.AreEqual(new[] { 4.0, 5 }, new[] { s.deadband, s.yaw_deadband }, "deadband / yaw_deadband");
                 Assert.IsTrue(s.rc_smoothing);
                 Assert.AreEqual(80, s.rc_smoothing_auto_factor, "rc_smoothing_auto_factor");
                 Assert.AreEqual(new[] { 80.0, 80, 0 }, new[] { s.f_roll, s.f_pitch, s.f_yaw }, "feedforward");
                 Assert.AreEqual(new[] { 40.0, 12, 0 }, new[] { s.feedforward_transition, s.feedforward_jitter_factor, s.feedforward_boost },
                     "feedforward_transition, feedforward_jitter_factor, feedforward_boost");
+                // D-173: the yaw of the pilot's latest 4UMA configs, P 120 / I 80 / D 0 / F 0; roll and pitch the builder's
+                // (fc-profiles §1; D-165, D-166).
+                Assert.AreEqual(new[] { 120.0, 80, 0, 0 }, new[] { s.p_yaw, s.i_yaw, s.d_yaw, s.f_yaw }, "yaw P / I / D / F");
+                Assert.AreEqual(new[] { 65.0, 20, 70, 60 }, new[] { s.p_roll, s.i_roll, s.d_roll, s.d_min_roll }, "roll P / I / D / D min, the builder's");
+                Assert.AreEqual(new[] { 60.0, 20, 65, 60 }, new[] { s.p_pitch, s.i_pitch, s.d_pitch, s.d_min_pitch }, "pitch P / I / D / D min, the builder's");
                 // Everything else is the sim core's default.
                 string[] fromProfile = { "deadband", "yaw_deadband", "rc_smoothing_auto_factor", "f_roll", "f_pitch", "f_yaw",
-                    "feedforward_transition", "feedforward_jitter_factor", "feedforward_boost" };
+                    "feedforward_transition", "feedforward_jitter_factor", "feedforward_boost", "p_yaw", "i_yaw" };
                 object player = s, core = FcSettings.Default;
                 foreach (FieldInfo f in typeof(FcSettings).GetFields(BindingFlags.Public | BindingFlags.Instance))
-                    if (!FcSettingRow.Rows.Any(r => r.Name == f.Name) && !fromProfile.Contains(f.Name))
+                    if (!FcSettingRow.Rates.Any(r => r.Name == f.Name) && !fromProfile.Contains(f.Name))
                         Assert.AreEqual(f.GetValue(core), f.GetValue(player), f.Name + " is FcSettings.Default's");
                 // The profile is silent on airmode, and its min_throttle is analog's (DShot ignores it): the pilot flies
                 // without airmode (D-086, model 73; Betaflight 4.5's AIRMODE feature is on by default) and Betaflight's
@@ -94,10 +100,7 @@ namespace Fpv450.Tests.Radio
                 foreach (FcSettingRow r in FcSettingRow.Rows)
                     TestContext.WriteLine("  " + r.Group + " " + r.Label + " = " + r.Shown(s).ToString(r.Format, CultureInfo.InvariantCulture) + r.Unit
                         + "   (" + r.Name + " " + r.Get(s).ToString("R", CultureInfo.InvariantCulture) + ")");
-                TestContext.WriteLine("  deadband " + s.deadband + " / yaw_deadband " + s.yaw_deadband + ", rc_smoothing_auto_factor " + s.rc_smoothing_auto_factor
-                    + ", f_roll / f_pitch / f_yaw " + s.f_roll + " / " + s.f_pitch + " / " + s.f_yaw + ", feedforward_transition " + s.feedforward_transition
-                    + ", feedforward_jitter_factor " + s.feedforward_jitter_factor + ", feedforward_boost " + s.feedforward_boost
-                    + ", airmode " + s.airmode + ", dshot_idle_value " + s.dshot_idle_value);
+                TestContext.WriteLine("  airmode " + s.airmode);
             }
             finally
             {
@@ -159,8 +162,74 @@ namespace Fpv450.Tests.Radio
             Assert.That(d.Throttle[RatePreview.Points - 1], Is.EqualTo(1).Within(1e-12));
         }
 
-        // "Settings survive a restart" for the rates: the screen's edits on its steps, and settings the screen does not
-        // show yet (INP-07: a double that needs 17 digits, a bool, an enum), saved, then read afresh as the next start
+        // Betaflight 4.5.0's range of each row (published, src/main/cli/settings.c and the constants it names: flight/pid.h
+        // PID_GAIN_MAX 250, F_GAIN_MAX 1000, TPA_MAX 100; rx/rx.h RC_SMOOTHING_AUTO_FACTOR_MIN 0 and _MAX 250; PWM_RANGE_MIN
+        // and _MAX 1000 and 2000; UINT8_MAX 255; the ACTUAL rates' limits of controlrate_profile.c over settings.c's
+        // minimums), and whether it keeps a whole number. The rates' centre and max rate keep the sim default column's halves.
+        static readonly (string name, double low, double high, bool whole)[] Betaflight =
+        {
+            ("roll_rc_rate", 1, 200, false), ("roll_srate", 0, 200, false), ("roll_expo", 0, 100, true),
+            ("pitch_rc_rate", 1, 200, false), ("pitch_srate", 0, 200, false), ("pitch_expo", 0, 100, true),
+            ("yaw_rc_rate", 1, 200, false), ("yaw_srate", 0, 200, false), ("yaw_expo", 0, 100, true),
+            ("thr_mid", 0, 100, true), ("thr_expo", 0, 100, true),
+            ("p_roll", 0, 250, true), ("i_roll", 0, 250, true), ("d_roll", 0, 250, true), ("f_roll", 0, 1000, true),
+            ("p_pitch", 0, 250, true), ("i_pitch", 0, 250, true), ("d_pitch", 0, 250, true), ("f_pitch", 0, 1000, true),
+            ("p_yaw", 0, 250, true), ("i_yaw", 0, 250, true), ("d_yaw", 0, 250, true), ("f_yaw", 0, 1000, true),
+            ("feedforward_transition", 0, 100, true), ("feedforward_jitter_factor", 0, 20, true), ("feedforward_boost", 0, 50, true),
+            ("dshot_idle_value", 0, 2000, true), ("tpa_rate", 0, 100, true), ("tpa_breakpoint", 1000, 2000, true),
+            ("deadband", 0, 32, true), ("yaw_deadband", 0, 100, true),
+            ("rc_smoothing_auto_factor", 0, 250, true), ("rc_smoothing_setpoint_cutoff", 0, 255, true), ("rc_smoothing_feedforward_cutoff", 0, 255, true),
+        };
+
+        // D-173: every row of both pages holds Betaflight's range. The screen's steps stop at its ends (as the configurator
+        // clamps its fields), a file's value one step outside is refused (as Betaflight's CLI refuses it) and its ends are
+        // taken, and the flight controller builds at each end of every row: the screen offers only what the model flies.
+        [Test]
+        public void EveryRowIsBetaflights()
+        {
+            Clauses.All(clause =>
+            {
+                clause.That(FcSettingRow.Rows.Select(r => r.Name), Is.EqualTo(Betaflight.Select(b => b.name)), "the rows, in the screen's order");
+                clause.That(FcSettingRow.Pages[0].Concat(FcSettingRow.Pages[1]), Is.EqualTo(FcSettingRow.Rows), "Rates, then Tuning");
+                clause.That(FcSettingRow.Pages[1].All(r => r.Curve == FcSettingRow.NoCurve), Is.True, "the Tuning page has no curves");
+                foreach ((string name, double low, double high, bool whole) in Betaflight)
+                {
+                    FcSettingRow r = Row(name);
+                    clause.That((r.Low, r.High, r.Whole), Is.EqualTo((low, high, whole)), name + ": Betaflight's range");
+                    clause.That((r.Snap(low - 10 * r.Step), r.Snap(high + 10 * r.Step)), Is.EqualTo((low, high)), name + ": the steps stop at its ends");
+                    clause.That((r.Check(low), r.Check(high)), Is.EqualTo(((string)null, (string)null)), name + ": its ends are taken");
+                    clause.That(r.Check(low - r.Step), Does.Contain("is outside Betaflight's"), name + ": below is refused");
+                    clause.That(r.Check(high + r.Step), Does.Contain("is outside Betaflight's"), name + ": above is refused");
+                    clause.That(r.SliderLow >= low && r.SliderHigh <= high, Is.True, name + ": the slider within the range");
+                    foreach (double end in new[] { low, high })
+                    {
+                        FcSettings s = FcSettingsStore.PlayerDefault;
+                        r.Set(ref s, end);
+                        string refused = null;
+                        try
+                        {
+                            new FlightController(s, Spins);
+                        }
+                        catch (ArgumentException e)
+                        {
+                            refused = e.Message;
+                        }
+                        clause.That(refused, Is.Null, name + " " + end + ": the flight controller takes it");
+                    }
+                }
+            });
+
+            // In the configurator's units: the 4UMA configs' idle, TPA breakpoint, feedforward transition and RC smoothing cutoffs.
+            FcSettings u = FcSettingsStore.PlayerDefault;
+            u.dshot_idle_value = 900; u.tpa_breakpoint = 1750; u.rc_smoothing_setpoint_cutoff = 25;
+            string Shown(string name) { FcSettingRow r = Row(name); return r.Shown(u).ToString(r.Format, CultureInfo.InvariantCulture) + r.Unit; }
+            Assert.AreEqual(new[] { "9.00 %", "65 %", "1750 µs", "0.40", "25 Hz", "auto", "4 µs", "120" },
+                new[] { Shown("dshot_idle_value"), Shown("tpa_rate"), Shown("tpa_breakpoint"), Shown("feedforward_transition"),
+                    Shown("rc_smoothing_setpoint_cutoff"), Shown("rc_smoothing_feedforward_cutoff"), Shown("deadband"), Shown("p_yaw") });
+        }
+
+        // "Settings survive a restart" for the rates and the tuning: the screen's edits on its steps, and settings the screen
+        // does not show (INP-07: a double that needs 17 digits, a bool, an enum), saved, then read afresh as the next start
         // reads them: every FcSettings field bit for bit.
         [Test]
         public void SettingsSurviveARestartBitForBit()
@@ -180,7 +249,11 @@ namespace Fpv450.Tests.Radio
                 Edit("yaw_srate", 28.5);     // 285 °/s
                 Edit("thr_mid", 45);
                 Edit("thr_expo", 25);
-                Assert.AreEqual(new[] { 6.0, 25, 45, 28.5, 45, 25 }, new[] { s.roll_rc_rate, s.roll_srate, s.pitch_expo, s.yaw_srate, s.thr_mid, s.thr_expo });
+                Edit("p_yaw", 100.4);                       // 100
+                Edit("dshot_idle_value", 904);              // 9.00 % on the screen's 0.1 % step
+                Edit("rc_smoothing_setpoint_cutoff", 25);   // 25 Hz
+                Assert.AreEqual(new[] { 6.0, 25, 45, 28.5, 45, 25, 100, 900, 25 }, new[] { s.roll_rc_rate, s.roll_srate, s.pitch_expo, s.yaw_srate,
+                    s.thr_mid, s.thr_expo, s.p_yaw, s.dshot_idle_value, s.rc_smoothing_setpoint_cutoff });
                 s.anti_gravity_p_gain = 100.0 / 3;
                 s.airmode = true; // off the pilot's default (D-086)
                 s.tpa_mode = TpaMode.PD;
@@ -194,8 +267,10 @@ namespace Fpv450.Tests.Radio
                 AssertSame(s, back, "after a restart");
                 Assert.AreEqual(text, FcSettingsStore.ToJson(back), "written again, the same file");
                 StringAssert.Contains("\"roll_rc_rate\": 6,", text);
+                StringAssert.Contains("\"p_yaw\": 100,", text);
+                StringAssert.Contains("\"p_roll\": 65,", text, "every row is written, a default too");
                 StringAssert.Contains("\"anti_gravity_p_gain\": 33.33333333333333", text);
-                StringAssert.DoesNotContain("\"p_roll\"", text, "a default the screen does not show is left to the defaults");
+                StringAssert.DoesNotContain("\"d_min_roll\"", text, "a default the screen does not show is left to the defaults");
 
                 FcSettingsStore.Save(dir, back); // the swap over an existing file
                 Assert.AreEqual(new[] { FcSettingsStore.FileName }, Directory.GetFiles(dir).Select(Path.GetFileName).ToArray(), "no temporary file left");
@@ -211,14 +286,16 @@ namespace Fpv450.Tests.Radio
         [Test]
         public void ACorruptFileFallsBackToTheDefaultsWithAMessage()
         {
-            string Settings(string body) => "{\n  \"format\": \"fpv450 fc settings 3\",\n  \"settings\": {\n    " + body + "\n  }\n}\n";
+            string Settings(string body) => "{\n  \"format\": \"fpv450 fc settings 4\",\n  \"settings\": {\n    " + body + "\n  }\n}\n";
             (string what, string text, string message)[] cases =
             {
-                ("cut short", "{\n  \"format\": \"fpv450 fc settings 3\",\n  \"settings\": {\n    \"roll_rc_rate\": 5.5,", "JSON line"),
+                ("cut short", "{\n  \"format\": \"fpv450 fc settings 4\",\n  \"settings\": {\n    \"roll_rc_rate\": 5.5,", "JSON line"),
                 ("not text", "\u0001\u0002\u0003", "JSON line 1"),
-                ("another file", "{ \"format\": \"fpv450 calibration 1\", \"settings\": {} }", "is not fpv450 fc settings 3"),
+                ("another file", "{ \"format\": \"fpv450 calibration 1\", \"settings\": {} }", "is not fpv450 fc settings 4"),
                 ("out of range", Settings("\"roll_rc_rate\": 300"), "'roll_rc_rate' 300 is outside Betaflight's 1–200"),
                 ("not whole", Settings("\"thr_mid\": 50.5"), "'thr_mid' 50.5 is not a whole number"),
+                ("a gain out of range", Settings("\"f_yaw\": 1001"), "'f_yaw' 1001 is outside Betaflight's 0–1000"),
+                ("an idle not whole", Settings("\"dshot_idle_value\": 550.5"), "'dshot_idle_value' 550.5 is not a whole number"),
                 ("a name Betaflight lacks", Settings("\"rol_rc_rate\": 5.5"), "no Betaflight setting 'rol_rc_rate'"),
                 ("a mistyped value", Settings("\"airmode\": 1"), "'airmode' is not true or false"),
                 ("refused by the controller", Settings("\"feedforward_averaging\": \"TWO_POINT\""), "the flight controller refuses them: feedforward_averaging"),
@@ -246,11 +323,12 @@ namespace Fpv450.Tests.Radio
             }
         }
 
-        // D-076, D-150: the defaults win over a stale save. Format 1 was written with the sim core's FcSettings.Default
+        // D-076, D-150, D-173: the defaults win over a stale save. Format 1 was written with the sim core's FcSettings.Default
         // (before D-066) or with D-066's player default; format 2 with D-076's player default, its throttle 52 / 50 or the
-        // 65 / 43 D-125 settled as the default-to-be. Reading one, today's defaults replace every value that was a default
-        // then, and a value the pilot changed stays. A file in today's format keeps every value, even an old default's.
-        // Reading writes nothing; the next save writes today's format, which reads back the same.
+        // 65 / 43 D-125 settled as the default-to-be; format 3 with D-150's, the builder's yaw P 45 / I 30. Reading one,
+        // today's defaults replace every value that was a default then, and a value the pilot changed stays. A file in
+        // today's format keeps every value, even an old default's. Reading writes nothing; the next save writes today's
+        // format, which reads back the same.
         [Test]
         public void AnOlderDefaultSetGivesWayAndThePilotsChangesStay()
         {
@@ -270,9 +348,12 @@ namespace Fpv450.Tests.Radio
             yawMoved.yaw_srate = 28; yawMoved.thr_expo = 80; yawMoved.airmode = true;
             FcSettings rollMoved = FcSettingsStore.PlayerDefault;
             rollMoved.roll_srate = 27;
+            FcSettings yawIMoved = FcSettingsStore.PlayerDefault;
+            yawIMoved.i_yaw = 50;
             FcSettings oldValues = FcSettingsStore.PlayerDefault;
             oldValues.roll_rc_rate = oldValues.pitch_rc_rate = 5.5; oldValues.roll_srate = oldValues.pitch_srate = 22.5; oldValues.roll_expo = oldValues.pitch_expo = 34;
             oldValues.yaw_rc_rate = 8.5; oldValues.yaw_srate = 26; oldValues.yaw_expo = 15; oldValues.thr_mid = 50; oldValues.thr_expo = 10; oldValues.deadband = 2;
+            oldValues.p_yaw = 45; oldValues.i_yaw = 30;
             (string what, string text, FcSettings expected)[] cases =
             {
                 // The rows as the build before D-066 wrote them, thr_mid moved from its 50 (the shape of the pilot's own save).
@@ -294,9 +375,13 @@ namespace Fpv450.Tests.Radio
                 // The same with roll's max rate moved to 270 °/s: the pilot's roll stays, pitch and the rest move.
                 ("format 2 of the pilot's save, roll_srate moved",
                     Json("fpv450 fc settings 2", rows2.Concat(new[] { "\"roll_srate\": 27", "\"thr_mid\": 65", "\"thr_expo\": 43" }).ToArray()), rollMoved),
+                // Format 3 holding the builder's yaw P, its default then, and a yaw I the pilot moved: P is today's 120, I stays.
+                ("format 3, p_yaw at its default then, i_yaw moved",
+                    Json("fpv450 fc settings 3", "\"p_yaw\": 45", "\"i_yaw\": 50"), yawIMoved),
                 // Today's format: the same values are the pilot's now.
-                ("format 3 holding old defaults' values",
-                    Json("fpv450 fc settings 3", rows55.Concat(new[] { "\"thr_mid\": 50", "\"thr_expo\": 10", "\"deadband\": 2" }).ToArray()), oldValues),
+                ("format 4 holding old defaults' values",
+                    Json("fpv450 fc settings 4", rows55.Concat(new[] { "\"thr_mid\": 50", "\"thr_expo\": 10", "\"deadband\": 2", "\"p_yaw\": 45",
+                        "\"i_yaw\": 30" }).ToArray()), oldValues),
             };
             string dir = TempDir();
             try
@@ -313,10 +398,61 @@ namespace Fpv450.Tests.Radio
                     TestContext.WriteLine(what + ": " + string.Join(", ", FcSettingRow.Rows.Select(r => r.Name + " " + r.Get(s).ToString("R", CultureInfo.InvariantCulture))));
 
                     FcSettingsStore.Save(dir, s);
-                    StringAssert.StartsWith("{\n  \"format\": \"fpv450 fc settings 3\",", File.ReadAllText(path), what + ": saved in today's format");
+                    StringAssert.StartsWith("{\n  \"format\": \"fpv450 fc settings 4\",", File.ReadAllText(path), what + ": saved in today's format");
                     AssertSame(s, FcSettingsStore.Load(dir, out error), what + ": saved and read back");
                     Assert.IsNull(error, what);
                 }
+            }
+            finally
+            {
+                Clean(dir);
+            }
+        }
+
+        /// <summary>The pilot's own fc-settings.json as the Calibrate screen saved it, its text as it is (format 3, its eleven
+        /// rows: FpvPrep's 4UMA rates, roll and pitch 5 / 22 / 45, yaw 8 / 24 / 20, and their throttle 12 / 12).</summary>
+        const string PilotsFormat3File = "{\n  \"format\": \"fpv450 fc settings 3\",\n  \"settings\": {\n"
+            + "    \"roll_rc_rate\": 5,\n    \"roll_srate\": 22,\n    \"roll_expo\": 45,\n"
+            + "    \"pitch_rc_rate\": 5,\n    \"pitch_srate\": 22,\n    \"pitch_expo\": 45,\n"
+            + "    \"yaw_rc_rate\": 8,\n    \"yaw_srate\": 24,\n    \"yaw_expo\": 20,\n"
+            + "    \"thr_mid\": 12,\n    \"thr_expo\": 12\n  }\n}\n";
+
+        // D-173's scenario "A saved file keeps the pilot's values": the pilot's format-3 file reads its eleven values bit for
+        // bit, every setting it leaves out takes today's default (so the yaw is the 4UMA's 120 / 80), reading writes nothing,
+        // and the first save writes format 4, every row in it, which reads back the same.
+        [Test]
+        public void ThePilotsFormat3FileKeepsItsValuesAndSavesAsFormat4()
+        {
+            (string name, double value)[] held =
+            {
+                ("roll_rc_rate", 5), ("roll_srate", 22), ("roll_expo", 45), ("pitch_rc_rate", 5), ("pitch_srate", 22), ("pitch_expo", 45),
+                ("yaw_rc_rate", 8), ("yaw_srate", 24), ("yaw_expo", 20), ("thr_mid", 12), ("thr_expo", 12),
+            };
+            FcSettings expected = FcSettingsStore.PlayerDefault;
+            foreach ((string name, double value) in held) Row(name).Set(ref expected, value);
+            string dir = TempDir();
+            try
+            {
+                Directory.CreateDirectory(dir);
+                string path = FcSettingsStore.PathIn(dir);
+                File.WriteAllText(path, PilotsFormat3File);
+                FcSettings s = FcSettingsStore.Load(dir, out string error);
+                Assert.IsNull(error, "it reads with no problem");
+                Assert.AreEqual(PilotsFormat3File, File.ReadAllText(path), "reading writes nothing");
+                AssertSame(expected, s, "its eleven values, the rest today's defaults");
+                Assert.AreEqual(new[] { 120.0, 80 }, new[] { s.p_yaw, s.i_yaw }, "the yaw it flies: the 4UMA's (D-173)");
+
+                FcSettingsStore.Save(dir, s);
+                string saved = File.ReadAllText(path);
+                TestContext.WriteLine(saved);
+                StringAssert.StartsWith("{\n  \"format\": \"fpv450 fc settings 4\",", saved, "the first save writes format 4");
+                foreach (FcSettingRow r in FcSettingRow.Rows)
+                    StringAssert.Contains("\"" + r.Name + "\": " + r.Get(s).ToString("R", CultureInfo.InvariantCulture) + (r == FcSettingRow.Rows.Last() ? "\n" : ",\n"),
+                        saved, r.Name + ": every row in the file");
+                FcSettings back = FcSettingsStore.Load(dir, out error);
+                Assert.IsNull(error);
+                AssertSame(s, back, "format 4 read back");
+                Assert.AreEqual(saved, FcSettingsStore.ToJson(back), "written again, the same file");
             }
             finally
             {
