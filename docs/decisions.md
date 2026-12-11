@@ -1332,3 +1332,37 @@ The pilot, 2026-12-11, shown photos T and W side by side, each blade counted: "3
 - **What moves:** the prop's thrust and torque tables, the blade count in the blade sheet, flapping, damage and strikes, the rotor's mass and inertia, the drawn props and the blades seen in the feed.
 - **Expected** (`docs/reviews/w27-propulsion.md` §2.1, *derived* from the class's three-blade benches): the 1.7 kg hover falls from 49.6 % of mixer to 42.1–43.8 %, inside the class's band, and the lift-off to about OSD 25 on the default curve (thr_mid 100, expo 48).
 - **A physics change:** a new model number, and every powered golden audited case by case.
+
+## D-175 The air is the flight's: temperature, elevation and humidity · Accepted
+From the pilot's close-the-physics scope (B2, change `w26-air-and-battery` 1.1).
+- **Decision:**
+  - A flight's setup carries its air: the temperature, the field's elevation and the relative humidity, each in its own log header entry.
+  - The setup will offer the season (Frost −15 °C, Cold 0 °C, Mild 15 °C, Hot 30 °C; no places) and the elevation from 0 to 2,000 m (task 1.6).
+- **The laws:**
+  - Density follows the ideal-gas law with humidity, and viscosity follows Sutherland's law, each as a ratio σ to the standard atmosphere's sea-level air.
+  - That air is Mild at 0 m. A flight in it, like every flight without an air, keeps every bit of its model.
+- **What σ reaches:**
+  - the rotors' thrust, torque and H-force, with the tables' coefficients held;
+  - every induced velocity;
+  - the body's, the coil's and a loose piece's drag;
+  - the line's air and the wash at the line and the stems;
+  - the drops' fall (σ^−0.4) and the motors' air.
+- **The motors** start at the air's temperature, their copper and magnets as cold as it.
+- **Rain below 0 °C is refused.** PRD-04 and APP-03 gain the two rows.
+- **Flown, matching the hand calculation** (`tools/flightbench/handcalc/air.py`):
+  - the hover's rotor speed × 0.948 in Frost and × 1.092 at 1,500 m with 3 kg, the current within 0.5 %;
+  - the hover command −2.75 and +4.92 points;
+  - full thrust on a full pack +5.3 % and −8.6 %;
+  - the vortex ring forms at a 9.5 % faster descent at 1,500 m.
+
+## D-176 What the air does not move · Accepted
+The limits of D-175, each by its number (`w26-air-and-battery` design §1).
+- **Held, each under its stated size:**
+  - The rotor tables' rpm axis is not re-read at an equal Reynolds number: C_T +0.8 % in Frost at most, under 0.2 point of command.
+  - The ring's and the wake's static C_T is the table's own in every air.
+  - The Prandtl number is held (0.6 %).
+  - The air is the field's at every height flown (−1.1 % at 120 m).
+  - Rain does not raise the humidity in the density (0.6 %).
+  - The wind's levels are the same in every air.
+  - The drops' density correction is the 0.4 power after Foote and du Toit (1969).
+- **Not modelled, and listed for the inventory:** frozen ground, the blades' and sockets' cold brittleness, the fiber's cold stiffness, ice, and the season's thermal stability.
