@@ -123,7 +123,7 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>
         /// The pose that sets the drone down on R01_A's roof by the rail (RackYaw, RackRadius): its roll found by bisection so the
-        /// left skid's lowest support and the rotor's blade 1 trailing edge (its capsule's underside at radius, from
+        /// left skid's lowest support (a drone without skids: its lowest support left of the centre) and the rotor's blade 1 trailing edge (its capsule's underside at radius, from
         /// props.blade's chord and pitch there) clear the roof (raycast) and the rail's top by the same gap.
         /// </summary>
         public static void RackPose(DroneSpec spec, out Double3 position, out Quat attitude, out double roll, double yaw = RackYaw, double radius = RackRadius,
@@ -149,6 +149,9 @@ namespace Fpv450.Sim.Tests
             // other, the trailing edge behind it and below the mid-chord.
             double ahead = spec.Motors[corner].Clockwise ? 1 : -1;
             Double3 edge = hub + new Double3(-radius, -off * st, -ahead * off * ct);
+            // The left side's supports: the skids drone's left skid, else the supports left of the body's centre (the four legs'
+            // left tips; drone.json has had no skid since its four legs, w17-four-legs).
+            int skidPart = spec.PartIndex("skid_left");
             double lo = 5 * DegToRad, hi = 80 * DegToRad;
             position = default;
             attitude = default;
@@ -162,7 +165,7 @@ namespace Fpv450.Sim.Tests
                 double skid = double.PositiveInfinity, roof = double.NegativeInfinity;
                 foreach (ContactShape s in shapes)
                 {
-                    if (s.Role != ContactRole.Support || s.Part != spec.PartIndex("skid_left")) continue;
+                    if (s.Role != ContactRole.Support || (skidPart >= 0 ? s.Part != skidPart : !(s.A.X < 0))) continue;
                     Double3 a = attitude.Rotate(s.A);
                     skid = DetMath.Min(skid, a.Y - s.Radius);
                     roof = DetMath.Max(roof, Roof(w, px + a.X, pz + a.Z));
