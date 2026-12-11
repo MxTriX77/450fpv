@@ -376,8 +376,8 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 74, 121, 81982, 0x7C8D292127451B2BUL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("golden powered", 74, 122, 81982, 0x8B75054AF9869378UL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x353C5B1DDCDCE0EAUL), // drone
@@ -421,8 +421,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 74, 121, 82399, 0x6D59F15C8708C351UL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("golden rain", 74, 122, 82399, 0x45590F946994E6A8UL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x353C5B1DDCDCE0EAUL), // drone
@@ -466,8 +466,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 74, 121, 91101, 0x09B1297A47A220C6UL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("golden contact", 74, 122, 91101, 0x23819835D1BB5DCBUL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x353C5B1DDCDCE0EAUL), // drone
@@ -511,8 +511,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 74, 121, 96969, 0xCB11B69B01DEB55AUL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("golden tether", 74, 122, 96970, 0xD99F3976AC0F4186UL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x353C5B1DDCDCE0EAUL), // drone
@@ -556,8 +556,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 74, 121, 96921, 0xBECC2F70F5D07E17UL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("golden range", 74, 122, 96921, 0xB70113DCA08717DEUL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x353C5B1DDCDCE0EAUL), // drone
@@ -601,8 +601,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 74, 121, 49166, 0x0EC6858C5408038AUL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("golden tumble", 74, 122, 49166, 0xE7E48590BD5E1109UL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x353C5B1DDCDCE0EAUL), // drone
@@ -646,8 +646,8 @@ namespace Fpv450.Sim.Tests
                 E(46,      1, 0xAF63BD4C8601B7DFUL), // bearing pull
                 E(43,      1, 0xAF63BD4C8601B7DFUL), // socket friction
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 74, 121, 115489, 0xCCE28B6843E60AB7UL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("pilot test-range", 74, 122, 115490, 0xFB0B10D13C6AA73DUL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x537DC182ECA04AD0UL), // drone
@@ -691,8 +691,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 74, 121, 289873, 0xA369B5B4127F8F73UL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("pilot farmland", 74, 122, 289874, 0x8BB764EF0A33A193UL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
                 E( 4,     43, 0x537DC182ECA04AD0UL), // drone
@@ -736,8 +736,8 @@ namespace Fpv450.Sim.Tests
                 E(46,     26, 0x9DC555261A9BCC5DUL), // bearing pull
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 74, 121, 137450, 0x918465CDCCABD6DCUL,
-                E( 1,     12, 0xEA708906BD7BB944UL), // flight
+            new Pin("pilot hunter-09", 74, 122, 137451, 0xF63FAEF3932C2A62UL,
+                E( 1,     12, 0x9AFF60C62FF24C47UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
                 E( 4,     43, 0x537DC182ECA04AD0UL), // drone
