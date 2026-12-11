@@ -43,3 +43,17 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphal
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
+# w27-prop-damage (model 116, docs/reviews/w27-prop-damage.md): the pilot's P47 and P48 stated as tests, red until the laws its
+# designs propose land; each turns green with the unit that builds it, which edits this list.
+# Red: on its side on dry crust at stick 0.4 the grinding rotors make 2 passes in 2 s, jam at 0.03 s and pack at 0.03 s (at least 20
+# passes and no pack inside 0.1 s expected): the resting disc settles 106 mm into the soil, so the first pass needs 92-124 J.
+Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
+# Red: a rotor held under 300 rpm at a command over 0.2 draws 94.7 A on average over 392 samples (at most 25 A expected: BLHeli_S's
+# low-rpm floor 25/255, about 22 A).
+Fpv450.Sim.Tests.PropDamageTests.AStalledMotorDrawsTheLowRpmLimit
+# Red: a root break in the hover pulls 299 N at the hub and logs 0 motor events in 1 s (a brinell expected: about 700 N on the
+# upper bearing against C0r 276 N).
+Fpv450.Sim.Tests.PropDamageTests.ARootBreakLoadsTheBearings
+# Red: at 10 m/s into masonry 8 edge-on passes (sin β 0.063-0.075) leave the tips at 122.7-125.6 mm where the face met them at
+# 12.7-119.6 mm (none past the face by more than a 2.86 mm station expected).
+Fpv450.Sim.Tests.PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace
