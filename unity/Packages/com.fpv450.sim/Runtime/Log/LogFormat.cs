@@ -1189,18 +1189,27 @@ namespace Fpv450.Sim.Log
         ///    where the push puts it, 119's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
         ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
         ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
-        /// 121: the standing line keeps its coating (w27-pilot-flight 1.8, p7d-tether design 27, on 120). The launch's station stands
+        /// 121: the class's plant on three blades (w27-pilot-flight 1.3d, D-171, D-174, on 120). drone.json's props tables are
+        ///    w26-aero-validation design 6.1's rule on T-MOTOR's V3115 rows of the HQ1050-3 (three motors averaged, the bench rpm
+        ///    rebased to the tables' reference air by D-161's equal Reynolds number), the inflow the APC 10x5E's measured runs with
+        ///    UIUC volume 2's mean three-blade difference (tools/flightbench/handcalc/prop_tables.py builds them); the motors'
+        ///    resistance_ohm 0.096 (derived: the makers' 50 and 60 % rows' chain) for 0.11; the prop parts 23.3 g (published: the
+        ///    HQ MacroQuad 10x5x3) for 16 g and the rotor_inertia_kg_m2 8.0e-5 (derived, the 23.3 g prop by m·D²) for 6.0e-5. The
+        ///    blade sheet and the blade count stay as before (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
+        ///    a new optional field DroneSpec checks the sheet against in place of the part. Logged in the header's drone, props and
+        ///    motors as before (no new field or tag); every powered flight moves: the 1.7 kg hover from 49.7 % of mixer to 42.3 %.
+        /// 122: the standing line keeps its coating (w27-pilot-flight 1.8, p7d-tether design 27, on 121). The launch's station stands
         ///    where the line it lays to the drone lies clear of every rigid world shape, behind the start or at the nearest bearing
-        ///    5 degrees apart that is (FiberLine.LaunchTurn), where model 120 laid it straight through whatever lay there (at the
-        ///    hunter-09 spawn 0.76 m of it 50-77 mm inside a concrete barrier: 383 of 402 standing flights cut by abrasion). A point
+        ///    5 degrees apart that is (FiberLine.LaunchTurn), where model 121 laid it straight through whatever lay there (at the
+        ///    hunter-09 spawn 0.76 m of it 50-77 mm inside a concrete barrier: 384 of 399 standing flights cut by abrasion on 120). A point
         ///    rubbed in place wears by Archard's volume, its scar widening as it deepens (pi.R.h^2 on crossed cylinders), where model
-        ///    120 kept the unworn Hertz pressure for the whole depth (7 times faster at 1 N, 720 at 1 mN). tether.json's coating is
+        ///    121 kept the unworn Hertz pressure for the whole depth (7 times faster at 1 N, 720 at 1 mN). tether.json's coating is
         ///    the published double-coated acrylate's, H 123 MPa, E 2079 MPa, nu 0.44 (Padilla Michel et al. 2015, Table 3; was
         ///    70.7 MPa, 1 GPa, 0.4 assumed), so straw and plastic wear it on the mild band. Logged as FlightSetup.TetherBeforeDesign27,
-        ///    last in the header's tether entry; a log without it flew 120's line. A flight whose lay crosses no shape and whose line
-        ///    wears none through steps as 120 did.
+        ///    last in the header's tether entry; a log without it flew 121's line. A flight whose lay crosses no shape and whose line
+        ///    wears none through steps as 121 did.
         /// </summary>
-        public const int ModelVersion = 121;
+        public const int ModelVersion = 122;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

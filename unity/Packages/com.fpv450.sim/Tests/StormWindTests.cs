@@ -429,6 +429,7 @@ namespace Fpv450.Sim.Tests
                 {
                     x.StormWithoutBurstStart = true;
                     x.Wind.Gaussian = true; // since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field
+                    GoldenFlights.WithModel119sPlant(x); // since model 121 (w27-pilot-flight 1.3d) on model 119's plant
                 });
             int parted = 0;
             while (parted < old.Count && parted < stormy.Count && old[parted] == stormy[parted]) parted++;

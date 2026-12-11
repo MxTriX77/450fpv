@@ -114,6 +114,19 @@ def test_t_motors_v3115_rows_agree_with_themselves():
             assert 0.017 < number(row, "torque_nm") / (thrust * 9.80665 / 1000) < 0.019
 
 
+def test_hobbywings_rows_agree_with_themselves():
+    rows = rows_of("prop/hobbywing-xrotor-3115-hq-10x5x3-static.csv")
+    assert [int(r["throttle_pct"]) for r in rows] == list(range(40, 101, 10))
+    for row, after in zip(rows, rows[1:] + [None]):
+        amps, power, thrust = (number(row, c) for c in ("supply_current_a", "power_electric_w", "thrust_g"))
+        # The power is the block's 24 V times the current printed to 0.1 A (half a step is 1.2 W), the watts to the watt;
+        # the thrust per watt is printed to 0.01.
+        assert abs(power - number(row, "supply_v") * amps) <= 24 * 0.05 + 0.5
+        assert number(row, "efficiency_g_per_w") == pytest.approx(thrust / power, abs=0.005 + thrust * 0.5 / power ** 2)
+        if after:
+            assert number(after, "rpm") > number(row, "rpm") and number(after, "thrust_g") > thrust
+
+
 def test_a_computed_static_thrust_is_its_coefficient():
     for row in rows_of("prop/apc-computed-static.csv"):
         n = number(row, "rpm") / 60
