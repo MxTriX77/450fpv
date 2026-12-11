@@ -847,9 +847,10 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The motors' bells (p7f-damage 1.5, MotorBell; FlightCore, with ContactSpec.MotorBell and Motors): from then on a contact
         /// on a motor sphere's turning band slides on the bell's surface while its rotor turns, its moment and the magnets' rub go
-        /// to the rotor (Propulsion.SetMotor) and its ring dents past its collapse load (MotorDamaged).
+        /// to the rotor (Propulsion.SetMotor) and its ring dents past its collapse load (MotorDamaged). random draws the shafts'
+        /// bearings' lives (MotorShaft, with ContactSpec.BearingPull).
         /// </summary>
-        public void AttachBells(Propulsion propulsion, PropulsionSpec spec)
+        public void AttachBells(Propulsion propulsion, PropulsionSpec spec, FlightRandom random)
         {
             if (!_spec.MotorBell || _spec.Motors == null) return;
             _bells = new MotorBell(_spec, _shapes, propulsion, spec);
@@ -860,7 +861,7 @@ namespace Fpv450.Sim.Contact
             if (_spec.MotorHeat) _health = _bells.Health = new MotorHealth(_spec, propulsion, _bells);
             // The shafts and bearings (p7f-damage 1.6): the bells' and the resting blades' loads, the strikes' (PropStrikes).
             if (!_spec.MotorShaft || spec.Rotor == null) return;
-            _shafts = new MotorShaft(_spec, propulsion, spec, _bells);
+            _shafts = new MotorShaft(_spec, propulsion, spec, _bells, random);
             _bells.Shaft = _shafts;
         }
 
@@ -1354,7 +1355,7 @@ namespace Fpv450.Sim.Contact
                 }
             }
 
-            _shafts?.Finish(s, events);
+            _shafts?.Finish(s, _pass, events); // each pass's loads over its own revolutions (the pass's h)
             if (_lastPass) _bells?.Finish(s, _dt, ref trace, events); // the step's bells into the rotors, once a step (Step)
             if (series) LegSums(s, axis, com, ref f, ref m, ref load, ref touching, ref strongest, ref strongestPair, ref strongestForce, events);
             LegTrace(ref trace);

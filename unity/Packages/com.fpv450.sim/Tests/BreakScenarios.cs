@@ -56,6 +56,11 @@ namespace Fpv450.Sim.Tests
             public double ArmLoad, Twist, Bend, BrokeAt;
             public int MotorEvents;
 
+            /// <summary>The cut corner's bearings at the end (MotorShaft, w27-pilot-flight 1.7): the upper's and the lower's dents, m,
+            /// the largest radial loads they passed, N, their drag at the rotor's thrust, N·m, and the shares of their drawn fatigue
+            /// lives spent (Miner's sums), with those lives over L10.</summary>
+            public double DentUpper, DentLower, PeakUpper, PeakLower, BearingDrag, SpentUpper, SpentLower, LifeUpper, LifeLower;
+
             /// <summary>The roll and pitch P, D and I terms' largest magnitude after the cut, PID units, and the same before.</summary>
             public double PPeak, DPeak, IPeak, PBefore, DBefore, IBefore;
 
@@ -68,12 +73,13 @@ namespace Fpv450.Sim.Tests
                 + $"wind {Winding:F0} °C; upset {Upset:F1}°{(double.IsNaN(UpsetAt) ? "" : $" (45° at {UpsetAt:F2} s)")}, drop {Drop:F2} m (end {DropEnd:F2}), yaw {YawPeak:F0}°/s peak, "
                 + $"{YawEnd:F0} at the end, heading {Heading:F0}°; rates {RateRmsBefore:F1} -> {RateRms:F1} °/s RMS, gyro peak {GyroPeak:F0}°/s; camera {BandBefore:F2} -> {Band:F2} m/s²; "
                 + $"arm load {ArmLoad:F3}, twist {Twist:F2}°, bend {Bend:F2} mm{(double.IsNaN(BrokeAt) ? "" : $", BROKE at {BrokeAt:F2} s")}, {MotorEvents} motor events; "
+                + $"bearings {DentUpper * 1e6:F2} / {DentLower * 1e6:F2} µm at {PeakUpper:F0} / {PeakLower:F0} N, drag {BearingDrag:E1} N·m, life spent {SpentUpper:E1} / {SpentLower:E1} of {LifeUpper:F2} / {LifeLower:F2} L10; "
                 + $"P {PBefore:F0} -> {PPeak:F0}, D {DBefore:F0} -> {DPeak:F0}, I {IBefore:F0} -> {IPeak:F0}");
         }
 
         /// <summary>The flight's setup on a seed: LossScenarios' at GrindScenarios.Payload (the hover's effects, the sensors, the
         /// motors' heat), with the session's placement, ground effect and interference, the legs' stiffness drawn and the
-        /// pilot's settings.</summary>
+        /// pilot's settings. Fly's edit then changes it (a known-wrong's switch).</summary>
         public static FlightSetup Setup(DroneSpec spec, ulong seed)
         {
             FlightSetup s = LossScenarios.Setup(spec, seed, GrindScenarios.Payload, false);
@@ -86,10 +92,12 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>One flight: the hover (or the cruise's run-up), blade 0 of corner cut back to the cut's tip, After s flown on by
-        /// SimPilot. stepped sees the core and the time since the cut after each step (a table's).</summary>
-        public static Result Fly(DroneSpec spec, int corner, int cut, bool cruising, ulong seed, double after = After, Action<FlightCore, double> stepped = null)
+        /// SimPilot. stepped sees the core and the time since the cut after each step (a table's); edit changes the setup first.</summary>
+        public static Result Fly(DroneSpec spec, int corner, int cut, bool cruising, ulong seed, double after = After, Action<FlightCore, double> stepped = null,
+            Action<FlightSetup> edit = null)
         {
             FlightSetup setup = Setup(spec, seed);
+            edit?.Invoke(setup);
             var core = new FlightCore(setup);
             CrosswindScenario.Arm(core);
             var pilot = new SimPilot(core.Controller, setup.StartPosition);
@@ -178,6 +186,19 @@ namespace Fpv450.Sim.Tests
             r.RateRms = Math.Sqrt(rates);
             r.Band = Math.Sqrt(band);
             r.MotorEvents = motorEvents;
+            MotorShaft shafts = core.Contacts?.Shafts;
+            if (shafts != null)
+            {
+                r.DentUpper = shafts.DentUpper(corner);
+                r.DentLower = shafts.DentLower(corner);
+                r.PeakUpper = shafts.PeakUpper(corner);
+                r.PeakLower = shafts.PeakLower(corner);
+                r.BearingDrag = shafts.BearingDrag(corner, p.Thrust(corner));
+                r.SpentUpper = shafts.SpentUpper(corner);
+                r.SpentLower = shafts.SpentLower(corner);
+                r.LifeUpper = shafts.LifeUpper(corner);
+                r.LifeLower = shafts.LifeLower(corner);
+            }
             return r;
         }
             // ---- (c) Strikes a pilot expects to break a blade -------------------------------------------------------------------

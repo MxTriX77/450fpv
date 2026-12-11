@@ -1164,17 +1164,28 @@ namespace Fpv450.Sim.Log
         ///    D-146's, its spells bit for bit, read from that point. Logged as the storm preset's start_in_burst
         ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
         ///    flight without the storm steps as 116 did; the storm golden moves.
+        /// 118: a broken blade loads its
+        ///    bearings (w27-pilot-flight 1.7, design B, on 117). Each step the rotor's own unbalance, its lost material's pull ω²·U
+        ///    (DamagedRotor) and its bent shaft's (the prop's at the hub, the bell's at its centre), joins the contacts' loads on
+        ///    MotorShaft's statics: a root break's 300 N at hover puts 2.33·F, 700 N, on the upper bearing and 1.33·F on the lower,
+        ///    past the 685ZZ's C0r of 276 N, so both brinell in the first step, where model 117 logged no motor event in 60 s. Below
+        ///    and past C0r each bearing's radial load spends its fatigue life by Miner's rule, L10 = (C_r/P)³·10⁶ revolutions (ISO
+        ///    281), each life drawn at the start from the new stream motor.bearing_life (ISO 281:2007's Weibull, slope 1.5, minimum
+        ///    0.05·L10); a bearing that spends it logs MotorDamaged band 9 (upper) or 10 (lower). Logged as ContactSpec.BearingPull
+        ///    with the lives' spread in its own header entry (46); a log without it flew 117's bearings. A flight with no lost
+        ///    material and no bent shaft steps as 117 did.
         /// 119: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
-        ///    117; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        ///    118; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
         ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
         ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
-        ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth); one world sweep a step,
-        ///    the 1 ms step itself unchanged (PHB-01). The one pass met a touch only at the step's start after it and read the leg's
+        ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth), the bearings' lives
+        ///    spent over each pass's revolutions at its loads (MotorShaft.Finish); one world sweep a step, the 1 ms step itself
+        ///    unchanged (PHB-01). The one pass met a touch only at the step's start after it and read the leg's
         ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
         ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
         ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
         ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
-        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 117 did.
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 118 did.
         /// </summary>
         public const int ModelVersion = 119;
 

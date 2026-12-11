@@ -465,6 +465,24 @@ namespace Fpv450.Sim.Contact
         public double BearingFriction = 0.0015, BearingDentDrag = 1;
 
         /// <summary>
+        /// The rotor's own unbalance loads its bearings, and they fatigue (w27-pilot-flight 1.7, design B, MotorShaft): each step its
+        /// lost material's pull ω²·U (DamagedRotor) and its bent shaft's (the prop's at the hub, the bell's at its centre) join the
+        /// contacts' loads on the shaft and its two bearings (the brinell law, the bend, the break), and each bearing's radial load
+        /// spends its drawn fatigue life (Lundberg–Palmgren, ISO 281). false: model 117's, the known-wrong: the bearings read the
+        /// strikes and the contacts only and never tire, so a root break's 300 N pull at the hub left them sound. The header records
+        /// it with the life's spread in its own entry (tag 46); a log without it flew model 117's.
+        /// </summary>
+        public bool BearingPull = true;
+
+        /// <summary>
+        /// The bearings' fatigue life's scatter about its rated life L10 (motor.bearing_life, ISO 281:2007's a1): a three-parameter
+        /// Weibull of slope 1.5 for ball bearings (published) with a minimum life of 0.05·L10 (published), drawn per bearing as
+        /// a1 = 0.05 + 0.95·(ln(1/(1 − F))/ln(1/0.9))^(1/1.5), F uniform below BearingLifeTail: 0.999 (assumed, the bound: the
+        /// longest-lived bearing in a thousand, 15.5·L10).
+        /// </summary>
+        public double BearingLifeSlope = 1.5, BearingLifeMinimum = 0.05, BearingLifeTail = 0.999;
+
+        /// <summary>
         /// The motors' heat and dirt (p7f-damage 1.6b, design 17, D-083, MotorHealth): each motor's windings and its stator and bell
         /// as two thermal nodes, I²R from its real current, cooled by its own spin's air and by conduction; Kt falls with the
         /// magnets' heat, the insulation fails at its rating (a coil shorts) and breaks down (the motor fails); soil the bell scrapes

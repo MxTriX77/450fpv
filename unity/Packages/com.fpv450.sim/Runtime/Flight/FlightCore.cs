@@ -496,7 +496,7 @@ namespace Fpv450.Sim.Flight
                     _propulsion.BackSpeed = setup.Contacts.BladeRestSpeed;
                 }
                 // The motors' bells (p7f-damage 1.5): a contact on a turning bell drags its rotor, dents its ring and rubs its gap.
-                if (_propulsion != null) _contacts.AttachBells(_propulsion, setup.Propulsion);
+                if (_propulsion != null) _contacts.AttachBells(_propulsion, setup.Propulsion, Random);
                 // Four legs (w17-four-legs design 4): a start standing on the ground is set down, each tip to its drawn depth, at rest on
                 // everything that reaches the ground (w24-flight-fixes 1.1).
                 Contact.SetDownOutcome start = _contacts.SetDown(ref _state, _mass.Properties);
