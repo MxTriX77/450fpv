@@ -13,6 +13,9 @@
 
   <ItemGroup>
     <ProjectReference Include="../simcore/simcore.csproj" />
+    <!-- The flight session, the settings store and the OSD (inputcore), so the liftoff-yaw case flies the pilot's settings file through the
+         game's own chain: FcSettingsStore, SessionSetup.Build, FlightOsd.ThrottlePercent (w27). -->
+    <ProjectReference Include="../inputcore/inputcore.csproj" />
   </ItemGroup>
 
   <!-- The powered golden flight the suite pins too, so .NET Release here and the suite on .NET and Mono share it. -->

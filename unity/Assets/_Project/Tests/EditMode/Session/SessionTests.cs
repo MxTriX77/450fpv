@@ -2123,6 +2123,44 @@ namespace Fpv450.Tests.Session
             Assert.That(loaded.Settings.roll_srate, Is.EqualTo(30));
         }
 
+        // w27 (docs/reviews/w27-liftoff-yaw.md): the pilot's own fc-settings.json, the text the Calibrate screen saved (format 3,
+        // its eleven rows: roll and pitch 5 / 22 / 45, yaw 8 / 24 / 20, thr_mid 12, thr_expo 12), is read from the profile with no
+        // problem and is what the flight flies: the session's setup hands it to the flight core unchanged, the rest the player
+        // default's; Betaflight's numbers come out of it (220 and 240 °/s at full stick; the OSD's 42 %, rcData 1449 µs, a
+        // throttle command of 1387.6 µs on 12 / 12's table 1369 → 1462).
+        [Test]
+        public void ThePilotsSettingsFileIsTheOneFlown()
+        {
+            const string file = "{\n  \"format\": \"fpv450 fc settings 3\",\n  \"settings\": {\n"
+                + "    \"roll_rc_rate\": 5,\n    \"roll_srate\": 22,\n    \"roll_expo\": 45,\n"
+                + "    \"pitch_rc_rate\": 5,\n    \"pitch_srate\": 22,\n    \"pitch_expo\": 45,\n"
+                + "    \"yaw_rc_rate\": 8,\n    \"yaw_srate\": 24,\n    \"yaw_expo\": 20,\n"
+                + "    \"thr_mid\": 12,\n    \"thr_expo\": 12\n  }\n}\n";
+            double[] expected = { 5, 22, 45, 5, 22, 45, 8, 24, 20, 12, 12 };
+            string profile = Path.Combine(_dir, "profile");
+            Directory.CreateDirectory(profile);
+            File.WriteAllText(FcSettingsStore.PathIn(profile), file);
+            var problems = new List<string>();
+            SessionInputs inputs = SessionInputs.FromProfile(profile, _spec, _materials, _materialsHash, problems);
+            var core = new FlightCore(SessionSetup.Build(inputs, 0x450F, out _, out _));
+            FcSettings flown = core.Settings, rest = FcSettingsStore.PlayerDefault;
+            Clauses.All(clause =>
+            {
+                clause.That(problems, Is.Empty, "the file reads with no problem");
+                clause.That(FcSettingRow.Rows.Length, Is.EqualTo(expected.Length), "the screen's rows");
+                for (int k = 0; k < FcSettingRow.Rows.Length; k++)
+                {
+                    FcSettingRow row = FcSettingRow.Rows[k];
+                    clause.That(row.Get(flown), Is.EqualTo(expected[k]), row.Name + " flown as the file holds it");
+                    row.Set(ref rest, expected[k]);
+                }
+                clause.That(flown, Is.EqualTo(rest), "the rest the player default's");
+                clause.That(core.Controller.SetpointOf(0, 1), Is.EqualTo(220).Within(1e-9), "roll at full stick, °/s");
+                clause.That(core.Controller.SetpointOf(2, 1), Is.EqualTo(240).Within(1e-9), "yaw at full stick, °/s");
+                clause.That(core.Controller.ThrottleCommandOf(0.449), Is.EqualTo(1387.6).Within(1e-9), "the OSD's 42 % on 12 / 12");
+            });
+        }
+
         // ---- The keyboard -----------------------------------------------------------------------------------------------
 
         [Test]

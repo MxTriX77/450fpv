@@ -139,13 +139,19 @@ namespace Fpv450.App
         double _lastT = double.NaN;
         Vector3 _lastCamera, _velocity;
 
+        /// <param name="camera">The camera (world m) and <paramref name="t"/> the flight time (s) the field starts at: the wind's mean
+        /// helper centres its first snapshots there before the first Draw gives it the frame's (else the near grass's first, held 4 s,
+        /// was centred on the world's origin).</param>
         /// <param name="threads">False: no helper threads; each Draw computes the snapshots its time needs and ticks the wash grids
         /// itself first, one after the other (the EditMode suite's port check, frame by frame).</param>
         /// <param name="pieces">The pieces in the air (1.4), stepped on the coarse grid's helper right after each of its ticks, in its
         /// air and on its ground; null for none.</param>
         public PlantField(PlantMechanics[] mechanics, WindField wind, IWorldQuery world, PoseBuffer poses, PlantWash fine, PlantWash coarse,
-            ComputeShader shader, bool threads = true, PlantPieces pieces = null)
+            ComputeShader shader, Vector3 camera, double t, bool threads = true, PlantPieces pieces = null)
         {
+            _nowBits = BitConverter.DoubleToInt64Bits(t);
+            _cameraXBits = BitConverter.DoubleToInt64Bits(camera.x);
+            _cameraZBits = BitConverter.DoubleToInt64Bits(camera.z);
             _threads = threads;
             _pieces = coarse != null ? pieces : null;
             _m = mechanics;
