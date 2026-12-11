@@ -143,7 +143,7 @@ namespace Fpv450.Sim.Tests
             byte[] log = Fly(new ReportingHost(), true, out LogHeader written);
             FlightSummary s = FlightSummary.Read(new MemoryStream(log));
             Assert.That(s.Complete, s.CutReason);
-            Assert.That(s.Header.FormatVersion, Is.EqualTo(74));
+            Assert.That(s.Header.FormatVersion, Is.EqualTo(75));
 
             HostState start = s.Header.Host;
             Assert.That(start, Is.Not.Null, "the host state entry");

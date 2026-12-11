@@ -103,8 +103,9 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>A log's blocks from byte from to byte to as format 73 (and 72, 69) wrote them: each step record its first
-        /// LogFormat.Model112StepSize bytes (w26-pid-wobble 1.2's loop terms follow them), every other block as it is.</summary>
-        public static void WriteFormat73Blocks(Stream into, byte[] log, int from, int to)
+        /// LogFormat.Model112StepSize bytes (w26-pid-wobble 1.2's loop terms follow them), every other block as it is. With size
+        /// LogFormat.Model120StepSize, as format 74 wrote them (w26-air-and-battery 1.2's packs follow them).</summary>
+        public static void WriteFormat73Blocks(Stream into, byte[] log, int from, int to, int size = LogFormat.Model112StepSize)
         {
             var head = new byte[LogFormat.BlockHeaderSize];
             for (int at = from; at < to;)
@@ -113,9 +114,9 @@ namespace Fpv450.Sim.Tests
                 int length = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(log.AsSpan(at + 2));
                 if (kind == LogFormat.StepBlock && length == LogFormat.StepSize)
                 {
-                    LogFormat.EncodeBlockHeader(head, kind, LogFormat.Model112StepSize);
+                    LogFormat.EncodeBlockHeader(head, kind, size);
                     into.Write(head, 0, head.Length);
-                    into.Write(log, at + LogFormat.BlockHeaderSize, LogFormat.Model112StepSize);
+                    into.Write(log, at + LogFormat.BlockHeaderSize, size);
                 }
                 else into.Write(log, at, LogFormat.BlockHeaderSize + length);
                 at += LogFormat.BlockHeaderSize + length;
@@ -580,7 +581,68 @@ namespace Fpv450.Sim.Tests
             format69[8] = 70;
             FlightSummary other = FlightSummary.Read(new MemoryStream(format69));
             Assert.That(other.Header, Is.Null);
-            StringAssert.Contains("format is version 70; this build reads versions 73, 72 and 69", other.HeaderProblem);
+            StringAssert.Contains("format is version 70; this build reads versions 74, 73, 72 and 69", other.HeaderProblem);
+        }
+
+        // w26-air-and-battery 1.2's "old logs still read": a format-74 log (each record its first 3608 bytes, before the packs' cells;
+        // a flight on packs without the cell block, as every format-74 flight was) reads whole and replays bit for bit.
+        [Test]
+        public void AFormat74LogStillReads()
+        {
+            var log = new MemoryStream();
+            LogHeader header = Record(log, 300);
+            byte[] bytes = log.ToArray();
+            long headerLength = header.Length;
+            header.FormatVersion = LogFormat.Format74;
+            header.StepFields = LogFormat.Format74StepFields;
+            byte[] head = header.Encode();
+            var old = new MemoryStream();
+            old.Write(head, 0, head.Length);
+            WriteFormat73Blocks(old, bytes, (int)headerLength, bytes.Length, LogFormat.Model120StepSize);
+            byte[] format74 = old.ToArray();
+            Assert.That(BitConverter.ToUInt32(format74, 8), Is.EqualTo((uint)LogFormat.Format74), "the prologue's version");
+
+            FlightSummary s = FlightSummary.Read(new MemoryStream(format74));
+            Assert.That(s.HeaderProblem, Is.Null);
+            Assert.That(s.Complete, s.CutReason);
+            Assert.That((s.Steps, s.End.Steps), Is.EqualTo((300L, 300L)));
+            var text = new StringWriter();
+            s.Print(text);
+            StringAssert.Contains("format 74, model " + LogFormat.ModelVersion, text.ToString());
+            ReplayResult r = FlightReplay.Run(new MemoryStream(format74), OpenWorld, BootstrapDrone.Spec().ContentHash);
+            Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
+            Assert.That(r.Steps, Is.EqualTo(300));
+        }
+
+        // w26-air-and-battery 1.2: the header's battery entry carries each pack's cell block, every field and table point, and the
+        // setup's start temperature; a flight of packs without the block writes no entry and reads back without cells.
+        [Test]
+        public void TheHeaderCarriesTheCells()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = Setup(spec);
+            setup.StartPackTemperature = 20;
+            var core = new FlightCore(setup);
+            LogHeader back = LogHeader.Read(new MemoryStream(Header(setup, core, spec).Encode()));
+            Assert.That(back.Unknown, Is.Empty);
+            Assert.That(back.StartPackTemperature, Is.EqualTo(20));
+            for (int k = 0; k < 2; k++)
+            {
+                CellSpec a = setup.Propulsion.Packs[k].Cell, b = back.Propulsion.Packs[k].Cell;
+                Assert.That(b, Is.Not.Null.And.Not.SameAs(a), "packs[" + k + "]'s cells");
+                foreach (string f in LogHeader.CellFieldsLogged)
+                {
+                    FieldInfo info = typeof(CellSpec).GetField(f);
+                    Assert.That(info.GetValue(b), Is.EqualTo(info.GetValue(a)), "packs[" + k + "].cell." + f);
+                }
+            }
+            Assert.That(core.State.PackTemperature0, Is.EqualTo(20), "the flight starts there");
+
+            FlightSetup plain = Setup(spec);
+            GoldenFlights.WithoutTheCells(plain);
+            LogHeader none = LogHeader.Read(new MemoryStream(Header(plain, new FlightCore(plain), spec).Encode()));
+            Assert.That(none.Propulsion.Packs[0].Cell, Is.Null, "no block, no cells");
+            Assert.That(double.IsNaN(none.StartPackTemperature), Is.True, "and the unset start");
         }
 
         [Test]
@@ -961,6 +1023,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(InstanceFields(typeof(DroneMotor)), Is.EquivalentTo(LogHeader.MotorFieldsLogged));
             Assert.That(InstanceFields(typeof(DroneProps)), Is.EquivalentTo(LogHeader.PropsFieldsLogged));
             Assert.That(InstanceFields(typeof(DronePack)), Is.EquivalentTo(LogHeader.PackFieldsLogged));
+            Assert.That(InstanceFields(typeof(CellSpec)), Is.EquivalentTo(LogHeader.CellFieldsLogged));
             Assert.That(InstanceFields(typeof(AeroSpec)), Is.EquivalentTo(LogHeader.AeroFieldsLogged));
             Assert.That(InstanceFields(typeof(WindSetup)), Is.EquivalentTo(LogHeader.WindFieldsLogged));
             Assert.That(InstanceFields(typeof(MotorAsymmetry)), Is.EquivalentTo(LogHeader.AsymmetryFieldsLogged));
@@ -981,7 +1044,8 @@ namespace Fpv450.Sim.Tests
             Assert.That(InstanceFields(typeof(AirSpec)), Is.EquivalentTo(LogHeader.AirFieldsLogged));
 
             foreach ((LogField[] fields, int size) in new[] { (LogFormat.StepFields, LogFormat.StepSize), (LogFormat.EventFields, LogFormat.EventSize),
-                         (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize) })
+                         (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize),
+                         (LogFormat.Format74StepFields, LogFormat.Model120StepSize) })
             {
                 int at = 0;
                 foreach (LogField f in fields)
@@ -991,10 +1055,14 @@ namespace Fpv450.Sim.Tests
                 }
                 Assert.That(at, Is.EqualTo(size));
             }
-            // Format 74's record is format 73's and the loop's three terms after it (w26-pid-wobble 1.2).
+            // Format 74's record is format 73's and the loop's three terms after it (w26-pid-wobble 1.2); format 75's is format 74's
+            // and the packs' pairs and temperatures after it (w26-air-and-battery 1.2).
             for (int i = 0; i < LogFormat.Format73StepFields.Length; i++)
-                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format73StepFields[i].Name, LogFormat.Format73StepFields[i].Offset)));
-            Assert.That(LogFormat.StepFields.Length - LogFormat.Format73StepFields.Length, Is.EqualTo(9), "fc.pterm, fc.dterm and fc.fterm, three axes each");
+                Assert.That((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset), Is.EqualTo((LogFormat.Format73StepFields[i].Name, LogFormat.Format73StepFields[i].Offset)));
+            Assert.That(LogFormat.Format74StepFields.Length - LogFormat.Format73StepFields.Length, Is.EqualTo(9), "fc.pterm, fc.dterm and fc.fterm, three axes each");
+            for (int i = 0; i < LogFormat.Format74StepFields.Length; i++)
+                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset)));
+            Assert.That(LogFormat.StepFields.Length - LogFormat.Format74StepFields.Length, Is.EqualTo(6), "each pack's two pairs and its temperature");
 
             // Every field of a step and an event, each a distinct value, through the encoder and back.
             var s = new FlightState

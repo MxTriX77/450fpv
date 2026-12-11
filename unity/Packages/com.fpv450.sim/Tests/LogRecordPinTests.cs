@@ -387,18 +387,21 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 74, ModelVersion 113 ----
+        // ---- the pins: LogFormat.Version 75, ModelVersion 121 ----
+        // Format 75 (w26-air-and-battery 1.2, model 121), audited: the step record gains each pack's two pair voltages and its temperature
+        // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
         // the fields the filler gives a value: a field added to a block's structs is named until it is listed here, so a format step's
         // re-record shows its new fields by name. The close block's pin is the 10 MHz clock's. PinnedFormat is no const: compared with
         // LogFormat.Version, a const's branch is dropped code.
-        static readonly int PinnedFormat = 74;
+        static readonly int PinnedFormat = 75;
 
         static readonly string[] Roster =
         {
             "FlightState: Step Position Velocity Attitude BodyRate Armed RotorSpeed EscCommand PackCharge0 PackCharge1 Fc EscLimited",
             "FlightState: Crashed RotorAngle RingInflow RingThrust RingLatched WashInflow WakeInflow InterferenceShare ModeShape",
-            "FlightState: ModeRate BladeStrikes ArmBend ArmBendRate ArmTwist ArmTwistRate ArmBroken",
+            "FlightState: ModeRate BladeStrikes ArmBend ArmBendRate ArmTwist ArmTwistRate ArmBroken PackPairFast0 PackPairFast1",
+            "FlightState: PackPairSlow0 PackPairSlow1 PackTemperature0 PackTemperature1",
             "Double3: X Y Z",
             "Quat: X Y Z W",
             "Corners: RearRight FrontRight RearLeft FrontLeft",
@@ -430,7 +433,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 3612, 0xDFE01E0623C72F5BUL),
+            new Pin("step", 3660, 0xA025093FAEE4A5EAUL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),
