@@ -9,10 +9,17 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - **Files:** `Scripts/Input/Radio/FcSettingsStore.cs` (`PlayerDefault`, format 4, the rows), the Calibrate screen and its tests.
   - The 4UMA yaw PIDs come from the pilot's FpvPrep config, read only. No hardware id goes into the repo.
   - **Proof:** the yaw step (fb `--liftoff-yaw`); the format-3 file test; the screen's rows within Betaflight's ranges; Unity EditMode.
-- [ ] 1.3 [physics-engineer] **The class's plant** (D-171; spec "The drone hovers and lifts off where the heavy class does"). Complex.
-  - **First, a design note** `docs/reviews/w27-propulsion.md`: the prop (photo T's two blades against the class's benches), the winding and the pack, each with its source, and the expected hover per cargo.
-  - **Then:** `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 as that change's tasks say, ticked there.
-  - **Proof:** the hover and lift-off scenarios; `fb --liftoff-yaw` before and after; every powered golden audited.
+- [ ] 1.3 [physics-engineer] **The class's plant, on three blades** (D-171, D-174; spec "The drone hovers and lifts off where the heavy class does"). Complex.
+  - [x] **The design note** `docs/reviews/w27-propulsion.md` (#401). The motor stays the 3115 900 KV, with R 0.11 → 0.096 Ω (the makers' 50 and 60 % rows). D-069's pack stands. Photo T was then found three-blade (D-174).
+  - [ ] **1.3a [reference-analyst] The drone sheet's props, read again.** Letter T's Props row in `docs/object-sheets/drone.md`: three blades; the diameter from one blade's radius; the planform and the hub; DRN-02's tip-to-tip spans re-derived.
+  - [ ] **1.3b [physics-engineer] A measured three-blade 10-inch.** Find and digitise a measured three-blade 10 × 5-class prop: static thrust and torque by rpm with the bench's air density, the advancing runs where they exist, and the geometry and mass. Into `data/prop/` in the README's format, with `w26-aero-validation` 1.3's rules. Downloads are approved by the orchestrator first.
+  - [ ] **1.3c [asset-artist] The drawn props, three blades**, from 1.3a's sheet: the generator's params, the review sheet, and the physics metadata authored with them.
+  - [ ] **1.3d [physics-engineer] The plant built:**
+    - `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there;
+    - the blade count 3 in the blade sheet, flapping, damage and strikes;
+    - the prop's mass and inertia;
+    - R 0.096 Ω.
+    - **Proof:** the hover and lift-off scenarios; `fb --liftoff-yaw` before and after; every powered golden audited.
 - [ ] 1.4 [physics-engineer] **Gusts at the height's own mean** (`w27-gusts.md` design 1). **Deferred** (the orchestrator, 2026-12-11).
   - Design 1 as written is non-stationary: two hubs 5.5 cm apart in height lose their shared eddies within a minute, and it fails its own test (0.682 against the 0.75–1.25 band).
   - The correct forms (convection classes, Mann's lifetimes) cost about 1.9× the wind's main term, need the plants' GPU port changed, and make the drone calmer (about 0.85×).
