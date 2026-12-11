@@ -262,7 +262,7 @@ namespace Fpv450.Sim.Flight
         /// without the cell block have no temperature.</summary>
         public double StartPackTemperature = double.NaN;
 
-        /// <summary>The flight's air (w26-air-and-battery 1.1, D-TBD-a; Air): its temperature, the field's elevation and the humidity.
+        /// <summary>The flight's air (w26-air-and-battery 1.1, D-175; Air): its temperature, the field's elevation and the humidity.
         /// The core applies it to its own copies of the specs before it builds anything (FlightCore.Air); the setup's specs are never
         /// changed, and the header's air entry records it beside them. Null: the specs' own air, untouched (drone.json's 1.225 kg/m³,
         /// tether.json's air rows, the motors' 15 °C), as every flight before it, a bench and the goldens fly. The reference AirSpec

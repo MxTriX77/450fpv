@@ -248,12 +248,14 @@ namespace Fpv450.Sim.Tests
         /// Twenty-six timber battens (50 × 50 mm, 2 m long across the path, every 0.4 m from x = 1 to 11 m, their tops alternately
         /// 0.30 and 0.35 m over the stub's floor), placed at the start; the drone climbs to 2 m, flies out along +x at 2 m/s over
         /// them to x = 12 m and hovers there to 16 s, its line paying out and falling onto them. With design 24 a contact node
-        /// outranks a free one; FlightSetup.TetherFullChainRefuses flies model 105's chain.
+        /// outranks a free one; FlightSetup.TetherFullChainRefuses flies model 105's chain. edit changes the setup last (the air a
+        /// kept audit flies).
         /// </summary>
-        public static Battens OverBattens(DroneSpec spec, bool knownWrong)
+        public static Battens OverBattens(DroneSpec spec, bool knownWrong, Action<FlightSetup> edit = null)
         {
             FlightSetup setup = TetherScenarios.Setup(spec);
             setup.TetherFullChainRefuses = knownWrong;
+            edit?.Invoke(setup);
             double stand = TetherScenarios.Stand(setup), r = LineRadius;
             var b = new Battens();
             var ids = new HashSet<int>();

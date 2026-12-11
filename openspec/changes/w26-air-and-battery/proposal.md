@@ -1,6 +1,6 @@
 # Proposal: w26-air-and-battery
 
-Tier: Complex (D-033). Owner: physics-engineer. Reviewers: qa-engineer (the scenarios, the golden audits), game-developer (the setup's rows). Requirements: PHB-03, PHY-11, PHY-17, PHY-24, PRD-04, APP-03, APP-05, OSD-03, LOG-01, LOG-02, LOG-03, PLT-04, TST-02, TST-03, TST-06. VISION §2 (the physics is the product) and §3 (the settings stay few). Decisions: D-152 (the w26 scope's own line), D-024, D-066, D-072, D-149; proposed here as `D-TBD-a` to `D-TBD-d` (design §5).
+Tier: Complex (D-033). Owner: physics-engineer. Reviewers: qa-engineer (the scenarios, the golden audits), game-developer (the setup's rows). Requirements: PHB-03, PHY-11, PHY-17, PHY-24, PRD-04, APP-03, APP-05, OSD-03, LOG-01, LOG-02, LOG-03, PLT-04, TST-02, TST-03, TST-06. VISION §2 (the physics is the product) and §3 (the settings stay few). Decisions: D-152 (the w26 scope's own line), D-024, D-066, D-072, D-149; proposed here as `D-175`, `D-176`, `D-TBD-c` and `D-TBD-d` (design §5).
 
 The scope is the pilot's "close the physics" prompt, areas B2 (temperature and altitude), B3 (battery) and B5 (rain on the props). Design only: nothing was built or run.
 
@@ -30,4 +30,4 @@ The scope is the pilot's "close the physics" prompt, areas B2 (temperature and a
 - `air-and-battery`: the flight's air and its reach, the pack's circuit and temperature, and the rain on the props' verdict.
 
 ### Modified Capabilities
-- None in the main specs. `docs/requirements.md` PRD-04 and APP-03 gain the air's rows with `D-TBD-a` (the orchestrator's edit, at the merge).
+- None in the main specs. `docs/requirements.md` PRD-04 and APP-03 gain the air's rows with `D-175` (the orchestrator's edit, at the merge).
