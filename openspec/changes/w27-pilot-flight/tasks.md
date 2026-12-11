@@ -35,7 +35,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - Files: `Contact/ContactModel.cs`, `ContactSpec.cs`, `PropStrikes.cs`.
   - **E:** BLHeli_S's low-rpm duty limit, the zero-cross timeout, restarts with the stall boost, and the stop at the 4th stall until disarm, all read from the source. Files: `Flight/Propulsion.cs`.
   - **Proof:** `PropDamageTests.APropInTheGroundGrindsBeforeItStalls` and `AStalledMotorDrawsTheLowRpmLimit` off known-red; `fb --grind` before and after; the grind's current against the hand's about 64 A on the line's winding.
-- [ ] 1.7 [physics-engineer] **A broken blade loads its bearings** (P48; design B). Standard.
+- [x] 1.7 [physics-engineer] **A broken blade loads its bearings** (P48; design B). Standard.
   - The unbalance pull reaches MotorShaft's brinell law, plus Lundberg–Palmgren fatigue drawn as `motor.bearing_life`.
   - Files: `Contact/MotorShaft.cs`, `Flight/DamagedRotor.cs`, `Flight/FlightRandom`.
   - **Proof:** `PropDamageTests.ARootBreakLoadsTheBearings` off known-red; `fb --blade-break` before and after.

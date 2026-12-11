@@ -1164,15 +1164,25 @@ namespace Fpv450.Sim.Log
         ///    D-146's, its spells bit for bit, read from that point. Logged as the storm preset's start_in_burst
         ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
         ///    flight without the storm steps as 116 did; the storm golden moves.
-        /// 118: the gusts are intermittent (w27-pilot-flight 1.5, w27-gusts design 2, on
-        ///    117). The open modes carry a lognormal multiplicative cascade (WindCascade, Kolmogorov 1962): each mode's horizontal
+        /// 118: a broken blade loads its
+        ///    bearings (w27-pilot-flight 1.7, design B, on 117). Each step the rotor's own unbalance, its lost material's pull ω²·U
+        ///    (DamagedRotor) and its bent shaft's (the prop's at the hub, the bell's at its centre), joins the contacts' loads on
+        ///    MotorShaft's statics: a root break's 300 N at hover puts 2.33·F, 700 N, on the upper bearing and 1.33·F on the lower,
+        ///    past the 685ZZ's C0r of 276 N, so both brinell in the first step, where model 117 logged no motor event in 60 s. Below
+        ///    and past C0r each bearing's radial load spends its fatigue life by Miner's rule, L10 = (C_r/P)³·10⁶ revolutions (ISO
+        ///    281), each life drawn at the start from the new stream motor.bearing_life (ISO 281:2007's Weibull, slope 1.5, minimum
+        ///    0.05·L10); a bearing that spends it logs MotorDamaged band 9 (upper) or 10 (lower). Logged as ContactSpec.BearingPull
+        ///    with the lives' spread in its own header entry (46); a log without it flew 117's bearings. A flight with no lost
+        ///    material and no bent shaft steps as 117 did.
+        /// 119: the gusts are intermittent (w27-pilot-flight 1.5, w27-gusts design 2, on
+        ///    118). The open modes carry a lognormal multiplicative cascade (WindCascade, Kolmogorov 1962): each mode's horizontal
         ///    and vertical amplitude times its octave's multiplier below the point's own scale's root, of unit mean square,
         ///    drifting with the modes (stream wind.cascade, counter-based), μ = 0.25 (assumed, published 0.2–0.3). Logged as the
         ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
-        ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 117's turbulence bit for bit. A flight in still or
-        ///    steady air, or in the one-scale field, steps as 117 did; every flight in a pilot's level moves.
+        ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 118's turbulence (117's) bit for bit. A flight in
+        ///    still or steady air, or in the one-scale field, steps as 118 did; every flight in a pilot's level moves.
         /// </summary>
-        public const int ModelVersion = 118;
+        public const int ModelVersion = 119;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

@@ -504,7 +504,7 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
-            // Since model 118 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian).
+            // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian).
             Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s =>
                 {
                     s.Contacts.LayerFace = false;
@@ -513,7 +513,7 @@ namespace Fpv450.Sim.Tests
                 Is.EqualTo(GoldenFlights.Model113RangeHash));
         }
 
-        // w27-pilot-flight 1.5's audit (model 118, w27-gusts design 2: the open modes' lognormal cascade): with model 117's air, the
+        // w27-pilot-flight 1.5's audit (model 119, w27-gusts design 2: the open modes' lognormal cascade): with model 117's air, the
         // Gaussian field (WindSetup.Gaussian, IntermittencyExponent 0), each golden over the whole record is its model 117 pin, every
         // record and event; with the cascade it is its new pin. So the cascade is the whole move. The tumble flies no air and keeps its
         // pin (TheTumbleGoldenIsPinned). Prints where each pair parts and how far apart it flies.

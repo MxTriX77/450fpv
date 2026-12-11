@@ -268,7 +268,11 @@ namespace Fpv450.Sim.Flight
         /// Its shaft bent or a bearing brinelled (p7f-damage 1.6, design 9; Contact.MotorShaft), by the strike or the contact named
         /// as above: band 2, the shaft's plastic hinge, A its bend after, rad, B the moment at the upper bearing, N·m, C the yield
         /// moment it passed, N·m; band 3 the upper bearing and 4 the lower, A its races' dent after, m, B its radial load, N, C the
-        /// load it passed (its static rating C0r, or its largest so far), N.
+        /// load it passed (its static rating C0r, or its largest so far), N. Where the rotor's own unbalance's pull was larger than
+        /// the step's largest contact (w27-pilot-flight 1.7, design B: a lost blade, a bent shaft), no cause is named (Object, Shape,
+        /// Material, Surface and Point 0). Band 9, the upper bearing's fatigue life spent (its first spall, ISO 281's end of life),
+        /// and band 10 the lower's, no cause named: A its life as drawn over L10, B its radial load in that step, N, C its L10 at
+        /// that load, revolutions.
         /// Its heat and dirt (p7f-damage 1.6b, design 17; Contact.MotorHealth), no cause named: band 5, its magnets past their
         /// maximum working temperature (A the stator and bell's temperature, °C, B that maximum, °C); band 6, a coil shorted at the
         /// insulation's rating (A the windings' temperature, B the rating, °C); band 7, the motor failed at the insulation's

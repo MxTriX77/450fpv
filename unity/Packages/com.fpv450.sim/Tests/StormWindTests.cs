@@ -428,7 +428,7 @@ namespace Fpv450.Sim.Tests
                 layout: LogFormat.StepSize, edit: x =>
                 {
                     x.StormWithoutBurstStart = true;
-                    x.Wind.Gaussian = true; // since model 118 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field
+                    x.Wind.Gaussian = true; // since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field
                 });
             int parted = 0;
             while (parted < old.Count && parted < stormy.Count && old[parted] == stormy[parted]) parted++;

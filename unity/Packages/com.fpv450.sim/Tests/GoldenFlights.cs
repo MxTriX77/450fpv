@@ -379,7 +379,7 @@ namespace Fpv450.Sim.Tests
         // the same Windy weave, the largest body rate 367 °/s both, 137.686 m up against 137.704; armed, no contact, no crash. Split
         // on the same flight: without the noise 33.4 mm and 0.104°, the noise alone 4.8 mm and 0.036°; the ideal gyro (no sensor)
         // 95.5 mm and 0.321°, so the sensor's lag, nearer 112's ramp than none, carries the move.
-        // Model 118 (w27-pilot-flight 1.5, the gusts' lognormal cascade, w27-gusts design 2): re-recorded once; was model
+        // Model 119 (w27-pilot-flight 1.5, the gusts' lognormal cascade, w27-gusts design 2): re-recorded once; was model
         // 117's 0x6B24B15CFC1915D1 (Model117PoweredHash: with model 117's air, WindSetup.Gaussian, the flight is that pin, every record and
         // event, so the cascade is the whole move: GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s). In Windy the record's air
         // moves from step 0; the path 0.10 m and 0.1° by 2 s, 0.44 m by 4 s, at most 1.45° (8 s) and 1.54 m (10 s) apart, the same weave,
@@ -523,7 +523,7 @@ namespace Fpv450.Sim.Tests
         // whole 10 s; model 117 reads it from the chain's second -2688.9, a burst of 8.057 m/s (U + 6.61) turned 42.8° (its ramp from
         // -318.3 s over 189.6 s, held to 50.1 s) through the whole 10 s. The records part at step 0 (the wind of the first step); at
         // 10 s 147.05 m up against 140.86, the ends 67.36 m apart, neither crashed. Without the storm it is RainPoweredHash.
-        // Model 118 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x523705A7E806B864
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x523705A7E806B864
         // (Model117StormPoweredHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: the burst's air moves from step 0; 0.16 m by 2 s, 0.72 m by 4 s, at
         // most 1.70° and 2.32 m (10 s) apart, the largest body rate 346 °/s against 342, 146.573 m up at 10 s against 147.047, not
@@ -538,7 +538,7 @@ namespace Fpv450.Sim.Tests
         // standing), the pose from step 20, the first command; 0.01 mm and 0.001° at 1 s, 2.8 mm and 0.021° at 4 s, at most 0.106°
         // (6.11 s), 18.1 mm at 10 s, 138.793 m up against 138.796; armed, no contact, no crash. Without the noise 18.0 mm and 0.095°, the
         // noise alone 8.1 mm and 0.021°; the ideal gyro 35.8 mm and 0.345°.
-        // Model 118 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0xEC983FE6CA6F4490
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0xEC983FE6CA6F4490
         // (Model117RainPoweredHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: Calm's air moves from step 0; 0.02 m by 2 s, 0.11 m by 4 s, at most
         // 0.26° and 0.34 m (10 s) apart, the largest body rate 361 °/s both, 138.764 m up at 10 s against 138.793; armed, no contact,
@@ -1199,7 +1199,7 @@ namespace Fpv450.Sim.Tests
         // and 0.003° at 1 s, 0.14 mm and 0.004° at 8 s, at most 0.97 mm (11.33 s) and 0.035° (11.73 s), on its tips after the cut; the same
         // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.26 mm from 112's end. Without the noise 0.22 mm and 0.006°, the noise alone 0.75 mm
         // and 0.030°; the ideal gyro 0.64 mm and 0.021°.
-        // Model 118 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x3AFB85CA84DC9013
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x3AFB85CA84DC9013
         // (Model117ContactHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: in Calm the records are model 117's for 273 steps; at most 10.2 mm and
         // 0.36° apart (under 0.01 m to 10 s), the largest body rate 73 °/s against 68; the same 2 impacts, at rest 0.2010 m up on 4
@@ -1602,7 +1602,7 @@ namespace Fpv450.Sim.Tests
         // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.25 mm from 112's end, the line whole, 0.709 m paid out as 112's, one liftoff draw.
         // Without the noise 0.23 mm and 0.008°, the noise alone 0.70 mm and 0.027°; the ideal gyro 2.5 mm and 0.184°, each with the line
         // whole at 0.709 m.
-        // Model 118 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x03605E587254CFD3 (Model117TetherHash: with
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x03605E587254CFD3 (Model117TetherHash: with
         // WindSetup.Gaussian the flight is that pin, every record and event). Audited in GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s
         // as the contact golden: in Calm the records are model 117's for 272 steps; at most 9.8 mm and 0.35° apart, the largest body
         // rate 72 °/s against 68; the same 2 impacts, at rest 0.2010 m up on 4 pairs, 4.3 mm from model 117's end, the line whole,
@@ -2050,7 +2050,7 @@ namespace Fpv450.Sim.Tests
         // board's gyro moves the landing by under 1 mm (0.82 mm and 0.12° against the flight on model 112's gyro) where model 113's
         // landing parted them by 59 mm.
         // Model 113: 0xFF2E6AC731C5E329 (Model113RangeHash). Model 111: 0xBAE1C52EA6391496.
-        // Model 118 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x2ACBDB4C4B45216E
+        // Model 119 (w27-pilot-flight 1.5, the cascade): re-recorded once; was model 117's 0x2ACBDB4C4B45216E
         // (Model117RangeHash: with WindSetup.Gaussian the flight is that pin, every record and event). Audited in
         // GoldenFlightTests.WithModel117sAirEachGoldenIsModel117s: in the map's Calm the records are model 117's for 250 steps; at most
         // 11.9 mm and 1.04° apart, the largest body rate 51 °/s against 50; the same 4 impacts, at rest 0.2074 m up on its four tips (4
@@ -2862,7 +2862,7 @@ namespace Fpv450.Sim.Tests
             if (!scaled) setup.Wind.OneScale = true;
         }
 
-        /// <summary>Model 117's air (w27-pilot-flight 1.5, model 118's cascade off: WindSetup.Gaussian): every golden flown over a record
+        /// <summary>Model 117's air (w27-pilot-flight 1.5, model 119's cascade off: WindSetup.Gaussian): every golden flown over a record
         /// short of LogFormat.StepSize (each golden's default, and every older one) flies the Gaussian field, so each kept audit stays
         /// bit for bit; the current pins fly the intermittent field. A one-scale flight is Gaussian by its own preset.</summary>
         public static void Model117Air(FlightSetup setup, int layout)
