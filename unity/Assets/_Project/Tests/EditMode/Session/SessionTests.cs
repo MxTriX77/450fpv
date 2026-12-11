@@ -583,8 +583,12 @@ namespace Fpv450.Tests.Session
         /// model 112's 0x9207E332603A8790), audited on a temporary switch (not kept): with FlightSetup.Gyro null and each step block
         /// hashed over its first 3536 bytes the flight is model 112's pin, so the sensor is the whole move. The pose and the ESC
         /// commands leave 112's from step 12, the first command; 0.14 mm and 0.010° at 0.5 s, 4.1 mm and 0.018° at 2 s, at most
-        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x56C8D4ABBC036FDB;
+        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.
+        /// Model 119 (w26-contact-step 1.15, a step that touches takes its contacts in four passes; was model 118's
+        /// 0x56C8D4ABBC036FDB, the pin since model 113), audited on a temporary switch (not kept): with FlightSetup.ContactsInOnePass
+        /// the flight is model 118's pin and replays bit for bit, so the passes are the whole move. Its log, its passes entry
+        /// set to the one pass, replays headless apart from step 1, the drone on the ground (x 0.03 µm apart); as logged it replays bit for bit.</summary>
+        const ulong SessionFlightRecords = 0xF06BD3805CC3FE34;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)
