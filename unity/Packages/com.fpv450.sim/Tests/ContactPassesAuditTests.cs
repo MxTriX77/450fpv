@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
+using NUnit.Framework;
+
+namespace Fpv450.Sim.Tests
+{
+    // w26-contact-step 1.15's audit (model 119, a touching step's contacts in passes, on the bearings' 118), kept: with the
+    // contacts in one pass (FlightSetup.ContactsInOnePass) each golden that touches is model 118's pin over the whole record,
+    // every record and event, so the passes are the whole move. Printed: where each flight parts from model 118's, how far
+    // apart they fly, and how each ends. The goldens that touch nothing (powered, rain, storm, tumble) do not move.
+    public sealed class ContactPassesAuditTests
+    {
+        [TestCase("contact")]
+        [TestCase("range")]
+        [TestCase("tether")]
+        public void InOnePassEachGoldenIsModel118s(string which)
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            var hashes = new List<ulong>();
+            var poses = new List<(Double3 at, Quat turn)>();
+            ulong was = Fly(which, spec, true, r => { hashes.Add(Fnv(r)); Pose(r, poses); }, out FlightCore one);
+            long first = -1, farAt = 0, turnAt = 0, k = 0;
+            double far = 0, turn = 0;
+            ulong now = Fly(which, spec, false, r =>
+            {
+                if (k < hashes.Count)
+                {
+                    if (first < 0 && Fnv(r) != hashes[(int)k]) first = k;
+                    LogFormat.DecodeStep(r, out FlightState s, out _, out _);
+                    (Double3 at, Quat q) = poses[(int)k];
+                    double d = (s.Position - at).Length();
+                    double dot = Math.Abs(s.Attitude.X * q.X + s.Attitude.Y * q.Y + s.Attitude.Z * q.Z + s.Attitude.W * q.W);
+                    double deg = 2 * Math.Acos(Math.Min(1, dot)) * 180 / Math.PI;
+                    if (d > far) { far = d; farAt = k; }
+                    if (deg > turn) { turn = deg; turnAt = k; }
+                }
+                k++;
+            }, out FlightCore passes);
+            TestContext.Out.WriteLine($"{which}: model 118 (one pass) 0x{was:X16}, model 119 (the passes) 0x{now:X16}; the records part at step {first} of {k}; "
+                + $"at most {far * 1e3:F2} mm (step {farAt}) and {turn:F3}° (step {turnAt}) apart; the ends {(passes.State.Position - one.State.Position).Length() * 1e3:F2} mm apart");
+            foreach ((string name, FlightCore c) in new[] { ("model 118", one), ("model 119", passes) })
+                TestContext.Out.WriteLine($"  {name}: {c.State.Step} steps, {c.State.Position.Y:F4} m up, {c.Contacts.ImpactCount} impacts, {c.Trace.ContactsTouching} pairs touching, "
+                    + $"{Math.Sqrt(Double3.Dot(c.State.Velocity, c.State.Velocity)) * 1e3:F3} mm/s, crashed {c.State.Crashed}"
+                    + (c.Tether != null ? $", the line {(c.Tether.Broken ? "cut" : "whole")}, {c.Tether.PaidOut:F3} m paid out, {c.Tether.Liftoff.Count} liftoff draws" : ""));
+            Assert.That(was, Is.EqualTo(which == "contact" ? GoldenFlights.Model118ContactHash : which == "range" ? GoldenFlights.Model118RangeHash
+                : GoldenFlights.Model118TetherHash), "in one pass: model 118's pin, every record and event");
+            Assert.That(now, Is.EqualTo(which == "contact" ? GoldenFlights.ContactHash : which == "range" ? GoldenFlights.RangeHash : GoldenFlights.TetherHash),
+                "in passes: the pin");
+            Assert.That(first, Is.GreaterThanOrEqualTo(0), "the passes move it");
+        }
+
+        static ulong Fly(string which, DroneSpec spec, bool onePass, Action<byte[]> onRecord, out FlightCore core) =>
+            which == "contact" ? GoldenFlights.FlyContact(spec, out core, layout: LogFormat.StepSize, onRecord: onRecord, onePass: onePass)
+            : which == "range" ? GoldenFlights.FlyRange(spec, out core, layout: LogFormat.StepSize, onRecord: onRecord, onePass: onePass)
+            : GoldenFlights.FlyContact(spec, out core, tether: true, beforeDesign25: false, layout: LogFormat.StepSize, onRecord: onRecord, onePass: onePass);
+
+        static void Pose(byte[] r, List<(Double3, Quat)> into)
+        {
+            LogFormat.DecodeStep(r, out FlightState s, out _, out _);
+            into.Add((s.Position, s.Attitude));
+        }
+
+        static ulong Fnv(byte[] r)
+        {
+            ulong h = 14695981039346656037UL;
+            for (int i = 0; i < LogFormat.StepSize; i++) h = (h ^ r[i]) * 1099511628211UL;
+            return h;
+        }
+    }
+}

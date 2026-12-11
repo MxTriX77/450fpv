@@ -1183,7 +1183,12 @@ namespace Fpv450.Sim.Tests
         // and 0.003° at 1 s, 0.14 mm and 0.004° at 8 s, at most 0.97 mm (11.33 s) and 0.035° (11.73 s), on its tips after the cut; the same
         // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.26 mm from 112's end. Without the noise 0.22 mm and 0.006°, the noise alone 0.75 mm
         // and 0.030°; the ideal gyro 0.64 mm and 0.021°.
-        public const ulong ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // Model 119 (w26-contact-step 1.15, D-163: a step that touches takes its contacts in four passes): re-recorded once; was model
+        // 118's 0x3AFB85CA84DC9013 (Model118ContactHash, the pin since model 113). Audited in ContactPassesAuditTests.InOnePassEachGoldenIsModel118s: with
+        // FlightSetup.ContactsInOnePass the flight is that pin, every record and event, so the passes are the whole move. Set down on
+        // its four tips, it parts from 118's flight at step 0; at most 1.33 mm (10.98 s) and 0.030° (9.21 s) apart, the same 2
+        // impacts, at 12 s 0.2010 m up on 4 pairs (34.9 mm/s against 35.1), 1.13 mm from 118's end, not crashed.
+        public const ulong ContactHash = 0xAB5CE2A6930EB1FCUL, Model118ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1581,7 +1586,12 @@ namespace Fpv450.Sim.Tests
         // 2 impacts, at rest 0.2010 m up on 4 pairs, 0.25 mm from 112's end, the line whole, 0.709 m paid out as 112's, one liftoff draw.
         // Without the noise 0.23 mm and 0.008°, the noise alone 0.70 mm and 0.027°; the ideal gyro 2.5 mm and 0.184°, each with the line
         // whole at 0.709 m.
-        public const ulong TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+        // Model 119 (w26-contact-step 1.15, D-163: a step that touches takes its contacts in four passes): re-recorded once; was model
+        // 118's 0x03605E587254CFD3 (Model118TetherHash, the pin since model 113). Audited in ContactPassesAuditTests.InOnePassEachGoldenIsModel118s: with
+        // FlightSetup.ContactsInOnePass the flight is that pin, every record and event, so the passes are the whole move. Set down on
+        // its four tips, it parts from 118's flight at step 0; at most 1.28 mm (10.97 s) and 0.028° (9.30 s) apart, the same 2
+        // impacts, at 12 s 0.2010 m up on 4 pairs, 1.15 mm from 118's end, the line whole, 0.709 m paid out as 118's, one liftoff draw.
+        public const ulong TetherHash = 0xA8853ADED8A35834UL, Model118TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin
@@ -2024,7 +2034,12 @@ namespace Fpv450.Sim.Tests
         // board's gyro moves the landing by under 1 mm (0.82 mm and 0.12° against the flight on model 112's gyro) where model 113's
         // landing parted them by 59 mm.
         // Model 113: 0xFF2E6AC731C5E329 (Model113RangeHash). Model 111: 0xBAE1C52EA6391496.
-        public const ulong RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
+        // Model 119 (w26-contact-step 1.15, D-163: a step that touches takes its contacts in four passes): re-recorded once; was model
+        // 118's 0x2ACBDB4C4B45216E (Model118RangeHash, the pin since model 116). Audited in ContactPassesAuditTests.InOnePassEachGoldenIsModel118s: with
+        // FlightSetup.ContactsInOnePass the flight is that pin, every record and event, so the passes are the whole move. Set down on
+        // its four tips, it parts from 118's flight at step 0; at most 2.22 mm (10.31 s) and 0.370° (10.05 s) apart, the same 4
+        // impacts, at rest 0.2074 m up on its four tips (4 pairs, 4.52 mm/s at 12 s against 4.41), 1.81 mm from 118's end.
+        public const ulong RangeHash = 0x7F4EEAC43C48D0B4UL, Model118RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>
         public const ulong Model76RangeHash = 0xAF745CC52447E017UL;
@@ -2293,7 +2308,8 @@ namespace Fpv450.Sim.Tests
             bool asymmetry = true, bool ring = true, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null,
             Action<byte[]> onRecord = null, RainLevel rain = RainLevel.Sunny, bool interference = true, bool wake = true, bool motors = true,
             int layout = Model112Layout, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
-            bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? hull = null, bool? heightScaled = null, bool storm = false)
+            bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? hull = null, bool? heightScaled = null, bool storm = false,
+            bool? onePass = null)
         {
             FlightSetup setup = PoweredSetup(spec);
             if (!interference) setup.Interference = null;
@@ -2313,6 +2329,7 @@ namespace Fpv450.Sim.Tests
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout));
@@ -2462,7 +2479,7 @@ namespace Fpv450.Sim.Tests
             bool recirculation = true, bool fiberContacts = true, bool cuts = true, bool body = true, bool coulomb = true, bool? heat = null, bool airmode = false,
             bool? linearStep = null, bool? edgewise = null, bool? slidingTrail = null, bool? beforeDesign18 = null, bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null,
             bool? wakeReach4R = null, bool? airlessTrail = null, bool? heightScaled = null, bool? beforeDesign21 = null, bool? peelBeforeDesign22 = null,
-            bool? beforeDesign23 = null, bool? beforeDesign24 = null, bool? beforeDesign25 = null)
+            bool? beforeDesign23 = null, bool? beforeDesign24 = null, bool? beforeDesign25 = null, bool? onePass = null)
         {
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong mh);
             ContactSpec contacts = spec.BuildContacts(spec.Nominal, materials, mh);
@@ -2549,6 +2566,7 @@ namespace Fpv450.Sim.Tests
             Heat(setup, heat, layout);
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
             // p7c-wind design 16: every kept audit of an older line flies the one-scale field too (an older trail, cut-off or exit).
@@ -2619,7 +2637,7 @@ namespace Fpv450.Sim.Tests
             bool interference = true, bool wake = true, bool motors = true, int layout = Model112Layout, RainLevel rain = RainLevel.Sunny,
             SurfaceTable table = null, MaterialRow[] materials = null, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
             bool? wakes2 = null, bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? heightScaled = null,
-            Action<FlightCore> observe = null)
+            Action<FlightCore> observe = null, bool? onePass = null)
         {
             materials ??= ContactScenarios.RepositoryMaterials(out _);
             ContactScenarios.RepositoryMaterials(out ulong mh);
@@ -2645,6 +2663,7 @@ namespace Fpv450.Sim.Tests
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
             Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
@@ -2872,6 +2891,12 @@ namespace Fpv450.Sim.Tests
         {
             if (layout < LogFormat.StepSize) setup.Gyro = null;
         }
+
+        /// <summary>The contacts' one pass (w26-contact-step 1.15): every golden flown over a record short of LogFormat.StepSize
+        /// (Model112Layout, each golden's default, and every older one) takes each step that touches in one pass, the step of every
+        /// model before the passes (FlightSetup.ContactsInOnePass), so each kept audit stays bit for bit; the current pins fly the
+        /// passes over the whole record. onePass, when given, says which.</summary>
+        public static void OnePass(FlightSetup setup, bool? onePass, int layout) => setup.ContactsInOnePass = onePass ?? layout < LogFormat.StepSize;
 
         // D-064's sources off for an audit against model 19: no rotor wake (wake), the motors' resistance, friction and inertia
         // undrawn (motors). The re-ingested wash's published numbers and its torque have no switch (their audit was a

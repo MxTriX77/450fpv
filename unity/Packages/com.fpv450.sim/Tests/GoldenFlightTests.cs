@@ -500,11 +500,12 @@ namespace Fpv450.Sim.Tests
 
         // w26-contact-step 1.17's audit (model 116, merged on the gyro's 113 with 1.14 and 1.16): with model 115's nearest face in the
         // straw (ContactSpec.LayerFace off) the range golden over the whole record is model 113's flight, every record and event. So the
-        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing.
+        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 119 (w26-contact-step
+        // 1.15) flown in one pass (FlightSetup.ContactsInOnePass), the step of every model before it.
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
-            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s => s.Contacts.LayerFace = false),
+            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s => s.Contacts.LayerFace = false, onePass: true),
                 Is.EqualTo(GoldenFlights.Model113RangeHash));
         }
 
