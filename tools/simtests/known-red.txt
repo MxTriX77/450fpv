@@ -224,4 +224,6 @@ Fpv450.Sim.Tests.AeroTests.ClipPsPitchFliesTheCruise
 # reads 0.02–3.5 N·m from the point forces (set once at step 15,041, 3.31 past 3.01; its break, 3.35, never reached). Neither a break
 # nor the turn moves the skid's shapes, so the skid passes through the bark. It turns green with the legs' unit that has the damage
 # law read the lever's own bending, or the turn move the leg's shapes: a model bump, every legs flight audited.
-Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(1UL)
+# Off the list since w26-contact-step 1.15's passes (model 122 on the plant's 121): the 5.53 m draw no longer latches the bark;
+# its skid meets the cable (payload first at 5.24 m/s) and every draw logs 0 tunnels, 0 lost (green in passes on the sockets' 120
+# too). The lever's reading of a latched depth the reason names is not fixed, only not met on this draw: the legs' unit owns it.
