@@ -651,7 +651,7 @@ namespace Fpv450.Sim.Log
         public const string IntermittencyName = "intermittency_exponent";
 
         // Whether a log's preset flew the open modes' cascade: a log without the name flew the Gaussian field (every model
-        // before 120).
+        // before 118).
         static bool IntermittentIn(NamedValue[] preset)
         {
             foreach (NamedValue v in preset)
