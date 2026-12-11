@@ -480,8 +480,10 @@ namespace Fpv450.Tests.Session
             floor.Session.Dispose();
         }
 
-        /// <summary>The straw landing's throttle stick (under the hover at 1 kg).</summary>
-        const double StrawThrottle = 0.45;
+        /// <summary>The straw landing's throttle stick (under the hover at 1 kg). Since model 120 (w27-pilot-flight 1.3d, the class's
+        /// three-blade plant) 0.38, model 119's 0.45 times 0.85, the new hover's share of the old (42.1 against 49.6 % of mixer at
+        /// 1.7 kg): at 0.45 the new plant climbs.</summary>
+        const double StrawThrottle = 0.38;
 
         // "The same flight in Unity and headless": a session's flight on the test range as the player flies it (its ground, its
         // line, legs on, 1 kg, Windy) on a fixed seed and scripted sticks: lifted, pitched forward, levelled, let down. Its records
@@ -583,8 +585,19 @@ namespace Fpv450.Tests.Session
         /// model 112's 0x9207E332603A8790), audited on a temporary switch (not kept): with FlightSetup.Gyro null and each step block
         /// hashed over its first 3536 bytes the flight is model 112's pin, so the sensor is the whole move. The pose and the ESC
         /// commands leave 112's from step 12, the first command; 0.14 mm and 0.010° at 0.5 s, 4.1 mm and 0.018° at 2 s, at most
-        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x56C8D4ABBC036FDB;
+        /// 10.2 mm and 0.027° at the end (3.04 s), 6.3939 m up against 6.3933, armed, no contact; it replays bit for bit.
+        /// Model 119 (w27-pilot-flight 1.5, the gusts' lognormal cascade; the line's own move, not re-pinned there): 0x322C14E24B176F88,
+        /// as the plants' GPU port's Unity run read it. Audited with model 120's code on a temporary switch (not kept): on model 119's
+        /// plant (GoldenFlights.WithModel119sPlant) with the Gaussian field (WindSetup.Gaussian, model 117's air) the flight is model
+        /// 113's pin, as the line flew it at models 116, 117 and 118 (f8d9c080, 45151d62, 2110915a); with the cascade it is
+        /// 0x322C14E24B176F88: the records the same for 301 steps, at most 81.8 mm and 0.26° apart, the ends 81.8 mm apart, 6.3939 m up
+        /// against 6.3833, armed, neither crashed. Model 120 (w27-pilot-flight 1.3d, D-174, the class's plant on three blades, on 119's
+        /// cascade): 0xE18573FB37565154, parting from step 1. The session's 0.62 stick (the ESCs at 0.60-0.63) is 1.72 of the weight
+        /// over the lift-off's window against 1.39 on model 119's plant (3.3 m/s up at 0.6 s against 1.8), so design 26's lift-off cut
+        /// (the pilot's account: a very sharp lift-off cuts the line) reads a chance of 0.568 against 0.134, past its draw of 0.336:
+        /// the fiber parts at the hole's edge at 0.701 s. The link's failsafe follows (0.8, 1.1 and 2.2 s, its throttle from 1.5 s),
+        /// it disarms at 2.2 s and lands from 4.6 m at 9.1-9.5 m/s, the canister's crash at 2.660 s; it replays bit for bit.</summary>
+        const ulong SessionFlightRecords = 0xE18573FB37565154;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)
@@ -1076,7 +1089,9 @@ namespace Fpv450.Tests.Session
             FlightCore core = rig.Session.Core;
             for (int ms = 0; ms < 6000 && !done(core, seen); ms++)
             {
-                rig.Radio.Throttle = ms < 1000 ? 0.7 : 0.45;
+                // Since model 120 (the three-blade plant) model 119's 0.7 / 0.45 times 0.85, the new hover's share of the old: at 0.7
+                // its lift-off is so sharp that design 26's lift-off cut parts the line at the hole's edge before the span runs out.
+                rig.Radio.Throttle = ms < 1000 ? 0.6 : 0.38;
                 rig.Run(1);
                 for (int e = 0; e < core.Events.Count; e++)
                     if (core.Events[e].Kind == EventKind.TetherBreak || core.Events[e].Kind == EventKind.Failsafe || core.Events[e].Kind == EventKind.Crash)
@@ -1979,7 +1994,10 @@ namespace Fpv450.Tests.Session
             FlightCore core = rig.Session.Core;
             for (int ms = 0; ms < 6000 && !core.State.Crashed; ms += 10)
             {
-                rig.Radio.Throttle = ms < 350 ? 0.62 : ms < 1000 ? 0.43 : 0.50; // lift, then low and level
+                // Lift, then low and level. Since model 120 (the three-blade plant) model 119's 0.62 / 0.43 / 0.50 times 0.85, the new
+                // hover's share of the old (38.6 against 45.5 % of mixer at 1 kg), to two places: at the old sticks it misses the car;
+                // at these a motor meets the bumper at 9.7 m/s at 3.5 s (model 119: the payload, 9.0 m/s, 3.6 s).
+                rig.Radio.Throttle = ms < 350 ? 0.53 : ms < 1000 ? 0.37 : 0.42;
                 rig.Radio.Pitch = ms >= 350 && ms < 1000 ? 0.35 : 0; // forward, then held there (acro)
                 rig.Run(10);
             }

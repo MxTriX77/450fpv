@@ -24,7 +24,10 @@ namespace Fpv450.Tests.Session
     // curve (50 / 0, so the ramp is even in mixer throttle), and the stick is that throttle read back through each curve
     // (ThrottleCommandOf); a curve's climb for 1 % of stick is its slope at the hover times the climb for a point. The
     // pilot's ask, liftoff at about 35 % with their usual 2 kg, is also flown on the default's own curve, its stick raised
-    // slowly. The ramp's rate moves the liftoff by up to half a point (0.25 against 0.5 % of stick a second).
+    // slowly. The ramp's rate moves the liftoff by up to half a point (0.25 against 0.5 % of stick a second). Since model 120
+    // (w27-pilot-flight 1.3d, the class's three-blade plant) both are judged by D-171's band, the pilot's 20–35 % of stick, which
+    // supersedes D-066's 30–45 %: on the default 100 / 48 the plant lifts the 0.8–3 kg drone off at 26–35 % of stick (D-174's
+    // expected, about OSD 25 at 1.7 kg), the 2 kg bottle at about 30.5 % (model 119's two-blade plant: about 35 %).
     public sealed class LiftoffTests
     {
         const ulong Seed = 0x450F;
@@ -194,7 +197,7 @@ namespace Fpv450.Tests.Session
                         + $"slope there {F(Slope(fc[c], hover))}");
                 TestContext.WriteLine(line.ToString());
                 Assert.That(liftoff, Is.LessThan(hover), payload + " kg: the ground's cushion lifts it off below the hover's throttle");
-                Assert.That(100 * StickFor(fc[2], liftoff), Is.InRange(30, 45), payload + " kg: the default lifts off inside the pilot's 30–45 % (D-066)");
+                Assert.That(100 * StickFor(fc[2], liftoff), Is.InRange(20, 35), payload + " kg: the default lifts off inside the pilot's 20–35 % (D-171)");
             }
 
             // The pilot's ask with their usual bottle, flown on the default's own curve: the stick raised slowly from below
@@ -202,7 +205,7 @@ namespace Fpv450.Tests.Session
             int two = Array.IndexOf(Payloads, 2.0);
             double hover2 = hovers[two], own = Liftoff(2, now, hover2).stick;
             TestContext.WriteLine($"a 2 kg bottle on {curves[2].name}'s own curve, the stick raised {P(RampPerSecond)} % a second: liftoff at {P(own)} % of stick");
-            Assert.That(100 * own, Is.InRange(32, 38), "a 2 kg bottle lifts off at about 35 % of stick (D-150)");
+            Assert.That(100 * own, Is.InRange(20, 35), "a 2 kg bottle lifts off inside the pilot's 20–35 % of stick (D-171; D-150's about 35 % on model 119's plant)");
 
             double[] up = Climb(2, linear, hover2, 1), still = Climb(2, linear, hover2, 0);
             double at1 = up[0] - still[0], at2 = up[1] - still[1];
