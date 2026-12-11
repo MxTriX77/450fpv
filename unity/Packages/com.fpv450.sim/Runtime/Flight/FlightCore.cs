@@ -84,7 +84,7 @@ namespace Fpv450.Sim.Flight
         /// only when the flight carries the storm. The header's storm entry records it as the preset's start_in_burst.</summary>
         public bool StormWithoutBurstStart;
 
-        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 119, the
+        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 120, the
         /// known-wrong of w26-contact-step 1.15 (D-163) and the kept audits' switch. The header records it in its own entry (tag 44;
         /// a log without the entry flew it).</summary>
         public bool ContactsInOnePass;

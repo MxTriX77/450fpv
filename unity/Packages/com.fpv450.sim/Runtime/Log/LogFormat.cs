@@ -1174,8 +1174,15 @@ namespace Fpv450.Sim.Log
         ///    0.05·L10); a bearing that spends it logs MotorDamaged band 9 (upper) or 10 (lower). Logged as ContactSpec.BearingPull
         ///    with the lives' spread in its own header entry (46); a log without it flew 117's bearings. A flight with no lost
         ///    material and no bent shaft steps as 117 did.
-        /// 119: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
-        ///    118; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        /// 119: the gusts are intermittent (w27-pilot-flight 1.5, w27-gusts design 2, on
+        ///    118). The open modes carry a lognormal multiplicative cascade (WindCascade, Kolmogorov 1962): each mode's horizontal
+        ///    and vertical amplitude times its octave's multiplier below the point's own scale's root, of unit mean square,
+        ///    drifting with the modes (stream wind.cascade, counter-based), μ = 0.25 (assumed, published 0.2–0.3). Logged as the
+        ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
+        ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 118's turbulence (117's) bit for bit. A flight in
+        ///    still or steady air, or in the one-scale field, steps as 118 did; every flight in a pilot's level moves.
+        /// 120: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
+        ///    119; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
         ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
         ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
         ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth), the bearings' lives
@@ -1185,9 +1192,9 @@ namespace Fpv450.Sim.Log
         ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
         ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
         ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
-        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 118 did.
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 119 did.
         /// </summary>
-        public const int ModelVersion = 119;
+        public const int ModelVersion = 120;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

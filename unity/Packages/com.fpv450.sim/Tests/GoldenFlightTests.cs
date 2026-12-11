@@ -500,13 +500,48 @@ namespace Fpv450.Sim.Tests
 
         // w26-contact-step 1.17's audit (model 116, merged on the gyro's 113 with 1.14 and 1.16): with model 115's nearest face in the
         // straw (ContactSpec.LayerFace off) the range golden over the whole record is model 113's flight, every record and event. So the
-        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 119 (w26-contact-step
+        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 120 (w26-contact-step
         // 1.15) flown in one pass (FlightSetup.ContactsInOnePass), the step of every model before it.
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
-            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s => s.Contacts.LayerFace = false, onePass: true),
+            // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian).
+            Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s =>
+                {
+                    s.Contacts.LayerFace = false;
+                    s.Wind.Gaussian = true;
+                }, onePass: true),
                 Is.EqualTo(GoldenFlights.Model113RangeHash));
+        }
+
+        // w27-pilot-flight 1.5's audit (model 119, w27-gusts design 2: the open modes' lognormal cascade): with model 117's air, the
+        // Gaussian field (WindSetup.Gaussian, IntermittencyExponent 0), each golden over the whole record is its model 117 pin, every
+        // record and event; with the cascade it is its new pin. So the cascade is the whole move. The tumble flies no air and keeps its
+        // pin (TheTumbleGoldenIsPinned). Prints where each pair parts and how far apart it flies.
+        [Test]
+        public void WithModel117sAirEachGoldenIsModel117s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const string sw = "the Gaussian field";
+            const int at = LogFormat.StepSize;
+            Action<FlightSetup> Air(bool old) => old ? s => s.Wind.Gaussian = true : (Action<FlightSetup>)null;
+            Audit("powered", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
+                GoldenFlights.Model117PoweredHash, GoldenFlights.PoweredHash, sw);
+            Audit("rain", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
+                layout: at, edit: Air(old)), c), GoldenFlights.Model117RainPoweredHash, GoldenFlights.RainPoweredHash, sw);
+            Audit("storm", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
+                onRecord: keep, layout: at, edit: Air(old)), c), GoldenFlights.Model117StormPoweredHash, GoldenFlights.StormPoweredHash, sw);
+            // Since model 120 (w26-contact-step 1.15) the three that touch fly the one pass (FlightSetup.ContactsInOnePass), the step of
+            // every model before it: their new pins are the cascade's own (Model119...Hash).
+            Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
+                GoldenFlights.Model117ContactHash, GoldenFlights.Model119ContactHash, sw);
+            Audit("range", "model 117", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
+                GoldenFlights.Model117RangeHash, GoldenFlights.Model119RangeHash, sw);
+            // The tether golden's own line named outright: an edit alone makes FlyContact fly the kept audits' older line.
+            Audit("tether", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
+                GoldenFlights.Model117TetherHash, GoldenFlights.Model119TetherHash, sw);
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned
