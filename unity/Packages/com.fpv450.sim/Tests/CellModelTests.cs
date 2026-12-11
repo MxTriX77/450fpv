@@ -243,6 +243,31 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // spec "Replay and allocations", its allocations (the replay is the task's owed tools/replay run): the powered golden's flight in
+        // Frost on cold-soaked packs (the air's −15 °C) allocates nothing a step after the first, and its packs warm.
+        [Test]
+        public void AFrostFlightOnColdPacksAllocatesNothing()
+        {
+            FlightSetup setup = GoldenFlights.PoweredSetup(RepositoryDrone.Spec());
+            setup.Air = AirScenario.Frost;
+            var core = new FlightCore(setup);
+            double start = core.State.PackTemperature0;
+            long allocated = 0;
+            for (int k = 0; k < 3000; k++)
+            {
+                long before = AllocProbe.Before();
+                core.Advance(GoldenFlights.PoweredStick(k));
+                if (k >= 1) allocated += AllocProbe.After(before);
+            }
+            TestContext.Out.WriteLine($"3 s in Frost: the packs from {F(start, "0.00")} °C to {F(core.State.PackTemperature0, "0.0000")} °C, {allocated} B after the first step");
+            Clauses.All(c =>
+            {
+                c.That(start, Is.EqualTo(-15.0), "cold-soaked: the air's temperature");
+                c.That(core.State.PackTemperature0, Is.GreaterThan(start), "the packs' losses warm them");
+                c.That(allocated, Is.Zero, "0 B a step after the first" + AllocProbe.Report());
+            });
+        }
+
         // spec "No golden moves" for the packs (design 2.6): a pack without the cell block flies model 120's lines bit for bit. Each golden
         // over model 120's record (GoldenFlights.Model120Layout: drone.json's packs without their blocks, GoldenFlights.Model120Packs) is
         // the line's model-120 flight at e5b117aa, every record and event, and its packs' 48 bytes stay zero.
