@@ -256,6 +256,13 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>Both packs' state of charge at the start, 0–1.</summary>
         public double StartPackCharge = 1;
+
+        /// <summary>The flight's air (w26-air-and-battery 1.1, D-TBD-a; Air): its temperature, the field's elevation and the humidity.
+        /// The core applies it to its own copies of the specs before it builds anything (FlightCore.Air); the setup's specs are never
+        /// changed, and the header's air entry records it beside them. Null: the specs' own air, untouched (drone.json's 1.225 kg/m³,
+        /// tether.json's air rows, the motors' 15 °C), as every flight before it, a bench and the goldens fly. The reference AirSpec
+        /// multiplies by exact ones: the same bits. Rain needs liquid water: a rain level in an air below 0 °C is refused.</summary>
+        public AirSpec Air;
     }
 
     /// <summary>
@@ -311,6 +318,7 @@ namespace Fpv450.Sim.Flight
         readonly FlightController _fc;
         readonly Propulsion _propulsion;
         readonly Aero _aero;
+        readonly Air _air; // the flight's air (FlightSetup.Air), or null for the specs' own
         readonly WindField _wind;
         readonly RainField _rain;
         readonly int _filmPart = -1;
@@ -372,6 +380,16 @@ namespace Fpv450.Sim.Flight
             if (setup == null) throw new ArgumentNullException(nameof(setup));
             World = setup.World ?? throw new ArgumentException("the setup needs a world", nameof(setup));
             _settings = setup.Settings;
+            // The flight's air first (w26-air-and-battery 1.1, design 1.4): every spec below that the air reaches is the core's own
+            // copy with it applied. Rain needs liquid water.
+            if (setup.Air != null)
+            {
+                _air = new Air(setup.Air);
+                if (setup.Rain != RainLevel.Sunny && _air.Temperature < 0)
+                    throw new ArgumentException("rain needs liquid water: no " + RainLevels.Label(setup.Rain).ToLowerInvariant() + " in an air below 0 °C ("
+                        + _air.Temperature.ToString(System.Globalization.CultureInfo.InvariantCulture) + " °C)", nameof(setup));
+            }
+            double sigma = _air != null ? _air.DensityRatio : 1;
             MassModel mass = (setup.Mass ?? throw new ArgumentException("the setup needs a mass model", nameof(setup))).Clone();
             Random = new FlightRandom(setup.Seed);
             // The build's placement first, so the airframe's modes and the body see the flight's own centre of mass.
@@ -385,7 +403,13 @@ namespace Fpv450.Sim.Flight
             {
                 if (setup.Aero.CoilPart >= mass.PartCount || (setup.Aero.CoilPart >= 0 && mass.Part(setup.Aero.CoilPart).Kind != PartKind.Cylinder))
                     throw new ArgumentException("the aero spec's coil is not a cylinder of the mass model", nameof(setup));
-                _aero = new Aero(setup.Aero);
+                AeroSpec aero = setup.Aero;
+                if (_air != null)
+                {
+                    aero = aero.Clone();
+                    aero.AirDensity *= sigma;
+                }
+                _aero = new Aero(aero);
             }
             // A pilot's level over a terrain carries its hills (HillFlow, w7-farmland-wind 1.1), derived from the world.
             bool level = setup.Wind.Level == WindLevel.Calm || setup.Wind.Level == WindLevel.Windy || setup.Wind.Level == WindLevel.Severe;
@@ -401,7 +425,7 @@ namespace Fpv450.Sim.Flight
             {
                 if (_aero == null) throw new ArgumentException("rain needs the airframe's drag (an AeroSpec)", nameof(setup));
                 int coil = setup.Aero.CoilPart;
-                _rain = new RainField(setup.Rain, Random, setup.Aero, coil >= 0 ? Aero.CoilSurface(mass.Part(coil)) : 0);
+                _rain = new RainField(setup.Rain, Random, setup.Aero, coil >= 0 ? Aero.CoilSurface(mass.Part(coil)) : 0, sigma);
                 var parts = new DronePart[mass.PartCount + 1];
                 for (int i = 0; i < mass.PartCount; i++) parts[i] = mass.Part(i);
                 parts[mass.PartCount] = RainField.FilmPartOf(setup.Aero);
@@ -436,7 +460,17 @@ namespace Fpv450.Sim.Flight
                 Flapping = setup.Flapping?.Clone();
                 Interference = setup.Interference?.Clone();
                 SeedStream interference = Interference != null ? Random.Open("rotor.interference") : default;
-                _propulsion = new Propulsion(setup.Propulsion, Draws, VortexRing, ring, GroundEffect, wash, RotorWake, wake, Interference, interference)
+                // The air in every induced velocity (the ring's, the ground's and the wash's, the own wake's, the flapping's and the
+                // interference's v_h) and in the rotors' tables (Propulsion's σ: thrust, torque and H-force, the coefficients held).
+                if (_air != null)
+                {
+                    if (VortexRing != null) VortexRing.AirDensity *= sigma;
+                    if (GroundEffect != null) GroundEffect.AirDensity *= sigma;
+                    if (RotorWake != null) RotorWake.AirDensity *= sigma;
+                    if (Flapping != null) Flapping.AirDensity *= sigma;
+                    if (Interference != null) Interference.AirDensity *= sigma;
+                }
+                _propulsion = new Propulsion(setup.Propulsion, Draws, VortexRing, ring, GroundEffect, wash, RotorWake, wake, Interference, interference, sigma)
                 {
                     Flapping = Flapping,
                 };
@@ -472,6 +506,24 @@ namespace Fpv450.Sim.Flight
                 }
             }
 
+            // The air in the contacts (the motors' convection and their start, a dropped leg's drag) and in the line's table (its drag
+            // and the wash at the line and at the stems): the core's own copies; the table keeps the file's hash.
+            Contact.ContactSpec contacts = setup.Contacts;
+            Tether.TetherTable line = setup.Tether, stemAir = setup.StemAir;
+            if (_air != null)
+            {
+                if (contacts != null)
+                {
+                    contacts = contacts.Clone();
+                    if (contacts.Legs != null) contacts.Legs.AirDensity *= sigma;
+                    contacts.AirTemperature = _air.Temperature;
+                    contacts.AirViscosity *= _air.KinematicRatio;
+                    contacts.AirConductivity *= _air.ConductivityRatio;
+                }
+                line = line?.WithAir(sigma, _air.KinematicRatio);
+                stemAir = stemAir?.WithAir(sigma, _air.KinematicRatio);
+            }
+
             // The world as this flight finds it: its runtime objects in order, then the contacts at the start pose.
             World.Query.ResetRuntimeObjects();
             RuntimeObject[] objects = setup.RuntimeObjects ?? new RuntimeObject[0];
@@ -482,7 +534,7 @@ namespace Fpv450.Sim.Flight
             if (setup.Contacts != null)
             {
                 Contact.Moisture moisture = Contact.SurfaceTable.MoistureOf(setup.Rain);
-                _contacts = new Contact.ContactModel(setup.Contacts, World, _mass.Properties.Mass, moisture, random: Random);
+                _contacts = new Contact.ContactModel(contacts, World, _mass.Properties.Mass, moisture, random: Random);
                 // Props are parts at rest (p7f-damage 1.3b): a resting rotor's blades are contact shapes from the first Sense.
                 if (_propulsion != null && setup.Propulsion.Rotor != null && setup.Contacts.BladeStrikes && setup.Contacts.BladeRest)
                 {
@@ -506,7 +558,7 @@ namespace Fpv450.Sim.Flight
                     _strikes = new Contact.PropStrikes(_contacts, World, _propulsion, setup.Propulsion, Random);
                     // On request the stems read the line's law of the rotors' air (w9-village-physics 2.13, D-111): the line's
                     // table and switches, or tether.json's for the stems alone; otherwise 2.12's column.
-                    Tether.TetherTable air = setup.Tether ?? setup.StemAir;
+                    Tether.TetherTable air = line ?? stemAir;
                     if (air != null && setup.StemWash)
                         _strikes.UseWash(air, setup.Propulsion, _wind, !setup.TetherDesign4Air, !setup.TetherFountainThroughBody,
                             setup.TetherWakeReach4R || setup.TetherBeforeDesign18 || setup.TetherDesign4Air);
@@ -528,7 +580,7 @@ namespace Fpv450.Sim.Flight
             if (setup.Tether != null)
             {
                 if (setup.TetherCoilPart >= _mass.PartCount) throw new ArgumentException("the line's coil part is not a part of the mass model", nameof(setup));
-                _tether = new Tether.FiberLine(setup.Tether, setup, _mass, Random, _state, Dt, _contacts, _propulsion);
+                _tether = new Tether.FiberLine(line, setup, _mass, Random, _state, Dt, _contacts, _propulsion);
                 // The step-start points' wind and the line's nodes' on the field's batch worker, alongside the drone's step:
                 // the same bits (WindBatch, 1.13).
                 if (_wind.HasProfile) WindBatch = _wind.Batch(_tether.Chain.Capacity + 8);
@@ -613,6 +665,9 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>The flight's rain, or null for a Sunny flight.</summary>
         public RainField Rain => _rain;
+
+        /// <summary>The flight's air (FlightSetup.Air), or null for the specs' own air, the reference's.</summary>
+        public Air Air => _air;
 
         /// <summary>The airframe's drag, or null for none.</summary>
         public Aero Aero => _aero;
@@ -1031,7 +1086,7 @@ namespace Fpv450.Sim.Flight
         {
             Double3 v = s.Attitude.InverseRotate(s.Velocity), com = body.CenterOfMass;
             Double3 cp = _aero.Spec.BodyCenterOfPressure;
-            Double3 a = Air(s, v, cp, _windCp);
+            Double3 a = ThroughAir(s, v, cp, _windCp);
             Double3 f = _aero.Body(a);
             force = force + f;
             moment = moment + Double3.Cross(cp - com, f);
@@ -1052,7 +1107,7 @@ namespace Fpv450.Sim.Flight
             if (coil >= 0)
             {
                 ref readonly DronePart part = ref _mass.Part(coil);
-                a = Air(s, v, part.Position, _windCoil);
+                a = ThroughAir(s, v, part.Position, _windCoil);
                 f = _aero.Coil(a, part);
                 force = force + f;
                 moment = moment + Double3.Cross(part.Position - com, f);
@@ -1074,7 +1129,7 @@ namespace Fpv450.Sim.Flight
 
         // A body point's velocity through the air, body m/s: the body origin's velocity v (body) plus ω × r, less the
         // wind there.
-        Double3 Air(in FlightState s, in Double3 v, in Double3 point, int at) =>
+        Double3 ThroughAir(in FlightState s, in Double3 v, in Double3 point, int at) =>
             v + Double3.Cross(s.BodyRate, point) - s.Attitude.InverseRotate(WindAt(at, s.Position + s.Attitude.Rotate(point)));
 
         // The controller's loops and propulsion's sub-steps for one step; the rotors' mean loads on the body: their

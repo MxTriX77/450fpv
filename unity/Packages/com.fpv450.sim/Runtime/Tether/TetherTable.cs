@@ -232,6 +232,26 @@ namespace Fpv450.Sim.Tether
         /// <summary>The number of a Positive or Signed row.</summary>
         public double Number(string name) => Row(name).Values[0];
 
+        /// <summary>
+        /// The table in a flight's air (w26-air-and-battery 1.1, design 1.4; FlightCore's Air): a copy whose fiber.air_density_kg_m3 is
+        /// the file's times densityRatio σ and fiber.air_kinematic_viscosity_m2_s the file's times kinematicRatio, every other row the
+        /// file's, and the file's hash (the header records the file's rows and the air's entry beside them; a replay derives this
+        /// again). Its readers: the line's drag (FiberLine), the rotors' air on the line and the stems (RotorAir), the props' and the
+        /// parts' stems in the wash (PropStems, PartStems). Load time only: it allocates.
+        /// </summary>
+        public TetherTable WithAir(double densityRatio, double kinematicRatio)
+        {
+            var rows = (TetherRow[])Rows.Clone();
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (string.Equals(rows[i].Name, "fiber.air_density_kg_m3", StringComparison.Ordinal))
+                    rows[i].Values = new[] { rows[i].Values[0] * densityRatio };
+                else if (string.Equals(rows[i].Name, "fiber.air_kinematic_viscosity_m2_s", StringComparison.Ordinal))
+                    rows[i].Values = new[] { rows[i].Values[0] * kinematicRatio };
+            }
+            return new TetherTable(rows, ContentHash);
+        }
+
         /// <summary>The file's rows, validated (the class summary). Throws TetherTableException naming every problem.</summary>
         public static TetherTable Parse(string json)
         {

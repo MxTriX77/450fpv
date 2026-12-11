@@ -284,10 +284,13 @@ namespace Fpv450.Sim.Flight
             : this(spec, draws, ring, ringStream, ground, groundStream, wake, wakeStream, null, default) { }
 
         /// <summary>The same, with the rotors in each other's wake from interference and its fluctuation from
-        /// interferenceStream (null for none).</summary>
+        /// interferenceStream (null for none), in air of densityRatio σ = ρ/ρ₀ (w26-air-and-battery 1.1, design 1.4; FlightCore's
+        /// Air): the props' tables keep their coefficients, measured at the reference air, so k_T, k_Q and the H-force's
+        /// ½ρ-integrals take σ (T = C_T·ρn²D⁴). 1 by default, the reference: x·1 = x, the same bits. The induced velocities' density
+        /// is the ring's, the ground's and the wake's own (FlightCore gives them the air's).</summary>
         public Propulsion(PropulsionSpec spec, MotorAsymmetry.Draws draws, VortexRingSpec ring, SeedStream ringStream,
             GroundEffectSpec ground, SeedStream groundStream, RotorWakeSpec wake, SeedStream wakeStream,
-            RotorInterferenceSpec interference, SeedStream interferenceStream)
+            RotorInterferenceSpec interference, SeedStream interferenceStream, double densityRatio = 1)
         {
             if (spec == null) throw new ArgumentNullException(nameof(spec));
             if (spec.Motors == null || spec.Motors.Length != 4) throw new ArgumentException("four motors", nameof(spec));
@@ -314,10 +317,11 @@ namespace Fpv450.Sim.Flight
                 _unbalanced |= _unbalance[i] > 0;
             }
             DroneProps p = spec.Props;
-            _kT = p.ThrustCoefficient;
-            _kQ = p.TorqueRatio * p.ThrustCoefficient;
+            if (!(densityRatio > 0)) throw new ArgumentException("the air's density ratio must be positive", nameof(densityRatio));
+            _kT = p.ThrustCoefficient * densityRatio;
+            _kQ = p.TorqueRatio * p.ThrustCoefficient * densityRatio;
             _diameter = p.Diameter;
-            _hPerSpeed = p.HForce / (p.ReferenceRpm * (TwoPi / 60));
+            _hPerSpeed = p.HForce / (p.ReferenceRpm * (TwoPi / 60)) * densityRatio;
             _rpm = p.StaticRpm;
             _rpmThrust = p.StaticThrustRatio;
             _rpmTorque = p.StaticTorqueRatio;
@@ -379,7 +383,8 @@ namespace Fpv450.Sim.Flight
             // The static C_T at the reference rpm, k_T·(2π)²/(ρD⁴), sets v_h/(n·D) = √(2C_T/π) (momentum theory). The table's
             // static slope s (∂ratio/∂J) with momentum theory at hover gives the blade's thrust against the inflow through the
             // disc: a climb's ΔV moves that inflow by (1 − r)/2·ΔV, r = −s·√(2C_T/π) (derived, linearised at hover), so a
-            // ring's added inflow δ is the advance ratio 2δ/((1 − r)·n·D).
+            // ring's added inflow δ is the advance ratio 2δ/((1 − r)·n·D). In an air of σ, k_T·σ over ρ₀·σ: the table's own C_T in
+            // every air (its reference bits at σ 1, within rounding elsewhere), so the slopes below do not move with the air.
             double ct = _kT * TwoPi * TwoPi / (rho * _diameter * _diameter * _diameter * _diameter);
             double vhOverNd = DetMath.Sqrt(2 * ct / (TwoPi / 2));
             double r = -(_jThrust[1] - _jThrust[0]) / (_j[1] - _j[0]) * vhOverNd;

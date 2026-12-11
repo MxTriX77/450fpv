@@ -40,6 +40,17 @@ StructuredBuffer<float4> _WakeWave;  // the unit direction, 2π over the eddy's 
 StructuredBuffer<float4> _WakeAmp;   // amplitude.xyz, φ
 StructuredBuffer<float2> _WakeFrame; // k̂·(O - drift) (m), k̂·V (m/s)
 
+// The open modes' cascade (w27-gusts design 2, PlantAir.Cascade; 0 steps: the Gaussian field): an open mode's amplitude times its
+// node's multiplier, the horizontal parts' from the band's horizontal root and the vertical part's from its vertical one. Step i's
+// field is g_i = a·Σ cos(q·(p - O) + Φ) over its waves; a root at j + f gives the nodes 1 to j, then exp(s·√(1 - f)·g_j - S(1 - f)),
+// then each whole step's exp(s·g_i - S(1)) after it.
+#define CASCADE_NODES 16 // the most nodes (steps + 1) the kernel holds (PlantField.CascadeNodes)
+int _CascadeSteps, _CascadeWaves;
+float _CascadeSigma, _CascadeAmp, _CascadeShift1; // s, a, S(1)
+StructuredBuffer<int> _OpenNode;       // [m]: the open mode's node (0 without the cascade)
+StructuredBuffer<float4> _CascadeWave; // [step * _CascadeWaves + n]: q.xyz, Φ
+StructuredBuffer<float4> _CascadeRoot; // [band * 2 + 0 horizontal, 1 vertical]: the root's step j, s·√(1 - f), S(1 - f)
+
 // The wind's mean on the CPU's grid, two snapshots in time: [snapshot][slot][node][5] float4s (PlantField.cs's packing).
 StructuredBuffer<float4> _Means;
 float4 _MeanGrid[2];   // per snapshot: origin x, z (node 0's centre), spacing, size
@@ -397,11 +408,40 @@ void Bend(uint3 id : SV_DispatchThreadID)
     float inertia = m.inertia;
     if (mean.open > 0)
     {
+        // The cascade's nodes at the load point, horizontal and vertical (WindCascade.Nodes).
+        float eh[CASCADE_NODES], ev[CASCADE_NODES];
+        [loop] for (int node = 0; node <= _CascadeSteps; node++)
+        {
+            eh[node] = 1;
+            ev[node] = 1;
+        }
+        float4 rh = _CascadeRoot[2 * band], rv = _CascadeRoot[2 * band + 1];
+        int jh = (int)rh.x, jv = (int)rv.x;
+        float vh = 1, vv = 1;
+        [loop] for (int st = min(jh, jv); st < _CascadeSteps; st++)
+        {
+            float g = 0;
+            [loop] for (int n = st * _CascadeWaves; n < (st + 1) * _CascadeWaves; n++)
+            {
+                float4 q = _CascadeWave[n];
+                g += cos(dot(q.xyz, p) + q.w);
+            }
+            g *= _CascadeAmp;
+            float whole = exp(_CascadeSigma * g - _CascadeShift1);
+            if (st == jh) vh = exp(rh.y * g - rh.z);
+            else if (st > jh) vh *= whole;
+            if (st == jv) vv = exp(rv.y * g - rv.z);
+            else if (st > jv) vv *= whole;
+            eh[st + 1] = vh;
+            ev[st + 1] = vv;
+        }
+
         int ab = band * _OpenCount;
         for (int i = 0; i < _OpenCount; i++)
         {
             float4 wave = _OpenWave[i];
-            float3 amp = _OpenAmp[ab + i].xyz * mean.open;
+            int at = _OpenNode[i];
+            float3 amp = _OpenAmp[ab + i].xyz * float3(eh[at], ev[at], eh[at]) * mean.open;
             float rate = _OpenRate[i];
             float sn, cs;
             sincos(dot(wave.xyz, p) + wave.w, sn, cs);
