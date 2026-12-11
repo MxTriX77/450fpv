@@ -47,7 +47,7 @@ Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 # slack (7.6 J loaded at no work's cost). A blade back at rest inside what it lay in now keeps the compression its pairs had when
 # it went off and takes its rotor's turn since, the body's motion meanwhile slack; #154 Slide reads 0.000 J, and
 # RestTests.ArmingWithAPropOnTheRackMovesTheDrone keeps its 20 of 20 (forgiving the rotor's turn too struck 7). On the list, red by
-# the passes: each passes with FlightSetup.ContactsInOnePass on the same build (a temporary default).
+# the passes: the known-wrongs, kept audits and one-pass scenarios below, as 1.15 found them on 119 (not flown again on 120).
 # Red at the merge onto the sockets' 120: the tilted drop comes to rest in 0.855 s against its 1/16 ms run's 0.751 (10 % or 20 ms
 # allowed); its peak, rebound and slide agree (110.14 against 109.35 N, 0.2903 against 0.2900 m/s, 5.92 against 6.00 mm). With the
 # seats' friction the drone sways in its play, and the sway's third swing peaks at the 1 cm/s rest speed itself: 10.36 mm/s at
