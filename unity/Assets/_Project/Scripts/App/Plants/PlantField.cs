@@ -20,7 +20,8 @@ namespace Fpv450.App
     ///   the GPU interpolates them in space and time and sums the modes per texel (PlantField.compute), at the frame's time,
     ///   statelessly: the gusts reach each plant when the field brings them there. The wake eddies' scale is the wake grid's own
     ///   obstacle height at each texel near the camera (their phase is anchored at the world's origin, so an interpolated height
-    ///   would scramble it).
+    ///   would scramble it). The open modes carry the gusts' cascade (w27-gusts design 2, PlantAir.Cascade): its multipliers per
+    ///   texel from the steps' plane waves and each band's two roots.
     /// - **The wash** (PlantWash, 1.2's grids): a fine (24 × 5 cm) and a coarse (32 × 15 cm) grid round the drone for the grass
     ///   classes' middle culms, ticked from the published poses on two more helper threads (the fine grid with the steady air
     ///   beyond the grids, the coarse grid), so no frame waits on a tick; each tick's stands go to the GPU, whose texels are the
@@ -96,6 +97,10 @@ namespace Fpv450.App
 
         public const int ThreadGroup = 8;
 
+        /// <summary>The most cascade nodes (steps + 1) the kernel holds (PlantField.compute's CASCADE_NODES; the presets' cascades
+        /// have 12 steps).</summary>
+        public const int CascadeNodes = 16;
+
         readonly PlantMechanics[] _m;
         readonly PlantAir _frame, _meanAir;
         readonly WindField _wind;
@@ -116,10 +121,16 @@ namespace Fpv450.App
         readonly float[] _openRateData;
         readonly Vector2[] _wakeFrameData;
 
+        // The open modes' cascade (null for the Gaussian field): its steps' plane waves (static) and the frame's.
+        readonly WindCascade _cascade;
+        readonly PlantMode[] _cascadeWaves;
+        readonly Vector4[] _cascadeWaveData;
+
         // The GPU.
         readonly ComputeShader _cs;
         readonly int _kernel;
         readonly ComputeBuffer _noWash, _bandBuf, _openWave, _openRate, _openAmp, _stripWave, _stripAmp, _wakeWave, _wakeAmp, _wakeFrame;
+        readonly ComputeBuffer _openNode, _cascadeWave, _cascadeRoot;
 
         // The bands' rows as uploaded, each band's wake eddies' share without a storm's gain, and the gain the rows carry.
         readonly float[] _bands;
@@ -184,12 +195,28 @@ namespace Fpv450.App
                 _stripConvection[s] = _frame.StripModes(s, _strips[s]);
                 _stripModes = Math.Max(_stripModes, _strips[s].Length);
             }
+            // The cascade (w27-gusts design 2): each open mode's node, the steps' plane waves, and each band's two roots at the
+            // same load point (horizontal, vertical: the root's step j, s·√(1 − f) and S(1 − f), in double).
+            _cascade = _frame.Cascade;
+            int steps = _cascade?.Steps ?? 0;
+            if (steps + 1 > CascadeNodes)
+                throw new InvalidOperationException($"the wind's cascade has {steps} steps; PlantField.compute holds {CascadeNodes - 1}");
+            var nodes = new int[Math.Max(1, _open.Length)];
+            if (_cascade != null) _frame.OpenModeNodes(nodes);
+            _cascadeWaves = new PlantMode[steps * (_cascade?.Waves ?? 0)];
+            if (_cascade != null) _frame.CascadeWaves(_cascadeWaves);
+            _cascadeWaveData = new Vector4[Math.Max(1, _cascadeWaves.Length)];
+            var roots = new Vector4[2 * PlantBands.Count];
             var amp = new Vector4[Math.Max(1, PlantBands.Count * _open.Length)];
             for (int b = 0; b < PlantBands.Count; b++)
             {
                 double lambda = Lambda(wind, mechanics[b], PlantBands.Elevation(b));
                 _frame.OpenModes(lambda, _open);
                 for (int i = 0; i < _open.Length; i++) amp[b * _open.Length + i] = V4(_open[i].Amplitude, 0);
+                if (_cascade == null) continue;
+                _frame.CascadeRoots(lambda, out double horizontal, out double vertical);
+                roots[2 * b] = Root(_cascade, horizontal);
+                roots[2 * b + 1] = Root(_cascade, vertical);
             }
             _openWaveData = new Vector4[Math.Max(1, _open.Length)];
             _openRateData = new float[Math.Max(1, _open.Length)];
@@ -232,6 +259,11 @@ namespace Fpv450.App
             _wakeAmp = new ComputeBuffer(_wakeAmpData.Length, 16);
             _wakeAmp.SetData(_wakeAmpData);
             _wakeFrame = new ComputeBuffer(_wakeFrameData.Length, 8);
+            _openNode = new ComputeBuffer(nodes.Length, 4);
+            _openNode.SetData(nodes);
+            _cascadeWave = new ComputeBuffer(_cascadeWaveData.Length, 16);
+            _cascadeRoot = new ComputeBuffer(roots.Length, 16);
+            _cascadeRoot.SetData(roots);
             for (int d = 0; d < Dispatches.Length; d++)
             {
                 // Each dispatched band and its slice on its level.
@@ -377,6 +409,11 @@ namespace Fpv450.App
                 _openWaveData[i] = V4(k, Reduce(_open[i].Phase - (k.X * d.X + k.Z * d.Z) + Double3.Dot(k, o)));
                 _openRateData[i] = (float)(k.X * v.X + k.Z * v.Z);
             }
+            for (int i = 0; i < _cascadeWaves.Length; i++)
+            {
+                Double3 q = _cascadeWaves[i].Wave;
+                _cascadeWaveData[i] = V4(q, Reduce(_cascadeWaves[i].Phase - (q.X * d.X + q.Z * d.Z) + Double3.Dot(q, o)));
+            }
             for (int s = 0; s < _strips.Length; s++)
             {
                 double c = _stripConvection[s];
@@ -398,6 +435,7 @@ namespace Fpv450.App
             _stripWave.SetData(_stripWaveData);
             _stripAmp.SetData(_stripAmpData);
             _wakeFrame.SetData(_wakeFrameData);
+            _cascadeWave.SetData(_cascadeWaveData);
 
             // The bands' wake eddies at the frame's storm gain (WindField.GainAt, as PlantOpen's taper carries it); 1 without a
             // storm, so the rows stay as built.
@@ -423,6 +461,14 @@ namespace Fpv450.App
             Bind("_WakeWave", _wakeWave);
             Bind("_WakeAmp", _wakeAmp);
             Bind("_WakeFrame", _wakeFrame);
+            _cs.SetInt("_CascadeSteps", _cascade?.Steps ?? 0);
+            _cs.SetInt("_CascadeWaves", _cascade?.Waves ?? 0);
+            _cs.SetFloat("_CascadeSigma", (float)(_cascade?.Sigma ?? 0));
+            _cs.SetFloat("_CascadeAmp", (float)(_cascade?.Amplitude ?? 0));
+            _cs.SetFloat("_CascadeShift1", (float)(_cascade?.Shift(1) ?? 0));
+            Bind("_OpenNode", _openNode);
+            Bind("_CascadeWave", _cascadeWave);
+            Bind("_CascadeRoot", _cascadeRoot);
 
             // The levels' boxes: the wash's from its newest finished tick at or before the frame (none before the first), drawn a
             // tick behind the frame between that tick's two states, so a frame never outruns the ticks finished; the others round
@@ -1039,7 +1085,7 @@ namespace Fpv450.App
                 if (w.IsAlive) w.Join();
             Unbind();
             foreach (ComputeBuffer b in new[] { _noWash, _bandBuf, _openWave, _openRate, _openAmp, _stripWave, _stripAmp, _wakeWave, _wakeAmp, _wakeFrame,
-                _washFine?.Buffer, _washCoarse?.Buffer, _steady?.Buffer })
+                _openNode, _cascadeWave, _cascadeRoot, _washFine?.Buffer, _washCoarse?.Buffer, _steady?.Buffer })
                 b?.Release();
             foreach (Grid g in _grids)
             {
@@ -1061,6 +1107,16 @@ namespace Fpv450.App
             air.Begin(0);
             air.Mean(m, new Double3(0, elevation, 0), 0, out PlantMean mean);
             return mean.Lambda;
+        }
+
+        // A cascade's root at o = j + f on its octaves as the kernel reads it: j (at most Steps, WindCascade's), s·√(1 − f) and
+        // S(1 − f) (none past the last step).
+        static Vector4 Root(WindCascade cascade, double o)
+        {
+            int j = o < cascade.Steps ? (int)o : cascade.Steps;
+            if (j >= cascade.Steps) return new Vector4(j, 0, 0, 0);
+            double c = 1 - (o - j);
+            return new Vector4(j, (float)(cascade.Sigma * Math.Sqrt(c)), (float)cascade.Shift(c), 0);
         }
 
         static double Reduce(double phase)
