@@ -15,7 +15,8 @@ namespace Fpv450.UI
     /// flight will get them (the reader's map). A clean calibration is saved under the radio's name, made the active
     /// profile and put into the reader's map at once; one with an axis too narrow is not saved. Profiles are listed to
     /// pick the active one, and renamed with the keyboard if the pilot wants to, after the calibration. The Rates tab
-    /// (1.3) edits the rates and the throttle curve (RatesPanel); it is offered whenever the wizard is not running.
+    /// (1.3) edits the rates and the throttle curve, and the Tuning tab (D-173) the PIDs, feedforward, the motor idle and
+    /// TPA, the deadbands and RC smoothing (RatesPanel's two pages); both are offered whenever the wizard is not running.
     /// The restart switch (the pilot, 2026-11-25) is chosen on the radio for the active profile (SwitchChoice: a tap, or
     /// flip it on, then off), and kept by a new calibration of the same radio when it is still free. Its row (w24-flight-fixes
     /// 1.7), under the arm switch's: where it is, its live raw value, ON or off, and the presses the reader has counted
@@ -30,7 +31,7 @@ namespace Fpv450.UI
         /// <summary>The Back button: the menu closes the screen.</summary>
         public event Action Closed;
 
-        /// <summary>The tab shown when the wizard is not running: 0 the radio, 1 the rates (the smoke test's shots).</summary>
+        /// <summary>The tab shown when the wizard is not running: 0 the radio, 1 the rates, 2 the tuning (the smoke test's shots).</summary>
         public int Tab { get => _tab; set => _tab = value; }
 
         RadioReader _own;
@@ -47,7 +48,7 @@ namespace Fpv450.UI
         Texture2D _white;
         RatesPanel _rates;
         int _tab;
-        static readonly string[] Tabs = { "Radio", "Rates" };
+        static readonly string[] Tabs = { "Radio", "Rates", "Tuning" };
 
         /// <summary>
         /// QA's finding 13: a radio that updates more slowly than this has a healthy step of EdgeTX's floor gain (1024 / 100
@@ -220,12 +221,12 @@ namespace Fpv450.UI
             if ((_wizard != null && _wizard.Step != CalibrationStep.Done) || _switch != null) _tab = 0;
             else
             {
-                GUILayout.BeginHorizontal(GUILayout.Width(320));
+                GUILayout.BeginHorizontal(GUILayout.Width(480));
                 _tab = AppStyle.Segments(_tab, Tabs, 36);
                 GUILayout.EndHorizontal();
                 GUILayout.Space(12);
             }
-            if (_tab == 1) _rates.Draw(w);
+            if (_tab > 0) _rates.Draw(w, _tab - 1);
             else
             {
                 RadioReader r = Radio;

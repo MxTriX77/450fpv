@@ -236,6 +236,17 @@ The pilot, 2026-12-07: the default rates "a tad bit more swift as they are in my
 - **Reading one:** every value equal to one of those takes today's default; any other value is the pilot's own and stays. The pilot's own save holds exactly those rates and 65 / 43, so it reads as all today's defaults.
 - **A format-1 file** is read as before (§2b). Reading writes nothing, and the next change saves format 3.
 
+## 2e. The pilot's yaw, and Calibrate's Tuning page (D-173)
+
+The pilot, 2026-12-11: "yaw is super slow … just look into my profile and curves". The game flew the OTU builder's yaw, P 45 / I 30 (§1); the pilot's latest 4UMA configs fly P 120 / I 80 (`docs/reviews/w27-liftoff-yaw.md` §4, "Whose tune").
+- **The player default's yaw** (*pilot*): `p_yaw` 120 and `f_yaw` 0, set in the latest 4UMA configs' PID profile; `i_yaw` 80 and `d_yaw` 0, which those configs leave at Betaflight 4.5.0's `PID_YAW_DEFAULT` (*published*, `flight/pid.h`). Roll and pitch stay the builder's (D-165, D-166).
+- **Calibrate's Tuning tab** edits, beside the Rates tab, the PIDs per axis (P / I / D / F), feedforward's transition, jitter and boost, `dshot_idle_value` (shown in %), `tpa_rate` and `tpa_breakpoint`, `deadband` and `yaw_deadband`, `rc_smoothing_auto_factor` and the setpoint and feedforward cutoffs (0 shown as auto). Each row holds Betaflight 4.5.0's range from `cli/settings.c` (*published*): P, I, D 0–250, F 0–1000, idle 0–2000, TPA 0–100 % from 1000–2000 µs, transition 0–100, jitter 0–20, boost 0–50, deadband 0–32 and 0–100, auto factor 0–250, cutoffs 0–255 Hz.
+- **Not on it, because the model has no such piece:** `dyn_idle_min_rpm` (the 4UMA configs' 10, dynamic idle). Modelled but left off the page: D min, anti-gravity, `feedforward_smooth_factor`, `tpa_mode`, the RC smoothing switch and its throttle cutoff; a saved file still carries them.
+
+**The file (format 4).** `fc-settings.json` now reads `"fpv450 fc settings 4"` and holds every row of both pages.
+- **A format-3 file** was written with D-150's default, the builder's yaw included. Reading one, a value equal to that default takes today's; any other value is the pilot's own and stays. Its eleven rows have the same defaults today, so the pilot's own save (the 4UMA rates and 12 / 12) flies its eleven values as saved, with the 4UMA's yaw PIDs and today's defaults for everything else.
+- Formats 1 and 2 are read as before. Reading writes nothing, and the next change saves format 4.
+
 ## 3. Other class data from FpvPrep's notes
 - **Liftoff and hover power.** A loaded heavy quad lifted off at **about 62 % motor power**. Its builder had shaped the throttle as `thr_mid 100, thr_expo 100`, so power = 1 − (1 − stick)³, which spreads the last 10 % of power over almost half the stick. FpvPrep had calculated hover at 31–52 %; the real drone needed more. **Use this as a plant-realism check:** a loaded Svinoriz should lift off around 50–65 % motor power.
 - **Rate reasoning (FpvPrep standard set).** A pilot closing the attitude loop through video works at a crossover of about 2.4–2.8 rad/s (the wind study measured about 3.3 rad/s). A 1° error needs about 4.5 % stick, so the centre is about 50–58 °/s. The look-ahead pitch-up needs 100–150 °/s; turns live below 72 °/s of yaw. Yaw authority on these sizes is only **about 500–800 °/s²**.

@@ -1157,8 +1157,15 @@ namespace Fpv450.Sim.Log
         ///    bottom and was pulled down (the legs up to 126.5 N for a 45.2 N drone, a socket off in the rest; now 44.6 N). Logged
         ///    as ContactSpec.LayerFace in its own header entry (42); a log without it flew 115's face. A flight with no part inside a
         ///    layer's piece steps as 115 did.
+        /// 117: a thunderstorm flight starts in a burst (w27-pilot-flight 1.1, D-172, on
+        ///    116). The storm's history begins at a point in a burst's hold, drawn uniformly over the held time of the chain's bursts
+        ///    whose holds begin by its own second 0 (StormWind.ChainSecond, stream wind.storm's draw 0, which spell 0 never read),
+        ///    where model 116 read the chain from its own second 0 (S(0) under 0.35 U on 10.1 % of 4,000 seeds). The chain is
+        ///    D-146's, its spells bit for bit, read from that point. Logged as the storm preset's start_in_burst
+        ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
+        ///    flight without the storm steps as 116 did; the storm golden moves.
         /// 119: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
-        ///    116; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        ///    117; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
         ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
         ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
         ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth); one world sweep a step,
@@ -1166,7 +1173,7 @@ namespace Fpv450.Sim.Log
         ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
         ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
         ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
-        ///    rebound 1.3 %, a slide 1.0 mm). The count is the model's own: no header entry. A step clear of everything steps as 116 did.
+        ///    rebound 1.3 %, a slide 1.0 mm). The count is the model's own: no header entry. A step clear of everything steps as 117 did.
         /// </summary>
         public const int ModelVersion = 119;
 

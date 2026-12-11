@@ -2,10 +2,10 @@
 
 Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model numbers are taken at landing: the line's next. Every physics task re-records and audits the goldens it moves (TST-02), and edits `known-red.txt` for the names it turns.
 
-- [ ] 1.1 [physics-engineer] **The storm starts in a burst** (D-172; spec "A thunderstorm flight starts in a burst"). Standard.
+- [x] 1.1 [physics-engineer] **The storm starts in a burst** (D-172; spec "A thunderstorm flight starts in a burst"). Standard.
   - **Files:** `Runtime/Wind/StormWind.cs` (the read's start), its tests, and the storm golden.
   - **Proof:** the 1,000-seed start test, with the shares over the first 600 s; the storm golden audited.
-- [ ] 1.2 [game-developer] **The player's yaw and Calibrate's profile** (D-173; spec "The player's yaw is the pilot's"). Complex.
+- [x] 1.2 [game-developer] **The player's yaw and Calibrate's profile** (D-173; spec "The player's yaw is the pilot's"). Complex.
   - **Files:** `Scripts/Input/Radio/FcSettingsStore.cs` (`PlayerDefault`, format 4, the rows), the Calibrate screen and its tests.
   - The 4UMA yaw PIDs come from the pilot's FpvPrep config, read only. No hardware id goes into the repo.
   - **Proof:** the yaw step (fb `--liftoff-yaw`); the format-3 file test; the screen's rows within Betaflight's ranges; Unity EditMode.
@@ -13,10 +13,11 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - **First, a design note** `docs/reviews/w27-propulsion.md`: the prop (photo T's two blades against the class's benches), the winding and the pack, each with its source, and the expected hover per cargo.
   - **Then:** `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 as that change's tasks say, ticked there.
   - **Proof:** the hover and lift-off scenarios; `fb --liftoff-yaw` before and after; every powered golden audited.
-- [ ] 1.4 [physics-engineer] **Gusts at the height's own mean** (`w27-gusts.md` design 1). Complex.
-  - **Files:** `Wind/WindField.cs`, `CanopyFlow.cs`.
-  - **Proof:** `GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean` off known-red; `fb --gusts` before and after; K§8.6 re-graded.
-- [ ] 1.5 [physics-engineer] **Intermittent gusts** (`w27-gusts.md` design 2). Complex. After 1.4 (the same files).
+- [ ] 1.4 [physics-engineer] **Gusts at the height's own mean** (`w27-gusts.md` design 1). **Deferred** (the orchestrator, 2026-12-11).
+  - Design 1 as written is non-stationary: two hubs 5.5 cm apart in height lose their shared eddies within a minute, and it fails its own test (0.682 against the 0.75–1.25 band).
+  - The correct forms (convection classes, Mann's lifetimes) cost about 1.9× the wind's main term, need the plants' GPU port changed, and make the drone calmer (about 0.85×).
+  - Measured in `w27-gusts.md` §5. `GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean` stays known-red.
+- [ ] 1.5 [physics-engineer] **Intermittent gusts** (`w27-gusts.md` design 2). Complex. Its multipliers drift with the field's modes (1.4's measurement).
   - **Files:** `Wind/WindCascade.cs` (new).
   - **Proof:** `GustTests.TheGustsAreIntermittentAtTheArmsSpacing` off known-red; T7 and T9b re-graded; `fb --gusts` before and after.
 - [ ] 1.6 [physics-engineer] **Grinding props wear, load and heat their motors** (P47; `w27-prop-damage.md` designs G and E, which land together). Complex. After sockets 1.2 and remedy 1.15 (the same Contact files).
@@ -31,7 +32,15 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - The unbalance pull reaches MotorShaft's brinell law, plus Lundberg–Palmgren fatigue drawn as `motor.bearing_life`.
   - Files: `Contact/MotorShaft.cs`, `Flight/DamagedRotor.cs`, `Flight/FlightRandom`.
   - **Proof:** `PropDamageTests.ARootBreakLoadsTheBearings` off known-red; `fb --blade-break` before and after.
-- [ ] 1.8 [physics-engineer] **The standing line's abrasion** (`w27-tether-abrasion.md`'s verdict).
+- [ ] 1.8 [physics-engineer] **The standing line's abrasion** (`w27-tether-abrasion.md` proposals 1 and 2). Complex.
+  - **The launch lays the line clear of world shapes** (a gap in tether design 1): `FiberLine.Launch` lays it straight through a half-buried block at the test spawn, and 383 of 402 standing flights there cut by abrasion, idle included.
+  - **Archard in place, volume-consistent:** the scar's volume, not the unworn Hertz pressure. The present law wears 7–720× too fast at 1 N to 1 mN.
+  - **The coating's H and E** from Padilla Michel et al. (2015).
+  - **Design 21's let-out bound** re-read for overlaps over 10 mm.
+  - **Proof:**
+    - `fb --abrasion 20`: 0 abrasion cuts at the spawn as laid;
+    - `ThePilotsCausesOverSeeds` and `ALineOnABattenInSevereWindKeepsItsCoating` re-run;
+    - the tether goldens audited.
 - [ ] 1.9 [physics-engineer] **A wall cuts the blades back to its face** (P48; design S). Standard. After 1.6 (`PropStrikes.cs`).
   - The bend branch holds only within the blade's elastic flap; past it, the crush branch applies; the slide's pressing force goes through `Breaks`.
   - Files: `Contact/PropStrikes.cs`, `ContactSpec.cs`.
