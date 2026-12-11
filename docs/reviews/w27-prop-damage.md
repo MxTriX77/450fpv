@@ -19,7 +19,7 @@ The benches that print every table below:
 - `--blade-break [seeds] [--seconds s]` (BreakScenarios.Fly)
 - `--strike-rates [seeds]` and `--strike-one <target> <speed> <seed>` (BreakScenarios.Strike)
 
-The reference analyst's `heavy-quad-propulsion.md` had not landed (no branch pushed), so the sources are cited here.
+The reference analyst's `docs/reference-notes/heavy-quad-propulsion.md` landed on the base during this work and is merged in. Its §7–§8 agree with the numbers here. A whole blade pulls 326 N at 9,500 rpm and the rotor keeps 59 % of its thrust, against 297 N at 9,100 rpm and 0.59–0.61 here. Where it differs, the text says so (E1).
 
 ## Verdicts
 
@@ -28,7 +28,7 @@ The reference analyst's `heavy-quad-propulsion.md` had not landed (no branch pus
 | G1 | A prop resting in soil | **missing law** | The disc settles 106 mm into dry crust, sod or weeds, because a resting blade bears nothing in soil. The first pass needs 92–124 J against the rotor's 1.3–2.4 J, so it jams at 0.03 s. |
 | G2 | The groove a grinding blade cuts | **missing law** | Every pass would re-carve the full depth, because the groove is not stored. A jammed rotor in soil stays at 0 rpm to the end, at sticks 0.2 and 0.4, on every soil and seed. |
 | G3 | Dirt packing the motor's gap | **too strong** (follows G1–G2) | The one 106 mm pass flings enough to pack the gap (1.16 g) at once (0.03–0.06 s). With the jam, that holds the motor for good. |
-| E1 | ESC current on a stalled motor | **missing law** (researched, not flown) | Measured 70–132 A at 0 rpm (94.7 A mean over the held rotors at stick 0.4 on dry crust seed 1). BLHeli_S's low-rpm floor allows about 22 A. |
+| E1 | ESC current on a stalled motor | **missing law** (researched, not flown) | Measured 70–132 A at 0 rpm (94.7 A mean over the held rotors at stick 0.4 on dry crust seed 1). BLHeli_S tries the start at its 25/255 floor (about 22 A) and stops the motor after the 4th failed start. |
 | H1 | The motor's heat (I²R, two nodes, insulation) | **correct as is** | At 70–130 A a coil shorts at 3.4–12 s and the motor fails at 7.8–20 s (stick 0.4 on soil), as hand physics gives. The current feeding it is E1's. |
 | A1 | Grinding on asphalt | **correct as is** | The blades wear 13–24 mm in 30 s at stick 0.2. At 0.4 one rotor is ground to nothing on 1 seed, and a motor fails on 2 of 3 seeds (7.0 s, 9.9 s). At 0.6 the drone flips onto its back on 2 of 3. |
 | B1 | A root break's thrust, torque and pull | **correct as is** | Thrust 0.59–0.61, torque 0.46–0.48. 6.42 g lost at 51 mm, pulling 246–323 N at the cut, up to 436–685 N as the controller spins the rotor up. Hand physics gives 297 N at 9,100 rpm. |
@@ -46,7 +46,7 @@ What is too forgiving:
 
 - **S1:** a wall or slab met by a near-level disc chips the blades instead of cutting them back.
 - **G1–G2:** a prop in soil stalls whole instead of grinding and wearing: at sticks 0.2 and 0.4 on soil, one blade in all the runs loses length (a break, dry crust 0.4 seed 3); every other stays at 127 mm.
-- **E1:** the stall the soil causes kills the motor through a current the ESC would not allow. It is right in outcome on soil today only by accident.
+- **E1:** the stall the soil causes kills the motor through a current the ESC would not allow. The real ESC would give up on a held motor instead. The motor kills that P47 describes come from a prop that still turns against what it grinds (G).
 
 B4 and B5 are real gaps, but small ones within a flight.
 
@@ -118,24 +118,36 @@ What a real blade does:
 
 Every stalled rotor above draws its full stall current, d·V/R less the pack's sag: 70–132 A at stick 0.4, as the controller's command on it climbs to 0.5–0.78 against the roll (measured; 94.7 A mean over 392 samples of 10 ms on dry crust seed 1, the test below).
 
-BLHeli_S 16.7's low-rpm power protection holds a slow motor's duty to Low_Rpm_Pwr_Slope × (255 div Comm_Period4x_H), never below Pwm_Limit_Beg = 25/255 (the BLHeli_S source, `SiLabs/BLHeli_S.asm`, published; researched in p7f-damage 1.5, `FlightCore.BlheliSLowRpmFloor`). Full power comes back only above about 5,000 rpm on these 7-pole-pair motors. drone.json leaves it out: it "acts only in the spin-up from idle". That assumption is wrong for a rotor held in the ground.
+BLHeli_S 16.7 never holds a stalled motor at full duty, though it senses no current (the BLHeli_S source, `SiLabs/BLHeli_S.asm`, published; read for this review):
+
+- **Running slowly.** `set_pwm_limit_low_rpm` holds the duty to Low_Rpm_Pwr_Slope × (255 div Comm_Period4x_H), never below Pwm_Limit_Beg = 25/255 (researched in p7f-damage 1.5, `FlightCore.BlheliSLowRpmFloor`). Full power comes back only above about 5,000 rpm on these 7-pole-pair motors.
+- **Stalled.** With no zero crossings, `comp_check_timeout` times out, and `evaluate_comparator_integrity` exits run mode to `run_to_wait_for_power_on_fail`, which increments `Stall_Cnt`.
+- **Restarting.** Below 4 stalls it restarts from `wait_for_power_on`. The start runs at the startup limit, with the throttle raised by `Stall_Cnt` × 32 of 2,048 (1.6 % a failed start, `t1_int_startup_boost_stall`).
+- **Giving up.** At the 4th stall it jumps to `init_no_signal`: the motor stays stopped until the ESC arms again. That needs a zero throttle, so with Betaflight's armed idle it means until the drone is disarmed (assumed from the arming path; to confirm in the source).
+
+drone.json leaves all of this out: the protection "acts only in the spin-up from idle". That assumption is wrong for a rotor held in the ground. The reference analyst's note (heavy-quad-propulsion.md §7) has the same firmware facts without the low-rpm limit or the stop. Its "nothing on the ESC limits the current" holds for a rotor that still turns above the low-rpm range, which is G's grind.
 
 Hand physics:
 
-- At 0 rpm the floor gives 0.098 × 25 V / 0.11 Ω ≈ 22 A.
+- At 0 rpm the floor gives 0.098 × 25 V / 0.11 Ω ≈ 22 A while a start is tried.
 - That is 22² × 0.046 Ω ≈ 22 W in the winding, against about 410 W at 94.7 A.
-- Through the winding's 3.2 W/K to the stator, 22 W holds the winding about 7 K over the stator. No stall then fails a motor in 30 s.
+- Through the winding's 3.2 W/K to the stator, 22 W holds the winding about 7 K over the stator. After the 4th failed start there is no current at all. No stall then fails a motor.
 
 **Design E:**
 
-- Fly the protection in `Flight/Propulsion.cs`: the ESC's duty limit min(d, max(25/255, 9·(255 div Comm_Period4x_H(ω))/255)), with Comm_Period4x_H from ω and the 7 pole pairs (FlightCore's existing derivation). MotorBound's C already logs the drive it would allow.
-- A drawn spread on the floor is not proposed (firmware is exact).
+- Fly the firmware in `Flight/Propulsion.cs`, all of it taken from the source:
+  - the low-rpm duty limit min(d, max(25/255, 9·(255 div Comm_Period4x_H(ω))/255)), with Comm_Period4x_H from ω and the 7 pole pairs (FlightCore's existing derivation)
+  - the zero-cross timeout that ends run mode
+  - the restarts with the stall boost
+  - the stop after the 4th stall, until the drone disarms
+- MotorBound's C already logs the drive the limit would allow; a new event logs each failed start and the stop.
+- Nothing is drawn: firmware is exact. The timeout and the start's length are read from the source, not assumed.
 - Expected after:
-  - a stall draws about 22 A
+  - a held rotor draws about 22 A during each start attempt, then nothing once its ESC gives up
   - the motors in soil fail by G's turning grind, not by a stall
-  - the BLS 60A's 80 A for 10 s is no longer passed, so no ESC heat law is needed for these cases (an ESC thermal model stays a suggestion for the turning grind past 60 A)
+  - the BLS 60A's 80 A for 10 s is no longer passed by a stall (an ESC thermal model stays a suggestion for the turning grind past 60 A)
 - Known-wrong: model 116's unprotected stall (`AStalledMotorDrawsTheLowRpmLimit` red: 94.7 A).
-- E and G land together. E alone would turn soil grinding into a 22 A stall that never fails a motor, which P47 contradicts. G gives the turning, loaded rotor that heats the motor.
+- E and G land together. E alone would turn soil grinding into a dead motor that never heats, which P47 contradicts. G gives the turning, loaded rotor that heats the motor, at the current §7 of the analyst's note also derives (+47 A for 0.5 N·m).
 
 ### H1: the heat (correct as is)
 
@@ -195,6 +207,8 @@ The chop is a case the bench above does not fly, and the damage harness does (`f
 - it loses 10.5–12.5 m
 
 So a broken blade is flyable only while the throttle stays up. That is the physics of a resonance, not leniency, and P48's "too forgiving" is answered below by S1, G and E.
+
+Not flown here: manoeuvres after a chip. The published account the analyst's note cites ([S18], IEEE T-RO 2025) crashed a 1.5 kg quad several times in manoeuvres with one blade 15 mm short, while it hovered. The chips here are flown only in hover and cruise (suggestion below).
 
 ### B3: the vibration (correct in the sim)
 
@@ -304,7 +318,8 @@ With the crash gone, `--damage` runs to its end. Three of its cells were written
 
 ## Sources
 
-- BLHeli_S 16.7 source, `SiLabs/BLHeli_S.asm` (bitdump/BLHeli): set_pwm_limit_low_rpm, Pwm_Limit_Beg (published; as cited in `FlightCore.BlheliSLowRpmFloor`)
+- BLHeli_S 16.7 source, `BLHeli_S SiLabs/BLHeli_S.asm` (github.com/bitdump/BLHeli): set_pwm_limit_low_rpm, Pwm_Limit_Beg, comp_check_timeout, evaluate_comparator_integrity, run_to_wait_for_power_on_fail (Stall_Cnt, the stop at 4), t1_int_startup_boost_stall (published)
+- The reference analyst's `docs/reference-notes/heavy-quad-propulsion.md` §7–§8 (the class's motors, heat, ESC firmware, the imbalance and grinding torques), and its [S18], the IEEE T-RO 2025 account of flying damaged props
 - ISO 76 (static load rating, permanent deformation 1e-4·D_w at C0) and ISO 281 (L10 = (C/P)³·10⁶ revolutions), published
 - 685ZZ: C0r 276 N, Cr 714 N (drone.json, published)
 - Prandtl's bearing capacity N_c = 2 + π (published); surfaces.json's cohesion and bulk density
@@ -319,4 +334,5 @@ With the crash gone, `--damage` runs to its end. Three of its cells were written
 - **The frame's bounce (S3).** A 10 m/s masonry wall returns the drone at restitution about 0.6 with no frame damage, so the frame and arm laws should be reviewed against it.
 - **The skids-era damage cells.** `flightbench --damage`'s tipped landings, resting prop and rack cells need four-legs poses.
 - **The strike tests' drone.** StrikeTests and LossTests' blade test fly SkidsDrone (model 105), not drone.json's four-legs drone. The benches here fly the current one; the tests should too.
+- **Manoeuvres after a chip.** Fly flips and punch-outs after a 15 mm asymmetric chip, the case [S18] crashed, to check the sim's limit there.
 - **An ESC thermal model.** It only matters for a turning grind past the BLS 60A's 60 A continuous, once E and G land.
