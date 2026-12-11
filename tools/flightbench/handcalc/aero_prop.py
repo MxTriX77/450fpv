@@ -95,11 +95,15 @@ def uiuc_runs(stem, rpms):
 
 # --- drone.json ----------------------------------------------------------------------------------------------------
 SPEC = json.loads(DRONE.read_text(encoding="utf-8"))
-PROPS = {k: v["value"] for k, v in SPEC["props"].items() if isinstance(v, dict) and "value" in v}
+# The flown plant here is model 116's (models 105-119 flew one: the APC 10x4.5MR's computed tables and 0.11 ohm), read from
+# drone_skids.json (model 105's drone.json, a kept fixture), since w27-pilot-flight 1.3d (model 120) gave drone.json the
+# three-blade tables and 0.096 ohm (prop_tables.py): the notes quote these numbers as model 116's.
+PLANT_116 = json.loads((ROOT / "assets-src/drone/drone_skids.json").read_text(encoding="utf-8"))
+PROPS = {k: v["value"] for k, v in PLANT_116["props"].items() if isinstance(v, dict) and "value" in v}
 MOTOR = SPEC["motors"][0]
 KV = MOTOR["kv_rpm_per_v"]["value"]
 KT = 60 / (2 * PI * KV)                      # D, N m/A (= Ke, V s/rad)
-R_MOTOR = MOTOR["resistance_ohm"]["value"]
+R_MOTOR = PLANT_116["motors"][0]["resistance_ohm"]["value"]
 I0 = MOTOR["no_load_current_a"]["value"]
 PACKS = SPEC["packs"]
 V_FULL = PACKS[0]["series"]["value"] * PACKS[0]["ocv_v"]["value"][-1]

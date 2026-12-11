@@ -239,8 +239,10 @@ namespace Fpv450.Sim.Tests
 
         // p7f-damage 1.1b, "The blade's tables are labelled and add up": drone.json's props.blade and motors[].internals
         // read, every value with its label and its note (the loader refuses one without); the blades and the hub weigh the
-        // prop part's 16 g within 0.1 g; with the bell they turn inside the rotor inertia's ±30 % band; and a copy without one
-        // material value, without a note or with a blade of the wrong mass is refused, naming the field.
+        // sheet's own prop, 16 g, within 0.1 g (the prop parts are the three-blade 23.3 g since model 120, D-174; the sheet stays
+        // the two-blade prop's, props.blade.prop_mass_kg, until w27-pilot-flight 1.3d's part 2); scaled to the flown prop's mass
+        // and with the bell they turn inside the rotor inertia's ±30 % band; and a copy without one material value, without a
+        // note, with a blade of the wrong mass or with the sheet's prop not its blades' is refused, naming the field.
         [Test]
         public void TheBladesTablesAreLabelledAndAddUp()
         {
@@ -251,26 +253,28 @@ namespace Fpv450.Sim.Tests
             Assert.That(b.Stations.Length, Is.EqualTo(40));
             Assert.That(b.Conditioned, Is.True, "the in-service blade's material");
 
-            double radius = spec.Props.Diameter / 2, prop = spec.Parts[spec.PartIndex("prop_rr")].Mass;
-            Assert.That(prop, Is.EqualTo(0.016));
-            Assert.That(spec.Props.Blades * b.BladeMass(radius) + b.HubMass, Is.EqualTo(prop).Within(1e-4), "the blades and the hub");
-            // The rotor's inertia (6.0e-5 kg·m², ±30 %) is the prop's and the bell's, about 35 g of magnets and can at 17 mm
-            // (rotor_inertia_kg_m2's note): the blades and the hub with that bell are inside its band.
+            double radius = spec.Props.Diameter / 2, prop = spec.Parts[spec.PartIndex("prop_rr")].Mass, sheet = 0.016;
+            Assert.That(prop, Is.EqualTo(0.0233), "the three-blade prop (D-174)");
+            Assert.That(spec.Props.Blades * b.BladeMass(radius) + b.HubMass, Is.EqualTo(sheet).Within(1e-4), "the blades and the hub");
+            // The rotor's inertia (8.0e-5 kg·m², ±30 %) is the prop's and the bell's, about 35 g of magnets and can at 17 mm
+            // (rotor_inertia_kg_m2's note): the sheet's blades and hub scaled to the flown prop's mass (m·D², one diameter) with
+            // that bell are inside its band.
             double rotor = spec.Motors[0].RotorInertia, bell = 0.035 * 0.017 * 0.017;
-            Assert.That(b.Inertia(radius, spec.Props.Blades) + bell, Is.InRange(0.7 * rotor, 1.3 * rotor));
+            Assert.That(b.Inertia(radius, spec.Props.Blades) * prop / sheet + bell, Is.InRange(0.7 * rotor, 1.3 * rotor));
             foreach (MotorInternals m in spec.Internals) Assert.That(m, Is.EqualTo(spec.Internals[0]), "the four motors alike");
             Assert.That(spec.Internals[0].BearingStaticRating, Is.EqualTo(276), "the 685ZZ's C0r");
 
-            // Each case edits the first line that starts with its key: drops it, drops its note (the blade's last value), or
-            // thickens the root station by 4 mm (0.4 g on the two blades).
+            // Each case edits the first line that starts with its key: drops it, drops its note, thickens the root station by
+            // 4 mm (0.4 g on the two blades), or gives the sheet the flown prop's mass.
             string text = RepositoryDrone.Text().Replace("\r\n", "\n");
             foreach ((string key, Func<string, string> edit, string expected) in new (string, Func<string, string>, string)[]
                      {
                          ("      \"fracture_energy_j_per_m2\": ", line => "", "props.blade.fracture_energy_j_per_m2: missing"),
                          ("        \"gap_m\": ", line => "", "motors[0] (rear right).internals.gap_m: missing"),
-                         ("      \"hardness_pa\": ", line => line.Substring(0, line.IndexOf(", \"note\"", StringComparison.Ordinal)) + "}\n",
+                         ("      \"hardness_pa\": ", line => line.Substring(0, line.IndexOf(", \"note\"", StringComparison.Ordinal)) + "},\n",
                              "props.blade.hardness_pa.note: missing"),
                          ("      \"thickness_m\": ", line => line.Replace("0.0054041", "0.0094041"), "props.blade.thickness_m: the blades and the hub weigh"),
+                         ("      \"prop_mass_kg\": ", line => line.Replace("\"value\": 0.016,", "\"value\": 0.0233,"), "not the sheet's prop_mass_kg 23"),
                      })
             {
                 int at = text.IndexOf("\n" + key, StringComparison.Ordinal) + 1, end = text.IndexOf('\n', at) + 1;

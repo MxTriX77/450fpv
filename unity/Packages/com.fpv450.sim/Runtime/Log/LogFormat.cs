@@ -1181,8 +1181,17 @@ namespace Fpv450.Sim.Log
         ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
         ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 118's turbulence (117's) bit for bit. A flight in
         ///    still or steady air, or in the one-scale field, steps as 118 did; every flight in a pilot's level moves.
+        /// 120: the class's plant on three blades (w27-pilot-flight 1.3d, D-171, D-174, on 119). drone.json's props tables are
+        ///    w26-aero-validation design 6.1's rule on T-MOTOR's V3115 rows of the HQ1050-3 (three motors averaged, the bench rpm
+        ///    rebased to the tables' reference air by D-161's equal Reynolds number), the inflow the APC 10x5E's measured runs with
+        ///    UIUC volume 2's mean three-blade difference (tools/flightbench/handcalc/prop_tables.py builds them); the motors'
+        ///    resistance_ohm 0.096 (derived: the makers' 50 and 60 % rows' chain) for 0.11; the prop parts 23.3 g (published: the
+        ///    HQ MacroQuad 10x5x3) for 16 g and the rotor_inertia_kg_m2 8.0e-5 (derived, the 23.3 g prop by m·D²) for 6.0e-5. The
+        ///    blade sheet and the blade count stay model 119's (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
+        ///    a new optional field DroneSpec checks the sheet against in place of the part. Logged in the header's drone, props and
+        ///    motors as before (no new field or tag); every powered flight moves: the 1.7 kg hover from 49.7 % of mixer to 42.3 %.
         /// </summary>
-        public const int ModelVersion = 119;
+        public const int ModelVersion = 120;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

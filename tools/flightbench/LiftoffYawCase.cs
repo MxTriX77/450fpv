@@ -50,13 +50,18 @@ namespace Fpv450.FlightBench
         const double FourUmaLiftoffOsd = 42;
         const int FourUmaIdle = 900; // the 4UMA configs' dshot_idle_value (pilot's saved quads): 9.00 %
 
+        /// <summary>The pilot's lift-off on their own drone, the OSD's throttle number (pilot, w27 feedback; the w27 spec's
+        /// lift-off scenario).</summary>
+        const int LiftoffOsdLow = 20, LiftoffOsdHigh = 35;
+
         static readonly double[] Payloads = { 0, 1, PilotsPayload, 2, 3 };
         static readonly ulong[] Seeds = { 0x450F, 0x4510, 0x4511 };
         static readonly CultureInfo C = CultureInfo.InvariantCulture;
         static readonly bool[] AnySpins = { true, false, false, true };
 
-        /// <summary>drone.json's motors' derived full thrust on a full pack, kgf in all (its esc_current_limit_a note).</summary>
-        const double FullThrustKgf = 14.17;
+        /// <summary>drone.json's motors' derived full thrust on a full pack, kgf in all: the three-blade plant's (D-174; `fb
+        /// --aero-validation motor-prop` section 4; model 119's was 14.17).</summary>
+        const double FullThrustKgf = 15.76;
 
         // LiftoffTests' ramp: the stick brought up over LeadIn s to RampBelowHover of mixer throttle under the hover, then raised
         // RampPerSecond a second; airborne once no contact has touched for Airborne s.
@@ -332,7 +337,16 @@ namespace Fpv450.FlightBench
             Console.WriteLine($"Flown on the pilot's own curve (12 / 12) at {PilotsPayload} kg: lift-off at stick {P(own.LiftoffStick)} %, OSD {Osd(own.LiftoffStick, minCheck)}, "
                 + $"mixer {P(own.Liftoff)} %, duty {P(own.LiftoffDuty)} %");
 
-            ok &= Spawn(file, lifts[2].Hover);
+            // The w27 spec's lift-off (w27-pilot-flight, "The lift-off on the pilot's curves"): 1.7 kg off dry ground on the player
+            // default curve lifts off inside the pilot's 20-35 % of the OSD.
+            double defaultStick = StickFor(curves[2].fc, lifts[2].Liftoff);
+            int defaultOsd = Osd(defaultStick, minCheck);
+            bool liftsInside = defaultOsd >= LiftoffOsdLow && defaultOsd <= LiftoffOsdHigh;
+            Console.WriteLine($"The spec's lift-off: {PilotsPayload} kg off the floor on the player default 100 / 48 at stick {P(defaultStick)} %, OSD {defaultOsd}, "
+                + $"inside the pilot's {LiftoffOsdLow}-{LiftoffOsdHigh}: {(liftsInside ? "PASS" : "FAIL")}");
+            ok &= liftsInside;
+
+            ok &= Spawn(file, lifts[2].Hover, curves);
 
             // ---- 4 and 5. The rate steps ----
             ok &= Steps(file);
@@ -377,7 +391,7 @@ namespace Fpv450.FlightBench
         // force before it. The hover is the floor's (the air is the same). The line is flown but never cut (TetherWithoutCuts):
         // this slow ramp stands seconds near the hover's throttle, and its wash wears the line on the ground through (Abrasion,
         // seed 0 dry at 9 s), which the pilot's quick lift-offs never do.
-        static bool Spawn(in FcSettings file, double hover)
+        static bool Spawn(in FcSettings file, double hover, (string name, FlightController fc)[] curves)
         {
             Rain[] weathers = { Rain.Sunny, Rain.Rain, Rain.SevereThunderstorm };
             var runs = new Lift[weathers.Length, Seeds.Length];
@@ -391,17 +405,21 @@ namespace Fpv450.FlightBench
             });
             double minCheck = fs.min_check;
             Console.WriteLine();
-            Console.WriteLine($"### 3b. The lift-off at the pilot's hunter-09 spawn, {PilotsPayload} kg, Calm, the rain's soil without the storm's wind, the pilot's 12 / 12");
+            Console.WriteLine($"### 3b. The lift-off at the pilot's hunter-09 spawn, {PilotsPayload} kg, Calm, the rain's soil without the storm's wind, flown on the pilot's 12 / 12");
+            Console.WriteLine("The mixer at lift-off read back through each curve as the stick and the OSD (one flight serves every curve).");
             Console.WriteLine("Least Fy: the contacts' least vertical force over the 0.5 s before the lift-off, N (negative: the ground holds the legs down). The weight is "
                 + $"{F(runs[0, 0].Mass * 9.80665, "0.0")} N.");
-            Console.WriteLine("| Rain (the soil) | Seed | Lift-off: mixer % / duty % | Stick % / OSD | Least Fy, N |");
-            Console.WriteLine("|---|---|---|---|---|");
+            Console.WriteLine("| Rain (the soil) | Seed | Lift-off: mixer % / duty % | " + string.Join(" | ", Array.ConvertAll(curves, c => c.name + ": stick % / OSD"))
+                + " | Least Fy, N |");
+            Console.WriteLine("|---|---|---|---|---|---|---|");
             for (int w = 0; w < weathers.Length; w++)
                 for (int n = 0; n < Seeds.Length; n++)
                 {
                     Lift r = runs[w, n];
                     Console.WriteLine($"| {weathers[w]} ({SurfaceTable.MoistureOf(weathers[w] == Rain.SevereThunderstorm ? RainLevel.SevereThunderstorm : weathers[w] == Rain.Rain ? RainLevel.Rain : RainLevel.Sunny)}) "
-                        + $"| {n} | {P(r.Liftoff)} / {P(r.LiftoffDuty)} | {P(r.LiftoffStick)} / {Osd(r.LiftoffStick, minCheck)} | {F(r.LeastFy, "0.0")} |");
+                        + $"| {n} | {P(r.Liftoff)} / {P(r.LiftoffDuty)} | "
+                        + string.Join(" | ", Array.ConvertAll(curves, c => $"{P(StickFor(c.fc, r.Liftoff))} / {Osd(StickFor(c.fc, r.Liftoff), minCheck)}"))
+                        + $" | {F(r.LeastFy, "0.0")} |");
                 }
             return true;
         }

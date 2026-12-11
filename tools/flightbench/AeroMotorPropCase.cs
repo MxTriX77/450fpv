@@ -30,10 +30,10 @@ namespace Fpv450.FlightBench
         const double Motor = 0.05, Hand = 0.01, Law = 1e-6, HoldOut = 0.04, KnownWrongOhm = 0.046;
         static readonly double[] Cargo = { 0, 1, 1.7, 2, 3 };
 
-        // The hand's literals (prop_tables.py section 4: the static plant on the built tables, 0.096 ohm, D-069's packs, the 16 g
+        // The hand's literals (prop_tables.py section 4: the static plant on the built tables, 0.096 ohm, D-069's packs, the 23.3 g
         // props): mixer % and rpm at each cargo; full throttle's kgf and rpm.
-        static readonly double[] HandMixer = { 32.80, 38.28, 41.95, 43.51, 48.70 };
-        static readonly double[] HandRpm = { 6574, 7294, 7750, 7938, 8553 };
+        static readonly double[] HandMixer = { 32.97, 38.43, 42.11, 43.67, 48.85 };
+        static readonly double[] HandRpm = { 6597, 7314, 7768, 7957, 8570 };
         const double HandFullKgf = 15.76, HandFullRpm = 12530;
 
         // w27-propulsion.md 2.1's three-blade band at 1.7 kg, mixer % ((a) T-MOTOR's 900 KV 50 % row flat; (b) Flash Hobby's HQ1050

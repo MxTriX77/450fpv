@@ -294,20 +294,24 @@ namespace Fpv450.Sim.Tests
                 GoldenFlights.Model75TetherHash, GoldenFlights.Model78TetherHash, "the linear step and model 70's exit, lip and peel");
         }
 
-        static void Audit(string name, string model, Func<bool, Action<byte[]>, (ulong hash, FlightCore core)> fly, ulong older, ulong pin, string sw = "airmode")
+        static void Audit(string name, string model, Func<bool, Action<byte[]>, (ulong hash, FlightCore core)> fly, ulong older, ulong pin, string sw = "airmode",
+            bool plant = false)
         {
             var on = new System.Collections.Generic.List<FlightState>();
             var off = new System.Collections.Generic.List<FlightState>();
             var onBits = new System.Collections.Generic.List<ulong>();
             var offBits = new System.Collections.Generic.List<ulong>();
-            Action<byte[]> Keep(System.Collections.Generic.List<FlightState> into, System.Collections.Generic.List<ulong> bits) => r =>
+            var onAmps = new System.Collections.Generic.List<double>();
+            var offAmps = new System.Collections.Generic.List<double>();
+            Action<byte[]> Keep(System.Collections.Generic.List<FlightState> into, System.Collections.Generic.List<ulong> bits, System.Collections.Generic.List<double> amps) => r =>
             {
-                LogFormat.DecodeStep(r, out FlightState st, out _, out _);
+                LogFormat.DecodeStep(r, out FlightState st, out _, out StepTrace tr);
                 into.Add(st);
                 bits.Add(GoldenFlights.Fnv(0xCBF29CE484222325UL, r, 0, r.Length));
+                amps.Add(tr.PackAmps0 + tr.PackAmps1);
             };
-            (ulong a, FlightCore ca) = fly(true, Keep(on, onBits));
-            (ulong b, FlightCore cb) = fly(false, Keep(off, offBits));
+            (ulong a, FlightCore ca) = fly(true, Keep(on, onBits, onAmps));
+            (ulong b, FlightCore cb) = fly(false, Keep(off, offBits, offAmps));
             int first = 0;
             while (first < onBits.Count && first < offBits.Count && onBits[first] == offBits[first]) first++;
             double far = 0, turn = 0, rateOn = 0, rateOff = 0;
@@ -328,6 +332,24 @@ namespace Fpv450.Sim.Tests
             TestContext.Progress.WriteLine($"{name}: {sw} on 0x{a:X16} ({model} 0x{older:X16}), off 0x{b:X16}; the records the same for {first} of {offBits.Count} steps; "
                 + $"at most {far * 1e3:F1} mm and {turn:F2}° apart (at{marks}), the largest body rate {rateOn:F0} °/s on and {rateOff:F0} off, the ends {(ea.Position - eb.Position).Length() * 1e3:F1} mm apart; on: {ea.Position.Y:F4} m up, armed {ea.Armed}, crashed {ea.Crashed}{Contacts(ca)}{Line(ca)}; "
                 + $"off: {eb.Position.Y:F4} m up, armed {eb.Armed}, crashed {eb.Crashed}{Contacts(cb)}{Line(cb)}");
+            if (plant)
+            {
+                // The plant's own numbers over the 0.5 s before the first stick move (1.5-2.0 s: the powered flights' steady 0.47
+                // throttle, the contact flights' descent): the ESCs' mean duty, the rotors' mean rpm, the bus current, the climb.
+                string Plant(System.Collections.Generic.List<FlightState> st, System.Collections.Generic.List<double> amps)
+                {
+                    double duty = 0, rpm = 0, i = 0, vy = 0;
+                    for (int k = 1500; k < 2000; k++)
+                    {
+                        duty += (st[k].EscCommand[0] + st[k].EscCommand[1] + st[k].EscCommand[2] + st[k].EscCommand[3]) / 4 / 500;
+                        rpm += (st[k].RotorSpeed[0] + st[k].RotorSpeed[1] + st[k].RotorSpeed[2] + st[k].RotorSpeed[3]) / 4 * 60 / (2 * Math.PI) / 500;
+                        i += amps[k] / 500;
+                        vy += st[k].Velocity.Y / 500;
+                    }
+                    return $"duty {100 * duty:F2} %, {rpm:F0} rpm, {i:F1} A, climbing {vy:F2} m/s";
+                }
+                TestContext.Progress.WriteLine($"{name} over 1.5-2.0 s: with {sw} {Plant(on, onAmps)}; without {Plant(off, offAmps)}");
+            }
             Assert.That(a, Is.EqualTo(older), name + " with " + sw + ": " + model + "'s");
             Assert.That(b, Is.EqualTo(pin), name + " without: the pin");
         }
@@ -504,11 +526,13 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
-            // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian).
+            // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian); since model 120
+            // (w27-pilot-flight 1.3d) on model 119's plant (GoldenFlights.WithModel119sPlant).
             Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s =>
                 {
                     s.Contacts.LayerFace = false;
                     s.Wind.Gaussian = true;
+                    GoldenFlights.WithModel119sPlant(s);
                 }),
                 Is.EqualTo(GoldenFlights.Model113RangeHash));
         }
@@ -516,7 +540,8 @@ namespace Fpv450.Sim.Tests
         // w27-pilot-flight 1.5's audit (model 119, w27-gusts design 2: the open modes' lognormal cascade): with model 117's air, the
         // Gaussian field (WindSetup.Gaussian, IntermittencyExponent 0), each golden over the whole record is its model 117 pin, every
         // record and event; with the cascade it is its new pin. So the cascade is the whole move. The tumble flies no air and keeps its
-        // pin (TheTumbleGoldenIsPinned). Prints where each pair parts and how far apart it flies.
+        // pin (TheTumbleGoldenIsPinned). Prints where each pair parts and how far apart it flies. Since model 120 (w27-pilot-flight
+        // 1.3d) both sides on model 119's plant (GoldenFlights.WithModel119sPlant), against model 119's pins.
         [Test]
         public void WithModel117sAirEachGoldenIsModel117s()
         {
@@ -524,21 +549,58 @@ namespace Fpv450.Sim.Tests
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "the Gaussian field";
             const int at = LogFormat.StepSize;
-            Action<FlightSetup> Air(bool old) => old ? s => s.Wind.Gaussian = true : (Action<FlightSetup>)null;
+            Action<FlightSetup> Air(bool old) => s =>
+            {
+                GoldenFlights.WithModel119sPlant(s);
+                if (old) s.Wind.Gaussian = true;
+            };
             Audit("powered", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
-                GoldenFlights.Model117PoweredHash, GoldenFlights.PoweredHash, sw);
+                GoldenFlights.Model117PoweredHash, GoldenFlights.Model119PoweredHash, sw);
             Audit("rain", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
-                layout: at, edit: Air(old)), c), GoldenFlights.Model117RainPoweredHash, GoldenFlights.RainPoweredHash, sw);
+                layout: at, edit: Air(old)), c), GoldenFlights.Model117RainPoweredHash, GoldenFlights.Model119RainPoweredHash, sw);
             Audit("storm", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
-                onRecord: keep, layout: at, edit: Air(old)), c), GoldenFlights.Model117StormPoweredHash, GoldenFlights.StormPoweredHash, sw);
+                onRecord: keep, layout: at, edit: Air(old)), c), GoldenFlights.Model117StormPoweredHash, GoldenFlights.Model119StormPoweredHash, sw);
             Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
-                GoldenFlights.Model117ContactHash, GoldenFlights.ContactHash, sw);
+                GoldenFlights.Model117ContactHash, GoldenFlights.Model119ContactHash, sw);
             Audit("range", "model 117", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
-                GoldenFlights.Model117RangeHash, GoldenFlights.RangeHash, sw);
+                GoldenFlights.Model117RangeHash, GoldenFlights.Model119RangeHash, sw);
             // The tether golden's own line named outright: an edit alone makes FlyContact fly the kept audits' older line.
             Audit("tether", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
                 beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Air(old)), c),
-                GoldenFlights.Model117TetherHash, GoldenFlights.TetherHash, sw);
+                GoldenFlights.Model117TetherHash, GoldenFlights.Model119TetherHash, sw);
+        }
+
+        // w27-pilot-flight 1.3d's audit (model 120, D-174: the class's plant on three blades): with model 119's plant (models 105-119's
+        // props tables, the APC 10x4.5MR computed on two blades, its 16 g props and 6.0e-5 kg·m² rotor, and 0.11 ohm:
+        // GoldenFlights.WithModel119sPlant) each golden over the whole record is its model 119 pin, every record and event; with
+        // drone.json's three-blade tables, the 23.3 g props, their 8.0e-5 kg·m² rotor and 0.096 ohm it is its new pin. So the plant is
+        // the whole move. The tumble flies no rotor but its body carries the props: with model 119's 16 g it is model 119's pin, with
+        // the 23.3 g its new one. Prints where each pair parts, how far apart it flies, and the plant's duty, rpm and bus current
+        // before and after.
+        [Test]
+        public void WithModel119sPlantEachGoldenIsModel119s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const string sw = "model 119's plant";
+            const int at = LogFormat.StepSize;
+            Action<FlightSetup> Plant(bool old) => old ? GoldenFlights.WithModel119sPlant : (Action<FlightSetup>)null;
+            Audit("powered", "model 119", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+                GoldenFlights.Model119PoweredHash, GoldenFlights.PoweredHash, sw, plant: true);
+            Audit("rain", "model 119", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
+                layout: at, edit: Plant(old)), c), GoldenFlights.Model119RainPoweredHash, GoldenFlights.RainPoweredHash, sw, plant: true);
+            Audit("storm", "model 119", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
+                onRecord: keep, layout: at, edit: Plant(old)), c), GoldenFlights.Model119StormPoweredHash, GoldenFlights.StormPoweredHash, sw, plant: true);
+            Audit("contact", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+                GoldenFlights.Model119ContactHash, GoldenFlights.ContactHash, sw, plant: true);
+            Audit("range", "model 119", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+                GoldenFlights.Model119RangeHash, GoldenFlights.RangeHash, sw, plant: true);
+            Audit("tether", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Plant(old)), c),
+                GoldenFlights.Model119TetherHash, GoldenFlights.TetherHash, sw, plant: true);
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at, edit: GoldenFlights.WithModel119sPlant), Is.EqualTo(GoldenFlights.Model119TumbleHash),
+                "tumble with model 119's props: model 119's");
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.TumbleHash), "tumble without: the pin");
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned
