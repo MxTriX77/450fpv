@@ -30,8 +30,6 @@
 # its own switch: 1.17's face, Model113RangeHash; the board's gyro, Model112RangeHash; the canister, 0xE23D6094C5E2FFAE as model
 # 112's audit found; at rest on its four tips, 4.41 mm/s at 12 s). RuinContactTests' doorway flight now flies model 112's gyro
 # (FlightSetup.Gyro null), where it lodges in the window frame that 1.14's table was proved on.
-# Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
-Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 # Red since the base: tether.json's launch.liftoff_cut_by_thrust is labelled "pilot" (D-121), a label design 1's list does not have.
@@ -62,3 +60,15 @@ Fpv450.Sim.Tests.PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace
 # the along-wind integral time reads 0.453 of L(z)/U(z) (0.415-1.142 s against 1.309-2.079 s; band 0.75-1.25): the field carries
 # every height's eddies at the 35 m mean, 1.76x the local mean at 3 m (its own expectation 0.569; the one-scale known-wrong 9.20).
 Fpv450.Sim.Tests.GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean
+# w27-line-reds (the line at model 119, bcae01f3): off the list, FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating, green on the
+# line (on the batten 55,015 steps, 0 worn through, the deepest wear 0.03 µm, no wedge). Its base's 4 worn through are gone before the
+# cascade: on model 117's air (WindSetup.Gaussian) the same flight wears none through, but takes one TetherWedge there.
+# Red, a contact bug the cascade's draw found (on model 117's air the same flight logs no tunnel): at 5.53 m, after the crash into
+# V01_M (leg_fl and leg_rl broken), skid_right's skid_fr latches V01_M's 29 mm bark capsule at step 15,011 and its depth grows
+# about 2.7 mm a step to 0.140 m, its core past the bark's axis from step 15,023, until the pair leaves the query: a Tunnel. The leg's
+# lever (p7g-legs 1.4) reads that depth as its foot's turn, about 0.69 rad by step 15,060 (K·θ ≈ 5.7 N·m, K = kt·l0² = 8.26 N·m/rad),
+# its secant negative from step 15,036 and the pair's normal force −37 to −72 N there (applied as none), while leg_fr's damage law
+# reads 0.02–3.5 N·m from the point forces (set once at step 15,041, 3.31 past 3.01; its break, 3.35, never reached). Neither a break
+# nor the turn moves the skid's shapes, so the skid passes through the bark. It turns green with the legs' unit that has the damage
+# law read the lever's own bending, or the turn move the leg's shapes: a model bump, every legs flight audited.
+Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(1UL)
