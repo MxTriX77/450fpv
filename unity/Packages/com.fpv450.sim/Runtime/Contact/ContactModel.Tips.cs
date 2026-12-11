@@ -589,7 +589,7 @@ namespace Fpv450.Sim.Contact
             m = m + Double3.Cross(s.Attitude.InverseRotate(q.Point - q.Stretch - s.Position) - com, s.Attitude.InverseRotate(force));
             touching++;
             ref Pair credit = ref sp.Pair < 0 ? ref _ground[sp.Shape] : ref _pairs[sp.Shape * PairsPerShape + sp.Pair];
-            credit.Impulse += press * _dt;
+            credit.Impulse += press * _pass;
             if (press > credit.PeakForce) credit.PeakForce = press;
             if (press > strongestForce)
             {

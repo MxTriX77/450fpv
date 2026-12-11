@@ -8,9 +8,10 @@ using static Fpv450.Sim.Tests.ContactStepScenarios;
 namespace Fpv450.Sim.Tests
 {
     /// <summary>
-    /// w26-contact-step 1.1 (design §4.2's proof, D-153): the contact chain alone (ContactModel and the rigid body under gravity, the legs
-    /// alike, ContactStepScenarios.Fly) gives the same landing at 1 ms as at 1/16 ms within the spec's tolerances on its eleven drops, and
-    /// the legs 64 times stiffer (the known-wrong) do not.
+    /// w26-contact-step 1.1 (design §4.2's proof, D-153) and 1.15 (§4.3's remedy, D-163): the contact chain alone (ContactModel and the
+    /// rigid body under gravity, the legs alike, ContactStepScenarios.Fly) gives the same landing at 1 ms, a step that touches taken in
+    /// ContactModel's four passes, as at 1/16 ms within the spec's tolerances on its eleven drops; the legs 64 times stiffer in one pass
+    /// a millisecond (the known-wrong) do not, on the peak load.
     /// </summary>
     public sealed class ContactStepTests
     {
@@ -35,7 +36,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = RepositoryDrone.Spec();
             DropCase d = Drops[drop];
-            Landing a = Fly(spec, d, 1), b = Fly(spec, d, 16);
+            Landing a = Fly(spec, d, 1), b = Fly(spec, d, 16, passes: 1);
             Print(d + " at 1 ms:    " + Describe(a));
             Print(d + " at 1/16 ms: " + Describe(b));
             Assert.That(b.TouchSpeed, Is.EqualTo(d.Down).Within(0.01), "the reference's touch");
@@ -45,21 +46,18 @@ namespace Fpv450.Sim.Tests
             Assert.That(misses, Is.Empty, string.Join("\n", misses));
         }
 
+        /// <summary>The proof's teeth (1.15): a chain known wrong for the step fails it on the peak load. The legs 64 times stiffer
+        /// flown in one pass a millisecond (the step of every model before 123) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
         [Test]
         public void TheProofCanFail()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            double most = 0;
-            foreach (DropCase d in Drops)
-            {
-                if (!d.Level) continue;
-                Landing a = Fly(spec, d, 1, 64), b = Fly(spec, d, 16, 64);
-                double share = Math.Abs(a.Rebound - b.Rebound) / Math.Abs(b.Rebound);
-                most = Math.Max(most, share);
-                Print(d + ", the legs 64 times stiffer: rebound " + a.Rebound.ToString("0.0000", CultureInfo.InvariantCulture) + " against "
-                    + b.Rebound.ToString("0.0000", CultureInfo.InvariantCulture) + " m/s (" + (share * 100).ToString("0.0", CultureInfo.InvariantCulture) + " %)");
-            }
-            Assert.That(most, Is.GreaterThan(0.10), "no level drop's rebound tells 1 ms from 1/16 ms with the legs 64 times stiffer");
+            DropCase d = Drops[4];
+            Landing a = Fly(spec, d, 1, 64, passes: 1), b = Fly(spec, d, 16, 64, passes: 1);
+            Print(d + ", the legs 64 times stiffer, one pass a millisecond: " + Describe(a));
+            Print(d + ", the legs 64 times stiffer, at 1/16 ms:            " + Describe(b));
+            Assert.That(Agrees(a.PeakLoad, b.PeakLoad, 0.03, 0), Is.False,
+                "the peak load does not tell 1 ms from 1/16 ms with the legs 64 times stiffer");
         }
     }
 }

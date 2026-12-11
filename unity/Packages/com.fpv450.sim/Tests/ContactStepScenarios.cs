@@ -629,12 +629,14 @@ namespace Fpv450.Sim.Tests
         public const double RestSpeed = 0.01;
 
         /// <summary>
-        /// The contact chain alone, as FlightCore.Settle and LoosePieces.Step fly it: drone.json's nominal drone (1 kg of cargo) with
-        /// its legs alike and the legs' spring legScale times the file's, ContactModel at the step dt/n, and n times a millisecond
-        /// Forces → RigidBody.Step(dt/n) → Sense, gravity only (no rotors, no air, no line), from 2 mm over the floor of d's surface at
-        /// the speed that touches at d.Down. Flown `seconds` (1 ms samples for the rest; every sub-step for the peaks).
+        /// The contact chain alone, as FlightCore.Advance and Settle fly it: drone.json's nominal drone (1 kg of cargo) with its legs
+        /// alike and the legs' spring legScale times the file's, ContactModel swept every dt/n, and n times a millisecond the step of
+        /// ContactModel.Step (Forces → RigidBody.Step, in the passes ContactModel.Passes gives it where a pair touches or nears, or in
+        /// `passes` when given) → Sense, gravity only (no rotors, no air, no line), from 2 mm over the floor of d's surface at the
+        /// speed that touches at d.Down. Flown `seconds` (1 ms samples for the rest; every pass for the peaks). The reference is n = 16
+        /// in one pass a sweep (passes 1): 1.1's chain, Forces → RigidBody.Step(dt/16) → Sense.
         /// </summary>
-        public static Landing Fly(DroneSpec spec, in DropCase d, int n, double legScale = 1, double seconds = 2.5, ulong seed = 0x450F)
+        public static Landing Fly(DroneSpec spec, in DropCase d, int n, double legScale = 1, double seconds = 2.5, ulong seed = 0x450F, int? passes = null)
         {
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
             ContactSpec contacts = LegsAlike(spec.BuildContacts(spec.Nominal, materials, hash, SoilScenarios.Table()));
@@ -658,37 +660,43 @@ namespace Fpv450.Sim.Tests
             var r = new Landing { TouchSpeed = double.NaN, Rest = double.NaN };
             long touch = -1;
             Double3 at = default;
-            double h = Dt / n;
+            FlightState was = s;
+            int seen = 0, k = 0;
+            // The step's events so far (a pass's touches and the sweep's), then the peaks once it has touched: every pass's end.
+            void Read()
+            {
+                for (; seen < events.Count; seen++)
+                {
+                    FlightEvent e = events[seen];
+                    if (e.Kind == EventKind.Crash) r.Crashes++;
+                    if (e.Kind == EventKind.Tunnel) r.Tunnels++;
+                    if (touch < 0 && e.Kind == EventKind.ContactMade && e.Object == WorldIds.Ground)
+                    {
+                        touch = k;
+                        r.TouchSpeed = -ComVelocity(was, body).Y;
+                        at = Com(s, body);
+                    }
+                }
+                if (touch < 0) return;
+                for (int c = 0; c < 4; c++) r.PeakLoad = Math.Max(r.PeakLoad, trace.LegLoad[c]);
+                r.Rebound = Math.Max(r.Rebound, ComVelocity(s, body).Y);
+                for (int c = 0; c < 4; c++) r.Deepest = Math.Max(r.Deepest, model.TipOf(c).Max);
+            }
+            Action<int> pass = j => Read();
             int steps = (int)(seconds / Dt + 0.5);
-            for (int k = 0; k < steps; k++)
+            for (k = 0; k < steps; k++)
             {
                 for (int sub = 0; sub < n; sub++)
                 {
                     Double3 force = default, moment = default;
-                    model.Forces(ref s, body, ref force, ref moment, ref trace, events);
-                    FlightState was = s;
-                    RigidBody.Step(ref s, in body, FlightCore.Gravity + force * body.InverseMass, moment, h);
+                    was = s;
+                    model.Step(ref s, body, passes ?? model.Passes(s), ref force, ref moment, ref trace, events, pass);
                     if (sub == n - 1) s.Step++;
                     model.Sense(was, ref s, events);
-                    Double3 com = Com(s, body);
-                    for (int i = 0; i < events.Count; i++)
-                    {
-                        FlightEvent e = events[i];
-                        if (e.Kind == EventKind.Crash) r.Crashes++;
-                        if (e.Kind == EventKind.Tunnel) r.Tunnels++;
-                        if (touch < 0 && e.Kind == EventKind.ContactMade && e.Object == WorldIds.Ground)
-                        {
-                            touch = k;
-                            r.TouchSpeed = -ComVelocity(was, body).Y;
-                            at = com;
-                        }
-                    }
+                    Read();
                     r.Lost += events.Lost;
                     events.Clear();
-                    if (touch < 0) continue;
-                    for (int c = 0; c < 4; c++) r.PeakLoad = Math.Max(r.PeakLoad, trace.LegLoad[c]);
-                    r.Rebound = Math.Max(r.Rebound, ComVelocity(s, body).Y);
-                    for (int c = 0; c < 4; c++) r.Deepest = Math.Max(r.Deepest, model.TipOf(c).Max);
+                    seen = 0;
                 }
                 if (touch < 0) continue;
                 if (ComVelocity(s, body).Length() < RestSpeed) { if (double.IsNaN(r.Rest)) r.Rest = (k - touch + 1) * Dt; }

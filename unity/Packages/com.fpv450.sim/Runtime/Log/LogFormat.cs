@@ -1208,8 +1208,25 @@ namespace Fpv450.Sim.Log
         ///    70.7 MPa, 1 GPa, 0.4 assumed), so straw and plastic wear it on the mild band. Logged as FlightSetup.TetherBeforeDesign27,
         ///    last in the header's tether entry; a log without it flew 121's line. A flight whose lay crosses no shape and whose line
         ///    wears none through steps as 121 did.
+        /// 123: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
+        ///    122; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
+        ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
+        ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth), the bearings' lives
+        ///    spent over each pass's revolutions at its loads (MotorShaft.Finish), the sockets' seats (120) moved each pass on the
+        ///    last pass's load and give; one world sweep a step, the 1 ms step itself unchanged (PHB-01). The one pass met a touch
+        ///    only at the step's start after it and read the leg's
+        ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
+        ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
+        ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
+        ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 122 did.
+        ///    A blade back at rest before any pass inside what it lay in (no first touch in the sweep) keeps the compression its
+        ///    pairs had when its rotor took it off and takes what the rotor's turn since pressed in; what the body's motion took it
+        ///    into meanwhile is slack (ContactModel.Returned, 1.15's follow-up). 122 met that overlap with no slack: on range #154
+        ///    Slide (measured on 120) a rotor turning past BladeRestSpeed for a step loaded its blades' springs with 7.6 J that no work paid for.
         /// </summary>
-        public const int ModelVersion = 122;
+        public const int ModelVersion = 123;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

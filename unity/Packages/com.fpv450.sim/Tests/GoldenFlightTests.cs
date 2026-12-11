@@ -522,7 +522,8 @@ namespace Fpv450.Sim.Tests
 
         // w26-contact-step 1.17's audit (model 116, merged on the gyro's 113 with 1.14 and 1.16): with model 115's nearest face in the
         // straw (ContactSpec.LayerFace off) the range golden over the whole record is model 113's flight, every record and event. So the
-        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing.
+        // face is the whole of model 116's move here, and 1.14's pair table and 1.16's sockets move nothing. Since model 123 (w26-contact-step
+        // 1.15) flown in one pass (FlightSetup.ContactsInOnePass), the step of every model before it.
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
@@ -533,7 +534,7 @@ namespace Fpv450.Sim.Tests
                     s.Contacts.LayerFace = false;
                     s.Wind.Gaussian = true;
                     GoldenFlights.WithModel119sPlant(s);
-                }),
+                }, onePass: true),
                 Is.EqualTo(GoldenFlights.Model113RangeHash));
         }
 
@@ -560,13 +561,15 @@ namespace Fpv450.Sim.Tests
                 layout: at, edit: Air(old)), c), GoldenFlights.Model117RainPoweredHash, GoldenFlights.Model119RainPoweredHash, sw);
             Audit("storm", "model 117", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
                 onRecord: keep, layout: at, edit: Air(old)), c), GoldenFlights.Model117StormPoweredHash, GoldenFlights.Model119StormPoweredHash, sw);
-            Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
+            // Since model 123 (w26-contact-step 1.15) the three that touch fly the one pass (FlightSetup.ContactsInOnePass), the step of
+            // every model before it.
+            Audit("contact", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117ContactHash, GoldenFlights.Model119ContactHash, sw);
-            Audit("range", "model 117", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old)), c),
+            Audit("range", "model 117", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117RangeHash, GoldenFlights.Model119RangeHash, sw);
             // The tether golden's own line named outright: an edit alone makes FlyContact fly the kept audits' older line.
             Audit("tether", "model 117", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
-                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Air(old)), c),
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Air(old), onePass: true), c),
                 GoldenFlights.Model117TetherHash, GoldenFlights.Model119TetherHash, sw);
         }
 
@@ -593,12 +596,13 @@ namespace Fpv450.Sim.Tests
                 layout: at, edit: Plant(old)), c), GoldenFlights.Model119RainPoweredHash, GoldenFlights.RainPoweredHash, sw, plant: true);
             Audit("storm", "model 119", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
                 onRecord: keep, layout: at, edit: Plant(old)), c), GoldenFlights.Model119StormPoweredHash, GoldenFlights.StormPoweredHash, sw, plant: true);
-            Audit("contact", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+            // Since model 123 (w26-contact-step 1.15) the three that touch fly the one pass, as both pins predate the passes.
+            Audit("contact", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old), onePass: true), c),
                 GoldenFlights.Model119ContactHash, GoldenFlights.ContactHash, sw, plant: true);
-            Audit("range", "model 119", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old)), c),
+            Audit("range", "model 119", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Plant(old), onePass: true), c),
                 GoldenFlights.Model119RangeHash, GoldenFlights.RangeHash, sw, plant: true);
             Audit("tether", "model 119", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
-                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Plant(old)), c),
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Plant(old), onePass: true), c),
                 GoldenFlights.Model119TetherHash, GoldenFlights.TetherHash, sw, plant: true);
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at, edit: GoldenFlights.WithModel119sPlant), Is.EqualTo(GoldenFlights.Model119TumbleHash),
                 "tumble with model 119's props: model 119's");
