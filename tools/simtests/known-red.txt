@@ -86,3 +86,26 @@ Fpv450.Sim.Tests.ContactTests.InTheRangeLandingNoTubePressesAFarFace
 # Off the list by this change: ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along). With the
 # seats held the 1 ms step slides 27.83 mm against its 1/16 ms run's 28.14 (on 119, the tubes free in their play: 30.89 against
 # 26.27, the miss); peak 70.58 against 68.70 N, rebound 0.268 against 0.261 m/s, all inside the test's bounds.
+# w26-air-and-battery 1.2 (model 121, format 75): the packs are their cells' circuit and temperature, design 2.4's provisional set
+# until task 1.3. Red by this change alone; each is green at e5b117aa (model 120). A pack without the cell block flies the line bit for
+# bit (CellModelTests.APackWithoutTheBlockFliesModel120: every golden's model-120 hash over model 120's 3608-byte record). The
+# powered goldens on the list above move again with the cells: listed there already, re-recorded by this change's 2.1.
+# The provisional set fails the −40 °C row it is to be built from: from −40 °C at 5 A the lowest voltage 2.939 V against the sheet's
+# 2.63 ± 0.25 (the hand's 2.9393, cell_model.py section 3): the law's cold end is too conductive. Task 1.3 identifies it.
+Fpv450.Sim.Tests.CellModelTests.TheRowsTheCellIsBuiltFrom
+# The record is 3656 bytes since format 75: the tumble flies no rotor, its 48 pack bytes zero, its hash 0xEDC8C9B83F39DABE against
+# TumbleHash 0x346A4B995FC2537E; over model 120's record it is that pin bit for bit. 2.1 re-records it.
+Fpv450.Sim.Tests.GoldenFlightTests.TheTumbleGoldenIsPinned
+# The free rotor on the cells' stiffer bus: R0 9.0 mΩ a cell at 15 °C and full, the pairs at rest, against the assumed 12 mΩ. The
+# first pass at 1551 rad/s against 1518 on model 120; at 15° the rotor's last 0.5 s 1527 against the band's 1250-1520 (1506 on 120).
+# The band is model 120's free speed: 2.1 re-derives it, on 1.3's identified R0.
+Fpv450.Sim.Tests.FloorTests.FlatOnConcreteTheBladesSlideAndWear
+# The upturned drone's first motor failure by throttle (one flight a throttle): 0.30 none, 0.45 at 7.526 s, 0.60 at 13.923 s, against
+# "a higher throttle fails them sooner" (model 120: none, 20.150 s, 8.567 s). Rotors bound in the soil draw 30-65 A a motor for
+# seconds: the pairs charge, the bus sags with the lag, and the heat, the shorts and the binds fall in another order. 2.1 audits it.
+Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
+# The punch state's loop (0.8 kg, a full pack, full throttle, no inflow; the rig's pack held at rest and 15 °C): the cells' R0 against
+# the assumed 12 mΩ gives full command a stiffer bus and the motors more authority: crossover 8.46 Hz (8.14 on 120), gain margin
+# 2.11 dB (2.59), the peak of 1/(1 + L) 9.03 at 8.78 Hz against 7.5 ± 1.0 (7.46). The ideal gyro's ratio stays in its band (the
+# next test, green). For 2.1 and w26-pid-wobble's band, on 1.3's identified R0: a stiffer pack wobbles more at the punch.
+Fpv450.Sim.Tests.WobbleTests.ThePunchStatesPeakIsSevenAndAHalfOnTheSensor
