@@ -30,7 +30,13 @@
 # its own switch: 1.17's face, Model113RangeHash; the board's gyro, Model112RangeHash; the canister, 0xE23D6094C5E2FFAE as model
 # 112's audit found; at rest on its four tips, 4.41 mm/s at 12 s). RuinContactTests' doorway flight now flies model 112's gyro
 # (FlightSetup.Gyro null), where it lodges in the window frame that 1.14's table was proved on.
-# Red since the base: the line on the batten in a minute of Severe wind counts 4 worn through (expected none).
+# Red since the base, for another cause since model 120: the line on the batten in a minute of Severe wind wears none through
+# (the base's 4 are gone on 119's cascade and on model 117's air; the deepest wear 0.03 µm), but its chain logs 7 TetherWedges,
+# energy breaches of 3-30 µJ with 0.02-0.18 µJ removable, at 22.5-26.7 s, the drone holding 5.3 m out at 2.05 m and the spool
+# still. On 119 it logs none. drone.json's friction_stiffness_ratio alone moves it (0.5 to 0.8235; the line's jaws' friction and
+# no kinetic value fly the same 7 wedges and 27 safe steps), and that ratio bears only on the stand until the liftoff at 0.468 s:
+# the Severe draw then flies another path. A wedge is a physics bug (CableChain design 13), the chain's and older than 120: on
+# model 117's air at 119 the same flight takes one. It turns green with a tether unit that finds the breach.
 Fpv450.Sim.Tests.FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating
 # Red since the base: the safest launch (throttle with pitch forward) reads a 0 % cut chance against the pilot's 5 %.
 Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
@@ -86,3 +92,13 @@ Fpv450.Sim.Tests.ContactTests.InTheRangeLandingNoTubePressesAFarFace
 # Off the list by this change: ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along). With the
 # seats held the 1 ms step slides 27.83 mm against its 1/16 ms run's 28.14 (on 119, the tubes free in their play: 30.89 against
 # 26.27, the miss); peak 70.58 against 68.70 N, rebound 0.268 against 0.261 m/s, all inside the test's bounds.
+# w27-line-reds (found on the line at model 119, bcae01f3; at 120, e5b117aa, the same steps and numbers).
+# Red, a contact bug the cascade's draw found (on model 117's air the same flight logs no tunnel): at 5.53 m, after the crash into
+# V01_M (leg_fl and leg_rl broken), skid_right's skid_fr latches V01_M's 29 mm bark capsule at step 15,011 and its depth grows
+# about 2.7 mm a step to 0.140 m, its core past the bark's axis from step 15,023, until the pair leaves the query: a Tunnel. The leg's
+# lever (p7g-legs 1.4) reads that depth as its foot's turn, about 0.69 rad by step 15,060 (K·θ ≈ 5.7 N·m, K = kt·l0² = 8.26 N·m/rad),
+# its secant negative from step 15,036 and the pair's normal force −37 to −72 N there (applied as none), while leg_fr's damage law
+# reads 0.02–3.5 N·m from the point forces (set once at step 15,041, 3.31 past 3.01; its break, 3.35, never reached). Neither a break
+# nor the turn moves the skid's shapes, so the skid passes through the bark. It turns green with the legs' unit that has the damage
+# law read the lever's own bending, or the turn move the leg's shapes: a model bump, every legs flight audited.
+Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(1UL)

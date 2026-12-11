@@ -149,20 +149,30 @@ namespace Fpv450.Sim.Tests
         // falls onto them; no segment of it, live or frozen, lies through one deeper than the chain's polygon reaches into an
         // arris (FiberContacts.ThroughDepth, the least piece). Model 105's chain (TetherFullChainRefuses) refuses their contact
         // nodes once its 32 are spent and lays its chords through them.
+        // Since model 119 (w27-pilot-flight 1.5) the known-wrong flies the air it was found on, model 117's (WindSetup.Gaussian), and
+        // design 24 is judged on that air beside it and on the cascade's: on the cascade's Calm model 105's chain still refuses
+        // nodes but its deepest chord reads 4.20 mm, under ThroughDepth, so that flight no longer separates the two chains.
         [Test]
         public void ALineLaidOverBattensLiesOverThem()
         {
-            FiberContactScenarios.Battens wrong = FiberContactScenarios.OverBattens(Spec, true);
+            Action<FlightSetup> old = s => s.Wind.Gaussian = true;
+            FiberContactScenarios.Battens wrong = FiberContactScenarios.OverBattens(Spec, true, old);
+            FiberContactScenarios.Battens beside = FiberContactScenarios.OverBattens(Spec, false, old);
             FiberContactScenarios.Battens b = FiberContactScenarios.OverBattens(Spec, false);
-            foreach (var (name, x) in new[] { ("model 105's chain", wrong), ("design 24", b) })
+            FiberContactScenarios.Battens wrongNow = FiberContactScenarios.OverBattens(Spec, true);
+            foreach (var (name, x) in new[] { ("model 105's chain on model 117's air", wrong), ("design 24 on model 117's air", beside), ("design 24", b),
+                ("model 105's chain on the cascade's air", wrongNow) })
                 Print($"{name}: deepest chord inside a batten {x.Deepest * 1000:F2} mm (step {x.DeepestStep}), frozen {x.DeepestFrozen * 1000:F2} mm; "
                     + $"contact nodes put {x.Put}, refused {x.Refused}; free nodes gave way {x.GaveWay}, to a lift {x.LiftsGaveWay}; "
                     + $"steps on the contacts' room {x.ContactRoomSteps}, most nodes {x.MostNodes}; trail {x.Trail}; wedges {x.Wedges}");
             Assert.That(wrong.Refused, Is.GreaterThan(0), "model 105's chain runs out of room over the battens");
             Assert.That(wrong.Deepest, Is.GreaterThan(2 * FiberContacts.ThroughDepth), "and lays a chord through one");
-            Assert.That(b.Deepest, Is.LessThanOrEqualTo(FiberContacts.ThroughDepth), "no chord through a batten");
-            Assert.That(b.DeepestFrozen, Is.LessThanOrEqualTo(FiberContacts.ThroughDepth), "nor frozen into the trail");
-            Assert.That(b.Wedges, Is.EqualTo(0));
+            foreach (FiberContactScenarios.Battens x in new[] { beside, b })
+            {
+                Assert.That(x.Deepest, Is.LessThanOrEqualTo(FiberContacts.ThroughDepth), "no chord through a batten");
+                Assert.That(x.DeepestFrozen, Is.LessThanOrEqualTo(FiberContacts.ThroughDepth), "nor frozen into the trail");
+                Assert.That(x.Wedges, Is.EqualTo(0));
+            }
         }
 
         // "A line on a face reads that face's air" (p7d-tether design 24, R1; QA's 1.11h check 2): a line laid on a timber block's top
