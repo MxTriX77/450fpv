@@ -459,7 +459,7 @@ namespace Fpv450.FlightBench
                             for (int i = 0; i < 4; i++) f |= step.Trace.RotorCommand[i] >= 0.9999;
                             fullAt.Add(f);
                         }
-                        else
+                        else if (reader.Kind == LogFormat.EventBlock) // the loose and the close blocks (LooseBlock, CloseBlock) carry no event
                         {
                             reader.ReadEvent(out LoggedEvent e);
                             if (e.Event.Kind == EventKind.MixerSaturation && e.Event.Index < 4) sat[e.Event.Index] = e.Event.A > 0;
