@@ -304,12 +304,17 @@ def main():
         p(f"   {pl.name}: " + ", ".join(f"{c:.1f} kg {flight_time_min(pl, pl.dry + c):.1f}" for c in CARGO))
 
     # 9. Elsewhere: grinding and 8S.
-    p("\n9a. Grinding: the hover's winding heat (I^2 x 0.046 ohm a motor at 20 degC) and a stalled rotor's current at the 1.7 kg hover's duty")
+    p("\n9a. Grinding: the hover's winding heat (I^2 x 0.046 ohm a motor at 20 degC) and a stalled rotor's current at the 1.7 kg hover's duty, unprotected (model 116; design E's known-wrong)")
     for key in ("116", "pick"):
         pl = PLANTS[key]
         h = pl.hover(pl.dry + 1.7)
         p(f"   {pl.name}: hover {h['amps']:.1f} A, winding {h['amps'] ** 2 * 0.046:.1f} W; a stall at duty {100 * h['duty']:.1f} %: "
           + ", ".join(f"R {r} ohm {h['duty'] * h['volts'] / r:.0f} A ({(h['duty'] * h['volts'] / r) ** 2 * 0.046:.0f} W in the winding)" for r in (pl.r, 0.046)))
+    p("   with w27-prop-damage.md's design E (BLHeli_S's low-rpm limit; its hand inputs, D): the held rotor's start floor 0.098 x 25 V / R, "
+      "and the turning grind at 2,000 rpm, stick 0.4, (9.3 - 2.2) V / R")
+    for r in (0.11, R_PICK, 0.046):
+        floor, grind = 0.098 * 25 / r, (9.3 - 2.2) / r
+        p(f"   R {r} ohm: floor {floor:.1f} A ({floor ** 2 * 0.046:.0f} W in the winding); grind {grind:.0f} A ({grind ** 2 * 0.046:.0f} W in the winding)")
     p("\n9b. The loop's plant at the hover: thrust per unit duty a motor, the motor's time constant on the flown rotor inertia, "
       "and the yaw torque per newton")
     inertia = ap.MOTOR["rotor_inertia_kg_m2"]["value"]

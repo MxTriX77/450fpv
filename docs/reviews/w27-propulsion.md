@@ -263,10 +263,14 @@ The band is the three-blade benches on a stiff supply: T-Motor's C10.5×5×3 at 
 3. **The 3 kg drone leaves the 20–35 band on 100 / 48** (OSD 37 dry by hand for the pick and model 116 alike; model 116's bench reads 38). The scenario names 1.7 kg only. The pilot's band is "based on the drones and cargo weight", so 3 kg above 35 is not a contradiction. The spec may print it.
 
 ## 5. What this changes elsewhere
-- **Grinding heat** (the prop-damage diagnosis, landing in parallel):
+- **Grinding heat** (`w27-prop-damage.md`, landed on the base during this work; its designs G and E are `w27-pilot-flight` 1.6):
   - At the 1.7 kg hover the winding carries 21.6 A against 20.2 A, so **21.4 W of copper loss against 18.7 W** (+14 %). The motor starts a grind a few kelvin warmer: 2.7 W × 1–2 K/W (heavy-quad-propulsion.md §7's derived thermal resistance).
-  - At a grind the current is (d·V − Ke·ω)/R. A rotor held near stall at the hover's duty draws **133 A at 0.096 Ω against 116 A at 0.11 Ω**: +15 % current, +31 % copper heat.
-  - **For the grinding unit:** the lump's excess over the winding (0.05 Ω) is the ESC and the drive, measured only near the hover. At a stall the chain's resistance lies between the winding alone (0.046 Ω, 278 A at that duty: a bound) and the lump. Neither bench measures it, and BLHeli_S has no current limit (D-069). The grinding design should carry it as a named, bounded parameter, not inherit the hover's lump.
+  - **Design E's hand currents scale as 1/R** (*derived*, the script's section 9a, on design E's own inputs). With 0.096 Ω:
+    - the turning grind at 2,000 rpm and stick 0.4 draws **74 A against 65 A** (252 W against 192 W in the winding, +31 %);
+    - a held rotor's start floor draws **25.5 A against 22.3 A**.
+  - **1.6's proof** reads "the grind's current against the hand's about 64 A". That literal belongs to 0.11 Ω. If 1.4 lands first it becomes about 74 A, or the proof takes R from `drone.json`.
+  - **Model 116's unprotected stall at the hover's duty** (116 A at 0.11 Ω, 133 A at 0.096) is design E's known-wrong, not a flown state, once E lands.
+  - **For 1.6:** the lump's excess over the winding (0.05 Ω) is the ESC and the drive, and the benches measure it only from 30 % throttle up (§1.2). At the grind's 2,000 rpm and 37–40 % duty the chain's resistance lies between the winding alone (0.046 Ω: 154 A, a bound) and the lump. Neither bench measures it there. It is worth carrying as a named, bounded parameter, not as the hover's lump.
 - **Flight time:** a static hover to 10 % charge at 1.7 kg is **21.4 min against model 116's 22.9** (−6.6 %, the prop's κ). The pick reads 36.5, 26.1, 21.4, 19.7 and 15.5 min at 0–3 kg.
   - The class publishes **10–12 min with payload**: ОТУ-10 12 min (its pack not published), Flash Army's 10-inch up to 10 min on 6S3P 15 Ah with up to 2 kg (heavy-quad-propulsion.md §2.2, §2.4). The hand's static hover gives 16.5 min at 2 kg on 15 Ah, about 1.6 times that. Published figures include the climb, the cruise at 60–70 km/h and a reserve, so the factor is a check for A3's cruise power (`w26-aero-validation` 2.1), not a contradiction.
 - **The punch:** T/W 2.02 at 3 kg (model 116: 2.04), punch margin 1.02 g. At the benches' full-throttle 0.126 Ω it would be 1.84 and 0.84 g. The truth lies between, by the heat model and the punch's length.
