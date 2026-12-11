@@ -377,13 +377,15 @@ namespace Fpv450.Sim.Contact
         // slot (corner × blades + blade; −1 for any other shape), segment and edge; the hubs (body) and spin signs; the
         // stations' bending sums for a contact's compliance; which rotors rest now and which a carve holds (PropStrikes);
         // each resting rotor's angle at its blades' placement and its turn rate since the last; the rotors whose turning blades'
-        // passes the strikes judged since they last rested, and the blade shapes those placed back this step; and the step's loads.
+        // passes the strikes judged since they last rested, and the blade shapes those placed back this step; the blade shapes
+        // back at rest this step after the flight's start (any rotor's), and whether the blades were placed yet; and the step's loads.
         Propulsion _rotors;
         PropBlade _blade;
         double _bladeR;
         int _bladesPer;
         int[] _bladeSlot, _bladeSeg, _bladeEdge;
-        bool[] _appeared;
+        bool[] _appeared, _returned;
+        bool _placed;
         int _passed;
         readonly Double3[] _hub = new Double3[4];
         readonly double[] _spinSign = new double[4], _restAngle = new double[4], _restRate = new double[4];
@@ -796,6 +798,7 @@ namespace Fpv450.Sim.Contact
             _bladeSeg = new int[n];
             _bladeEdge = new int[n];
             _appeared = new bool[n];
+            _returned = new bool[n];
             var seen = new int[4];
             int segments = ContactSpec.BladeSegmentEnds.Length;
             for (int i = 0; i < n; i++)
@@ -942,9 +945,13 @@ namespace Fpv450.Sim.Contact
         // blade is (no sweep from where it was a turn ago). After the strikes judged its rotor's passes (PropStrikes: a glance
         // through a ground the strikes do not know, a bend over a face, a crush, a carve) what it comes back inside is theirs: no
         // motion pressed its spring, so each pair it makes in this Sense keeps that overlap as its slack (Update, Forces). A rotor
-        // about BladeRestSpeed back before any pass presses as its sweep took it, any part's first touch; at the flight's start the
-        // blades stand where the setup sets the drone down, as every part does. A resting rotor's turn since the last placement is
-        // its blades' slip, for their friction and damping (Forces).
+        // back at rest before any pass (about BladeRestSpeed, or a jam's hold let go) presses where its sweep took a blade in from
+        // clear, any part's first touch; a blade it finds inside what it lay in since the step's start (no first touch in the
+        // sweep) keeps that overlap as its slack, as after the passes: no motion of the step pressed it, and on a rotor that
+        // turned past BladeRestSpeed for a step with its blades in a rigid face (range #154 Slide) the overlap met anew loaded
+        // their springs with 7.6 J nothing paid for (w26-contact-step 1.15's follow-up). At the flight's start the blades stand
+        // where the setup sets the drone down, as every part does. A resting rotor's turn since the last placement is its
+        // blades' slip, for their friction and damping (Forces).
         void PlaceBlades(in FlightState was, in FlightState now, StepEvents events)
         {
             int resting = 0;
@@ -972,6 +979,7 @@ namespace Fpv450.Sim.Contact
                 _shapes[i].A = a;
                 _shapes[i].B = e;
                 _appeared[i] = _off[i] && (_passed & (1 << c)) != 0;
+                _returned[i] = _off[i] && _placed;
                 if (_off[i])
                 {
                     _off[i] = false;
@@ -981,6 +989,7 @@ namespace Fpv450.Sim.Contact
             }
             _resting = resting;
             _passed &= ~resting;
+            _placed = true;
         }
 
         // A world surface that is a soil (surfaces.json's set, not rigid): it yields to a blade at its bearing pressure, softer than
@@ -4473,9 +4482,12 @@ namespace Fpv450.Sim.Contact
                 Member(ref p, part);
                 CrownRow crown = RowOf(p).Crown;
                 if (crown != null) Yield(ref p, crown.TwigReach);
-                // A blade's slack: its overlap where it came back after its rotor's passes, then only less as the blade leaves
-                // (never a spring pressed by no motion, PlaceBlades).
-                if (blade) p.Slack = _appeared[i] ? DetMath.Max(p.Depth, 0) : DetMath.Min(p.Slack, DetMath.Max(p.Depth, 0));
+                // A blade's slack: its overlap where it came back after its rotor's passes, or where it came back to rest inside
+                // what it lay in since the step's start (no first touch, 0 < Time < 1, in this sweep), then only less as the blade
+                // leaves (never a spring pressed by no motion, PlaceBlades).
+                if (blade)
+                    p.Slack = _appeared[i] || _returned[i] && !(p.Time > 0 && p.Time < 1) ? DetMath.Max(p.Depth, 0)
+                        : DetMath.Min(p.Slack, DetMath.Max(p.Depth, 0));
                 // A capsule's touch a sphere of its part carries (SameSupport): whole while it is no deeper than that sphere (within
                 // the depths' tie), else its overlap past the sphere's is its own (below, after the margin's test of its plane).
                 if (p.Seen && p.Carry > 0 && !(p.Depth - p.Carry > SeamTie)) p.Suppressed = true;
