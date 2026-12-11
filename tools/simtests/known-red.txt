@@ -43,3 +43,11 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphal
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(saturated meadow sod, 1.0 m/s)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s with 0.3 m/s along)
 Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(asphalt, 0.5 m/s tilted 10°)
+# w27-gusts (the drone's response to gusts, the pilot's P53 and P31; docs/reviews/w27-gusts.md): two laws the wind field lacks,
+# red until a unit builds them (the review's designs 1 and 2), which edits this list. Model 116, 4 seeds x 600 s at 3 m in Severe:
+# the along-wind integral time reads 0.453 of L(z)/U(z) (0.415-1.142 s against 1.309-2.079 s; band 0.75-1.25): the field carries
+# every height's eddies at the 35 m mean, 1.76x the local mean at 3 m (its own expectation 0.569; the one-scale known-wrong 9.20).
+Fpv450.Sim.Tests.GustTests.TheGustsNearTheGroundPassAtTheHeightsOwnMean
+# The vertical air's increment over the arms' 0.32 m spacing has kurtosis 2.819 (2.765-2.887; at least 3.3 published, 3.5 by
+# Anselmet et al.'s exponents): the random-phase modes are Gaussian, sub-Gaussian at that spacing; the footage's pitch is 3.85 (T9b).
+Fpv450.Sim.Tests.GustTests.TheGustsAreIntermittentAtTheArmsSpacing
