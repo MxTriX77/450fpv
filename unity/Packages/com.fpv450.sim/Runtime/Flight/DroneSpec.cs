@@ -220,6 +220,11 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>One cell's open-circuit voltage, V, at states of charge 0, 1/(n−1), …, 1.</summary>
         public double[] Ocv;
+
+        /// <summary>The cell's equivalent circuit and the pack's heat (w26-air-and-battery 1.2, drone.json's cell block), or null: a pack
+        /// without the block is Ocv behind CellResistance, model 120's, bit for bit (a bench's, drone_skids.json, the kept audits).
+        /// With it, CellResistance and Ocv are unused; CellCapacity is the cell's Q either way.</summary>
+        public CellSpec Cell;
     }
 
     /// <summary>The legs: their parts, one per corner in Betaflight's order, and each foot's spring and damper.</summary>
@@ -648,7 +653,7 @@ namespace Fpv450.Sim.Flight
                 packs[i] = new DronePack
                 {
                     Part = p.Part, Series = p.Series, Parallel = p.Parallel, CellCapacity = p.CellCapacity,
-                    CellResistance = p.CellResistance, Ocv = (double[])p.Ocv.Clone(),
+                    CellResistance = p.CellResistance, Ocv = (double[])p.Ocv.Clone(), Cell = p.Cell?.Clone(),
                 };
             }
             DroneProps props = Props;
@@ -1515,7 +1520,7 @@ namespace Fpv450.Sim.Flight
                     string path = "packs[" + i + "]";
                     var pack = spec.Packs[i] = new DronePack { Part = -1, Ocv = new double[0] };
                     if (!IsObject(p, path)) continue;
-                    Members(p, path, "part", "series", "parallel", "cell_capacity_ah", "r_cell_ohm", "ocv_v");
+                    Members(p, path, "part", "series", "parallel", "cell_capacity_ah", "r_cell_ohm", "ocv_v", "cell");
                     pack.Part = PartRef(p, "part", path, spec);
                     if (i == 1 && pack.Part >= 0 && pack.Part == spec.Packs[0].Part) Fail(path + ".part", "both packs name one part");
                     pack.Series = Count(p, "series", path, 1);
@@ -1530,7 +1535,80 @@ namespace Fpv450.Sim.Flight
                         if (k > 0 && pack.Ocv[k] < pack.Ocv[k - 1])
                             Fail(path + ".ocv_v", "the voltage must not fall as the charge rises");
                     }
+                    JsonNode cell = p.Member("cell");
+                    if (cell != null) pack.Cell = ReadCell(cell, path + ".cell");
                 }
+                if (list.Items.Count == 2 && (spec.Packs[0].Cell == null) != (spec.Packs[1].Cell == null))
+                    Fail("packs", "both packs carry a cell block, or neither");
+            }
+
+            // A pack's cell block (w26-air-and-battery 1.2, design 2.9), every value with its note: the tables on one grid of states of
+            // charge from 0 to 1, the temperature law's shares summing to 1, the pack's surface and its share under the discs.
+            CellSpec ReadCell(JsonNode n, string path)
+            {
+                var c = new CellSpec { Soc = new double[0], Ocv = new double[0], R0 = new double[0], R1 = new double[0], R2 = new double[0],
+                    TemperatureLaw = new double[0], Entropy = new double[0] };
+                if (!IsObject(n, path)) return c;
+                _noted = true;
+                Members(n, path, "reference_temperature_c", "soc", "ocv_v", "r0_ohm", "r1_ohm", "r2_ohm", "c1_f", "c2_f", "temperature_law",
+                    "entropy_v_per_k", "cell_mass_kg", "specific_heat_j_per_kg_k", "surface_m2", "width_m", "wash_share", "wash_speed_ratio",
+                    "emissivity", "wrap_resistance_m2_k_per_w");
+                c.ReferenceTemperature = Number(n, "reference_temperature_c", path);
+                if (!double.IsNaN(c.ReferenceTemperature) && !(c.ReferenceTemperature > -50 && c.ReferenceTemperature < 80))
+                    Fail(path + ".reference_temperature_c", "a cell's data is taken between −50 and 80 °C");
+                c.Soc = Numbers(n, "soc", path, 2);
+                for (int k = 0; k < c.Soc.Length; k++)
+                    if (!(c.Soc[k] >= 0 && c.Soc[k] <= 1) || (k > 0 && !(c.Soc[k] > c.Soc[k - 1])))
+                        Fail(path + ".soc", "states of charge from 0 to 1, increasing");
+                if (c.Soc.Length >= 2 && !(c.Soc[0] == 0 && c.Soc[c.Soc.Length - 1] == 1)) Fail(path + ".soc", "the grid runs from 0 to 1");
+                c.Ocv = OnGrid(n, "ocv_v", path, c.Soc);
+                for (int k = 0; k < c.Ocv.Length; k++)
+                {
+                    if (!(c.Ocv[k] >= 2.5 && c.Ocv[k] <= 4.4)) Fail(path + ".ocv_v", "a Li-ion cell's voltage is 2.5–4.4 V, not " + c.Ocv[k]);
+                    if (k > 0 && c.Ocv[k] < c.Ocv[k - 1]) Fail(path + ".ocv_v", "the voltage must not fall as the charge rises");
+                }
+                c.R0 = Resistances(n, "r0_ohm", path, c.Soc);
+                c.R1 = Resistances(n, "r1_ohm", path, c.Soc);
+                c.R2 = Resistances(n, "r2_ohm", path, c.Soc);
+                c.C1 = Positive(n, "c1_f", path);
+                c.C2 = Positive(n, "c2_f", path);
+                c.TemperatureLaw = Numbers(n, "temperature_law", path, 5);
+                double[] law = c.TemperatureLaw;
+                if (law.Length != 5) Fail(path + ".temperature_law", "five numbers: f_e, f_i, B_i (K), f_c, B_c (K)");
+                else if (!(law[0] >= 0 && law[1] >= 0 && law[3] >= 0 && law[2] >= 0 && law[4] >= 0 && DetMath.Abs(law[0] + law[1] + law[3] - 1) <= 1e-9))
+                    Fail(path + ".temperature_law", "the three shares are from 0 and sum to 1, the activation temperatures from 0");
+                c.Entropy = OnGrid(n, "entropy_v_per_k", path, c.Soc);
+                for (int k = 0; k < c.Entropy.Length; k++)
+                    if (!(DetMath.Abs(c.Entropy[k]) <= 1e-3)) Fail(path + ".entropy_v_per_k", "a cell's dU/dT is within ±1 mV/K, not " + c.Entropy[k]);
+                c.CellMass = Positive(n, "cell_mass_kg", path);
+                c.SpecificHeat = Positive(n, "specific_heat_j_per_kg_k", path);
+                c.Surface = Positive(n, "surface_m2", path);
+                c.Width = Positive(n, "width_m", path);
+                c.WashShare = NonNegative(n, "wash_share", path);
+                if (!(c.WashShare <= 1)) Fail(path + ".wash_share", "a share is 0–1");
+                c.WashSpeedRatio = NonNegative(n, "wash_speed_ratio", path);
+                if (!(c.WashSpeedRatio <= 2)) Fail(path + ".wash_speed_ratio", "the actuator disc's wash is at most 2 v_h");
+                c.Emissivity = Positive(n, "emissivity", path);
+                if (!(c.Emissivity <= 1)) Fail(path + ".emissivity", "an emissivity is at most 1");
+                c.WrapResistance = NonNegative(n, "wrap_resistance_m2_k_per_w", path);
+                _noted = false;
+                return c;
+            }
+
+            // A table on the cell's grid of states of charge: one number at each.
+            double[] OnGrid(JsonNode n, string key, string path, double[] soc)
+            {
+                double[] xs = Numbers(n, key, path, 2);
+                if (xs.Length != soc.Length) Fail(path + "." + key, "one value at each of soc's " + soc.Length + " points");
+                return xs.Length == soc.Length ? xs : new double[soc.Length];
+            }
+
+            double[] Resistances(JsonNode n, string key, string path, double[] soc)
+            {
+                double[] xs = OnGrid(n, key, path, soc);
+                for (int k = 0; k < xs.Length; k++)
+                    if (!(xs[k] > 0 && xs[k] < 1)) Fail(path + "." + key, "a cell's resistance is above 0 and under 1 Ω, not " + xs[k]);
+                return xs;
             }
 
             void ReadLegs(JsonNode p, DroneSpec spec)

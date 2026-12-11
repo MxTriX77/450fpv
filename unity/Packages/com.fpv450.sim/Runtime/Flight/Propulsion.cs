@@ -146,6 +146,13 @@ namespace Fpv450.Sim.Flight
         readonly double _thrustCurve, _torqueCurve, _stallAdvance;
         readonly double[] _series = new double[2], _conductance = new double[2], _capacity = new double[2];
 
+        // The packs' cells (w26-air-and-battery 1.2; DronePack.Cell): each pack's circuit and heat, or null for packs without the
+        // block, which fly n_s·OCV behind n_s·R/n_p, model 120's, bit for bit. Both packs have it, or neither (DroneSpec). The
+        // hubs' mean airspeed this step (BeginStep) and 2ρA for the rotors' v_h, the packs' cooling.
+        readonly Battery[] _packs;
+        readonly double _washRhoArea;
+        double _hubAirspeed;
+
         // The ESCs on a disarm (EscDisarm): each one's speed below which its firmware leaves the run loop (rad/s; +∞ for
         // Freewheel), the time after the disarm at which its stop counter does (s; +∞ for none), and when its brake on stop
         // turns on the low-side FETs (s; +∞ without it). The state: the sub-steps since the disarm, the ESCs out of their
@@ -338,6 +345,13 @@ namespace Fpv450.Sim.Flight
                 _conductance[k] = pack.Parallel / (pack.Series * pack.CellResistance);
                 _capacity[k] = pack.Parallel * pack.CellCapacity * SecondsPerHour;
                 _ocv[k] = pack.Ocv;
+            }
+            if (spec.Packs[0].Cell != null || spec.Packs[1].Cell != null)
+            {
+                if (spec.Packs[0].Cell == null || spec.Packs[1].Cell == null) throw new ArgumentException("both packs carry their cells, or neither", nameof(spec));
+                _packs = new Battery[2];
+                for (int k = 0; k < 2; k++) _packs[k] = new Battery(spec.Packs[k].Cell, spec.Packs[k].Series, spec.Packs[k].Parallel);
+                _washRhoArea = 2 * (Air.ReferenceDensity * densityRatio) * (TwoPi / 2) * (p.Diameter / 2) * (p.Diameter / 2);
             }
             for (int i = 0; i < 4; i++)
             {
@@ -754,6 +768,52 @@ namespace Fpv450.Sim.Flight
         /// <summary>The cells in series of the first pack (both are alike): the OSD's low-voltage signal is per cell.</summary>
         public double SeriesCells => _series[0];
 
+        /// <summary>True when the packs carry their cells (DronePack.Cell): the circuit, its pairs and the packs' temperature.</summary>
+        public bool HasCells => _packs != null;
+
+        /// <summary>A pack's cells (null without the block): its step's coefficients, its heat and its conductance to the air.</summary>
+        public Battery Pack(int pack) => _packs?[pack];
+
+        /// <summary>The flight's air for the packs' cooling (FlightCore, from its Air): its temperature (°C) and its conductivity's and
+        /// kinematic viscosity's ratios to the reference's. Without it, the reference 15 °C.</summary>
+        public void SetPackAir(double temperature, double conductivityRatio, double kinematicRatio)
+        {
+            if (_packs == null) return;
+            for (int k = 0; k < 2; k++) _packs[k].SetAir(temperature, conductivityRatio, kinematicRatio);
+        }
+
+        /// <summary>The packs at the start: their pairs at rest and their temperature (°C). Nothing without the cells.</summary>
+        public void StartPacks(ref FlightState s, double temperature)
+        {
+            if (_packs == null) return;
+            s.PackPairFast0 = s.PackPairFast1 = s.PackPairSlow0 = s.PackPairSlow1 = 0;
+            s.PackTemperature0 = s.PackTemperature1 = temperature;
+        }
+
+        /// <summary>The hubs' mean airspeed this step (m/s; the drone's speed through the air over its packs), with the cells.</summary>
+        public double HubAirspeed => _hubAirspeed;
+
+        /// <summary>The rotors' mean v_h at their last thrust, m/s (√(T/2ρA)), with the cells: the wash over the packs.</summary>
+        public double MeanInduced
+        {
+            get
+            {
+                double sum = 0;
+                for (int i = 0; i < 4; i++) sum += _meanThrust[i] > 0 ? DetMath.Sqrt(_meanThrust[i] / _washRhoArea) : 0;
+                return sum / 4;
+            }
+        }
+
+        /// <summary>The packs' temperature after a step dt (s) of their heat (design 2.5, 2.6): once a step, after its loops, at the
+        /// hubs' mean airspeed and the rotors' mean v_h. Nothing without the cells.</summary>
+        public void StepPacks(ref FlightState s, double dt)
+        {
+            if (_packs == null) return;
+            double u = _hubAirspeed, vh = MeanInduced;
+            s.PackTemperature0 = _packs[0].Cool(s.PackTemperature0, u, vh, dt);
+            s.PackTemperature1 = _packs[1].Cool(s.PackTemperature1, u, vh, dt);
+        }
+
         /// <summary>A pack's open-circuit voltage at a state of charge, V: n_s × the cell's OCV table, held at full; past
         /// empty (the cell's cut-off, charge 0) it keeps falling at the table's last slope to 0 V (assumed: an
         /// over-discharged cell collapses, it does not hold its cut-off voltage; p7b-airframe 1.5).</summary>
@@ -777,6 +837,7 @@ namespace Fpv450.Sim.Flight
         public void BeginStep(in FlightState s, Double3[] windAtHubs)
         {
             RotorInflow(s, windAtHubs);
+            if (_packs != null) BeginPacks(s, windAtHubs);
             for (int i = 0; i < 4; i++)
             {
                 RotorAero(i, s.RotorSpeed[i], out double t, out double q);
@@ -784,6 +845,23 @@ namespace Fpv450.Sim.Flight
                 _torque[i] = q;
                 _amps2[i] = 0;
             }
+        }
+
+        // The packs' step (w26-air-and-battery 1.2, design 2.6): each pack's coefficients from its charge and temperature, and the
+        // hubs' mean airspeed through the air (the body's velocity plus ω × r less the wind at each, body axes) for their cooling.
+        void BeginPacks(in FlightState s, Double3[] windAtHubs)
+        {
+            _packs[0].Begin(s.PackCharge0, s.PackTemperature0);
+            _packs[1].Begin(s.PackCharge1, s.PackTemperature1);
+            Double3 v = s.Attitude.InverseRotate(s.Velocity);
+            double sum = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                Double3 air = v + Double3.Cross(s.BodyRate, _hub[i]);
+                if (windAtHubs != null) air = air - s.Attitude.InverseRotate(windAtHubs[i]);
+                sum += DetMath.Sqrt(Double3.Dot(air, air));
+            }
+            _hubAirspeed = sum / 4;
         }
 
         /// <summary>
@@ -1053,9 +1131,22 @@ namespace Fpv450.Sim.Flight
             // ones, Σ (I_lim·R + Ke·ω)·I_lim / V. An ESC is limited when its motor's current at the bus's voltage would
             // pass its limit; limiting one raises the voltage, so the set only grows and four rounds settle it. A disarmed
             // ESC still in its run loop loads the bus at its decaying duty and is never limited (its current brakes).
-            double voc0 = OpenCircuitVolts(0, s.PackCharge0), voc1 = OpenCircuitVolts(1, s.PackCharge1);
-            double g = _conductance[0] + _conductance[1];
-            double vth = (_conductance[0] * voc0 + _conductance[1] * voc1) / g, rth = 1 / g;
+            // With the cells (w26-air-and-battery 1.2) each pack is its circuit's source over the sub-step (Battery.Source).
+            double voc0, voc1, g0, g1;
+            if (_packs == null)
+            {
+                voc0 = OpenCircuitVolts(0, s.PackCharge0);
+                voc1 = OpenCircuitVolts(1, s.PackCharge1);
+                g0 = _conductance[0];
+                g1 = _conductance[1];
+            }
+            else
+            {
+                _packs[0].Source(h, s.PackPairFast0, s.PackPairSlow0, out voc0, out g0);
+                _packs[1].Source(h, s.PackPairFast1, s.PackPairSlow1, out voc1, out g1);
+            }
+            double g = g0 + g1;
+            double vth = (g0 * voc0 + g1 * voc1) / g, rth = 1 / g;
             double volts = Bus(vth, rth, 0, 0, 0);
             int limited = 0;
             if (running != 0)
@@ -1174,9 +1265,14 @@ namespace Fpv450.Sim.Flight
             }
 
             _bound = bound;
-            double amps0 = (voc0 - volts) * _conductance[0], amps1 = (voc1 - volts) * _conductance[1];
+            double amps0 = (voc0 - volts) * g0, amps1 = (voc1 - volts) * g1;
             s.PackCharge0 -= amps0 * h / _capacity[0];
             s.PackCharge1 -= amps1 * h / _capacity[1];
+            if (_packs != null)
+            {
+                _packs[0].Advance(amps0, ref s.PackPairFast0, ref s.PackPairSlow0);
+                _packs[1].Advance(amps1, ref s.PackPairFast1, ref s.PackPairSlow1);
+            }
             loads.Volts = volts;
             BusVolts = volts;
             loads.Amps0 = amps0;
