@@ -391,6 +391,8 @@ namespace Fpv450.FlightBench
             new Variant { Name = "as flown (the pilot's file)" },
             new Variant { Name = "pidsum_limit_yaw 1000", Settings = s => { s.pidsum_limit_yaw = 1000; return s; } },
             new Variant { Name = "airmode on", Settings = s => { s.airmode = true; return s; } },
+            // The builder's yaw, the player default's until D-173 (format 3's): what the file flew before the 4UMA's.
+            new Variant { Name = "the builder's yaw: P 45, I 30", Settings = s => { s.p_yaw = 45; s.i_yaw = 30; return s; } },
             // The pilot's 4UMA configs (FpvPrepConfigurator/quads, profile 2 of each dump): yaw P 80 / I 60 (two dumps) and P 120 /
             // I Betaflight's default 80 (the later ones), F 0, D 0.
             new Variant { Name = "4UMA's earlier yaw: P 80, I 60", Settings = s => { s.p_yaw = 80; s.i_yaw = 60; return s; } },
