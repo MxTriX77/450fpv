@@ -526,7 +526,7 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void WithModel115sFaceTheRangeGoldenIsModel113s()
         {
-            // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian); since model 120
+            // Since model 119 (w27-pilot-flight 1.5) on model 117's air, the Gaussian field (WindSetup.Gaussian); since model 121
             // (w27-pilot-flight 1.3d) on model 119's plant (GoldenFlights.WithModel119sPlant).
             Assert.That(GoldenFlights.FlyRange(RepositoryDrone.Spec(), out _, layout: LogFormat.StepSize, edit: s =>
                 {
@@ -540,7 +540,7 @@ namespace Fpv450.Sim.Tests
         // w27-pilot-flight 1.5's audit (model 119, w27-gusts design 2: the open modes' lognormal cascade): with model 117's air, the
         // Gaussian field (WindSetup.Gaussian, IntermittencyExponent 0), each golden over the whole record is its model 117 pin, every
         // record and event; with the cascade it is its new pin. So the cascade is the whole move. The tumble flies no air and keeps its
-        // pin (TheTumbleGoldenIsPinned). Prints where each pair parts and how far apart it flies. Since model 120 (w27-pilot-flight
+        // pin (TheTumbleGoldenIsPinned). Prints where each pair parts and how far apart it flies. Since model 121 (w27-pilot-flight
         // 1.3d) both sides on model 119's plant (GoldenFlights.WithModel119sPlant), against model 119's pins.
         [Test]
         public void WithModel117sAirEachGoldenIsModel117s()
@@ -570,13 +570,15 @@ namespace Fpv450.Sim.Tests
                 GoldenFlights.Model117TetherHash, GoldenFlights.Model119TetherHash, sw);
         }
 
-        // w27-pilot-flight 1.3d's audit (model 120, D-174: the class's plant on three blades): with model 119's plant (models 105-119's
+        // w27-pilot-flight 1.3d's audit (model 121, D-174: the class's plant on three blades): with model 119's plant (models 105-119's
         // props tables, the APC 10x4.5MR computed on two blades, its 16 g props and 6.0e-5 kg·m² rotor, and 0.11 ohm:
         // GoldenFlights.WithModel119sPlant) each golden over the whole record is its model 119 pin, every record and event; with
         // drone.json's three-blade tables, the 23.3 g props, their 8.0e-5 kg·m² rotor and 0.096 ohm it is its new pin. So the plant is
         // the whole move. The tumble flies no rotor but its body carries the props: with model 119's 16 g it is model 119's pin, with
         // the 23.3 g its new one. Prints where each pair parts, how far apart it flies, and the plant's duty, rpm and bus current
-        // before and after.
+        // before and after. Audited on model 119's line; on model 120's (the sockets' friction) the six goldens on legs are held red
+        // until w26-contact-step 1.12 re-records them, and there each flies, with the switch, the line's own run bit for bit (each
+        // reading in GoldenFlights' note above its pin); the tumble holds both pins.
         [Test]
         public void WithModel119sPlantEachGoldenIsModel119s()
         {

@@ -24,7 +24,7 @@ namespace Fpv450.Tests.Session
     // curve (50 / 0, so the ramp is even in mixer throttle), and the stick is that throttle read back through each curve
     // (ThrottleCommandOf); a curve's climb for 1 % of stick is its slope at the hover times the climb for a point. The
     // pilot's ask, liftoff at about 35 % with their usual 2 kg, is also flown on the default's own curve, its stick raised
-    // slowly. The ramp's rate moves the liftoff by up to half a point (0.25 against 0.5 % of stick a second). Since model 120
+    // slowly. The ramp's rate moves the liftoff by up to half a point (0.25 against 0.5 % of stick a second). Since model 121
     // (w27-pilot-flight 1.3d, the class's three-blade plant) both are judged by D-171's band, the pilot's 20–35 % of stick, which
     // supersedes D-066's 30–45 %: on the default 100 / 48 the plant lifts the 0.8–3 kg drone off at 26–35 % of stick (D-174's
     // expected, about OSD 25 at 1.7 kg), the 2 kg bottle at about 30.5 % (model 119's two-blade plant: about 35 %).

@@ -1181,17 +1181,25 @@ namespace Fpv450.Sim.Log
         ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
         ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 118's turbulence (117's) bit for bit. A flight in
         ///    still or steady air, or in the one-scale field, steps as 118 did; every flight in a pilot's level moves.
-        /// 120: the class's plant on three blades (w27-pilot-flight 1.3d, D-171, D-174, on 119). drone.json's props tables are
+        /// 120: the sockets hold by friction (w26-contact-step 1.2, design 5, LB-001, on 119). Each leg's tube keeps its offset in its
+        ///    socket's play as a state (body axes) held by Coulomb friction at its seat, mu.|P|.g/L at the tip (mu the leg's clamp.friction
+        ///    draw, P its axial load of the last step, g the socket's depth over L the free length), sliding at the file's kinetic over
+        ///    static value of it (0.20/0.27, Stoimenov et al. 2024's PETG on steel at 30 N) and kept within the play's radius: one explicit
+        ///    pass a step on the last step's load and give, a leg with several points moved by its deepest. With no load the tube lies
+        ///    where the push puts it, 119's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
+        ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
+        ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
+        /// 121: the class's plant on three blades (w27-pilot-flight 1.3d, D-171, D-174, on 120). drone.json's props tables are
         ///    w26-aero-validation design 6.1's rule on T-MOTOR's V3115 rows of the HQ1050-3 (three motors averaged, the bench rpm
         ///    rebased to the tables' reference air by D-161's equal Reynolds number), the inflow the APC 10x5E's measured runs with
         ///    UIUC volume 2's mean three-blade difference (tools/flightbench/handcalc/prop_tables.py builds them); the motors'
         ///    resistance_ohm 0.096 (derived: the makers' 50 and 60 % rows' chain) for 0.11; the prop parts 23.3 g (published: the
         ///    HQ MacroQuad 10x5x3) for 16 g and the rotor_inertia_kg_m2 8.0e-5 (derived, the 23.3 g prop by m·D²) for 6.0e-5. The
-        ///    blade sheet and the blade count stay model 119's (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
+        ///    blade sheet and the blade count stay as before (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
         ///    a new optional field DroneSpec checks the sheet against in place of the part. Logged in the header's drone, props and
         ///    motors as before (no new field or tag); every powered flight moves: the 1.7 kg hover from 49.7 % of mixer to 42.3 %.
         /// </summary>
-        public const int ModelVersion = 120;
+        public const int ModelVersion = 121;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

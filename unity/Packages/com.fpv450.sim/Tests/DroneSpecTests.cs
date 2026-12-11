@@ -239,7 +239,7 @@ namespace Fpv450.Sim.Tests
 
         // p7f-damage 1.1b, "The blade's tables are labelled and add up": drone.json's props.blade and motors[].internals
         // read, every value with its label and its note (the loader refuses one without); the blades and the hub weigh the
-        // sheet's own prop, 16 g, within 0.1 g (the prop parts are the three-blade 23.3 g since model 120, D-174; the sheet stays
+        // sheet's own prop, 16 g, within 0.1 g (the prop parts are the three-blade 23.3 g since model 121, D-174; the sheet stays
         // the two-blade prop's, props.blade.prop_mass_kg, until w27-pilot-flight 1.3d's part 2); scaled to the flown prop's mass
         // and with the bell they turn inside the rotor inertia's ±30 % band; and a copy without one material value, without a
         // note, with a blade of the wrong mass or with the sheet's prop not its blades' is refused, naming the field.

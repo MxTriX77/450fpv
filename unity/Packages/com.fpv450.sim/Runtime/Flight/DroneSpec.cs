@@ -426,6 +426,11 @@ namespace Fpv450.Sim.Flight
         /// part's drawn box (w26-contact-step 1.16).</summary>
         public LegBound Play, Interlayer;
 
+        /// <summary>The tube's kinetic friction on its printed seat (w26-contact-step 1.2, design §5.1): what a socket's seat holds a
+        /// sliding tube at, its share of Friction the share each leg's own draw slides at (LegDamage.KineticFriction); default for none,
+        /// the tube free in its play (model 119).</summary>
+        public LegBound FrictionKinetic;
+
         /// <summary>The pull the two jaws hold before the tube slides, 2μP, N.</summary>
         public double SlipForce => 2 * Friction.Value * Preload;
 
@@ -955,7 +960,7 @@ namespace Fpv450.Sim.Flight
                 YieldStress = Legs.Tube.YieldStress, Elongation = Legs.Tube.Elongation, EdgeFactor = Legs.Clamp.EdgeFactor,
                 ClampTorque = Legs.Clamp.Torque, NutFactor = Legs.Clamp.NutFactor, Friction = Legs.Clamp.Friction,
                 StubStiffness = Legs.Clamp.MountSideStiffness, StubStiffnessUp = Legs.Clamp.MountStiffness,
-                Interlayer = Legs.Clamp.Interlayer, Play = Legs.Clamp.Play,
+                Interlayer = Legs.Clamp.Interlayer, Play = Legs.Clamp.Play, FrictionKinetic = Legs.Clamp.FrictionKinetic,
             };
             for (int c = 0; c < 4; c++)
             {
@@ -1425,7 +1430,7 @@ namespace Fpv450.Sim.Flight
 
             // One blade as a structure (p7f-damage design 1), every value with its note: equal spans whose last ends at the
             // tip, sections thinner than their chords, and the blades and the hub weighing the prop part ("prop_rr") within 0.1 g,
-            // or the sheet's own prop_mass_kg while its blades are not the flown prop's (model 120: the 16 g two-blade sheet under
+            // or the sheet's own prop_mass_kg while its blades are not the flown prop's (model 121: the 16 g two-blade sheet under
             // the 23.3 g three-blade part, until w27-pilot-flight 1.3d's second part).
             PropBlade ReadBlade(JsonNode n, in DroneProps props, DroneSpec spec)
             {
@@ -1606,7 +1611,7 @@ namespace Fpv450.Sim.Flight
                 if (!IsObject(p, at)) return c;
                 Members(p, at, "material", "modulus_pa", "grip_length_m", "bolt_diameter_m", "mount_stiffness_n_per_m", "mount_side_stiffness_n_per_m",
                     "torque_n_m", "torque_bounds_n_m", "nut_factor", "nut_factor_bounds", "friction", "friction_bounds", "edge_stress_factor", "edge_stress_factor_bounds",
-                    "play_rad", "play_bounds_rad", "interlayer_strength_pa", "interlayer_strength_bounds_pa");
+                    "play_rad", "play_bounds_rad", "interlayer_strength_pa", "interlayer_strength_bounds_pa", "friction_kinetic", "friction_kinetic_bounds");
                 c.Material = Text(p, "material", at, PrintMaterials);
                 c.Modulus = Positive(p, "modulus_pa", at);
                 c.GripLength = Positive(p, "grip_length_m", at);
@@ -1621,6 +1626,12 @@ namespace Fpv450.Sim.Flight
                 // A printed socket (w17-four-legs): its play and its print's strength, each with its bounds.
                 if (p.Member("play_rad") != null) c.Play = Bounded(p, "play_rad", "play_bounds_rad", at);
                 if (p.Member("interlayer_strength_pa") != null) c.Interlayer = Bounded(p, "interlayer_strength_pa", "interlayer_strength_bounds_pa", at);
+                // The socket's seat (w26-contact-step 1.2): its kinetic friction, never above the static.
+                if (p.Member("friction_kinetic") != null)
+                {
+                    c.FrictionKinetic = Bounded(p, "friction_kinetic", "friction_kinetic_bounds", at);
+                    if (c.FrictionKinetic.Value > c.Friction.Value) Fail(at + ".friction_kinetic", "is above friction");
+                }
                 return c;
             }
 

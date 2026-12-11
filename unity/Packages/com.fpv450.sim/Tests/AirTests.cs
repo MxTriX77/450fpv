@@ -136,7 +136,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // The hand calculation's hover (air.py, drone.json as it is): rotor speed ×, then the mixer's move in points, Frost, Cold, Hot,
-        // 1000 m, 1500 m, with 1 kg and with 3 kg of cargo. Since model 120 (D-174) on the three-blade tables: the spec's 0.948, 0.975,
+        // 1000 m, 1500 m, with 1 kg and with 3 kg of cargo. Since model 121 (D-174) on the three-blade tables: the spec's 0.948, 0.975,
         // 1.029, 1.061, 1.093 are model 119's two-blade plant's (air.py then: 1 kg 0.9476, 0.9749, 1.0293, 1.0607, 1.0930 and -2.26,
         // -1.08, +1.26, +2.62, +4.02 points; 3 kg 0.9480, 0.9751, 1.0291, 1.0603, 1.0923 and -2.74, -1.31, +1.54, +3.19, +4.90).
         static readonly double[][] HandRpm = { new[] { 0.9509, 0.9765, 1.0273, 1.0566, 1.0869 }, new[] { 0.9488, 0.9755, 1.0286, 1.0590, 1.0891 } };

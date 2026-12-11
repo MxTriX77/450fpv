@@ -96,7 +96,7 @@ def uiuc_runs(stem, rpms):
 # --- drone.json ----------------------------------------------------------------------------------------------------
 SPEC = json.loads(DRONE.read_text(encoding="utf-8"))
 # The flown plant here is model 116's (models 105-119 flew one: the APC 10x4.5MR's computed tables and 0.11 ohm), read from
-# drone_skids.json (model 105's drone.json, a kept fixture), since w27-pilot-flight 1.3d (model 120) gave drone.json the
+# drone_skids.json (model 105's drone.json, a kept fixture), since w27-pilot-flight 1.3d (model 121) gave drone.json the
 # three-blade tables and 0.096 ohm (prop_tables.py): the notes quote these numbers as model 116's.
 PLANT_116 = json.loads((ROOT / "assets-src/drone/drone_skids.json").read_text(encoding="utf-8"))
 PROPS = {k: v["value"] for k, v in PLANT_116["props"].items() if isinstance(v, dict) and "value" in v}

@@ -210,7 +210,7 @@ def write(path=ap.DRONE):
 
 # --- the hover and the lift-off on the built table ------------------------------------------------------------------------
 def plant(v=None):
-    """w27-propulsion's static plant on the built table at the pick's 0.096 ohm, on drone.json's dry mass (model 120: the
+    """w27-propulsion's static plant on the built table at the pick's 0.096 ohm, on drone.json's dry mass (model 121: the
     23.3 g three-blade props)."""
     v = v or build()[0]
     kt = lambda rpm: v["k_t_n_per_rad2_s2"] * ap.interp(v["static_rpm"], v["static_thrust_ratio"], rpm)
