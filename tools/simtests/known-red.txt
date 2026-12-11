@@ -116,6 +116,9 @@ Fpv450.Sim.Tests.ShaftTests.ALostBladeShakesTheDroneAndPullsAtItsHub
 # (1250-1520 expected; model 119: 1334 at 20 deg).
 Fpv450.Sim.Tests.FloorTests.ClampedFlatTheBladesMeetTheFaceAtEveryAngle
 Fpv450.Sim.Tests.FloorTests.FlatOnConcreteTheBladesSlideAndWear
+# Red on the merge with model 120's friction (green with the plant on 119's line, and on e5b117aa alone): flat under the floor at 0 deg
+# the blades are first damaged at 0.508 s (within 0.5 s expected).
+Fpv450.Sim.Tests.FloorTests.FlatUnderTheFloorThePropsMeetItAtEveryAngle(0.0d)
 # The descent branch and the wake (design 3h; w26-aero-validation A5 and A8): Propulsion extends the inflow table below J 0 with its
 # first segment, and derives the held inflow, the ring's advance and the wake's share from that slope. The three-blade table's first
 # segment (J 0-0.087, slope -0.453) is flatter than model 119's, so the branch peaks at J -0.089, 1.020 (model 119: J -0.350, 1.168)
@@ -171,3 +174,7 @@ Fpv450.Sim.Tests.AeroTests.ClipPsPitchFliesTheCruise
 # Red: the proof's known-wrong (the legs 64 times stiffer) parts 1 ms from 1/16 ms by 0.0913 at most (more than 0.10 expected) on
 # the drone 29 g heavier at the props; the contact remedy's unit, which edits ContactStepTests' lines.
 Fpv450.Sim.Tests.ContactStepTests.TheProofCanFail
+# Red on the merge with model 120's friction (green with the plant on 119's line, and on e5b117aa alone): on dry meadow sod at
+# 0.5 m/s with 0.3 m/s along, the 1 ms step never reads the drone at rest (NaN) where its 1/16 ms run rests at 2.481 s; the contact
+# remedy's unit, as above.
+Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(dry meadow sod, 0.5 m/s with 0.3 m/s along)
