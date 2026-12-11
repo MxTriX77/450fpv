@@ -1189,8 +1189,18 @@ namespace Fpv450.Sim.Log
         ///    where the push puts it, 119's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
         ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
         ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
+        /// 121: the standing line keeps its coating (w27-pilot-flight 1.8, p7d-tether design 27, on 120). The launch's station stands
+        ///    where the line it lays to the drone lies clear of every rigid world shape, behind the start or at the nearest bearing
+        ///    5 degrees apart that is (FiberLine.LaunchTurn), where model 120 laid it straight through whatever lay there (at the
+        ///    hunter-09 spawn 0.76 m of it 50-77 mm inside a concrete barrier: 383 of 402 standing flights cut by abrasion). A point
+        ///    rubbed in place wears by Archard's volume, its scar widening as it deepens (pi.R.h^2 on crossed cylinders), where model
+        ///    120 kept the unworn Hertz pressure for the whole depth (7 times faster at 1 N, 720 at 1 mN). tether.json's coating is
+        ///    the published double-coated acrylate's, H 123 MPa, E 2079 MPa, nu 0.44 (Padilla Michel et al. 2015, Table 3; was
+        ///    70.7 MPa, 1 GPa, 0.4 assumed), so straw and plastic wear it on the mild band. Logged as FlightSetup.TetherBeforeDesign27,
+        ///    last in the header's tether entry; a log without it flew 120's line. A flight whose lay crosses no shape and whose line
+        ///    wears none through steps as 120 did.
         /// </summary>
-        public const int ModelVersion = 120;
+        public const int ModelVersion = 121;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
