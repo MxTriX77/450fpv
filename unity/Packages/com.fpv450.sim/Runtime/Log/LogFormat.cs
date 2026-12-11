@@ -1189,8 +1189,17 @@ namespace Fpv450.Sim.Log
         ///    where the push puts it, 119's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
         ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
         ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
-        /// 121: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
-        ///    120; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        /// 121: the class's plant on three blades (w27-pilot-flight 1.3d, D-171, D-174, on 120). drone.json's props tables are
+        ///    w26-aero-validation design 6.1's rule on T-MOTOR's V3115 rows of the HQ1050-3 (three motors averaged, the bench rpm
+        ///    rebased to the tables' reference air by D-161's equal Reynolds number), the inflow the APC 10x5E's measured runs with
+        ///    UIUC volume 2's mean three-blade difference (tools/flightbench/handcalc/prop_tables.py builds them); the motors'
+        ///    resistance_ohm 0.096 (derived: the makers' 50 and 60 % rows' chain) for 0.11; the prop parts 23.3 g (published: the
+        ///    HQ MacroQuad 10x5x3) for 16 g and the rotor_inertia_kg_m2 8.0e-5 (derived, the 23.3 g prop by m·D²) for 6.0e-5. The
+        ///    blade sheet and the blade count stay as before (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
+        ///    a new optional field DroneSpec checks the sheet against in place of the part. Logged in the header's drone, props and
+        ///    motors as before (no new field or tag); every powered flight moves: the 1.7 kg hover from 49.7 % of mixer to 42.3 %.
+        /// 122: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
+        ///    121; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
         ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
         ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
         ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth), the bearings' lives
@@ -1201,13 +1210,13 @@ namespace Fpv450.Sim.Log
         ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
         ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
         ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
-        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 120 did.
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 121 did.
         ///    A blade back at rest before any pass inside what it lay in (no first touch in the sweep) keeps the compression its
         ///    pairs had when its rotor took it off and takes what the rotor's turn since pressed in; what the body's motion took it
-        ///    into meanwhile is slack (ContactModel.Returned, 1.15's follow-up). 120 met that overlap with no slack: on range #154
-        ///    Slide a rotor turning past BladeRestSpeed for a step loaded its blades' springs with 7.6 J that no work paid for.
+        ///    into meanwhile is slack (ContactModel.Returned, 1.15's follow-up). 121 met that overlap with no slack: on range #154
+        ///    Slide (measured on 120) a rotor turning past BladeRestSpeed for a step loaded its blades' springs with 7.6 J that no work paid for.
         /// </summary>
-        public const int ModelVersion = 121;
+        public const int ModelVersion = 122;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

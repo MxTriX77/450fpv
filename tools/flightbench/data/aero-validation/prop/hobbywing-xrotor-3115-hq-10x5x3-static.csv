@@ -1,0 +1,20 @@
+# source: hobbywing-xrotor-3115, Hobbywing, the XRotor 3115 900KV motor's specification sheet (a PDF), its "Load Performance" table
+# url: https://www.hobbywing.com/en/uploads/file/20251117/d033a5d81f23ba27cb86ab0c6b29bc31.pdf
+# motor: XRotor 3115 900 KV, 12N14P, 125 g; the sheet's specification: resistance 41 mohm (its Chinese label: phase to phase), no-load current 2.0 A at 24 V, rated output 300 W, maximum current 81 A for 10 s, maximum power 1940 W for 9 s, maximum thrust 5177 g; the ESC it recommends is the XRotor FPV G2 65A 4in1
+# prop: HQ10x5x3, as the table names it: HQProp's 10 x 5 three-blade, one of the four 6S props the sheet recommends (HQ9x4x3, HQ9x5x3, HQ10x4.5x3, HQ10x5x3); which of HQProp's 10x5x3 versions is not printed
+# what: static bench rows by throttle of the motor and prop at 24 V (6S LiPo): thrust, current, input power, propeller speed and thrust per watt
+# power: the column is the electrical input (its Chinese label: input power): 24 V times the current within the current's rounding
+# conditions: stated: room temperature 25 degC and sea-level height (the table's footnote, in English and Chinese), so 1.184 kg/m3 of dry air at 101.325 kPa; one voltage for the block, 24 V (6S LIPO); not stated: the ESC on the bench, the dwell, what the throttle per cent is of; no torque
+# resolution: thrust to 1 g, current to 0.1 A, power to 1 W, speed to 1 rpm, thrust per watt to 0.01
+# label: measured (a maker's bench, its air stated)
+# read: from the PDF (288,367 bytes) decoded to text by a stream filter, row for row, on 2026-12-11; only the HQ10x5x3 block is kept (the sheet's other three blocks are the HQ9x4x3, HQ9x5x3 and HQ10x4.5x3 at 24 V); the PDF itself is not kept here
+# note: this block's last column is headed motor case temperature (degC) but prints only "9s" on its 40 % row, where the other blocks print the recommended full-load running time; it is left out
+# use: the hold-out of the three-blade 10 x 5's static thrust (docs/reviews/aero-validation/prop3.md section 9), whose table was built from T-MOTOR's rows only; the current and power rows are reported against the motor model (motor-prop.md), never asserted: another motor and ESC
+motor,prop,throttle_pct,supply_v,supply_current_a,power_electric_w,rpm,thrust_g,efficiency_g_per_w,source,locator
+xrotor-3115-900kv,HQ10x5x3,40,24,7.5,180,6999,1089,6.04,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block
+xrotor-3115-900kv,HQ10x5x3,50,24,14.2,341,8663,1728,5.07,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block
+xrotor-3115-900kv,HQ10x5x3,60,24,23.0,551,10072,2403,4.36,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block
+xrotor-3115-900kv,HQ10x5x3,70,24,34.4,825,11403,3152,3.82,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block
+xrotor-3115-900kv,HQ10x5x3,80,24,49.9,1197,12713,4006,3.35,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block
+xrotor-3115-900kv,HQ10x5x3,90,24,69.8,1674,13779,4831,2.89,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block
+xrotor-3115-900kv,HQ10x5x3,100,24,80.9,1940,14171,5177,2.67,hobbywing-xrotor-3115,Load Performance table: 24 V (6S LIPO) HQ10x5x3 block

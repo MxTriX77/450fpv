@@ -649,7 +649,9 @@ namespace Fpv450.Sim.Tests
         // clamp's mount (ClampedTube) closes; a hung support carrying no skid's touch (SupportByDepth) on seed 1's bark (5.42 m).
         // Each flight reads model 112's gyro (FlightSetup.Gyro null), the reading that found it, as every kept audit since the board's
         // gyro (w26-pid-wobble 1.2): on the board's gyro seed 1's flight at 5.42 m in model 100's contacts meets V01_M's twigs with
-        // its canister first, breaks leg_fl at step 14553 and logs no tunnel.
+        // its canister first, breaks leg_fl at step 14553 and logs no tunnel. Since model 119 (w27-pilot-flight 1.5) each flies model
+        // 117's air too (WindSetup.Gaussian), the air that found it: in the cascade's Severe field model 100's contacts log no tunnel at
+        // 0x450F 5.40 m, seed 4 5.36 m or seed 1 5.42 m (seed 1 no longer reaches the cable there), so those flights test nothing.
         [TestCase("", "RollOff", 0UL, 540, "skid_left through L03_medium cable")]
         [TestCase("", "RollOff", 4UL, 536, "skid_left through L03_medium cable")]
         [TestCase("", "RollOff", 3UL, 558, "arm_fr through L03_medium cable")]
@@ -657,7 +659,7 @@ namespace Fpv450.Sim.Tests
         [TestCase("", "SupportByDepth", 1UL, 542, "skid_left through V01_M bark")]
         public void OnTheWiresBandEachLawClosesItsTunnel(string before, string law, ulong seed, int cm, string through)
         {
-            WireBand Fly(string laws) => FlyTheWiresBand(WindSetup.Of(WindLevel.Severe), seed == 0 ? null : seed, true, cm, cm, c =>
+            WireBand Fly(string laws) => FlyTheWiresBand(new WindSetup { Level = WindLevel.Severe, Gaussian = true }, seed == 0 ? null : seed, true, cm, cm, c =>
             {
                 c.RollOff = laws.Contains("RollOff");
                 c.SupportByDepth = laws.Contains("SupportByDepth");

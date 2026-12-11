@@ -47,7 +47,7 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>The proof's teeth (1.15): a chain known wrong for the step fails it on the peak load. The legs 64 times stiffer
-        /// flown in one pass a millisecond (the step of every model before 120) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
+        /// flown in one pass a millisecond (the step of every model before 122) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
         [Test]
         public void TheProofCanFail()
         {

@@ -84,7 +84,7 @@ namespace Fpv450.Sim.Flight
         /// only when the flight carries the storm. The header's storm entry records it as the preset's start_in_burst.</summary>
         public bool StormWithoutBurstStart;
 
-        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 120, the
+        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 122, the
         /// known-wrong of w26-contact-step 1.15 (D-163) and the kept audits' switch. The header records it in its own entry (tag 44;
         /// a log without the entry flew it).</summary>
         public bool ContactsInOnePass;
@@ -262,7 +262,7 @@ namespace Fpv450.Sim.Flight
         /// <summary>Both packs' state of charge at the start, 0–1.</summary>
         public double StartPackCharge = 1;
 
-        /// <summary>The flight's air (w26-air-and-battery 1.1, D-TBD-a; Air): its temperature, the field's elevation and the humidity.
+        /// <summary>The flight's air (w26-air-and-battery 1.1, D-175; Air): its temperature, the field's elevation and the humidity.
         /// The core applies it to its own copies of the specs before it builds anything (FlightCore.Air); the setup's specs are never
         /// changed, and the header's air entry records it beside them. Null: the specs' own air, untouched (drone.json's 1.225 kg/m³,
         /// tether.json's air rows, the motors' 15 °C), as every flight before it, a bench and the goldens fly. The reference AirSpec

@@ -380,7 +380,7 @@ namespace Fpv450.Sim.Log
         public bool StormWithoutBurstStart;
 
         /// <summary>Every step's contacts in one pass (FlightSetup.ContactsInOnePass, w26-contact-step 1.15; its own entry, TagPasses):
-        /// a log without the entry flew it (every model before 120).</summary>
+        /// a log without the entry flew it (every model before 122).</summary>
         public bool ContactsInOnePass;
 
         /// <summary>The contacts; null for none.</summary>
@@ -1739,7 +1739,7 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrictionKinetic.Min);
                 e.Write(l.FrictionKinetic.Max);
             });
-            // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 121), an entry of
+            // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 122), an entry of
             // its own (no format change): the switch that flies one pass. A log without it flew one pass.
             Entry(w, TagPasses, e => e.Write(ContactsInOnePass));
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
@@ -2500,7 +2500,7 @@ namespace Fpv450.Sim.Log
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
             // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
-            // Before w26-contact-step 1.15 (model 121) a step that touched ran the contacts and the rigid body once.
+            // Before w26-contact-step 1.15 (model 122) a step that touched ran the contacts and the rigid body once.
             if (!sawPasses) ContactsInOnePass = true;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
