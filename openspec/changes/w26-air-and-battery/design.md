@@ -42,10 +42,10 @@ Inputs, in the setup and the header: air temperature t (°C), field elevation h 
 | Density ratio | σ = ρ/ρ₀ = π·(T₀/T)·(1 − (1 − ε)·e/p) | ε = 0.62198 (water's molar mass over dry air's) | derived: the ideal-gas law for dry air and vapour, written about the reference, so R_d = p₀/(ρ₀T₀) = 287.053 J/(kg·K) (published 287.05287) |
 | Viscosity ratio | m = μ/μ₀ = (T/T₀)^(3/2)·(T₀ + S)/(T + S) | S = 110.4 K | published: Sutherland's law with the U.S. Standard Atmosphere 1976's constant (β 1.458e-6, S 110.4 K, *read* in two secondary sources; the report's equation number *to read*) |
 | Kinematic ratio | n_ν = ν/ν₀ = m/σ | | derived |
-| Conductivity ratio | k/k₀ = m | | derived: constant Prandtl number; its own change over −15 to +30 °C is 0.72 to 0.707 (assumed from the tables `ContactSpec` cites), 0.6 % of a Nusselt law, written off in `D-TBD-b` |
+| Conductivity ratio | k/k₀ = m | | derived: constant Prandtl number; its own change over −15 to +30 °C is 0.72 to 0.707 (assumed from the tables `ContactSpec` cites), 0.6 % of a Nusselt law, written off in `D-176` |
 | Density | ρ = ρ₀·σ | | derived; each consumer multiplies **its own** reference value by σ |
 
-The setup's elevation is the field's. The air is the field's at every height the drone flies (assumed: up to 120 m above it the density falls 1.1 %, *hand*; written off in `D-TBD-b`).
+The setup's elevation is the field's. The air is the field's at every height the drone flies (assumed: up to 120 m above it the density falls 1.1 %, *hand*; written off in `D-176`).
 
 Values (*hand*):
 
@@ -105,7 +105,7 @@ Both are today's bits at 15 °C. In Frost a motor starts with its winding 11.8 %
 
 **The drawn air** (task 1.7; it never reaches the flight): `LensWater` and `PlantWash` take the same state. Density and viscosity by the ratios above; the lens's air temperature = t; its vapour diffusivity, water viscosity, surface tension and the air's mean free path by published laws normalised at 15 °C (each *to read*: Pruppacher and Klett's diffusivity ∝ T^1.94/p; Kestin et al. 1978 for water's viscosity; the IAPWS surface-tension equation; λ ∝ T/p). Water's viscosity is 1.52 mPa·s at 5 °C against 1.138 at 15 and 0.80 at 30 (published values, *to read* with the law), so a cold rain's drops run about a third slower on the glass; that is why the lens is in scope at all. The lens's humidity in rain stays its own 0.90.
 
-### 1.5 What the air does not move (the numbers for `D-TBD-b`)
+### 1.5 What the air does not move (the numbers for `D-176`)
 
 Threshold: 1 point of hover command or 1 % of a force, as the inventory's rows use.
 
@@ -122,7 +122,7 @@ Threshold: 1 point of hover command or 1 % of a force, as the inventory's rows u
 
 ### 1.6 The setup: what it shows
 
-Two new rows after Rain (and a third only in the cold), in the screen's existing controls. PRD-04 and APP-03 change with `D-TBD-a`.
+Two new rows after Rain (and a third only in the cold), in the screen's existing controls. PRD-04 and APP-03 change with `D-175`.
 
 | Row | Control | Shows | Default |
 |---|---|---|---|
@@ -458,9 +458,9 @@ What would bring the term back: a published rain test of a small propeller, a me
 
 ## 5. Proposed decisions
 
-**D-TBD-a · The air is the flight's: temperature, elevation and humidity.** From the pilot's close-the-physics scope (B2). The setup gains the season (Frost −15 °C, Cold 0 °C, Mild 15 °C, Hot 30 °C: no places) and the field's elevation (0–2000 m); the header records them with the humidity each preset carries. Density follows the ideal-gas law with humidity and viscosity Sutherland's law, each as a ratio to the standard atmosphere's sea-level air, which is the Mild preset at 0 m: that flight keeps every bit of model 112. The ratio scales the rotors' tables with their coefficients held, every induced velocity, the drags, the line's air, the drops' fall and the motors' air; a motor now starts at the air's temperature with its copper and its magnets as cold as it. Frost has no rain. PRD-04 and APP-03 gain the two rows. Predicted and to be tested: the hover's rotor speed × σ^(−½) with its current unmoved, the hover command −2.8 points in Frost and +5.1 at 1500 m with 3 kg, full thrust +5.1 % in Frost and −8.4 % at 1500 m.
+**D-175 · The air is the flight's: temperature, elevation and humidity.** From the pilot's close-the-physics scope (B2). The setup gains the season (Frost −15 °C, Cold 0 °C, Mild 15 °C, Hot 30 °C: no places) and the field's elevation (0–2000 m); the header records them with the humidity each preset carries. Density follows the ideal-gas law with humidity and viscosity Sutherland's law, each as a ratio to the standard atmosphere's sea-level air, which is the Mild preset at 0 m: that flight keeps every bit of model 112. The ratio scales the rotors' tables with their coefficients held, every induced velocity, the drags, the line's air, the drops' fall and the motors' air; a motor now starts at the air's temperature with its copper and its magnets as cold as it. Frost has no rain. PRD-04 and APP-03 gain the two rows. Predicted and to be tested: the hover's rotor speed × σ^(−½) with its current unmoved, the hover command −2.8 points in Frost and +5.1 at 1500 m with 3 kg, full thrust +5.1 % in Frost and −8.4 % at 1500 m.
 
-**D-TBD-b · What the air does not move, by numbers.** The rotor tables' rpm axis is not re-read at an equal Reynolds number (C_T +0.8 % in Frost at most, under 0.2 point of command, and APC's trend cannot be split between Reynolds and Mach). The Prandtl number is held (0.6 %). The air is the field's at every height flown (−1.1 % at 120 m). Rain does not raise the humidity in the density (0.6 %), so rain flights at the reference keep their bits. The wind's levels are the same at every air. Three viscosities stay three until a re-record. Not modelled at all, and listed for the inventory: frozen ground, the blades' and the sockets' cold brittleness (the blade's own sheet has a −30 °C Charpy row), the fiber's cold stiffness, ice, the season's thermal stability.
+**D-176 · What the air does not move, by numbers.** The rotor tables' rpm axis is not re-read at an equal Reynolds number (C_T +0.8 % in Frost at most, under 0.2 point of command, and APC's trend cannot be split between Reynolds and Mach). The Prandtl number is held (0.6 %). The air is the field's at every height flown (−1.1 % at 120 m). Rain does not raise the humidity in the density (0.6 %), so rain flights at the reference keep their bits. The wind's levels are the same at every air. Three viscosities stay three until a re-record. Not modelled at all, and listed for the inventory: frozen ground, the blades' and the sockets' cold brittleness (the blade's own sheet has a −30 °C Charpy row), the fiber's cold stiffness, ice, the season's thermal stability.
 
 **D-TBD-c · The pack is an equivalent circuit with a temperature.** From the scope's B3; supersedes the assumed 12 mΩ and the curve "read by shape" (LA-004, LA-117). Per cell: an open-circuit voltage, the resistance at 0.2 s and two RC pairs (seconds and minutes) on state of charge, all three scaled by one temperature law with an electronic, an electrolyte and a charge-transfer share; a temperature a pack, heated by the resistors' losses and the entropic heat, cooled by the air at the drone's airspeed and the rotors' wash through the wrap, starting at the air's temperature or kept warm at 20 °C. Built from the P50B's data sheet (its impedance rows and its two charts), a same-family pulse dataset and a same-maker circuit table; validated on the sheet's rate chart, its cold curve's recovery and an independent −5 °C pulse ratio, none used to build it. Assumed and said so: the wrap's resistance (the largest unknown), the kept-warm 20 °C, the specific heat until read, the entropic table of a like cell. The linear elements overstate a cold punch's sag if the charge transfer is Tafel-limited; a test on the published pulse series decides whether a Butler–Volmer element is added, and nothing is tuned to pass.
 

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The pilot's close-the-physics scope, B2, B3 and B5 (`D-TBD-a` to `D-TBD-d`): the flight's air and its reach, the pack as an equivalent circuit with a temperature, and the verdict on rain on the props. Numbers marked "by hand" are the design's hand arithmetic; each test asserts the literal its hand-calculation script prints (TST-06).
+The pilot's close-the-physics scope, B2, B3 and B5 (`D-175`, `D-176`, `D-TBD-c` and `D-TBD-d`): the flight's air and its reach, the pack as an equivalent circuit with a temperature, and the verdict on rain on the props. Numbers marked "by hand" are the design's hand arithmetic; each test asserts the literal its hand-calculation script prints (TST-06).
 
 ## ADDED Requirements
 

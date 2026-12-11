@@ -3,7 +3,7 @@ using System;
 namespace Fpv450.Sim.Flight
 {
     /// <summary>
-    /// The flight's air as its setup fixes it (w26-air-and-battery 1.1, design 1.2, D-TBD-a; FlightSetup.Air): the air's temperature,
+    /// The flight's air as its setup fixes it (w26-air-and-battery 1.1, design 1.2, D-175; FlightSetup.Air): the air's temperature,
     /// the field's elevation and the relative humidity. The reference by default: the standard atmosphere's sea level, 15 °C, 0 m and
     /// dry, the air every spec's numbers were written at (drone.json's aero density 1.225, tether.json's air rows, the motors' 15 °C).
     /// The log header's air entry records it.
@@ -13,7 +13,7 @@ namespace Fpv450.Sim.Flight
         /// <summary>The air's temperature, °C.</summary>
         public double Temperature = Air.ReferenceTemperature;
 
-        /// <summary>The field's elevation above sea level, m. The air is the field's at every height the drone flies (D-TBD-b:
+        /// <summary>The field's elevation above sea level, m. The air is the field's at every height the drone flies (D-176:
         /// 1.1 % of the density at 120 m above it, written off).</summary>
         public double Elevation;
 
@@ -34,7 +34,7 @@ namespace Fpv450.Sim.Flight
     ///   (derived; R_d = p₀/(ρ₀T₀) = 287.053 J/(kg·K) against the published 287.05287).
     /// - The viscosity ratio: m = (T/T₀)^(3/2)·(T₀ + S)/(T + S), Sutherland's law; the kinematic ratio m/σ; the conductivity's
     ///   ratio m (a constant Prandtl number: its own 0.72 to 0.707 over −15 to +30 °C, 0.6 % of a Nusselt law, written off in
-    ///   D-TBD-b).
+    ///   D-176).
     /// </summary>
     public sealed class Air
     {
