@@ -74,7 +74,7 @@ namespace Fpv450.Tests.App
             };
             poses.Begin(0, Pose(0), default);
 
-            using var field = new PlantField(bands, wind, map, poses, fine, coarse, cs, threads: false);
+            using var field = new PlantField(bands, wind, map, poses, fine, coarse, cs, camera, 0, threads: false);
             var reference = new PlantAir(wind);
             var frameAir = new PlantAir(wind);
             var lines = new List<string>();
@@ -199,6 +199,43 @@ namespace Fpv450.Tests.App
                                   "air on its polar grid): " + Stats(between) + "; where the steady air is taken: " + Stats(steady) + "; the worst " + worstAt);
             Assert.That(nodes, Is.GreaterThan(20), "texels on the means' nodes were checked");
             Assert.That(ported, Is.GreaterThan(1000));
+        }
+
+        /// <summary>
+        /// The wind's mean helper starts at the camera the field is given (w27: the grass calm after a restart in a storm): the near
+        /// grass's first snapshot (grid 0, k = 0, held for its 4 s step) is centred on the field's first camera, not on the world's
+        /// origin, which the helper read when it ran before the first Draw. Over the farmland in Windy, with the helper's threads; its
+        /// first snapshot is waited for before any frame is drawn. Needs a GPU with compute shaders: run without -nographics.
+        /// </summary>
+        [Test]
+        public void TheFirstMeanIsCentredOnTheFirstCamera()
+        {
+            if (!SystemInfo.supportsComputeShaders || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                Assert.Ignore("no GPU (-nographics): the field needs compute shaders");
+            ComputeShader cs = Resources.Load<ComputeShader>(FarmlandPlants.Kernel);
+            Assert.That(cs, Is.Not.Null, "Resources/" + FarmlandPlants.Kernel);
+            MapWorld map = MapWorld.Load(AppData.Root, FlightWorlds.FarmlandMap);
+            var world = new FlightWorld(map);
+            using var wind = new WindField(WindSetup.ForMap(map, WindLevel.Windy), new FlightRandom(0x16B3), world.Hills);
+            SurfaceTable surfaces = SurfaceTable.Parse(File.ReadAllText(AppData.File(SurfaceTable.RelativePath)));
+            TetherTable table = TetherTable.Parse(File.ReadAllText(AppData.File(TetherTable.RelativePath)));
+            PlantMechanics[] bands = PlantBands.Mechanics(k => surfaces.Cover[(int)k].Set(Moisture.Dry), table.Number("fiber.air_density_kg_m3"));
+            var camera = new Vector3((float)Where.X, (float)(Ground(map, Where.X, Where.Z) + Hover), (float)Where.Z);
+
+            using var field = new PlantField(bands, wind, map, new PoseBuffer(), null, null, cs, camera, 0);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (field.MeanMsPerSecond == 0 && clock.Elapsed.TotalSeconds < 60) System.Threading.Thread.Sleep(5); // grid 0's k = 0 is its first
+            Assert.That(field.MeanMsPerSecond, Is.GreaterThan(0), "the helper's first snapshot, before any frame");
+            while (!field.Draw(0, camera) && clock.Elapsed.TotalSeconds < 120) System.Threading.Thread.Sleep(20);
+            Assert.That(field.Draw(0, camera), "every grid's first snapshot");
+
+            (int size, double spacing, _, _, _) = PlantField.Grids[0];
+            Vector4 box = field.MeanBox(0, 0);
+            double x = box.x + size / 2 * spacing, z = box.y + size / 2 * spacing; // its middle node
+            TestContext.WriteLine($"the near grass's first snapshot at {field.MeanTime(0, 0)} s: its middle node ({x}, {z}), the camera ({camera.x}, {camera.z})");
+            Assert.That(field.MeanTime(0, 0), Is.EqualTo(0), "the first snapshot drawn at 0 s is k = 0");
+            Assert.That(Math.Abs(x - camera.x) <= spacing / 2 && Math.Abs(z - camera.z) <= spacing / 2,
+                $"the first snapshot's middle node ({x}, {z}) is the camera's ({camera.x}, {camera.z}) cell");
         }
 
         /// <summary>
