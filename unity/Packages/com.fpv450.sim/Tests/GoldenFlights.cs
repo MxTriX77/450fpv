@@ -1207,7 +1207,9 @@ namespace Fpv450.Sim.Tests
         // Model 120 (w26-contact-step 1.15, D-163: a step that touches takes its contacts in four passes): re-recorded once; was model
         // 119's 0x67112BD298387B56 (Model119ContactHash, the cascade's). Audited in ContactPassesAuditTests.InOnePassEachGoldenIsModel119s: with
         // FlightSetup.ContactsInOnePass the flight is that pin, every record and event, so the passes are the whole move.
-        public const ulong ContactHash = 0x67112BD298387B56UL, Model119ContactHash = 0x67112BD298387B56UL, Model117ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
+        // Set down on its four tips, it parts from 119's flight at step 0; at most 1.69 mm (11.72 s) and 0.094° (11.47 s) apart, the
+        // same 2 impacts, at 12 s 0.2010 m up on 4 pairs (31.9 mm/s against 30.9), 0.75 mm from 119's end, not crashed.
+        public const ulong ContactHash = 0x09DAA46AC00FC3A8UL, Model119ContactHash = 0x67112BD298387B56UL, Model117ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
         /// <summary>The pins at model 59 (the cuts on the props at rest), which every golden flown without the skid's frame keeps
         /// bit for bit over the whole record, every record and event (GoldenFlightTests.WithoutTheFrameEachGoldenIsModel59s).</summary>
@@ -1613,7 +1615,10 @@ namespace Fpv450.Sim.Tests
         // Model 120 (w26-contact-step 1.15, D-163: a step that touches takes its contacts in four passes): re-recorded once; was model
         // 119's 0xBEDD31CCB2247669 (Model119TetherHash, the cascade's). Audited in ContactPassesAuditTests.InOnePassEachGoldenIsModel119s: with
         // FlightSetup.ContactsInOnePass the flight is that pin, every record and event, so the passes are the whole move.
-        public const ulong TetherHash = 0xBEDD31CCB2247669UL, Model119TetherHash = 0xBEDD31CCB2247669UL, Model117TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
+        // Set down on its four tips, it parts from 119's flight at step 0; at most 1.57 mm (11.73 s) and 0.094° (11.96 s) apart, the
+        // same 2 impacts, at 12 s 0.2010 m up on 4 pairs, 0.57 mm from 119's end, the line whole, 0.712 m paid out as 119's, one
+        // liftoff draw.
+        public const ulong TetherHash = 0xC8155C1B1ED1D2C7UL, Model119TetherHash = 0xBEDD31CCB2247669UL, Model117TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
 
         /// <summary>The tether golden with p7d-tether design 19's wash on model 94's clipped descent branch (the wash branch's pin
@@ -2064,7 +2069,9 @@ namespace Fpv450.Sim.Tests
         // Model 120 (w26-contact-step 1.15, D-163: a step that touches takes its contacts in four passes): re-recorded once; was model
         // 119's 0xC77AB19B9DEA02A6 (Model119RangeHash, the cascade's). Audited in ContactPassesAuditTests.InOnePassEachGoldenIsModel119s: with
         // FlightSetup.ContactsInOnePass the flight is that pin, every record and event, so the passes are the whole move.
-        public const ulong RangeHash = 0xC77AB19B9DEA02A6UL, Model119RangeHash = 0xC77AB19B9DEA02A6UL, Model117RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
+        // Set down on its four tips, it parts from 119's flight at step 0; at most 0.84 mm (9.81 s) and 0.058° (9.20 s) apart, the
+        // same 4 impacts, at rest 0.2074 m up on its four tips (4 pairs, 4.50 mm/s at 12 s against 4.45), 0.72 mm from 119's end.
+        public const ulong RangeHash = 0xD37A01B48D2724ABUL, Model119RangeHash = 0xC77AB19B9DEA02A6UL, Model117RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
         /// <summary>Model 76's range golden, which models 76–86 kept (the pin before w7-farmland-wind 1.2's wake grid).</summary>
         public const ulong Model76RangeHash = 0xAF745CC52447E017UL;
