@@ -132,17 +132,17 @@ namespace Fpv450.FlightBench
             new Variant { Name = "drag torque kappa x1.25", YawOnly = true, Setup = s => s.Propulsion.Props.TorqueRatio *= 1.25 },
         };
 
-        sealed class Result
+        internal sealed class Result
         {
             public double Target, Hover, MaxRate;
-            public double Rise, SetpointRise, Peak, Overshoot, SteadyError, RmsError, Behind;
+            public double Rise63, Rise, SetpointRise, Peak, Overshoot, SteadyError, RmsError, Behind;
             public double Turn, TurnIdeal, TurnSetpoint, Stop, Reverse, PeakAccel, Reach30;
             public double SatShare, FullShare, IdleShare;
             public double Mass, Inertia;
         }
 
         // Flies one step: hover, a quiet moment with the sticks centred, then the stick on axis for hold s, then centred.
-        static Result Fly(FlightSetup setup, int axis, double stick, double hold, double turn, double cruise)
+        internal static Result Fly(FlightSetup setup, int axis, double stick, double hold, double turn, double cruise)
         {
             var core = new FlightCore(setup);
             FlightController fc = core.Controller;
@@ -227,12 +227,13 @@ namespace Fpv450.FlightBench
         static void Measure(Result r, double[] raw, double[] sp, double[] rate, int hold, double turn)
         {
             double target = r.Target;
-            r.Rise = r.SetpointRise = r.Turn = r.TurnIdeal = r.TurnSetpoint = r.Stop = r.Reach30 = double.NaN;
+            r.Rise63 = r.Rise = r.SetpointRise = r.Turn = r.TurnIdeal = r.TurnSetpoint = r.Stop = r.Reach30 = double.NaN;
             double angle = 0, angleSp = 0, peak = 0, sum = 0, err = 0, accel = 0;
             int steady = 0, errN = 0;
             for (int k = 0; k < hold; k++)
             {
                 double t = (k + 1) * FlightCore.Dt;
+                if (double.IsNaN(r.Rise63) && rate[k] >= 0.632 * target) r.Rise63 = t;
                 if (double.IsNaN(r.Rise) && rate[k] >= 0.9 * target) r.Rise = t;
                 if (double.IsNaN(r.SetpointRise) && sp[k] >= 0.9 * target) r.SetpointRise = t;
                 if (double.IsNaN(r.Reach30) && rate[k] >= MoveLevel * r.MaxRate) r.Reach30 = t;
@@ -281,7 +282,7 @@ namespace Fpv450.FlightBench
             r.Reverse = -reverse / target;
         }
 
-        static Result Mean(Result[] runs)
+        internal static Result Mean(Result[] runs)
         {
             var m = new Result();
             foreach (var f in typeof(Result).GetFields())
@@ -459,7 +460,7 @@ namespace Fpv450.FlightBench
                             for (int i = 0; i < 4; i++) f |= step.Trace.RotorCommand[i] >= 0.9999;
                             fullAt.Add(f);
                         }
-                        else
+                        else if (reader.Kind == LogFormat.EventBlock) // the loose and the close blocks (LooseBlock, CloseBlock) carry no event
                         {
                             reader.ReadEvent(out LoggedEvent e);
                             if (e.Event.Kind == EventKind.MixerSaturation && e.Event.Index < 4) sat[e.Event.Index] = e.Event.A > 0;
