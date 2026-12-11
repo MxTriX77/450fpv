@@ -12,7 +12,8 @@ namespace Fpv450.Sim.Wind
     public sealed class StormPreset
     {
         /// <summary>The storm's stream: spell k reads its draws 5k to 5k + 4 (the kind, the level, the hold, the ramp into it,
-        /// a burst's bearing).</summary>
+        /// a burst's bearing). Draw 0, which spell 0 never reads (the chain starts in a burst), places the history's second 0
+        /// (StartInBurst).</summary>
         public const string Stream = "wind.storm";
 
         /// <summary>The storm's long-run mean speed over U, m/s (pilot, D-146: "+3ms"), lulls and half-strength spells counted.</summary>
@@ -55,8 +56,16 @@ namespace Fpv450.Sim.Wind
         /// row then differ by 26° at the median and under 90° always, the records' 10–60° and 0–90°).</summary>
         public double TurnMostDeg = 45;
 
-        /// <summary>The chain starts this many cycles before second 0, in a burst (assumed: the order's memory is a few spells).</summary>
+        /// <summary>The chain starts this many cycles before its own second 0, in a burst (assumed: the order's memory is a few
+        /// spells); StartInBurst draws the history's second 0 among the bursts held by then.</summary>
         public int BurnInCycles = 10;
+
+        /// <summary>D-172 (the pilot: "let's have always on the start"): the history's second 0 falls in a burst's hold, at a point
+        /// drawn uniformly over the held time of the chain's bursts whose holds begin by the chain's own second 0 (draw 0), so a
+        /// burst is chosen with a chance in proportion to its hold: a uniform moment of the chain's burst holds. The chain after
+        /// it is D-146's. False reads the chain from its own second 0 wherever that falls: model 116's storm, about one start in
+        /// ten in or near a lull (FlightSetup.StormWithoutBurstStart: the known-wrong and the kept audits' switch).</summary>
+        public bool StartInBurst = true;
 
         /// <summary>The preset by name, as the log header records it.</summary>
         public NamedValue[] Named() => new[]
@@ -68,7 +77,11 @@ namespace Fpv450.Sim.Wind
             new NamedValue("cycle_s", Cycle), new NamedValue("ramp_lo_s", RampLo), new NamedValue("ramp_hi_s", RampHi),
             new NamedValue("hold_least_over_mean", HoldLeast), new NamedValue("hold_most_over_mean", HoldMost),
             new NamedValue("turn_most_deg", TurnMostDeg), new NamedValue("burn_in_cycles", BurnInCycles),
+            new NamedValue(StartInBurstName, StartInBurst ? 1 : 0),
         };
+
+        /// <summary>StartInBurst's name in the header: 1 the start in a burst, 0 model 116's read (a log without it flew that).</summary>
+        public const string StartInBurstName = "start_in_burst";
 
         internal void Check()
         {
@@ -116,8 +129,10 @@ namespace Fpv450.Sim.Wind
     ///   burst's share of the time is K/(1 + K), K = (M − ρ)/(E_b − M) (each spell counted with a mean ramp: a ramp's mean
     ///   speed is the mean of its ends), so over a cycle a burst holds share·Cycle − ramp and a rest
     ///   (1 − share)·Cycle·BurstAfterRest − ramp on average.
-    /// - **The history:** the chain starts BurnInCycles cycles before second 0 in a burst and is read at each second from
-    ///   the start second for the horizon. Counter-based on the stream wind.storm, so it is a pure function of the seed.
+    /// - **The history:** the chain starts BurnInCycles cycles before its own second 0 in a burst. The history's second 0 is
+    ///   ChainSecond, a point in a burst's hold drawn over the bursts held by the chain's second 0 (D-172, StartInBurst), and
+    ///   the history is read at each second from the start second for the horizon. Counter-based on the stream wind.storm, so
+    ///   it is a pure function of the seed, whatever the start second.
     /// Built at the flight's start; the step reads WindField's own arrays.
     /// </summary>
     public sealed class StormWind
@@ -137,6 +152,10 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The spells that reach into the history, in order.</summary>
         public readonly StormSpell[] Spells;
+
+        /// <summary>The chain's own time at the history's second 0, s (derived from the seed): a point in a burst's hold
+        /// (StartInBurst), or 0 (model 116's read).</summary>
+        public readonly double ChainSecond;
 
         readonly double[] _speed, _turn;
 
@@ -163,7 +182,7 @@ namespace Fpv450.Sim.Wind
                 throw new ArgumentException("the storm's bounds leave no time for its bursts or its rests at this strength");
             _speed = new double[horizon + 1];
             _turn = new double[horizon + 1];
-            Spells = Build(random.Open(StormPreset.Stream), startSecond);
+            Spells = Build(random.Open(StormPreset.Stream), startSecond, out ChainSecond);
         }
 
         /// <summary>The seconds the history holds (the horizon and one).</summary>
@@ -175,54 +194,85 @@ namespace Fpv450.Sim.Wind
         /// <summary>The storm's bearing off the flight's direction history at second i of the flight, degrees.</summary>
         public double TurnDegAt(int second) => _turn[second < 0 ? 0 : second >= _turn.Length ? _turn.Length - 1 : second];
 
-        // The chain from its start, read at each second from `start` (design 2.3); the spells that reach into the history.
-        StormSpell[] Build(SeedStream stream, int start)
+        // The chain in its own time from its start (design 2.3), held through its second 0; the history's second 0 placed in it
+        // (`origin`, D-172); the history read at each second from `start`, the chain grown as the read needs; the spells that
+        // reach into the history, in the history's time. With StartInBurst off the origin is 0 and every number is model 116's.
+        StormSpell[] Build(SeedStream stream, int start, out double origin)
         {
             StormPreset p = Preset;
-            var spells = new List<StormSpell>();
             double logRamp = DetMath.Log(p.RampHi / p.RampLo), holdCap = (p.HoldMost - p.HoldLeast) / (1 - p.HoldLeast);
-            ulong k = 0;
-            StormKind kind = StormKind.Burst;
-            double level = Strength + p.BurstRiseLeast + (p.GustRise - p.BurstRiseLeast) * WindField.Unit(stream, 1);
-            double turn = p.TurnMostDeg * (2 * WindField.Unit(stream, 4) - 1);
-            double rampStart = -p.BurnInCycles * p.Cycle, ramp = 0, fromLevel = level, fromTurn = turn;
-            double holdEnd = rampStart + Hold(BurstHold, WindField.Unit(stream, 2), holdCap);
-            if (holdEnd > start) spells.Add(new StormSpell(kind, rampStart, ramp, holdEnd, level, turn));
+            var chain = new List<StormSpell>();
+            double first = -p.BurnInCycles * p.Cycle;
+            chain.Add(new StormSpell(StormKind.Burst, first, 0, first + Hold(BurstHold, WindField.Unit(stream, 2), holdCap),
+                Strength + p.BurstRiseLeast + (p.GustRise - p.BurstRiseLeast) * WindField.Unit(stream, 1), p.TurnMostDeg * (2 * WindField.Unit(stream, 4) - 1)));
+            while (chain[chain.Count - 1].HoldEnd <= 0) chain.Add(Next(stream, chain, logRamp, holdCap));
+            origin = p.StartInBurst ? BurstPoint(chain, WindField.Unit(stream, 0)) : 0;
+            int k = 0;
             for (int i = 0; i < _speed.Length; i++)
             {
-                double now = start + i;
-                while (now >= holdEnd)
-                {
-                    k++;
-                    ulong d = 5 * k;
-                    double u = WindField.Unit(stream, d), x = WindField.Unit(stream, d + 1);
-                    kind = kind == StormKind.Burst ? (u < 0.5 ? StormKind.Lull : StormKind.Half)
-                        : u < p.BurstAfterRest ? StormKind.Burst : kind == StormKind.Lull ? StormKind.Half : StormKind.Lull;
-                    fromLevel = level;
-                    fromTurn = turn;
-                    rampStart = holdEnd;
-                    ramp = p.RampLo * DetMath.Exp(WindField.Unit(stream, d + 3) * logRamp);
-                    if (kind == StormKind.Burst)
-                    {
-                        level = Strength + p.BurstRiseLeast + (p.GustRise - p.BurstRiseLeast) * x;
-                        turn = p.TurnMostDeg * (2 * WindField.Unit(stream, d + 4) - 1);
-                    }
-                    else level = Top * (kind == StormKind.Half ? p.HalfLo + (p.HalfHi - p.HalfLo) * x : p.LullMost * x);
-                    holdEnd = rampStart + ramp + Hold(kind == StormKind.Burst ? BurstHold : RestHold, WindField.Unit(stream, d + 2), holdCap);
-                    if (holdEnd > start) spells.Add(new StormSpell(kind, rampStart, ramp, holdEnd, level, turn));
-                }
-                double s = ramp > 0 ? (now - rampStart) / ramp : 1;
+                double now = origin + (start + i);
+                while (now >= chain[k].HoldEnd)
+                    if (++k == chain.Count) chain.Add(Next(stream, chain, logRamp, holdCap));
+                StormSpell spell = chain[k];
+                double s = spell.Ramp > 0 ? (now - spell.RampStart) / spell.Ramp : 1;
                 if (s >= 1)
                 {
-                    _speed[i] = level;
-                    _turn[i] = turn;
+                    _speed[i] = spell.Speed;
+                    _turn[i] = spell.TurnDeg;
                     continue;
                 }
+                StormSpell before = chain[k - 1];
                 s = 0.5 * (1 - DetMath.Cos(Pi * s));
-                _speed[i] = fromLevel + (level - fromLevel) * s;
-                _turn[i] = fromTurn + (turn - fromTurn) * s;
+                _speed[i] = before.Speed + (spell.Speed - before.Speed) * s;
+                _turn[i] = before.TurnDeg + (spell.TurnDeg - before.TurnDeg) * s;
             }
+            var spells = new List<StormSpell>();
+            double from = origin + start, to = origin + (start + _speed.Length - 1);
+            foreach (StormSpell c in chain)
+                if (c.HoldEnd > from && c.RampStart <= to)
+                    spells.Add(new StormSpell(c.Kind, c.RampStart - origin, c.Ramp, c.HoldEnd - origin, c.Speed, c.TurnDeg));
             return spells.ToArray();
+        }
+
+        // The chain's next spell after its last (design 2.3): spell k from its draws 5k to 5k + 4. After a burst a lull or a half;
+        // after a rest a burst (BurstAfterRest) or the other rest. A rest holds the burst's bearing.
+        StormSpell Next(SeedStream stream, List<StormSpell> chain, double logRamp, double holdCap)
+        {
+            StormPreset p = Preset;
+            StormSpell last = chain[chain.Count - 1];
+            ulong d = 5 * (ulong)chain.Count;
+            double u = WindField.Unit(stream, d), x = WindField.Unit(stream, d + 1);
+            StormKind kind = last.Kind == StormKind.Burst ? (u < 0.5 ? StormKind.Lull : StormKind.Half)
+                : u < p.BurstAfterRest ? StormKind.Burst : last.Kind == StormKind.Lull ? StormKind.Half : StormKind.Lull;
+            double ramp = p.RampLo * DetMath.Exp(WindField.Unit(stream, d + 3) * logRamp), level, turn = last.TurnDeg;
+            if (kind == StormKind.Burst)
+            {
+                level = Strength + p.BurstRiseLeast + (p.GustRise - p.BurstRiseLeast) * x;
+                turn = p.TurnMostDeg * (2 * WindField.Unit(stream, d + 4) - 1);
+            }
+            else level = Top * (kind == StormKind.Half ? p.HalfLo + (p.HalfHi - p.HalfLo) * x : p.LullMost * x);
+            double holdEnd = last.HoldEnd + ramp + Hold(kind == StormKind.Burst ? BurstHold : RestHold, WindField.Unit(stream, d + 2), holdCap);
+            return new StormSpell(kind, last.HoldEnd, ramp, holdEnd, level, turn);
+        }
+
+        // D-172: the chain's time at the history's second 0, from the uniform draw u: a point uniform over the held time of the
+        // bursts whose holds begin by the chain's own second 0 (spell 0 always among them), so a burst is chosen in proportion
+        // to its hold.
+        static double BurstPoint(List<StormSpell> chain, double u)
+        {
+            double held = 0;
+            foreach (StormSpell s in chain)
+                if (s.Kind == StormKind.Burst && s.RampStart + s.Ramp <= 0) held += s.Hold;
+            double x = u * held;
+            StormSpell chosen = chain[0];
+            foreach (StormSpell s in chain)
+            {
+                if (s.Kind != StormKind.Burst || !(s.RampStart + s.Ramp <= 0)) continue;
+                chosen = s;
+                if (x < s.Hold) break;
+                x -= s.Hold;
+            }
+            return chosen.RampStart + chosen.Ramp + DetMath.Min(x, chosen.Hold);
         }
 
         // A hold of the given mean from the uniform draw u: mean·(HoldLeast + (1 − HoldLeast)·e), e exponential of mean 1, at

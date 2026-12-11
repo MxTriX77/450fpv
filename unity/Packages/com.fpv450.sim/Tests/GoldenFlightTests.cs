@@ -59,7 +59,8 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyPowered(spec, out FlightCore powered), Is.EqualTo(GoldenFlights.Model112PoweredHash), "powered");
             Assert.That(powered.GyroSensor, Is.Null, "a golden over model 112's record flies model 112's gyro");
             Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm), Is.EqualTo(GoldenFlights.Model112RainPoweredHash), "rain");
-            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true),
+            // w27-pilot-flight 1.1 (model 119): model 112's storm read the chain from its own second 0 (StormWithoutBurstStart).
+            Assert.That(GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, edit: s => s.StormWithoutBurstStart = true),
                 Is.EqualTo(GoldenFlights.Model112StormPoweredHash), "storm");
             Assert.That(GoldenFlights.FlyContact(spec, out _), Is.EqualTo(GoldenFlights.Model112ContactHash), "contact");
             // w26-contact-step 1.17 (model 116): the range flight on the drone's four tips presses the face it came into the straw by;
