@@ -84,7 +84,7 @@ namespace Fpv450.Sim.Flight
         /// only when the flight carries the storm. The header's storm entry records it as the preset's start_in_burst.</summary>
         public bool StormWithoutBurstStart;
 
-        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 122, the
+        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 123, the
         /// known-wrong of w26-contact-step 1.15 (D-163) and the kept audits' switch. The header records it in its own entry (tag 44;
         /// a log without the entry flew it).</summary>
         public bool ContactsInOnePass;
@@ -224,6 +224,15 @@ namespace Fpv450.Sim.Flight
         /// alone, never by the empirical law of the pilot's account (LiftoffCuts), and the hole's edge keeps its Weibull through it.
         /// TetherBeforeDesign23 and every switch it is implied by imply it. The known-wrong for the pilot's liftoff rows.</summary>
         public bool TetherLiftoffPhysical;
+
+        /// <summary>The known-wrong line before p7d-tether design 27 (model 120's): the launch lays the line straight from the anchor
+        /// behind the start whatever world shape lies on that path (at the hunter-09 spawn 0.76 m of it 50–77 mm inside a concrete
+        /// barrier, let out at design 21's 10 mm/s), and a point of the line rubbed in place wears at the unworn Hertz pressure for its
+        /// whole depth, where Archard's volume law reads the scar's widening area (7 times faster at 1 N, 720 at 1 mN). With
+        /// tether.json's model 120 coating (H 70.7 MPa, E 1 GPa, ν 0.4: assumed then) it flies model 120's line bit for bit.
+        /// TetherBeforeDesign23 and every switch it is implied by imply it. The audit against model 120 and the known-wrong for the
+        /// standing line at the spawn, never a pilot's flight.</summary>
+        public bool TetherBeforeDesign27;
 
         /// <summary>tether.json's table for the stems' air with StemWash in a flight without the line (w9-village-physics
         /// 2.13): the props' stems (PropStems) read the rotors' wash by its rotor_air rows, design 19's law the line reads

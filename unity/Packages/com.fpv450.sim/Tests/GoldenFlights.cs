@@ -1244,15 +1244,16 @@ namespace Fpv450.Sim.Tests
         // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
         // reads 0xA471EEDE0AB72B9B, and with model 119's plant 0x5EEA6FBCF891AFB9, the line's own run bit for bit; the plant's duty, rpm and
         // current over 1.5-2.0 s are the numbers above.
-        // w26-contact-step 1.15 (D-163: a step that touches takes its contacts in four passes; model 122 since the merge onto the plant's
-        // 121): re-recorded once on the cascade's 119 as 0x09DAA46AC00FC3A8, was model 119's 0x67112BD298387B56 (Model119ContactHash).
-        // There, with FlightSetup.ContactsInOnePass the flight was that pin, every record and event, so the passes were the whole move: set
-        // down on its four tips, it parted from 119's flight at step 0, at most 1.69 mm (11.72 s) and 0.094° (11.47 s) apart, the same 2
-        // impacts, at 12 s 0.2010 m up on 4 pairs (31.9 mm/s against 30.9), 0.75 mm from 119's end. On the sockets' 120 (e5b117aa) the one
-        // pass flew that line's own run, 0x5EEA6FBCF891AFB9. On the plant's 121 (2a3cbea9) the one pass is the line's own run,
-        // Model121ContactHash, every record and event (ContactPassesAuditTests.InOnePassEachGoldenIsModel121s): in passes
-        // 0xCA830198DE266F1B, parting at step 0 (set down on its four tips), at most 1.14 mm (11.59 s) and 0.153° (11.68 s) apart, the same
-        // 2 impacts, at 12 s 0.1996 m up on 4 pairs both (1.54 mm/s against 1.61), the ends 0.81 mm apart.
+        // w26-contact-step 1.15 (D-163: a step that touches takes its contacts in four passes; model 123 since the merge onto the
+        // abrasion's 122, flown on the plant's 121): re-recorded once on the cascade's 119 as 0x09DAA46AC00FC3A8, was model 119's
+        // 0x67112BD298387B56 (Model119ContactHash). There, with FlightSetup.ContactsInOnePass the flight was that pin, every record and
+        // event, so the passes were the whole move: set down on its four tips, it parted from 119's flight at step 0, at most 1.69 mm
+        // (11.72 s) and 0.094° (11.47 s) apart, the same 2 impacts, at 12 s 0.2010 m up on 4 pairs (31.9 mm/s against 30.9), 0.75 mm from
+        // 119's end. On the sockets' 120 (e5b117aa) the one pass flew that line's own run, 0x5EEA6FBCF891AFB9. On the plant's 121
+        // (2a3cbea9) the one pass is the line's own run, which the abrasion's 122 keeps (it moves no golden), Model121ContactHash, every
+        // record and event (ContactPassesAuditTests.InOnePassEachGoldenIsModel121s): in passes 0xCA830198DE266F1B, parting at step 0 (set
+        // down on its four tips), at most 1.14 mm (11.59 s) and 0.153° (11.68 s) apart, the same 2 impacts, at 12 s 0.1996 m up on 4 pairs
+        // both (1.54 mm/s against 1.61), the ends 0.81 mm apart.
         // The pin stays the plant's, held red with 1.2's and the plant's until 1.12 re-records it.
         public const ulong ContactHash = 0xAF8CB2DC4966D210UL, Model121ContactHash = 0xA471EEDE0AB72B9BUL, Model119ContactHash = 0x67112BD298387B56UL, Model117ContactHash = 0x3AFB85CA84DC9013UL, Model98ContactHash = 0x0272A8D23EE8C1B8UL, Model90ContactHash = 0x461C89E4B98BAA7AUL, Model92ContactHash = 0x4B87B519E3D8548BUL, Model94ContactHash = 0x043EEB284B4A8E0AUL;
 
@@ -1668,16 +1669,16 @@ namespace Fpv450.Sim.Tests
         // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
         // reads 0x13310D3415021C82 (the line 7.930 m paid out against 0.729), and with model 119's plant 0x6626B6350EC7945B, the line's own run bit for bit; the plant's duty, rpm and
         // current over 1.5-2.0 s are the numbers above.
-        // w26-contact-step 1.15 (D-163: a step that touches takes its contacts in four passes; model 122 since the merge onto the plant's
-        // 121): re-recorded once on the cascade's 119 as 0xC8155C1B1ED1D2C7, was model 119's 0xBEDD31CCB2247669 (Model119TetherHash).
-        // There, with FlightSetup.ContactsInOnePass the flight was that pin, every record and event, so the passes were the whole move: set
-        // down on its four tips, it parted from 119's flight at step 0, at most 1.57 mm (11.73 s) and 0.094° (11.96 s) apart, the same 2
-        // impacts, at 12 s 0.2010 m up on 4 pairs, 0.57 mm from 119's end, the line whole, 0.712 m paid out as 119's, one liftoff draw. On
-        // the sockets' 120 (e5b117aa) the one pass flew that line's own run, 0x6626B6350EC7945B. On the plant's 121 (2a3cbea9) the one pass
-        // is the line's own run, Model121TetherHash, every record and event (ContactPassesAuditTests.InOnePassEachGoldenIsModel121s): in
-        // passes 0x8636735A180A4F15, parting at step 0 (set down on its four tips), at most 1.15 mm (11.59 s) and 0.151° (11.68 s) apart,
-        // the same 2 impacts, 0.1996 m up on 4 pairs both, the ends 0.73 mm apart, the line whole, 8.155 m paid out against 7.930, one
-        // liftoff draw.
+        // w26-contact-step 1.15 (D-163: a step that touches takes its contacts in four passes; model 123 since the merge onto the
+        // abrasion's 122, flown on the plant's 121): re-recorded once on the cascade's 119 as 0xC8155C1B1ED1D2C7, was model 119's
+        // 0xBEDD31CCB2247669 (Model119TetherHash). There, with FlightSetup.ContactsInOnePass the flight was that pin, every record and
+        // event, so the passes were the whole move: set down on its four tips, it parted from 119's flight at step 0, at most 1.57 mm
+        // (11.73 s) and 0.094° (11.96 s) apart, the same 2 impacts, at 12 s 0.2010 m up on 4 pairs, 0.57 mm from 119's end, the line whole,
+        // 0.712 m paid out as 119's, one liftoff draw. On the sockets' 120 (e5b117aa) the one pass flew that line's own run,
+        // 0x6626B6350EC7945B. On the plant's 121 (2a3cbea9) the one pass is the line's own run, which the abrasion's 122 keeps (it moves no
+        // golden), Model121TetherHash, every record and event (ContactPassesAuditTests.InOnePassEachGoldenIsModel121s): in passes
+        // 0x8636735A180A4F15, parting at step 0 (set down on its four tips), at most 1.15 mm (11.59 s) and 0.151° (11.68 s) apart, the same
+        // 2 impacts, 0.1996 m up on 4 pairs both, the ends 0.73 mm apart, the line whole, 8.155 m paid out against 7.930, one liftoff draw.
         // The pin stays the plant's, held red with 1.2's and the plant's until 1.12 re-records it.
         public const ulong TetherHash = 0x1C3B7EFE642C0CA4UL, Model121TetherHash = 0x13310D3415021C82UL, Model119TetherHash = 0xBEDD31CCB2247669UL, Model117TetherHash = 0x03605E587254CFD3UL, Model103TetherHash = 0xF2B1187D0BC04B77UL, Model100TetherHash = 0xF2B1187D0BC04B77UL, Model98TetherHash = 0xB90A040EEF9F938AUL, Model90TetherHash = 0xF74FECF3FEF4F329UL, Model93TetherHash = 0x7FE2C30025663025UL,
             Model94TetherHash = 0x99C789A0CB2EC6B2UL, Model96TetherHash = 0x436638D62911D1A6UL, Model97TetherHash = 0xF6ADE19C0945D137UL;
@@ -2144,15 +2145,16 @@ namespace Fpv450.Sim.Tests
         // On model 120's line (the sockets' friction, its goldens held red until w26-contact-step 1.12 re-records them) the flight
         // reads 0xB0D74C09CD4474B9, and with model 119's plant 0x532C9A7718A560C7, the line's own run bit for bit; the plant's duty, rpm and
         // current over 1.5-2.0 s are the numbers above.
-        // w26-contact-step 1.15 (D-163: a step that touches takes its contacts in four passes; model 122 since the merge onto the plant's
-        // 121): re-recorded once on the cascade's 119 as 0xD37A01B48D2724AB, was model 119's 0xC77AB19B9DEA02A6 (Model119RangeHash). There,
-        // with FlightSetup.ContactsInOnePass the flight was that pin, every record and event, so the passes were the whole move: set down
-        // on its four tips, it parted from 119's flight at step 0, at most 0.84 mm (9.81 s) and 0.058° (9.20 s) apart, the same 4 impacts,
-        // at rest 0.2074 m up on its four tips (4 pairs, 4.50 mm/s at 12 s against 4.45), 0.72 mm from 119's end. On the sockets' 120
-        // (e5b117aa) the one pass flew that line's own run, 0x532C9A7718A560C7. On the plant's 121 (2a3cbea9) the one pass is the line's
-        // own run, Model121RangeHash, every record and event (ContactPassesAuditTests.InOnePassEachGoldenIsModel121s): in passes
-        // 0x1710359EA6594CF8, parting at step 0 (set down on its four tips), at most 1.23 mm (11.08 s) and 0.086° (10.65 s) apart, the same
-        // 4 impacts, 0.2072 m up on 4 pairs both (36.97 mm/s at 12 s against 37.54), the ends 0.91 mm apart.
+        // w26-contact-step 1.15 (D-163: a step that touches takes its contacts in four passes; model 123 since the merge onto the
+        // abrasion's 122, flown on the plant's 121): re-recorded once on the cascade's 119 as 0xD37A01B48D2724AB, was model 119's
+        // 0xC77AB19B9DEA02A6 (Model119RangeHash). There, with FlightSetup.ContactsInOnePass the flight was that pin, every record and
+        // event, so the passes were the whole move: set down on its four tips, it parted from 119's flight at step 0, at most 0.84 mm (9.81
+        // s) and 0.058° (9.20 s) apart, the same 4 impacts, at rest 0.2074 m up on its four tips (4 pairs, 4.50 mm/s at 12 s against 4.45),
+        // 0.72 mm from 119's end. On the sockets' 120 (e5b117aa) the one pass flew that line's own run, 0x532C9A7718A560C7. On the plant's
+        // 121 (2a3cbea9) the one pass is the line's own run, which the abrasion's 122 keeps (it moves no golden), Model121RangeHash, every
+        // record and event (ContactPassesAuditTests.InOnePassEachGoldenIsModel121s): in passes 0x1710359EA6594CF8, parting at step 0 (set
+        // down on its four tips), at most 1.23 mm (11.08 s) and 0.086° (10.65 s) apart, the same 4 impacts, 0.2072 m up on 4 pairs both
+        // (36.97 mm/s at 12 s against 37.54), the ends 0.91 mm apart.
         // The pin stays the plant's, held red with 1.2's and the plant's until 1.12 re-records it.
         public const ulong RangeHash = 0x66E23AB7260FCDCBUL, Model121RangeHash = 0xB0D74C09CD4474B9UL, Model119RangeHash = 0xC77AB19B9DEA02A6UL, Model117RangeHash = 0x2ACBDB4C4B45216EUL, Model113RangeHash = 0xFF2E6AC731C5E329UL, Model98RangeHash = 0x1DE9E944CF5F3D89UL, Model90RangeHash = 0x9731F9263E4E25B1UL, Model92RangeHash = 0x10E64598977FA0CDUL, Model94RangeHash = 0x9A6EE9908AA9E2F0UL;
 
@@ -2539,6 +2541,23 @@ namespace Fpv450.Sim.Tests
             var rows = (Tether.TetherRow[])table.Rows.Clone();
             for (int i = 0; i < rows.Length; i++)
                 if (rows[i].Name == "spool.peel_energy_j_m") rows[i].Values = new[] { 0, 9.81e-5, 0.5, 0.0196, 1, 0.0981 };
+            return new Tether.TetherTable(rows, table.ContentHash);
+        }
+
+        /// <summary>
+        /// tether.json's coating as models up to 120 read it (before p7d-tether design 27): H 70.7 MPa, E 1 GPa and ν 0.4, all assumed
+        /// then, where design 27 reads the published double-coated acrylate's 123 MPa, 2079 MPa and 0.44 (Padilla Michel et al. 2015,
+        /// Table 3); every other row the file's. With FlightSetup.TetherBeforeDesign27 it flies model 120's line.
+        /// </summary>
+        public static Tether.TetherTable Model120Coating(Tether.TetherTable table)
+        {
+            var rows = (Tether.TetherRow[])table.Rows.Clone();
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (rows[i].Name == "fiber.coating_hardness_pa") rows[i].Values = new[] { 7.07e7 };
+                else if (rows[i].Name == "fiber.coating_modulus_pa") rows[i].Values = new[] { 1.0e9 };
+                else if (rows[i].Name == "fiber.coating_poisson_ratio") rows[i].Values = new[] { 0.4 };
+            }
             return new Tether.TetherTable(rows, table.ContentHash);
         }
 

@@ -6,13 +6,14 @@ using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
 {
-    // w26-contact-step 1.15's audit (model 122, a touching step's contacts in passes, on the plant's 121), kept: with the contacts
-    // in one pass (FlightSetup.ContactsInOnePass) each golden that touches is model 121's flight over the whole record, every record
-    // and event, so the passes are the whole move. Model 121's are the line's own flights (Model121...Hash, flown on its build,
-    // 2a3cbea9); on the cascade's 119 and on the sockets' 120 this audit held the one pass to that line's flights the same way. The
-    // passes' own pins are the golden tests' (GoldenFlightTests.The...GoldenFlightIsPinned), held red with 1.2's and the plant's
-    // until 1.12 re-records them. Printed: where each flight parts from model 121's, how far apart they fly, and how each ends.
-    // The goldens that touch nothing (powered, rain, storm, tumble) do not move.
+    // w26-contact-step 1.15's audit (model 123, a touching step's contacts in passes, on the abrasion's 122), kept: with the
+    // contacts in one pass (FlightSetup.ContactsInOnePass) each golden that touches is model 121's flight over the whole record,
+    // every record and event, so the passes are the whole move. Model 121's are the plant's line's own flights (Model121...Hash,
+    // flown on its build, 2a3cbea9), which the abrasion's 122 keeps (it moves no golden); on the cascade's 119 and on the
+    // sockets' 120 this audit held the one pass to that line's flights the same way. The passes' own pins are the golden tests'
+    // (GoldenFlightTests.The...GoldenFlightIsPinned), held red with 1.2's and the plant's until 1.12 re-records them. Printed:
+    // where each flight parts from model 121's, how far apart they fly, and how each ends. The goldens that touch nothing
+    // (powered, rain, storm, tumble) do not move.
     public sealed class ContactPassesAuditTests
     {
         [TestCase("contact")]
@@ -41,9 +42,9 @@ namespace Fpv450.Sim.Tests
                 }
                 k++;
             }, out FlightCore passes);
-            TestContext.Out.WriteLine($"{which}: model 121 (one pass) 0x{was:X16}, model 122 (the passes) 0x{now:X16}; the records part at step {first} of {k}; "
+            TestContext.Out.WriteLine($"{which}: model 121 (one pass) 0x{was:X16}, model 123 (the passes) 0x{now:X16}; the records part at step {first} of {k}; "
                 + $"at most {far * 1e3:F2} mm (step {farAt}) and {turn:F3}° (step {turnAt}) apart; the ends {(passes.State.Position - one.State.Position).Length() * 1e3:F2} mm apart");
-            foreach ((string name, FlightCore c) in new[] { ("model 121", one), ("model 122", passes) })
+            foreach ((string name, FlightCore c) in new[] { ("model 121", one), ("model 123", passes) })
                 TestContext.Out.WriteLine($"  {name}: {c.State.Step} steps, {c.State.Position.Y:F4} m up, {c.Contacts.ImpactCount} impacts, {c.Trace.ContactsTouching} pairs touching, "
                     + $"{Math.Sqrt(Double3.Dot(c.State.Velocity, c.State.Velocity)) * 1e3:F3} mm/s, crashed {c.State.Crashed}"
                     + (c.Tether != null ? $", the line {(c.Tether.Broken ? "cut" : "whole")}, {c.Tether.PaidOut:F3} m paid out, {c.Tether.Liftoff.Count} liftoff draws" : ""));

@@ -185,6 +185,37 @@ namespace Fpv450.Sim.Tests
             Assert.That(broke, Is.GreaterThan(0), "a long rub can break the line on its own");
         }
 
+        // p7d-tether design 27: Archard's law keeps its volume where a point of the line rubs in place. On a 3 mm arris of a hard
+        // member (concrete's: the severe band) a line pressing 10 mN or 1 N, slid across in place, wears its coating through at the
+        // slide the scar's volume gives (to depth h it holds π·R·h², R = √(r·R₂); the Hertz contact's flat until the scar outgrows
+        // it; derived here from tether.json's coating): 4.1 m and 41 mm at the published coating. The known-wrong (model 120's
+        // unworn Hertz pressure for the whole depth) wears the 10 mN line through in 16 mm (under 20 mm: w27-tether-abrasion §5).
+        [Test]
+        public void AHeldPressWearsThroughAtTheScarsVolume()
+        {
+            TetherTable t = TetherScenarios.Table();
+            double nu = t.Number("fiber.coating_poisson_ratio"), reduced = t.Number("fiber.coating_modulus_pa") / (1 - nu * nu);
+            double hardness = t.Number("fiber.coating_hardness_pa"), k = t.Number("fiber.archard_wear_coefficient");
+            double coating = t.Number("fiber.coating_thickness_m"), radius = Math.Sqrt(t.Number("fiber.coating_diameter_m") / 2 * 0.003);
+            double Derived(double press)
+            {
+                double a = Math.Cbrt(3 * press * radius / (4 * reduced)), p = Math.Min(hardness, press / (Math.PI * a * a));
+                double flat = press / p, knee = flat / (2 * Math.PI * radius); // the Hertz contact's area; the depth where the scar's meets it
+                if (knee >= coating) return coating * hardness * flat / (k * press);
+                return (knee * flat + Math.PI * radius * (coating * coating - knee * knee)) * hardness / (k * press);
+            }
+            double light = FiberCutScenarios.RubInPlace(0.01, 0.003, false, 10), heavy = FiberCutScenarios.RubInPlace(1, 0.003, false, 1);
+            double old = FiberCutScenarios.RubInPlace(0.01, 0.003, true, 1);
+            Print($"worn through at 10 mN after {light:F3} m of slide (derived {Derived(0.01):F3}), at 1 N after {heavy * 1e3:F1} mm "
+                + $"(derived {Derived(1) * 1e3:F1}); model 120's law at 10 mN after {old * 1e3:F1} mm");
+            Clauses.All(c =>
+            {
+                c.That(light / Derived(0.01), Is.InRange(0.99, 1.01), "10 mN: the scar's volume");
+                c.That(heavy / Derived(1), Is.InRange(0.99, 1.01), "1 N: the scar's volume");
+                c.That(old, Is.LessThan(0.02), "the known-wrong wears a 10 mN line through within 20 mm");
+            });
+        }
+
         // The held line pulls the lip too: the exit's 2 mm nozzle (spool.lip_radius_m, assumed) turned by the drone's pitch bends
         // the glass 2.2 GPa under any pull past λ's reach, so a seed with a strong span breaks at the lip first.
         [Test]
