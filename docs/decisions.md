@@ -1320,3 +1320,15 @@ The pilot, 2026-12-11: "rates settings seem to primitive or maybe the dont work 
   - Calibrate gains the profile's PIDs, the motor idle, TPA, feedforward, the deadbands and RC smoothing, in Betaflight's units and ranges.
   - A saved settings file keeps every value the pilot changed (a new format number).
 - The orchestrator's call on the pilot's request; the pilot can reverse it at the next build.
+
+## D-174 The Svinoriz flies three-blade 10-inch props · Accepted
+The pilot, 2026-12-11, shown photos T and W side by side, each blade counted: "3 blades".
+- **The misreading:** the drone sheet had read T's props as two-blade. T's third blade points nearly at the camera. On T's right motor the blades reach 120, 87 and 39 mm from the hub, against 124, 85 and 39 mm predicted for a three-blade 10-inch at 120° (*measured*, reference analyst, 2026-12-11).
+- **Decision:**
+  - The props are three-blade, of the 10-inch class's 10 × 5 (D-171).
+  - **Superseded:** PRD-02's and DRN-01's "2-blade"; D-158's choice of a two-blade member; the drone sheet's Letter T props row.
+  - **D-158's rule stands:** the tables are built from a measured three-blade 10-inch prop's rows by design 6.1's rule, and D-159 holds: a band is never asserted on rows of another prop.
+  - DRN-02's tip-to-tip spans are re-measured from one blade's radius.
+- **What moves:** the prop's thrust and torque tables, the blade count in the blade sheet, flapping, damage and strikes, the rotor's mass and inertia, the drawn props and the blades seen in the feed.
+- **Expected** (`docs/reviews/w27-propulsion.md` §2.1, *derived* from the class's three-blade benches): the 1.7 kg hover falls from 49.6 % of mixer to 42.1–43.8 %, inside the class's band, and the lift-off to about OSD 25 on the default curve (thr_mid 100, expo 48).
+- **A physics change:** a new model number, and every powered golden audited case by case.

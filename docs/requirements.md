@@ -103,7 +103,7 @@ The pilot, 2026-10-17: "when i say realism i mean more than just abstract realis
 
 **PRD-01 Purpose.** A lightweight Windows simulator of **heavy fiber-optic cargo FPV quads** whose product is **physics realism**: undefined and sometimes unexpected dynamics, as in real flight. It is not an AAA game. *Accept:* every phase's spec states how it serves this. *Source:* V§1–2, V§3.
 
-**PRD-02 One drone.** Exactly one aircraft, **"Svinoriz 10 Opto"**, 10-inch with 2-blade props, as letter T shows them (D-043). There is no drone selection and no tuning of the airframe beyond PRD-04. *Accept:* no UI or config exposes another airframe. *Source:* B req 4, V§3, D-011.
+**PRD-02 One drone.** Exactly one aircraft, **"Svinoriz 10 Opto"**, 10-inch with 3-blade props, as letters T and W show them (D-043, D-174). There is no drone selection and no tuning of the airframe beyond PRD-04. *Accept:* no UI or config exposes another airframe. *Source:* B req 4, V§3, D-011.
 
 **PRD-03 One map.** One composite map of Ukrainian terrain, about 3 adjacent villages with their fields and tree belts plus one urban edge (D-018). *Source:* B plan 2, V§3.
 
@@ -619,7 +619,7 @@ Train mode shows what the pilot needs; the layout positions come from the footag
 ## 11. Drone (DRN): phase 5
 
 **DRN-01 The model.** "Svinoriz 10 Opto", researched from typical Ukrainian fiber-optic heavy quads:
-- 10-inch X frame (452 mm wheelbase class) with flat carbon plate arms, 3115-class motors, **2-blade 10" props** (letter T, D-043)
+- 10-inch X frame (452 mm wheelbase class) with flat carbon plate arms, 3115-class motors, **3-blade 10" props** (letters T and W, D-174)
 - **the fiber coil beneath** the frame on both builds (D-050); the legs-off build rests on the stand, which clears it
 - **two battery packs**
 - **a plain plastic bottle strapped on top**, the only load, its filled mass the setup's weight (D-050)
