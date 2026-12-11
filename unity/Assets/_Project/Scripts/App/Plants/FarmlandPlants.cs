@@ -131,7 +131,10 @@ namespace Fpv450.App
                 _view = new PlantPiecesView();
             }
             else if (!PiecesOn) Debug.Log("[Plants] -pieces 0: no pieces in the air");
-            _field = new PlantField(bands, core.Wind, core.World.Query, session.Poses, fine, coarse, _cs, pieces: _pieces);
+            // The helpers start at the camera FlightScene placed this frame (a new flight's, a restart's too: its rest pose) and the
+            // drawn time (0 before the flight's first pose).
+            _field = new PlantField(bands, core.Wind, core.World.Query, session.Poses, fine, coarse, _cs, _flight.Eye.position,
+                Math.Max(0, _flight.DrawnStep) * FlightCore.Dt, pieces: _pieces);
             session.PlantThreads = 1 + (fine != null ? 1 : 0) + (coarse != null ? 1 : 0); // the field's: the wind's mean, a wash a grid (r1-measurements 1.10)
             Debug.Log($"[Plants] flight {session.Flights}: {PlantBands.Count} bands on {PlantField.Levels} levels, the wash grids " +
                       (fine != null ? $"{PlantField.LevelSize[0]} × {PlantField.LevelCell[0]} m and {PlantField.LevelSize[1]} × {PlantField.LevelCell[1]} m" : "off"));
