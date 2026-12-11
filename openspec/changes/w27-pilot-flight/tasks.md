@@ -19,8 +19,22 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
 - [ ] 1.5 [physics-engineer] **Intermittent gusts** (`w27-gusts.md` design 2). Complex. After 1.4 (the same files).
   - **Files:** `Wind/WindCascade.cs` (new).
   - **Proof:** `GustTests.TheGustsAreIntermittentAtTheArmsSpacing` off known-red; T7 and T9b re-graded; `fb --gusts` before and after.
-- [ ] 1.6 [physics-engineer] **Grinding props wear, load and heat their motors** (P47; `w27-prop-damage.md`'s design, written into this task when the diagnosis lands).
-- [ ] 1.7 [physics-engineer] **A broken blade flies as its imbalance says** (P48; `w27-prop-damage.md`'s design).
+- [ ] 1.6 [physics-engineer] **Grinding props wear, load and heat their motors** (P47; `w27-prop-damage.md` designs G and E, which land together). Complex. After sockets 1.2 and remedy 1.15 (the same Contact files).
+  - **G:**
+    - a resting blade bears on soil as a plastic face (q = c·N_c, Prandtl);
+    - the groove's memory per rotor (a new log format);
+    - `soil.cohesion` drawn within ±30 %.
+    - Files: `Contact/ContactModel.cs`, `ContactSpec.cs`, `PropStrikes.cs`.
+  - **E:** BLHeli_S's low-rpm duty limit, the zero-cross timeout, restarts with the stall boost, and the stop at the 4th stall until disarm, all read from the source. Files: `Flight/Propulsion.cs`.
+  - **Proof:** `PropDamageTests.APropInTheGroundGrindsBeforeItStalls` and `AStalledMotorDrawsTheLowRpmLimit` off known-red; `fb --grind` before and after; the grind's current against the hand's about 64 A on the line's winding.
+- [ ] 1.7 [physics-engineer] **A broken blade loads its bearings** (P48; design B). Standard.
+  - The unbalance pull reaches MotorShaft's brinell law, plus Lundberg–Palmgren fatigue drawn as `motor.bearing_life`.
+  - Files: `Contact/MotorShaft.cs`, `Flight/DamagedRotor.cs`, `Flight/FlightRandom`.
+  - **Proof:** `PropDamageTests.ARootBreakLoadsTheBearings` off known-red; `fb --blade-break` before and after.
 - [ ] 1.8 [physics-engineer] **The standing line's abrasion** (`w27-tether-abrasion.md`'s verdict).
+- [ ] 1.9 [physics-engineer] **A wall cuts the blades back to its face** (P48; design S). Standard. After 1.6 (`PropStrikes.cs`).
+  - The bend branch holds only within the blade's elastic flap; past it, the crush branch applies; the slide's pressing force goes through `Breaks`.
+  - Files: `Contact/PropStrikes.cs`, `ContactSpec.cs`.
+  - **Proof:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace` off known-red; `fb --strike-one wall 10 1` and `--strike-rates` before and after.
 - [ ] 2.1 [qa-engineer] **Review** against the scenarios. Each test is mutated once to see it fail (TST-06), and each golden audit is read case by case.
 - [ ] 2.2 [orchestrator] **The build:** `tools/build_latest.json` describes it, the pilot's build is made, and the ledger rows P47–P54 carry their status.

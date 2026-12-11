@@ -48,3 +48,28 @@ The wind field's small scales SHALL be intermittent, keeping the field's varianc
 #### Scenario: The jolts at the arms' spacing
 - **WHEN** the vertical air's increment over 0.32 m is sampled at 3 m in plain Severe
 - **THEN** its kurtosis is at least 3.3 (model 116: 2.819, the known-wrong), and the variance is within 5 % of model 116's
+
+### Requirement: A prop in the ground grinds, and its ESC protects a stall
+A resting blade SHALL bear on soil as a plastic face and cut its groove pass by pass, and a rotor SHALL keep turning against what it grinds (`w27-prop-damage.md` design G). The ESC SHALL fly BLHeli_S's low-rpm duty limit, stall restarts and stop, as its source sets them (design E).
+
+#### Scenario: Grinding in soil
+- **WHEN** a drone rests a prop on dry crust and holds 0.4 of stick for 2 s
+- **THEN** the rotor turns at least 20 times and the gap does not pack within 0.1 s. Model 116 makes 0.5 turns and packs at 0.03 s, which is the known-wrong
+
+#### Scenario: A held rotor draws the low-rpm limit
+- **WHEN** a rotor is held under 300 rpm at 0.4 of stick
+- **THEN** its current stays at or under 25 A. Model 116 draws 94.7 A, which is the known-wrong
+
+### Requirement: A broken blade loads its bearings
+The rotor's unbalance pull SHALL load its motor's bearings through the brinell law and their fatigue life (design B).
+
+#### Scenario: A root break dents a bearing
+- **WHEN** a blade breaks at its root in a hover
+- **THEN** a bearing brinells within 1 s. Model 116 pulls 299 N with no motor event, which is the known-wrong
+
+### Requirement: A wall met edge-on cuts the blades back
+A blade's bend past its elastic flap SHALL take the crush branch (design S).
+
+#### Scenario: A near-level drone into masonry at 10 m/s
+- **WHEN** the edge-on passes of `--strike-one wall 10 1` are flown
+- **THEN** no pass leaves a tip more than 2.86 mm past the face. On model 116, 9 of 9 passes are past, which is the known-wrong
