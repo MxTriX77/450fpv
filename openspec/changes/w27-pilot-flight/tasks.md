@@ -39,7 +39,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - The unbalance pull reaches MotorShaft's brinell law, plus Lundberg–Palmgren fatigue drawn as `motor.bearing_life`.
   - Files: `Contact/MotorShaft.cs`, `Flight/DamagedRotor.cs`, `Flight/FlightRandom`.
   - **Proof:** `PropDamageTests.ARootBreakLoadsTheBearings` off known-red; `fb --blade-break` before and after.
-- [ ] 1.8 [physics-engineer] **The standing line's abrasion** (`w27-tether-abrasion.md` proposals 1 and 2). Complex.
+- [x] 1.8 [physics-engineer] **The standing line's abrasion** (`w27-tether-abrasion.md` proposals 1 and 2). Complex.
   - **The launch lays the line clear of world shapes** (a gap in tether design 1): `FiberLine.Launch` lays it straight through a half-buried block at the test spawn, and 383 of 402 standing flights there cut by abrasion, idle included.
   - **Archard in place, volume-consistent:** the scar's volume, not the unworn Hertz pressure. The present law wears 7–720× too fast at 1 N to 1 mN.
   - **The coating's H and E** from Padilla Michel et al. (2015).
@@ -48,6 +48,12 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - `fb --abrasion 20`: 0 abrasion cuts at the spawn as laid;
     - `ThePilotsCausesOverSeeds` and `ALineOnABattenInSevereWindKeepsItsCoating` re-run;
     - the tether goldens audited.
+  - **Outcome** (model 122 on the line's 121, p7d-tether design 27, its results there; the known-wrong `FlightSetup.TetherBeforeDesign27`, last in the header's tether entry):
+    - the launch's station turns to the nearest clear bearing, 5° apart (−10° at the hunter-09 spawn); a point rubbed in place wears by Archard's volume; tether.json's coating is Padilla Michel et al. (2015)'s, H 123 MPa, E 2079 MPa, ν 0.44, published;
+    - `fb --abrasion 20` at the spawn as laid: 231 of 252 standing flights cut by abrasion on the line's 121, **0 of 247** on 122 (384 of 399 and 0 of 396 on 120); the known-wrong row the line's, column for column;
+    - `ThePilotsCausesOverSeeds` (FIBER_SEEDS 10): the line's 130 outcomes, line for line; the batten's coating holds (0 worn through, 0.00 µm), red on its 3 wedges as on 121;
+    - the goldens: with the switch and the line's coating every golden class and `fb --golden` print the line's output; with the change, the same; the header pins re-pinned (model, tether entry); the let-out re-read: chords across a block's corner keep 14–104 mm for up to 10 s, named in design 27, not built;
+    - the full suite (`dotnet test tools/simtests -c Release`): 1,165 passed, 57 failed, 36 not run; the failed names are known-red.txt's 57 exactly.
 - [ ] 1.9 [physics-engineer] **A wall cuts the blades back to its face** (P48; design S). Standard. After 1.6 (`PropStrikes.cs`).
   - The bend branch holds only within the blade's elastic flap; past it, the crush branch applies; the slide's pressing force goes through `Breaks`.
   - Files: `Contact/PropStrikes.cs`, `ContactSpec.cs`.

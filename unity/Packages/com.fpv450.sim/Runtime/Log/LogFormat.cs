@@ -1198,8 +1198,18 @@ namespace Fpv450.Sim.Log
         ///    blade sheet and the blade count stay as before (part 2): the sheet keeps its 16 g prop as props.blade.prop_mass_kg,
         ///    a new optional field DroneSpec checks the sheet against in place of the part. Logged in the header's drone, props and
         ///    motors as before (no new field or tag); every powered flight moves: the 1.7 kg hover from 49.7 % of mixer to 42.3 %.
+        /// 122: the standing line keeps its coating (w27-pilot-flight 1.8, p7d-tether design 27, on 121). The launch's station stands
+        ///    where the line it lays to the drone lies clear of every rigid world shape, behind the start or at the nearest bearing
+        ///    5 degrees apart that is (FiberLine.LaunchTurn), where model 121 laid it straight through whatever lay there (at the
+        ///    hunter-09 spawn 0.76 m of it 50-77 mm inside a concrete barrier: 384 of 399 standing flights cut by abrasion on 120). A point
+        ///    rubbed in place wears by Archard's volume, its scar widening as it deepens (pi.R.h^2 on crossed cylinders), where model
+        ///    121 kept the unworn Hertz pressure for the whole depth (7 times faster at 1 N, 720 at 1 mN). tether.json's coating is
+        ///    the published double-coated acrylate's, H 123 MPa, E 2079 MPa, nu 0.44 (Padilla Michel et al. 2015, Table 3; was
+        ///    70.7 MPa, 1 GPa, 0.4 assumed), so straw and plastic wear it on the mild band. Logged as FlightSetup.TetherBeforeDesign27,
+        ///    last in the header's tether entry; a log without it flew 121's line. A flight whose lay crosses no shape and whose line
+        ///    wears none through steps as 121 did.
         /// </summary>
-        public const int ModelVersion = 121;
+        public const int ModelVersion = 122;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

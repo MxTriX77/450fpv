@@ -87,7 +87,8 @@ namespace Fpv450.Sim.Tether
     ///   of the line (r = coating radius) on the arris (max(R_edge, c), crossed cylinders: R = √(r·R₂), E* = E_c/(1 − ν²)), never
     ///   above H (a plastic contact's area is F/H), k the table's severe band on an abrasive member (a rough row, a snag record, a
     ///   metal arris of AbrasiveEdge or less) and its mild band on a smooth one (the drone's parts, a conductor, a smooth face):
-    ///   Δx the slide across the line at the node (the same point of the line rubbing on), and the material passing the touch
+    ///   Δx the slide across the line at the node (the same point of the line rubbing on), its pressure since design 27 the press
+    ///   over the larger of the Hertz contact and the scar it has worn there (2π·R·h: Archard's volume kept), and the material passing the touch
     ///   along the line (slid through a capstan, or the line gliding past a member), which rubs each point it passes once by the
     ///   contact's width 2a, so its depth is the passes' work over the swept range (Σ k·p·2a·|Δs| / max(range, 2a) over H,
     ///   derived). Worn past the coating's thickness, its strength is its abraded draw.
@@ -124,7 +125,7 @@ namespace Fpv450.Sim.Tether
         readonly double _sectionLength, _flawChance, _lipRadius, _lipWear, _mouthRadius, _freeAngle, _lipFriction;
         readonly double[] _span, _flaw, _intact, _abraded;
         readonly double _macroA, _macroRadiusA, _macroDecay, _microSmooth, _microRough;
-        readonly bool _oneStrength, _capstanLip, _beforeDesign21;
+        readonly bool _oneStrength, _capstanLip, _beforeDesign21, _beforeDesign27;
         SeedStream _sections;
         // p7d-tether design 25 (unless FlightSetup.TetherEdgeIntact): the line's strength over the hole's edge, a Weibull of modulus
         // _edgeModulus and scale _edgeScale (the flight's hole, spool.hole_edge_strength_pa) a section, each section's own draw.
@@ -161,9 +162,10 @@ namespace Fpv450.Sim.Tether
         int _bendCount;
 
         public FiberCuts(TetherTable table, FlightRandom random, bool oneStrength = false, bool capstanLip = false, bool beforeDesign21 = false,
-            bool edgeLaw = false)
+            bool edgeLaw = false, bool beforeDesign27 = false)
         {
             _beforeDesign21 = beforeDesign21;
+            _beforeDesign27 = beforeDesign27 || beforeDesign21;
             _youngs = table.Number("fiber.youngs_modulus_pa");
             _glassRadius = table.Number("fiber.glass_diameter_m") / 2;
             _glassArea = table.Number("fiber.glass_area_m2");
@@ -596,12 +598,31 @@ namespace Fpv450.Sim.Tether
                     if (slot < 0) continue;
                     double point = 0;
                     int at = _beforeDesign21 ? -1 : PointSlot(to > 0 ? (long)(to / PointLength) : 0);
+                    // Design 27: Archard's law conserves volume, ΔV = k·F·Δx/H. A point rubbed in place wears a scar that widens
+                    // as it deepens (crossed cylinders: to depth h it holds π·R·h², its area 2π·R·h, R = √(r·R₂) as Hertz's), so
+                    // the press spreads over the larger of the Hertz contact's area F/p and the scar's (Põdra and Andersson 1999):
+                    // the step's volume deepens the contact's flat to the knee where the two areas meet, then the scar, exactly for
+                    // the step's press (no step-size error). The unworn Hertz pressure for the whole depth (the known-wrong, work
+                    // k·p·Δx = H·Δh) wears through 7 times faster at 1 N and 720 times at 1 mN on a 3 mm arris. The passes wear
+                    // fresh coating each pass, at the unworn pressure.
+                    double work = wk * p * dx;
+                    if (!_beforeDesign27)
+                    {
+                        double h = (at >= 0 ? _pointWork[at] : _direct[slot]) / _hardness, flat = press / p, knee = flat / (2 * Pi * radius);
+                        double volume = wk * press * dx / _hardness, deeper = h + volume / flat;
+                        if (deeper > knee)
+                        {
+                            double on = h > knee ? h : knee, left = h < knee ? volume - flat * (knee - h) : volume;
+                            deeper = DetMath.Sqrt(on * on + left / (Pi * radius));
+                        }
+                        work = (deeper - h) * _hardness;
+                    }
                     if (at >= 0)
                     {
-                        _pointWork[at] += wk * p * dx;
+                        _pointWork[at] += work;
                         point = _pointWork[at];
                     }
-                    else _direct[slot] += wk * p * dx; // before design 21, or the points' table full: the section's
+                    else _direct[slot] += work; // before design 21, or the points' table full: the section's
                     _passes[slot] += wk * p * 2 * contact * ds;
                     double lo = to < from ? to : from, hi = to < from ? from : to;
                     if (lo < _lo[slot]) _lo[slot] = lo;
