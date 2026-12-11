@@ -16,6 +16,10 @@ The default reads the file's cell block and prints:
   4. design 2.7's table for the drone with 3 kg, flown as a static hover (no controller, no motor lag, no climb):
      the liftoff, the hover after 60 s, a 3 s full command and the recovery, in Mild, Frost kept warm and Frost
      cold-soaked; and the 5-minute cold hover (the throttle and the packs' temperature).
+  5. the 6.5 kg heavy corner at full throttle, held at rest for 2 s from the pairs at rest at 15 °C, from 50 % charge to
+     empty: the loaded cell, the thrust over the weight, where the 3.00 V warning sets and the margin at the 2.5 V cut-off
+     (TheLowVoltageSignalAndTheCutOffUnderFullThrottle's and TheHeavyCornerAtLowCharge's literals), on the cells and on the
+     packs' law without them (n_s·OCV behind n_s·R/n_p, r_cell_ohm: model 121's).
 The cell is integrated here with exact exponentials for the pairs and explicit Euler for the charge and the temperature,
 at 0.25 ms for a cell and 10 ms for the drone: a scheme of its own, not the core's. It flies nothing.
 Labels: published (P), derived (D), assumed (A); "provisional, task 1.3" on every cell number.
@@ -257,6 +261,7 @@ def main():
           f"at 100 mA·h {run[-1][1]:.4f} V, {run[-1][3]:.2f} °C")
 
     drone(c, b, q_ah, series, parallel)
+    corner(c, packs[0], q_ah, series, parallel)
 
 
 def motor_at(w, sigma):
@@ -388,6 +393,52 @@ def drone(c, b, q_ah, series, parallel):
         print(f"  {name}: over the warm at liftoff {100 * (cold[0] - warm[0]):+.2f} points (spec ≥ 3); warms {cold[1][300][1] + 15:.1f} K in 5 min (≥ 15); "
               f"its excess over the warm's throttle at its largest {100 * gap[worst]:.2f} points ({worst} s), at 5 min {100 * gap[300]:.2f}: "
               f"it comes back {100 * (gap[worst] - gap[300]):.2f} points (≥ 2)")
+
+
+class Stiff:
+    """The packs' law without the cell block (model 121's): n_s·OCV(s) behind n_s·R/(2·n_p), both packs as one."""
+
+    def __init__(self, pack, series, parallel, q_ah):
+        self.ocv, self.r = pack["ocv_v"]["value"], pack["r_cell_ohm"]["value"]
+        self.ns, self.strings, self.q, self.s = series, 2 * parallel, q_ah, 1.0
+
+    def bus(self):
+        n = len(self.ocv) - 1
+        x = min(max(self.s, 0.0), 1.0) * n
+        k = min(int(x), n - 1)
+        u = self.ocv[k] + (self.ocv[k + 1] - self.ocv[k]) * (x - k)
+        return self.ns * u, self.ns * self.r / self.strings
+
+    def step(self, bus_amps, rotor_thrust, dt):
+        self.s -= bus_amps / self.strings * dt / (self.q * 3600)
+
+
+CORNER = 6.5                               # D: K§5.2's heavy corner (PropulsionTests.Heavy), kg
+
+
+def corner(c, pack, q_ah, series, parallel):
+    section("5. The 6.5 kg heavy corner at full throttle, held 2 s from rest at 15 °C (D; BatteryTests, PHY-11, D-048)")
+    weight = CORNER * G
+    dt = 0.01
+    for name, make in (("the cells", lambda: Packs(c, series, parallel, q_ah, 15.0, 15.0, 1.0)),
+                       ("without the block (model 121's law)", lambda: Stiff(pack, series, parallel, q_ah))):
+        rows = []
+        for pct in range(50, -1, -1):
+            p = make()
+            p.s = pct / 100
+            for _ in range(int(round(2 / dt))):
+                e, r = p.bus()
+                _, i, f = full_duty(1.0, e, r)
+                p.step(4 * i, f, dt)
+            e, r = p.bus()
+            _, i, f = full_duty(1.0, e, r)
+            rows.append((pct, (e - r * 4 * i) / series, 4 * f / weight, i))
+        warn = next((x[0] for x in rows if x[1] < 3.0), None)
+        cut = next((x for x in rows if x[1] < 2.5), None)
+        above = [x for x in rows if x[1] >= 2.5]
+        print(f"  {name}: loaded V a cell (T/W, A a motor): " + "; ".join(f"{x[0]} % {x[1]:.3f} ({x[2]:.2f}, {x[3]:.1f})" for x in rows if x[0] % 5 == 0))
+        print(f"    the 3.00 V warning sets at {warn} % and below; the last charge at or over the 2.5 V cut-off {above[-1][0]} % "
+              f"(T/W {above[-1][2]:.2f}), the first under it {cut[0] if cut else None} % (T/W {cut[2]:.2f}); empty: T/W {rows[-1][2]:.2f}")
 
 
 if __name__ == "__main__":
