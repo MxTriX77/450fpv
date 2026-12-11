@@ -23,7 +23,11 @@ namespace Fpv450.Sim.Contact
     ///   resting blade, rigid along its span, would pass; and across the span in the disc at most what turns the rotor, by its
     ///   moment balance F_t·r = J·ω̇ + the drive: (the pass's lost angular momentum over its contact time + the motor's stalled
     ///   drive Kt·V/R)/r, which 1.3's push held to the step on a slowly turning blade (σ_c·A along a face across its motion)
-    ///   would pass.
+    ///   would pass. And each step the rotor's own unbalance (w27-pilot-flight 1.7, design B; ContactSpec.BearingPull): its lost
+    ///   material's pull ω²·U (DamagedRotor's, the one the body feels) and its bent shaft's, the prop's ω²·m_p·l·u at the hub and
+    ///   the bell's ω²·m_b·l_b·u at its centre, at the rotor's angle, summed with the step's contacts (a root break's 300 N at
+    ///   hover: R₁ = 2.33·F, 700 N against C0r 276 N). A prop's factory unbalance (MotorAsymmetry, under 0.2 N at hover) is left
+    ///   out: three orders under C0r, and its fatigue life centuries.
     /// - The bend: past the yield moment M_y = σ_y·πd³/32 (derived) the shaft takes a plastic hinge at the upper bearing,
     ///   Δφ = (M − M_y)/k_φ along M (k_φ = ShaftHingeShare·3EI/l, assumed), fixed in the rotating frame (the shaft turns with the
     ///   rotor), and M_y rises to M (work hardening, isotropic: assumed, as the bell's collapse load). Everything above the hinge
@@ -44,6 +48,12 @@ namespace Fpv450.Sim.Contact
     ///   kinematics, contact angle 0), carry m_rot·(2πf)²·δ each; most lie above the step's 500 Hz Nyquist, so they never enter the
     ///   body: the camera mount's share is their RMS F/(√2·M) (the rigid body's translation, assumed: the frame's modes lie
     ///   below the lines) into CameraVibration's bands (BallPass), an output only.
+    /// - Their fatigue (design B, with BearingPull): each step's radial load P on each bearing over the step's revolutions ω·dt/2π
+    ///   spends its life by Miner's rule, L10 = (C_r/P)³·10⁶ revolutions (Lundberg–Palmgren, ISO 281, published; stated for P
+    ///   under about C_r/2, extrapolated past it, assumed), each bearing's life L10 times a1 drawn at the flight's start from
+    ///   "motor.bearing_life" (ISO 281:2007's three-parameter Weibull, ContactSpec.BearingLifeSlope, Minimum and Tail). A
+    ///   bearing that spends it is logged once (its first spall, ISO 281's end of life); what the spall then does is not modelled.
+    ///   A strike's pass is an impact, not a revolution under load: it brinells and spends nothing.
     /// The seam 1.6b acts on: BearingDrag and Closure go to the bell's Finish with its own drag (heat and dirt add there), and
     /// the record's bend and drag (Trace).
     /// </summary>
@@ -56,6 +66,9 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>ISO 76's permanent deformation at the static rating C0, over the ball's diameter (published).</summary>
         public const double IsoDent = 1e-4;
+
+        /// <summary>ISO 281's rated life at the dynamic rating C_r, revolutions (published).</summary>
+        public const double RatedRevolutions = 1e6;
 
         static readonly Double3 Up = new Double3(0, 1, 0);
 
@@ -78,6 +91,11 @@ namespace Fpv450.Sim.Contact
         readonly bool[] _broken = new bool[4];
         readonly double[] _dentUpper = new double[4], _dentLower = new double[4], _peakUpper = new double[4], _peakLower = new double[4];
 
+        // The bearings' fatigue (design B, with ContactSpec.BearingPull): each one's dynamic rating C_r (N), its life drawn over L10,
+        // and the share of it spent (Miner's sum), upper and lower.
+        readonly bool _pull;
+        readonly double[] _dynamic = new double[4], _lifeUpper = new double[4], _lifeLower = new double[4], _spentUpper = new double[4], _spentLower = new double[4];
+
         // The step's contact loads per rotor (Add): the force (body N), the moment at the upper bearing (body N·m), the largest
         // pair's force and its cause.
         readonly Double3[] _force = new Double3[4], _moment = new Double3[4];
@@ -85,8 +103,9 @@ namespace Fpv450.Sim.Contact
         readonly FlightEvent[] _cause = new FlightEvent[4];
 
         /// <summary>The shafts of spec's motors (ContactSpec.Motors) under propulsion's rotors (its PropulsionSpec.Rotor's blade), with
-        /// the bells whose parts name them.</summary>
-        public MotorShaft(ContactSpec spec, Propulsion propulsion, PropulsionSpec motors, MotorBell bells)
+        /// the bells whose parts name them; with ContactSpec.BearingPull their bearings' lives drawn from random ("motor.bearing_life":
+        /// corner by corner, the upper then the lower).</summary>
+        public MotorShaft(ContactSpec spec, Propulsion propulsion, PropulsionSpec motors, MotorBell bells, FlightRandom random)
         {
             _spec = spec ?? throw new ArgumentNullException(nameof(spec));
             _propulsion = propulsion ?? throw new ArgumentNullException(nameof(propulsion));
@@ -143,6 +162,18 @@ namespace Fpv450.Sim.Contact
                 _bellCouple[c] = m.BellMass * (rb * rb / 2 - band * band / 12);
                 // The magnets' farthest reach from the hinge along the stator's band.
                 _reach[c] = DetMath.Max(DetMath.Abs(m.StatorFrom - m.UpperBearingHeight), DetMath.Abs(m.StatorTo - m.UpperBearingHeight));
+                _dynamic[c] = m.BearingDynamicRating;
+            }
+            _pull = spec.BearingPull;
+            if (!_pull) return;
+            if (random == null) throw new ArgumentNullException(nameof(random), "the bearings' lives are drawn from the flight's randomness");
+            SeedStream lives = random.Open("motor.bearing_life");
+            string[] corners = { "rr", "fr", "rl", "fl" };
+            for (int c = 0; c < 4; c++)
+            {
+                string name = "motor.bearing_life." + corners[c];
+                _lifeUpper[c] = random.DrawLife(ref lives, name + ".upper", spec.BearingLifeSlope, spec.BearingLifeMinimum, spec.BearingLifeTail);
+                _lifeLower[c] = random.DrawLife(ref lives, name + ".lower", spec.BearingLifeSlope, spec.BearingLifeMinimum, spec.BearingLifeTail);
             }
         }
 
@@ -168,6 +199,20 @@ namespace Fpv450.Sim.Contact
         public double DentLower(int corner) => _dentLower[corner];
         public double PeakUpper(int corner) => _peakUpper[corner];
         public double PeakLower(int corner) => _peakLower[corner];
+
+        /// <summary>The upper and lower bearings' fatigue lives as drawn, over L10, and the shares of them spent so far (Miner's sums;
+        /// past 1 a spall was logged). All 0 without ContactSpec.BearingPull.</summary>
+        public double LifeUpper(int corner) => _lifeUpper[corner];
+        public double LifeLower(int corner) => _lifeLower[corner];
+        public double SpentUpper(int corner) => _spentUpper[corner];
+        public double SpentLower(int corner) => _spentLower[corner];
+
+        /// <summary>A bearing's rated life L10 at a radial load (N), revolutions: (C_r/P)³·10⁶ (ISO 281).</summary>
+        public double RatedLife(int corner, double load)
+        {
+            double ratio = _dynamic[corner] / load;
+            return RatedRevolutions * ratio * ratio * ratio;
+        }
 
         /// <summary>The ball-pass frequencies over the rotor's: BPFO's and BPFI's (n/2)·(1 ∓ D_w/d_p).</summary>
         public double OuterRatio(int corner) => _outer[corner];
@@ -225,11 +270,80 @@ namespace Fpv450.Sim.Contact
         }
 
         /// <summary>The step's contact loads into the shafts and bearings (ContactModel.Forces, before the bells' Finish): each rotor's
-        /// at its angle at the step's start.</summary>
-        public void Finish(in FlightState s, StepEvents events)
+        /// at its angle at the step's start, with its own unbalance's pull (BearingPull: no cause named where the pull is larger than
+        /// the largest pair's force), its bearings' radial loads then spending their lives over the step's revolutions (dt, s).</summary>
+        public void Finish(in FlightState s, double dt, StepEvents events)
         {
             for (int c = 0; c < 4; c++)
-                if (_largest[c] > 0) Load(c, _force[c], _moment[c], s.RotorAngle[c], s.RotorSpeed[c], events, _cause[c]);
+            {
+                Double3 force = _force[c], moment = _moment[c];
+                double contact = _largest[c], speed = s.RotorSpeed[c], pull = 0;
+                bool pulled = _pull && !_broken[c] && Pull(c, s.RotorAngle[c], speed, ref force, ref moment, out pull);
+                if (!(contact > 0) && !pulled) continue;
+                Load(c, force, moment, s.RotorAngle[c], speed, events, pulled && pull >= contact ? default : _cause[c], out double upper, out double lower);
+                if (_pull && !_broken[c])
+                {
+                    double turns = speed * dt / TwoPi;
+                    Spend(c, true, upper, turns, events);
+                    Spend(c, false, lower, turns, events);
+                }
+            }
+        }
+
+        // Rotor c's own unbalance's pull at its angle and speed (rad, rad/s; design B), added to the step's force (body N, in the
+        // disc) and its moment at the upper bearing (body N·m): its lost material's ω²·U at the hub (DamagedRotor, as Propulsion's
+        // BladeLoads gives the body), and its bent shaft's, the prop's ω²·m_p·l·u at the hub and the bell's ω²·m_b·l_b·u at its
+        // centre (Apply's masses, u = φ × ŷ). Its size, N; false when it pulls nothing.
+        bool Pull(int c, double angle, double speed, ref Double3 force, ref Double3 moment, out double size)
+        {
+            size = 0;
+            if (!(speed > 0)) return false;
+            double hp = 0, hq = 0, bp = 0, bq = 0;
+            if ((_propulsion.Damaged & 1 << c) != 0)
+            {
+                DamagedRotor r = _propulsion.Rotor(c);
+                hp = r.UnbalanceP;
+                hq = r.UnbalanceQ;
+            }
+            double up = -_bendQ[c], uq = _bendP[c];
+            if (up != 0 || uq != 0)
+            {
+                double prop = _propMass * _lever[c], bell = _bellMass[c] * _bellArm[c];
+                hp += prop * up;
+                hq += prop * uq;
+                bp = bell * up;
+                bq = bell * uq;
+            }
+            if (hp == 0 && hq == 0 && bp == 0 && bq == 0) return false;
+            // The rotor's frame turns with ψ: (p, q) is (p·cos ψ − q·s·sin ψ, 0, p·s·sin ψ + q·cos ψ) in the body (Propulsion's).
+            DetMath.SinCos(angle, out double sin, out double cos);
+            double w2 = speed * speed, ss = _sign[c] * sin;
+            Double3 hub = new Double3((hp * cos - hq * ss) * w2, 0, (hp * ss + hq * cos) * w2);
+            Double3 bellPull = new Double3((bp * cos - bq * ss) * w2, 0, (bp * ss + bq * cos) * w2);
+            Double3 total = hub + bellPull;
+            size = total.Length();
+            force = force + total;
+            moment = moment + Double3.Cross(Up, hub * _lever[c] + bellPull * _bellArm[c]);
+            return true;
+        }
+
+        // A bearing's radial load (N) over the step's revolutions spends its drawn life by Miner's rule, L10 = (C_r/P)³·10⁶: the step
+        // that passes it logs its first spall (MotorDamaged band 9 the upper, 10 the lower; A its life drawn over L10, B the load,
+        // N, C L10 at that load, revolutions).
+        void Spend(int c, bool upper, double load, double turns, StepEvents events)
+        {
+            if (!(load > 0 && turns > 0)) return;
+            ref double spent = ref upper ? ref _spentUpper[c] : ref _spentLower[c];
+            double life = upper ? _lifeUpper[c] : _lifeLower[c], rated = RatedLife(c, load), before = spent;
+            spent += turns / (rated * life);
+            if (!(before < 1 && spent >= 1)) return;
+            FlightEvent e = FlightEvent.Of(EventKind.MotorDamaged);
+            e.Part = (ushort)_part[c];
+            e.Index = (byte)(c | (upper ? 9 : 10) << 4);
+            e.A = life;
+            e.B = load;
+            e.C = rated;
+            events.Add(e);
         }
 
         /// <summary>
@@ -247,7 +361,7 @@ namespace Fpv450.Sim.Contact
             double size = force.Length();
             if (peak > 0 && size > peak) force = force * (peak / size);
             force = Column(c, point, force, speed, angular / tc);
-            Load(c, force, Moment(c, point, force, true), angle, speed, events, cause);
+            Load(c, force, Moment(c, point, force, true), angle, speed, events, cause, out _, out _);
         }
 
         /// <summary>
@@ -305,13 +419,16 @@ namespace Fpv450.Sim.Contact
         }
 
         // A load on rotor c: the force (body N) and its moment at the upper bearing (body N·m, in the disc's plane), the rotor at
-        // angle and speed: the bearings' loads, the bend or the break.
-        void Load(int c, Double3 force, Double3 moment, double angle, double speed, StepEvents events, in FlightEvent cause)
+        // angle and speed: the bearings' loads (their sizes out, N), the bend or the break.
+        void Load(int c, Double3 force, Double3 moment, double angle, double speed, StepEvents events, in FlightEvent cause, out double upperLoad,
+            out double lowerLoad)
         {
             double size = moment.Length();
             // The bearings: R₂ = (M × ŷ)/s, R₁ = −F_∥ − R₂.
             Double3 lower = Double3.Cross(moment, Up) * (1 / _span[c]);
             Double3 upper = new Double3(-force.X, 0, -force.Z) - lower;
+            upperLoad = upper.Length();
+            lowerLoad = lower.Length();
             if (size > _ultimate[c])
             {
                 _broken[c] = true;
@@ -320,8 +437,8 @@ namespace Fpv450.Sim.Contact
                 e.B = _ultimate[c];
                 e.C = speed;
                 events.Add(e);
-                Brinell(c, true, upper.Length(), events, cause);
-                Brinell(c, false, lower.Length(), events, cause);
+                Brinell(c, true, upperLoad, events, cause);
+                Brinell(c, false, lowerLoad, events, cause);
                 _propulsion.LoseProp(c);
                 Apply(c);
                 return;
@@ -342,8 +459,8 @@ namespace Fpv450.Sim.Contact
                 events.Add(e);
                 Apply(c);
             }
-            Brinell(c, true, upper.Length(), events, cause);
-            Brinell(c, false, lower.Length(), events, cause);
+            Brinell(c, true, upperLoad, events, cause);
+            Brinell(c, false, lowerLoad, events, cause);
         }
 
         // A bearing's radial load R: past C0r and its largest so far, its dent 1e-4·D_w·(R/C0r)².

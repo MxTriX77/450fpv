@@ -202,6 +202,8 @@ namespace Fpv450.Sim.Log
             "FlatFaces",
             // w26-contact-step 1.17, in its own entry (TagLayerFace)
             "LayerFace",
+            // w27-pilot-flight 1.7, in its own entry (TagBearingPull)
+            "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -449,6 +451,8 @@ namespace Fpv450.Sim.Log
         const ushort TagSockets = 41;
         // w26-contact-step 1.17: a part inside a layer's piece presses the face it came in by.
         const ushort TagLayerFace = 42;
+        // w27-pilot-flight 1.7: the rotor's own unbalance loads its bearings, and they fatigue (46: 43-45 are the line's other units').
+        const ushort TagBearingPull = 46;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1653,6 +1657,18 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.LayerFace);
             });
+            // The rotor's own unbalance on its bearings and their fatigue since w27-pilot-flight 1.7 (model 118), an entry of its own (no
+            // format change): the switch and the lives' spread (its draws, motor.bearing_life, are in the randomness entry). A log
+            // without it flew model 117's bearings, which read the strikes and the contacts alone and never tired.
+            Entry(w, TagBearingPull, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.BearingPull);
+                e.Write(Contacts.BearingLifeSlope);
+                e.Write(Contacts.BearingLifeMinimum);
+                e.Write(Contacts.BearingLifeTail);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1711,7 +1727,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1917,6 +1933,21 @@ namespace Fpv450.Sim.Log
                         {
                             bool layerFace = r.ReadBoolean();
                             if (Contacts != null) Contacts.LayerFace = layerFace;
+                        }
+                        break;
+                    case TagBearingPull:
+                        sawBearingPull = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool pull = r.ReadBoolean();
+                            double slope = r.ReadDouble(), minimum = r.ReadDouble(), tail = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.BearingPull = pull;
+                                Contacts.BearingLifeSlope = slope;
+                                Contacts.BearingLifeMinimum = minimum;
+                                Contacts.BearingLifeTail = tail;
+                            }
                         }
                         break;
                     case TagSockets:
@@ -2378,6 +2409,8 @@ namespace Fpv450.Sim.Log
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
             // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
+            // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
+            if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)
