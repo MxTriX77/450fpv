@@ -79,17 +79,97 @@ namespace Fpv450.Sim.Tests
         // P48, a broken blade. The lost blade's pull m·r·ω² (6.42 g at 51 mm at 9100 rpm: about 300 N, 290–323 N measured) acts at
         // the hub 16 mm over the upper bearing, the bearings 12 mm apart (drone.json's internals): by design 9's statics the upper
         // one carries (1 + l/s)·F ≈ 700 N, the lower l/s·F ≈ 400 N, both past the 685ZZ's C0r of 276 N, so MotorShaft brinells
-        // them within the first turns. The known-wrong, model 116's bearings, which read strikes and contacts but not the rotor's
-        // own unbalance, logs no motor damage in 60 s of a root break.
+        // them within the first turns (w27-pilot-flight 1.7, design B, model 118): δ = 1e-4·D_w·(R/C0r)², 1.0 µm upper and 0.3 µm
+        // lower at the cut, up to 5.3 and 1.7 µm at the 685 N the controller's spin-up reaches. The known-wrong, model 116's and
+        // 117's bearings (ContactSpec.BearingPull off), which read strikes and contacts but not the rotor's own unbalance, logs no
+        // motor damage in 60 s of a root break.
         [Test]
         public void ARootBreakLoadsTheBearings()
         {
             BreakScenarios.Result r = BreakScenarios.Fly(Spec, 0, 0, false, 1, 1);
+            BreakScenarios.Result wrong = BreakScenarios.Fly(Spec, 0, 0, false, 1, 1, edit: s => s.Contacts.BearingPull = false);
             TestContext.Out.WriteLine(r.Describe());
+            TestContext.Out.WriteLine("the known-wrong: " + wrong.Describe());
             Clauses.All(c =>
             {
                 c.That(r.Pull, Is.InRange(250.0, 350.0), "the lost blade pulls m·r·ω² at the hub");
                 c.That(r.MotorEvents, Is.AtLeast(1), "the bearings past their static rating are brinelled");
+                c.That(r.DentUpper, Is.InRange(1.0e-6, 5.3e-6), "the upper bearing's dent, design B's 1.0–5.3 µm");
+                c.That(r.DentLower, Is.InRange(0.3e-6, 1.7e-6), "the lower bearing's dent, design B's 0.3–1.7 µm");
+                c.That(wrong.MotorEvents, Is.EqualTo(0), "the known-wrong's bearings feel no pull");
+            });
+        }
+
+        // P48, design B's fatigue in flight: the root break's bearings spend their drawn lives by Miner's rule, each step's
+        // revolutions ω·dt/2π over L10·a1, L10 = (C_r/P)³·10⁶ (ISO 281) at its radial load P: the upper's (1 + l/s)·ω²·|U| and the
+        // lower's (l/s)·ω²·|U| by design 9's statics, recomputed here step by step from the rotor's speed and its lost material,
+        // within 1e-9 of the sum. The known-wrong, model 117's bearings (ContactSpec.BearingPull off), spends nothing.
+        [Test]
+        public void ARootBreaksBearingsSpendTheirLivesByMinersRule()
+        {
+            MotorInternals m = Spec.Internals[0];
+            double l = m.HubHeight - m.UpperBearingHeight, s = m.UpperBearingHeight - m.LowerBearingHeight, cr = m.BearingDynamicRating;
+            double upper = 0, lower = 0;
+            BreakScenarios.Result r = BreakScenarios.Fly(Spec, 0, 0, false, 1, 1, (core, t) =>
+            {
+                MotorShaft shafts = core.Contacts.Shafts;
+                DamagedRotor rotor = core.Propulsion.Rotor(0);
+                double w = core.State.RotorSpeed[0], pull = Math.Sqrt(rotor.UnbalanceP * rotor.UnbalanceP + rotor.UnbalanceQ * rotor.UnbalanceQ) * w * w;
+                double turns = w * FlightCore.Dt / (2 * Math.PI);
+                upper += turns * Math.Pow((1 + l / s) * pull / cr, 3) / (MotorShaft.RatedRevolutions * shafts.LifeUpper(0));
+                lower += turns * Math.Pow(l / s * pull / cr, 3) / (MotorShaft.RatedRevolutions * shafts.LifeLower(0));
+            });
+            BreakScenarios.Result wrong = BreakScenarios.Fly(Spec, 0, 0, false, 1, 1, edit: x => x.Contacts.BearingPull = false);
+            TestContext.Out.WriteLine($"spent in 1 s: upper {r.SpentUpper:E4} (Miner's {upper:E4}) of {r.LifeUpper:F3} L10, lower {r.SpentLower:E4} "
+                + $"(Miner's {lower:E4}) of {r.LifeLower:F3} L10; the known-wrong {wrong.SpentUpper} / {wrong.SpentLower}");
+            Clauses.All(c =>
+            {
+                c.That(upper, Is.GreaterThan(0), "the upper bearing turns under the pull");
+                c.That(r.SpentUpper, Is.EqualTo(upper).Within(upper * 1e-9), "the upper's life spent, Miner's sum");
+                c.That(r.SpentLower, Is.EqualTo(lower).Within(lower * 1e-9), "the lower's");
+                c.That(wrong.SpentUpper + wrong.SpentLower, Is.EqualTo(0), "the known-wrong's bearings never tire");
+            });
+        }
+
+        // P48, design B's fatigue scatter: a bearing's life over L10 is ISO 281:2007's three-parameter Weibull (slope 1.5, minimum
+        // 0.05·L10), so it gives the standard's a1 table (published: reliabilities 90, 95, 96, 97, 98, 99, 99.9 and 99.95 % give 1,
+        // 0.64, 0.55, 0.47, 0.37, 0.25, 0.093 and 0.077) to its printed digits. A flight draws one life a bearing from its own stream,
+        // motor.bearing_life, each within the bounds it records (0.05 and the life at the 0.999 tail), and every other draw of the
+        // flight is the same with or without them. The known-wrong, a two-parameter Weibull without the minimum life, gives 0.209 at
+        // 99 % against the table's 0.25: it fails.
+        [Test]
+        public void TheBearingsLivesAreISO281sWeibull()
+        {
+            var spec = new ContactSpec();
+            var table = new[] { (0.90, 1.0, 0.005), (0.95, 0.64, 0.005), (0.96, 0.55, 0.005), (0.97, 0.47, 0.005), (0.98, 0.37, 0.005), (0.99, 0.25, 0.005),
+                (0.999, 0.093, 0.0005), (0.9995, 0.077, 0.0005) };
+            var with = new FlightCore(BreakScenarios.Setup(Spec, 3));
+            FlightSetup off = BreakScenarios.Setup(Spec, 3);
+            off.Contacts.BearingPull = false;
+            var without = new FlightCore(off);
+            var drawn = new List<ParameterDraw>();
+            var others = new List<ParameterDraw>();
+            foreach (ParameterDraw d in with.Random.Draws)
+                (d.Stream == "motor.bearing_life" ? drawn : others).Add(d);
+            double most = FlightRandom.LifeAt(spec.BearingLifeTail, spec.BearingLifeSlope, spec.BearingLifeMinimum);
+            foreach (ParameterDraw d in drawn) TestContext.Out.WriteLine($"{d.Parameter} = {d.Value:F4} in [{d.Lo}, {d.Hi:F4}], draw {d.Index}");
+            Clauses.All(c =>
+            {
+                foreach ((double reliability, double a1, double digits) in table)
+                    c.That(FlightRandom.LifeAt(1 - reliability, spec.BearingLifeSlope, spec.BearingLifeMinimum), Is.EqualTo(a1).Within(digits),
+                        $"a1 at {reliability:P2} reliability");
+                c.That(FlightRandom.LifeAt(0.01, spec.BearingLifeSlope, 0), Is.Not.EqualTo(0.25).Within(0.005), "the known-wrong fails the table");
+                c.That(drawn.Count, Is.EqualTo(8), "a life a bearing, two a motor");
+                for (int k = 0; k < drawn.Count; k++)
+                {
+                    ParameterDraw d = drawn[k];
+                    c.That(d.Parameter, Is.EqualTo("motor.bearing_life." + new[] { "rr", "fr", "rl", "fl" }[k / 2] + (k % 2 == 0 ? ".upper" : ".lower")), "its name");
+                    c.That((d.Lo, d.Hi, d.Index), Is.EqualTo((spec.BearingLifeMinimum, most, (ulong)k)), d.Parameter + "'s bounds and index");
+                    c.That(d.Value, Is.InRange(d.Lo, d.Hi), d.Parameter);
+                }
+                c.That(others.Count, Is.EqualTo(without.Random.Draws.Count), "the flight's other draws");
+                for (int k = 0; k < others.Count && k < without.Random.Draws.Count; k++)
+                    c.That((others[k].Parameter, others[k].Value), Is.EqualTo((without.Random.Draws[k].Parameter, without.Random.Draws[k].Value)), "draw " + k);
             });
         }
 

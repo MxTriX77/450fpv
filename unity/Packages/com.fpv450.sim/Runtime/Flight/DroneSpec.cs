@@ -428,7 +428,7 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>The tube's kinetic friction on its printed seat (w26-contact-step 1.2, design §5.1): what a socket's seat holds a
         /// sliding tube at, its share of Friction the share each leg's own draw slides at (LegDamage.KineticFriction); default for none,
-        /// the tube free in its play (model 117).</summary>
+        /// the tube free in its play (model 118).</summary>
         public LegBound FrictionKinetic;
 
         /// <summary>The pull the two jaws hold before the tube slides, 2μP, N.</summary>

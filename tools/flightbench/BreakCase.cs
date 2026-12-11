@@ -33,8 +33,19 @@ namespace Fpv450.FlightBench
                         $"  {BreakScenarios.CutNames[cut]}, {(cruising ? "cruise" : "hover")}: held {set.Count(r => r.Holds)} of {set.Length}; thrust {set.Average(r => r.ThrustShare):F3}, "
                         + $"pull {set.Min(r => r.Pull):F0}-{set.Max(r => r.PullPeak):F0} N; upset {set.Min(r => r.Upset):F1}-{set.Max(r => r.Upset):F1}°, drop {set.Max(r => r.Drop):F2} m max, "
                         + $"yaw {set.Max(r => r.YawPeak):F0}°/s max; gyro peak {set.Max(r => r.GyroPeak):F0}°/s; camera {set.Average(r => r.BandBefore):F2} -> {set.Average(r => r.Band):F2} m/s²; "
-                        + $"arm load {set.Max(r => r.ArmLoad):F3} max, {set.Count(r => !double.IsNaN(r.BrokeAt))} arms broke; cmd {set.Average(r => r.Command):F2}, {set.Average(r => r.Saturated) * 100:F0} % full"));
+                        + $"arm load {set.Max(r => r.ArmLoad):F3} max, {set.Count(r => !double.IsNaN(r.BrokeAt))} arms broke; cmd {set.Average(r => r.Command):F2}, {set.Average(r => r.Saturated) * 100:F0} % full; "
+                        + $"motor events {set.Min(r => r.MotorEvents)}-{set.Max(r => r.MotorEvents)}, dents upper {set.Min(r => r.DentUpper) * 1e6:F2}-{set.Max(r => r.DentUpper) * 1e6:F2} µm "
+                        + $"(at {set.Min(r => r.PeakUpper):F0}-{set.Max(r => r.PeakUpper):F0} N), lower {set.Min(r => r.DentLower) * 1e6:F2}-{set.Max(r => r.DentLower) * 1e6:F2} µm "
+                        + $"(at {set.Min(r => r.PeakLower):F0}-{set.Max(r => r.PeakLower):F0} N), drag {set.Min(r => r.BearingDrag):E1}-{set.Max(r => r.BearingDrag):E1} N·m, "
+                        + $"fatigue spent {set.Max(r => Math.Max(r.SpentUpper, r.SpentLower)):E1} max"));
                 }
+            // The bearings' rated life (ISO 281, L10 = (C_r/P)³·10⁶ revolutions) at the design's loads, at the root break's rpm after the cut.
+            double cr = spec.Internals[0].BearingDynamicRating, rpm = results.Where(r => r.Cut == 0 && !r.Cruising).Average(r => r.RpmAfter);
+            foreach (double load in new[] { 700.0, 1600.0 })
+            {
+                double l10 = Math.Pow(cr / load, 3) * 1e6;
+                Console.WriteLine($"  L10 at {load:F0} N (C_r {cr:F0} N): {l10:E3} revolutions, {l10 / rpm:F1} min at the root break's {rpm:F0} rpm");
+            }
             Console.WriteLine("\n  rr's root break in the hover, seed 1, every 50 ms:");
             Console.WriteLine("        t    rpm   cmd   tilt°  height m  yaw°/s  rate°/s  gyro°/s  pull N  arm load  twist°   P roll  D roll  I roll");
             BreakScenarios.Fly(spec, 0, 0, false, 1, 2, (core, t) =>

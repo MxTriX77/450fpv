@@ -1164,16 +1164,26 @@ namespace Fpv450.Sim.Log
         ///    D-146's, its spells bit for bit, read from that point. Logged as the storm preset's start_in_burst
         ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
         ///    flight without the storm steps as 116 did; the storm golden moves.
-        /// 118: the sockets hold by friction (w26-contact-step 1.2, design 5, LB-001, on 117). Each leg's tube keeps its offset in its
+        /// 118: a broken blade loads its
+        ///    bearings (w27-pilot-flight 1.7, design B, on 117). Each step the rotor's own unbalance, its lost material's pull ω²·U
+        ///    (DamagedRotor) and its bent shaft's (the prop's at the hub, the bell's at its centre), joins the contacts' loads on
+        ///    MotorShaft's statics: a root break's 300 N at hover puts 2.33·F, 700 N, on the upper bearing and 1.33·F on the lower,
+        ///    past the 685ZZ's C0r of 276 N, so both brinell in the first step, where model 117 logged no motor event in 60 s. Below
+        ///    and past C0r each bearing's radial load spends its fatigue life by Miner's rule, L10 = (C_r/P)³·10⁶ revolutions (ISO
+        ///    281), each life drawn at the start from the new stream motor.bearing_life (ISO 281:2007's Weibull, slope 1.5, minimum
+        ///    0.05·L10); a bearing that spends it logs MotorDamaged band 9 (upper) or 10 (lower). Logged as ContactSpec.BearingPull
+        ///    with the lives' spread in its own header entry (46); a log without it flew 117's bearings. A flight with no lost
+        ///    material and no bent shaft steps as 117 did.
+        /// 119: the sockets hold by friction (w26-contact-step 1.2, design 5, LB-001, on 118). Each leg's tube keeps its offset in its
         ///    socket's play as a state (body axes) held by Coulomb friction at its seat, mu.|P|.g/L at the tip (mu the leg's clamp.friction
         ///    draw, P its axial load of the last step, g the socket's depth over L the free length), sliding at the file's kinetic over
         ///    static value of it (0.20/0.27, Stoimenov et al. 2024's PETG on steel at 30 N) and kept within the play's radius: one explicit
         ///    pass a step on the last step's load and give, a leg with several points moved by its deepest. With no load the tube lies
-        ///    where the push puts it, 117's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
+        ///    where the push puts it, 118's operations. drone.json: the jaws' friction 0.27 in 0.22-0.30 (0.30 in 0.20-0.40), the kinetic
         ///    value 0.20 in 0.18-0.26 (new), the tangential ratio 0.8235 (0.5), 2(1 - nu)/(2 - nu) at the tip's nu 0.3. The kinetic value
         ///    is in its own header entry (43); a log without it flew no friction in the play. ContactModel.SocketOf gives the state.
         /// </summary>
-        public const int ModelVersion = 118;
+        public const int ModelVersion = 119;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

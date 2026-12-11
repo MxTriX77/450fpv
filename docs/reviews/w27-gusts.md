@@ -182,6 +182,34 @@ That is a small change in level and a clear change in character: kicks instead o
   - the shear tilts the frozen field over time, which is the real sense of it; over a hub's 0.05 m it is nothing.
 - **The files:** `Wind/WindField.cs` (Begin's offsets, Turbulence, Scaled, the eddy offsets), `Wind/CanopyFlow.cs`, `WindFieldTests`. Every golden in a pilot's level moves, each audited case by case.
 
+#### Design 1 as written is not to be built (w27-pilot-flight 1.4, measured on the line at db46cc62)
+
+Prototyped and measured before building; nothing of it landed. Field alone, plain Severe, flat ground (flown: `WindField.Turbulence`, the 600 s integral time on seeds 1–4 by GustTests' estimator, the rest on seeds 1–2 at 100 Hz).
+
+| Reading | Model 116 (the reference drift) | Design 1 as written | Convection classes (option a) |
+|---|---|---|---|
+| Integral time at 3 m over L/U(z) (band 0.75–1.25) | 0.453 | **0.682, fails** | 0.798 |
+| σ of the along-wind air's difference, 3.000 m against 3.055 m: first minute / 540–600 s | 0.065 / 0.062; 0.112 / 0.108 m/s | 0.50 / 1.59; 0.90 / 2.00 m/s | 0.068 / 0.061; 0.119 / 0.116 m/s |
+| The same for the vertical air | 0.053 / 0.051; 0.067 / 0.068 | 0.55 / 0.77; 0.70 / 0.83 | 0.051 / 0.053; 0.069 / 0.069 |
+| Correlation of the along-wind air, 3 m with 5 m / with 10 m (600 s) | 0.675 / 0.284 | 0.008 / −0.014 | 0.551 / 0.168 |
+| A point bobbing ±5 cm at 0.5 Hz at 3 m, d(u)/dt RMS: first minute / 540–600 s | 8.9 / 8.2; 16.3 / 12.5 m/s² | 5.3 / 23.6; 10.4 / 39.9 m/s² | 5.2 / 4.8; 9.4 / 7.3 m/s² |
+| `Turbulence` a call at 3 m (indicative: this laptop on AC, not a PLT-07 number) | 3.49 µs | 3.87 µs | 6.56 µs |
+
+Flown (`flightbench --gusts`, 4 seeds, 60 s after 10 s): within the first 70 s design 1 as written already moves the drone's air. At the 3 m hover in Severe the front-rear axial difference's kurtosis goes from 2.77 to 3.27 and the air's integral time at the body from 0.90 s to 0.86 s (its target, L/U(z), 1.78 s). In the storm's bursts the diagonals' axial difference goes from 0.434 to 0.692 m/s, and the in-plane front-rear one from 0.606 to 0.975 m/s.
+
+- **The cause (derived).** The phase φ − r(z)·k·X(t) has a vertical gradient −r′(z)·k·X(t), which grows with the drift without bound: X ≈ 9.5 m/s × t in Severe. At 3 m, r′ = 1/((z − d)·ln((z_ref − d)/z₀)) = 0.061 per m, so two points 5.5 cm apart (the hubs of a drone tilted 10°) differ by k·X·0.0034 rad. A 0.5 m eddy decorrelates between them after about 25 m of drift (3 s), and a 10 m eddy after about 470 m (50 s). A point moving vertically at v_z gains an encounter rate k·X(t)·r′·v_z that grows with the flight's time, so the moving drone never sees the slower gusts. Real eddies are not sheared without end: they live a few turnover times (Mann 1994's eddy lifetime, published), which a frozen field lacks. For this reason the frozen boxes of IEC 61400-1 (Mann's and Kaimal's) and of TurbSim are advected at one speed, the hub height's mean (published practice, recalled).
+- **The design also missed the plants.** `PlantAirTests.ThePlantsReadTheFlightsField` and `PlantFieldTests.TheTablesAreTheFieldsOwnAir` hold the plants' air to the flight's within 1e-9 m/s. A height-dependent advection needs `WindField.PlantModes` and the GPU port's open-mode phases per band (`PlantField.cs`, `PlantField.compute`: drawn-side files) to follow it.
+- **The forms that hold:**
+  - **(a) Convection classes (prototyped above).** The open modes run as C independent families (their own phases), each advected rigidly at c_j·U_ref (c_j 0, 0.3, …, 1.2, assumed). A point weights the two families about r(z) by √(1 − a) and √a, a its place between them.
+    - Stationary. σ and the scales are exact at every height, and the 3 m integral time passes.
+    - 1.9× the open modes' cost a sample, the u correlation over metres lower, and the plants' port as above.
+  - **(b) Finite eddy lifetimes (Mann 1994).** The complete form: two staggered renewals a mode, the same 2× cost, a new parameter (Γ), and every height's time spectrum changed.
+  - **(c) One convection speed, the drone's height's mean** (the hub-height practice). No added cost, and the drone's own encounter is exact.
+    - The field gains state (the convected drift is the body's path's integral), and the plants' thread must read it.
+    - A drone at rest (its origin inside the cover) would stop every gust in the world unless the speed is floored.
+  - **(d) Defer.** Model 116's reference drift stays, its 1.76× at 3 m documented.
+- **Design 2 carries the same flaw.** Its multipliers m_j(x − r·X(t)) shear the same way if r is the sample's own ratio. They are to drift with the field's modes, whichever form design 1 takes.
+
 ### Design 2: intermittent gusts (non-Gaussian small scales, variance kept)
 - **The law.** A lognormal multiplicative cascade on the field's modes (Kolmogorov 1962's refined similarity). The modes above the integral wavenumber are grouped in octaves. Each octave's amplitudes are multiplied by a positive, frozen multiplier field m_j(x − r·X(t)), drawn once on the seeded stream `wind.cascade` and logged. Each multiplier lives at its parent octave's scale, and the octaves' product carries ln m ~ N(−s²/2, s²) with s² = μ·ln 2 an octave, so ⟨m²⟩ = 1 and σ is unchanged. The multiplier is a bounded perturbation of a named physical parameter (the local dissipation's share), never noise on the pose.
 - **Its parameter:** the intermittency exponent **μ = 0.25** (published 0.2–0.3: Anselmet et al. 1984, Frisch 1995). Assumed, named, tunable.

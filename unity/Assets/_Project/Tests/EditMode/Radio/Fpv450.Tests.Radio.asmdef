@@ -3,6 +3,7 @@
     "rootNamespace": "Fpv450.Tests.Radio",
     "references": [
         "Fpv450.Sim",
+        "Fpv450.Sim.Tests",
         "Fpv450.Input.Radio",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
