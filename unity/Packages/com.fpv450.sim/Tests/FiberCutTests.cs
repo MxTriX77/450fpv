@@ -590,6 +590,9 @@ namespace Fpv450.Sim.Tests
         // the board's gyro (w26-pid-wobble 1.2): there model 74's chain cuts at 12.904 s (27.5 N; 104.5 N at most, 286 steps over
         // 1 N) and model 103's reads 1.59 N; on the board's gyro model 74's chain reads 4.68 N at most (12 steps over 1 N) and
         // stays whole, and model 103's reads 0.11 N.
+        // Since model 119 (w27-pilot-flight 1.5) both known-wrongs fly model 117's air too (WindSetup.Gaussian), the air they were
+        // found on: in the cascade's Calm model 74's chain reads 10.07 N at most (14 steps over 1 N) and stays whole, and model 103's
+        // reads 0.10 N.
         [Test]
         public void AUTurnsSpanReadsWhatTheStepApplied()
         {
@@ -622,6 +625,7 @@ namespace Fpv450.Sim.Tests
                 {
                     x.TetherBeforeDesign23 = true;
                     x.Gyro = null;
+                    x.Wind.Gaussian = true;
                 });
                 keptMost = most;
                 keptOver = over;
@@ -635,6 +639,7 @@ namespace Fpv450.Sim.Tests
                     x.TetherBeforeDesign18 = true;
                     x.Tether = GoldenFlights.Model103Peel(x.Tether);
                     x.Gyro = null;
+                    x.Wind.Gaussian = true;
                 });
                 oldMost = most;
                 oldOver = over;
