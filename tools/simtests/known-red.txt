@@ -158,8 +158,11 @@ Fpv450.Sim.Tests.LoopMarginTests.WithoutTheFilterChainTheLoopIsWellDamped
 Fpv450.Sim.Tests.LossTests.ALostPropOrAStoppedMotorDropsItsCorner
 # Full throttle's current (the three-blade prop's torque: 67.1 A a motor at 0.8 kg, past the ESC's published 60 A continuous; BLHeli_S
 # has no current limit): the battery and heat bands set on model 119's draw.
-# Red: on the 6.5 kg corner at full throttle the loaded cell reads 2.951 V at 30 % (model 119: 3.142), so the 3.00 V warning sets at
-# 30 % and below (10-14 % expected; model 119: 11 %).
+# Red on w26-air-and-battery 1.2's cells (model 122), the warning re-derived by hand (cell_model.py section 5): the 3.00 V warning
+# sets at 34 % and below (the hand's 33 %, inside the re-derived 32-34; model 121's packs without the block: 41 %, D-048's 13 % the
+# two-blade plant's), but the corner keeps its margin at the cut-off: T/W 1.08 empty (the hand's 1.09; 1.48 at the 2.5 V cut-off,
+# 4 %; model 121's law 1.12 and 1.58), against PHY-11's and D-048's "no margin left at the cut-off". The three-blade plant draws
+# 54.6 A a motor at 30 % (the hand's), on either pack law: restating D-048's numbers for it is a decision, not this list's.
 Fpv450.Sim.Tests.BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle
 # Red: pinned under the floor at full throttle a motor fails by heat 35.0 s after full throttle (45-179 s expected).
 Fpv450.Sim.Tests.FloorTests.PinnedAtFullThrottleAMotorFailsByHeat
@@ -194,26 +197,35 @@ Fpv450.Sim.Tests.ContactStepTests.AFinerStepChangesNothingAPilotCouldFeel(dry me
 # nor the turn moves the skid's shapes, so the skid passes through the bark. It turns green with the legs' unit that has the damage
 # law read the lever's own bending, or the turn move the leg's shapes: a model bump, every legs flight audited.
 Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(1UL)
-# w26-air-and-battery 1.2 (model 121, format 75): the packs are their cells' circuit and temperature, design 2.4's provisional set
-# until task 1.3. Red by this change alone; each is green at e5b117aa (model 120). A pack without the cell block flies the line bit for
-# bit (CellModelTests.APackWithoutTheBlockFliesModel120: every golden's model-120 hash over model 120's 3608-byte record). The
-# powered goldens on the list above move again with the cells: listed there already, re-recorded by this change's 2.1.
+# w26-air-and-battery 1.2 (model 122 on the line's 121, format 75): the packs are their cells' circuit and temperature, design
+# 2.4's provisional set until task 1.3. Red by this change alone; each is green at 2a3cbea9 (model 121, a base run there). A pack
+# without the cell block flies the line bit for bit (CellModelTests.APackWithoutTheBlockFliesModel121: every golden's model-121 run
+# over model 121's 3608-byte record). The powered goldens on the list above move again with the cells: listed there already,
+# re-recorded by this change's 2.1. Listed above and moved by the cells (red both ways): FloorTests.FlatOnConcreteTheBladesSlideAndWear
+# 1198.5 rad/s at 0° (121: 1172.1); FloorTests.PinnedAtFullThrottleAMotorFailsByHeat 41.659 s (121: 34.917 s; 214 A pressed against
+# 223); ShakeTests.ShakeOnlyWhenItsCausesMeet's 40 A drop arrested at 1.44 s, the ESC limit to 1.45 s, the shake to 1.82 s (121: 1.43,
+# 1.46, 1.82). Off this block since 121: HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother, green on the cells.
 # The provisional set fails the −40 °C row it is to be built from: from −40 °C at 5 A the lowest voltage 2.939 V against the sheet's
 # 2.63 ± 0.25 (the hand's 2.9393, cell_model.py section 3): the law's cold end is too conductive. Task 1.3 identifies it.
 Fpv450.Sim.Tests.CellModelTests.TheRowsTheCellIsBuiltFrom
-# The record is 3656 bytes since format 75: the tumble flies no rotor, its 48 pack bytes zero, its hash 0xEDC8C9B83F39DABE against
-# TumbleHash 0x346A4B995FC2537E; over model 120's record it is that pin bit for bit. 2.1 re-records it.
+# The record is 3656 bytes since format 75: the tumble flies no rotor, its 48 pack bytes zero, its hash 0xAF4D3382040338A4 against
+# TumbleHash 0xE6371B241EB68F24; over model 121's record it is that pin bit for bit. 2.1 re-records it.
 Fpv450.Sim.Tests.GoldenFlightTests.TheTumbleGoldenIsPinned
-# The free rotor on the cells' stiffer bus: R0 9.0 mΩ a cell at 15 °C and full, the pairs at rest, against the assumed 12 mΩ. The
-# first pass at 1551 rad/s against 1518 on model 120; at 15° the rotor's last 0.5 s 1527 against the band's 1250-1520 (1506 on 120).
-# The band is model 120's free speed: 2.1 re-derives it, on 1.3's identified R0.
-Fpv450.Sim.Tests.FloorTests.FlatOnConcreteTheBladesSlideAndWear
-# The upturned drone's first motor failure by throttle (one flight a throttle): 0.30 none, 0.45 at 7.526 s, 0.60 at 13.923 s, against
-# "a higher throttle fails them sooner" (model 120: none, 20.150 s, 8.567 s). Rotors bound in the soil draw 30-65 A a motor for
-# seconds: the pairs charge, the bus sags with the lag, and the heat, the shorts and the binds fall in another order. 2.1 audits it.
-Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # The punch state's loop (0.8 kg, a full pack, full throttle, no inflow; the rig's pack held at rest and 15 °C): the cells' R0 against
-# the assumed 12 mΩ gives full command a stiffer bus and the motors more authority: crossover 8.46 Hz (8.14 on 120), gain margin
-# 2.11 dB (2.59), the peak of 1/(1 + L) 9.03 at 8.78 Hz against 7.5 ± 1.0 (7.46). The ideal gyro's ratio stays in its band (the
-# next test, green). For 2.1 and w26-pid-wobble's band, on 1.3's identified R0: a stiffer pack wobbles more at the punch.
+# the assumed 12 mΩ gives full command a stiffer bus and the motors more authority: crossover 8.82 Hz (8.38 on 121), gain margin
+# 1.72 dB (2.26), the peak of 1/(1 + L) 10.53 at 9.11 Hz against 7.5 ± 1.0 (8.24 at 8.73 Hz). The ideal gyro's peak 7.12 (6.07),
+# 0.676 of the board's against 0.76 ± 0.05 (0.737), so the known-wrong no longer fails the band. For 2.1 and w26-pid-wobble's band,
+# on 1.3's identified R0: a stiffer pack wobbles more at the punch.
 Fpv450.Sim.Tests.WobbleTests.ThePunchStatesPeakIsSevenAndAHalfOnTheSensor
+Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
+# The heavy corner in flight at 20 % now flies drone.json's packs (this change: the skids' file, the line's, has no cells) and so the
+# three-blade plant: after 1 s of full throttle 2.979 V a cell, the signal set, against D-048's "above 3.00 V at 20 %" (121, on the
+# skids' two-blade plant: 3.104 V; drone.json's plant without the cells, a temporary probe: 2.918 V). The same decision as the warning's.
+Fpv450.Sim.Tests.BatteryTests.TheHeavyCornerAtLowCharge
+# The free rotor on the cells' stiffer bus turns 1031.2 rad/s against 942.3 on 121: in 300 turns each blade counts 328 passes on the
+# rod against 299 and 300. For the strike's owner: the pass count at the faster turn.
+Fpv450.Sim.Tests.StrikeTests.EachBladeMeetsAShapeOncePerPassAndARodInsideTheRimStaysMet
+# The flown wall chip (StrikeScenarios.WallChip) on the cells: the first hit leaves the blade 127.00 mm at every strength factor
+# 0.88-1.12, no chip, against 111.28-127.00 mm on 121; the approach is flown, so the cells' bus moves where the rim meets the wall.
+# 2.1 re-derives its depth on the cells.
+Fpv450.Sim.Tests.StrikeTests.TheStrengthDrawsCoverTheirBoundsAndSetTheChip
