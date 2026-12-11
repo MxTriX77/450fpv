@@ -13,10 +13,12 @@ and the LODs. The spec's parts are mass shapes; each is drawn as follows.
   stator's copper in the gap, the bell with a chamfered rim and, at LOD0, six vents in its top; the top of the part
   is the shaft's boss, inside the prop hub.
 - **Props** (motors[].position_m, props.diameter_m, props.blades, props.pitch_m, motors[].spin): the hub centred
-  on the hub point, the blades' mid-plane there; each blade twisted to the prop's pitch (capped at
-  BLADE_MAX_TWIST_DEG at the root), swept back towards its rounded tip, whose apex lies exactly at props.diameter_m / 2
-  from the shaft, its leading edge ahead and up for the motor's spin. The mass part (a disc of the blade's mean
-  inertia) is not drawn.
+  on the hub point, the blades' mid-plane there, props.blades of them 360 / blades deg apart; each blade's planform
+  the params' prop.planform (letter T's, which drone.json's props.blade.chord_m holds too), twisted to the prop's
+  pitch (capped at BLADE_MAX_TWIST_DEG at the root), swept back towards its pointed tip (T: the trailing edge straight
+  into it, the leading edge curving into it), whose apex lies exactly at props.diameter_m / 2 from the shaft, its
+  leading edge ahead and up for the motor's spin; a dark nut on the hub, the shaft's silver end above it (T). The
+  mass part (a disc of the blades' mean inertia) is not drawn.
 - **Arms** (arm_*): a plate of arm.thickness_m centred on the part's height, along the part's axis from its inner
   end to the motor's axis, where a round motor mount of arm.mount_width_m closes it.
 - **Plates** (plates): the part's plan, drawn as the sheet's sandwich: the bottom plate under the arms, the top
@@ -104,10 +106,9 @@ PALETTES = {
 PHYSICS = {"carbon": "carbon_composite","metal": "steel", "prop": "plastic", "plastic": "plastic", "strap": "fabric",
            "lead": "cable", "bottle": "plastic", "shell": "plastic"}
 BLADE_MAX_TWIST_DEG = 35.0  # a blade's root turns no steeper than this into the hub (assumed: molded props)
-# A blade's chord along the radius, as a share of prop.chord_m at r / R (the sheet: widest near a third of the
-# radius, a slender scimitar; assumed shape); the tip's own chord closes it, then a round tip.
-CHORD_TABLE = ((0.0, 0.55), (0.15, 0.80), (0.30, 1.0), (0.50, 0.93), (0.70, 0.75), (0.85, 0.55))
 SWEEP_FROM = 0.35  # the mid-chord starts sweeping back here (r / R) and reaches prop.sweep_m at the tip
+NUT_H_M = 0.005  # the prop nut on the hub (assumed: an M5 nut)
+SHAFT_END_M = 0.007  # the shaft's silver end above the hub's top (T: about 7 mm, measured)
 TE_M = 0.0003  # the trailing edge's own thickness
 STRAP_W_M, STRAP_T_M = 0.020, 0.0015  # hook-and-loop straps (assumed: 20 mm, the sheet's T)
 STRAP_EDGE = 0.1  # the purple edge band's share of a strap's width each side (T)
@@ -139,14 +140,17 @@ PARAMS = {
     "plates.corner_r_m": {"type": "float", "range": (0.0, 0.02), "default": 0.010, "effect": "plates' corners"},
     "motor.base_d_m": {"type": "float", "range": (0.025, 0.037), "default": 0.034, "effect": "the motor's base"},
     "motor.base_h_m": {"type": "float", "range": (0.003, 0.010), "default": 0.006, "effect": "the base's height (T)"},
-    "prop.hub_d_m": {"type": "float", "range": (0.015, 0.025), "default": 0.019, "effect": "the prop hub"},
-    "prop.hub_h_m": {"type": "float", "range": (0.005, 0.010), "default": 0.008, "effect": "the hub's thickness"},
-    "prop.chord_m": {"type": "float", "range": (0.022, 0.030), "default": 0.026, "effect": "a blade's widest chord"},
-    "prop.tip_chord_m": {"type": "float", "range": (0.004, 0.012), "default": 0.008,
-                         "effect": "the chord where the round tip starts"},
+    "prop.hub_d_m": {"type": "float", "range": (0.015, 0.025), "default": 0.018, "effect": "the prop hub"},
+    "prop.hub_h_m": {"type": "float", "range": (0.005, 0.010), "default": 0.0091, "effect": "the hub's thickness"},
+    "prop.planform": {"type": "list", "range": "[r / R, chord m] points, r / R increasing inside (0, 1), chords "
+                                                "0.002-0.040 m",
+                      "default": [[0.10, 0.016], [0.35, 0.023], [0.45, 0.023], [0.55, 0.020], [0.72, 0.0165],
+                                  [0.85, 0.013], [0.94, 0.009]],
+                      "effect": "a blade's chord along its radius, linear between the points; past the last the "
+                                "pointed tip closes it to the apex at R"},
     "prop.sweep_m": {"type": "float", "range": (0.0, 0.02), "default": 0.012,
                      "effect": "how far the tip's mid-chord lags the radial line (scimitar)"},
-    "prop.thickness_m": {"type": "float", "range": (0.002, 0.006), "default": 0.004,
+    "prop.thickness_m": {"type": "float", "range": (0.002, 0.006), "default": 0.0055,
                          "effect": "a blade's thickness at the root, a quarter of it at the tip"},
     "prop.rest_deg.rr": {"type": "float", "range": (0.0, 360.0), "default": 30.0, "effect": "blade angle at rest"},
     "prop.rest_deg.fr": {"type": "float", "range": (0.0, 360.0), "default": 100.0, "effect": "blade angle at rest"},
@@ -328,12 +332,28 @@ def check(params):
             problems.append("the bottle layout draws the spec's own payload part: 'payload_kg' must be its mass_kg")
         if "payload" in spec["legs_off"]["moved"]:
             problems.append("the bottle layout serves both builds only while legs_off leaves the payload in place")
+    problems += _planform_problems(params["prop"]["planform"])
     if params["arm"]["mount_width_m"] < params["arm"]["width_m"]:
         problems.append("'arm.mount_width_m' is narrower than 'arm.width_m'")
     lod = params["lod"]
     if not lod["lod1_switch_m"] < lod["lod2_switch_m"] < lod["lod3_switch_m"] < lod["cull_m"]:
         problems.append("the LOD switches and the cull must increase")
     return problems
+
+
+def _planform_problems(points):
+    """The blade's planform: at least two [r / R, chord m] points, r / R increasing inside (0, 1), each chord
+    0.002-0.040 m (PARAMS' range)."""
+    if not (isinstance(points, list) and len(points) >= 2
+            and all(isinstance(pt, list) and len(pt) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                                                                 for v in pt) for pt in points)):
+        return ["'prop.planform' must be a list of at least two [r / R, chord m] points"]
+    xs = [pt[0] for pt in points]
+    if not (0 < xs[0] and all(a < b for a, b in zip(xs, xs[1:])) and xs[-1] < 1):
+        return ["'prop.planform' points' r / R must increase inside (0, 1)"]
+    if not all(0.002 <= pt[1] <= 0.040 for pt in points):
+        return ["'prop.planform' chords must lie within [0.002, 0.040] m"]
+    return []
 
 
 def _canister_problems(spec, params):
@@ -711,11 +731,11 @@ def _prop(m, q, params, layout, i):
     f = Frame((hub[0], 0.0, hub[2]), (1, 0, 0), (0, 0, 1), (0, 1, 0))
     y0, y1 = hub[1] - h / 2, hub[1] + h / 2
     lathe(m, f, [(y0, 0.0), (y0, r_hub), (y1, r_hub), (y1, 0.0)], (20, 12, 8)[q], [BLADE] * 3)
-    if q <= 1:  # the M5 nut and the shaft's end
+    if q <= 1:  # the dark M5 nut and the shaft's silver end above it (T)
         nut = circle(hub[0], hub[2], 0.0046, 6, math.pi / 6)
-        prism(m, AXES, nut, y1, y1 + 0.005, ZINC)
-        lathe(m, f, [(y1 + 0.005, 0.0), (y1 + 0.005, 0.0025), (y1 + 0.0065, 0.0025), (y1 + 0.0065, 0.0)], 8,
-              [ZINC] * 3)
+        prism(m, AXES, nut, y1, y1 + NUT_H_M, ANODISED)
+        lathe(m, f, [(y1 + NUT_H_M, 0.0), (y1 + NUT_H_M, 0.0025), (y1 + SHAFT_END_M, 0.0025), (y1 + SHAFT_END_M, 0.0)],
+              8, [ZINC] * 3)
 
 
 def _blade_box(m, hub, R, r_hub, phi0):
@@ -724,39 +744,44 @@ def _blade_box(m, hub, R, r_hub, phi0):
     box(m, f, (r_hub, -0.0015, -0.009), (R, 0.0015, 0.009), BLADE)
 
 
-def _chord(x, p, R):
-    """The blade's chord at r / R = x, and the radius where the round tip starts."""
-    c_max, c_tip = p["chord_m"], p["tip_chord_m"]
-    x_t = 1.0 - (c_tip / 2) / R
-    if x >= x_t:
-        h = (x - x_t) * R
-        return 2 * math.sqrt(max(0.0, (c_tip / 2) ** 2 - h * h)), x_t
-    table = list(CHORD_TABLE) + [(x_t, c_tip / c_max)]
-    for (x0, v0), (x1, v1) in zip(table, table[1:]):
+def blade_chord(x, p):
+    """The blade's chord at r / R = x, m, and its mid-chord's shift towards the leading edge, m: prop.planform's
+    chord, linear between its points and flat inside the first; past the last point (x_t, c_t) letter T's pointed tip,
+    the trailing edge straight into the apex at R and the leading edge a quarter ellipse into it: with
+    u = (x - x_t) / (1 - x_t), the edges stand c_t/2·sqrt(1 - u^2) ahead of and c_t/2·(1 - u) behind the swept
+    mid-line (drone.json's props.blade.chord_m holds the same law at its stations)."""
+    pts = p["planform"]
+    if x <= pts[0][0]:
+        return pts[0][1], 0.0
+    for (x0, c0), (x1, c1) in zip(pts, pts[1:]):
         if x <= x1:
-            return c_max * (v0 + (v1 - v0) * (x - x0) / (x1 - x0)), x_t
-    return c_tip, x_t
+            return c0 + (c1 - c0) * (x - x0) / (x1 - x0), 0.0
+    x_t, c_t = pts[-1]
+    u = min(1.0, (x - x_t) / (1 - x_t))
+    le, te = c_t / 2 * math.sqrt(max(0.0, 1 - u * u)), -c_t / 2 * (1 - u)
+    return le - te, (le + te) / 2
 
 
 def blade_stations(q, R, r_hub, x_t):
-    """Radii of a blade's sections: from inside the hub to the round tip, then into the tip (the apex follows)."""
+    """Radii of a blade's sections: from inside the hub to where the pointed tip starts, then into the tip (the apex
+    follows)."""
     n = (16, 9, 5)[q]
     r0 = 0.7 * r_hub
     rt = x_t * R
     body = [r0 + (rt - r0) * (k / n) ** 0.9 for k in range(n + 1)]
-    tip = [rt + (R - rt) * f for f in ((0.5, 0.85, 0.97), (0.6, 0.93), (0.7,))[q]]
+    tip = [rt + (R - rt) * f for f in ((0.35, 0.65, 0.85, 0.96), (0.5, 0.85), (0.6,))[q]]
     return body + tip
 
 
 def _blade(m, q, hub, R, phi0, spin, p, pitch, r_hub):
     """One blade: sections of LE, upper surface, a thin trailing edge and the lower surface (LOD0 and 1), or a
-    four-point lens (LOD2), lofted from inside the hub to the round tip and closed on the tip's apex."""
-    _, x_t = _chord(0.5, p, R)
+    four-point lens (LOD2), lofted from inside the hub to the pointed tip and closed on the tip's apex."""
+    x_t, c_t = p["planform"][-1]
     rows = []
     centres = []
     for r in blade_stations(q, R, r_hub, x_t):
         x = r / R
-        c, _ = _chord(x, p, R)
+        c, shift = blade_chord(x, p)
         sweep = p["sweep_m"] * max(0.0, (x - SWEEP_FROM) / (1 - SWEEP_FROM)) ** 2
         phi = phi0 + spin * sweep / r
         er = (math.cos(phi), 0.0, math.sin(phi))
@@ -764,14 +789,14 @@ def _blade(m, q, hub, R, phi0, spin, p, pitch, r_hub):
         theta = min(math.radians(BLADE_MAX_TWIST_DEG), math.atan(pitch / (2 * math.pi * r)))
         cd = add(scale(mv, math.cos(theta)), (0.0, math.sin(theta), 0.0))  # TE -> LE, rising
         nn = add(scale(mv, -math.sin(theta)), (0.0, math.cos(theta), 0.0))  # the upper surface's side
-        t = p["thickness_m"] * (1 - 0.75 * x) * min(1.0, c / max(1e-9, p["tip_chord_m"]))
+        t = p["thickness_m"] * (1 - 0.75 * x) * min(1.0, c / c_t)
         centre = add(hub, scale(er, r))
 
         def at(f_chord, off):
-            return add(add(centre, scale(cd, c / 2 - f_chord * c)), scale(nn, off))
+            return add(add(centre, scale(cd, shift + c / 2 - f_chord * c)), scale(nn, off))
 
         if q <= 1:
-            te = max(TE_M, 0.0) * min(1.0, c / p["tip_chord_m"])
+            te = max(TE_M, 0.0) * min(1.0, c / c_t)
             rows.append([at(0.0, 0.0), at(0.2, 0.6 * t), at(0.55, 0.45 * t), at(1.0, te / 2), at(1.0, -te / 2),
                          at(0.35, -0.4 * t)])
         else:
@@ -1427,16 +1452,17 @@ def _collision(params, layout):
         shapes.append(_cylinder((x, my - motor["length_m"] / 2, z), (x, my + motor["length_m"] / 2, z),
                                 motor["diameter_m"] / 2, PHYSICS["metal"]))
         p = params["prop"]
-        top = hub[1] + p["hub_h_m"] / 2 + 0.0065
+        top = hub[1] + p["hub_h_m"] / 2 + SHAFT_END_M
         shapes.append(_cylinder((hub[0], hub[1] - p["hub_h_m"] / 2, hub[2]), (hub[0], top, hub[2]), p["hub_d_m"] / 2,
                                 plastic))
+        chord = max(c for _, c in p["planform"])
         for k in range(layout.blades):  # one box per blade, round its twist and sweep
             phi = math.radians(p["rest_deg"][corner]) + 2 * math.pi * k / layout.blades
             sweep_ang = layout.spins[i] * p["sweep_m"] / (layout.prop_d / 2) / 2
             dirn = (math.cos(phi + sweep_ang), 0.0, math.sin(phi + sweep_ang))
             r0, r1 = p["hub_d_m"] / 2, layout.prop_d / 2
             centre = add(hub, scale(dirn, (r0 + r1) / 2))
-            shapes.append(_box_shape(centre, (r1 - r0, 0.016, p["chord_m"] + p["sweep_m"]), _yaw(dirn), plastic))
+            shapes.append(_box_shape(centre, (r1 - r0, 0.016, chord + p["sweep_m"]), _yaw(dirn), plastic))
         for name in (f"clamp_{corner}",):
             if layout.has(name):
                 f, size = _clamp_frame(params, layout, corner)
