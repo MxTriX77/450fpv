@@ -631,20 +631,20 @@ namespace Fpv450.Sim.Tests
         /// <summary>
         /// The contact chain alone, as FlightCore.Advance and Settle fly it: drone.json's nominal drone (1 kg of cargo) with its legs
         /// alike and the legs' spring legScale times the file's, ContactModel swept every dt/n, and n times a millisecond the step of
-        /// ContactModel.Step (Forces → RigidBody.Step, in the passes ContactModel.Passes gives it: subSteps of them where a pair
-        /// touches or nears, ContactSpec.SubSteps; null the file's) → Sense, gravity only (no rotors, no air, no line), from 2 mm over
-        /// the floor of d's surface at the speed that touches at d.Down. Flown `seconds` (1 ms samples for the rest; every pass for the
-        /// peaks). The reference is n = 16 in one pass a sweep (subSteps 1): 1.1's chain, Forces → RigidBody.Step(dt/16) → Sense.
+        /// ContactModel.Step (Forces → RigidBody.Step, in the passes ContactModel.Passes gives it where a pair touches or nears, or in
+        /// `passes` when given) → Sense, gravity only (no rotors, no air, no line), from 2 mm over the floor of d's surface at the
+        /// speed that touches at d.Down. Flown `seconds` (1 ms samples for the rest; every pass for the peaks). The reference is n = 16
+        /// in one pass a sweep (passes 1): 1.1's chain, Forces → RigidBody.Step(dt/16) → Sense. halfStep flies 1.15's candidate (b).
         /// </summary>
-        public static Landing Fly(DroneSpec spec, in DropCase d, int n, double legScale = 1, double seconds = 2.5, ulong seed = 0x450F, int? subSteps = null)
+        public static Landing Fly(DroneSpec spec, in DropCase d, int n, double legScale = 1, double seconds = 2.5, ulong seed = 0x450F, int? passes = null,
+            bool halfStep = false)
         {
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
             ContactSpec contacts = LegsAlike(spec.BuildContacts(spec.Nominal, materials, hash, SoilScenarios.Table()));
             contacts.LegStiffness *= legScale;
-            if (subSteps.HasValue) contacts.SubSteps = subSteps.Value;
             MassProperties body = spec.BuildMass(spec.Nominal).Properties;
             FlightWorld world = SoilScenarios.Floor(d.Surface);
-            var model = new ContactModel(contacts, world, body.Mass, d.Moisture, random: new FlightRandom(seed), dt: Dt / n);
+            var model = new ContactModel(contacts, world, body.Mass, d.Moisture, random: new FlightRandom(seed), dt: Dt / n) { HalfStepDamper = halfStep };
             var events = new StepEvents(StepEvents.ForContacts(contacts.Shapes.Length));
             var trace = new StepTrace();
 
@@ -691,7 +691,7 @@ namespace Fpv450.Sim.Tests
                 {
                     Double3 force = default, moment = default;
                     was = s;
-                    model.Step(ref s, body, model.Passes(s), ref force, ref moment, ref trace, events, pass);
+                    model.Step(ref s, body, passes ?? model.Passes(s), ref force, ref moment, ref trace, events, pass);
                     if (sub == n - 1) s.Step++;
                     model.Sense(was, ref s, events);
                     Read();

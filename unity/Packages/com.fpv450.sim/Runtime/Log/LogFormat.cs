@@ -1157,18 +1157,18 @@ namespace Fpv450.Sim.Log
         ///    bottom and was pulled down (the legs up to 126.5 N for a 45.2 N drone, a socket off in the rest; now 44.6 N). Logged
         ///    as ContactSpec.LayerFace in its own header entry (42); a log without it flew 115's face. A flight with no part inside a
         ///    layer's piece steps as 115 did.
-        /// 117: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
-        ///    116; ContactSpec.SubSteps, ContactModel.Step). A step in which a pair touches or nears, or a tip, a half-skid or a
-        ///    wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of the step, the step's other
-        ///    forces held (the rotors', the air's, the line's), each pass's depths read against the latched planes and the held
-        ///    ground samples and its touches made and broken there (ContactModel.Redepth); one world sweep a step, the 1 ms step
-        ///    itself unchanged (PHB-01). Model 116's one pass felt a touch only from the step after it and read the leg's damper
-        ///    half a step behind its spring: on asphalt a peak load 3.9 % and a rebound 2.5 % over the 1/16 ms run's at 1.0 m/s,
-        ///    a slide 18 % long with 0.3 m/s along; the passes land every drop of ContactStepTests within its tolerance (0.8 % and
-        ///    0.5 %, 3.9 %). Logged as ContactSpec.SubSteps in its own header entry (44); a log without it flew 116's one pass. A
-        ///    step clear of everything steps as 116 did.
+        /// 119: a step that touches runs the contacts and the rigid body in four passes of 250 µs (w26-contact-step 1.15, D-163, on
+        ///    116; ContactModel.SubSteps, ContactModel.Step). A step in which a pair touches or nears (within PassReach at its closing
+        ///    speed), or a tip, a half-skid or a wet cling holds, runs ContactModel.Forces and RigidBody.Step four times at a quarter of
+        ///    the step, the step's other forces held (the rotors', the air's, the line's), each pass's depths read against the latched
+        ///    planes and the held ground samples and its touches made and broken there (ContactModel.Redepth); one world sweep a step,
+        ///    the 1 ms step itself unchanged (PHB-01). The one pass met a touch only at the step's start after it and read the leg's
+        ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
+        ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
+        ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
+        ///    rebound 1.3 %, a slide 1.0 mm). The count is the model's own: no header entry. A step clear of everything steps as 116 did.
         /// </summary>
-        public const int ModelVersion = 117;
+        public const int ModelVersion = 119;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

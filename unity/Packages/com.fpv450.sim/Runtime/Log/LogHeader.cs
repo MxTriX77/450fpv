@@ -201,8 +201,6 @@ namespace Fpv450.Sim.Log
             "FlatFaces",
             // w26-contact-step 1.17, in its own entry (TagLayerFace)
             "LayerFace",
-            // w26-contact-step 1.15, in its own entry (TagSubSteps)
-            "SubSteps",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -446,8 +444,6 @@ namespace Fpv450.Sim.Log
         const ushort TagSockets = 41;
         // w26-contact-step 1.17: a part inside a layer's piece presses the face it came in by.
         const ushort TagLayerFace = 42;
-        // w26-contact-step 1.15: the contacts' passes in a step that touches (43: the sockets' friction, 1.2).
-        const ushort TagSubSteps = 44;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1641,13 +1637,6 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.LayerFace);
             });
-            // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 117), an entry of its
-            // own (no format change). A log without it flew model 116's one pass.
-            Entry(w, TagSubSteps, e =>
-            {
-                e.Write(Contacts != null);
-                if (Contacts != null) e.Write(Contacts.SubSteps);
-            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1706,7 +1695,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawSubSteps = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1911,14 +1900,6 @@ namespace Fpv450.Sim.Log
                         {
                             bool layerFace = r.ReadBoolean();
                             if (Contacts != null) Contacts.LayerFace = layerFace;
-                        }
-                        break;
-                    case TagSubSteps:
-                        sawSubSteps = true;
-                        if (r.ReadBoolean())
-                        {
-                            int subSteps = r.ReadInt32();
-                            if (Contacts != null) Contacts.SubSteps = subSteps;
                         }
                         break;
                     case TagSockets:
@@ -2380,8 +2361,6 @@ namespace Fpv450.Sim.Log
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
             // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
-            // Before w26-contact-step 1.15 (model 117) a step that touched ran the contacts and the rigid body once.
-            if (!sawSubSteps && Contacts != null) Contacts.SubSteps = 1;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

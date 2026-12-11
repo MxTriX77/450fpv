@@ -35,7 +35,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = RepositoryDrone.Spec();
             DropCase d = Drops[drop];
-            Landing a = Fly(spec, d, 1), b = Fly(spec, d, 16, subSteps: 1);
+            Landing a = Fly(spec, d, 1), b = Fly(spec, d, 16, passes: 1);
             Print(d + " at 1 ms:    " + Describe(a));
             Print(d + " at 1/16 ms: " + Describe(b));
             Assert.That(b.TouchSpeed, Is.EqualTo(d.Down).Within(0.01), "the reference's touch");
@@ -46,13 +46,13 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>The proof's teeth (1.15): a chain known wrong for the step fails it on the peak load. The legs 64 times stiffer
-        /// flown in one pass a millisecond (model 116's step, ContactSpec.SubSteps 1) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
+        /// flown in one pass a millisecond (model 118's step) against the 1/16 ms run, at 1.0 m/s on asphalt.</summary>
         [Test]
         public void TheProofCanFail()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             DropCase d = Drops[4];
-            Landing a = Fly(spec, d, 1, 64, subSteps: 1), b = Fly(spec, d, 16, 64, subSteps: 1);
+            Landing a = Fly(spec, d, 1, 64, passes: 1), b = Fly(spec, d, 16, 64, passes: 1);
             Print(d + ", the legs 64 times stiffer, one pass a millisecond: " + Describe(a));
             Print(d + ", the legs 64 times stiffer, at 1/16 ms:            " + Describe(b));
             Assert.That(Agrees(a.PeakLoad, b.PeakLoad, 0.03, 0), Is.False,
