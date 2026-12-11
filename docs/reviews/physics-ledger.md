@@ -133,6 +133,21 @@ Quoted only from the repository's files. Sources: **V** `VISION.md` §2 (point n
 | P45 | "no more fix, test, fix, and the sluggishness back again" (a gate before any beta) | D-091 | TST, PLT-04 | Phase A (not started) | none | **missing** |
 | P46 | "we must have top-notch realistic physics no one implemented in any FPV sim out there yet" | PR-3 | all | — | this ledger | — |
 
+### 1.7 The pilot's flight of model 113 (2026-12-11)
+
+The pilot's words after flying the model-113 build (5b65c69c) at 1.7 kg in Severe wind and a severe thunderstorm, on FpvPrep's 4UMA rates (roll and pitch 50 / 220 °/s, expo 0.45; yaw 80 / 240, expo 0.20) and a 12 / 12 throttle curve. Source **F** is this section. Each item is measured by a w27 diagnosis before any law changes.
+
+| # | The pilot's words | Source | Req | Where it is built | Proven by | Status |
+|---|---|---|---|---|---|---|
+| P47 | "when you grind props they get damaged, as well as motors overheat because it requires more power for rotating against what the props are grinding at, and eventually pretty soon they get out of order, or one by one - semi random semi calculated realistically as always. or they break" | F | PHY-26 | `PropStrikes`, `BladeStrikes`, `DamagedRotor`, `MotorHealth` | w27 prop damage (running) | **contradicted** (the pilot's flight) |
+| P48 | "a prop blade break doesn't affect the flight realistically. or i am wrong - test. in general props breaking feels too forgiving" | F | PHY-26 | `DamagedRotor`, `ArmFlex` | w27 prop damage (running) | **partly** (to be measured) |
+| P49 | "sometimes when i restart the grass is calm although i am playing on severe thunderstorm" | F | PHY-13, WLD | the wind's feed to the grass across a restart | w27 grass restart (running) | **contradicted** (the pilot's flight) |
+| P50 | "rates settings seem to primitive or maybe the dont work as intended … yaw is super slow" (P21 again) | F | INP-03, PHB-03 | `Control/FcSettings`, `FcSettingsStore`, the mixer | w27 lift-off and yaw (running) | **contradicted** (the pilot's flight) |
+| P51 | "throttle lifts the drone off at 60+ throttle when in real life it lifts off at 20-35 (based on the drones and cargo weight)" (P20's 30–45 now 20–35; FpvPrep's 4UMA: 26 % power at stick 42) | F | PHB-03, DRN-03 | `drone.json` propulsion and mass, the throttle curve | w27 lift-off and yaw (running) | **contradicted** (the pilot's flight) |
+| P52 | "motors that such drones use - not sure, but look into real drones like CHUMA or OTU20" | F | DRN-03 | `drone.json` motors, props, packs | w27 propulsion research (running) | **missing** (the class's parts not pinned) |
+| P53 | "wind is nice, but i would expect A LITTLE BIT more drone's responsiveness to the gusts. i know it's a heavy cargo drone with heavy motors, but still" (P31) | F | PHY-13a, PHY-14 | `Wind/*`, `RotorFlapping`, `RotorInterference` | w27 gusts (queued) | **partly** |
+| P54 | "test test and test again" | F | TST | each w27 item tested before and after | — | — |
+
 ## 2. Every physics requirement
 
 From `docs/requirements.md` (PHB, PHY, LOG, TST, PLT-04, DRN-02/03/07, and WLD-16's physics half). "P" numbers point at §1.
