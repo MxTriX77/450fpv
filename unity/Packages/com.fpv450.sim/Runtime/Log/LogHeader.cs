@@ -138,6 +138,7 @@ namespace Fpv450.Sim.Log
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
             "Air", // w26-air-and-battery 1.1, in its own entry (TagAir)
+            "StartPackTemperature", // w26-air-and-battery 1.2, in the battery's entry (TagBattery)
         };
 
         /// <summary>The board's gyro's fields the header records (TagGyro), checked against GyroSpec by the suite.</summary>
@@ -299,7 +300,14 @@ namespace Fpv450.Sim.Log
             "EntryRate", "ExitRate", "PeakRate", "EndRate", "EntryInflow", "PeakInflow", "EscapeInPlane", "InflowLag", "FluctuationSigma",
             "FluctuationBound", "FluctuationFrequency", "AirDensity", "FixedInducedVelocity",
         };
-        public static readonly string[] PackFieldsLogged = { "Part", "Series", "Parallel", "CellCapacity", "CellResistance", "Ocv" };
+        public static readonly string[] PackFieldsLogged = { "Part", "Series", "Parallel", "CellCapacity", "CellResistance", "Ocv", "Cell" };
+
+        /// <summary>A pack's cell block's fields the header records (TagBattery, w26-air-and-battery 1.2), checked against CellSpec by the suite.</summary>
+        public static readonly string[] CellFieldsLogged =
+        {
+            "ReferenceTemperature", "Soc", "Ocv", "R0", "R1", "R2", "C1", "C2", "TemperatureLaw", "Entropy", "CellMass", "SpecificHeat", "Surface",
+            "Width", "WashShare", "WashSpeedRatio", "Emissivity", "WrapResistance",
+        };
 
         /// <summary>The blade's and the motors' internals' fields the header records (p7f-damage), checked against the types
         /// by the suite.</summary>
@@ -466,6 +474,12 @@ namespace Fpv450.Sim.Log
         public AirSpec Air;
         const ushort TagAir = 47;
 
+        /// <summary>The packs' temperature at the start, °C (FlightSetup.StartPackTemperature; NaN: the air's), with their cell blocks
+        /// (Propulsion.Packs[k].Cell) in the battery's entry (w26-air-and-battery 1.2, its own entry, TagBattery), written only for
+        /// packs with the block. A log without it flew packs without cells.</summary>
+        public double StartPackTemperature = double.NaN;
+        const ushort TagBattery = 48;
+
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
         public double StartPackCharge = 1;
@@ -541,6 +555,7 @@ namespace Fpv450.Sim.Log
                 StartVelocity = setup.StartVelocity,
                 StartBodyRate = setup.StartBodyRate,
                 StartPackCharge = setup.StartPackCharge,
+                StartPackTemperature = setup.StartPackTemperature,
                 GyroRange = setup.GyroRange,
                 Gyro = setup.Gyro?.Clone(),
                 Air = setup.Air?.Clone(),
@@ -726,6 +741,7 @@ namespace Fpv450.Sim.Log
                 StartVelocity = StartVelocity,
                 StartBodyRate = StartBodyRate,
                 StartPackCharge = StartPackCharge,
+                StartPackTemperature = StartPackTemperature,
                 GyroRange = GyroRange,
                 Gyro = Gyro?.Clone(),
                 Air = Air?.Clone(),
@@ -1718,6 +1734,33 @@ namespace Fpv450.Sim.Log
                     e.Write(state.ViscosityRatio);
                     e.Write((Aero != null ? Aero.AirDensity : Fpv450.Sim.Flight.Air.ReferenceDensity) * state.DensityRatio);
                 });
+            // The packs' cells since w26-air-and-battery 1.2 (format 75), an entry of its own written only for packs with the block (so a
+            // flight on packs without it keeps its header's bytes): the start temperature (°C, NaN for the air's), then each pack's cell
+            // block whole, CellFieldsLogged's order.
+            if (Propulsion != null && Propulsion.Packs[0].Cell != null)
+                Entry(w, TagBattery, e =>
+                {
+                    e.Write(StartPackTemperature);
+                    foreach (DronePack k in Propulsion.Packs)
+                    {
+                        CellSpec c = k.Cell;
+                        e.Write(c.ReferenceTemperature);
+                        foreach (double[] table in new[] { c.Soc, c.Ocv, c.R0, c.R1, c.R2 })
+                            Numbers(e, table);
+                        e.Write(c.C1);
+                        e.Write(c.C2);
+                        Numbers(e, c.TemperatureLaw);
+                        Numbers(e, c.Entropy);
+                        e.Write(c.CellMass);
+                        e.Write(c.SpecificHeat);
+                        e.Write(c.Surface);
+                        e.Write(c.Width);
+                        e.Write(c.WashShare);
+                        e.Write(c.WashSpeedRatio);
+                        e.Write(c.Emissivity);
+                        e.Write(c.WrapResistance);
+                    }
+                });
             // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 120), an entry of its own (no format change):
             // the file's kinetic value and its bounds (each leg's static value is its clamp.friction draw, in the randomness entry). A log
             // without it flew no friction in the play.
@@ -1764,9 +1807,10 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format73 && version != LogFormat.Format72 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format73 + ", "
-                    + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
+            if (version != LogFormat.Version && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+                && version != LogFormat.Format69)
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format74 + ", "
+                    + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
             var bytes = new byte[length];
@@ -1999,6 +2043,24 @@ namespace Fpv450.Sim.Log
                     case TagAir:
                         // The air's three settings; the state written after them (for a reader without this code) is derived again.
                         Air = new AirSpec { Temperature = r.ReadDouble(), Elevation = r.ReadDouble(), Humidity = r.ReadDouble() };
+                        break;
+                    case TagBattery:
+                        StartPackTemperature = r.ReadDouble();
+                        for (int k = 0; k < 2; k++)
+                        {
+                            var c = new CellSpec { ReferenceTemperature = r.ReadDouble(), Soc = Numbers(r), Ocv = Numbers(r), R0 = Numbers(r), R1 = Numbers(r),
+                                R2 = Numbers(r), C1 = r.ReadDouble(), C2 = r.ReadDouble(), TemperatureLaw = Numbers(r), Entropy = Numbers(r) };
+                            c.CellMass = r.ReadDouble();
+                            c.SpecificHeat = r.ReadDouble();
+                            c.Surface = r.ReadDouble();
+                            c.Width = r.ReadDouble();
+                            c.WashShare = r.ReadDouble();
+                            c.WashSpeedRatio = r.ReadDouble();
+                            c.Emissivity = r.ReadDouble();
+                            c.WrapResistance = r.ReadDouble();
+                            if (Propulsion == null) throw new FlightLogException("the header's battery entry comes without its propulsion");
+                            Propulsion.Packs[k].Cell = c;
+                        }
                         break;
                     case TagBearingPull:
                         sawBearingPull = true;
@@ -2850,12 +2912,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-73, 72
-        /// or 69 log, not that format's step record (Format73StepFields), and for a format-69 log not its end block.</summary>
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-74 log not
+        /// its step record (Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
-            LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields : LogFormat.Format73StepFields;
+            LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format74 ? LogFormat.Format74StepFields : LogFormat.Format73StepFields;
             which = Differs(StepFields, step) ? "step" : Differs(EventFields, LogFormat.EventFields) ? "event"
                 : Differs(EndFields, end) ? "end" : null;
             return which != null;
