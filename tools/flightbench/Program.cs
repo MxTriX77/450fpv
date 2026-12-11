@@ -37,6 +37,9 @@ namespace Fpv450.FlightBench
     // the same hash, its phase shares against the physics audit's §1.2, and the tools', the player's and the floor phone's lines.
     // `--tether [seeds]` flies the fiber's acceptance harness, the pilot's four causes on 20 seeds a row by default, and judges
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
+    // `--gusts [seeds]` prints the drone's response to gusts on the pilot's flight (w27, P53): gust steps against the hand's sum
+    // of the code's laws, the loop's rejection, turbulence at a hover and a cruise in Severe and the storm's bursts, each aero
+    // law switched off in turn, 4 seeds a cell by default (GustsCase, GustScenario).
     // `--storm [seeds]` holds the Severe thunderstorm's wind to the pilot's bounds and prints it against the published records:
     // its history on 200 seeds a level by default, a hover and a forward pass in each level (w23-storm-and-rain 1.2).
     // `--restarts [N] [--no-leaps]` does what R does N times, 30 by default: the pilot's storm start, unarmed, at rest (w24-flight-fixes 1.1),
@@ -308,6 +311,15 @@ namespace Fpv450.FlightBench
                     return CutsCase.Run(seeds) ? 0 : 1;
                 }
             }
+            if (args.Length >= 1 && args.Length <= 2 && args[0] == "--gusts")
+            {
+                int seeds = 4;
+                if (args.Length == 1 || int.TryParse(args[1], out seeds) && seeds >= 1)
+                {
+                    Console.WriteLine("flightbench: the drone's response to gusts on the pilot's flight (w27, P53; GustScenario)");
+                    return GustsCase.Run(seeds) ? 0 : 1;
+                }
+            }
             if (args.Length >= 1 && args.Length <= 2 && args[0] == "--storm")
             {
                 int seeds = 200;
@@ -374,7 +386,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }
