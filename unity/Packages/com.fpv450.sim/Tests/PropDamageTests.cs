@@ -79,7 +79,7 @@ namespace Fpv450.Sim.Tests
         // P48, a broken blade. The lost blade's pull m·r·ω² (6.42 g at 51 mm at 9100 rpm: about 300 N, 290–323 N measured) acts at
         // the hub 16 mm over the upper bearing, the bearings 12 mm apart (drone.json's internals): by design 9's statics the upper
         // one carries (1 + l/s)·F ≈ 700 N, the lower l/s·F ≈ 400 N, both past the 685ZZ's C0r of 276 N, so MotorShaft brinells
-        // them within the first turns (w27-pilot-flight 1.7, design B, model 121): δ = 1e-4·D_w·(R/C0r)², 1.0 µm upper and 0.3 µm
+        // them within the first turns (w27-pilot-flight 1.7, design B, model 118): δ = 1e-4·D_w·(R/C0r)², 1.0 µm upper and 0.3 µm
         // lower at the cut, up to 5.3 and 1.7 µm at the 685 N the controller's spin-up reaches. The known-wrong, model 116's and
         // 117's bearings (ContactSpec.BearingPull off), which read strikes and contacts but not the rotor's own unbalance, logs no
         // motor damage in 60 s of a root break.

@@ -1164,7 +1164,7 @@ namespace Fpv450.Sim.Log
         ///    D-146's, its spells bit for bit, read from that point. Logged as the storm preset's start_in_burst
         ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
         ///    flight without the storm steps as 116 did; the storm golden moves.
-        /// 121 (provisional: 118-120 are the line's other units in flight, renumbered at their merge): a broken blade loads its
+        /// 118: a broken blade loads its
         ///    bearings (w27-pilot-flight 1.7, design B, on 117). Each step the rotor's own unbalance, its lost material's pull ω²·U
         ///    (DamagedRotor) and its bent shaft's (the prop's at the hub, the bell's at its centre), joins the contacts' loads on
         ///    MotorShaft's statics: a root break's 300 N at hover puts 2.33·F, 700 N, on the upper bearing and 1.33·F on the lower,
@@ -1175,7 +1175,7 @@ namespace Fpv450.Sim.Log
         ///    with the lives' spread in its own header entry (46); a log without it flew 117's bearings. A flight with no lost
         ///    material and no bent shaft steps as 117 did.
         /// </summary>
-        public const int ModelVersion = 121;
+        public const int ModelVersion = 118;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

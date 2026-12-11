@@ -51,7 +51,7 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # Red: a rotor held under 300 rpm at a command over 0.2 draws 94.7 A on average over 392 samples (at most 25 A expected: BLHeli_S's
 # low-rpm floor 25/255, about 22 A).
 Fpv450.Sim.Tests.PropDamageTests.AStalledMotorDrawsTheLowRpmLimit
-# w27-pilot-flight 1.7 (model 121, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
+# w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.
 # Red: at 10 m/s into masonry all 9 edge-on passes (sin β under 0.2; 0.063-0.075 in the first 8) leave the tip past the face: tips

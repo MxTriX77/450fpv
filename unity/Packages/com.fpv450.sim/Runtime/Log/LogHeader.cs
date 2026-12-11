@@ -1657,7 +1657,7 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.LayerFace);
             });
-            // The rotor's own unbalance on its bearings and their fatigue since w27-pilot-flight 1.7 (model 121), an entry of its own (no
+            // The rotor's own unbalance on its bearings and their fatigue since w27-pilot-flight 1.7 (model 118), an entry of its own (no
             // format change): the switch and the lives' spread (its draws, motor.bearing_life, are in the randomness entry). A log
             // without it flew model 117's bearings, which read the strikes and the contacts alone and never tired.
             Entry(w, TagBearingPull, e =>
@@ -2409,7 +2409,7 @@ namespace Fpv450.Sim.Log
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
             // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
-            // Before w27-pilot-flight 1.7 (model 121) the bearings read the strikes and the contacts alone and never tired.
+            // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
