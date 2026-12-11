@@ -110,7 +110,7 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The tube's kinetic friction on its socket's seat (w26-contact-step 1.2, design §5.1–5.2): a leg whose clamp.friction draw is μ
         /// slides on its seat at μ·FrictionKinetic/Friction (LegDamage.KineticFriction), no draw of its own. Default (0) for none: the tube
-        /// free in its play, as model 116 flew it (and the skids, which have no play).
+        /// free in its play, as model 117 flew it (and the skids, which have no play).
         /// </summary>
         public LegBound FrictionKinetic;
 

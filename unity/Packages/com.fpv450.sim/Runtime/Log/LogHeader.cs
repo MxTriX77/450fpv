@@ -135,6 +135,7 @@ namespace Fpv450.Sim.Log
             "TetherLiftoffPhysical",
             "StemAir", "StemWash",
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
+            "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
         };
 
@@ -367,6 +368,10 @@ namespace Fpv450.Sim.Log
         public bool RainWithoutStorm;
         public NamedValue[] StormParameters = new NamedValue[0];
 
+        /// <summary>The storm's chain read from its own second 0 (FlightSetup.StormWithoutBurstStart, w27-pilot-flight 1.1), recorded
+        /// as the storm preset's start_in_burst: a storm log without the name flew it (every model before 117).</summary>
+        public bool StormWithoutBurstStart;
+
         /// <summary>The contacts; null for none.</summary>
         public ContactSpec Contacts;
 
@@ -532,6 +537,7 @@ namespace Fpv450.Sim.Log
                 RainParameters = RainPreset.Named(setup.Rain),
                 RainWithoutStorm = setup.RainWithoutStorm,
                 StormParameters = core.Wind.Storm != null ? core.Wind.Storm.Preset.Named() : new NamedValue[0],
+                StormWithoutBurstStart = setup.StormWithoutBurstStart,
                 CameraPosition = setup.CameraPosition,
                 Contacts = setup.Contacts?.Clone(),
                 Asymmetry = setup.Asymmetry?.Clone(),
@@ -646,6 +652,15 @@ namespace Fpv450.Sim.Log
             return false;
         }
 
+        // Whether a log's storm started in a burst (D-172): a log without the name read the chain from its own second 0 (every
+        // model before 117).
+        static bool StartInBurstIn(NamedValue[] storm)
+        {
+            foreach (NamedValue v in storm)
+                if (v.Name == StormPreset.StartInBurstName) return v.Value != 0;
+            return false;
+        }
+
         /// <summary>This process's runtime and architecture, as the header records them (".NET 10.0.x X64", "Mono …").</summary>
         public static string CurrentRuntime() => RuntimeInformation.FrameworkDescription + " " + RuntimeInformation.ProcessArchitecture;
 
@@ -684,6 +699,7 @@ namespace Fpv450.Sim.Log
                 Wind = Wind,
                 Rain = Rain,
                 RainWithoutStorm = RainWithoutStorm,
+                StormWithoutBurstStart = StormWithoutBurstStart,
                 CameraPosition = CameraPosition,
                 Contacts = Contacts?.Clone(),
                 Asymmetry = Asymmetry?.Clone(),
@@ -1640,7 +1656,7 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.LayerFace);
             });
-            // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 117), an entry of its own (no format change):
+            // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 118), an entry of its own (no format change):
             // the file's kinetic value and its bounds (each leg's static value is its clamp.friction draw, in the randomness entry). A log
             // without it flew no friction in the play.
             Entry(w, TagSocketFriction, e =>
@@ -1870,6 +1886,7 @@ namespace Fpv450.Sim.Log
                         RainWithoutStorm = r.ReadBoolean();
                         StormParameters = new NamedValue[r.ReadUInt16()];
                         for (int i = 0; i < StormParameters.Length; i++) StormParameters[i] = new NamedValue(Text(r), r.ReadDouble());
+                        StormWithoutBurstStart = StormParameters.Length > 0 && !StartInBurstIn(StormParameters);
                         break;
                     case TagTips:
                         if (r.ReadBoolean())

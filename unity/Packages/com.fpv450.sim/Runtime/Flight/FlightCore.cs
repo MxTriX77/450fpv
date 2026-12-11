@@ -79,6 +79,11 @@ namespace Fpv450.Sim.Flight
         /// entry flew the rain alone).</summary>
         public bool RainWithoutStorm;
 
+        /// <summary>The Severe thunderstorm's chain read from its own second 0 wherever that falls: model 116's storm, about one
+        /// start in ten in or near a lull (StormPreset.StartInBurst off; D-172's known-wrong and the kept audits' switch). Read
+        /// only when the flight carries the storm. The header's storm entry records it as the preset's start_in_burst.</summary>
+        public bool StormWithoutBurstStart;
+
         /// <summary>The camera's lens, body m (drone.json's camera block, DroneSpec.CameraPosition): where the feed's air
         /// velocity at the camera is taken. The body's origin by default.</summary>
         public Double3 CameraPosition;
@@ -387,7 +392,7 @@ namespace Fpv450.Sim.Flight
             // The Severe thunderstorm's wind on top of the chosen level's (w23-storm-and-rain design 2, D-146): the rain's own
             // choice carries it, bench air (Still, Steady) never, and the kept audits' switch flies the rain alone.
             bool storm = level && setup.Rain == RainLevel.SevereThunderstorm && !setup.RainWithoutStorm;
-            _wind = new WindField(setup.Wind, Random, level ? World.Hills : null, storm ? new StormPreset() : null);
+            _wind = new WindField(setup.Wind, Random, level ? World.Hills : null, storm ? new StormPreset { StartInBurst = !setup.StormWithoutBurstStart } : null);
             _camera = setup.CameraPosition;
 
             // The rain (a Sunny flight builds none and opens no stream): its draws, then its film as the mass model's

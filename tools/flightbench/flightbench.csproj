@@ -29,6 +29,7 @@
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/CrosswindScenario.cs" Link="CrosswindScenario.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/WindTargets.cs" Link="WindTargets.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/GustFrontScenario.cs" Link="GustFrontScenario.cs" />
+    <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/GustScenario.cs" Link="GustScenario.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/RainScenario.cs" Link="RainScenario.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/ContactScenarios.cs" Link="ContactScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/SoilScenarios.cs" Link="SoilScenarios.cs" />
@@ -67,6 +68,8 @@
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/HeatScenarios.cs" Link="HeatScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/FloorScenarios.cs" Link="FloorScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LossScenarios.cs" Link="LossScenarios.cs" />
+    <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/GrindScenarios.cs" Link="GrindScenarios.cs" />
+    <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/BreakScenarios.cs" Link="BreakScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/World/WakeGridFixture.cs" Link="WakeGridFixture.cs" />
   </ItemGroup>
 
