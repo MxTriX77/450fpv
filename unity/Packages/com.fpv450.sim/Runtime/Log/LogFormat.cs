@@ -1173,7 +1173,8 @@ namespace Fpv450.Sim.Log
         ///    damper half a step behind its spring: against the 1/16 ms run, on asphalt at 1.0 m/s a peak load 3.9 % over and a
         ///    rebound 2.5 %, tilted 10° a peak 6.4 % over, with 0.3 m/s along a slide 4.6 mm long, on saturated sod at 1.0 m/s a
         ///    rebound 9.9 % over. In passes every drop of ContactStepTests lands within its tolerance (at worst a peak 0.8 %, a
-        ///    rebound 1.3 %, a slide 1.0 mm). The count is the model's own: no header entry. A step clear of everything steps as 117 did.
+        ///    rebound 1.3 %, a slide 1.0 mm). FlightSetup.ContactsInOnePass flies the one pass (the known-wrong and the kept audits'
+        ///    switch), recorded in its own header entry (44); a log without it flew one pass. A step clear of everything steps as 117 did.
         /// </summary>
         public const int ModelVersion = 119;
 

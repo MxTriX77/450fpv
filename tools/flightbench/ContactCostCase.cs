@@ -17,14 +17,17 @@ namespace Fpv450.FlightBench
     //   still air, no line, nothing else near: the contact's own share of a step;
     // - the heavy case's start (HeavyFlight: hunter-09's legs-on start point, 1.5 kg, the legs on, Severe wind, Severe rain, the line
     //   on): standing in the spawn's grass, the stems on the legs, the idling props, the line laid behind.
-    // Each scene on a fresh core of the same seed `rounds` times, each after a second untimed. Printed: the contact phase
-    // (StepPhase.Forces: the passes of ContactModel.Forces and the rigid body, and the depths between them) and the whole step, mean
-    // and p99, and both p99s on the floor phone against PLT-04's 300 µs for the whole step (D-130: Geekbench 6 single-core, the
-    // iPhone 11's about 1,750 against this laptop's 2,100–2,150, published; ×1.200–1.229, derived). The candidates' comparison on
-    // one run (the one pass, the passes, the half-step damper) is 1.15's commit before the remedy's.
+    // Each scene flown in one pass (FlightSetup.ContactsInOnePass, the step of every model before 119) and in the passes, in turn,
+    // each on a fresh core of the same seed, `rounds` times, each after a second untimed. Printed for each: the contact phase
+    // (StepPhase.Forces: ContactModel.Forces, and in the passes the rigid body's passes and the depths between them) and the whole
+    // step, mean and p99, their ratios to the one pass on the same run, and both p99s on the floor phone against PLT-04's 300 µs for
+    // the whole step (D-130: Geekbench 6 single-core, the iPhone 11's about 1,750 against this laptop's 2,100–2,150, published;
+    // ×1.200–1.229, derived). The half-step damper (1.15's candidate b) is flown in the commit before the remedy's.
     internal static class ContactCostCase
     {
         const double ArmAt = 0.2, Warm = 1, ToolsP99 = 300, PhoneScore = 1750, LaptopLo = 2100, LaptopHi = 2150;
+
+        static readonly string[] Names = { "one pass (before 119)", "the passes (119)" };
 
         sealed class Timed
         {
@@ -42,44 +45,78 @@ namespace Fpv450.FlightBench
                 + $"armed at {ArmAt:F1} s with the sticks at rest, {rounds} rounds; {Power.Describe()}");
             DroneSpec spec = PoweredFlightCase.Drone();
             FlightWorld floor = SoilScenarios.Floor("meadow_sod");
-            bool ok = Scene("the floor: the nominal drone (1 kg) on its four tips in dry meadow sod, still air, no line", seconds, rounds,
-                () => new FlightCore(SoilScenarios.Setup(spec, floor, new Double3(0, SoilScenarios.Standing(spec), 0))));
+            bool ok = Scene("the floor: the nominal drone (1 kg) on its four tips in dry meadow sod, still air, no line", seconds, rounds, onePass =>
+            {
+                FlightSetup setup = SoilScenarios.Setup(spec, floor, new Double3(0, SoilScenarios.Standing(spec), 0));
+                setup.ContactsInOnePass = onePass;
+                return new FlightCore(setup);
+            });
             MapWorld map = MapWorld.Load(RangeScenarios.Root, HeavyFlight.Map);
             ok &= Scene($"the heavy case's start: {HeavyFlight.Map}'s legs-on start point, {HeavyFlight.Payload:F1} kg, legs on, Severe wind, Severe rain, the line on, "
-                + "standing in the spawn's grass", seconds, rounds, () => new FlightCore(new HeavyFlight(spec, map).Setup));
-            Console.WriteLine(ok ? "contact-cost: PASS (every timed step touched and took the passes, nothing allocated, every round the same bits)"
-                : "contact-cost: FAIL (a timed step did not touch or took one pass, a step allocated, or the rounds differ)");
+                + "standing in the spawn's grass", seconds, rounds, onePass =>
+                {
+                    FlightSetup setup = new HeavyFlight(spec, map).Setup;
+                    setup.ContactsInOnePass = onePass;
+                    return new FlightCore(setup);
+                });
+            Console.WriteLine(ok ? "contact-cost: PASS (every timed step touched, in the passes where flown so, nothing allocated, each step's rounds the same bits)"
+                : "contact-cost: FAIL (a timed step did not touch or took the wrong passes, a step allocated, or a step's rounds differ)");
             return ok;
         }
 
-        static bool Scene(string name, double seconds, int rounds, Func<FlightCore> build)
+        static bool Scene(string name, double seconds, int rounds, Func<bool, FlightCore> build)
         {
             Console.WriteLine($"## {name}");
             int steps = (int)(seconds / FlightCore.Dt + 0.5);
-            var t = new Timed { Ticks = new long[steps * rounds] };
-            for (int r = 0; r < rounds; r++) Fly(build(), steps, t);
+            var runs = new Timed[2];
+            for (int c = 0; c < 2; c++) runs[c] = new Timed { Ticks = new long[steps * rounds] };
+            for (int r = 0; r < rounds; r++)
+                for (int k = 0; k < 2; k++)
+                {
+                    int c = (k + r) % 2;
+                    Fly(build(c == 0), steps, runs[c]);
+                }
+            bool ok = true;
             double us = 1e6 / Stopwatch.Frequency;
-            var times = new double[t.Count];
-            double sum = 0;
-            for (int k = 0; k < t.Count; k++)
+            double[] stepMean = new double[2], stepP99 = new double[2], forceMean = new double[2], forceP99 = new double[2];
+            for (int c = 0; c < 2; c++)
             {
-                times[k] = t.Ticks[k] * us;
-                sum += times[k];
+                Timed t = runs[c];
+                var times = new double[t.Count];
+                double sum = 0;
+                for (int k = 0; k < t.Count; k++)
+                {
+                    times[k] = t.Ticks[k] * us;
+                    sum += times[k];
+                }
+                Array.Sort(times);
+                stepMean[c] = sum / t.Count;
+                stepP99[c] = times[(t.Count * 99 + 99) / 100 - 1];
+                PhaseTime f = t.Phases.Summary(StepPhase.Forces);
+                forceMean[c] = f.MeanUs;
+                forceP99[c] = f.P99Us;
+                ok &= t.Touching == t.Count && t.InPasses == (c == 0 ? 0 : t.Count) && t.Allocated == 0 && t.Same;
             }
-            Array.Sort(times);
-            double stepMean = sum / t.Count, stepP99 = times[(t.Count * 99 + 99) / 100 - 1];
-            PhaseTime f = t.Phases.Summary(StepPhase.Forces);
-            Console.WriteLine("  | steps (touching, in passes) | contact phase mean / p99, µs | whole step mean / p99, µs | allocated after the first step |");
-            Console.WriteLine("  |---|---|---|---|");
-            Console.WriteLine($"  | {t.Count} ({t.Touching}, {t.InPasses}) | {f.MeanUs:F1} / {f.P99Us:F1} | {stepMean:F1} / {stepP99:F1} | {t.Allocated} B |");
+            Console.WriteLine("  | Step | steps (touching, in passes) | contact phase mean / p99, µs | × one pass | whole step mean / p99, µs | × one pass | allocated after the first step |");
+            Console.WriteLine("  |---|---|---|---|---|---|---|");
+            for (int c = 0; c < 2; c++)
+                Console.WriteLine($"  | {Names[c]} | {runs[c].Count} ({runs[c].Touching}, {runs[c].InPasses}) | {forceMean[c]:F1} / {forceP99[c]:F1} "
+                    + $"| {forceMean[c] / forceMean[0]:F2} / {forceP99[c] / forceP99[0]:F2} | {stepMean[c]:F1} / {stepP99[c]:F1} "
+                    + $"| {stepMean[c] / stepMean[0]:F2} / {stepP99[c] / stepP99[0]:F2} | {runs[c].Allocated} B |");
             double lo = LaptopLo / PhoneScore, hi = LaptopHi / PhoneScore;
-            Console.WriteLine($"  the floor phone (D-130, derived: the laptop's time ×{lo:F3}–{hi:F3}): the contact phase's p99 {f.P99Us * lo:F0}–{f.P99Us * hi:F0} µs, "
-                + $"the whole step's p99 {stepP99 * lo:F0}–{stepP99 * hi:F0} µs against PLT-04's {ToolsP99:F0}: "
-                + (stepP99 * hi <= ToolsP99 ? "under" : stepP99 * lo > ToolsP99 ? "OVER" : "ON THE LINE"));
-            Console.WriteLine($"  the step records' hash 0x{t.Hash:X16} in round 1, {(t.Same ? "the same in every round" : "DIFFERENT in a later round")}");
-            Console.WriteLine($"  the phases (the core's own timer, {rounds} rounds pooled):");
-            ReplayStepCase.PhaseTable(t.Phases);
-            return t.Touching == t.Count && t.InPasses == t.Count && t.Allocated == 0 && t.Same;
+            for (int c = 0; c < 2; c++)
+                Console.WriteLine($"  the floor phone (D-130, derived: the laptop's time ×{lo:F3}–{hi:F3}), {Names[c]}: the contact phase's p99 {forceP99[c] * lo:F0}–{forceP99[c] * hi:F0} µs, "
+                    + $"the whole step's p99 {stepP99[c] * lo:F0}–{stepP99[c] * hi:F0} µs against PLT-04's {ToolsP99:F0}: "
+                    + (stepP99[c] * hi <= ToolsP99 ? "under" : stepP99[c] * lo > ToolsP99 ? "OVER" : "ON THE LINE"));
+            for (int c = 0; c < 2; c++)
+                Console.WriteLine($"  {Names[c]}: the step records' hash 0x{runs[c].Hash:X16} in round 1, {(runs[c].Same ? "the same in every round" : "DIFFERENT in a later round")}");
+            Console.WriteLine($"  the phases of each step (the core's own timer, {rounds} rounds pooled):");
+            for (int c = 0; c < 2; c++)
+            {
+                Console.WriteLine($"  {Names[c]}:");
+                ReplayStepCase.PhaseTable(runs[c].Phases);
+            }
+            return ok;
         }
 
         // One flight on a fresh core: Warm s untimed, then `steps` timed into run (its phases, its steps' times, the touching and

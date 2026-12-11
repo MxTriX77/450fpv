@@ -136,6 +136,7 @@ namespace Fpv450.Sim.Log
             "StemAir", "StemWash",
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
+            "ContactsInOnePass", // w26-contact-step 1.15, in its own entry (TagPasses)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
         };
 
@@ -371,6 +372,10 @@ namespace Fpv450.Sim.Log
         /// as the storm preset's start_in_burst: a storm log without the name flew it (every model before 117).</summary>
         public bool StormWithoutBurstStart;
 
+        /// <summary>Every step's contacts in one pass (FlightSetup.ContactsInOnePass, w26-contact-step 1.15; its own entry, TagPasses):
+        /// a log without the entry flew it (every model before 119).</summary>
+        public bool ContactsInOnePass;
+
         /// <summary>The contacts; null for none.</summary>
         public ContactSpec Contacts;
 
@@ -449,6 +454,8 @@ namespace Fpv450.Sim.Log
         const ushort TagSockets = 41;
         // w26-contact-step 1.17: a part inside a layer's piece presses the face it came in by.
         const ushort TagLayerFace = 42;
+        // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2).
+        const ushort TagPasses = 44;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -535,6 +542,7 @@ namespace Fpv450.Sim.Log
                 RainWithoutStorm = setup.RainWithoutStorm,
                 StormParameters = core.Wind.Storm != null ? core.Wind.Storm.Preset.Named() : new NamedValue[0],
                 StormWithoutBurstStart = setup.StormWithoutBurstStart,
+                ContactsInOnePass = setup.ContactsInOnePass,
                 CameraPosition = setup.CameraPosition,
                 Contacts = setup.Contacts?.Clone(),
                 Asymmetry = setup.Asymmetry?.Clone(),
@@ -697,6 +705,7 @@ namespace Fpv450.Sim.Log
                 Rain = Rain,
                 RainWithoutStorm = RainWithoutStorm,
                 StormWithoutBurstStart = StormWithoutBurstStart,
+                ContactsInOnePass = ContactsInOnePass,
                 CameraPosition = CameraPosition,
                 Contacts = Contacts?.Clone(),
                 Asymmetry = Asymmetry?.Clone(),
@@ -1653,6 +1662,9 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.LayerFace);
             });
+            // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 119), an entry of
+            // its own (no format change): the switch that flies one pass. A log without it flew one pass.
+            Entry(w, TagPasses, e => e.Write(ContactsInOnePass));
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1711,7 +1723,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawPasses = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1910,6 +1922,10 @@ namespace Fpv450.Sim.Log
                                 if (Contacts?.Legs != null) Contacts.Legs.Play = play;
                             }
                         }
+                        break;
+                    case TagPasses:
+                        sawPasses = true;
+                        ContactsInOnePass = r.ReadBoolean();
                         break;
                     case TagLayerFace:
                         sawLayerFace = true;
@@ -2378,6 +2394,8 @@ namespace Fpv450.Sim.Log
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
             // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
+            // Before w26-contact-step 1.15 (model 119) a step that touched ran the contacts and the rigid body once.
+            if (!sawPasses) ContactsInOnePass = true;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

@@ -84,6 +84,11 @@ namespace Fpv450.Sim.Flight
         /// only when the flight carries the storm. The header's storm entry records it as the preset's start_in_burst.</summary>
         public bool StormWithoutBurstStart;
 
+        /// <summary>Every step's contacts and rigid body in one pass (ContactModel.OnePass): the step of every model before 119, the
+        /// known-wrong of w26-contact-step 1.15 (D-163) and the kept audits' switch. The header records it in its own entry (tag 44;
+        /// a log without the entry flew it).</summary>
+        public bool ContactsInOnePass;
+
         /// <summary>The camera's lens, body m (drone.json's camera block, DroneSpec.CameraPosition): where the feed's air
         /// velocity at the camera is taken. The body's origin by default.</summary>
         public Double3 CameraPosition;
@@ -482,7 +487,8 @@ namespace Fpv450.Sim.Flight
             if (setup.Contacts != null)
             {
                 Contact.Moisture moisture = Contact.SurfaceTable.MoistureOf(setup.Rain);
-                _contacts = new Contact.ContactModel(setup.Contacts, World, _mass.Properties.Mass, moisture, random: Random);
+                _contacts = new Contact.ContactModel(setup.Contacts, World, _mass.Properties.Mass, moisture, random: Random)
+                    { OnePass = setup.ContactsInOnePass };
                 // Props are parts at rest (p7f-damage 1.3b): a resting rotor's blades are contact shapes from the first Sense.
                 if (_propulsion != null && setup.Propulsion.Rotor != null && setup.Contacts.BladeStrikes && setup.Contacts.BladeRest)
                 {

@@ -290,6 +290,10 @@ namespace Fpv450.Sim.Contact
         double _pass;                   // the pass Forces is called at: _dt, or a step's passes' share of it (Step)
         bool _lastPass = true;          // Forces is the step's last pass: the bells' step into the rotors (Step)
         int _passUnits;                 // the impact window's count a pass takes off it: SubSteps a whole step, 1 a pass of Step's
+
+        /// <summary>Every step in one pass (Passes 1): the step of every model before 119, the known-wrong of w26-contact-step 1.15
+        /// and the kept audits' switch (FlightSetup.ContactsInOnePass, the header's entry 44).</summary>
+        public bool OnePass;
         readonly byte[] _plane;         // a support's ground the passes read, by shape: 0 none (a hole), Sampled or Swept (Redepth)
         readonly StaticContact[] _buf = new StaticContact[Buffer];
         int _mostContacts, _lostContacts; // the most one sweep has found, and the contacts dropped so far (MostContacts, LostContacts)
@@ -4164,11 +4168,12 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The passes the step from s takes (design §4.3): SubSteps when a pair touches, or a support's ground or a pair lies within
         /// PassReach of touching at the step's end on its closing speed now, or a leg's tip or half-skid is in its soil, or a corner
-        /// clings to a wet layer; else 1, the step of every model before 119 (a step in the air keeps its bits).
+        /// clings to a wet layer; else, and always with OnePass, 1: the step of every model before 119 (a step in the air keeps its bits).
         /// </summary>
         public int Passes(in FlightState s)
         {
             const int n = SubSteps;
+            if (OnePass) return 1;
             for (int c = 0; c < 4; c++)
                 if (_tips != null && _tips[c].Engaged || _skids != null && _skids[c].Engaged || _cling != null && _cling[c] > 0) return n;
             for (int k = 0; k < _supports.Length; k++)
