@@ -1174,8 +1174,15 @@ namespace Fpv450.Sim.Log
         ///    0.05·L10); a bearing that spends it logs MotorDamaged band 9 (upper) or 10 (lower). Logged as ContactSpec.BearingPull
         ///    with the lives' spread in its own header entry (46); a log without it flew 117's bearings. A flight with no lost
         ///    material and no bent shaft steps as 117 did.
+        /// 119: the gusts are intermittent (w27-pilot-flight 1.5, w27-gusts design 2, on
+        ///    118). The open modes carry a lognormal multiplicative cascade (WindCascade, Kolmogorov 1962): each mode's horizontal
+        ///    and vertical amplitude times its octave's multiplier below the point's own scale's root, of unit mean square,
+        ///    drifting with the modes (stream wind.cascade, counter-based), μ = 0.25 (assumed, published 0.2–0.3). Logged as the
+        ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
+        ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 118's turbulence (117's) bit for bit. A flight in
+        ///    still or steady air, or in the one-scale field, steps as 118 did; every flight in a pilot's level moves.
         /// </summary>
-        public const int ModelVersion = 118;
+        public const int ModelVersion = 119;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

@@ -524,21 +524,26 @@ namespace Fpv450.Sim.Tests
         // Model 88 (w7-farmland-wind 1.2, the wake grid's version 2): re-pinned; with version 1 it is the pin before.
         // p7c-wind design 16 (the field's turbulence by height): re-pinned; with the one-scale field (WindSetup.OneScale) it is model
         // 98's pin, and with version 1 too the pin before (every kept audit flies the one-scale field).
-        const ulong PinnedMapWind = 0xF32F96472E7803E6UL, PinnedMapWindModel98 = 0x5406364FFBB28D46UL, PinnedMapWindVersion1 = 0x0EF8A67AC398C411UL;
+        // Model 119 (w27-pilot-flight 1.5, the gusts' lognormal cascade): re-pinned; with model 117's air, the Gaussian field
+        // (WindSetup.Gaussian), it is model 117's pin, so the cascade is the whole move.
+        const ulong PinnedMapWind = 0xD0759F4E5916493CUL, PinnedMapWindModel117 = 0xF32F96472E7803E6UL, PinnedMapWindModel98 = 0x5406364FFBB28D46UL,
+            PinnedMapWindVersion1 = 0x0EF8A67AC398C411UL;
 
         [Test]
         public void TheMapsWindIsTheSameBitsOnEveryRuntime()
         {
             Assert.That(WindOverMap(WakeGrid.Version, true), Is.EqualTo(PinnedMapWindModel98), "the one-scale field: model 98's");
             Assert.That(WindOverMap(1, true), Is.EqualTo(PinnedMapWindVersion1), "the wake grid's version 1 on the one-scale field");
+            Assert.That(WindOverMap(WakeGrid.Version, false, true), Is.EqualTo(PinnedMapWindModel117), "the Gaussian field: model 117's");
             Assert.That(WindOverMap(WakeGrid.Version, false), Is.EqualTo(PinnedMapWind), "the field by height");
         }
 
-        static ulong WindOverMap(int version, bool oneScale)
+        static ulong WindOverMap(int version, bool oneScale, bool gaussian = false)
         {
             WindSetup setup = WindSetup.ForMap(Map, WindLevel.Severe);
             setup.Wakes.Version = version;
             setup.OneScale = oneScale;
+            setup.Gaussian = gaussian;
             using var wind = new WindField(setup, new FlightRandom(21));
             Double3[] points =
             {
@@ -988,22 +993,26 @@ namespace Fpv450.Sim.Tests
         // EditMode run on Mono (the same test), as PinnedMapWind: the body's origin 0.75 m over the floor of the leg's middle. Since
         // w7-farmland-wind 1.2 (model 88) the field around the run carries the wake grid's version 2; with version 1 it is
         // the pin before (the audit: the wake grid is the whole move). p7c-wind design 16: re-pinned; with the one-scale field it is
-        // model 98's pin, and with version 1 too the pin before.
-        const ulong PinnedCutWind = 0x26DB2FBB90A366AAUL, PinnedCutWindModel98 = 0x3A0EDD30EF795FB3UL, PinnedCutWindVersion1 = 0xC73E7B7D2F312D6EUL;
+        // model 98's pin, and with version 1 too the pin before. Model 119 (w27-pilot-flight 1.5, the cascade): re-pinned; with the
+        // Gaussian field (WindSetup.Gaussian) it is model 117's pin.
+        const ulong PinnedCutWind = 0x3FCA40ED8D1AAC09UL, PinnedCutWindModel117 = 0x26DB2FBB90A366AAUL, PinnedCutWindModel98 = 0x3A0EDD30EF795FB3UL,
+            PinnedCutWindVersion1 = 0xC73E7B7D2F312D6EUL;
 
         [Test]
         public void TheCutsWindIsTheSameBitsOnEveryRuntime()
         {
             Assert.That(CutWind(WakeGrid.Version, true), Is.EqualTo(PinnedCutWindModel98), "the one-scale field: model 98's");
             Assert.That(CutWind(1, true), Is.EqualTo(PinnedCutWindVersion1), "the wake grid's version 1 on the one-scale field");
+            Assert.That(CutWind(WakeGrid.Version, false, true), Is.EqualTo(PinnedCutWindModel117), "the Gaussian field: model 117's");
             Assert.That(CutWind(WakeGrid.Version, false), Is.EqualTo(PinnedCutWind), "the field by height");
         }
 
-        static ulong CutWind(int version, bool oneScale)
+        static ulong CutWind(int version, bool oneScale, bool gaussian = false)
         {
             WindSetup setup = WindSetup.ForMap(Map, WindLevel.Severe);
             setup.Wakes.Version = version;
             setup.OneScale = oneScale;
+            setup.Gaussian = gaussian;
             using var wind = new WindField(setup, new FlightRandom(21));
             Double3 o = Leg + new Double3(0, -0.75, 0);
             Double3[] points =

@@ -796,7 +796,7 @@ namespace Fpv450.Sim.Tests
             Assert.That((back.InputIntervals.BinUs, back.InputIntervals.Count, back.InputIntervals.SumUs, back.InputIntervals.MinUs, back.InputIntervals.MaxUs),
                 Is.EqualTo((100, 5L, 31980L, 950L, 25000L)));
             Assert.That(back.InputIntervals.PercentileUs(50), Is.EqualTo(2100), "the bin of 2010 us");
-            Assert.That(back.Streams, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence", "imu.noise", "test.parameter" }),
+            Assert.That(back.Streams, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence", "wind.cascade", "imu.noise", "test.parameter" }),
                 "the board's gyro opens imu.noise at its construction (w26-pid-wobble 1.2)");
             Assert.That(back.Draws.Length, Is.EqualTo(3), "the wind's two and the test's");
             for (int i = 0; i < 2; i++) Assert.That(back.Draws[i], Is.EqualTo(core.Random.Draws[i]), "wind draw " + i);
@@ -811,8 +811,9 @@ namespace Fpv450.Sim.Tests
             }
             Assert.That((back.WindModel, back.Wind), Is.EqualTo(("field", setup.Wind)));
             Assert.That(back.WindParameters, Is.EqualTo(LogHeader.PresetOf(WindLevel.Windy)));
-            Assert.That(back.WindParameters.Length, Is.EqualTo(40), "every field of the preset but its level");
+            Assert.That(back.WindParameters.Length, Is.EqualTo(43), "every field of the preset but its level");
             Assert.That(back.Wind.OneScale, Is.False, "the field by height (p7c-wind design 16)");
+            Assert.That(back.Wind.Gaussian, Is.False, "the intermittent field (w27-gusts design 2)");
 
             // The one-scale field (design 16's known-wrong) is named in the preset and restored by a replay.
             FlightSetup oneScale = Setup(spec);
@@ -821,6 +822,15 @@ namespace Fpv450.Sim.Tests
             Assert.That(wrong.Wind.OneScale, Is.True);
             Assert.That(wrong.WindParameters, Is.EqualTo(LogHeader.PresetOf(WindLevel.Windy, true)));
             Assert.That(wrong.ToSetup(oneScale.World, new List<string>()).Wind.OneScale, Is.True, "a replay flies the one-scale field");
+
+            // The Gaussian field (design 2's known-wrong, model 117's turbulence) likewise, by the preset's intermittency_exponent 0.
+            FlightSetup gaussian = Setup(spec);
+            gaussian.Wind.Gaussian = true;
+            LogHeader plain = LogHeader.Read(new MemoryStream(LogHeader.For(gaussian, new FlightCore(gaussian)).Encode()));
+            Assert.That((plain.Wind.Gaussian, plain.Wind.OneScale), Is.EqualTo((true, false)));
+            Assert.That(plain.WindParameters, Is.EqualTo(LogHeader.PresetOf(WindLevel.Windy, false, true)));
+            Assert.That(plain.ToSetup(gaussian.World, new List<string>()).Wind.Gaussian, Is.True, "a replay flies the Gaussian field");
+            Assert.That(wrong.Wind.Gaussian, Is.False, "the one-scale field is Gaussian by its own name");
 
             var problems = new List<string>();
             back.ReadSettings(out FcSettings read, problems);

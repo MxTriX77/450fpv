@@ -225,6 +225,13 @@ namespace Fpv450.FlightBench
                 residual.Append($" {LoopScenario.AxisNames[a]} {Stat(held, r => r.ResidualStd[axis], "F3")}° (kurtosis {Stat(held, r => r.ResidualKurtosis[axis], "F2")});");
             }
             Console.WriteLine($"    the footage's residual (σ {GustScenario.ResidualSigma:F1} s, K§8.6 T1/T2/T5, T9):{residual}");
+            var kicks = new System.Text.StringBuilder();
+            for (int a = 0; a < 3; a++)
+            {
+                int axis = a;
+                kicks.Append($" {LoopScenario.AxisNames[a]} {Stat(held, r => 100 * r.ResidualBeyond3[axis], "F2")} % of the time, {Stat(held, r => r.ResidualKicks3[axis], "F2")}/min;");
+            }
+            Console.WriteLine($"    its kicks past 3σ (a Gaussian's 0.27 % of the time):{kicks}");
             if (first.Air != GustScenario.Air.Still)
                 Console.WriteLine($"    the along-wind air's integral time {Stat(held, r => r.WindTime, "F2")} s; L(z)/U at the reference height's mean {Stat(held, r => r.WindTimeAtReference, "F2")} s, "
                     + $"at the height's own mean {Stat(held, r => r.WindTimeAtLocal, "F2")} s; kurtosis of the axial air at a hub {Stat(held, r => r.AxialKurtosis, "F2")}, "

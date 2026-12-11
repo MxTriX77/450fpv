@@ -124,6 +124,22 @@ namespace Fpv450.Sim.Wind
         /// energy below a quarter of the knee is 0.02 % of σ²).</summary>
         public double LongestFraction;
 
+        // ---- the gusts' intermittency (w27-gusts design 2, WindCascade) ----
+
+        /// <summary>μ, K62's intermittency exponent: ln ε_r has the variance μ·ln(L/r) (assumed 0.25, published 0.2–0.3:
+        /// Anselmet, Gagne, Hopfinger and Antonia 1984; Frisch 1995; Katul, Parlange and Chu 1994 in the surface layer; recalled,
+        /// not re-read). The open modes' lognormal cascade (WindCascade) carries it, the variance kept. 0 is the Gaussian field
+        /// (model 117's, the known-wrong: WindSetup.Gaussian); the one-scale field is model 98's, Gaussian too.</summary>
+        public double IntermittencyExponent;
+
+        /// <summary>Each cascade step's multiplier field's plane waves (assumed: 4 make its two moments the lognormal's within
+        /// 0.05 % of the variance, s⁴/N a step, and keep its cost near a third of the open modes').</summary>
+        public int CascadeWaves;
+
+        /// <summary>The cascade's root wavenumber times the point's scale (derived: von Kármán's energy spectrum peaks at
+        /// (1.339·k·L)² = 12/5, so k·L = √2.4/1.339 = 1.157: the energy-containing eddies, which feed the cascade).</summary>
+        public double CascadeRootOverScale;
+
         // ---- the wakes' eddies (K§6.7 layer 3, with 1.3's wake grid) ----
 
         /// <summary>The wakes' eddies' wavelengths over the obstacle's height (assumed: clip P's belt eddies 5–20 m apart,
@@ -201,6 +217,9 @@ namespace Fpv450.Sim.Wind
             Modes = 138;
             ShortestWavelength = 0.5;
             LongestFraction = 0.25;
+            IntermittencyExponent = 0.25;
+            CascadeWaves = 4;
+            CascadeRootOverScale = DetMath.Sqrt(2.4) / WindField.Knee;
             WakeEddyMin = 0.6;
             WakeEddyMax = 2.4;
             WakeModes = 24;
@@ -246,13 +265,22 @@ namespace Fpv450.Sim.Wind
         public double Displacement => DisplacementRatio * CoverHeight;
 
         /// <summary>The one-scale field of this preset (model 98's, design 16's known-wrong and the kept audits' field):
-        /// HorizontalScale and VerticalScale at every height, σ_w/σ_u MIL-HDBK-1797's at 35 m (0.594), the 1 m taper.</summary>
+        /// HorizontalScale and VerticalScale at every height, σ_w/σ_u MIL-HDBK-1797's at 35 m (0.594), the 1 m taper, Gaussian.</summary>
         public WindPreset OneScale()
         {
             WindPreset p = this;
             p.HeightScaled = false;
             p.VerticalRatio = 0.594;
             p.TaperHeight = 1;
+            p.IntermittencyExponent = 0;
+            return p;
+        }
+
+        /// <summary>The Gaussian field of this preset (w27-gusts design 2's known-wrong, model 117's turbulence): the cascade off.</summary>
+        public WindPreset Gaussian()
+        {
+            WindPreset p = this;
+            p.IntermittencyExponent = 0;
             return p;
         }
 
@@ -279,6 +307,8 @@ namespace Fpv450.Sim.Wind
                 || !(Intensity >= 0) || !(VerticalRatio >= 0) || !(HorizontalScale > 0) || !(VerticalScale > 0) || Modes < 1
                 || !(HorizontalScaleOverHeight > 0) || !(VerticalScaleOverHeight > 0)
                 || !(ShortestWavelength > 0) || !(LongestFraction > 0) || !(WakeEddyMin > 0 && WakeEddyMax >= WakeEddyMin) || WakeModes < 1
+                || !(IntermittencyExponent >= 0 && IntermittencyExponent <= 0.5)
+                || IntermittencyExponent > 0 && (!HeightScaled || CascadeWaves < 1 || CascadeWaves > 64 || !(CascadeRootOverScale > 0))
                 || !(CanopySigmaU >= 0) || !(CanopySigmaV >= 0) || !(CanopySigmaW >= 0) || !(CanopyScaleU > 0) || !(CanopyScaleW > 0)
                 || CanopyModes < 1 || !(CanopyConvection >= 0) || !(CanopyDecay >= 0) || !(BlendingHeights > 2) || !(CanopyEdge > 0)
                 || !(MeanderSigmaDeg >= 0) || !(MeanderTau > 0)
@@ -316,7 +346,10 @@ namespace Fpv450.Sim.Wind
     ///   a function of the band's index plus the scale's log over the band step: one table of the unit band amplitude on
     ///   that grid, read and interpolated at index m + s, s from the profile's own log. Frozen and advected with the mean
     ///   wind (Taylor): the phase is κ·(x − X(t)) + φ, X(t) the drift. Each component is bounded by the largest sum of its
-    ///   modes' amplitudes at any height (Bound). Tapered to 0 at d over TaperHeight.
+    ///   modes' amplitudes at any height (Bound). Tapered to 0 at d over TaperHeight. Intermittent (w27-gusts design 2,
+    ///   WindCascade): each mode's horizontal and vertical amplitude times its octave's lognormal multiplier below the point's
+    ///   own scale's root, of unit mean square, drifting with the modes (wind.cascade's draws); IntermittencyExponent 0 is model
+    ///   117's Gaussian sum, bit for bit.
     /// - **The wakes** (p7c-wind 1.5), when the setup has obstacles (WakeLayout): 1.3's wake grid of them on its worker
     ///   (WakeGridWorker), stepped with the direction's bearing at each step and sampled at each point at its height over
     ///   the ground under the body. Its speed scales the mean along the wind (below 0 the flow reverses); its turbulence
@@ -407,6 +440,9 @@ namespace Fpv450.Sim.Wind
         readonly double[] _unit, _rise; // the table and each row's rise to the next
         readonly double _perStep, _hA, _hB, _wA, _wB, _sTop;
 
+        // The open modes' intermittency (w27-gusts design 2), or null for the Gaussian field (μ 0, or the one-scale field).
+        readonly WindCascade _cascade;
+
         // The wakes: the worker and the eddies' unit wave directions, 2π/λ over H, unit amplitudes, phases and each step's
         // offset −κ̂·X(t).
         readonly WakeGridWorker _wakes;
@@ -455,6 +491,7 @@ namespace Fpv450.Sim.Wind
         {
             bool level = setup.Level != WindLevel.Still && setup.Level != WindLevel.Steady;
             WindPreset preset = setup.OneScale && level ? given.OneScale() : given;
+            if (setup.Gaussian && level) preset = preset.Gaussian();
             Setup = setup;
             Preset = preset;
             if (storm != null && !level) throw new ArgumentException("a storm needs a pilot's level", nameof(storm));
@@ -586,14 +623,24 @@ namespace Fpv450.Sim.Wind
                 }
                 _rise = new double[_unit.Length];
                 for (int j = 0; j + 1 < _unit.Length; j++) _rise[j] = _unit[j + 1] - _unit[j];
+                if (preset.IntermittencyExponent > 0)
+                {
+                    // The open modes' cascade (w27-gusts design 2) on the table's rows: a row is the bands' log step of scale,
+                    // and the top row's scale is the largest, the cascade's root octave.
+                    SeedStream cascade = random.Open("wind.cascade");
+                    _cascade = new WindCascade(cascade, _wave, preset.IntermittencyExponent, preset.CascadeWaves, preset.CascadeRootOverScale,
+                        lo * DetMath.Exp(_sTop * step), _sTop, step / DetMath.Log(2));
+                }
                 // Each component's bound: the largest sum of its modes' amplitudes at any grid row (an interpolated row's sum
-                // lies between its neighbours').
+                // lies between its neighbours'); with the cascade, over each row and the next, each mode's larger amplitude
+                // times its largest multiplier for the next row's root (the larger scale's, the longer cascade: WindCascade.Most).
                 for (int j = 0; j < rows; j++)
                 {
                     double x = 0, y = 0, w = 0;
                     for (int m = 0; m < modes; m++)
                     {
                         double a = _unit[m + j];
+                        if (_cascade != null) a = DetMath.Max(a, _unit[m + j + 1]) * _cascade.Most(m, _cascade.Place(j + 1));
                         x += DetMath.Abs(a * _pol[m].X);
                         y += DetMath.Abs(a * _pol[m].Y);
                         w += DetMath.Abs(a * _pol[m].Z);
@@ -707,6 +754,7 @@ namespace Fpv450.Sim.Wind
             if (_gainAt != null) _gain = _gainAt[j] + (_gainAt[k] - _gainAt[j]) * f; // a storm's (1 without one)
             for (int m = 0; m < _wave.Length; m++)
                 _offset[m] = _phase[m] - (_wave[m].X * _drift.X + _wave[m].Z * _drift.Z);
+            _cascade?.Begin(_drift);
             if (_canopies != null) foreach (CanopyFlow c in _canopies) c.Begin(_drift);
             if (_wakes != null)
             {
@@ -848,6 +896,7 @@ namespace Fpv450.Sim.Wind
         {
             double sh = DetMath.Min(DetMath.Max(lambda * _perStep + _hA, _hB), _sTop);
             double sw = DetMath.Min(DetMath.Max(lambda * _perStep + _wA, _wB), _sTop);
+            if (_cascade != null) return Cascaded(point, sh, sw);
             int jh = (int)sh, jw = (int)sw;
             double th = sh - jh, tw = sw - jw, x = 0, y = 0, z = 0;
             Double3[] wave = _wave, pol = _pol;
@@ -865,6 +914,36 @@ namespace Fpv450.Sim.Wind
             }
             return new Double3(x, y, z);
         }
+
+        // The height-scaled modes with the cascade (w27-gusts design 2, WindCascade): each mode's horizontal part times its node's
+        // multiplier from the horizontal scale's root, its vertical part from the vertical's, at the step's drift.
+        Double3 Cascaded(in Double3 point, double sh, double sw)
+        {
+            int nodes = _cascade.Steps + 1;
+            Span<double> eh = stackalloc double[nodes];
+            Span<double> ew = stackalloc double[nodes];
+            _cascade.Nodes(point, sh, sw, true, default, eh, ew);
+            int jh = (int)sh, jw = (int)sw;
+            double th = sh - jh, tw = sw - jw, x = 0, y = 0, z = 0;
+            Double3[] wave = _wave, pol = _pol;
+            double[] unit = _unit, rise = _rise, offset = _offset;
+            int[] node = _cascade.Node;
+            for (int m = 0; m < wave.Length; m++)
+            {
+                Double3 k = wave[m];
+                double cos = DetMath.Cos(k.X * point.X + k.Y * point.Y + k.Z * point.Z + offset[m]);
+                int ih = m + jh, iw = m + jw, n = node[m];
+                double hc = (unit[ih] + th * rise[ih]) * eh[n] * cos, wc = (unit[iw] + tw * rise[iw]) * ew[n] * cos;
+                Double3 c = pol[m];
+                x += c.X * hc;
+                y += c.Y * wc;
+                z += c.Z * hc;
+            }
+            return new Double3(x, y, z);
+        }
+
+        /// <summary>The field's open-mode cascade (w27-gusts design 2), or null for the Gaussian field.</summary>
+        public WindCascade Cascade => _cascade;
 
         /// <summary>The terrain's hills and steps the field carries, or null over a plane.</summary>
         public HillFlow Hills => _hills;

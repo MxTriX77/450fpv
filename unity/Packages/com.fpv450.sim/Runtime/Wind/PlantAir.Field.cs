@@ -1,3 +1,5 @@
+using System;
+
 namespace Fpv450.Sim.Wind
 {
     /// <summary>
@@ -65,6 +67,26 @@ namespace Fpv450.Sim.Wind
         public int OpenModeCount => _wind.PlantOpenCount;
 
         public void OpenModes(double lambda, PlantMode[] into) => _wind.PlantOpenModes(lambda, into);
+
+        /// <summary>
+        /// The open modes' cascade (w27-gusts design 2, WindCascade), or null for the Gaussian field: an open mode's amplitude at a
+        /// load point p is OpenModes' times its node's multiplier, the horizontal part's from the horizontal root and the vertical
+        /// part's from the vertical one (CascadeRoots of the mean's Lambda). With g_i = a·Σ_n cos(q·p + ψ − q·drift) over step
+        /// i's waves (CascadeWaves, step-major), a root at o = j + f (j = floor(o), at most Steps) gives the nodes E[n] = 1 for
+        /// n ≤ j, E[j + 1] = exp(s·√(1 − f)·g_j − S(1 − f)), and E[i + 1] = E[i]·exp(s·g_i − S(1)) after; s = Sigma, a =
+        /// Amplitude, S = Shift.
+        /// </summary>
+        public WindCascade Cascade => _wind.PlantCascade;
+
+        /// <summary>Each open mode's node on the cascade's octaves (OpenModes' order).</summary>
+        public void OpenModeNodes(int[] into) => Array.Copy(_wind.PlantCascade.Node, into, OpenModeCount);
+
+        /// <summary>The cascade's plane waves, Steps·Waves of them, step-major: each one's wave vector (rad/m) and phase (rad).</summary>
+        public void CascadeWaves(PlantMode[] into) => _wind.PlantCascade.Table(into);
+
+        /// <summary>The cascade's roots at a load point whose profile's log is lambda (PlantMean.Lambda): the horizontal and the
+        /// vertical scale's places on its octaves.</summary>
+        public void CascadeRoots(double lambda, out double horizontal, out double vertical) => _wind.PlantCascadeRoots(lambda, out horizontal, out vertical);
 
         /// <summary>The wooded strips' count, a strip's eddies' count, and its eddies at share 1; returns their convection over the
         /// field's drift.</summary>
