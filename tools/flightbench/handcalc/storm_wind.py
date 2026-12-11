@@ -1,7 +1,8 @@
 """Hand numbers for w23-storm-and-rain design.md 2 (task 1.2): the Severe thunderstorm's wind. The storm's spells
 (bursts, half-strength spells, lulls) from the pilot's bounds and the published records, each level's derived holds, and
 a small Monte Carlo of the spell chain (StormWind.History's law, Python's own random numbers: the statistics, not the
-flight's bits). Run: python tools/flightbench/handcalc/storm_wind.py (prints every number design 2 quotes).
+flight's bits). Run: python tools/flightbench/handcalc/storm_wind.py (prints every number design 2 quotes, and the start's
+statistics w27-pilot-flight 1.1 quotes: D-172, the history starts in a burst's hold).
 Labels: pilot, published, derived, assumed."""
 import math
 import random
@@ -49,44 +50,104 @@ def hold(mean, rng):
     return mean * (HOLD_LEAST + (1 - HOLD_LEAST) * e)
 
 
-def history(u, seconds, rng):
-    """The storm's speed and turn at each second (StormWind.History's law)."""
+def spell_after(kind, level, turn, hold_end, u, rng, top, burst_hold, rest_hold):
+    """The chain's next spell after one of this kind, level and bearing that held to hold_end (design 2.3)."""
+    x = rng.random()
+    if kind == "burst":
+        kind = "lull" if x < 0.5 else "half"
+    else:
+        kind = "burst" if x < BURST_AFTER_REST else ("half" if kind == "lull" else "lull")
+    ramp = RAMP_LO * math.exp(rng.random() * math.log(RAMP_HI / RAMP_LO))
+    if kind == "burst":
+        level = u + BURST_RISE_LEAST + (GUST_RISE - BURST_RISE_LEAST) * rng.random()
+        turn = TURN_MOST * (2 * rng.random() - 1)
+    elif kind == "half":
+        level = top * (HALF_LO + (HALF_HI - HALF_LO) * rng.random())
+    else:
+        level = top * LULL_MOST * rng.random()
+    return (kind, hold_end, ramp, hold_end + ramp + hold(burst_hold if kind == "burst" else rest_hold, rng), level, turn)
+
+
+def history(u, seconds, rng, start="burst", burn_in=10):
+    """The storm's speed and turn at each second (StormWind's law), and the spells that reach into it. The chain starts
+    burn_in cycles before its own second 0 in a burst; start "burst" places the history's second 0 at a point uniform over
+    the held time of the bursts whose holds begin by then (D-172, model 119), "chain" reads from the chain's own second 0
+    (model 116; with burn_in 0, a fresh burst at second 0)."""
     top, _, _, _, _, _, burst_hold, rest_hold = derived(u)
-    t = -10 * CYCLE
-    kind = "burst"
+    t = -burn_in * CYCLE
     level = u + BURST_RISE_LEAST + (GUST_RISE - BURST_RISE_LEAST) * rng.random()
     turn = TURN_MOST * (2 * rng.random() - 1)
-    hold_end = t + hold(burst_hold, rng)
-    from_level, from_turn, ramp_start, ramp = level, turn, t, 0.0
-    spells = []                                  # (kind, ramp start, ramp, hold end, level, turn)
-    speed, turns = [], []
-    for now in range(seconds + 1):
-        while now >= hold_end:
-            x = rng.random()
-            if kind == "burst":
-                kind = "lull" if x < 0.5 else "half"
-            else:
-                kind = "burst" if x < BURST_AFTER_REST else ("half" if kind == "lull" else "lull")
-            from_level, from_turn, ramp_start = level, turn, hold_end
-            ramp = RAMP_LO * math.exp(rng.random() * math.log(RAMP_HI / RAMP_LO))
-            if kind == "burst":
-                level = u + BURST_RISE_LEAST + (GUST_RISE - BURST_RISE_LEAST) * rng.random()
-                turn = TURN_MOST * (2 * rng.random() - 1)
-            elif kind == "half":
-                level = top * (HALF_LO + (HALF_HI - HALF_LO) * rng.random())
-            else:
-                level = top * LULL_MOST * rng.random()
-            hold_end = ramp_start + ramp + hold(burst_hold if kind == "burst" else rest_hold, rng)
-            spells.append((kind, ramp_start, ramp, hold_end, level, turn))
+    chain = [("burst", t, 0.0, t + hold(burst_hold, rng), level, turn)]   # (kind, ramp start, ramp, hold end, level, turn)
+    while chain[-1][3] <= 0:
+        kind, _, _, hold_end, level, turn = chain[-1]
+        chain.append(spell_after(kind, level, turn, hold_end, u, rng, top, burst_hold, rest_hold))
+    origin = 0.0
+    if start == "burst":
+        bursts = [c for c in chain if c[0] == "burst" and c[1] + c[2] <= 0]
+        x = rng.random() * sum(c[3] - c[1] - c[2] for c in bursts)
+        for c in bursts:
+            origin = c[1] + c[2] + min(x, c[3] - c[1] - c[2])
+            if x < c[3] - c[1] - c[2]:
+                break
+            x -= c[3] - c[1] - c[2]
+    speed, turns, k = [], [], 0
+    for i in range(seconds + 1):
+        now = origin + i
+        while now >= chain[k][3]:
+            k += 1
+            if k == len(chain):
+                kind, _, _, hold_end, level, turn = chain[-1]
+                chain.append(spell_after(kind, level, turn, hold_end, u, rng, top, burst_hold, rest_hold))
+        kind, ramp_start, ramp, _, level, turn = chain[k]
         x = (now - ramp_start) / ramp if ramp > 0 else 1.0
         if x >= 1:
             speed.append(level)
             turns.append(turn)
         else:
             s = 0.5 * (1 - math.cos(math.pi * x))
-            speed.append(from_level + (level - from_level) * s)
-            turns.append(from_turn + (turn - from_turn) * s)
-    return speed, turns, [s for s in spells if s[3] > 0]
+            speed.append(chain[k - 1][4] + (level - chain[k - 1][4]) * s)
+            turns.append(chain[k - 1][5] + (turn - chain[k - 1][5]) * s)
+    spells = [(c[0], c[1] - origin, c[2], c[3] - origin, c[4], c[5]) for c in chain if c[3] > origin and c[1] <= origin + seconds]
+    return speed, turns, spells
+
+
+def kinds_over(spells, seconds):
+    """The seconds 0..seconds - 1 in each kind of spell (a spell's ramp counted with it)."""
+    out, k = {"burst": 0, "half": 0, "lull": 0}, 0
+    for i in range(seconds):
+        while spells[k][3] <= i:
+            k += 1
+        out[spells[k][0]] += 1
+    return out
+
+
+def start_statistics(name, u, flights, batches, seconds=600):
+    """D-172's start: whether second 0 is in a burst's hold, and the first seconds' shares against the chain's own (the
+    burst's share and the rests' halves, derived), for model 119's start, model 116's read and a fresh burst at second 0;
+    the scatter of `flights` flights' pooled shares over `batches` batches."""
+    top, _, _, _, share, *_ = derived(u)
+    own = {"burst": share, "half": 0.5 * (1 - share), "lull": 0.5 * (1 - share)}
+    for label, start, burn_in in (("model 119, a burst's hold", "burst", 10), ("model 116, the chain's second 0", "chain", 10),
+                                  ("a fresh burst at second 0", "chain", 0)):
+        rng = random.Random(119)
+        held = calm = 0
+        off = {k: [] for k in own}
+        for _ in range(batches):
+            pooled = {k: 0 for k in own}
+            for _ in range(flights):
+                speed, _, spells = history(u, seconds, rng, start, burn_in)
+                first = spells[0]
+                held += first[0] == "burst" and first[1] + first[2] <= 0 and speed[0] == first[4]
+                calm += speed[0] < 0.35 * u
+                for k, v in kinds_over(spells, seconds).items():
+                    pooled[k] += v
+            for k in own:
+                off[k].append(100 * (pooled[k] / (flights * seconds) - own[k]))
+        n = flights * batches
+        line = ", ".join(f"{k} {sum(v) / len(v):+.2f} (sd {math.sqrt(sum((x - sum(v) / len(v)) ** 2 for x in v) / (len(v) - 1)):.2f})"
+                         for k, v in off.items())
+        print(f"  {name:6s} U {u:5.3f}, {label}: in a burst's hold at second 0 {held / n:.3f}, S(0) under 0.35 U {calm / n:.3f}; "
+              f"the first {seconds} s against the chain's own (burst {share:.4f}, half and lull {0.5 * (1 - share):.4f}), points: {line}")
 
 
 def main():
@@ -143,6 +204,13 @@ def main():
         print(f"         spells: {line}; held time burst {time_in['burst'] / held:.2f}, half {time_in['half'] / held:.2f}, "
               f"lull {time_in['lull'] / held:.2f}; burst-to-burst turn median {changes[len(changes) // 2]:.0f} deg, "
               f"p90 {changes[9 * len(changes) // 10]:.0f} deg")
+
+
+    print()
+    print("the start (w27-pilot-flight 1.1, D-172), 4 batches of 1,000 flights a level (the test's 1,000 flights; the scatter "
+          "is the batches' sd):")
+    for name, u in LEVELS[:3]:
+        start_statistics(name, u, 1000, 4)
 
 
 if __name__ == "__main__":
