@@ -40,12 +40,12 @@ Fpv450.Sim.Tests.LiftoffCutTests.TheLeanMovesTheChanceAsThePilotSays
 Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 # w26-contact-step 1.15 (model 120, D-163): off the list, the five ContactStepTests drops 1.1 held (the 1 ms step against its 1/16 ms
 # run on rigid ground and saturated sod): a step that touches runs in ContactModel's four passes, and every drop lands within its
-# tolerance (at worst a peak 0.8 %, a rebound 1.3 %, a slide 1.0 mm). Its goldens are re-recorded in the same unit. On the list, red by
-# the passes: each passes with FlightSetup.ContactsInOnePass on the same build (a temporary default; it flies the line's 119 bit for
-# bit). A defect of the passes as built, to find before the remedy merges: range #154 Slide gives 1.64 J more than the contacts took
-# (0.1 J tolerance; 1.95 J summed pass by pass). Its depth jumps are the front rotors' blades, placed once a step 0.9-13.5 mm deep
-# in a rigid face; sweeping every pass instead of Redepth takes it to 0.099 J.
-Fpv450.Sim.Tests.SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot
+# tolerance (at worst a peak 0.8 %, a rebound 1.3 %, a slide 1.0 mm). Its goldens are re-recorded in the same unit. Its follow-up
+# (still model 120): off the list, SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot. Range #154 Slide gave 5.43 J
+# more than the contacts took: a rotor back at rest with its blades inside a rigid face met them anew with no slack (7.6 J loaded
+# at no work's cost). A blade back at rest inside what it lay in now keeps that overlap as its slack; #154 Slide reads 0.000 J. On
+# the list, red by the passes: each passes with FlightSetup.ContactsInOnePass on the same build (a temporary default; it flies the
+# line's 119 bit for bit).
 # Known-wrongs that lose their teeth in passes (each asserts an older law fails, and it no longer does): model 98's hanging half on
 # farmland #329 stays within its allowance; model 43's carve stops on the track; model 100's wires-band tunnels close (these three
 # were green in one pass on model 118's build and are red both ways on 119's cascade).
