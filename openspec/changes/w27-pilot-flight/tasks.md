@@ -15,11 +15,11 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - [ ] **1.3b [physics-engineer] A measured three-blade 10-inch.** Find and digitise a measured three-blade 10 × 5-class prop: static thrust and torque by rpm with the bench's air density, the advancing runs where they exist, and the geometry and mass. Into `data/prop/` in the README's format, with `w26-aero-validation` 1.3's rules. Downloads are approved by the orchestrator first.
   - [ ] **1.3c [asset-artist] The drawn props, three blades**, from 1.3a's sheet: the generator's params, the review sheet, and the physics metadata authored with them.
   - [ ] **1.3d [physics-engineer] The plant built:**
-    - `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there;
-    - the blade count 3 in the blade sheet, flapping, damage and strikes;
-    - the prop's mass and inertia;
-    - R 0.096 Ω.
-    - **Proof:** the hover and lift-off scenarios; `fb --liftoff-yaw` before and after; every powered golden audited.
+    - [x] `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there (part 1, model 120);
+    - [ ] the blade count 3 in the blade sheet, flapping, damage and strikes (part 2);
+    - [x] the prop's mass and inertia (part 1): the prop parts 23.3 g, the rotor 8.0e-5 kg·m²; the two-blade sheet keeps its own 16 g as `props.blade.prop_mass_kg`, which part 2 drops;
+    - [x] R 0.096 Ω (part 1).
+    - **Proof:** the hover and lift-off scenarios; `fb --liftoff-yaw` before and after; every powered golden audited. Part 1: `fb --aero-validation motor-prop` (the hover, 42.11 % at 1.7 kg, inside the band 42.1–43.8) and `fb --liftoff-yaw` (the lift-off at OSD 25 on the default curve, inside 20–35); `GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s`.
 - [ ] 1.4 [physics-engineer] **Gusts at the height's own mean** (`w27-gusts.md` design 1). **Deferred** (the orchestrator, 2026-12-11).
   - Design 1 as written is non-stationary: two hubs 5.5 cm apart in height lose their shared eddies within a minute, and it fails its own test (0.682 against the 0.75–1.25 band).
   - The correct forms (convection classes, Mann's lifetimes) cost about 1.9× the wind's main term, need the plants' GPU port changed, and make the drone calmer (about 0.85×).

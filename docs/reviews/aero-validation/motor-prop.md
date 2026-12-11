@@ -112,13 +112,155 @@ Up to 80 % the two-blade prop turns 3–6 % faster than the bench's prop for 2�
 
 ## 7. Result
 
-TBD: the case is not written.
+`w27-pilot-flight` 1.3d (model 120: the three-blade tables, the 23.3 g props with their 8.0e-5 kg·m² rotor, and `resistance_ohm` 0.096 Ω): `dotnet run -c Release --project tools/flightbench -- --aero-validation motor-prop`. **It exits 1: one asserted row, T-Motor's 80 %, fails by 0.17 point.**
+
+- **The motor against T-Motor's rows (the hold-out): 6 of 7 pass,** 1.8–4.7 % under the bench's current from 20 to 70 %. The 80 % row is 5.17 % under (±5 %). The 10, 90 and 100 % rows are reported: the chain's resistance that closes them is 0.113, 0.129 and 0.148 Ω, the 0.046 Ω winding's copper 93, 181 and 286 K over the flown chain's if it alone carried it (the magnets' share is not split out). R is not retuned to pass.
+- **The winding against 0.096 Ω:** Hobbywing prints 41 mΩ for its XRotor 3115 and the class's motors 41–46 mΩ; with the throttle as the duty its rows imply 0.081–0.102 Ω of chain, Flash Hobby's 0.102–0.135. The flown 0.096 is the winding plus the ESC's FETs, the leads and warm copper (derived, `drone.json`'s note). **Known-wrong:** the 0.046 Ω winding as the whole chain is 11–19 % under at every asserted row, and fails.
+- **The steady law is the core's:** `Propulsion.SubStep` run to rest at duty 0.5 gives the law's duty and current within 1e-6.
+- **The hover (the core, static, a full pack):** every cargo's mixer and rpm within 0.02 % of the hand's literals (`prop_tables.py` section 4). At 1.7 kg it is **42.11 %, inside the w27 spec's three-blade band, 42.1–43.8 %, by 0.006 point.** The band was worked out on section 7.2's table before D-161's rebase, which takes 0.25 point off; the 23.3 g props add 0.15. The flown hover, 100 m up in Calm (`fb --liftoff-yaw` 3a, with the heat and the wakes), is 42.3 %. Known-wrong: models 105–119's two-blade plant hovers at 49.6 % and fails.
+- **The hover's thrust against Hobbywing's rows** at its own rotor speed (the hold-out, 0–3 kg): within 0.26–1.06 %.
+- **Full throttle:** 15.76 kgf at 12,530 rpm, 67.1 A a motor from a bus at 20.4 V, past the ESC's 60 A continuous; T/W 3.95 empty, 2.77 at 1.7 kg, 2.26 at 3 kg; the punch margin at 3 kg 1.26 g.
+
+```
+# aero-validation motor-prop: docs/reviews/aero-validation/motor-prop.md
+drone.json 0x603FF71F984DDA66, physics model 120; the core's motor: Ke = Kt 0.0106103 V·s/rad, R 0.096 ohm (the winding's 0.046 at 20 °C, copper 0.00393/K), I0 1.40 A; the hover in 1.225 kg/m³
+  tools/flightbench/data/aero-validation/motor-prop/t-motor-3115-900kv.csv: 10 rows, 0xDC43AEA8AF8639DE
+  tools/flightbench/data/aero-validation/motor-prop/flash-hobby-a3115-900kv.csv: 18 rows, 0x8F2AC21EDD39DF6B
+  tools/flightbench/data/aero-validation/prop/hobbywing-xrotor-3115-hq-10x5x3-static.csv: 7 rows, 0x79E8C2028B8EB728
+
+## 1. The DC motor at T-Motor's 3115 900 KV rows (C10.5x5x3), the row's speed and shaft power as the load: supply current
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| t-motor-3115 | Test Data table | 10 %, 22.27 V, 1715 rpm, 2 W | 0.24000 A | 0.23547 A | -1.89 % | - | - | reported | REPORT |
+|  |  | 10 %: closed by R 0.1128 ohm, the winding +93 K over the flown chain's (the magnets' share not split out) |  |  |  |  |  |  |  |
+| t-motor-3115 | Test Data table | 20 %, 22.25 V, 3428 rpm, 18 W | 1.270 A | 1.211 A | -4.68 % | ±5.0 % | 0.32 % | hold-out | PASS |
+| t-motor-3115 | Test Data table | 20 %, 22.25 V, 3428 rpm, 18 W | 1.270 A | 1.126 A | -11.32 % | ±5.0 % | -6.32 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 30 %, 22.20 V, 5048 rpm, 58 W | 3.690 A | 3.562 A | -3.46 % | ±5.0 % | 1.54 % | hold-out | PASS |
+| t-motor-3115 | Test Data table | 30 %, 22.20 V, 5048 rpm, 58 W | 3.690 A | 3.252 A | -11.87 % | ±5.0 % | -6.87 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 40 %, 22.13 V, 6509 rpm, 125 W | 7.910 A | 7.620 A | -3.66 % | ±5.0 % | 1.34 % | hold-out | PASS |
+| t-motor-3115 | Test Data table | 40 %, 22.13 V, 6509 rpm, 125 W | 7.910 A | 6.832 A | -13.63 % | ±5.0 % | -8.63 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 50 %, 22.02 V, 7815 rpm, 217 W | 13.690 A | 13.443 A | -1.80 % | ±5.0 % | 3.20 % | hold-out | PASS |
+| t-motor-3115 | Test Data table | 50 %, 22.02 V, 7815 rpm, 217 W | 13.690 A | 11.862 A | -13.36 % | ±5.0 % | -8.36 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 60 %, 21.88 V, 8932 rpm, 326 W | 21.280 A | 20.681 A | -2.82 % | ±5.0 % | 2.18 % | hold-out | PASS |
+| t-motor-3115 | Test Data table | 60 %, 21.88 V, 8932 rpm, 326 W | 21.280 A | 18.000 A | -15.41 % | ±5.0 % | -10.41 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 70 %, 21.71 V, 9957 rpm, 457 W | 30.460 A | 29.829 A | -2.07 % | ±5.0 % | 2.93 % | hold-out | PASS |
+| t-motor-3115 | Test Data table | 70 %, 21.71 V, 9957 rpm, 457 W | 30.460 A | 25.628 A | -15.86 % | ±5.0 % | -10.86 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 80 %, 21.52 V, 10778 rpm, 583 W | 41.190 A | 39.059 A | -5.17 % | ±5.0 % | -0.17 % | hold-out | FAIL |
+| t-motor-3115 | Test Data table | 80 %, 21.52 V, 10778 rpm, 583 W | 41.190 A | 33.232 A | -19.32 % | ±5.0 % | -14.32 % | known-wrong: the winding's own 0.046 ohm as the whole chain | FAILS (as it must) |
+| t-motor-3115 | Test Data table | 90 %, 21.31 V, 11398 rpm, 694 W | 52.470 A | 47.627 A | -9.23 % | - | - | reported | REPORT |
+|  |  | 90 %: closed by R 0.1287 ohm, the winding +181 K over the flown chain's (the magnets' share not split out) |  |  |  |  |  |  |  |
+| t-motor-3115 | Test Data table | 100 %, 21.07 V, 11873 rpm, 787 W | 64.370 A | 55.213 A | -14.23 % | - | - | reported | REPORT |
+|  |  | 100 %: closed by R 0.1478 ohm, the winding +286 K over the flown chain's (the magnets' share not split out) |  |  |  |  |  |  |  |
+
+## 2. The steady law is the core's: SubStep run to rest at a held duty of 0.5 on a full pack (1e-6)
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| core | Propulsion.SubStep | duty 0.5: the law's duty at the core's speed and volts | 0.50000  | 0.50000  | 0.00 % | ±0.0001 % | 0.00 % | consistency | PASS |
+| core | Propulsion.SubStep | duty 0.5: the law's supply current against the core's | 14.494 A | 14.494 A | 0.00 % | ±0.0001 % | 0.00 % | consistency | PASS |
+
+## 3. Hobbywing's XRotor 3115 rows (HQ10x5x3, 24 V, 25 °C) and Flash Hobby's A3115 rows: the model at the row's throttle and volts, reported
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 40 %, 24.0 V: supply current | 7.500 A | 7.736 A | +3.15 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 40 %, 24.0 V: rpm | 6999.0 rpm | 6968.9 rpm | -0.43 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 40 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.09724 ohm | 0.09600 ohm | -0.0012 ohm | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 50 %, 24.0 V: supply current | 14.200 A | 14.045 A | -1.09 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 50 %, 24.0 V: rpm | 8663.0 rpm | 8373.1 rpm | -3.35 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 50 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.08361 ohm | 0.09600 ohm | +0.0124 ohm | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 60 %, 24.0 V: supply current | 23.000 A | 22.508 A | -2.14 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 60 %, 24.0 V: rpm | 10072.0 rpm | 9718.8 rpm | -3.51 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 60 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.08371 ohm | 0.09600 ohm | +0.0123 ohm | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 70 %, 24.0 V: supply current | 34.400 A | 33.910 A | -1.43 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 70 %, 24.0 V: rpm | 11403.0 rpm | 10934.6 rpm | -4.11 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 70 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.08404 ohm | 0.09600 ohm | +0.0120 ohm | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 80 %, 24.0 V: supply current | 49.900 A | 47.833 A | -4.14 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 80 %, 24.0 V: rpm | 12713.0 rpm | 12114.0 rpm | -4.71 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 80 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.08135 ohm | 0.09600 ohm | +0.0146 ohm | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 90 %, 24.0 V: supply current | 69.800 A | 64.799 A | -7.16 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 90 %, 24.0 V: rpm | 13779.0 rpm | 13219.3 rpm | -4.06 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 90 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.08110 ohm | 0.09600 ohm | +0.0149 ohm | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 100 %, 24.0 V: supply current | 80.900 A | 84.715 A | +4.72 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 100 %, 24.0 V: rpm | 14171.0 rpm | 14280.6 rpm | +0.77 % | - | - | reported | REPORT |
+| hobbywing-xrotor-3115 | Load Performance table: 24 V (6S LIPO) HQ10x5x3 block | HQ10x5x3 100 %, 24.0 V: the resistance it implies (the throttle as the duty) | 0.10203 ohm | 0.09600 ohm | -0.0060 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 50 %, 25.1 V: supply current | 12.580 A | 15.066 A | +19.76 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 50 %, 25.1 V: rpm | 8941.0 rpm | 8700.5 rpm | -2.69 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 50 %, 25.1 V: the resistance it implies (the throttle as the duty) | 0.10435 ohm | 0.09600 ohm | -0.0084 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 60 %, 25.1 V: supply current | 19.880 A | 24.110 A | +21.28 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 60 %, 25.1 V: rpm | 10378.0 rpm | 10055.2 rpm | -3.11 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 60 %, 25.1 V: the resistance it implies (the throttle as the duty) | 0.10560 ohm | 0.09600 ohm | -0.0096 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 70 %, 25.0 V: supply current | 29.690 A | 36.011 A | +21.29 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 70 %, 25.0 V: rpm | 11647.0 rpm | 11280.0 rpm | -3.15 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 70 %, 25.0 V: the resistance it implies (the throttle as the duty) | 0.10682 ohm | 0.09600 ohm | -0.0108 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 80 %, 24.9 V: supply current | 41.050 A | 50.430 A | +22.85 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 80 %, 24.9 V: rpm | 12825.0 rpm | 12445.5 rpm | -2.96 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 80 %, 24.9 V: the resistance it implies (the throttle as the duty) | 0.10972 ohm | 0.09600 ohm | -0.0137 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 90 %, 24.7 V: supply current | 53.470 A | 67.835 A | +26.87 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 90 %, 24.7 V: rpm | 13713.0 rpm | 13527.3 rpm | -1.35 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 90 %, 24.7 V: the resistance it implies (the throttle as the duty) | 0.11832 ohm | 0.09600 ohm | -0.0223 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 100 %, 24.6 V: supply current | 66.940 A | 87.725 A | +31.05 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 100 %, 24.6 V: rpm | 14391.0 rpm | 14560.6 rpm | +1.18 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | GF1050 100 %, 24.6 V: the resistance it implies (the throttle as the duty) | 0.12862 ohm | 0.09600 ohm | -0.0326 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 50 %, 25.1 V: supply current | 14.290 A | 15.047 A | +5.30 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 50 %, 25.1 V: rpm | 8678.0 rpm | 8694.8 rpm | +0.19 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 50 %, 25.1 V: the resistance it implies (the throttle as the duty) | 0.10174 ohm | 0.09600 ohm | -0.0057 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 60 %, 25.0 V: supply current | 22.440 A | 24.062 A | +7.23 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 60 %, 25.0 V: rpm | 10006.0 rpm | 10045.9 rpm | +0.40 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 60 %, 25.0 V: the resistance it implies (the throttle as the duty) | 0.10412 ohm | 0.09600 ohm | -0.0081 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 70 %, 24.9 V: supply current | 32.340 A | 35.943 A | +11.14 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 70 %, 24.9 V: rpm | 11162.0 rpm | 11269.5 rpm | +0.96 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 70 %, 24.9 V: the resistance it implies (the throttle as the duty) | 0.10928 ohm | 0.09600 ohm | -0.0133 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 80 %, 24.8 V: supply current | 45.520 A | 50.302 A | +10.51 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 80 %, 24.8 V: rpm | 12134.0 rpm | 12430.6 rpm | +2.44 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 80 %, 24.8 V: the resistance it implies (the throttle as the duty) | 0.11188 ohm | 0.09600 ohm | -0.0159 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 90 %, 24.7 V: supply current | 58.540 A | 67.618 A | +15.51 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 90 %, 24.7 V: rpm | 12825.0 rpm | 13507.5 rpm | +5.32 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 90 %, 24.7 V: the resistance it implies (the throttle as the duty) | 0.12255 ohm | 0.09600 ohm | -0.0265 ohm | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 100 %, 24.6 V: supply current | 72.040 A | 87.461 A | +21.41 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 100 %, 24.6 V: rpm | 13363.0 rpm | 14538.4 rpm | +8.80 % | - | - | reported | REPORT |
+| flash-hobby-a3115 | Test Data table | HQ1050 100 %, 24.6 V: the resistance it implies (the throttle as the duty) | 0.13468 ohm | 0.09600 ohm | -0.0387 ohm | - | - | reported | REPORT |
+Hobbywing prints the winding's 41 mohm; the rows' resistance less it is the ESC, the leads and the warm copper. The model flies 0.096 ohm.
+
+## 4. The hover on the core (static, out of ground effect, a full pack, 1.225 kg/m³): mixer % against the hand's literals
+| Source | Locator | Condition | Data | Model | Difference | Tolerance | Margin | Role | |
+|---|---|---|---|---|---|---|---|---|---|
+| hand | prop_tables.py section 4 | 0.0 kg (3.987 kg): mixer % | 32.970 % | 32.968 % | -0.01 % | ±1.0 % | 0.99 % | identity | PASS |
+| hand | prop_tables.py section 4 | 0.0 kg (3.987 kg): rpm | 6597.0 rpm | 6596.8 rpm | 0.00 % | ±1.0 % | 1.00 % | identity | PASS |
+| hobbywing-xrotor-3115 | its rows' C_T, linear in rpm | 0.0 kg (3.987 kg): the hover's C_T at 6597 rpm (the bench's 7008) | 0.15930  | 0.15860  | -0.44 % | ±4.0 % | 3.56 % | hold-out | PASS |
+| hand | prop_tables.py section 4 | 1.0 kg (4.987 kg): mixer % | 38.430 % | 38.431 % | 0.00 % | ±1.0 % | 1.00 % | identity | PASS |
+| hand | prop_tables.py section 4 | 1.0 kg (4.987 kg): rpm | 7314.0 rpm | 7314.1 rpm | 0.00 % | ±1.0 % | 1.00 % | identity | PASS |
+| hobbywing-xrotor-3115 | its rows' C_T, linear in rpm | 1.0 kg (4.987 kg): the hover's C_T at 7314 rpm (the bench's 7770) | 0.16191  | 0.16138  | -0.33 % | ±4.0 % | 3.67 % | hold-out | PASS |
+| hand | prop_tables.py section 4 | 1.7 kg (5.687 kg): mixer % | 42.110 % | 42.106 % | -0.01 % | ±1.0 % | 0.99 % | identity | PASS |
+| hand | prop_tables.py section 4 | 1.7 kg (5.687 kg): rpm | 7768.0 rpm | 7768.4 rpm | +0.01 % | ±1.0 % | 0.99 % | identity | PASS |
+| hobbywing-xrotor-3115 | its rows' C_T, linear in rpm | 1.7 kg (5.687 kg): the hover's C_T at 7768 rpm (the bench's 8253) | 0.16356  | 0.16313  | -0.26 % | ±4.0 % | 3.74 % | hold-out | PASS |
+| w27-propulsion.md 2.1 | the three-blade band (a)-(b) | 1.7 kg (5.687 kg): mixer % inside 42.1-43.8 | 42.950 % | 42.106 % | -0.8445 % | ±0.85 % | 0.0055 % | the spec's scenario | PASS |
+| w27-propulsion.md 2.1 | the three-blade band (a)-(b) | 1.7 kg (5.687 kg): mixer % inside 42.1-43.8 | 42.950 % | 49.644 % | +6.6944 % | ±0.85 % | -5.8444 % | known-wrong: models 105-119's two-blade plant (APC 10x4.5MR, 0.11 ohm; the spec's model 117 at 49.6 %) | FAILS (as it must) |
+| hand | prop_tables.py section 4 | 2.0 kg (5.987 kg): mixer % | 43.670 % | 43.666 % | -0.01 % | ±1.0 % | 0.99 % | identity | PASS |
+| hand | prop_tables.py section 4 | 2.0 kg (5.987 kg): rpm | 7957.0 rpm | 7956.9 rpm | 0.00 % | ±1.0 % | 1.00 % | identity | PASS |
+| hobbywing-xrotor-3115 | its rows' C_T, linear in rpm | 2.0 kg (5.987 kg): the hover's C_T at 7957 rpm (the bench's 8453) | 0.16424  | 0.16370  | -0.33 % | ±4.0 % | 3.67 % | hold-out | PASS |
+| hand | prop_tables.py section 4 | 3.0 kg (6.987 kg): mixer % | 48.850 % | 48.852 % | +0.01 % | ±1.0 % | 0.99 % | identity | PASS |
+| hand | prop_tables.py section 4 | 3.0 kg (6.987 kg): rpm | 8570.0 rpm | 8569.8 rpm | 0.00 % | ±1.0 % | 1.00 % | identity | PASS |
+| hobbywing-xrotor-3115 | its rows' C_T, linear in rpm | 3.0 kg (6.987 kg): the hover's C_T at 8570 rpm (the bench's 9104) | 0.16645  | 0.16469  | -1.06 % | ±4.0 % | 2.94 % | hold-out | PASS |
+| hand | prop_tables.py section 4 | full throttle: kgf | 15.760 kgf | 15.763 kgf | +0.02 % | ±1.0 % | 0.98 % | identity | PASS |
+| hand | prop_tables.py section 4 | full throttle: rpm | 12530.0 rpm | 12529.7 rpm | 0.00 % | ±1.0 % | 1.00 % | identity | PASS |
+
+## 5. The hover and the punch (the core; the stick and the OSD on the player's default 100 / 48 and the pilot's saved 12 / 12)
+| Cargo (take-off mass) | Mixer % | Duty % | rpm | Stick % / OSD, 100 / 48 | Stick % / OSD, 12 / 12 | Bus V | Bus A | W | T/W | w27-propulsion.md 2.1, three-blade (a) / (b) | The class's band (heavy-quad-propulsion.md 4.1, P/D: reported) |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0.0 kg (3.987 kg) | 32.97 | 36.65 | 6597 | 23.1 / 19 | 38.9 / 35 | 24.72 | 26.5 | 654 | 3.95 | 32.5 / 33.9 | 36.1 / 34.2 / 35.6 |
+| 1.0 kg (4.987 kg) | 38.43 | 41.82 | 7314 | 26.9 / 23 | 44.6 / 41 | 24.53 | 37.1 | 911 | 3.16 | 38.3 / 39.8 | 42.0 / 39.3 / 40.7 |
+| 1.7 kg (5.687 kg) | 42.11 | 45.29 | 7768 | 29.6 / 25 | 48.3 / 45 | 24.38 | 45.5 | 1109 | 2.77 | 42.1 / 43.8 | 45.8 / 42.6 / 44.0 |
+| 2.0 kg (5.987 kg) | 43.67 | 46.76 | 7957 | 30.7 / 27 | 49.9 / 47 | 24.31 | 49.3 | 1198 | 2.63 | 43.8 / 45.5 | 47.5 / 44.0 / 45.3 |
+| 3.0 kg (6.987 kg) | 48.85 | 51.67 | 8570 | 34.7 / 31 | 55.2 / 52 | 24.07 | 62.7 | 1510 | 2.26 | 49.2 / 51.0 | 53.3 / 48.7 / 50.3 |
+Full throttle (duty 1, a full pack): 15.76 kgf at 12530 rpm, 67.1 A a motor from the bus at 20.37 V; the punch margin at 3 kg 1.26 g. The 1.7 kg hover: mixer 42.11 %.
+
+aero-validation motor-prop: 27 asserted, 26 pass, 1 fail; 2 known-wrong, 2 fail as they must (on every row of theirs, 8 in all); 60 reported; worst margin -0.17 % at t-motor-3115 80 %, 21.52 V, 10778 rpm, 583 W
+```
 
 ## 8. Verdict
 
 | Item | Proposed resolution | By |
 |---|---|---|
-| `resistance_ohm` 0.11 Ω and `no_load_current_a` 1.4 A, through the hover's range | **validated** against an independent bench: within 3 % of the T-Motor rows' current from 20 to 80 % | task 1.7 |
+| `resistance_ohm` 0.096 Ω (model 120; 0.11 Ω before) and `no_load_current_a` 1.4 A, through the hover's range | **validated** against an independent bench from 20 to 70 % (within 4.7 %); the 80 % row 5.17 % under, 0.17 point past ±5 % (section 7) | task 1.7, `w27-pilot-flight` 1.3d |
 | The motor at 90–100 % throttle | **open**: 5–10 % less current than the bench at the bench's speed; closed by the heat model at a stated dwell, or a finding for `w26-pid-wobble`'s motor and ESC | task 1.7 prints the temperatures; the design is not this change's |
 | The hover and punch table | **derived** from the validated motor and the validated prop, printed by the case | task 1.8 |
 
@@ -134,7 +276,7 @@ TBD: the case is not written.
 - **`w26-pid-wobble` (the motor and ESC loop):**
   - at the 1 kg hover the thrust per unit of duty is 45.1 N a motor today and 45.5 N with the corrected prop; the motor's time constant on the flown rotor inertia is 43.0 ms and 41.2 ms (hand);
   - the motor's top end reads 5–10 % strong against both benches (section 6.1);
-  - the named prop's mass: `drone.json` flies 16 g (the FPV member's); the APC 10×5E is 20.1 g, which would add about 1.2e-5 kg·m² to the rotor's 6.0e-5. D-TBD says which.
+  - the named prop's mass: since model 120 (D-174) `drone.json` flies the HQ MacroQuad 10 × 5 × 3's 23.3 g, and the rotor 8.0e-5 kg·m² (its inertia by m·D² plus the bell's); models 105–119 flew 16 g and 6.0e-5. The motor's time constant at the 1.7 kg hover is about 43 ms (`drone.json`'s note).
 - **`w26-air-and-battery`:** the currents the cell model must carry: 36–64 A in the hover (0.8–3 kg), 197 A at full throttle with 3.5 V of sag on today's pack; and `prop.md`'s Reynolds note for cold air.
 - **`w26-contact-step`:** the hover's duty at each cargo, for the liftoff's throttle.
 - **A3:** T-Motor's page gives a flight datum of the class (6 kg take-off, 80 km/h cruise, 20 minutes on 30 Ah of 6S, with its 10.5-inch three-blade prop): a whole-vehicle check of the cruise's power.
