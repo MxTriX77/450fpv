@@ -1287,3 +1287,36 @@ From `w26-pid-wobble` 1.1's bench (design 15).
 - As built, on their assumed 30 kN/m mounts, the gyro-visible arm modes are 57–68 Hz, above the builder's 50 and 60 Hz notches. Either the mounts are much stiffer than assumed or the notches are not the arms' measure; the mounts' stiffness is a parameter for the gyro's spectrum to settle (with LA-005, LA-012).
 - Without the notches the modes' loop gain is 0.27–0.77 on the 6S drive at the sourced damping: the loop needs no notch for stability, so the notches do not favour the sourced damping. A builder notches a peak that is merely loud.
 - With them the mode is 17 dB or more from oscillating: the arms shape the punch-out shake's ring, not the PID wobble.
+
+## D-171 The Svinoriz stays a 10-inch; its propulsion is the heavy class's, and it lifts off where the pilot's drones do · Accepted
+The pilot, 2026-12-11, after flying model 113: "throttle lifts the drone off at 60+ throttle when in real life it lifts off at 20-35 (based on the drones and cargo weight)"; asked whether the drone should follow ЧУМА's class: "keep 10, just do physics for 10-13. i know chuma is a bit bigger".
+- **Found (w27):**
+  - The settings, Betaflight's formulas and the stick reading are right (`docs/reviews/w27-liftoff-yaw.md`).
+  - At 1.7 kg (5.66 kg all-up) the sim hovers at 49.8 % of mixer. The 10-inch class's thrust tables give 43–46 %, and 32–36 % at the pilot's "3.5–4 kg loaded" (`docs/reference-notes/heavy-quad-propulsion.md`).
+  - At the real 4UMA's lift-off command the sim's rotors make 2.7 times too little thrust. ЧУМА (660 KV, 6S) is most likely a 13–15-inch quad.
+  - The gap is the plant: the 2-blade prop's coefficients (about 6 points), the lumped winding (about 1.5) and the pack's mass (0.5–0.6 kg, D-069).
+- **Decision:**
+  - The frame, the props' size and the drone stay photo T's 10-inch.
+  - The motor, the prop's measured tables (D-158, `w26-aero-validation` 1.4), the winding and the pack are re-pinned on the heavy class's published benches, within the 10–13-inch class the pilot names.
+  - The lift-off is judged against the class's thrust tables at each cargo and the pilot's 20–35 % of stick on the curves their drones fly (thr_mid 100 builder curves; FpvPrep's), never against a curve tuned to pass.
+- **Supersedes** D-066's and PHB-03's "a loaded drone lifts off near 50–65 %".
+- **Stays as found:** wet and saturated ground holds the legs 8–16 N at a lift-off, worth 5–8 points of stick (QA checks it against a published pull-out).
+- **A physics change:** a new model number, and every powered golden audited case by case.
+
+## D-172 A thunderstorm flight starts in a burst · Accepted
+The pilot, 2026-12-11: "sometimes when i restart the grass is calm although i am playing on severe thunderstorm". The storm chain (D-146) was read from second 0 of each flight's seed, so about one start in ten fell inside or near a lull (S(0) under 0.35 U on 10.1 % of 4,000 seeds; a held lull is about 26 s). The air was as calm as the grass, and nothing was dropped by the restart. Asked, the pilot: "let's have always on the start".
+- **Decision:** the storm chain's read starts at a point where a burst holds, chosen by the flight's seed among the chain's bursts. Lulls, half spells and shifts come later in the flight as D-146 times them.
+- **A physics change:** a new model number, and the storm golden re-audited.
+- **Also fixed:** the plants' wind mean began at the world's origin for the first 4–8 s of a flight (#395).
+
+## D-173 The player's yaw is the pilot's own tune, and Calibrate sets the whole rate and PID profile · Accepted
+The pilot, 2026-12-11: "rates settings seem to primitive or maybe the dont work as intended … yaw is super slow … just look into my profile and curves".
+- **Found:**
+  - The game flies the OTU builder's yaw, P45 / I30: 97 ms to 63 % of a full-stick step. The pilot's 4UMA flies P120 / I80: 33 ms on the same sim drone. The physics' authority is 840–890 °/s².
+  - In the pilot's logs, yaw lags the stick by about 82 ms, against 29 ms on roll.
+  - Calibrate edits 11 settings. The model and the settings file take PIDs, idle, TPA, feedforward, deadbands and RC smoothing, and no screen sets them.
+- **Decision** (D-166's condition is met: the pilot named their set):
+  - The player's default yaw takes the 4UMA's yaw PIDs. Roll and pitch stay the builder's (D-165, D-166) until the pilot asks.
+  - Calibrate gains the profile's PIDs, the motor idle, TPA, feedforward, the deadbands and RC smoothing, in Betaflight's units and ranges.
+  - A saved settings file keeps every value the pilot changed (a new format number).
+- The orchestrator's call on the pilot's request; the pilot can reverse it at the next build.
