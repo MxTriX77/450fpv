@@ -199,21 +199,6 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // A rotor's thrust at full command on a stiff bench supply (no resistance, a capacity that does not drain), the propulsion
-        // alone in still air, over its last step after 2 s, in air of σ.
-        static double FullCommandThrust(double sigma)
-        {
-            PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
-            foreach (DronePack pack in spec.Packs)
-            {
-                pack.CellResistance = 1e-9;
-                pack.CellCapacity = 1e9;
-            }
-            var prop = new Propulsion(spec, null, null, default, null, default, null, default, null, default, sigma);
-            PropulsionTests.FullDuty(prop, 1, 2, out RotorLoads loads);
-            return (loads.Thrust.RearRight + loads.Thrust.FrontRight + loads.Thrust.RearLeft + loads.Thrust.FrontLeft) / (4 * loads.SubSteps);
-        }
-
         // spec "Full command gains less than the density": the thrust is the motor law's root air.py prints for a stiff supply within
         // 0.5 % (44.517 N at the reference, 47.364 in Frost, 40.003 at 1500 m), and it moves less than the density: the denser air
         // loads the motor and its speed falls. A model that scaled full thrust by σ fails it.
@@ -221,7 +206,7 @@ namespace Fpv450.Sim.Tests
         public void FullCommandGainsLessThanTheDensity()
         {
             double frost = new Air(AirScenario.Frost).DensityRatio, thin = new Air(AirScenario.Mild(1500)).DensityRatio;
-            double t0 = FullCommandThrust(1), tf = FullCommandThrust(frost), tt = FullCommandThrust(thin);
+            double t0 = AirScenario.FullCommand(1), tf = AirScenario.FullCommand(frost), tt = AirScenario.FullCommand(thin);
             TestContext.Out.WriteLine($"full command, stiff supply: {F(t0, "0.000")} N a rotor; Frost {F(tf, "0.000")} N (× {F(tf / t0, "0.0000")} for σ {F(frost, "0.0000")}); "
                 + $"1500 m {F(tt, "0.000")} N (× {F(tt / t0, "0.0000")} for σ {F(thin, "0.0000")})");
             Clauses.All(c =>

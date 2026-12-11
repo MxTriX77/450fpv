@@ -10,6 +10,7 @@ printed literals: the hover's moves on the pack as it is, full command on the st
 """
 import json
 import math
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -118,6 +119,7 @@ def full_command(sigma, r_bus=R_BUS):
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")   # σ, φ and ν on a Windows console's code page
     print("The air (design 1.2): Air's law, ratios to 15 °C, 101 325 Pa, dry (D)")
     print(f"  {'air':<18} {'t °C':>5} {'h m':>5} {'φ':>4} {'p Pa':>8} {'ρ kg/m³':>8} {'σ':>7} {'m':>7} {'n_ν':>7} {'v_h ×':>7}")
     for name, t, h, phi in AIRS:

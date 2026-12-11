@@ -5,11 +5,12 @@ using Fpv450.Sim.Wind;
 namespace Fpv450.Sim.Tests
 {
     /// <summary>
-    /// air-and-battery's "The hover follows the density" and "The hover command moves by the computed amount" (w26-air-and-battery
-    /// 1.1, design 1.7): the exact drone (the file's, no per-flight draws) at take-off with a full spool and 1 kg or 3 kg of cargo,
-    /// legs on, with its rotors' whole air (the ring, the ground's reach, the own wake, the flapping, the interference) and its drag,
-    /// hovers in still air HoverHeight above the floor on a full pack under the closed-loop pilot for HoverSeconds; the last
-    /// MeanSeconds are averaged. No contacts: the motors stay at the reference's 15 °C, so the moves are the density's alone, as the
+    /// air-and-battery's flights of design 1.7 (w26-air-and-battery 1.1): the full command (FullCommand), the ring's entry
+    /// (RingEntry) and the hover of "The hover follows the density" and "The hover command moves by the computed amount": the
+    /// exact drone (the file's, no per-flight draws) at take-off with a full spool and 1 kg or 3 kg of cargo, legs on, with its
+    /// rotors' whole air (the ring, the ground's reach, the own wake, the flapping, the interference) and its drag, hovers in still
+    /// air HoverHeight above the floor on a full pack under the closed-loop pilot for HoverSeconds; the last MeanSeconds are
+    /// averaged. No contacts: the motors stay at the reference's 15 °C, so the moves are the density's alone, as the
     /// hand calculation's (tools/flightbench/handcalc/air.py) are. The suite asserts it (AirTests).
     /// </summary>
     public static class AirScenario
@@ -68,6 +69,22 @@ namespace Fpv450.Sim.Tests
                 n++;
             }
             return new Hover { Rpm = rpm / (4 * n), Amps = amps / (4 * n), Mixer = mixer / n, Drift = core.State.Position.Y - start };
+        }
+
+        /// <summary>air-and-battery's "Full command gains less than the density" (design 1.7): a rotor's thrust (N) at full command on a
+        /// stiff bench supply (no resistance, a capacity that does not drain), the propulsion alone in still air, over its last step
+        /// after 2 s, in air of densityRatio σ: the root of the motor's law alone, the pack's own change (task 1.2) apart.</summary>
+        public static double FullCommand(double densityRatio)
+        {
+            PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
+            foreach (DronePack pack in spec.Packs)
+            {
+                pack.CellResistance = 1e-9;
+                pack.CellCapacity = 1e9;
+            }
+            var prop = new Propulsion(spec, null, null, default, null, default, null, default, null, default, densityRatio);
+            PropulsionTests.FullDuty(prop, 1, 2, out RotorLoads loads);
+            return (loads.Thrust.RearRight + loads.Thrust.FrontRight + loads.Thrust.RearLeft + loads.Thrust.FrontLeft) / (4 * loads.SubSteps);
         }
 
         /// <summary>The descent's slow push, m/s²: the pilot's target sinks from rest at it, so the descent grows by 1 m/s in 4 s and
