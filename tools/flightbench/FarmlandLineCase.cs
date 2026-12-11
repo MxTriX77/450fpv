@@ -355,10 +355,15 @@ namespace Fpv450.FlightBench
             public string Outcome, Load;
         }
 
-        public static bool Run()
+        // cells false: the packs without their cell blocks (model 120's packs; w26-air-and-battery 1.2's "The step's cost": the
+        // propulsion phase's p50 with and without them).
+        public static bool Run(bool cells = true)
         {
             MapWorld map = MapWorld.Load(RangeScenarios.Root, HeavyFlight.Map);
             DroneSpec spec = PoweredFlightCase.Drone();
+            if (!cells)
+                foreach (DronePack pack in spec.Packs) pack.Cell = null;
+            Console.WriteLine($"{Name}: the packs {(spec.Packs[0].Cell != null ? "with their cells (circuit and temperature)" : "without their cell blocks (--no-cell)")}");
             var plan = new HeavyFlight(spec, map);
             int steps = plan.Steps;
             Console.WriteLine($"{Name}: {HeavyFlight.Map} ({map.PlacedObjects} placed objects), {HeavyFlight.Stand:F0} s standing armed in the spawn's grass, "
