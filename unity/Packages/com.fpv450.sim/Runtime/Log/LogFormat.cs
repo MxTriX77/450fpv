@@ -1164,8 +1164,15 @@ namespace Fpv450.Sim.Log
         ///    D-146's, its spells bit for bit, read from that point. Logged as the storm preset's start_in_burst
         ///    (StormPreset.StartInBurst; no new header field or tag); FlightSetup.StormWithoutBurstStart flies 116's read. A
         ///    flight without the storm steps as 116 did; the storm golden moves.
+        /// 120 (provisional: 118 and 119 are in flight): the gusts are intermittent (w27-pilot-flight 1.5, w27-gusts design 2, on
+        ///    117). The open modes carry a lognormal multiplicative cascade (WindCascade, Kolmogorov 1962): each mode's horizontal
+        ///    and vertical amplitude times its octave's multiplier below the point's own scale's root, of unit mean square,
+        ///    drifting with the modes (stream wind.cascade, counter-based), μ = 0.25 (assumed, published 0.2–0.3). Logged as the
+        ///    wind preset's intermittency_exponent, cascade_waves and cascade_root_over_scale (no new header field or tag); a log
+        ///    without them flew the Gaussian field, and WindSetup.Gaussian flies 117's turbulence bit for bit. A flight in still or
+        ///    steady air, or in the one-scale field, steps as 117 did; every flight in a pilot's level moves.
         /// </summary>
-        public const int ModelVersion = 117;
+        public const int ModelVersion = 120;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

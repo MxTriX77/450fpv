@@ -49,6 +49,10 @@ namespace Fpv450.Sim.Wind
         /// records it (height_scaled); the kept audits of older models fly it.</summary>
         public bool OneScale;
 
+        /// <summary>A pilot's level only: the Gaussian field (w27-gusts design 2's known-wrong, WindPreset.Gaussian: model 117's
+        /// turbulence, the open modes without their cascade). The header's preset records it (intermittency_exponent 0).</summary>
+        public bool Gaussian;
+
         public static WindSetup Of(WindLevel level) => new WindSetup { Level = level };
 
         /// <summary>

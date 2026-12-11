@@ -150,29 +150,76 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        /// <summary>The variance's band against the Gaussian field's (the spec's 5 %: the cascade keeps it, ⟨M²⟩ = 1).</summary>
+        const double VarianceBand = 0.05;
+
         [Test]
         public void TheGustsAreIntermittentAtTheArmsSpacing()
         {
-            // KNOWN RED (w27-gusts; tools/simtests/known-red.txt): the kurtosis (flatness) of the vertical air's difference over the
-            // arms' spacing along the wind, 3 m up: the front rotors' air less the rear's, which pitches the drone. Real
-            // surface-layer turbulence is intermittent at scales below its integral scale: the flatness of a velocity increment
-            // grows as the separation shrinks, F(r) ≈ 3·(L/r)^0.12 (Anselmet et al. 1984's ζ₄ − 2ζ₂, published; Katul et al.
-            // 1994 in the surface layer), 3.5 at the spacing's r ≈ L_w/4 here; the footage's open-field pitch comes in isolated
-            // jolts (K§8.2: kurtosis 3.85, T9b). A field of random-phase Fourier modes is Gaussian at every separation, 3.0, and
-            // that Gaussian field is the known-wrong: the field as built is it.
-            double sum = 0;
+            // The kurtosis (flatness) of the vertical air's difference over the arms' spacing along the wind, 3 m up: the front
+            // rotors' air less the rear's, which pitches the drone. Real surface-layer turbulence is intermittent at scales below
+            // its integral scale: the flatness of a velocity increment grows as the separation shrinks, F(r) ≈ 3·(L/r)^0.12
+            // (Anselmet et al. 1984's ζ₄ − 2ζ₂, published; Katul et al. 1994 in the surface layer), 3.5 at the spacing's
+            // r ≈ L_w/4 here; the footage's open-field pitch comes in isolated jolts (K§8.2: kurtosis 3.85, T9b). The open modes'
+            // lognormal cascade (WindCascade, μ 0.25) carries it, the variance kept (within 5 % of the Gaussian field's, pooled).
+            // Known-wrong: the Gaussian field (WindSetup.Gaussian, model 117's random-phase modes: 2.819, sub-Gaussian at this
+            // spacing from its few modes there).
+            double sum = 0, wrongSum = 0, variance = 0, wrongVariance = 0;
             for (int s = 1; s <= FieldSeeds; s++)
             {
                 FieldReading r = Field((ulong)s, FieldHeight, ArmSpacing, FieldSeconds);
+                FieldReading w = Field((ulong)s, FieldHeight, ArmSpacing, FieldSeconds, gaussian: true);
                 sum += r.IncrementKurtosis;
-                TestContext.Out.WriteLine($"seed {s}: the increment over {ArmSpacing} m, σ {r.IncrementSigma:F3} m/s, kurtosis {r.IncrementKurtosis:F3}");
+                wrongSum += w.IncrementKurtosis;
+                variance += r.IncrementSigma * r.IncrementSigma;
+                wrongVariance += w.IncrementSigma * w.IncrementSigma;
+                TestContext.Out.WriteLine($"seed {s}: the increment over {ArmSpacing} m, σ {r.IncrementSigma:F3} m/s, kurtosis {r.IncrementKurtosis:F3}; "
+                    + $"the Gaussian field's σ {w.IncrementSigma:F3} m/s, kurtosis {w.IncrementKurtosis:F3}");
             }
-            double kurtosis = sum / FieldSeeds;
-            TestContext.Out.WriteLine($"the increment's kurtosis {kurtosis:F3}; published at least 3.3 (3.5 by Anselmet's exponents); a Gaussian field's 3.0");
+            double kurtosis = sum / FieldSeeds, wrong = wrongSum / FieldSeeds, ratio = variance / wrongVariance;
+            TestContext.Out.WriteLine($"the increment's kurtosis {kurtosis:F3}, the Gaussian field's {wrong:F3}; published at least 3.3 (3.5 by Anselmet's "
+                + $"exponents); its variance {ratio:F4} of the Gaussian field's");
             Clauses.All(c =>
             {
                 c.That(kurtosis, Is.AtLeast(3.3), "the gusts are intermittent at the arms' spacing");
-                c.That(3.0, Is.LessThan(3.3), "known-wrong: a Gaussian field (the random-phase modes) reads 3.0");
+                c.That(ratio, Is.EqualTo(1).Within(VarianceBand), "the variance is kept");
+                c.That(wrong, Is.LessThan(3.3), "known-wrong: the Gaussian field");
+            });
+        }
+
+        /// <summary>The heights of a drone's hubs tilted 10° at 3 m (w27-gusts §5's measurement), m.</summary>
+        const double ShearLow = 3.000, ShearHigh = 3.055;
+
+        /// <summary>The band between the first minute's σ and the last's (the brief's 10 %).</summary>
+        const double StationaryBand = 0.10;
+
+        [Test]
+        public void TheIntermittentGustsStayStationary()
+        {
+            // The cascade's multipliers drift with the field's own modes, at the same advection (WindCascade), so the field near
+            // the ground keeps its character through a flight: the σ of the along-wind air's difference between 3.000 m and
+            // 3.055 m over one point (the hubs of a drone tilted 10°), the first minute against minutes 9–10, within 10 % of each
+            // other. Known-wrong: design 1 as written (w27-gusts §5), each height read at its own drift r(z)·X(t), which shears
+            // the field apart within a minute (model 116's: 0.50 against 1.59 m/s on seed 1).
+            const int seeds = 2;
+            var ratio = new double[seeds];
+            var wrong = new double[seeds];
+            for (int s = 1; s <= seeds; s++)
+            {
+                Shear((ulong)s, ShearLow, ShearHigh, FieldSeconds, 100, false, out double first, out double last);
+                Shear((ulong)s, ShearLow, ShearHigh, FieldSeconds, 100, true, out double wrongFirst, out double wrongLast);
+                ratio[s - 1] = last / first;
+                wrong[s - 1] = wrongLast / wrongFirst;
+                TestContext.Out.WriteLine($"seed {s}: σ of the along-wind difference, first minute {first:F4} m/s, 540–600 s {last:F4} m/s ({ratio[s - 1]:F3}); "
+                    + $"sheared {wrongFirst:F3} / {wrongLast:F3} m/s ({wrong[s - 1]:F2})");
+            }
+            Clauses.All(c =>
+            {
+                for (int s = 0; s < seeds; s++)
+                {
+                    c.That(ratio[s], Is.EqualTo(1).Within(StationaryBand), $"seed {s + 1}: the field stays stationary near the ground");
+                    c.That(DetMath.Abs(wrong[s] - 1), Is.GreaterThan(StationaryBand), $"seed {s + 1}, known-wrong: each height at its own drift");
+                }
             });
         }
     }

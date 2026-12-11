@@ -198,7 +198,8 @@ namespace Fpv450.Sim.Tests
             {
                 var random = new FlightRandom(0x450F);
                 var wind = new WindField(WindSetup.Of(level), random);
-                Assert.That(random.Opened, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence" }));
+                Assert.That(random.Opened, Is.EqualTo(new[] { "wind.direction", "wind.strength", "wind.meander", "wind.shift", "wind.turbulence", "wind.cascade" }),
+                    "the open modes' cascade (w27-gusts design 2) opens its own");
                 Assert.That(random.Draws.Count, Is.EqualTo(2));
                 foreach (ParameterDraw d in random.Draws)
                 {
