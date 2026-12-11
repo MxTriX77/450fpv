@@ -71,7 +71,6 @@ namespace Fpv450.Sim.Contact
         public const double RatedRevolutions = 1e6;
 
         static readonly Double3 Up = new Double3(0, 1, 0);
-        static readonly string[] CornerIds = { "rr", "fr", "rl", "fl" };
 
         readonly ContactSpec _spec;
         readonly Propulsion _propulsion;
@@ -169,9 +168,10 @@ namespace Fpv450.Sim.Contact
             if (!_pull) return;
             if (random == null) throw new ArgumentNullException(nameof(random), "the bearings' lives are drawn from the flight's randomness");
             SeedStream lives = random.Open("motor.bearing_life");
+            string[] corners = { "rr", "fr", "rl", "fl" };
             for (int c = 0; c < 4; c++)
             {
-                string name = "motor.bearing_life." + CornerIds[c];
+                string name = "motor.bearing_life." + corners[c];
                 _lifeUpper[c] = random.DrawLife(ref lives, name + ".upper", spec.BearingLifeSlope, spec.BearingLifeMinimum, spec.BearingLifeTail);
                 _lifeLower[c] = random.DrawLife(ref lives, name + ".lower", spec.BearingLifeSlope, spec.BearingLifeMinimum, spec.BearingLifeTail);
             }
