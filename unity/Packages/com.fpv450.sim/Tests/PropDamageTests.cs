@@ -17,25 +17,29 @@ namespace Fpv450.Sim.Tests
         // crust 20 kPa × 5.14 = 103 kPa: about 13 N on a 2–6 mm edge sinks it a few centimetres, published Prandtl), so on the
         // throttle the blade meets only that depth and carves it at the motor's drive: the rotor turns and grinds. The known-wrong,
         // model 116's resting blade that bears nothing in soil, lets the disc settle 106 mm deep, and its first pass needs 92–124 J
-        // against the rotor's 1.3–2.4 J: it jams at 0.03 s and its gap packs with dirt at once, so it never turns again (2 passes
-        // in 30 s at stick 0.4 on every seed).
+        // against the rotor's 1.3–2.4 J: it jams at 0.03 s and its gap packs with dirt at once, so it stays at 0 rpm to the end (dry
+        // crust, sod and weeds at sticks 0.2 and 0.4, every seed). The turns are counted from the rotor's speed, not from strike
+        // events: a jammed blade logs one every step it presses the soil (over 10 000 in 30 s on sod at 0 rpm).
         [Test]
         public void APropInTheGroundGrindsBeforeItStalls()
         {
             GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2);
             TestContext.Out.WriteLine(r.Summary());
-            int most = 0;
-            double packed = double.PositiveInfinity;
+            double most = 0, packed = double.PositiveInfinity;
             for (int c = 0; c < 4; c++)
             {
                 if ((r.Grinding & (1 << c)) == 0) continue;
-                most = Math.Max(most, r.Strikes[c]);
+                double turns = 0;
+                foreach (GrindScenarios.Sample s in r.Samples)
+                    if (s.Time > 0) turns += s.Corners[c].Rpm / 60 * 0.01;
+                TestContext.Out.WriteLine($"{GrindScenarios.Ids[c]}: {turns:F1} turns in 2 s");
+                most = Math.Max(most, turns);
                 if (!double.IsNaN(r.PackedAt[c])) packed = Math.Min(packed, r.PackedAt[c]);
             }
             Clauses.All(c =>
             {
                 c.That(r.Grinding, Is.Not.EqualTo(0), "a prop is in the ground");
-                c.That(most, Is.AtLeast(20), "the grinding rotor turns: at least 20 passes in 2 s");
+                c.That(most, Is.AtLeast(20.0), "the grinding rotor turns: at least 20 turns in 2 s");
                 c.That(packed, Is.GreaterThan(0.1), "its gap does not pack with dirt in the first 0.1 s");
             });
         }
@@ -110,6 +114,7 @@ namespace Fpv450.Sim.Tests
                 if (p.TipAfter * 0.127 > p.Radius + station) past++;
                 if (edgeOn <= 8) TestContext.Out.WriteLine(StrikeScenarios.Line(p));
             }
+            TestContext.Out.WriteLine($"{edgeOn} edge-on passes, {past} left past the face they met");
             Clauses.All(c =>
             {
                 c.That(edgeOn, Is.AtLeast(3), "the leading blades meet the wall edge-on");
