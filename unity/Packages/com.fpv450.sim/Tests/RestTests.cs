@@ -20,6 +20,22 @@ namespace Fpv450.Sim.Tests
         // the blade near its root holding the corner off the floor or the block far out on the blade, which bends and lets the
         // skid's corner down beside it (model 59's one set-down held the corner 4.8 mm up, the frame's 0.3 mm with the skid
         // down; on 59 two of the six held it over 3 mm, on 60 one, and on 59 one slid off the block altogether).
+        // w27-prop-damage: flightbench --damage sets drone.json's four-legs drone down on the rack, which has no left skid; its pose
+        // is found on the left legs' tips, at a finite height over the roof. The known-wrong, the skid looked up by name alone,
+        // found no support and set the drone at an infinite height (the bench's crash at 7918a16e).
+        [Test]
+        public void TheRackPoseFindsTheFourLegsDronesLeftSupports()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            RestScenarios.RackPose(spec, out Double3 p, out _, out double roll);
+            TestContext.Out.WriteLine($"four legs: at ({p.X:F3}, {p.Y:F3}, {p.Z:F3}), rolled {roll * 57.29577951308232:F1}°");
+            Clauses.All(c =>
+            {
+                c.That(double.IsInfinity(p.Y) || double.IsNaN(p.Y), Is.False, "the set-down's height is finite");
+                c.That(roll * 57.29577951308232, Is.InRange(5.0, 80.0), "the roll lies in the bisection's range");
+            });
+        }
+
         [Test]
         public void ARestingPropBearsLoad()
         {

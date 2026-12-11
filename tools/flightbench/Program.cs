@@ -12,7 +12,11 @@ namespace Fpv450.FlightBench
     // them, failing if one misses. `--landing` holds the touchdowns' toppling and the coil's rock against rigid-body
     // mechanics (1.6c, D-067). `--factory [seeds] [first]` flies the factory imbalance's baseline shake on 20 000 seeds by
     // default (p7f-damage 1.2). `--damage [seeds]` flies the damage harness's first cells along H01_D's wall, 8 seeds a cell by
-    // default (p7f-damage 1.3). `--floor [seconds]` flies full throttle under a timber floor until a motor fails, 180 s by default
+    // default (p7f-damage 1.3). `--grind [seeds] [--seconds s] [--csv dir]` holds the throttle with the drone tipped onto its side,
+    // a prop in the ground, on asphalt, dry soil, sod and grass, and `--grind-one <surface> <stick> <seed> [seconds] [rain]` one such run
+    // with its 10 ms table; `--blade-break [seeds] [--seconds s]` cuts a blade in flight (root, half span, tip chip; every rotor;
+    // hover and cruise); `--strike-rates [seeds]` flies walls, poles, branches and the ground at 3–10 m/s and `--strike-one
+    // <wall|pole|branch|ground> <speed> <seed>` one with its passes (w27-prop-damage). `--floor [seconds]` flies full throttle under a timber floor until a motor fails, 180 s by default
     // (w20-hunter-track design 11). `--legs [seeds]` flies the legs' outcomes over touchdown speed, roll and drift, 40 seeds a
     // cell by default, with the clamp's preload and the tube's yield held at their bounds and the known-wrong models
     // (p7g-legs 1.4). `--probe` runs the world-query contact probe (p6-world-query-gallery 1.2); `--probe
@@ -188,6 +192,37 @@ namespace Fpv450.FlightBench
                     return DamageCase.Run(seeds) ? 0 : 1;
                 }
             }
+            if (args.Length == 4 && args[0] == "--strike-one" && double.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double strikeSpeed)
+                && ulong.TryParse(args[3], out ulong strikeSeed))
+                return StrikeRateCase.One(args[1], strikeSpeed, strikeSeed) ? 0 : 1;
+            if (args.Length >= 1 && args.Length <= 2 && args[0] == "--strike-rates")
+            {
+                int rateSeeds = 5;
+                if (args.Length == 1 || int.TryParse(args[1], out rateSeeds) && rateSeeds > 0)
+                {
+                    Console.WriteLine($"flightbench: strikes a pilot expects to break a blade, at the pilot's setup (w27-prop-damage), {rateSeeds} seeds a cell");
+                    return StrikeRateCase.Run(rateSeeds) ? 0 : 1;
+                }
+            }
+            if (args.Length >= 1 && args[0] == "--blade-break" && BreakCase.Parse(args, out int breakSeeds, out double breakSeconds))
+            {
+                Console.WriteLine($"flightbench: a blade broken in flight at the pilot's setup (w27-prop-damage), {breakSeeds} seeds a cell");
+                return BreakCase.Run(breakSeeds, breakSeconds) ? 0 : 1;
+            }
+            if (args.Length >= 1 && args[0] == "--grind" && GrindCase.Parse(args, out int grindSeeds, out double grindSeconds, out string grindCsv))
+            {
+                Console.WriteLine($"flightbench: props grinding the ground at the pilot's setup (w27-prop-damage), {grindSeeds} seeds a cell");
+                return GrindCase.Run(grindSeeds, grindSeconds, grindCsv) ? 0 : 1;
+            }
+            if (args.Length >= 4 && args.Length <= 6 && args[0] == "--grind-one" && double.TryParse(args[2], NumberStyles.Float, CultureInfo.InvariantCulture, out double oneStick)
+                && ulong.TryParse(args[3], out ulong oneSeed))
+            {
+                double oneSeconds = 30;
+                RainLevel oneRain = RainLevel.Sunny;
+                if ((args.Length < 5 || double.TryParse(args[4], NumberStyles.Float, CultureInfo.InvariantCulture, out oneSeconds))
+                    && (args.Length < 6 || Enum.TryParse(args[5], out oneRain)))
+                    return GrindCase.One(args[1], oneStick, oneSeed, oneSeconds, oneRain) ? 0 : 1;
+            }
             if (args.Length >= 1 && args.Length <= 2 && args[0] == "--legs")
             {
                 int seeds = 40;
@@ -351,7 +386,7 @@ namespace Fpv450.FlightBench
                 if (args.Length == 1 || args.Length == 3 && args[1] == "--break" && Enum.TryParse(args[2], true, out piece))
                     return ContactProbeCase.Run(piece) ? 0 : 1;
             }
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...]");
             return 2;
         }
     }

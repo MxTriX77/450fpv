@@ -68,6 +68,8 @@
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/HeatScenarios.cs" Link="HeatScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/FloorScenarios.cs" Link="FloorScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/LossScenarios.cs" Link="LossScenarios.cs" />
+    <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/GrindScenarios.cs" Link="GrindScenarios.cs" />
+    <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/BreakScenarios.cs" Link="BreakScenarios.cs" />
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/World/WakeGridFixture.cs" Link="WakeGridFixture.cs" />
   </ItemGroup>
 
