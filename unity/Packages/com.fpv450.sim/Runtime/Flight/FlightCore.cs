@@ -271,6 +271,11 @@ namespace Fpv450.Sim.Flight
         /// <summary>Both packs' state of charge at the start, 0–1.</summary>
         public double StartPackCharge = 1;
 
+        /// <summary>Both packs' temperature at the start, °C, when they carry their cells (w26-air-and-battery 1.2, D-TBD-c; DronePack.Cell):
+        /// a pack kept warm until the flight. Unset (NaN): the air's (cold-soaked), the flight's Air or the reference 15 °C. Packs
+        /// without the cell block have no temperature.</summary>
+        public double StartPackTemperature = double.NaN;
+
         /// <summary>The flight's air (w26-air-and-battery 1.1, D-175; Air): its temperature, the field's elevation and the humidity.
         /// The core applies it to its own copies of the specs before it builds anything (FlightCore.Air); the setup's specs are never
         /// changed, and the header's air entry records it beside them. Null: the specs' own air, untouched (drone.json's 1.225 kg/m³,
@@ -507,6 +512,13 @@ namespace Fpv450.Sim.Flight
                 for (int i = 0; i < 4; i++) clockwise[i] = setup.Propulsion.Motors[i].Clockwise;
                 _fc = new FlightController(_settings, clockwise);
                 _state.PackCharge0 = _state.PackCharge1 = setup.StartPackCharge;
+                if (_propulsion.HasCells)
+                {
+                    // The packs' cells (w26-air-and-battery 1.2): cooled by the flight's air, starting at its temperature or kept warm.
+                    if (_air != null) _propulsion.SetPackAir(_air.Temperature, _air.ConductivityRatio, _air.KinematicRatio);
+                    double air = _air != null ? _air.Temperature : Air.ReferenceTemperature;
+                    _propulsion.StartPacks(ref _state, double.IsNaN(setup.StartPackTemperature) ? air : setup.StartPackTemperature);
+                }
                 _fc.Reset(ref _state.Fc, Gyro(_state.BodyRate));
                 // The board's gyro (w26-pid-wobble 1.2): still at the start's rate, its first reading the half loop's before step 0.
                 if (setup.Gyro != null)
@@ -1389,6 +1401,9 @@ namespace Fpv450.Sim.Flight
                 _trace.InterferenceInflow = _propulsion.InterferenceInflow;
                 _propulsion.AdvanceInterference(ref s, Dt);
             }
+
+            // The packs' temperature moves once a step, after its loops (Propulsion.StepPacks, w26-air-and-battery 1.2).
+            if (_propulsion.HasCells) _propulsion.StepPacks(ref s, Dt);
 
             Field(s, amps, loads.Volts);
         }

@@ -37,6 +37,7 @@ namespace Fpv450.FlightBench
     // (w3-farmland-ground 2.4); `--bench farmland-line-step [calm | windy | severe]` flies the line case in that wind.
     // `--bench heavy-step` flies the heavy case twice (r1-measurements 1.09: the slow flights' setup on hunter-09, HeavyStepCase):
     // the same hash, its phase shares against the physics audit's §1.2, and the tools', the player's and the floor phone's lines.
+    // `--bench heavy-step --no-cell` flies it on packs without their cell blocks (w26-air-and-battery 1.2's step cost, with and without).
     // `--tether [seeds]` flies the fiber's acceptance harness, the pilot's four causes on 20 seeds a row by default, and judges
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
     // `--gusts [seeds]` prints the drone's response to gusts on the pilot's flight (w27, P53): gust steps against the hand's sum
@@ -111,6 +112,13 @@ namespace Fpv450.FlightBench
                 }
                 Console.WriteLine("flightbench: " + FarmlandLineCase.Name + " alone; " + Power.Describe());
                 bool ok = FarmlandLineCase.Bench(level);
+                if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
+                return ok ? 0 : 1;
+            }
+            if (args.Length == 3 && args[0] == "--bench" && args[1] == HeavyStepCase.Name && args[2] == "--no-cell")
+            {
+                Console.WriteLine("flightbench: " + HeavyStepCase.Name + " --no-cell alone; " + Power.Describe());
+                bool ok = HeavyStepCase.Run(cells: false);
                 if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
                 return ok ? 0 : 1;
             }

@@ -605,8 +605,14 @@ namespace Fpv450.Tests.Session
         /// 0x351FB77DF19902FA): 0xED6561BADFBE170A, audited on a temporary switch (not kept): with FlightSetup.ContactsInOnePass on
         /// by default the records are 0x351FB77DF19902FA, the line's own flight, so the passes are the whole move (on the plant's 121
         /// the same, and that one-pass log replayed bit for bit: 3041 steps, 62 events); in passes the log replays headless bit for
-        /// bit (3041 steps, 63 events, 78 loose-piece records).</summary>
-        const ulong SessionFlightRecords = 0xED6561BADFBE170A;
+        /// bit (3041 steps, 63 events, 78 loose-piece records).
+        /// Model 124 (w26-air-and-battery 1.2, the packs are their cells with a temperature, format 75's 3656-byte record, on the
+        /// contact passes' 123; was 0xED6561BADFBE170A): 0x0C09C0253AE89196 (the headless twin, tools/inputtests), audited on a
+        /// temporary switch (not kept): with drone.json's packs stripped of their cell blocks and each step record hashed over its
+        /// first 3608 bytes (model 123's record) the records are 0xED6561BADFBE170A, the line's own flight, so the cells are the whole
+        /// move; that log replayed bit for bit (3041 steps, 63 events, 78 loose-piece records). On the cells the log replays headless
+        /// bit for bit (3041 steps, 63 events, 72 loose-piece records).</summary>
+        const ulong SessionFlightRecords = 0x0C09C0253AE89196;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
         static ulong RecordsHash(string path, out LogHeader header, out long steps)

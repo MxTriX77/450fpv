@@ -13,7 +13,8 @@ namespace Fpv450.Sim.Tests
     // sockets' 120 this audit held the one pass to that line's flights the same way. The passes' own pins are the golden tests'
     // (GoldenFlightTests.The...GoldenFlightIsPinned), held red with 1.2's and the plant's until 1.12 re-records them. Printed:
     // where each flight parts from model 121's, how far apart they fly, and how each ends. The goldens that touch nothing
-    // (powered, rain, storm, tumble) do not move.
+    // (powered, rain, storm, tumble) do not move. Since model 124 (w26-air-and-battery 1.2) each is flown over model 123's record
+    // (GoldenFlights.Model123Layout, format 74's), its packs without their cell blocks (GoldenFlights.Model123Packs).
     public sealed class ContactPassesAuditTests
     {
         [TestCase("contact")]
@@ -54,9 +55,9 @@ namespace Fpv450.Sim.Tests
         }
 
         static ulong Fly(string which, DroneSpec spec, bool onePass, Action<byte[]> onRecord, out FlightCore core) =>
-            which == "contact" ? GoldenFlights.FlyContact(spec, out core, layout: LogFormat.StepSize, onRecord: onRecord, onePass: onePass)
-            : which == "range" ? GoldenFlights.FlyRange(spec, out core, layout: LogFormat.StepSize, onRecord: onRecord, onePass: onePass)
-            : GoldenFlights.FlyContact(spec, out core, tether: true, beforeDesign25: false, layout: LogFormat.StepSize, onRecord: onRecord, onePass: onePass);
+            which == "contact" ? GoldenFlights.FlyContact(spec, out core, layout: GoldenFlights.Model123Layout, onRecord: onRecord, onePass: onePass)
+            : which == "range" ? GoldenFlights.FlyRange(spec, out core, layout: GoldenFlights.Model123Layout, onRecord: onRecord, onePass: onePass)
+            : GoldenFlights.FlyContact(spec, out core, tether: true, beforeDesign25: false, layout: GoldenFlights.Model123Layout, onRecord: onRecord, onePass: onePass);
 
         static void Pose(byte[] r, List<(Double3, Quat)> into)
         {
@@ -67,7 +68,7 @@ namespace Fpv450.Sim.Tests
         static ulong Fnv(byte[] r)
         {
             ulong h = 14695981039346656037UL;
-            for (int i = 0; i < LogFormat.StepSize; i++) h = (h ^ r[i]) * 1099511628211UL;
+            for (int i = 0; i < GoldenFlights.Model123Layout; i++) h = (h ^ r[i]) * 1099511628211UL;
             return h;
         }
     }

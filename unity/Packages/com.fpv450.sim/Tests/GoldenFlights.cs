@@ -754,6 +754,17 @@ namespace Fpv450.Sim.Tests
         /// leaves it from step 7741. Since model 117 (w27-pilot-flight 1.1) the storm's is flown with model 116's read of the storm
         /// (FlightSetup.StormWithoutBurstStart).</summary>
         public const int Model112Layout = LogFormat.Model112StepSize;
+
+        /// <summary>Model 123's record (format 74, w26-air-and-battery 1.2: the record before the packs' cells), over which a golden flown
+        /// on packs without their cell blocks (Model123Packs) keeps model 123's bits: the board's gyro, the intermittent wind, the
+        /// three-blade plant and the contacts in passes on, the packs model 123's. Its pins are each golden of the line at 1d85fded
+        /// (model 123), flown over its whole 3608-byte record before the cells, its own run there (a temporary probe on the line: the
+        /// powered, rain, storm, contact, range and tether pins still red there until w26-contact-step 1.12 re-records them, the tumble
+        /// its pin). CellModelTests.APackWithoutTheBlockFliesModel123's.</summary>
+        public const int Model123Layout = LogFormat.Model123StepSize;
+        public const ulong Model123PoweredHash = 0x83D4FBE08CF91C8BUL, Model123RainPoweredHash = 0x03E063F2C9A2F37BUL,
+            Model123StormPoweredHash = 0x251F65EB5E2F2F30UL, Model123ContactHash = 0xCA830198DE266F1BUL, Model123RangeHash = 0x1710359EA6594CF8UL,
+            Model123TetherHash = 0x8636735A180A4F15UL, Model123TumbleHash = 0xE6371B241EB68F24UL;
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -2446,6 +2457,7 @@ namespace Fpv450.Sim.Tests
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            Model123Packs(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
@@ -2702,6 +2714,7 @@ namespace Fpv450.Sim.Tests
             Heat(setup, heat, layout);
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            Model123Packs(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2801,6 +2814,7 @@ namespace Fpv450.Sim.Tests
             setup.Settings.airmode = airmode; // model 69 (D-086): off; every kept audit of an older model flies it on
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            Model123Packs(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
@@ -2890,6 +2904,7 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = TumbleSetup(spec);
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
+            Model123Packs(setup, layout);
             Model119Plant(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
@@ -2990,20 +3005,21 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>Model 117's air (w27-pilot-flight 1.5, model 119's cascade off: WindSetup.Gaussian): every golden flown over a record
-        /// short of LogFormat.StepSize (each golden's default, and every older one) flies the Gaussian field, so each kept audit stays
-        /// bit for bit; the current pins fly the intermittent field. A one-scale flight is Gaussian by its own preset.</summary>
+        /// short of model 123's (Model123Layout: each golden's default, and every older one) flies the Gaussian field, so each kept audit
+        /// stays bit for bit; the current pins and model 123's fly the intermittent field. A one-scale flight is Gaussian by its own preset.</summary>
         public static void Model117Air(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize && !setup.Wind.OneScale) setup.Wind.Gaussian = true;
+            if (layout < Model123Layout && !setup.Wind.OneScale) setup.Wind.Gaussian = true;
         }
 
         /// <summary>Model 119's plant (w27-pilot-flight 1.3d, D-174: models 105-119's props, the APC 10x4.5MR computed on two blades,
-        /// their 16 g and 6.0e-5 kg·m² rotor, and the motors' 0.11 ohm): every golden flown over a record short of LogFormat.StepSize (each golden's default, and every older
-        /// one) flies it on drone.json's drone, so each kept audit stays bit for bit; the current pins fly the three-blade plant. The
+        /// their 16 g and 6.0e-5 kg·m² rotor, and the motors' 0.11 ohm): every golden flown over a record short of model 123's (Model123Layout; each
+        /// golden's default, and every older one) flies it on drone.json's drone, so each kept audit stays bit for bit; the current pins and
+        /// model 123's fly the three-blade plant (since model 124, w26-air-and-battery 1.2, the record before the cells is model 123's). The
         /// audit of model 121 against 119 is GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s.</summary>
         public static void Model119Plant(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize) WithModel119sPlant(setup);
+            if (layout < Model123Layout) WithModel119sPlant(setup);
         }
 
         /// <summary>Model 119's props tables, props' mass (the four prop parts and the factory imbalance's prop), rotor inertia and
@@ -3119,19 +3135,36 @@ namespace Fpv450.Sim.Tests
             setup.GyroRange = 0;
         }
 
-        /// <summary>Model 112's gyro (w26-pid-wobble 1.2): every golden flown over a record short of LogFormat.StepSize (Model112Layout,
-        /// each golden's default, and every older one) reads the ramp of models up to 112 (FlightSetup.Gyro null), so each kept audit
-        /// stays bit for bit; the current pins fly the board's gyro over the whole record.</summary>
+        /// <summary>Model 112's gyro (w26-pid-wobble 1.2): every golden flown over a record short of model 123's (Model123Layout;
+        /// Model112Layout, each golden's default, and every older one) reads the ramp of models up to 112 (FlightSetup.Gyro null), so
+        /// each kept audit stays bit for bit; the current pins and model 123's fly the board's gyro.</summary>
         public static void Model112Gyro(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize) setup.Gyro = null;
+            if (layout < Model123Layout) setup.Gyro = null;
+        }
+
+        /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of LogFormat.StepSize
+        /// (Model123Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
+        /// n_s·R/n_p), so each kept audit stays bit for bit; the current pins fly drone.json's cells over the whole record.</summary>
+        public static void Model123Packs(FlightSetup setup, int layout)
+        {
+            if (layout < LogFormat.StepSize) WithoutTheCells(setup);
+        }
+
+        /// <summary>The setup's packs without their cell blocks (model 123's packs): a pack without the block flies model 123's lines.</summary>
+        public static void WithoutTheCells(FlightSetup setup)
+        {
+            if (setup.Propulsion == null) return;
+            foreach (DronePack pack in setup.Propulsion.Packs) pack.Cell = null;
         }
 
         /// <summary>The contacts' one pass (w26-contact-step 1.15): every golden flown over a record short of LogFormat.StepSize
         /// (Model112Layout, each golden's default, and every older one) takes each step that touches in one pass, the step of every
         /// model before the passes (FlightSetup.ContactsInOnePass), so each kept audit stays bit for bit; the current pins fly the
-        /// passes over the whole record. onePass, when given, says which.</summary>
-        public static void OnePass(FlightSetup setup, bool? onePass, int layout) => setup.ContactsInOnePass = onePass ?? layout < LogFormat.StepSize;
+        /// passes over the whole record. onePass, when given, says which. Since model 124 (w26-air-and-battery 1.2, the packs' cells
+        /// in format 75's record) the switch is model 123's record (Model123Layout), so a golden flown there flies the passes as the
+        /// line's 123 did.</summary>
+        public static void OnePass(FlightSetup setup, bool? onePass, int layout) => setup.ContactsInOnePass = onePass ?? layout < Model123Layout;
 
         // D-064's sources off for an audit against model 19: no rotor wake (wake), the motors' resistance, friction and inertia
         // undrawn (motors). The re-ingested wash's published numbers and its torque have no switch (their audit was a
