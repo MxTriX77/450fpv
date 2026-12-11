@@ -299,7 +299,7 @@ namespace Fpv450.Replay
 
         public static Recorded Fly(string path, string dronePath, long steps, bool realtime, WindLevel wind = WindLevel.Windy, bool wakes = false,
             RainLevel rain = RainLevel.Sunny, bool canopy = false, string map = null, double[] footAt = null, string tetherPath = null,
-            bool disarmAtTouch = false, double descent = 0.5, double coilLeft = -1)
+            bool disarmAtTouch = false, double descent = 0.5, double coilLeft = -1, AirSpec atmosphere = null)
         {
             DroneSpec spec = DroneSpec.Parse(File.ReadAllText(dronePath));
             string materialsPath = RepositoryMaterials()
@@ -373,6 +373,7 @@ namespace Fpv450.Replay
                 StartPosition = foot + new Double3(0, stand, 0),
                 StartAttitude = attitude,
                 Rain = rain,
+                Air = atmosphere,
                 CameraPosition = spec.CameraPosition,
             };
             // --line (p7d-tether 1.6): the fiber laid from the table's launch behind the start, drone.json's coil paying out.

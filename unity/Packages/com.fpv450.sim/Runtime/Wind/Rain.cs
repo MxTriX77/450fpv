@@ -134,7 +134,21 @@ namespace Fpv450.Sim.Wind
     {
         public const string FilmPart = "rain_film";
 
-        public RainField(RainLevel level, FlightRandom random, AeroSpec aero, double coilSurface)
+        /// <summary>
+        /// The drops' fall speed in an air of density ratio σ over the sea-level speed Atlas et al. fit: σ^(−FallDensityExponent),
+        /// the drag balance's density correction (w26-air-and-battery 1.1, design 1.4). 0.4: the power law commonly quoted after Foote
+        /// and du Toit 1969 (published; their own fit, read in a secondary implementation, is 10^(0.43·L − 0.4·L^2.5) with
+        /// L = log10(ρ₀/ρ) at 20 °C, 0.4 % over this power at 1500 m and defined only for air thinner than its reference, so the
+        /// power is flown on both sides, assumed). Exactly 1 at σ 1.
+        /// </summary>
+        public const double FallDensityExponent = 0.4;
+
+        /// <summary>The fall speed's ratio at a density ratio σ (FallDensityExponent).</summary>
+        public static double FallSpeedRatio(double densityRatio) => DetMath.Exp(-FallDensityExponent * DetMath.Log(densityRatio));
+
+        /// <summary>The rain of level on aero's silhouettes, in air of densityRatio σ (FlightCore's Air; 1, the reference, by default:
+        /// the drops fall at Atlas et al.'s sea-level speed, and their water content follows the fall speed).</summary>
+        public RainField(RainLevel level, FlightRandom random, AeroSpec aero, double coilSurface, double densityRatio = 1)
         {
             if (level == RainLevel.Sunny) throw new ArgumentException("Sunny has no rain field", nameof(level));
             if (random == null) throw new ArgumentNullException(nameof(random));
@@ -147,7 +161,7 @@ namespace Fpv450.Sim.Wind
             FilmThickness = random.Draw(ref film, "rain.film_thickness_m", Preset.FilmLo, Preset.FilmHi);
 
             DropDiameterMm = Preset.DropScale * DetMath.Exp(Preset.DropExponent * DetMath.Log(RateMmPerHour));
-            FallSpeed = Preset.FallA - Preset.FallB * DetMath.Exp(-Preset.FallC * DropDiameterMm);
+            FallSpeed = (Preset.FallA - Preset.FallB * DetMath.Exp(-Preset.FallC * DropDiameterMm)) * FallSpeedRatio(densityRatio);
             WaterContent = RainPreset.WaterDensity * RateMmPerHour * RainPreset.MmPerHour / FallSpeed;
             Double3 a = aero.BodyArea;
             WettedArea = 2 * (a.X + a.Y + a.Z) + coilSurface;

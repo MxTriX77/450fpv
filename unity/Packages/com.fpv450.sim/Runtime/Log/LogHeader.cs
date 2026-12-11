@@ -137,10 +137,14 @@ namespace Fpv450.Sim.Log
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
+            "Air", // w26-air-and-battery 1.1, in its own entry (TagAir)
         };
 
         /// <summary>The board's gyro's fields the header records (TagGyro), checked against GyroSpec by the suite.</summary>
         public static readonly string[] GyroFieldsLogged = { "AntiAliasHz", "OutputHz", "NoiseDensity", "CodesPerDps", "Chain" };
+
+        /// <summary>The air's fields the header records (TagAir), checked against AirSpec by the suite.</summary>
+        public static readonly string[] AirFieldsLogged = { "Temperature", "Elevation", "Humidity" };
 
         /// <summary>The tether table's fields the header records (its rows whole, and the file's hash), checked by the suite.</summary>
         public static readonly string[] TetherFieldsLogged = { "ContentHash", "Rows" };
@@ -457,6 +461,11 @@ namespace Fpv450.Sim.Log
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
 
+        /// <summary>The flight's air (FlightSetup.Air, w26-air-and-battery 1.1, its own entry, TagAir): its temperature, the field's
+        /// elevation and the humidity. Null for a log without the entry, which flew its specs' own air (the reference's).</summary>
+        public AirSpec Air;
+        const ushort TagAir = 47;
+
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
         public double StartPackCharge = 1;
@@ -534,6 +543,7 @@ namespace Fpv450.Sim.Log
                 StartPackCharge = setup.StartPackCharge,
                 GyroRange = setup.GyroRange,
                 Gyro = setup.Gyro?.Clone(),
+                Air = setup.Air?.Clone(),
                 Aero = setup.Aero?.Clone(),
                 Wind = setup.Wind,
                 WindParameters = PresetOf(setup.Wind.Level, setup.Wind.OneScale, setup.Wind.Gaussian),
@@ -718,6 +728,7 @@ namespace Fpv450.Sim.Log
                 StartPackCharge = StartPackCharge,
                 GyroRange = GyroRange,
                 Gyro = Gyro?.Clone(),
+                Air = Air?.Clone(),
                 Aero = Aero?.Clone(),
                 Wind = Wind,
                 Rain = Rain,
@@ -1691,6 +1702,22 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.BearingLifeMinimum);
                 e.Write(Contacts.BearingLifeTail);
             });
+            // The flight's air since w26-air-and-battery 1.1, an entry of its own written only with it (no format change, so a golden's
+            // header keeps its bytes): its temperature (°C), the field's elevation (m) and the humidity; then, for a reader without
+            // this code, the state they make (Air): the pressure (Pa), σ, the viscosity's ratio and the density at the aero block's
+            // reference (or the standard's 1.225), kg/m³. A replay derives the state again from the first three.
+            if (Air != null)
+                Entry(w, TagAir, e =>
+                {
+                    var state = new Fpv450.Sim.Flight.Air(Air);
+                    e.Write(Air.Temperature);
+                    e.Write(Air.Elevation);
+                    e.Write(Air.Humidity);
+                    e.Write(state.Pressure);
+                    e.Write(state.DensityRatio);
+                    e.Write(state.ViscosityRatio);
+                    e.Write((Aero != null ? Aero.AirDensity : Fpv450.Sim.Flight.Air.ReferenceDensity) * state.DensityRatio);
+                });
             // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 120), an entry of its own (no format change):
             // the file's kinetic value and its bounds (each leg's static value is its clamp.friction draw, in the randomness entry). A log
             // without it flew no friction in the play.
@@ -1968,6 +1995,10 @@ namespace Fpv450.Sim.Log
                             bool layerFace = r.ReadBoolean();
                             if (Contacts != null) Contacts.LayerFace = layerFace;
                         }
+                        break;
+                    case TagAir:
+                        // The air's three settings; the state written after them (for a reader without this code) is derived again.
+                        Air = new AirSpec { Temperature = r.ReadDouble(), Elevation = r.ReadDouble(), Humidity = r.ReadDouble() };
                         break;
                     case TagBearingPull:
                         sawBearingPull = true;
