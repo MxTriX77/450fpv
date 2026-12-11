@@ -2440,6 +2440,23 @@ namespace Fpv450.Sim.Tests
             return new Tether.TetherTable(rows, table.ContentHash);
         }
 
+        /// <summary>
+        /// tether.json's coating as models up to 120 read it (before p7d-tether design 27): H 70.7 MPa, E 1 GPa and ν 0.4, all assumed
+        /// then, where design 27 reads the published double-coated acrylate's 123 MPa, 2079 MPa and 0.44 (Padilla Michel et al. 2015,
+        /// Table 3); every other row the file's. With FlightSetup.TetherBeforeDesign27 it flies model 120's line.
+        /// </summary>
+        public static Tether.TetherTable Model120Coating(Tether.TetherTable table)
+        {
+            var rows = (Tether.TetherRow[])table.Rows.Clone();
+            for (int i = 0; i < rows.Length; i++)
+            {
+                if (rows[i].Name == "fiber.coating_hardness_pa") rows[i].Values = new[] { 7.07e7 };
+                else if (rows[i].Name == "fiber.coating_modulus_pa") rows[i].Values = new[] { 1.0e9 };
+                else if (rows[i].Name == "fiber.coating_poisson_ratio") rows[i].Values = new[] { 0.4 };
+            }
+            return new Tether.TetherTable(rows, table.ContentHash);
+        }
+
         /// <summary>The tether table a drone flies: model 63's for model 63's drone (no housing), model 70's for model 70's (its
         /// nozzle straight on the canister's 15°: Model70Drone), model 110's exit for a drone on models 74–110's canister (SkidsDrone),
         /// else the file's.</summary>
