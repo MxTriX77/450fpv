@@ -1366,3 +1366,20 @@ The limits of D-175, each by its number (`w26-air-and-battery` design §1).
   - The wind's levels are the same in every air.
   - The drops' density correction is the 0.4 power after Foote and du Toit (1969).
 - **Not modelled, and listed for the inventory:** frozen ground, the blades' and sockets' cold brittleness, the fiber's cold stiffness, ice, and the season's thermal stability.
+
+## D-177 The pack is an equivalent circuit with a temperature · Accepted
+From the close-the-physics scope's B3 (`w26-air-and-battery` design §5, model 124). It supersedes the assumed 12 mΩ and the discharge curve "read by shape" (LA-004, LA-117).
+- **Per cell:** an open-circuit voltage, the resistance at 0.2 s and two RC pairs (seconds and minutes), all on state of charge. All three are scaled by one temperature law with an electronic, an electrolyte and a charge-transfer share.
+- **A temperature a pack:**
+  - heated by the resistors' losses and the entropic heat;
+  - cooled by the air, at the drone's airspeed and in the rotors' wash, through the wrap;
+  - starting at the air's temperature, or kept warm at 20 °C.
+- **Built from:** the P50B's data sheet (its impedance rows and its two charts), a same-family pulse dataset and a same-maker circuit table.
+- **Validated on:** the sheet's rate chart, its cold curve's recovery and an independent −5 °C pulse ratio, none of them used to build it.
+- **Assumed, and said so:**
+  - the wrap's resistance (the largest unknown);
+  - the kept-warm 20 °C;
+  - the specific heat, until it is read;
+  - the entropic table, taken from a like cell.
+- **Open:** the linear elements overstate a cold punch's sag if the charge transfer is Tafel-limited. A test on the published pulse series decides whether a Butler–Volmer element is added, and nothing is tuned to pass.
+- **On the three-blade plant** (D-174), the low-voltage warning sets at about 33 % and the thrust-to-weight is still about 1.5 at the 2.5 V cut-off. D-048's "about 13 %" and "no margin at the cut-off" were computed on the two-blade plant and are owed a restatement. Two tests stay red until then.
