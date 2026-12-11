@@ -223,7 +223,7 @@ There is nothing to hold the sheet to: neither HQProp nor anyone else publishes 
 
 ## 10. Result
 
-`w27-pilot-flight` 1.3d (model 120): `dotnet run -c Release --project tools/flightbench -- --aero-validation prop` on the tables `tools/flightbench/handcalc/prop_tables.py` built into `drone.json`. **It exits 1: the hold-out fails at its two top rows.**
+`w27-pilot-flight` 1.3d (model 121): `dotnet run -c Release --project tools/flightbench -- --aero-validation prop` on the tables `tools/flightbench/handcalc/prop_tables.py` built into `drone.json`. **It exits 1: the hold-out fails at its two top rows.**
 
 - **The tables are the rule's (identity):** every step within 0.01 % of section 7.2, C_T and κ. They are on the D-161 axis: each bench rpm is rebased to the reference air (× 0.9413 at A1's 25 °C), so k_T at 9,000 rpm is 2.136e-5 and κ 0.01787 m (section 7.3's 2.125e-5 and 0.01795 were the bench's own axis: +0.53 % and −0.46 %).
 - **The hold-out (Hobbywing's rows, their air stated): 5 of 7 pass.** From 40 to 80 % (6,999–12,713 rpm) the model is 0.4–2.7 % under the sheet. At 90 % it is 4.15 % under (±4 %) and at 100 % 5.31 % under: there the rebased 13,339 rpm is past the table's last step (13,051), where the table is held. Both rows lie above the drone's own full throttle (12,530 rpm in the reference air, static, a full pack). The two benches of the same prop part by 4 % at the top: T-MOTOR's C_T flattens from 80 % (0.1717 to 0.1749) while Hobbywing's keeps rising (0.1776 to 0.1847). **Measured against measured;** the table is not tuned to it.
@@ -233,7 +233,7 @@ There is nothing to hold the sheet to: neither HQProp nor anyone else publishes 
 
 ```
 # aero-validation prop: docs/reviews/aero-validation/prop3.md
-drone.json 0x603FF71F984DDA66, physics model 120; the model's air 1.225 kg/m³ at 15 °C; T-MOTOR's bench assumed and Hobbywing's stated 1.1839 kg/m³ (25 °C, 101.325 kPa); Flash Hobby's 1.1800 (26 °C stated); D-161: a bench rpm in 25 °C air is the reference air's x 0.9413
+drone.json 0xB5E88E6A6BBC559C, physics model 121; the model's air 1.225 kg/m³ at 15 °C; T-MOTOR's bench assumed and Hobbywing's stated 1.1839 kg/m³ (25 °C, 101.325 kPa); Flash Hobby's 1.1800 (26 °C stated); D-161: a bench rpm in 25 °C air is the reference air's x 0.9413
   tools/flightbench/data/aero-validation/prop/t-motor-hq-10x5x3-static.csv: 30 rows, 0x909B27BDD7E62E5C
   tools/flightbench/data/aero-validation/prop/hobbywing-xrotor-3115-hq-10x5x3-static.csv: 7 rows, 0x79E8C2028B8EB728
   tools/flightbench/data/aero-validation/motor-prop/flash-hobby-a3115-900kv.csv: 18 rows, 0x8F2AC21EDD39DF6B
@@ -320,7 +320,7 @@ aero-validation prop: 23 asserted, 21 pass, 2 fail; 2 known-wrong, 2 fail as the
 
 | Row | Proposed resolution | By |
 |---|---|---|
-| LA-001 (the flown table is not the drone's prop) | **built** from a measured three-blade 10 × 5 (model 120). Static C_T **validated to 80 % throttle** by Hobbywing's rows (within 2.7 %); the top two rows, past the flown range, fail by 0.15 and 1.31 points of margin (section 10). κ and the inflow ratios: built, not validated (no data) | 1.3d (done); the top end stays open |
+| LA-001 (the flown table is not the drone's prop) | **built** from a measured three-blade 10 × 5 (model 121). Static C_T **validated to 80 % throttle** by Hobbywing's rows (within 2.7 %); the top two rows, past the flown range, fail by 0.15 and 1.31 points of margin (section 10). κ and the inflow ratios: built, not validated (no data) | 1.3d (done); the top end stays open |
 | LA-002 (the blade sheet) | **open**: no geometry of the prop (section 8) | 1.3d, `w26-aero-validation` 1.5 |
 
 ## 12. What has no data

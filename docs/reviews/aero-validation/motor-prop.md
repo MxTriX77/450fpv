@@ -112,7 +112,7 @@ Up to 80 % the two-blade prop turns 3–6 % faster than the bench's prop for 2�
 
 ## 7. Result
 
-`w27-pilot-flight` 1.3d (model 120: the three-blade tables, the 23.3 g props with their 8.0e-5 kg·m² rotor, and `resistance_ohm` 0.096 Ω): `dotnet run -c Release --project tools/flightbench -- --aero-validation motor-prop`. **It exits 1: one asserted row, T-Motor's 80 %, fails by 0.17 point.**
+`w27-pilot-flight` 1.3d (model 121: the three-blade tables, the 23.3 g props with their 8.0e-5 kg·m² rotor, and `resistance_ohm` 0.096 Ω): `dotnet run -c Release --project tools/flightbench -- --aero-validation motor-prop`. **It exits 1: one asserted row, T-Motor's 80 %, fails by 0.17 point.**
 
 - **The motor against T-Motor's rows (the hold-out): 6 of 7 pass,** 1.8–4.7 % under the bench's current from 20 to 70 %. The 80 % row is 5.17 % under (±5 %). The 10, 90 and 100 % rows are reported: the chain's resistance that closes them is 0.113, 0.129 and 0.148 Ω, the 0.046 Ω winding's copper 93, 181 and 286 K over the flown chain's if it alone carried it (the magnets' share is not split out). R is not retuned to pass.
 - **The winding against 0.096 Ω:** Hobbywing prints 41 mΩ for its XRotor 3115 and the class's motors 41–46 mΩ; with the throttle as the duty its rows imply 0.081–0.102 Ω of chain, Flash Hobby's 0.102–0.135. The flown 0.096 is the winding plus the ESC's FETs, the leads and warm copper (derived, `drone.json`'s note). **Known-wrong:** the 0.046 Ω winding as the whole chain is 11–19 % under at every asserted row, and fails.
@@ -123,7 +123,7 @@ Up to 80 % the two-blade prop turns 3–6 % faster than the bench's prop for 2�
 
 ```
 # aero-validation motor-prop: docs/reviews/aero-validation/motor-prop.md
-drone.json 0x603FF71F984DDA66, physics model 120; the core's motor: Ke = Kt 0.0106103 V·s/rad, R 0.096 ohm (the winding's 0.046 at 20 °C, copper 0.00393/K), I0 1.40 A; the hover in 1.225 kg/m³
+drone.json 0xB5E88E6A6BBC559C, physics model 121; the core's motor: Ke = Kt 0.0106103 V·s/rad, R 0.096 ohm (the winding's 0.046 at 20 °C, copper 0.00393/K), I0 1.40 A; the hover in 1.225 kg/m³
   tools/flightbench/data/aero-validation/motor-prop/t-motor-3115-900kv.csv: 10 rows, 0xDC43AEA8AF8639DE
   tools/flightbench/data/aero-validation/motor-prop/flash-hobby-a3115-900kv.csv: 18 rows, 0x8F2AC21EDD39DF6B
   tools/flightbench/data/aero-validation/prop/hobbywing-xrotor-3115-hq-10x5x3-static.csv: 7 rows, 0x79E8C2028B8EB728
@@ -260,7 +260,7 @@ aero-validation motor-prop: 27 asserted, 26 pass, 1 fail; 2 known-wrong, 2 fail 
 
 | Item | Proposed resolution | By |
 |---|---|---|
-| `resistance_ohm` 0.096 Ω (model 120; 0.11 Ω before) and `no_load_current_a` 1.4 A, through the hover's range | **validated** against an independent bench from 20 to 70 % (within 4.7 %); the 80 % row 5.17 % under, 0.17 point past ±5 % (section 7) | task 1.7, `w27-pilot-flight` 1.3d |
+| `resistance_ohm` 0.096 Ω (model 121; 0.11 Ω before) and `no_load_current_a` 1.4 A, through the hover's range | **validated** against an independent bench from 20 to 70 % (within 4.7 %); the 80 % row 5.17 % under, 0.17 point past ±5 % (section 7) | task 1.7, `w27-pilot-flight` 1.3d |
 | The motor at 90–100 % throttle | **open**: 5–10 % less current than the bench at the bench's speed; closed by the heat model at a stated dwell, or a finding for `w26-pid-wobble`'s motor and ESC | task 1.7 prints the temperatures; the design is not this change's |
 | The hover and punch table | **derived** from the validated motor and the validated prop, printed by the case | task 1.8 |
 
@@ -276,7 +276,7 @@ aero-validation motor-prop: 27 asserted, 26 pass, 1 fail; 2 known-wrong, 2 fail 
 - **`w26-pid-wobble` (the motor and ESC loop):**
   - at the 1 kg hover the thrust per unit of duty is 45.1 N a motor today and 45.5 N with the corrected prop; the motor's time constant on the flown rotor inertia is 43.0 ms and 41.2 ms (hand);
   - the motor's top end reads 5–10 % strong against both benches (section 6.1);
-  - the named prop's mass: since model 120 (D-174) `drone.json` flies the HQ MacroQuad 10 × 5 × 3's 23.3 g, and the rotor 8.0e-5 kg·m² (its inertia by m·D² plus the bell's); models 105–119 flew 16 g and 6.0e-5. The motor's time constant at the 1.7 kg hover is about 43 ms (`drone.json`'s note).
+  - the named prop's mass: since model 121 (D-174) `drone.json` flies the HQ MacroQuad 10 × 5 × 3's 23.3 g, and the rotor 8.0e-5 kg·m² (its inertia by m·D² plus the bell's); models 105–119 flew 16 g and 6.0e-5. The motor's time constant at the 1.7 kg hover is about 43 ms (`drone.json`'s note).
 - **`w26-air-and-battery`:** the currents the cell model must carry: 36–64 A in the hover (0.8–3 kg), 197 A at full throttle with 3.5 V of sag on today's pack; and `prop.md`'s Reynolds note for cold air.
 - **`w26-contact-step`:** the hover's duty at each cargo, for the liftoff's throttle.
 - **A3:** T-Motor's page gives a flight datum of the class (6 kg take-off, 80 km/h cruise, 20 minutes on 30 Ah of 6S, with its 10.5-inch three-blade prop): a whole-vehicle check of the cruise's power.

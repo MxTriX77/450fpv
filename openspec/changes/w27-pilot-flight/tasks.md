@@ -15,7 +15,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - [ ] **1.3b [physics-engineer] A measured three-blade 10-inch.** Find and digitise a measured three-blade 10 × 5-class prop: static thrust and torque by rpm with the bench's air density, the advancing runs where they exist, and the geometry and mass. Into `data/prop/` in the README's format, with `w26-aero-validation` 1.3's rules. Downloads are approved by the orchestrator first.
   - [ ] **1.3c [asset-artist] The drawn props, three blades**, from 1.3a's sheet: the generator's params, the review sheet, and the physics metadata authored with them.
   - [ ] **1.3d [physics-engineer] The plant built:**
-    - [x] `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there (part 1, model 120);
+    - [x] `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there (part 1, model 121);
     - [ ] the blade count 3 in the blade sheet, flapping, damage and strikes (part 2);
     - [x] the prop's mass and inertia (part 1): the prop parts 23.3 g, the rotor 8.0e-5 kg·m²; the two-blade sheet keeps its own 16 g as `props.blade.prop_mass_kg`, which part 2 drops;
     - [x] R 0.096 Ω (part 1).
