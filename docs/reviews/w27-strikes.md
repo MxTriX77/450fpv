@@ -1,0 +1,513 @@
+# W27: what breaks a blade: stones, a wall, a jam, designed (`w27-pilot-flight` 1.9)
+
+The pilot, after flying model 113 (ledger P48): "a prop blade break doesn't affect the flight realistically. or i am wrong - test. in general props breaking feels too forgiving". And P47: grinding props "get damaged … or they break".
+
+Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill soil, but the table's stones then snap a blade at its root 7 to 96 ms into every grind. The flown ESC (unit 1.6a) drops a stopped rotor at once, so a wall graze now crashes the drone. **Design and hand arithmetic only: no sim code and no `drone.json` value changed.**
+
+- **Branch:** `unity/physics/physics-integration-2--w27-strikes-design`, off the line at acf7cec0 (model 126, three blades, log format 76).
+- **The hand numbers:** `python tools/flightbench/handcalc/w27_strikes.py [--beam]` prints every number here (§12 holds its key lines).
+- **Measured here** (model 126): `fb --strike-one wall 10 1`, `fb --blade-break 1`. **Handed back by the builders, not re-measured:** the stones' breaks on the groove's build (1.6d's outcome and its known-red note) and the wall touch on the ESC's build (1.6a's review).
+- **Read in place:** Bluejay v0.21.0 and v0.20.0 (`bird-sanctuary/bluejay`: `src/Bluejay.asm`, `src/Modules/Timing.asm`, `Power.asm`), its release notes and pull requests 156, 165 and 166, and BLHeli_S 16.7's `BLHeli_S.asm`. Line numbers are those files'.
+- **Labels:** *pilot*, *measured*, *published*, *derived* (worked here), *assumed*.
+
+## Verdicts
+
+| # | Item | Verdict | The numbers |
+|---|---|---|---|
+| R | How far a load reaches along the blade | **missing law** | `Breaks` takes every push as steady to the root. A load of τ seconds bends a section over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the taper. At 10 µs ℓ is 7 mm, at 1 ms it is the whole blade. |
+| φ | The plastic's strength at a strike's rate | **missing law** | Glass-filled nylon is 11 % stronger a decade of strain rate. A 1 ms strike meets 1.58 times the sheet's 205 MPa, a 10 µs one 1.80 times. |
+| St | A 3.5 mm stone (every field soil, 1 %) | **far too strong on the line** | 0.06 g for 2–12 µs. The line breaks the blade at 17–40 mm from the hub. By hand it chips the pointed apex (1.4 mm) and nicks the edge 0.1–0.5 mm. |
+| St | An 11 mm stone (the track, the yard, crater spoil) | **right in kind, wrong in place** | 1.85 g for 30–130 µs breaks the blade where it hits, from the tip to about 70 mm at grinding speed. The line agrees there, and puts every stone at one radius. |
+| G | A grind on real ground | **follows** | Field soils: nicks and wear, and the motor's heat ends it (2–85 s by the feed, w27-grinding §5.2). The track and the yard: a blade cut every 0.1 s, the props spent in about 0.6 s. Crater spoil: 0.2 s. Rubble: the first pass. |
+| S | A wall met nearly edge-on | **too weak** (design S holds, with one more branch) | On three blades the line still leaves the tips at 122.7–125.6 mm against faces at 15–120 mm. A blade bends over a face only within its flap: 1.4 mm of bite at sin β 0.07. Past that the face's push along the span folds it and it snaps 10–16 mm inside the face for under 1 J. |
+| S | The crush's friction | **too strong** | The line charges the face's final force over the tip's whole arc: 11.6 J for a 3 mm bite at 4,516 rpm, where the section under crush pays 4.9 J. With the bend's slide this is what asked 35.1 J of a rotor holding 6.9 J. |
+| B | A root break on three blades | **correct as is** | Thrust 0.75–0.76, pull 219–392 N (the hand: 244 N at 7,768 rpm), upset 0.7–1.4°, all 24 flights held. That is the true answer for a drone with this headroom. |
+| P48 | "Too forgiving" | **three causes, none of them the break's thrust** | The wall that chips instead of cutting (S); the blade judged only in bending (C); the stones and the jam that hide a real grind (St, E). After the units a 3 mm graze takes each blade to 111 mm, and four passes at 10 m/s leave 1 % of the thrust. |
+| E | A stopped rotor and the firmware | **too strong on the line** | The firmware loses a rotor only when a zero cross is later than Comm_Period4x_H × 0.512 ms. A rotor stopped at 4,516 rpm and free at once is caught from every position; from the hover's speed it is lost from 70 %. The sim always loses it. |
+| E | The limit while stopped | **missing** | The limit by speed is read from the register, which a stopped rotor does not update. So a jam draws the commanded stall current (108–240 A) for 1.5–4.6 ms, not the start's 5 A. |
+| F | Bluejay before 0.21 | **settled from the source** | Only 0.20.0 ran a stuck start unlimited, two commutations in three. BLHeli_S 16.7 held it to 25–41 of 255. The pilot's words do not need 0.20: D-183 stands, with one amendment proposed (§6). |
+| W | The window between rest and the first pass | **missing law** | A blade turning above the rest speed meets soil only when it crosses the face's azimuth: up to 0.3 s at 7 rad/s. A blade standing inside the face's region must be met in that step. |
+| C | A stopped blade driven end-on | **missing law** | The blade is judged in bending only. As a column it carries 31 N (61 N without its apex). In dry soil the tip spears 22–72 mm and the blade survives; on asphalt it loses its apex and folds, and breaks at 111–123 mm if driven on. |
+
+**In short.** One principle covers every strike: a load bends the blade only as far as bending travels in the time it acts, against the strength the plastic has at that rate. A stone is a nick. A track's gravel, a branch or a wall still break blades, and a wall now cuts them back to its face instead of chipping them. The rotor that a real strike stops is tried by its ESC against a timeout the source gives; the sim flies that rule from the rotor's own angle.
+
+## 1. The principle: how far a load reaches in the time it acts
+
+### 1.1 The blade (*published* and *derived*)
+
+- **The plastic.** The prop is HQProp's MacroQuad 10 × 5 × 3, 23.3 g. Its maker's page names it "Black-Glass Fiber Reinforced Nylon" (*published*, hqprop.com; the page's own address and part code say "carbon reinforced nylon" and "CRN", so the maker is not consistent). No glass share or base polymer is published. `drone.json` flies PA66-GF30's conditioned values (BASF Ultramid A3WG6: E 6.5 GPa, σ_f 205 MPa, 1,366 kg/m³), *assumed* for this blade since model 26.
+- **Waves.** The bar wave √(E/ρ) is 2,181 m/s. The shear wave √(G/ρ) is 1,328 m/s at ν 0.35 (*assumed* inside the makers' 0.35–0.40).
+- **Bending diffusivity** a = √(EI/ρA), per station. Edgewise 2.2–14.6 m²/s (6.9 at 0.90 R), flatwise 0.3–3.5 m²/s (1.0 at 0.90 R).
+- **First modes at rest** (Rayleigh on the tip-load shape): flatwise 276 Hz, edgewise 1,086 Hz. `ContactSpec.FlapFrequency` flies 150 Hz (*assumed* at model 26; the sheet's own sections give 276: a suggestion, §11).
+
+### 1.2 The reach (*derived*)
+
+A force P·δ(t) on the free end of a uniform beam raises the moment M(x, t) = P·√(2a/(πt))·sin(x²/4at). A force F held for τ therefore bends a section x away over the arm
+
+**ℓ(τ) = √(2aτ/π), and M(x) = F·min(x, ℓ).**
+
+Two corrections make it this blade's:
+
+- **The taper.** A bending wave running into a stiffer section carries a larger moment, as Z = EI^⅜·(ρA)^⅛ (energy flux). So at station k, ℓ_k = ℓ_s·Z_k/Z_s, s the struck station.
+- **The section's own time.** A load shorter than the shear wave's crossing of the section (its chord edgewise, its thickness flatwise, over c_s: 2.6–17 µs edgewise) is not yet a beam's load. Its impulse is spread over that time: ℓ = √(2a/π)·τ/√(c/c_s).
+
+| τ | ℓ edgewise at 0.90 R | ℓ flatwise at 0.90 R | Rate φ |
+|---|---|---|---|
+| 5 µs | 3.7 mm | 1.8 mm | 1.83 |
+| 30 µs | 11.5 mm | 4.4 mm | 1.75 |
+| 100 µs | 21.0 mm | 8.0 mm | 1.69 |
+| 1 ms | 66.3 mm | 25.4 mm | 1.58 |
+| 10 ms | the whole blade | 80.3 mm | 1.47 |
+
+**Checked against a beam flown by hand** (40 lumped masses on the sheet's sections, clamped root, 100 N at 0.90 R, explicit differences):
+
+- 30 µs edgewise: the beam's peak moments are 0.64–1.08 of the law's at seven stations.
+- 100 µs: 0.89–1.50 edgewise (the 1.50 at the clamped root, where the wave reflects), 0.47–1.00 flatwise.
+- 300 µs and longer: the law has reached the steady arm. The beam then overshoots it by up to 2.06–2.26 times, the classical doubling under a suddenly applied load. **That overshoot is not in the law** (§11).
+
+### 1.3 The strength at the strike's rate (*published* for PA6-GF30, *assumed* for this blade)
+
+- Injection-moulded PA6-GF30, conditioned, in tension: 131.1, 144.8, 157.1 and 174.3 MPa at 2.1·10⁻⁴ to 0.21 /s (Pascu and Stefanoaea 2025, read). That is 11 % of the slow strength a decade.
+- Long-glass PA6-GF30: +74 to +97 % at 150 /s over 10⁻⁴ /s (Khapra et al. 2024, read).
+- PA66-GF30's own high-rate papers (Zhang et al. 2026; Gómez-del Río and Ruiz 2024; Mouhmid et al. 2006) could not be read past their abstracts.
+
+**The law:** φ(τ) = 1 + 0.11·log₁₀(ε̇/ε̇₀), held to 1–2. ε̇ = (σ_f/E)/τ, the elastic line's strain at the break (3.15 %) over the load's time; ε̇₀ = 1.67·10⁻⁴ /s, ISO 178's rate, at which the sheet's 205 MPa was measured. A held load has φ 1. φ multiplies the blade's three strengths as its drawn factor does.
+
+### 1.4 The regimes, and where the sim's strike kinds sit
+
+| Regime | Boundary | Where the moment peaks, what fails |
+|---|---|---|
+| **Local** | τ under the section's shear time, 3–17 µs | at the contact: a nick crushed into the edge, a chip of a thin tip |
+| **Partial** | up to τ = πL²/2a: 1.1 ms edgewise, 5.8 ms flatwise, from 0.90 R | about ℓ inboard of the load: a break near the strike, not at the root |
+| **Steady** | longer | the first station inward whose steady moment passes its strength; for a tip load that is near the root |
+
+| Strike kind (at the hover's 7,768 rpm, met at 0.90 R) | τ | ℓ | On the line | Verdict |
+|---|---|---|---|---|
+| a 3.5 mm stone | 9 µs | 6 mm | steady: 62 N·m at the root | **wrong** (local) |
+| an 11 mm stone | 88 µs | 20 mm | steady: 196 N·m at the root | **wrong arm**, right outcome (it breaks near the hit either way) |
+| a crown twig, 7.5 mm; a stalk, 4 mm | 81 µs; 43 µs | 19; 14 mm | steady | **wrong arm**: fewer breaks far inboard |
+| a rod, wire, branch or pole inside the rim | 117 µs (the chord's crossing) | 23 mm | steady | **wrong arm** |
+| a wall or slab past the tip | 0.4–1.8 ms | 42 mm to all | steady | right arm; **the rate and the fold missing** (§3) |
+| soil carved | 1.4 ms | 78 mm | steady | right |
+| the slap over a pitched face | its own modal law | | its own | right |
+| a blade at rest; a held blade's plough | held | all | steady | right in bending; **no column** (§8) |
+
+## 2. The stones
+
+`surfaces.json` (*assumed* inside FAO 2006's classes): 1 % of 3.5 mm in every field soil; 3.5 % of 11 mm on the dirt track and in yard litter; 10 % of 11 mm in crater spoil; 60 % of 35 mm in rubble.
+
+### 2.1 One stone (*derived*)
+
+The stone is free: the soil's cohesion holds 0.06 g with millinewtons. The leading edge crushes into it at F = σ_c·φ·t·w until the stone has the blade's speed, τ = m_s·u/F; a slow blade's stone bounces on the edge's stiffness instead (the existing rule). The impulse is P = m_s·u (2·m_s·u in the bounce).
+
+| At 5,315 rpm (milling at 0.1 m/s) | u | F | τ | The line | By hand |
+|---|---|---|---|---|---|
+| 3.5 mm at 0.989 R | 70 m/s | 336 N | 12 µs | breaks at 125.6 mm | chips the apex at 125.6 mm |
+| 3.5 mm at 0.966 R | 68 m/s | 656 N | 6 µs | **breaks at 17.0 mm** | a 0.21 mm nick; 0.80 of the strength |
+| 3.5 mm at 0.921 R | 65 m/s | 1,015 N | 4 µs | **breaks at 34.1 mm** | a 0.12 mm nick; 0.41 |
+| 3.5 mm at 0.876 R | 62 m/s | 1,244 N | 3 µs | **breaks at 39.8 mm** | a 0.09 mm nick; 0.22 |
+| 11 mm at 0.966 R | 68 m/s | 1,937 N | 65 µs | breaks at 122.7 mm | breaks at 122.7 mm |
+| 11 mm at 0.876 R | 62 m/s | 3,725 N | 31 µs | breaks at 108.4 mm | breaks at 108.4 mm |
+
+- **A 3.5 mm stone never breaks a blade inboard of its apex**, at any speed from 3,070 to 11,912 rpm. It takes the last 1.4 mm (0.002 g; a pull of 0.4 N at full throttle) and otherwise leaves a nick 0.1–0.5 mm deep and 3.5 mm long. At the hover's speed the nicks are 0.2–0.9 mm.
+- **An 11 mm stone breaks the blade where it hits**, down to about 68 mm from the hub at 5,315 rpm and to the root station at the hover's speed. A blade cut at 108 mm loses 0.2 g; cut at 68 mm, 2.0 g, a pull of 54 N there and 273 N at full throttle.
+- **Stones break a blade at its root only by hitting it there**, which needs the disc 100 mm into the ground.
+
+### 2.2 Where a stone sits
+
+The line puts every stone at the carve's centroid. Stones sit anywhere in the soil. **The stone's radius is drawn** from the same stream as its meeting, by the swept segment's area inside each radius (`Segment`, solved by 24 halvings). This is a second draw of `soil.stones` on a pass that meets one.
+
+### 2.3 A nick's wear, and a station nicked through
+
+`Notch` lowers the stations' chord shares. A station whose share reaches 0 still carries the blade beyond it today, and `Breaks` skips it. **A station nicked or worn through severs the blade there** (a `Trim`, logged as a crush).
+
+### 2.4 A grind on each soil, in seconds (*derived*)
+
+A rotor milling 20 mm deep. The stones met a second are the stone fraction times the soil the sink brings in, grown by a stone's size, over a stone's volume.
+
+| Soil | Stones | Met a second at 0.1 m/s | A stone | The blades | What ends the grind |
+|---|---|---|---|---|---|
+| dry crust, sod, weeds, tilled, burnt field, both belts | 1 % of 3.5 mm | 42 (14 a blade; the first at 24 ms) | chips an apex on 21 % of hits, else a 0.17 mm nick | half the immersed chord nicked away in 12 s at 0.1 m/s, 4 s at 0.3 m/s | **the motor**, unless the feed is held: a coil shorts at 77–85 s at 0.1 m/s, 16–17 s at 0.3 m/s, 2.0–2.2 s under full command (w27-grinding §5.2) |
+| dirt track, yard litter | 3.5 % of 11 mm | 9.9 (the first at 101 ms) | breaks the blade where it hits | all three cut out of a 20 mm groove in **0.6 s** (0.2 s at 0.3 m/s) | **the blades** |
+| crater spoil | 10 % of 11 mm | 28 | the same | **0.2 s** (0.07 s) | the blades |
+| rubble | 60 % of 35 mm | | a hard face | the first pass | the blades |
+
+A feed of 0.1 m/s cannot last 12 s: that is 1.2 m of sink. A grind's real feed comes in bursts of centimetres, so on a field soil the props come out nicked and a little short, and the motor's heat or the ESC's stop decides. On the track the props are gone before the motor is warm. This is the pilot's "they get damaged … or they break", by the ground.
+
+### 2.5 A landing in grass, a tipped landing, the upturned drone
+
+- **A landing in grass.** The discs stay above the soil; the stems are the stems' law. No stone is met.
+- **A tipped landing with the rotors turning** (the idle's 1,094 rpm, tip speed 14.5 m/s). A 3.5 mm stone bounces off the edge (the elastic branch) and leaves nothing. An 11 mm stone at 14 m/s carries a fifth of the impulse it has at 5,315 rpm; by the same law it breaks only the outer stations.
+- **Braked or stopped rotors** meet no stone: a stone is met by a turning blade's pass. Their case is §8.
+- **The upturned drone with the throttle held** is the grind of §2.4 on whatever it lies on.
+
+## 3. The wall, on three blades
+
+### 3.1 The line (model 126, *measured*)
+
+`fb --strike-one wall 10 1`: both front rotors meet the masonry at 7,300 rpm with the face 119.9, 91.7, 64.3, 38.6 and 15.4 mm from the hub on five passes in 13 ms. The tips end at 125.6, 125.6, 125.6, 122.7 and 122.7 mm. Each pass takes 0.014–0.057 J. The bells land at 13 ms and the flight ends there. S1 stands on three blades.
+
+### 3.2 The elastic flap's limit (*derived*)
+
+The tip force that breaks the first station flatwise is 31.9 N (22.3 N at the proportional limit). Against k_f = K_β/R² (1,434–1,830 N/m from 4,516 to 11,912 rpm) the tip can flap 12–16 mm elastically and 17–22 mm before it breaks. To clear a face p past its tip it must flap p/sin β:
+
+| sin β | 0.05 | 0.07 | 0.20 | 0.50 | 1.00 |
+|---|---|---|---|---|---|
+| the deepest bite it can bend over, at 7,768 rpm | 1.0 mm | 1.4 mm | 4.1 mm | 10.2 mm | 20.4 mm |
+
+**The rule:** the bend branch holds while k_f·p/sin β is under the tip force that breaks a station flatwise (`Worst`'s station at the rate's strength), and p/sin β is under the blade's overhang past the face. Otherwise the face stops the blade.
+
+### 3.3 What the face does to a blade it stops (*derived*; the fold's threshold *assumed*)
+
+The face pushes the blade along its span with up to its section's crush force, σ_c·φ·A(r_m): 0.8 kN at 3 mm, 1.4 kN at 7 mm, 5.3 kN at 35 mm. Three things can happen, in this order:
+
+1. **The fold.** A blade is a slender column: its Euler load is 31 N (§8). A push far over that buckles it flatwise within the pass. Under an axial force P a lateral bow grows as e^(st), s = P/(2·√(EI·ρA)), at the half-wave π·√(2EI/P) (pulse buckling; Lindberg and Florence 1987, *published*). The force rises from nothing as the tip enters, so the exponent over the pass is G = P·τ/(4·√(EI·ρA)), P less the blade's own centrifugal tension past the face. **Past G = 4 the blade folds** (*assumed*: 55 times the first bow; `ContactSpec.FoldGrowth`), at the share √(4/G) of the pass, with the force it had reached by then. Every wall pass here has G of 15–26.
+2. **The break.** The face's force at that moment, along its normal and μ against the slide, goes through `Breaks` with the reach and the rate. If a station fails, the blade breaks there. This is today's rule.
+3. **Else** a folded blade snaps half a wave inside the face, r_m − π·√(2EI/P), for the fracture's work G_c·A. A blade that did not fold (G under 4) is crushed back to the face as today, **its friction paid on the section under crush**: μ·σ_c·φ·Σ A_k·r_k·Δφ_k over the stations, not the face's final force over the tip's whole arc.
+
+### 3.4 The passes by hand
+
+**10 m/s into masonry at 7,300 rpm** (the rotor holds 23.4 J; the faces are the line's):
+
+| Pass | Face | τ | Outcome | Tip after | Work | The line's tip | Elements' thrust left |
+|---|---|---|---|---|---|---|---|
+| 1 | 119.9 mm | 0.44 ms | fold | 105.6 mm | 0.25 J | 125.6 mm | 0.90 |
+| 2 | 91.7 mm | 1.00 ms | break | 34.1 mm | 0.83 J | 125.6 mm | 0.58 |
+| 3 | 64.3 mm | 1.36 ms | break | 31.3 mm | 0.84 J | 125.6 mm | 0.25 |
+| 4 | 38.6 mm | 1.57 ms | break | 17.0 mm | 0.82 J | 122.7 mm | 0.01 |
+
+A crush alone would ask 25, 253 and 585 J of those passes: it never happens. The front rotors are stubs 11 ms after the first touch, before the bells land.
+
+**A graze, the rim p into masonry, one blade's pass:**
+
+| rpm | p | The rotor holds | Outcome | Tip after | Speed after | The line's friction alone |
+|---|---|---|---|---|---|---|
+| 4,516 | 3 mm | 8.9 J | fold | 111.3 mm | 99 % | 11.6 J |
+| 4,516 | 5 mm | | fold | 108.4 mm | 99 % | 14.9 J |
+| 4,516 | 8 mm | | fold | 99.9 mm | 98 % | 33.2 J |
+| 4,516 | 13 mm | | fold | 91.3 mm | 98 % | 66.7 J |
+| 7,768 | 3 mm | 26.5 J | fold | 111.3 mm | 100 % | 11.8 J |
+| 7,768 | 20 mm | | break | 19.8 mm | 98 % | 120.4 J |
+
+- **A graze no longer stops the rotor.** The 35.1 J asked of a rotor holding 6.9 J was the bend branch's slide at k_f·p/sin β and the crush's friction. Neither survives the flap's limit and the fold.
+- **A 3 mm graze costs each blade 16 mm.** Three blades cut to 111 mm are balanced and keep about 0.83 of the rotor's thrust (elements, c·r²: 0.88 at 114 mm, 0.66 at 102 mm).
+- **Whether the fold is right at 3 mm rests on its one assumed number.** At a threshold of 8 e-folds instead of 4 the same graze folds later in the pass, under more force and on a shorter wave, and leaves the tip at 114 mm rather than 111.
+
+### 3.5 After a strike: thrust, unbalance, bearings
+
+| What is left | Mass off | Elements' thrust | Pull at 5,280 / 7,768 / 8,700 / 11,912 rpm |
+|---|---|---|---|
+| one tip chip, 7 mm | 0.02 g | 0.98 | 1 / 2 / 2 / 4 N |
+| one blade cut to 94 mm | 0.71 g at 105 mm | 0.84 | 23 / 49 / 61 / 115 N |
+| one blade lost at its root | 6.79 g at 54 mm | 0.67 (the sim's rotor: 0.75–0.76) | 113 / 244 / 306 / 573 N |
+| three blades cut to 111 mm (a graze) | 3 × 0.16 g, balanced | 0.83 | none |
+| three stubs (a wall at speed) | balanced | 0.01–0.25 | none |
+
+The upper bearing carries 2.33 times the pull: 570–914 N at the hover's speeds against C0r 276 N, which unit 1.7 flies (dents of 1.2–1.7 µm, *measured* here).
+
+## 4. P48: is a blade break too forgiving?
+
+**What the sim does with a root break now** (`fb --blade-break 1`, model 126, *measured*, 24 flights): the rotor keeps 0.746–0.761 of its thrust and 0.645–0.659 of its torque; it speeds from 7,470 to 8,700 rpm at a command of 0.50–0.51; the drone tilts 0.7–1.4°, drops 0.13–0.16 m, yaws at up to 124 °/s and holds. The camera's 50–200 Hz band goes from 0.39 to 99–105 m/s². The arm carries 0.39–0.52 of its strength.
+
+**By hand that is right.** Two blades of three make 0.67 of the thrust by elements and 0.77 by the published count rule (T as B^0.65); the sim's inflow gives 0.75. The corner then needs 1.15 times its speed, which a drone that hovers at 46 % has. A real drone of this class holds a lost blade while the throttle stays in a band:
+
+- **A punch.** At 11,912 rpm the pull is 573 N, 1.9 times the hover's after the break. The arm's 0.52 becomes about 1.0: at its strength (*derived*, not flown here).
+- **A chop.** The 1/rev crosses the arm's 88 Hz twist mode at 5,280 rpm with 113 N. On two blades that broke the arm in 12 of 12 flights (w27-prop-damage B2); three blades pull 13 % more there.
+
+**So the break's thrust is not what feels forgiving. These are:**
+
+1. **A wall chips where it should cut** (S): now 1.4–2.9 mm a pass; after 1.9c a 3 mm graze takes 16 mm of each blade and a deeper strike leaves stubs.
+2. **A strike that stops a rotor** (E): the real ESC either catches it or leaves the corner without thrust for about 0.43 s (2.7 N·m unanswered on a 0.19 m lever). On model 126 nothing was lost; on 127 everything is. After 1.9e the rotor's own angle decides.
+3. **The ground breaks blades by its stones**, the track's far more than a field's (St), and a stopped blade pushed end-on folds (C).
+
+**Not found missing:** the motor's desync from a lost blade (the zero crosses do not feel a radial load, and the firmware tolerates a sector 16.6 times its last). **Not checked here:** whether the goggles' feed shows the camera's 100 m/s² (the feed reads a vibration signal; w27-prop-damage's suggestion to the tech artist stands), and the punch and the chop on three blades (§11).
+
+## 5. A jam against the firmware's timeout
+
+### 5.1 The source (Bluejay 0.21.0, the BB2 at 48 MHz, *published*)
+
+- **The register.** `Comm_Period4x` is the time of four commutations in ticks of 0.5 µs: 11,428,571 / rpm on 7 pole pairs. It is updated at each commutation from the period just measured (`calc_next_comm_period`, `Timing.asm` 141–217): ¾ old + new at H ≥ 8 (under 5,580 rpm), ⅞ old + ½ new at H 4–7, 15/16 old + ¼ new below.
+- **The waits after a zero cross** (commutation timing 4, the default, `Bluejay.asm` 157): 7.5° to the commutation, 22.5° more, 7.5° more to the scan's start: 37.5° of the register's time (`Timing.asm` 396–461).
+- **The timeout.** The scan's first read finds the comparator on the wrong side, as it is before a zero cross, and loads Timer3 with H × 8 × 256 ticks of 0.25 µs: **H × 0.512 ms**, at most 16.32 ms (`comp_read_wrong_low_rpm`, 708–734). When it runs out, `evaluate_comparator_integrity` (771–788) cuts the power and leaves the run. BLHeli_S 16.7 loads the same wait (its 2621–2646, by the ESC unit's review).
+- **The limit by speed** is set once an electrical revolution, in run 2, from H (`Bluejay.asm` 845; `Power.asm` 50–100). A stopped rotor makes no commutation, so the limit stays what it was.
+- **The speed check** `run6_check_speed` (983–987) leaves the run when H ≥ 0xF0, once a revolution: 1,302 eRPM by the register.
+- **After a loss:** `exit_run_mode_on_timeout` (1033–1035) counts a stall only if the motor never ran; then `wait100ms` and `motor_start` (1084–1086).
+
+| rpm | Register | H | Timeout | Limit by speed |
+|---|---|---|---|---|
+| 3,000 | 1.905 ms | 14 | 7.17 ms | 64 % |
+| 4,516 | 1.265 ms | 9 | 4.61 ms | 99 % |
+| 7,768 | 0.736 ms | 5 | 2.56 ms | 100 % |
+| 11,912 | 0.480 ms | 3 | 1.54 ms | 100 % |
+
+**A rotor that is only slowed keeps its run:** one sector may take 16.6 times its last. Its speed must fall under 6 % within one sector (8.57° of the rotor) to be lost.
+
+### 5.2 The law: fly the register (*derived*)
+
+The zero crosses sit at fixed angles of the rotor, every 2π/(6p). In run mode each rotor carries the register and the time since its last zero cross:
+
+1. Each sub-step the rotor's turn is counted in sectors. Each sector crossed updates the register by the firmware's own averaging from the time that sector took.
+2. **The run is lost when the time since the last zero cross passes 37.5° of the register's time plus H × 0.512 ms** (at most 16.32 ms), or when H ≥ 0xF0 at a revolution's end.
+3. The limit by speed reads the register's H, once a revolution.
+4. **Where the sectors lie on the rotor is a drawn, physical number:** `motor.pole_clocking`, the angle between blade 0 and a magnet's edge, uniform over one sector (0 to 8.57°), once a motor, logged. Nobody sets it when a prop goes on.
+
+Nothing else is drawn. The outcome of a jam is computed from where the rotor stopped, what holds it, and the torque its motor makes.
+
+### 5.3 The outcomes by hand (`drone.json`'s rotor, 23 V; the rotor free the instant after the stop)
+
+| Speed before | Duty | Stall current | A sector from rest | Timeout | Caught from |
+|---|---|---|---|---|---|
+| 4,516 rpm | 0.25 | 60 A | 6.30 ms | 4.61 ms | 55 % of positions |
+| 4,516 rpm | 0.45 | 108 A | 4.65 ms | 4.61 ms | 100 % |
+| 3,000 rpm | 0.20 | 48 A | 7.08 ms | 7.17 ms | 100 % |
+| 7,768 rpm (the hover) | 0.449 | 108 A | 4.66 ms | 2.56 ms | 30 % |
+| 7,768 rpm | 0.80 | 192 A | 3.47 ms | 2.56 ms | 56 % |
+| 11,912 rpm | 1.00 | 240 A | 3.10 ms | 1.54 ms | 24 % |
+
+- The ESC unit's reviewer found the same from their own reading: nothing lost at H 9 with 104–110 A, and 58–67 % lost from the hover's speed.
+- **Held on the face first**, at 4,516 rpm and duty 0.45: caught from 100, 63, 31, 11, 1 and 0 % of positions after 0, 1, 2, 3, 4 and 5 ms. A rotor the wall or the soil holds for 5 ms is always lost. That is the pilot's motor going "out of order" in a grind.
+- **Caught late**, the register jumps: a sector taken in 4.0 ms at 4,516 rpm gives ¾ × 2,531 + 8,000 = 9,898 ticks, H 38. The limit falls to 21 % and the next timeout is 19.5 ms, so a caught rotor climbs back under the staircase.
+- **The current of a stopped rotor is the commanded stall current** for the wait, 1.5–4.6 ms: 13 J into the winding at 250 A. Harmless to the motor; it is the torque that frees the rotor.
+
+### 5.4 The wall touch, by hand
+
+`StrikeTests.TheDroneFliesOnAfterAWallTouch` flies the skids drone, on BLHeli_S's rules. Its third strike asked 35.1 J of 6.9 J at 4,516 rpm (*measured* by the builder and the reviewer). Two units each remove the crash, by different causes:
+
+- **1.9c:** the pass is a fold for under 1 J. The rotor is at 97–99 % of its speed and no run is at risk.
+- **1.9e:** were it still stopped, H 9 gives 4.61 ms against 3.95 ms for a sector at 104–110 A: caught from every position, if the blade is free.
+
+The test goes off `known-red.txt` with whichever lands second, and its note is corrected (0.21 s off on this drone, not 0.1 s).
+
+### 5.5 What the unit builds of the review's list
+
+| Item | Built by 1.9e |
+|---|---|
+| The register, its averaging, the zero-cross wait, the speed check by H | **yes** (§5.2) |
+| The limit read from the register once a revolution (about 8 ms slower on a punch from idle) | **yes**: it is the same register |
+| The initial run's own limit from its first commutation: max(5, 9 × (127 div H)), 9 of 255 on a pack over about 21 V | **yes** |
+| "Stopped until a disarm" needs zero throttle for about 0.3 s (`Rcp_Stop_Cnt ≥ 10`, 647–651) | **yes** |
+| BLHeli_S: the timeout's loss counts a stall; the speed check's does not | **yes** |
+| The 348 rpm hang on a 15 V pack | **no.** It is a true fixed point of the staircase, 1.1 % under a step. What breaks it on a real ESC is the scatter of its period measure, which would be a new drawn parameter with no published bound. Named, not built. |
+| Demag (a stopped rotor's commutation under 100–240 A) | **no** (*assumed* small: the comparator is taken to read true once the phase current has decayed, tens of microseconds) |
+| BLHeli_S's `Pwm_Limit` climbing 16 of 255 between run 6's resets in the startup | **no.** A stuck start on it is held to 25–41 of 255, flown as 25. Named. |
+
+## 6. The firmware before 0.21, and D-183
+
+**What was unenforced, by the source:**
+
+- The limit by speed is set in run 2. Before 0.21 that routine began "default full power" and left at once in the startup phase (BLHeli_S 16.7, 1683–1684; Bluejay 0.20.0, `Power.asm` 55–56). So for four commutations in six of the startup phase the limit by speed was 255.
+- **BLHeli_S 16.7** has a second limit, `Pwm_Limit`, set to the start's 25 at every run 6 of the startup (4424) and raised by 16 between (1859–1867). The throttle is held to the smaller of the two (1438–1443). So a stuck start on BLHeli_S is held to 25–41 of 255. **The sim's BLHeli_S family, at 25, is right for a stuck rotor** to within that flicker. Bluejay to 0.19 did the same (its pull request 165 says so; 0.19's source was not read).
+- **Bluejay 0.20.0** set `Pwm_Limit` to 255 at the start (its `Bluejay.asm` 776). Nothing then held the startup phase between run 2 and run 6: **two commutations in three ran at the commanded duty**. That is the release notes' "a couple fried ESCs and AIOs". 0.21.0 enforces the start's limit in both places and lowers it from 25 to 5 of 255.
+
+**A stuck rotor on each** (*derived*: 24 blind commutations of 26.5 ms, 16 of them unlimited on 0.20.0, so 0.42 s an attempt at the commanded current; three attempts):
+
+| Firmware | A stuck rotor draws | At stick 0.4 (about 93 A commanded) | At full command (about 220 A) |
+|---|---|---|---|
+| BLHeli_S 16.7, Bluejay to 0.19 | 25.7–42 A in the start | warm; stopped after 4 (3) starts | the same |
+| Bluejay 0.20.0 | the commanded current for 0.42 s of each 1.54 s, 25.7 A between | 1.27 s at 93 A: about 500 J into 4.62 J/K, the windings near 130 °C; stopped, not burnt | 2.2 kW in the copper: a coil at its cut-through after about 0.5 s of it, in the first or second attempt |
+| Bluejay 0.21.0 | 5.1 A | cold; stopped at 4.9 s | the same |
+
+**What the pilot's words imply:**
+
+- P47 names its own cause: the motors overheat "because it requires more power for rotating against what the props are grinding at". That is a rotor that turns under load. It draws 50–180 A on every firmware (w27-grinding §2.3, §3.3).
+- P26, "the motors begin to fail one after another", and P47's "get out of order, or one by one" do not say burnt. A rotor its ESC stops until a disarm is out of order from the pilot's seat.
+- Nothing in either needs a stuck rotor to burn. And 0.20.0 was the current release for eleven months only.
+
+**Recommendation for a D-entry amending D-183:**
+
+1. The flown firmware stays Bluejay 0.21.0's defaults. `esc_disarm` does not name a pre-0.21 behaviour.
+2. A motor "fails" or is "out of order" when it fails by heat **or its ESC has stopped it until a disarm**. `HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother` counts both, each by its cause in the log. Its owners stay 1.6c and 1.6d (a blade that bears, a rotor that mills): the grinding rotors still have to heat.
+3. With 1.9e, a turning rotor that a grind stops is lost after 2.6–16 ms, restarted at 2 %, and stopped after three starts that never ran. A grinding rotor that keeps turning draws 53 A at 0.1 m/s of feed, 78 A at 0.3 m/s and 122–162 A under full command, and a coil shorts at 77–85 s, 16–17 s and 2.0–2.2 s (w27-grinding §5.2, unchanged).
+4. Bluejay 0.20.0's start may be added as a third rule set, compared and not flown, if the pilot's kit is ever found to carry it.
+
+## 7. The window between rest and the first pass
+
+**The gap** (from 1.6c's builder): a rotor above the rest speed (6.74 rad/s) is not a resting part, and a blade is counted only when it crosses the azimuth of the face's nearest point. At 7 rad/s that is up to 0.3 s. A braking rotor's blade was carried 34–73 mm into the soil with no resistance, and at the first step under the rest speed that overlap was read as a pressed spring.
+
+**The law that covers it: the passes, by one more way of meeting.** A blade meets a face when it enters the face's region. It can enter by its own turn, which is the crossing the line counts. Or the region can come to it, when the hub's motion carries the face over a blade that stands in it.
+
+- **The entry rule.** Each step, after the crossings: on a rotor above the rest speed, a blade that stands inside a face's region (its azimuth within the half-arc α of the meeting's, its tip past r_m), with the face further past the groove's envelope than the blade's frontal height (or, on a hard face, past it by more than a station's span), and no pass of it counted since the face came that far, **takes its pass now**. On soil the pass pays what the motion brought in (the groove's law), each step the blade dwells.
+- **At the rest speed** a pair that begins in overlap begins with that overlap as its slack. No stored spring appears.
+- **What does not move:** a rotor whose blades cross the azimuth more often than the hub advances a frontal height keeps its envelope inside that height and never meets the rule. At 2 m/s that is every rotor above about 4,000 rpm (2π·v/(B·h), h 10 mm).
+
+So no speed is left where a blade is a ghost: under the rest speed the resting pairs, above it the passes, by crossing or by entry.
+
+## 8. A stopped blade driven end-on
+
+**The fact** (from 1.6c's builder): `Breaks` judges a resting blade in bending only, flatwise and edgewise apart. The force along the blade enters no check.
+
+### 8.1 The column (*derived*: the elastica on the sheet's sections, clamped at the hub, the tip free to sway)
+
+| Tip at | Euler load | The fold until a station breaks: shortening, tip offset | Breaks at | Work to there |
+|---|---|---|---|---|
+| 127.0 mm (whole) | 31.2 N | 0.2 mm, 2.6 mm | 125.6 mm (the apex) | 0.006 J |
+| 124.1 mm | 60.6 N | 10.9 mm, 32.0 mm | 122.7 mm | 0.72 J |
+| 121.3 mm | 74.2 N | 33.4 mm, 53.3 mm | 111.3 mm | 3.1 J |
+| 115.6 mm | 101.1 N | 38.3 mm, 57.4 mm | 97.0 mm | 4.9 J |
+| 101.3 mm | 186.0 N | 33.6 mm, 54.4 mm | 74.1 mm | 7.4 J |
+
+- The strength is taken at the fold's 30 ms, 1.42 times the sheet's.
+- `MotorShaft.ColumnLoad`'s bound for the whole blade (the least EI over the whole length) is 0.03 N: a bound, far under the column's 31 N.
+- Held at the tip without sway, a uniform column carries 8.2 times more (*assumed* to carry to the taper): about 255 N.
+
+### 8.2 What it does at 2–3 m/s (*derived*)
+
+2.5 m/s is 3.1 J for every kilogram behind the blade.
+
+- **Dry soil.** The tip spears in on the table's tip law. The soil holds the buried tip sideways, so the blade is a held column. It reaches the free column's 31 N at 22–26 mm (the track, dry crust) and the held column's 255 N at 63–72 mm, having given the soil 5.4–6.0 J. **A blade end-on into dry soil spears 2–7 cm and survives.** Softer soils take it deeper for more work (meadow sod: 104 mm, 9.3 J).
+- **Asphalt.** The tip cannot enter. At 31 N the apex kinks and breaks (1.4–3 mm lost; a rigid face would otherwise blunt it by under 1.4 mm). The blade then carries 61–74 N and folds. **It survives a fold of 11–33 mm and breaks at 111–123 mm if the hub is driven further along its line.** Driven on end-on for about 85 mm in all, it breaks again near 88–100 mm.
+- **It rarely stays end-on.** The rotor turns freely on its shaft: 31 N at a 5 mm offset swings the blade 60° in 33 ms with no brake, while the hub travels 82 mm. A prop on edge comes to rest on two tips (w27-grinding §2.1). So a tumble on asphalt takes 3–16 mm of a tip on some blades and none on others, by the rotor's angle.
+
+### 8.3 The law
+
+- **The force along a resting blade's span is held to its column's load**, P₁·(1 + δ/2L): P₁ the Euler load of the blade as it is now, from its root to the load, built once for each tip station by the linear column on the sheet's sections (IEEE operations only); δ the pair's depth along the span. Past it the pair gives along the span, elastically: the fold.
+- **The fold breaks the first station whose moment P₁·y passes its flatwise strength at the fold's rate**, y the linear mode's offset at the fold's amplitude. The table above is its hand.
+- **On a soil the buried tip holds the blade:** the column's load is 8.2 times P₁ while the tip is deeper than its own chord.
+- This is `ContactModel`'s blade pair and `PropStrikes.RestDamage`. p7f-damage's scenario "the braked props survive the tumble" is restated by its owner when the fixed 1.6c build's numbers are in; this note gives it the two bounds above.
+
+## 9. Randomness
+
+| Stream | The parameter | The draw | Bound | When |
+|---|---|---|---|---|
+| `soil.stones` (existing) | whether a pass meets a stone | as built | | a pass |
+| `soil.stones` (**new use**) | where along the immersed span the stone sits | uniform by the segment's swept area | the immersed span | a second draw on a pass that met one, logged in its `StoneStrike` |
+| `motor.pole_clocking` (**new**) | the angle between blade 0 and a magnet's edge | uniform | 0 to one sector, 8.57° | once a motor, logged |
+| `prop.blade_strength`, `soil.cohesion` (existing) | as built | | | |
+
+Nothing about a strike's outcome or a jam's is drawn. No draw touches the pose.
+
+## 10. The build units
+
+Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py` and pins its tests to what it prints, re-records the goldens it moves and audits them case by case (TST-02), keeps a switch that flies the law before it (its known-wrong), and edits only its own lines of `known-red.txt`.
+
+| Unit | Files (its fence) | Waits on | Runs beside | Model, tag, format |
+|---|---|---|---|---|
+| **1.9a The reach and the rate** | `Contact/PropStrikes.cs` (`Breaks` and its eight callers), `Contact/PropStems.cs` (one call), `Contact/ContactSpec.cs`, `Log/LogHeader.cs`, `Tests/StrikeReachTests.cs` (new) | **1.6d** (the groove, in `PropStrikes.cs`) | 1.9e, 1.6c | model +1; header tag 52 (ν, the rate's slope and cap, the switch); no step change |
+| **1.9b The stones** | `Contact/PropStrikes.cs` (`Stone`, `Notch`, the draw in `Pass`), `Tests/StoneTests.cs` (new), `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs` (the stones' column) | 1.9a | 1.9c, 1.9d, 1.9e | model +1; the switch in the header's contact entry; no step change |
+| **1.9c The wall** | `Contact/PropStrikes.cs` (`Pass`'s hard face past the tip), `Contact/ContactSpec.cs` (`FoldGrowth`, a switch), `Log/LogHeader.cs`, `Tests/PropDamageTests.cs` (one test), `Tests/StrikeTests.cs` (one test), `Tests/WallTests.cs` (new) | 1.9a | 1.9b, 1.9d, 1.9e | model +1; header tag 53 (the fold's growth); no step change (a fold is logged as a break, its growth in the pass's record) |
+| **1.9d The entry rule** | `Contact/PropStrikes.cs` (`Apply`'s loop, the groove's state), `Contact/ContactModel.cs` (a pair that begins in overlap), `Tests/EntryTests.cs` (new) | 1.6c, 1.6d, 1.9a | 1.9b, 1.9c, 1.9e | model +1; the switch in the header's contact entry; no step change |
+| **1.9e The ESC catches or loses a rotor** | `Flight/Propulsion.cs`, `Flight/DroneSpec.cs` (`EscFirmware`), `Flight/FlightRandom` and `MotorAsymmetry` (the clocking), `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Tests/EscProtectionTests.cs`, `Tests/EscCatchTests.cs` (new) | **1.6a** | every other unit | model +1; header tag 54 (the timing's constants, the clocking's bound); format +1 (the register's H and the wait a rotor) |
+| **1.9f The column** | `Contact/ContactModel.cs` (the blade pair), `Contact/PropStrikes.cs` (`RestDamage`), `Contact/ContactSpec.cs` (a switch), `Tests/ColumnTests.cs` (new) | 1.6c (fixed), 1.9a | 1.9b, 1.9c, 1.9e | model +1; the switch in the header's contact entry; no step change |
+
+- **The order in `PropStrikes.cs`:** the groove (1.6d), then 1.9a, which changes `Breaks` for every caller. After it 1.9b, 1.9c, 1.9d and 1.9f each work in their own function and meet only in `LogFormat.cs`'s model line and `known-red.txt`, the line's usual merge.
+- **Before a build reaches the pilot:** 1.9a and 1.9b (without them no grind happens on real ground), 1.9c and 1.9e (without them a wall touch is a crash by the ESC). 1.9d should be in: its ghost is what a tumble with braked props meets. 1.9f may follow the build.
+
+### 1.9a The reach and the rate
+
+- **The law:** §1.2 and §1.3. `Breaks` takes the load's time τ. Each station's arm is min(arm, ℓ) edgewise and flatwise; its strengths are multiplied by φ(τ). The stations' a, Z and shear times are built once (square roots only).
+- **Each caller's τ:** a resting blade and the plough, held (the arm and the strength as now); a carve, its arc over ω, held to the step; the slap, a quarter of the tip's flap period, π/(2·√(k_f/m_tip)); the crush, α/ω; a hard shape inside the rim, the chord's crossing c/u; a stone, §2.1's; a twig and a stem, its diameter over u.
+- **Tests** (`StrikeReachTests`, literals from the hand's §2 and §3): 100 N at 0.90 R for 30 µs bends the stations 31, 51 and 100 mm inboard with 2.94, 4.25 and 3.57 N·m (steady: 3.1, 5.1, 10.0); for 1 ms the steady arm at every station; φ 1.83, 1.75, 1.58 and 1.00 at 5 µs, 30 µs, 1 ms and held. The known-wrong (the switch off): the steady arm and φ 1.
+- **Likely to move:** every strike that broke a station by a steady arm longer than its reach, and every crush's work (φ). `StrikeTests`' breaks and `fb --strike-rates` are re-read.
+- **`fb` proof:** `--strike-rates`, `--damage` and `--blade-break` before and after.
+- **Goldens:** those with a hard strike, by the audit.
+
+### 1.9b The stones
+
+- **The law:** §2.1–§2.3: the stone's radius drawn; its force, time and impulse; the chip or the nick through 1.9a's `Breaks`; a station nicked or worn through severs the blade.
+- **Tests** (`StoneTests`, literals from the hand's §5):
+  - `AFieldStoneNicksTheEdgeAndChipsOnlyTheApex`: 3.5 mm at 5,315 rpm chips at 125.6 mm from 0.989 R and leaves nicks of 0.21, 0.15, 0.12 and 0.09 mm at 0.966, 0.944, 0.921 and 0.876 R. The known-wrong breaks at 17.0, 28.4, 34.1 and 39.8 mm.
+  - `ATrackStoneBreaksTheBladeWhereItHits`: 11 mm at 5,315 rpm breaks at 122.7, 117.0, 114.1 and 108.4 mm.
+  - `TheStonesPlaceFollowsTheSegmentsArea`: 10,000 draws at 20 mm deep against the area's shares.
+  - `AStationNickedThroughSeversTheBlade`.
+- **Off `known-red.txt`** (the groove's line): `PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5416,51.6)` and `("meadow_sod",5754,47.8)`.
+- **`fb` proof:** `--grind tip-in` on dry crust, sod and the dirt track, with the stones' count by mode: field soils mill 10 s with no break inboard of the apex; the track's blades are cut within a second.
+- **Goldens:** those whose discs meet a soil with stones, by the audit.
+
+### 1.9c The wall
+
+- **The law:** §3.2 and §3.3.
+- **Tests** (`WallTests`, literals from the hand's §6):
+  - `ABladeBendsOverAFaceOnlyWithinItsFlap`: at 7,768 rpm the bend holds to 1.0, 1.4, 4.1, 10.2 and 20.4 mm of bite at sin β 0.05, 0.07, 0.20, 0.50 and 1.
+  - `AGrazeFoldsTheTipsAndTheRotorTurnsOn`: at 4,516 rpm a 3, 5, 8 and 13 mm bite leaves the tip at 111.3, 108.4, 99.9 and 91.3 mm and the rotor at 97 % or more.
+  - `AWallAtSpeedLeavesStubs`: at 7,300 rpm the faces at 119.9, 91.7, 64.3 and 38.6 mm leave 105.6, 34.1, 31.3 and 17.0 mm, each pass under 1 J.
+  - `TheCrushPaysItsFrictionOnTheSectionUnderIt`: with the fold off, a 3 mm bite at 4,516 rpm pays 0.71 J of crush and 4.94 J of friction (the line's 11.6 J).
+- **Off `known-red.txt`:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace`; and `StrikeTests.TheDroneFliesOnAfterAWallTouch` if 1.9e is in (else its note is corrected and 1.9e takes it off).
+- **`fb` proof:** `--strike-one wall 10 1` and `--strike-rates` before and after.
+- **Goldens:** those that strike a hard face past the tip.
+
+### 1.9d The entry rule
+
+- **The law:** §7.
+- **Tests** (`EntryTests`): a rotor braking from 50 to 7 rad/s lowered into dry crust at 2 m/s has no blade deeper in uncarved soil than its frontal height at any step; into asphalt, none deeper than a station's span; the first step under the rest speed raises no force over the step before's; a hover-speed rotor's flight is the line's bit for bit. The known-wrong (the switch off): 34–73 mm.
+- **Goldens:** the tumble's, by the audit.
+
+### 1.9e The ESC catches or loses a rotor
+
+- **The law:** §5.2, with §5.5's list.
+- **Tests** (`EscCatchTests`, literals from the hand's §7):
+  - `TheRegisterIsTheFirmwares`: H, the timeout and the limit at §5.1's speeds; the three averaging rules.
+  - `ARotorOnlySlowedKeepsItsRun`: a sector 16 times its last keeps the run, 17 times loses it.
+  - `AStoppedRotorIsCaughtByWhereItStopped`: over the clocking's range, 100 % at 4,516 rpm and duty 0.45, 55 % at 0.25, 30 % at the hover's 7,768 rpm, 24 % at full throttle.
+  - `AHeldRotorIsLost`: held 5 ms at 4,516 rpm, lost from every position; the stall current is the commanded one until then.
+  - `APunchFromTheIdleLagsByTheRegister`.
+  - The known-wrong (the switch off): 1.6a's loss at once.
+- **Off `known-red.txt`:** `StrikeTests.TheDroneFliesOnAfterAWallTouch`, if 1.9c is in.
+- **`fb` proof:** `--grind tip-in`, `--strike-rates` and `--liftoff-yaw` before and after; `--aero-validation motor-prop` unmoved.
+- **Goldens:** every powered one that slows a rotor under 4,961 rpm (the limit's lag) and every jam.
+
+### 1.9f The column
+
+- **The law:** §8.3.
+- **Tests** (`ColumnTests`, literals from the hand's §8): the Euler load 31.2 N whole and 60.6, 74.2, 101.1 and 186.0 N with the tip at 124.1, 121.3, 115.6 and 101.3 mm; a whole blade pressed end-on on a rigid face loses its apex and carries 60.6 N; driven 10.9 mm further it breaks at 122.7 mm; end-on into dry crust at 2.5 m/s it stops inside 72 mm, whole. The known-wrong: the rigid span's force.
+- **Goldens:** those that rest a blade end-on, by the audit.
+
+## 11. Assumptions, and what is not built
+
+**Assumed** (each a named value, tunable):
+
+- The blade's plastic is PA66-GF30 (the maker says only glass-reinforced nylon), and PA6-GF30's 11 % a decade is its rate rule, capped at twice.
+- ν 0.35, in the shear time of a section.
+- The fold's 4 e-folds, and the force rising linearly through a pass.
+- A stone is crushed across its whole diameter (the line's rule), so an 11 mm stone's force is an upper bound and its time a lower one.
+- The stone's place by the segment's area, though the groove feeds the soil in at the chord.
+- A stopped rotor's comparator reads true (no demag), and a start's torque is the DC model's.
+- The held column's 8.2 times, a uniform column's.
+- `surfaces.json`'s stone classes themselves.
+
+**Not built, with its size:**
+
+- **The overshoot of a suddenly applied load:** up to twice the steady moment where the load outlasts half the mode's period (§1.2's beam: 2.06–2.26). The laws cap at the steady arm. The loads that ramp (a wall, a carve) overshoot less; a rod met head-on at full speed is the case it matters for.
+- **`ContactSpec.FlapFrequency`** flies 150 Hz where the sheet's sections give 276 Hz at rest. It sets k_f, so the flap's limit in §3.2 would fall to about a third. A suggestion: derive it from the sheet.
+- **The punch and the chop after a root break on three blades** (§4): `fb --blade-break` flies neither. By hand both break the arm.
+- **The feed's shake** after a break: the tech artist's, as before.
+- **The strike tests' drone:** `StrikeTests` fly the skids drone on BLHeli_S's rules and the old two-blade sheet. The units' new tests fly `drone.json`'s.
+- **The ESC's period scatter** (the 15 V hang), **demag**, and **BLHeli_S's `Pwm_Limit` flicker** (§5.5).
+
+## 12. Sources and proof
+
+- **Published:** hqprop.com's MacroQuad 10 × 5 × 3 page (the material's name, 23.3 g, the hub); BASF's Ultramid A3WG6 sheet (as `drone.json` cites it); Pascu and Stefanoaea, Applied Sciences 15(21):11454, 2025 (PA6-GF30 by rate); Khapra et al., CANCOM 2024 (long-glass PA6 to 150 /s); Lindberg and Florence, Dynamic Pulse Buckling, 1987 (the growth rate and the preferred wave, recalled, not read here); Timoshenko and Gere's elastica (recalled; the hand integrates its own); FAO 2006, Guidelines for Soil Description (as `surfaces.json` cites it); Bluejay v0.21.0 and v0.20.0, its release notes and pull requests 156, 165, 166; BLHeli_S 16.7.
+- **Not readable:** PA66-GF30's own high-rate papers; no published test of gravel on a small spinning propeller was found.
+- **Measured:** `fb --strike-one wall 10 1` and `fb --blade-break 1` on the line at acf7cec0.
+- **Pilot:** P26, P27, P47, P48.
+
+```
+python tools/flightbench/handcalc/w27_strikes.py --beam     # exit 0; key lines:
+  one blade 6.79 g; first modes at rest (Rayleigh on the tip-load shape): flatwise 276 Hz (ContactSpec.FlapFrequency 150, A), edgewise 1086 Hz
+    edgewise, τ    30 µs: 6 mm 0.55/0.57, 11 mm 0.84/1.14, 20 mm 1.34/2.00, 31 mm 2.20/2.94, 51 mm 2.73/4.25, 71 mm 3.57/4.72, 100 mm 3.84/3.57; the beam over the law ×0.64 to ×1.08
+    edgewise, τ  1000 µs: ... 100 mm 22.64/10.00; the beam over the law ×1.00 to ×2.26
+   5 µs ×1.83, 30 µs ×1.75, 300 µs ×1.64, 1 ms ×1.58, 10 ms ×1.47, 100 ms ×1.36, 1 s ×1.25, held ×1.00
+      5315  0.966   68.3    656    6.2    4.06     breaks at  17.0 mm                notch, 0.80     0.211
+      5315  0.966   68.3   1937   65.1   13.17     breaks at 122.7 mm          chips at 122.7 mm     2.224
+    dry_crust      1.0 %  3.5 mm          41.9     14.0      24 ms chips  21 % of hits, else a 0.17 mm nick        12 s at 0.10,     4 s at 0.30 m/s
+    dirt_track     3.5 % 11.0 mm           9.9      3.3     101 ms breaks the blade where it hits                0.61 s at 0.10,  0.20 s at 0.30 m/s
+    7768     1564              22.3              31.9                  14.3             20.4
+                            1    119.9   0.44    632   fold         105.6    0.25               25.0         0.90   125.6
+                            2     91.7   1.00   2433  break          34.1    0.83              253.0         0.58   125.6
+      4516     3      8.9     0.71        4.94        11.6    300     fold         111.3         99 %
+    4516  1.265 ms   9    0.198 ms   4.61 ms            99 %            ¾ old + new
+          4516  0.45      108             4.65 ms  4.61 ms        100 %
+          7768  0.45      108             4.66 ms  2.56 ms         30 %
+    0 ms 100 %, 1 ms 63 %, 2 ms 31 %, 3 ms 11 %, 4 ms 1 %, 5 ms 0 %
+        127.0     31.2        24°            0.2            2.6         125.6   0.006              27.0
+        124.1     60.6        76°           10.9           32.0         122.7   0.719              14.4
+    dry_crust       3.00        31 N at  25.5 mm,  0.26 J   255 N at  72.0 mm,  6.04 J
+
+dotnet run --no-build -c Release --project tools/flightbench -- --strike-one wall 10 1     # the line, model 126
+      0.001 BladeStrike idx 33 prop_fr A 0.01523 B 0.1199 C 39.43
+      0.004 BladeStrike idx 32 prop_fr A 0.01517 B 0.09167 C 72.41
+      0.013 BladeDamaged idx 32 prop_fr A 0.9663 B 1.045E-05 C 0.9663
+      0.014 Crash idx 1 motor_fr A 7.781 B 1.631 C 511.9
+
+dotnet run --no-build -c Release --project tools/flightbench -- --blade-break 1
+  root, hover: held 4 of 4; thrust 0.754, pull 219-392 N; upset 0.7-1.3°, drop 0.15 m max, yaw 124°/s max; gyro peak 246°/s; camera 0.39 -> 101.88 m/s²; arm load 0.522 max, 0 arms broke
+```
