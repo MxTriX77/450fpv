@@ -1329,6 +1329,8 @@ namespace Fpv450.Sim.Flight
 
             // EscLost as an ESC loses its motor (w27-pilot-flight 1.6a): a running rotor, a failed start, then its stop (EscLoss).
             _trace.EscMode = _propulsion.EscModes;
+            _trace.EscPeriod = _propulsion.EscPeriods;
+            _trace.EscWait = _propulsion.EscWaits;
             LoseEscs(_propulsion.RunsLost, EscLoss.Run, duty);
             LoseEscs(_propulsion.StartsFailed, EscLoss.Start, duty);
             LoseEscs(_propulsion.EscsStopped, EscLoss.Stopped, duty);
