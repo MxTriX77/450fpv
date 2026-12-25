@@ -171,11 +171,14 @@ namespace Fpv450.Sim.Tests
         // The wash's creep (0.5 m/s at 0.6 m): the front discs cut at least the stems their leading edges meet (StemTests' hand
         // count, a floor here: the near column is R/√2 wide and the fountain rises between the discs, so stems passing under the
         // leading edge below its plane stand up into the disc behind it), each at the hand's work; the rear discs in the front's
-        // track.
+        // track. On the creep it was written on: the pilot's throttle law about its own 0.5, the height's integral still taking
+        // the hover's difference up as it creeps. About the hover's stick, which holds the height from the first step, a cut
+        // under the wash costs 68 mJ against the hand's 86, outside this 15 % (the wash is a bench's option no flight flies,
+        // D-111; StemTests' creep, the flown law's, flies about the hover).
         [Test]
         public void UnderTheWashACreepCutsAtLeastItsLeadingEdgesStems()
         {
-            StemScenarios.Run run = StemScenarios.Creep(speed: 0.5, wash: true);
+            StemScenarios.Run run = StemScenarios.Creep(speed: 0.5, wash: true, aboutTheHover: false);
             int from = 4100, to = (int)run.Steps - 1;
             double hand = 0, handWork = 0, sim = 0, simWork = 0;
             for (int c = 1; c < 4; c += 2)

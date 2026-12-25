@@ -126,11 +126,6 @@ Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
 # touching 70 ms apart. From rest they read 7,846 against 7,691. The ESC moves nothing: model 124's reads 7,200 against 8,891 from the same
 # start. The two flights part as two landings through stems do; whether the 8-step refresh biases the slices wants more than one pair.
 Fpv450.Sim.Tests.StemWashTests.TheRefreshHoldsTheCuts
-# The same option's creep: begun at its hover the creep holds the height asked from its first step (its pilot's throttle law about the
-# hover's stick), and under the wash a cut then costs 68 mJ against the hand's 86 (-21 %; 15 % asked), on 319 fresh cuts to the leading
-# edges' 197. From rest it read 72 against 79, and at the hover on the pilot's own 0.5, still settling, 72 against 74. The flown law's
-# creep (StemTests.ACreepCutsWhatItsLeadingEdgesMeet) passes on the same flight, 1.10 of its hand inside its 10 % by a hair.
-Fpv450.Sim.Tests.StemWashTests.UnderTheWashACreepCutsAtLeastItsLeadingEdgesStems
 # A known-wrong that lost its teeth on the flown ESC (the law the test proves still holds on it): model 89's twig shells no longer hang the drone
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.

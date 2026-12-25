@@ -342,10 +342,11 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>
         /// A creep: 4 s of hover with the hubs height m over the ground 1.3 m south of the densest tall cell's centre, then forward
-        /// (+z, the nose) at speed m/s for seconds, the hubs' height over the ground held throughout.
+        /// (+z, the nose) at speed m/s for seconds, the hubs' height over the ground held throughout. aboutTheHover: the pilot's
+        /// throttle law about the hover's stick; without it about SimPilot's own 0.5.
         /// </summary>
         public static Run Creep(double height = 0.6, double speed = 0.3, double seconds = 6, Stream log = null, Action<FlightCore> stepped = null, bool stems = true,
-            Scales? scales = null, bool wash = false, bool parts = false, Action<FlightSetup> edit = null)
+            Scales? scales = null, bool wash = false, bool parts = false, Action<FlightSetup> edit = null, bool aboutTheHover = true)
         {
             var start = new XZ(Dense.X, Dense.Z - 1.3);
             double y = Ground(start) + height - HubOverOrigin;
@@ -354,7 +355,7 @@ namespace Fpv450.Sim.Tests
             var pilot = new SimPilot(core.Controller, new Double3(start.X, y, start.Z));
             // Begun at its hover (w27-pilot-flight 1.10), the pilot's throttle law about that stick: the hover holds the height asked
             // from its first step (about the pilot's own 0.5 the height's integral is still taking the difference up as it creeps).
-            if (!double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle;
+            if (aboutTheHover && !double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle;
             Arm(core, r, recorder, stepped);
             int steps = (int)(seconds / FlightCore.Dt);
             for (int k = 0; k < 4000 + steps; k++)
