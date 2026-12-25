@@ -264,6 +264,11 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = HeatScenarios.UpsideSetup(spec);
             setup.Propulsion.Esc = null;
+            // And without the groove (1.6d), to hold the heat events' replay and 0 B alone. On the flown pair, the groove and a blade that
+            // bears on soil (1.6c), there are none today: the low rotors mill free, their blades break on stones within 0.3 s (the
+            // stone law 1.9a replaces) and all four turn in the air. It goes back to the flown laws with P26 (1.10); GrooveTests.
+            // AGroovedFlightReplaysBitForBitAndAllocatesNothing holds a flight with the groove.
+            setup.Contacts.Groove = false;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);
