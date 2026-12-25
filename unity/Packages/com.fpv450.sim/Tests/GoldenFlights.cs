@@ -807,10 +807,10 @@ namespace Fpv450.Sim.Tests
         /// audit above lists them). GoldenFlightTests.FromRestEachPoweredGoldenIsModel127s; the current pins stay held for
         /// w26-contact-step 1.12's re-record. Audited case by case on model 127, the start the whole move, each from its first step
         /// (from rest in brackets; the first 2 s are the script's before its first manoeuvre):
-        /// - powered (0x5BAD54E352B6E256): never under its 300 m in the first 2 s and tilted 3.4° at most by the Windy field (290.7 m
-        ///   and 21.6°: the fall until the rotors idled, nothing holding the attitude); ends at (50.3, 187.4, 55.3) m ((59.4, 176.1, 60.0)).
-        /// - rain (0x3EC656DC0DD5D7B9): never under 300 m, 1.2° at most (290.0 m, 3.1°); ends at (84.3, 187.3, 57.3) m ((89.0, 155.9, 57.7)).
-        /// - storm (0x5BFDB897A2A62AD3): never under 300 m, 4.5° at most (290.5 m, 54.0°); ends at (33.8, 192.2, 94.8) m ((42.7, 122.3, 57.0)).
+        /// - powered (0x1CE4C437F6D1237A): never under its 300 m in the first 2 s and tilted 3.4° at most by the Windy field (290.7 m
+        ///   and 21.6°: the fall until the rotors idled, nothing holding the attitude); ends at (51.6, 190.8, 55.8) m ((59.4, 176.1, 60.0)).
+        /// - rain (0x0E0042E5D0D8F7BB): never under 300 m, 1.2° at most (290.0 m, 3.1°); ends at (85.3, 190.3, 57.8) m ((89.0, 155.9, 57.7)).
+        /// - storm (0xDD374FA2C0B2165D): never under 300 m, 4.5° at most (290.5 m, 54.0°); ends at (34.8, 194.6, 96.1) m ((42.7, 122.3, 57.0)).
         /// Each is armed and uncrashed at its end, both ways. The contact, range and tether goldens begin on the ground and the
         /// tumble flies no rotor: none has a start to move.
         /// </summary>

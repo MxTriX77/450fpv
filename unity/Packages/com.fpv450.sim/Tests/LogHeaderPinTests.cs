@@ -412,7 +412,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 77, 128, 94208, 0x76BE5EDE3B9F1541UL,
+            new Pin("golden powered", 77, 128, 94208, 0x497C2D44B28C59AAUL,
                 E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -460,9 +460,9 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
-                E(55,     32, 0x62379B0F2A4FDD77UL), // flying start
+                E(55,     32, 0x09DDDDE602A61EFCUL), // flying start
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 77, 128, 94625, 0xABBCDC63A853F612UL,
+            new Pin("golden rain", 77, 128, 94625, 0xEAD6441877A84B35UL,
                 E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -510,7 +510,7 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
-                E(55,     32, 0x62379B0F2A4FDD77UL), // flying start
+                E(55,     32, 0x09DDDDE602A61EFCUL), // flying start
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
             new Pin("golden contact", 77, 128, 103289, 0x52596DBC3C4E54D6UL,
                 E( 1,     12, 0xEC790F0150690069UL), // flight

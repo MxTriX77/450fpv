@@ -950,12 +950,11 @@ namespace Fpv450.Sim.Flight
         /// voltage and within its ESC's current limit, meets its prop's torque and its own drag: the balance only falls as the rotor
         /// speeds up, so its root is bracketed between rest and the duty's no-load speed. The bus is where the packs' current is
         /// what the four motors take, Σ(E − V)·G = P(V)/V: its left only falls and its right only rises with V, so that root is
-        /// bracketed between nothing and the open circuit. The packs' fast pairs, with their cells, are at their current's own drop,
-        /// as after seconds at the load (Battery.SteadySource); their slow pairs, minutes long, their charge and their temperature are
-        /// the state's, the start of a flight. Three rounds settle the rotors' share of each other's air (none in a hover). Sets the
-        /// state's rotor speeds and fast pairs and leaves the rotors' loads at them, as a sub-step does; each rotor's thrust into
-        /// thrust, N, and the rotors' reaction about +y into yaw, N·m; returns the bus's voltage. h is the sub-step the packs' source
-        /// is taken over, s.
+        /// bracketed between nothing and the open circuit. The packs are the state's, as a sub-step finds them (Battery.Source: their
+        /// charge, their temperature and their pairs), so a pack taken to its flight at rest sags from the first step as it does at
+        /// any take-off. Three rounds settle the rotors' share of each other's air (none in a hover). Sets the state's rotor speeds
+        /// and leaves the rotors' loads at them, as a sub-step does; each rotor's thrust into thrust, N, and the rotors' reaction
+        /// about +y into yaw, N·m; returns the bus's voltage. h is the sub-step the packs' source is taken over, s.
         /// </summary>
         public double Steady(ref FlightState s, in Corners duty, double h, out Corners thrust, out double yaw)
         {
@@ -976,8 +975,8 @@ namespace Fpv450.Sim.Flight
                 else
                 {
                     BeginPacks(s, null);
-                    _packs[0].SteadySource(h, s.PackPairSlow0, out e0, out g0);
-                    _packs[1].SteadySource(h, s.PackPairSlow1, out e1, out g1);
+                    _packs[0].Source(h, s.PackPairFast0, s.PackPairSlow0, out e0, out g0);
+                    _packs[1].Source(h, s.PackPairFast1, s.PackPairSlow1, out e1, out g1);
                 }
                 // The bus by regula falsi with Illinois's halving: lo keeps the packs giving more than the motors take.
                 double open = (g0 * e0 + g1 * e1) / (g0 + g1), lo = 0, hi = open;
@@ -1004,9 +1003,6 @@ namespace Fpv450.Sim.Flight
                     }
                 }
                 SteadyPower(ref s, duty, volts, ref thrust, ref yaw);
-                if (_packs == null) continue;
-                s.PackPairFast0 = _packs[0].SettledFast((e0 - volts) * g0);
-                s.PackPairFast1 = _packs[1].SettledFast((e1 - volts) * g1);
             }
             return volts;
         }

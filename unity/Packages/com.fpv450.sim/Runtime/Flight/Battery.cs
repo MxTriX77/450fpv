@@ -205,20 +205,6 @@ namespace Fpv450.Sim.Flight
             slow = v2;
         }
 
-        /// <summary>The source the bus sees once a current has flowed for seconds (a flight begun flying, Propulsion.Steady): the
-        /// fast pair at its resistor's drop, v_1 = i·R_1, where Advance leaves it, so R_1 whole joins the series resistance; the slow
-        /// pair as Source has it over a sub-step h, from its voltage slow (V a cell). The pack's voltage behind its conductance (S).
-        /// After Begin.</summary>
-        public void SteadySource(double h, double slow, out double volts, out double conductance)
-        {
-            double d2 = h / (_tau2 + h);
-            volts = _series * (_u - (1 - d2) * slow);
-            conductance = _parallel / (_series * (_r0 + _r1 + d2 * _r2));
-        }
-
-        /// <summary>The fast pair (V a cell) at the drop of the pack's current (A, positive in discharge), v_1 = i·R_1.</summary>
-        public double SettledFast(double amps) => amps / _parallel * _r1;
-
         // A pair's heat over a sub-step, J: its resistor's v'²h/R and backward Euler's ½C(v' − v)² (a pair of no resistance holds
         // nothing: the pure resistor's).
         static double Pair(double next, double was, double r, double c, double h)

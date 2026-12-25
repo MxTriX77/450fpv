@@ -162,7 +162,7 @@ A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the 
 
 #### Scenario: A flight begun at its hover holds
 - **WHEN** the repository's drone at its nominal loadout begins flying 300 m up in still air, each rotor as drawn, and the stick the core found is held
-- **THEN** without the hover's own motion (each rotor's wake, the gyro's noise) its first step moves it by under a millionth of g and in its first second it sinks under 1 mm (the packs' sag: 0.8 mm by hand), never rises, tilts under 0.01° and keeps every ESC in its run; as flown its first second is no rougher than 1.5 times the roughest of its next four. Begun at rest and armed at once it is 2.7 m lower when its rotors idle, and with its I terms empty it tilts 0.5° in its first second, which are the known-wrongs
+- **THEN** without the hover's own motion (each rotor's wake, the gyro's noise) its first step moves it by under a millionth of g and in its first second it sinks under 15 mm (the packs' sag from rest, as at a take-off: 10 mm by hand), never rises, tilts under 0.01° and keeps every ESC in its run; as flown its first second is no rougher than 1.5 times the roughest of its next four. Begun at rest and armed at once it is 2.7 m lower when its rotors idle, and with its I terms empty it tilts 0.5° in its first second, which are the known-wrongs
 
 #### Scenario: A flight begun flying replays
 - **WHEN** such a flight in a Windy field flies the powered golden's manoeuvres for 8 s into a log

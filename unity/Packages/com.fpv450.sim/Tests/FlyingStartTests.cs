@@ -86,12 +86,12 @@ namespace Fpv450.Sim.Tests
         // Spec "A flight begun at its hover holds", the stick held as the core found it, on the rotors as drawn (their speeds a
         // percent apart).
         // Quiet, by hand: the trim leaves under 1e-6 N of the 45.5 N weight and 1e-6 N·m, so the first step moves the drone by
-        // under a millionth of g. After it an open-loop stick sinks only as the packs sag: 35 A from their 20 Ah takes 4.8e-4 of
-        // the charge a second, 0.48 mV a cell on its open-circuit curve's 1.0 V a unit of charge, and the slow pairs, at rest as the
-        // flight begins, fill at i/C₂ = 8.65 A / 16,700 F = 0.52 mV a second: 2.5e-4 of a cell's 3.92 V a second, and the thrust
-        // goes with the voltage squared: 5e-4 g a second, g·5e-4·t³/6 = 0.8 mm lower after one (less by the rotors' lag), and
-        // never higher. Nothing turns it: under 0.01 degrees and, with the props' factory unbalance shaking it once a revolution, under
-        // half a degree a second; each rotor stays within 0.05 % of its speed (0.025 % by that sag), every ESC in its run and none
+        // under a millionth of g. After it an open-loop stick sinks only as the packs sag, as at any take-off: they are taken to
+        // their flight at rest, and their fast pairs fill at i/C₁ = 8.45 A / 727 F = 11.6 mV a cell a second, the slow ones at
+        // i/C₂ = 0.5 mV, and 34 A from their 20 Ah takes 0.47 mV off the open-circuit curve: 12.6 mV of a cell's 3.99 V, 3.2e-3 of
+        // the voltage a second, and the thrust goes with the voltage squared: 6.3e-3 g a second, g·6.3e-3·t³/6 = 10 mm lower after
+        // one (less by the rotors' lag), and never higher. Nothing turns it: under 0.01 degrees and, with the props' factory unbalance shaking it once a revolution, under
+        // half a degree a second; each rotor stays within 0.5 % of its speed (0.32 % by that sag), every ESC in its run and none
         // lost.
         // As flown, with each rotor's own wake and the gyro's noise, a hover moves by itself: the first second is no rougher
         // (tilt, body rate, the rotors' speeds) than 1.5 times the roughest of the next four.
@@ -142,11 +142,11 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(stick, Is.InRange(0.3, 0.5), "the hover's stick (the pilot's 4UMA lifts off at 0.42)");
                 c.That(Math.Abs(q.FirstAccel), Is.LessThan(1e-6 * G), "quiet: no fall and no kick in the first step, m/s²");
-                c.That(q.Sink, Is.LessThan(0.001), "quiet: the height holds but for the pack's drain, m");
+                c.That(q.Sink, Is.LessThan(0.015), "quiet: the height holds but for the packs' sag, m");
                 c.That(q.Rise, Is.LessThan(0.0001), "quiet: and never climbs, m");
                 c.That(q.Tilt, Is.LessThan(0.01), "quiet: the attitude holds, degrees");
                 c.That(q.Rate, Is.LessThan(0.5), "quiet: nothing turns it but the props' unbalance, deg/s");
-                c.That(q.SpeedOff, Is.LessThan(0.0005), "quiet: each rotor keeps its speed");
+                c.That(q.SpeedOff, Is.LessThan(0.005), "quiet: each rotor keeps its speed but for that sag");
                 c.That(q.Ran && !q.Lost && q.Armed, Is.True, "quiet: every ESC in its run from the first step, none lost, the controller armed");
                 c.That(Math.Abs(first.FirstAccel), Is.LessThan(1e-6 * G), "as flown: the first step, m/s²");
                 c.That(first.Tilt, Is.LessThan(1.5 * later.Tilt), "as flown: the first second's tilt against the next four's");
@@ -258,7 +258,7 @@ namespace Fpv450.Sim.Tests
         // Spec "An ESC armed on a turning rotor": the rotors at the stationary speed of a duty (Propulsion.Steady) under that
         // duty. With the start's word (Propulsion.StartRunning) each ESC is in its run at the first sub-step and its rotor stays
         // where it is: stationary means a sub-step does not move the speed, to 1e-9 of it, and 50 ms move it only as the packs
-        // sag (2.5e-4 of the voltage a second by the hover test's hand, 1.3e-5 in 50 ms). Without the word an ESC armed on a
+        // sag (3.2e-3 of the voltage a second by the hover test's hand, 1.6e-4 in 50 ms). Without the word an ESC armed on a
         // turning rotor does its whole start, as the firmwares do (BLHeli_S 16.7 and Bluejay 0.21 enter the start from the arm
         // whatever the rotor does): every FET off for 0.1 s, so the rotor coasts down. A rotor under the run's minimum speed is left
         // to its start either way, and named.
@@ -298,7 +298,7 @@ namespace Fpv450.Sim.Tests
                 c.That(said.mode, Is.EqualTo(EscMode.Run), "said to run, it runs");
                 c.That(said.unheld, Is.Zero, "and every rotor is held");
                 c.That(said.first / said.from, Is.EqualTo(1).Within(1e-9), "at the speed its duty holds: a sub-step does not move it");
-                c.That(said.to / said.from, Is.EqualTo(1).Within(2e-5), "nor 50 ms, but for the packs' sag");
+                c.That(said.to / said.from, Is.EqualTo(1).Within(2e-4), "nor 50 ms, but for the packs' sag");
                 c.That(unsaid.mode, Is.EqualTo(EscMode.Pause), "armed on a turning rotor, the ESC begins its start: every FET off for 0.1 s");
                 c.That(unsaid.to, Is.LessThan(0.9 * unsaid.from), "and the rotor coasts down");
                 c.That(slow.mode, Is.EqualTo(EscMode.Pause), "a rotor under the run's minimum is left to its start");

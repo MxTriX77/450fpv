@@ -272,10 +272,10 @@ namespace Fpv450.Sim.Flight
         /// The flight begins flying (w27-pilot-flight 1.10), not at rest on its arm switch: a drone that has held the throttle stick
         /// StartThrottle for long with its sticks centred, in the start's own motion through still air. The controller is armed, its
         /// throttle's path settled at that stick and its I terms at StartTerms (FlightController.Flying); each ESC is in its run at
-        /// the mixer's duty for them (Propulsion.StartRunning); each rotor turns at the speed its duty holds, the bus under all four
-        /// and the packs' fast pairs at their current's drop (Propulsion.Steady); the frame's modes rest under the rotors' thrust
-        /// (AirframeModes.Settle). The rest starts as at any start: the packs' charge, their temperature and their slow pairs
-        /// (minutes long: at rest), the ring's, the wash's and the wake's processes at their means, the motors at the start's
+        /// the mixer's duty for them (Propulsion.StartRunning); each rotor turns at the speed its duty holds on the bus under all
+        /// four (Propulsion.Steady); the frame's modes rest under the rotors' thrust (AirframeModes.Settle). The rest starts as at
+        /// any start: the packs as taken to their flight (their charge, their temperature, their pairs at rest: they sag from the
+        /// first step, as at a take-off), the ring's, the wash's and the wake's processes at their means, the motors at the start's
         /// temperature, the arms unloaded in their plane, the rotors' angles zero. The sticks come armed from step 0: a sample
         /// with the switch off disarms, as in any flight. A scenario's start and a bench's, never the app's: a pilot's flight
         /// begins at rest. The header records it in its own entry (a log without the entry began at rest).
