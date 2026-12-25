@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Fpv450.App.Session;
 using Fpv450.Sim.Flight;
 using NUnit.Framework;
@@ -63,6 +64,41 @@ namespace Fpv450.Tests.Session
                 Environment.SetEnvironmentVariable(HostPacing.Variable, pacing);
                 HostThreads.Current = null;
             }
+        }
+
+        // The process has one timer (2.01's review): while a thread waits on it another is refused at once, and spins, and the
+        // first's wait runs its length. Unguarded, the second's would move the first's due time to its own.
+        [Test]
+        public void ASecondThreadIsRefusedTheWindowsWait()
+        {
+            WindowsWait wait = WindowsWait.Instance;
+            if (wait == null) return; // off Windows: Park is Spin there
+            const long LongUs = 50000;
+            bool stop = false;
+            long shortest = long.MaxValue, waits = 0;
+            var first = new Thread(() =>
+            {
+                while (!Volatile.Read(ref stop))
+                {
+                    long t0 = Stopwatch.GetTimestamp();
+                    if (!wait.Wait(LongUs)) continue; // the test's own thread has the timer
+                    shortest = Math.Min(shortest, HostClock.TicksToUs(Stopwatch.GetTimestamp() - t0));
+                    Interlocked.Increment(ref waits);
+                }
+            }) { IsBackground = true };
+            first.Start();
+            long refused = 0, until = HostClock.Instance.NowUs() + 20000000;
+            while ((refused == 0 || Interlocked.Read(ref waits) < 5) && HostClock.Instance.NowUs() < until)
+            {
+                if (!wait.Wait(wait.LeastUs)) refused++;
+                Thread.Yield();
+            }
+            Volatile.Write(ref stop, true);
+            Assert.That(first.Join(20000), Is.True);
+            TestContext.WriteLine(waits + " waits of " + LongUs + " us, the shortest " + shortest + " us; the second thread refused " + refused + " times");
+            Assert.That(refused, Is.GreaterThan(0), "refused while the first waits");
+            Assert.That(waits, Is.GreaterThanOrEqualTo(5));
+            Assert.That(shortest, Is.GreaterThanOrEqualTo(LongUs - 2 * WindowsWait.TickUs), "no wait was cut short");
         }
 
         [Test]
