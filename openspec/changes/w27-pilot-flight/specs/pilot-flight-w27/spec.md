@@ -50,15 +50,31 @@ The wind field's small scales SHALL be intermittent, keeping the field's varianc
 - **THEN** its kurtosis is at least 3.3 (model 116: 2.819, the known-wrong), and the variance is within 5 % of model 116's
 
 ### Requirement: A prop in the ground grinds, and its ESC protects a stall
-A resting blade SHALL bear on soil as a plastic face and cut its groove pass by pass, and a rotor SHALL keep turning against what it grinds (`w27-prop-damage.md` design G). The ESC SHALL fly BLHeli_S's low-rpm duty limit, stall restarts and stop, as its source sets them (design E).
+A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor SHALL carve only the soil its motion brought in since its last pass (`docs/reviews/w27-grinding.md` designs G1 and G2). The ESC SHALL fly its firmware's start, low-rpm duty limit, stall restarts and stop, as its source sets them (design E). A winding SHALL fail at its enamel's cut-through, not at its class rating (the note's section 5.2). Each literal below is the note's hand number on model 124's blade sheet, re-printed by `tools/flightbench/handcalc/w27_grinding.py` when the sheet takes three blades.
 
-#### Scenario: Grinding in soil
-- **WHEN** a drone rests a prop on dry crust and holds 0.4 of stick for 2 s
-- **THEN** the rotor turns at least 20 times and the gap does not pack within 0.1 s. Model 116 makes 0.5 turns and packs at 0.03 s, which is the known-wrong
+#### Scenario: A turning rotor mills its groove
+- **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
+- **THEN** each pass carves 0.413 cm³ a millimetre of sink within 5 %, and the rotor keeps turning: by hand at 5,315 rpm and 52.7 A. Without the groove's memory every pass carves 5.16 cm³ and the rotor stops in its first pass, which is the known-wrong (model 124)
 
-#### Scenario: A held rotor draws the low-rpm limit
-- **WHEN** a rotor is held under 300 rpm at 0.4 of stick
-- **THEN** its current stays at or under 25 A. Model 116 draws 94.7 A, which is the known-wrong
+#### Scenario: A feed past the hump stops the rotor
+- **WHEN** a held load on one rotor's shaft at a command of 0.405 passes 0.810 N·m
+- **THEN** the rotor falls through the low-rpm limit to a stop and its ESC stops after its failed starts. Under it the rotor holds a speed above 2,030 rpm, drawing at most 79.0 A
+
+#### Scenario: A blade at rest bears on soil
+- **WHEN** a three-blade prop stands on edge on dry crust, and on saturated meadow sod, under 5 to 15 N a tip
+- **THEN** its tips sink 3.9–7.1 mm, and 14.6–23.7 mm, within 10 %. On model 124 the blades bear nothing and the disc lies 106 mm in, which is the known-wrong
+
+#### Scenario: A held rotor draws the start's limit and is stopped
+- **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
+- **THEN** it draws at most 5.1 A through 3 failed starts of 1.62 s, is stopped at 5.05 s and stays stopped until a disarm (25.7 A, 4 starts and 7.10 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
+
+#### Scenario: The low-rpm limit by speed
+- **WHEN** a rotor in run mode turns 1,000, 2,000, 3,000 and 4,961 rpm
+- **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 47 ms. Model 124 limits nothing and takes 31 ms, which is the known-wrong
+
+#### Scenario: A grind's heat fails a winding at its cut-through
+- **WHEN** a motor draws 79.0 A at 2,030 rpm from the air's 15 °C
+- **THEN** a coil shorts at 14.3–15.7 s across the hot-spot margin's 25 to 5 K, the motor fails at 16.1 s, and nothing fails at 220 °C. Model 124 shorts a coil there at 10.2 s, which is the known-wrong
 
 ### Requirement: A broken blade loads its bearings
 The rotor's unbalance pull SHALL load its motor's bearings through the brinell law and their fatigue life (design B).

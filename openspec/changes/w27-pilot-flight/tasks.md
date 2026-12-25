@@ -27,14 +27,24 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
 - [ ] 1.5 [physics-engineer] **Intermittent gusts** (`w27-gusts.md` design 2). Complex. Its multipliers drift with the field's modes (1.4's measurement).
   - **Files:** `Wind/WindCascade.cs` (new).
   - **Proof:** `GustTests.TheGustsAreIntermittentAtTheArmsSpacing` off known-red; T7 and T9b re-graded; `fb --gusts` before and after.
-- [ ] 1.6 [physics-engineer] **Grinding props wear, load and heat their motors** (P47; `w27-prop-damage.md` designs G and E, which land together). Complex. After sockets 1.2 and remedy 1.15 (the same Contact files).
-  - **G:**
-    - a resting blade bears on soil as a plastic face (q = c·N_c, Prandtl);
-    - the groove's memory per rotor (a new log format);
-    - `soil.cohesion` drawn within ±30 %.
-    - Files: `Contact/ContactModel.cs`, `ContactSpec.cs`, `PropStrikes.cs`.
-  - **E:** BLHeli_S's low-rpm duty limit, the zero-cross timeout, restarts with the stall boost, and the stop at the 4th stall until disarm, all read from the source. Files: `Flight/Propulsion.cs`.
-  - **Proof:** `PropDamageTests.APropInTheGroundGrindsBeforeItStalls` and `AStalledMotorDrawsTheLowRpmLimit` off known-red; `fb --grind` before and after; the grind's current against the hand's about 64 A on the line's winding.
+- [ ] 1.6 [physics-engineer] **Grinding props wear, load and heat their motors** (P47). Complex. Designs G and E of `w27-prop-damage.md`, re-derived on model 124 in `docs/reviews/w27-grinding.md`, which holds each unit's law, files, tests and proof (its section 8). Every unit re-runs `tools/flightbench/handcalc/w27_grinding.py` and pins its tests to what it prints.
+  - [x] **The design note** `docs/reviews/w27-grinding.md` and its hand numbers. The firmware the class flies is Bluejay (its section 3.1): `esc_disarm`'s move from `blheli_s` is a D-entry for the orchestrator.
+  - [ ] **1.6a [physics-engineer] The ESC's start, low-rpm limit and stall, from its source** (design E). Runs beside 1.6b, 1.3d part 2 and 1.9.
+    - The firmware's modes a rotor (start, run, off, stopped), its duty limits by speed, three or four failed starts, then stopped until a disarm; both families behind `esc_disarm`.
+    - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `drone.json` `motors[].esc_*`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test).
+    - **Proof:** `PropDamageTests.AStalledMotorDrawsTheLowRpmLimit` off known-red, re-pinned to the start's current by hand; `EscProtectionTests`; `fb --grind-one dry_crust 0.4 1 10`, `--grind-one asphalt 0.4 1 10`, `--aero-validation motor-prop` and `--liftoff-yaw` before and after; every powered golden audited (the start, and each spin-up below 4,961 rpm).
+  - [ ] **1.6b [physics-engineer] A coil shorts at its hot spot's cut-through** (the note's section 5.2). Runs beside 1.6a, 1.3d part 2 and 1.9. Held back if the orchestrator keeps the line's rule.
+    - The class rating (220 °C) shorts nothing; a coil shorts where the windings' mean plus the motor's drawn margin (`motor.winding_hot_spot`, 5–25 K) passes the cut-through.
+    - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
+    - **Proof:** `HeatTests` on the hand's times; `fb --grind` before and after.
+  - [ ] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
+    - A resting blade's pairs on a soil, capped by the table's tip law over the blade's plan, the excess kept as the pair's slack; the soil's cut across the blade's motion.
+    - **Files:** `Contact/ContactModel.cs`, `Contact/ContactSpec.cs`, `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs`.
+    - **Proof:** `BladeRestSoilTests` on the hand's depths; `fb --grind` and `--damage`'s resting-prop cells before and after; the goldens that rest a blade on soil audited.
+  - [ ] **1.6d [physics-engineer] The groove** (design G2). **After 1.3d part 2; before 1.9** (`PropStrikes.cs`). Runs beside 1.6a, 1.6b and 1.6c.
+    - A pass carves what the disc's motion brought in since the last one (sink, slide, axial), held to the whole segment; the groove's state a rotor; `soil.cohesion` drawn within ±30 % a groove.
+    - **Files:** `Contact/PropStrikes.cs`, `Contact/ContactSpec.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Tests/GrooveTests.cs` (new), `Tests/GrindScenarios.cs`, `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
+    - **Proof:** `PropDamageTests.APropInTheGroundGrindsBeforeItStalls` off known-red, rewritten as `ARotorThatEntersTheGroundTurningGrindsBeforeItStalls` on a tip-in pose; `GrooveTests`; `fb --grind` and a new `--grind tip-in` before and after, against the note's section 2.3; the goldens whose discs meet soil audited.
 - [x] 1.7 [physics-engineer] **A broken blade loads its bearings** (P48; design B). Standard.
   - The unbalance pull reaches MotorShaft's brinell law, plus Lundberg–Palmgren fatigue drawn as `motor.bearing_life`.
   - Files: `Contact/MotorShaft.cs`, `Flight/DamagedRotor.cs`, `Flight/FlightRandom`.
