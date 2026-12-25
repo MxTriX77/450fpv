@@ -395,6 +395,20 @@ namespace Fpv450.Sim.Flight
             }
         }
 
+        /// <summary>The modes at rest under a load held for long (Advance's thrust, force and moment): each at q = f/ω², its rate zero,
+        /// where Advance leaves it for good (a flight begun flying, FlightSetup.StartFlying, w27-pilot-flight 1.10).</summary>
+        public void Settle(ref ModeSet q, ref ModeSet rate, in Corners thrust, in Double3 force, in Double3 moment)
+        {
+            for (int mode = 0; mode < _n; mode++)
+            {
+                double f = _relief[mode, 0] * force.X + _relief[mode, 1] * force.Y + _relief[mode, 2] * force.Z
+                    + _relief[mode, 3] * moment.X + _relief[mode, 4] * moment.Y + _relief[mode, 5] * moment.Z;
+                for (int i = 0; i < 4; i++) f += _tipForce[mode, i] * thrust[i];
+                q[mode] = f / _omega2[mode];
+                rate[mode] = 0;
+            }
+        }
+
         /// <summary>
         /// The step's strikes on the arms' tips (w9-village-physics 2.2, G8): each corner's impulse along +y (body N·s, its strikes'
         /// share along its rotor's axis, PropStrikes.TipImpulse) loads the modes in the step it happens, as Advance's thrust at the tip

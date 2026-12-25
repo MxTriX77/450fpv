@@ -138,6 +138,7 @@ namespace Fpv450.Sim.Log
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
             "ContactsInOnePass", // w26-contact-step 1.15, in its own entry (TagPasses)
+            "StartFlying", "StartThrottle", "StartTerms", // w27-pilot-flight 1.10, in their own entry (TagFlying)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
             "Air", // w26-air-and-battery 1.1, in its own entry (TagAir)
             "StartPackTemperature", // w26-air-and-battery 1.2, in the battery's entry (TagBattery)
@@ -508,6 +509,15 @@ namespace Fpv450.Sim.Log
         public Quat StartAttitude = Quat.Identity;
         public double StartPackCharge = 1;
 
+        /// <summary>The flight began flying (FlightSetup.StartFlying, w27-pilot-flight 1.10; its own entry, TagFlying, written only
+        /// for such a flight), the throttle stick it had held and the I terms it began with, PID units: the setup's, or the hover's
+        /// and the trim's as the core found them (FlightCore.StartThrottle, StartTerms), so a replay takes them and finds nothing. A
+        /// log without the entry began at rest.</summary>
+        public bool StartFlying;
+        public double StartThrottle = double.NaN;
+        public Axes3 StartTerms;
+        const ushort TagFlying = 55;
+
         /// <summary>The gyro's full scale, °/s (FlightSetup.GyroRange; 0 none).</summary>
         public double GyroRange;
 
@@ -579,6 +589,9 @@ namespace Fpv450.Sim.Log
                 StartVelocity = setup.StartVelocity,
                 StartBodyRate = setup.StartBodyRate,
                 StartPackCharge = setup.StartPackCharge,
+                StartFlying = setup.StartFlying,
+                StartThrottle = core.StartThrottle,
+                StartTerms = core.StartTerms,
                 StartPackTemperature = setup.StartPackTemperature,
                 GyroRange = setup.GyroRange,
                 Gyro = setup.Gyro?.Clone(),
@@ -767,6 +780,9 @@ namespace Fpv450.Sim.Log
                 StartVelocity = StartVelocity,
                 StartBodyRate = StartBodyRate,
                 StartPackCharge = StartPackCharge,
+                StartFlying = StartFlying,
+                StartThrottle = StartThrottle,
+                StartTerms = StartFlying ? StartTerms : (Axes3?)null,
                 StartPackTemperature = StartPackTemperature,
                 GyroRange = GyroRange,
                 Gyro = Gyro?.Clone(),
@@ -1838,6 +1854,17 @@ namespace Fpv450.Sim.Log
                     e.Write(f.RestartPause);
                     e.Write(f.ArmPause);
                 });
+            // A flight begun flying since w27-pilot-flight 1.10, an entry of its own written only for one (no format change, and a
+            // flight begun at rest keeps its header's bytes): the throttle stick it had held, then its I terms (roll, pitch, yaw; PID
+            // units). A log without it began at rest.
+            if (StartFlying)
+                Entry(w, TagFlying, e =>
+                {
+                    e.Write(StartThrottle);
+                    e.Write(StartTerms.Roll);
+                    e.Write(StartTerms.Pitch);
+                    e.Write(StartTerms.Yaw);
+                });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -2100,6 +2127,11 @@ namespace Fpv450.Sim.Log
                     case TagPasses:
                         sawPasses = true;
                         ContactsInOnePass = r.ReadBoolean();
+                        break;
+                    case TagFlying:
+                        StartFlying = true;
+                        StartThrottle = r.ReadDouble();
+                        StartTerms = new Axes3 { Roll = r.ReadDouble(), Pitch = r.ReadDouble(), Yaw = r.ReadDouble() };
                         break;
                     case TagEsc:
                         if (Propulsion == null) throw new FlightLogException("the header's ESC entry comes without its propulsion");
