@@ -15,6 +15,8 @@ namespace Fpv450.Sim.Contact
     ///   from the ground up (the field's stems per m² at 0 m less those at h_ref, their lengths from the field's reach below it).
     ///   A map's drawn standing stems (S04's) are the props' elements. The parts' cache holds those that can reach the drone's
     ///   lowest point, about the drone, refreshed as PropStems' are; it is empty while the drone's lowest point is over StemWakeTop.
+    ///   It holds every stem the parts can meet before its next rebuild (r2-step-speed 2.56, ContactSpec.StemsHeld, header entry
+    ///   57), so where and when it was last rebuilt changes no result.
     /// - Each stem is one link with one lean law, the props' (PropStems, 2.12–2.13): a rigid link from its base, its lean b (a
     ///   horizontal vector) following b' = −m(b)/τ at its first mode's τ, m its net moment over 4EI/L (its spring about its natural
     ///   lean and set, less its jet's load and its weight along its lean). A stem a part touches leans by that law in two dimensions
@@ -63,7 +65,15 @@ namespace Fpv450.Sim.Contact
         /// <summary>The projection's passes over the parts a stem meets, and the parts one stem holds at once (numerical).</summary>
         const int ProjectionPasses = 3, MaxHits = 8;
 
-        const int ShortEntries = 5, PartCacheSize = 4096, ActiveMax = 2048, PartGroups = 5, BodyGroup = 4;
+        const int ShortEntries = 5, ActiveMax = 2048, PartGroups = 5, BodyGroup = 4;
+
+        /// <summary>The parts' cache's slots, and the drawn stems one rebuild asks for (derived: over what the densest cells of every
+        /// map we ship put within its widest reach, which StemsHeldTests holds each map to, so it never fills); model 130's slots, which
+        /// the densest cells fill (ContactSpec.StemsHeld off).</summary>
+        public const int PartCacheSize = 16384, DrawnMax = 4096, PartCacheBefore = 4096;
+
+        /// <summary>The cache's bounds are taken this much wider, m (numerical: far over the rounding of a world coordinate).</summary>
+        const double CacheRounding = 1e-6;
 
         /// <summary>The parts' cells: a side of the grid over the parts' bounds in x–z, and the growth its cells hold for a
         /// link as it leans now, m (numerical: a 20 mm stem's half thickness; a thicker link asks every mass).</summary>
@@ -107,6 +117,46 @@ namespace Fpv450.Sim.Contact
         /// The cells are whole (Near) exactly when this stays 0.</summary>
         public long PartCellMisses { get; private set; }
 
+        /// <summary>For a test's comparison only (a flight never sets them): the travel or the drop at which the parts' cache is
+        /// rebuilt, m (under 0: every step); the steps a cache built for one pose waits before it is taken, the one before it used
+        /// while it holds; and how much wider and lower it is made, m. With ContactSpec.StemsHeld every step is the same bit for bit
+        /// whatever they are (StemsHeldTests).</summary>
+        public double PartCacheRefresh = StemCacheRefresh, PartCacheWider;
+        public int PartCacheLate;
+
+        /// <summary>The parts' cache was full at its last rebuild: it may have left stems out (a world past its slots).</summary>
+        public bool PartCacheFull => _pFull;
+
+        /// <summary>How far about the body origin, across, the cache was last built for, m, its margin and a stem's own lean apart.</summary>
+        public double PartCacheReach => _pBuilt.Reach;
+
+        /// <summary>Cached stem k's base and natural link's tip (world), its length and thickness, m: a test's constructed case
+        /// chooses its stem by them.</summary>
+        public void PartStem(int k, out Double3 basePoint, out Double3 tip, out double length, out double thickness)
+        {
+            basePoint = _pStalk[k].Base;
+            tip = _pTip[k];
+            length = _pStalk[k].Length;
+            thickness = _pStalk[k].T.D;
+        }
+
+        /// <summary>Cached stem k lodged at the lean (bx, bz) (rad, along world X and Z), its root yielded there, as a part or a jet
+        /// passing before the flight left it: a test's constructed case (a flight never calls it).</summary>
+        public void LodgeStem(int k, double bx, double bz, long step)
+        {
+            ref Stalk stalk = ref _pStalk[k];
+            int s = State(stalk.Id, stalk.Length, stalk.Phi0, step);
+            ref StemState t = ref _st[s];
+            double along = bx * stalk.Lean.X + bz * stalk.Lean.Z;
+            t.Phi = along;
+            DetMath.SinCos(along, out t.Sin, out t.Cos);
+            t.CX = bx - along * stalk.Lean.X;
+            t.CZ = bz - along * stalk.Lean.Z;
+            t.SX = bx - stalk.Phi0 * stalk.Lean.X;
+            t.SZ = bz - stalk.Phi0 * stalk.Lean.Z;
+            t.Bent = true;
+            t.Top = TopOf(stalk, s);
+        }
 
         bool _partsOn;
         double _droneReach;
@@ -133,13 +183,24 @@ namespace Fpv450.Sim.Contact
         const ulong DeBruijn = 0x03F79D71B4CB0A89UL;
         readonly byte[] _gLowest = new byte[64];
 
-        // The parts' cache: the stems that can reach the drone's lowest point, their natural links' tips, its centre and that point.
-        readonly Stalk[] _pStalk = new Stalk[PartCacheSize];
-        readonly Double3[] _pTip = new Double3[PartCacheSize];
+        // What the parts' cache is built about: the body origin, the parts' lowest point (world y), how far from the origin the scan
+        // can rule a stem in (ScanReach), and whether the world has a ground there.
+        struct PartPose
+        {
+            public Double3 At;
+            public double Low, Reach;
+            public bool Field;
+        }
+
+        // The parts' cache: the stems that can reach the drone's lowest point, their natural links' tips, the pose it was built
+        // about, and whether it was full; the pose a test's late one waits for, and the step it is due (−1 none).
+        Stalk[] _pStalk;
+        Double3[] _pTip;
+        MicroElement[] _drawn;
         int _pCount;
-        Double3 _pAt;
-        double _pLow;
-        bool _pValid;
+        PartPose _pBuilt, _pNext;
+        bool _pValid, _pFull;
+        long _pDue = -1;
 
         // The active stems: a copy of each one's stalk and its state's slot.
         readonly Stalk[] _aStalk = new Stalk[ActiveMax];
@@ -217,6 +278,10 @@ namespace Fpv450.Sim.Contact
             for (int i = 0; i < n; i++) _massShapes[_massStart[_massOf[i]] + fill[_massOf[i]]++] = i;
             for (int b = 0; b < 64; b++) _gLowest[((1UL << b) * DeBruijn) >> 58] = (byte)b;
             _partsOn = _stemsOn && _spec.PartStems;
+            if (!_partsOn) return;
+            _pStalk = new Stalk[_spec.StemsHeld ? PartCacheSize : PartCacheBefore];
+            _pTip = new Double3[_pStalk.Length];
+            _drawn = _spec.StemsHeld ? new MicroElement[DrawnMax] : _elements;
         }
 
         // ---- the parts' cache ------------------------------------------------------------------------------------------------
@@ -284,18 +349,94 @@ namespace Fpv450.Sim.Contact
             return 0;
         }
 
-        // The cache about centre (the body origin): every stem whose base is within the drone's reach and its own natural lean's,
-        // and which reaches the drone's lowest point (world y, low) less the refresh margin over its square's ground.
-        void PartCache(Double3 centre, double low, bool field)
+        // How far from the body origin p the scan can rule a stem in now, the stem's own lean apart (r2-step-speed 2.56, design 18).
+        // A stem clear of the discs is ruled in by its natural link's bounds within reach of a mass's in x, y and z, and its base is
+        // a corner of those bounds: across, it lies no further than the mass's farthest corner grown by reach, and its natural
+        // lean's own reach again. A stem under a disc is based within the disc's radius of its hub. Up and down, no stem's bounds
+        // lie further than the parts' grown by reach (the drawn stems' sphere, PartCache).
+        double ScanReach(Double3 p, Double3 lo, Double3 hi, double reach)
         {
-            _pAt = centre;
-            _pLow = low;
+            double corner2 = 0;
+            for (int m = 0; m < _masses; m++)
+            {
+                if (!_mOn[m]) continue;
+                double x = DetMath.Max(p.X - _mLo[m].X, _mHi[m].X - p.X) + reach, z = DetMath.Max(p.Z - _mLo[m].Z, _mHi[m].Z - p.Z) + reach;
+                corner2 = DetMath.Max(corner2, x * x + z * z);
+            }
+            double most = DetMath.Max(DetMath.Sqrt(corner2), DetMath.Max(p.Y - lo.Y, hi.Y - p.Y) + reach);
+            for (int c = 0; c < 4; c++)
+            {
+                if (_discOf[c] < 0) continue;
+                double x = _hubXZ[c].X - p.X, z = _hubXZ[c].Z - p.Z;
+                most = DetMath.Max(most, DetMath.Sqrt(x * x + z * z) + _radius);
+            }
+            return most;
+        }
+
+        // Whether a cache built about built holds every stem the scan can rule in at here, the pose come at most by from it: the
+        // travel and what the scan's reach has grown by (the drone turned, a rotor come to rest, a leg bent) together, and the
+        // drop, on ground where it was built on ground (a field) and off it where it was not. Model 130's rule (StemsHeld off)
+        // reads the travel and the drop alone.
+        bool Holds(in PartPose built, in PartPose here, double by)
+        {
+            double travel = (here.At - built.At).Length();
+            if (here.Low < built.Low - by) return false;
+            return _spec.StemsHeld ? here.Field == built.Field && travel + here.Reach <= built.Reach + by : !(travel > by);
+        }
+
+        // The cache rebuilt about here once the one there is no longer holds; for a test, sooner (PartCacheRefresh) or taken later
+        // than it was built for (PartCacheLate).
+        void Refresh(in PartPose here, long step)
+        {
+            if (_pValid && _pDue >= 0 && step >= _pDue)
+            {
+                PartCache(_pNext);
+                _pDue = -1;
+            }
+            if (!_pValid || !Holds(_pBuilt, here, StemCacheRefresh))
+            {
+                PartCache(here);
+                _pDue = -1;
+            }
+            else if (_pDue < 0 && !Holds(_pBuilt, here, PartCacheRefresh))
+            {
+                if (PartCacheLate > 0)
+                {
+                    _pNext = here;
+                    _pDue = step + PartCacheLate;
+                }
+                else PartCache(here);
+            }
+        }
+
+        // The cache about a pose: every stem the scan can make active before the next rebuild (Holds), each margin the scan's own
+        // (r2-step-speed 2.56, design 18). The refresh's travel is over all of them.
+        // - Across: a stem whose base is within the scan's reach (ScanReach) and its own natural lean's.
+        // - Down: a stem that, stood upright, reaches the drone's lowest point less the refresh and its own half thickness (a link
+        //   meets a part at the part's radius and that half): the field's by the thickest of its kinds at the longest.
+        // - The field's by square and layer: a square's ground at most its half diagonal's rise over its centre's, a layer's
+        //   longest stem at most a table's step over its tallest top (LengthAt).
+        // - The drawn ones by a sphere about the origin: a stem's base is within √2 of the reach (across and up) and its own length.
+        void PartCache(in PartPose about)
+        {
+            Double3 centre = about.At;
+            double low = about.Low;
+            bool held = _spec.StemsHeld;
+            _pBuilt = about;
             _pValid = true;
             int m = 0;
-            double near = _droneReach + StemCacheRefresh;
+            double margin = StemCacheRefresh + PartCacheWider;
             DetMath.SinCos(StemNaturalLean, out double lean, out _);
-            double tallest = StemReference + (ReachEntries - 1) * StemReachStep, span = near + tallest * lean;
-            if (field)
+            double tallest = StemReference + (ReachEntries - 1) * StemReachStep, half = 0, longer = 0;
+            if (held)
+            {
+                margin += CacheRounding;
+                longer = StemReachStep;
+                for (int k = (int)CoverKind.GrassBlade; k <= (int)CoverKind.BurntCulm; k++) half = DetMath.Max(half, 0.5 * _coverSets[k].Diameter);
+                half *= StemDiameterScale * DetMath.Exp(StemAllometry * DetMath.Log(tallest));
+            }
+            double near = about.Reach + margin, span = near + tallest * lean;
+            if (about.Field)
             {
                 int x0 = Floor((centre.X - span) / StemSquare), x1 = Floor((centre.X + span) / StemSquare);
                 int z0 = Floor((centre.Z - span) / StemSquare), z1 = Floor((centre.Z + span) / StemSquare);
@@ -311,7 +452,7 @@ namespace Fpv450.Sim.Contact
                         double slope = DetMath.Sqrt(_qNx[q] * _qNx[q] + _qNz[q] * _qNz[q]) / _qNy[q];
                         // The shortest stem here that can reach the drone's lowest point: its base no higher than the square's ground
                         // plus its half diagonal's rise.
-                        double need = low - (_qGround[q] + slope * 0.5 * StemSquare * 1.4142135623730951) - StemCacheRefresh;
+                        double need = low - (_qGround[q] + slope * 0.5 * StemSquare * 1.4142135623730951) - margin - half;
                         bool shortToo = need < StemReference;
                         if (shortToo) Ground0(q, new XZ(cx, cz));
                         for (int l = 0; l < Layers; l++)
@@ -326,7 +467,7 @@ namespace Fpv450.Sim.Contact
                             CoverSet set = _coverSets[k];
                             if (!(set.Diameter > 0) || !(set.CutEnergy > 0)) continue;
                             // The layer's tallest's reach from here: a square out of it holds none of the layer's that can come near.
-                            double reachLayer = near + DetMath.Max(_layerTop[l], StemReference) * lean;
+                            double reachLayer = near + (DetMath.Max(_layerTop[l], StemReference) + longer) * lean;
                             if (off2 > reachLayer * reachLayer) continue;
                             ulong cell = FlightRandom.Mix64(unchecked(((ulong)(uint)ix << 32) ^ (uint)iz ^ ((ulong)l << 59)));
                             // The props' own stems (PropStems' Cache, the same hash and order: the tallest first), from the square's
@@ -335,7 +476,7 @@ namespace Fpv450.Sim.Contact
                             {
                                 int K = (int)(density * StemSquare * StemSquare + Uniform(cell, 0));
                                 int run = Run(q, l, 0, K, k);
-                                for (int s = 0; s < K && m < PartCacheSize; s++)
+                                for (int s = 0; s < K && m < _pStalk.Length; s++)
                                 {
                                     int e = Entry(run, s, cell, ix, iz, l, K, false);
                                     double dx = _plX[e] - centre.X, dz = _plZ[e] - centre.Z, d2 = dx * dx + dz * dz;
@@ -351,7 +492,7 @@ namespace Fpv450.Sim.Contact
                             int Ks = (int)(extra * StemSquare * StemSquare + Uniform(low0, 0));
                             int shortRun = Run(q, l, 1, Ks, k);
                             double within = near + StemReference * lean;
-                            for (int s = 0; s < Ks && m < PartCacheSize; s++)
+                            for (int s = 0; s < Ks && m < _pStalk.Length; s++)
                             {
                                 int e = Entry(shortRun, s, low0, ix, iz, l, Ks, true);
                                 double dx = _plX[e] - centre.X, dz = _plZ[e] - centre.Z, d2 = dx * dx + dz * dz;
@@ -363,21 +504,29 @@ namespace Fpv450.Sim.Contact
                         }
                     }
             }
+            bool cut = false;
             if (_coverSets.Length > (int)CoverKind.Stem && _coverSets[(int)CoverKind.Stem].CutEnergy > 0)
             {
                 // The map's drawn standing stems (S04's), as PropStems takes them.
-                int n = _world.MicroDetailNear(centre, span, MicroKind.Stem, _elements);
-                if (n > _elements.Length) n = _elements.Length;
+                int n = _world.MicroDetailNear(centre, held ? 1.4142135623730951 * near + tallest : span, MicroKind.Stem, _drawn);
+                cut = n > _drawn.Length;
+                if (cut) n = _drawn.Length;
                 CoverSet set = _coverSets[(int)CoverKind.Stem];
-                for (int e = 0; e < n && m < PartCacheSize; e++)
+                for (int e = 0; e < n && m < _pStalk.Length; e++)
                 {
-                    MicroElement el = _elements[e];
+                    MicroElement el = _drawn[e];
                     if (el.Kind != MicroKind.Stem || !(el.Diameter > 0)) continue;
                     double u = (FlightRandom.Mix64(el.Id) >> 11) * (1.0 / 9007199254740992.0);
                     double modulus = set.ModulusMin + (set.ModulusMax - set.ModulusMin) * u;
                     double top = DetMath.Max(el.P0.Y, DetMath.Max(el.P1.Y, el.P2.Y));
                     double length = (el.P1 - el.P0).Length() + (el.P2 - el.P1).Length();
-                    if (!(top + StemCacheRefresh >= low)) continue;
+                    double rise = top - el.P0.Y;
+                    if (held)
+                    {
+                        double dx = el.P0.X - centre.X, dz = el.P0.Z - centre.Z, reach = near + DetMath.Sqrt(DetMath.Max(0, length * length - rise * rise));
+                        if (dx * dx + dz * dz > reach * reach || !(el.P0.Y + length + 0.5 * el.Diameter * StemDiameterScale + margin >= low)) continue;
+                    }
+                    else if (!(top + margin >= low)) continue;
                     ulong id = FlightRandom.Mix64(el.Id ^ 0x5304_5304_5304_5304UL) | 1;
                     Double3 way = el.P2 - el.P0;
                     way = new Double3(way.X, 0, way.Z);
@@ -388,12 +537,13 @@ namespace Fpv450.Sim.Contact
                         DetMath.SinCos(TwoPi * Uniform(id, 4), out double sa, out double ca);
                         way = new Double3(ca, 0, sa);
                     }
-                    double rise = top - el.P0.Y, phi0 = length > rise && length > 0 ? DetMath.Acos(DetMath.Min(1, rise / length)) : 0;
+                    double phi0 = length > rise && length > 0 ? DetMath.Acos(DetMath.Min(1, rise / length)) : 0;
                     Tissue t = TissueOf(set, el.Diameter * StemDiameterScale, modulus, (ushort)((int)CoverKind.Stem + 1));
                     Place(ref m, id, el.P0, way, length, rise, phi0, t);
                 }
             }
             _pCount = m;
+            _pFull = cut || m == _pStalk.Length;
         }
 
         // Store entry e (a field stem of the square (ix, iz), slot q, of cover kind k, its base d2 m² from the centre in x–z) kept if
@@ -474,18 +624,22 @@ namespace Fpv450.Sim.Contact
             double ground = double.NegativeInfinity;
             for (int c = 0; c < 4; c++) ground = DetMath.Max(ground, _hubGround[c].Height);
             bool field = ground > double.NegativeInfinity, near = !field || lo.Y - ground < StemWakeTop;
+            double reach = grow + 0.01; // the parts' largest radius and a thick stem's half diameter
             if (!near)
             {
                 _pValid = false;
                 _pCount = 0;
+                _pDue = -1;
             }
-            else if (!_pValid || (now.Position - _pAt).Length() > StemCacheRefresh || lo.Y < _pLow - StemCacheRefresh)
-                PartCache(now.Position, lo.Y, field);
+            else
+                Refresh(new PartPose
+                {
+                    At = now.Position, Low = lo.Y, Reach = _spec.StemsHeld ? ScanReach(now.Position, lo, hi, reach) : _droneReach, Field = field,
+                }, step);
 
             // The cached stems that meet a part become active: they lean then by the props' law in two dimensions, the parts as
             // constraints. A stem's natural link rules it out cheaply; a stem based under a disc may lie folded any way, so its whole
             // length is its reach.
-            double reach = grow + 0.01; // the parts' largest radius and a thick stem's half diameter
             double R2 = _radius * _radius;
             if (_pCount > 0 || _aCount > 0) Cells(lo, hi, reach);
             for (int e = 0; e < _pCount; e++)
