@@ -889,7 +889,8 @@ namespace Fpv450.Sim.Tests
         // 3 mm into it for 0.3 s, then away and hovering: no crash, damaged blades, a hover at the end. And at 10 m/s into the
         // wall (1.6b's approach): a crash by acceleration named by a body part, the prop's strike and damage logged before it.
         // The known-wrong, model 29's prop crash, ends a strike faster than 3 m/s along the normal.
-        // On the ESC its file names, by its firmware (flownEsc): a jam then costs the rotor its restart, and it is red until 1.9.
+        // On the ESC its file names, by its firmware (flownEsc): it catches the jammed rotor by its own clock (1.9e) on this seed, and loses it on
+        // others, whose touch still ends in a crash until a wall cuts the blades back (1.9c).
         [Test]
         public void TheDroneFliesOnAfterAWallTouch()
         {
