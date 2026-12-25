@@ -210,6 +210,10 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        /// <summary>The time from the arm to 95 % of the idle's speed on drone.json's motors and firmware as flown, s (this bench's): how long
+        /// a scripted flight on the pilot's ESC leaves its motors before its first throttle (the session's tests).</summary>
+        public static double ArmToIdle() => Start(EscFirmware.Of(RepositoryDrone.Spec().Motors[Loaded].EscDisarm), true).idling;
+
         static (double running, double idling, double punch) Start(EscFirmware firmware, bool lag = false)
         {
             var b = new Bench(firmware, lag);
@@ -255,7 +259,7 @@ namespace Fpv450.Sim.Tests
         {
             PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
             spec.Esc = firmware;
-            FlightCore core = PropulsionTests.Core(PropulsionTests.Heavy, 1, propulsion: spec);
+            FlightCore core = PropulsionTests.Core(PropulsionTests.Heavy, 1, propulsion: spec, flownEsc: true);
             core.Propulsion.SetMotor(Loaded, 1, 10);
             PropulsionTests.Arm(core);
             var lost = new List<FlightEvent>();

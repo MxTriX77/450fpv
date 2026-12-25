@@ -611,8 +611,15 @@ namespace Fpv450.Tests.Session
         /// temporary switch (not kept): with drone.json's packs stripped of their cell blocks and each step record hashed over its
         /// first 3608 bytes (model 123's record) the records are 0xED6561BADFBE170A, the line's own flight, so the cells are the whole
         /// move; that log replayed bit for bit (3041 steps, 63 events, 78 loose-piece records). On the cells the log replays headless
-        /// bit for bit (3041 steps, 63 events, 72 loose-piece records).</summary>
-        const ulong SessionFlightRecords = 0x0C09C0253AE89196;
+        /// bit for bit (3041 steps, 63 events, 72 loose-piece records).
+        /// The ESC's firmware (w27-pilot-flight 1.6a, D-183, format 76's 3664-byte record; was 0x0C09C0253AE89196):
+        /// 0xE1FED48F48BE5E6F (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary switch (not kept):
+        /// on model 124's ESC (GoldenFlights.WithModel124sEsc) with each step record hashed over its first 3656 bytes the records are
+        /// 0x0C09C0253AE89196, the line's own flight, so the start is the whole move. The stick is up at the arm, but the motors take
+        /// their start first (0.1 s off, then 2 % of duty) and spin up under the firmware's limit, so the drone leaves the straw later
+        /// and softer: the lift-off cut that parted the line at the hole's edge at 0.6 s no longer comes, the line holds, and the
+        /// flight ends armed 8.2 m up where 124's fell on its failsafe.</summary>
+        const ulong SessionFlightRecords = 0xE1FED48F48BE5E6F;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
@@ -1073,7 +1080,7 @@ namespace Fpv450.Tests.Session
                 i.Choices = new FlightChoices { Payload = 1.3, Legs = false, TimeOfDay = 6.5, Wind = WindLevel.Windy, Rain = Rain.Rain, StartPoint = "second" };
             });
             rig.Session.Start();
-            rig.ArmCycle();
+            rig.ArmToIdle();
             rig.Radio.Throttle = 0.75;
             rig.Run(500);
             FlightSetup first = rig.Session.Setup;
@@ -1186,7 +1193,7 @@ namespace Fpv450.Tests.Session
         {
             Rig rig = Breaking();
             rig.Session.Start();
-            rig.ArmCycle();
+            rig.ArmToIdle();
             FlightSetup first = rig.Session.Setup;
             FlightCore old = rig.Session.Core;
             string log = rig.Session.LogPath;
@@ -1587,8 +1594,9 @@ namespace Fpv450.Tests.Session
         {
             Rig rig = Breaking();
             rig.Session.Start();
-            rig.ArmCycle();
-            FlyUntil(rig, (c, s) => c.State.Step >= 4000);
+            rig.ArmToIdle();
+            long idle = rig.Session.Core.State.Step;
+            FlyUntil(rig, (c, s) => c.State.Step >= idle + 4000);
             rig.Session.EndFlight();
             PostFlight p = rig.Session.ReadSummary();
             TestContext.WriteLine(string.Join("\n", p.Lines()));
@@ -1869,7 +1877,7 @@ namespace Fpv450.Tests.Session
             Assert.That(Array.TrueForAll(pitch, x => Math.Abs(x) <= setup.Asymmetry.BladePitchBound) && Array.Exists(pitch, x => x != 0), "each blade's factory pitch drawn");
             Assert.That(Whole(core), "whole props at the start");
 
-            rig.ArmCycle();
+            rig.ArmToIdle();
             rig.Radio.Throttle = 0.62; // lift off and climb along the wall
             rig.Run(400);
             BladeState a = core.Propulsion.Rotor(fl).Blade(0), b = core.Propulsion.Rotor(fl).Blade(1);
@@ -2132,10 +2140,12 @@ namespace Fpv450.Tests.Session
         {
             Rig rig = Make(i => i.Adjust = s => s.StartPackCharge = 0.0005);
             rig.Session.Start();
-            rig.ArmCycle();
+            rig.ArmToIdle();
             rig.Radio.Throttle = 0.35;
             FlightCore core = rig.Session.Core;
-            for (int ms = 0; ms < 10000 && Math.Min(core.State.PackCharge0, core.State.PackCharge1) > PostFlight.BatteryCutoffCharge; ms++) rig.Run(1);
+            // 20 s at most (10 before w27-pilot-flight 1.6a: about 12 now). At this pack's 15 V, 2.5 V a cell, the ESC's limit under 351 rpm,
+            // 9 of 255 of duty, balances three of the motors at 348 rpm, so they never pass its next step and draw little.
+            for (int ms = 0; ms < 20000 && Math.Min(core.State.PackCharge0, core.State.PackCharge1) > PostFlight.BatteryCutoffCharge; ms++) rig.Run(1);
             Assert.That(Math.Min(core.State.PackCharge0, core.State.PackCharge1), Is.LessThanOrEqualTo(PostFlight.BatteryCutoffCharge), "the cut-off");
             long cutoff = core.State.Step;
             rig.Run(40);
@@ -2553,6 +2563,18 @@ namespace Fpv450.Tests.Session
                 Run(30);
                 Assert.That(Session.Core.State.Armed, "armed");
             }
+
+            /// <summary>The arm, then the wait a pilot gives the motors to reach their idle before the first throttle (IdleWait).</summary>
+            public void ArmToIdle()
+            {
+                ArmCycle();
+                Run(IdleWait);
+            }
+
+            /// <summary>ms from the arm to the first throttle of a script that needs the drone to lift at once: the flown ESC's own time from
+            /// the arm to the idle on drone.json's motors (EscProtectionTests.ArmToIdle: 0.75 s since w27-pilot-flight 1.6a, its power off
+            /// for 0.1 s and its start at 2 % of duty; about 0.2 s before) and 0.1 s of margin, for the motors' own spread.</summary>
+            static readonly int IdleWait = (int)Math.Ceiling(1000 * (EscProtectionTests.ArmToIdle() + 0.1));
 
             // The published poses' path, step by step.
             void Track()
