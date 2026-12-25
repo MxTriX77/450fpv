@@ -671,6 +671,8 @@ def literals(shares, k):
     print(f"    10 g of dry crust carved: {10e-3 * DUST_SHARE[1] * shares[1][0] * 1e9:.1f} µg in the gap (the line: "
           f"{10e-3 * line_share(0.5 * ((RADIUS - 0.020) + RADIUS) - RC) * 1e6:.1f} mg at 20 mm); past the fill nothing is kept: "
           f"{fill * 1e6:.1f} mg after any amount")
+    scraped = SCRAPE_K * 13.0 * (7768 / RPM) * RC / (s["cohesion_pa"] * N_C) * s["bulk_density_kg_m3"]
+    print(f"    a bell bearing 13 N on dry crust at 7768 rpm scrapes {scraped * 1e3:.3f} g/s: {scraped * DUST_SHARE[1] * shares[1][0] * 1e9:.1f} µg/s into the gap")
     print(f"    the heat: the drag times ω into the rest of the motor, {spin_drag(fill, w_h) * w_h:.1f} W at the hover and "
           f"{spin_drag(fill, 11912 / RPM) * 11912 / RPM:.1f} W at 11912 rpm, bridged")
     print(f"  1.11b: a plastic soil's reach into the gap {N_C * GAP / 2 * 1e3:.3f} mm; the load's bound F × {k_wet * 1e3:.3f} mm (wet), "

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Wind;
 using Fpv450.Sim.World;
 
 namespace Fpv450.Sim.Tests
@@ -342,14 +343,15 @@ namespace Fpv450.Sim.Tests
             stator = ta + ts;
         }
 
-        // ---- Dirt in the gap drags, then binds ------------------------------------------------------------------------------------
+        // ---- Dirt in the gap rubs a turning rotor ---------------------------------------------------------------------------------
 
-        /// <summary>A motor in the soil (prop-motor-damage's "Dirt in the gap drags, then binds").</summary>
+        /// <summary>A motor in the soil (D-189): the dirt in rr's gap, its drag and the rotor's speed (rad/s) at Times; PackedAt when the
+        /// gap was first full (MotorDamaged band 8); Capacity the gap's volume, m³.</summary>
         public struct Fouled
         {
             public string How;
             public double Seconds, Normal, PackedAt, BoundAt, Capacity, Drive, EndSpeed, EndNormal, Duty, FailAt;
-            public double[] Times, Mass, Drag;
+            public double[] Times, Mass, Drag, Speed;
             public int Bound;
             public bool Heat;
 
@@ -357,7 +359,7 @@ namespace Fpv450.Sim.Tests
             {
                 var s = new System.Text.StringBuilder($"{How}{(Heat ? "" : " (no heat nor dirt, the known-wrong)")}, its duty {Duty:F3}: the bell's load {Normal:F2} N; dirt (mg) and its drag (mN·m):");
                 for (int i = 0; i < Times.Length; i++) s.Append($" {Times[i] * 1e3:F0} ms {Mass[i] * 1e6:F1} / {Drag[i] * 1e3:F3};");
-                s.Append($" the gap's capacity {Capacity * 1e6:F1} mg of solids; packed at {At(PackedAt)}, bound (the bind law, MotorBound) at {At(BoundAt)}, the hover drive {Drive:F3} N·m; bound {Bound} steps; failed by heat at {At(FailAt)}; at the end rr turns at {EndSpeed:F1} rad/s, its bell loaded {EndNormal:F2} N");
+                s.Append($" the gap's {Capacity * 1e9:F1} mm³ full at {At(PackedAt)}, bound (the bind law, MotorBound) at {At(BoundAt)}, the hover drive {Drive:F3} N·m; bound {Bound} steps; failed by heat at {At(FailAt)}; at the end rr turns at {EndSpeed:F1} rad/s, its bell loaded {EndNormal:F2} N");
                 return s.ToString();
             }
         }
@@ -365,28 +367,61 @@ namespace Fpv450.Sim.Tests
         /// <summary>
         /// rr's turning bell pressed into the dirt track: the drone on its right side (rolled 90°, body +x down) held depth into the
         /// soil at its motors' lowest point, its rotors at hover duty, the blades neither striking nor resting (ContactSpec
-        /// BladeStrikes and BladeRest off, so only the bells meet the soil), for seconds.
+        /// BladeStrikes and BladeRest off, so only the bells meet the soil), for seconds. dust false: model 128's dirt
+        /// (ContactSpec.GapDust off, the known-wrong); full: rr's gap filled with the track's dust before the first step; rain sets the
+        /// ground's moisture.
         /// </summary>
-        public static Fouled Scraped(DroneSpec spec, double duty, double depth = 0.00005, bool heat = true, double seconds = 3)
+        public static Fouled Scraped(DroneSpec spec, double duty, double depth = 0.00005, bool heat = true, double seconds = 3, bool dust = true, bool full = false,
+            RainLevel rain = RainLevel.Sunny)
         {
             Quat q = new Quat(0, 0, -0.7071067811865476, 0.7071067811865476);
             DronePart motor = spec.Parts[spec.PartIndex("motor_rr")];
             Double3 c = q.Rotate(motor.Position);
             double R = motor.Diameter / 2;
             var at = new Double3(0, -depth + R - c.Y, 0);
-            FlightSetup setup = StrikeScenarios.Setup(spec, at, q, null, strikes: false, world: SoilScenarios.Floor("dirt_track"), table: SoilScenarios.Table());
+            FlightSetup setup = StrikeScenarios.Setup(spec, at, q, null, strikes: false, world: SoilScenarios.Floor("dirt_track"), table: SoilScenarios.Table(), rain: rain);
             setup.Contacts.BladeRest = false;
             setup.Contacts.MotorHeat = heat;
+            setup.Contacts.GapDust = dust;
             var rig = new Rig(setup, new Corners { RearRight = duty, FrontRight = duty, RearLeft = duty, FrontLeft = duty }, false);
-            return Run(rig, "rr's bell scraping the dirt track " + depth * 1e3 + " mm in", seconds, heat);
+            if (full) Carve(rig.Health, Soil("dirt_track"), 100);
+            return Run(rig, "rr's bell scraping the dirt track " + depth * 1e3 + " mm in" + (dust ? "" : ", model 128's dirt (the known-wrong)") + (full ? ", its gap full of dust" : ""), seconds, heat);
         }
+
+        /// <summary>rr's prop carving the dirt track, without its stones (one stops the rotor at its first pass): the drone held on its right
+        /// side, the props' rims depth m in, at the hover's duty for seconds; its passes in the soil and the dirt its gap took, kg.</summary>
+        public static double Dug(DroneSpec spec, RainLevel rain, out int passes, bool dust = true, double depth = 0.0005, double seconds = 0.2)
+        {
+            Quat q = new Quat(0, 0, -0.7071067811865476, 0.7071067811865476);
+            var at = new Double3(0, spec.Props.Diameter / 2 - depth - q.Rotate(spec.BuildPropulsion().Motors[Corner].Position).Y, 0);
+            SurfaceTable soft = SoilScenarios.With("dirt_track", s =>
+            {
+                s.StoneFraction = 0;
+                return s;
+            });
+            FlightSetup setup = StrikeScenarios.Setup(spec, at, q, null, world: SoilScenarios.Floor("dirt_track"), table: soft, rain: rain);
+            setup.Contacts.GapDust = dust;
+            var rig = new Rig(setup, Hover(spec, StrikeScenarios.HoverDuty(spec)), false);
+            for (int k = 0; k < (int)(seconds * 1000); k++) rig.Step();
+            passes = 0;
+            foreach (FlightEvent e in rig.Log)
+                if (e.Kind == EventKind.BladeStrike && spec.Parts[e.Part].Name == "prop_rr" && e.Surface != WorldIds.NoSurface) passes++;
+            return rig.Health.DirtMass(Corner);
+        }
+
+        /// <summary>A surface's set in surfaces.json.</summary>
+        public static SoilSet Soil(string name, Moisture m = Moisture.Dry) => Array.Find(SoilScenarios.Table().Surfaces, s => s.Name == name).Set(m);
+
+        /// <summary>mass kg of a soil carved by rr's prop as PropStrikes hands it over, at radius r (m; 0.117: a 20 mm deep carve's middle).</summary>
+        public static void Carve(MotorHealth h, in SoilSet soil, double mass, double r = 0.117) =>
+            h.Carve(Corner, mass, r, soil.Cohesion, soil.KineticFriction, soil.BulkDensity);
 
         static Fouled Run(Rig rig, string how, double seconds, bool heat)
         {
             int steps = (int)(seconds * 1000);
             double[] marks = { 0.001, 0.005, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, seconds };
             var r = new Fouled { How = how, Heat = heat, PackedAt = double.NaN, BoundAt = double.NaN, Times = marks, Mass = new double[marks.Length],
-                Drag = new double[marks.Length] };
+                Drag = new double[marks.Length], Speed = new double[marks.Length] };
             int next = 0;
             for (int k = 1; k <= steps; k++)
             {
@@ -405,6 +440,7 @@ namespace Fpv450.Sim.Tests
                 {
                     r.Mass[next] = rig.Health != null ? rig.Health.DirtMass(Corner) : 0;
                     r.Drag[next] = rig.Health != null ? rig.Health.DirtDrag(Corner) : 0;
+                    r.Speed[next] = rig.Now.RotorSpeed[Corner];
                     next++;
                 }
             }
@@ -414,7 +450,7 @@ namespace Fpv450.Sim.Tests
             r.Duty = rig.Duty[Corner];
             long failed = rig.First(Corner, 7);
             r.FailAt = failed < 0 ? double.NaN : failed / 1000.0;
-            r.Capacity = rig.Health != null ? rig.Health.DirtCapacity(Corner) : 0;
+            r.Capacity = rig.Health != null ? rig.Health.GapCapacity(Corner) : 0;
             Propulsion p = rig.Core.Propulsion;
             r.Drive = p.TorqueConstant(Corner) * rig.Duty[Corner] * p.BusVolts / p.Resistance(Corner);
             return r;
