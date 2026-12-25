@@ -136,10 +136,10 @@ namespace Fpv450.Sim.Tests
         // Known-wrong, rings that never re-ingest their wash: on seeds 1–40 of the six arrested descents (both payloads, 2.5,
         // 5.3 and 9 m/s) the shake lasts past the kick on at most two thirds as many as the ringed rotors' (on 200 seeds 107
         // of 1200 against 258, 0.41; a fresh 40's ratio reaches 0.58 at its 99th percentile and 0.65 at its 99.9th).
-        // Since w27-pilot-flight 1.10 every flight begins at its hover, and the band's 120 fly the pilot's ESC: 116 in the band,
-        // the median 0.62 s (on model 124's ESC from the same start 106 and 0.52 s, as from rest: the start moves neither). The
-        // ring's comparison flies model 124's ESC (CrosswindScenario.UnprotectedEsc), where nothing but the ring differs: 44 of
-        // 240 against 74. On the pilot's ESC it does not hold: the low-rpm limit steps each rotor's duty up through the punch at
+        // Since w27-pilot-flight 1.10 every flight begins at its hover, and the band's 120 fly the pilot's ESC: 115 in the band,
+        // the median 0.60 s (on model 124's ESC from the same start 106 and 0.52 s, as from rest: the start moves neither). The
+        // ring's comparison flies model 124's ESC (CrosswindScenario.UnprotectedEsc), where nothing but the ring differs: 43 of
+        // 240 against 76. On the pilot's ESC it does not hold: the low-rpm limit steps each rotor's duty up through the punch at
         // that rotor's own speed, which shakes the arrest without a ring too (103 of 240 against 120). That is the firmware's
         // limit as 1.6a flies it, read at every sub-step; 1.9e reads it as the firmware does, once a revolution.
         // 600 flights (480 for the ring, 120 for the band), each on its own seed and independent, in parallel.
