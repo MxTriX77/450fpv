@@ -25,8 +25,12 @@ The plant SHALL be the heavy 10-inch class's on its published and measured bench
 The OSD's low-voltage signal SHALL stay the pilot's FC profile's 3.00 V a cell on the loaded voltage (D-048), and the charges at which it sets and the thrust margin left SHALL be the ones the three-blade plant and the packs' cells compute, pinned to the hand numbers of `tools/flightbench/handcalc/w27_low_voltage_liftoff.py` (`docs/reviews/w27-low-voltage-liftoff.md`). This restates the numbers of `airframe-effects` "The heavy corner at low charge" (PHY-11), which were the two-blade plant's.
 
 #### Scenario: Full throttle from half charge to the cut-off
-- **WHEN** the 6.5 kg loadout holds full throttle for 2 s on a held body, its rotors at the idle before it, from each charge from 50 % to empty, the packs at 15 °C
-- **THEN** the signal sets at 33 % and below within 1 %; the loaded cell passes the 2.5 V cut-off voltage at 4.0 % within 0.5 %, the thrust over weight 1.48 there; and at the cut-off, the empty pack, it is 1.09 within 0.04, and 1.01 for the drone with the 3 kg bottle, which has no margin left. The two-blade plant on the packs without their cells (the signal at 10–14 %, the thrust over weight under 1 at the cut-off) is the known-wrong
+- **WHEN** the 6.5 kg loadout holds full throttle for 2 s on a held body, its rotors at the idle for 1.5 s before it, from a full pack and from each charge from 50 % to empty, the pairs at rest and the packs at 15 °C
+- **THEN** the thrust over weight is 2.45 on the full pack and 1.90 at 20 %, each within 0.03; the signal sets at 33 % and below within 1 %; the loaded cell passes the 2.5 V cut-off voltage at 4.0 % within 0.5 %, the thrust over weight 1.48 there within 0.03; and at the cut-off, the empty pack, it is 1.09 within 0.04: the loadout still holds its weight. The two-blade plant on the packs without their cells (the signal at 10–14 %, the thrust over weight under 1 at the cut-off) is the known-wrong
+
+#### Scenario: The heaviest bottle at the cut-off
+- **WHEN** the drone with the 3 kg bottle, and with the 2 kg bottle, is held in a hover from a full pack at 15 °C until the pack is empty
+- **THEN** with 3 kg the loaded voltage passes the warning at 9.5 % of charge within 0.5 % and the hover asks for more than full duty from 0.4 % within 0.3 %, so the drone sinks before the cut-off; with 2 kg the warning comes at 8.3 % within 0.5 % and the hover holds to the empty pack at 91.1 % of mixer within 2 points
 
 #### Scenario: A second into full throttle at 20 % and at 40 %
 - **WHEN** the 6.5 kg loadout flies full throttle for 1 s from rest in free air at 20 % and at 40 % charge

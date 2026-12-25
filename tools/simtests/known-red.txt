@@ -235,11 +235,13 @@ Fpv450.Sim.Tests.LossTests.ALostPropOrAStoppedMotorDropsItsCorner
 # Off the list since w27-pilot-flight 1.12 (docs/reviews/w27-low-voltage-liftoff.md; tools/flightbench/handcalc/w27_low_voltage_liftoff.py
 # is its hand): BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle, restated on the three-blade plant and the cells. D-048's
 # "about 13 %" and "no margin left at the cut-off" were the two-blade plant's (11 % and T/W 0.95 by the same hand; 11 % and 0.93 flown),
-# which the test now flies as its known-wrong. The 3.00 V warning sets at 34 % and below (the hand's 33), the loaded cell passes 2.5 V
-# at 4.0 % with the corner's T/W 1.48 (4.0 % and 1.48), and the empty pack leaves 1.11 (1.09): the corner holds its weight, and the
-# 3 kg bottle's 6.99 kg has 1.03 (1.01), no margin. Red on the line for a second cause since model 127: the test's 2 s of full duty
-# began with the flown ESC's start (0.75 s from the arm), so it held 1.2 s of the full draw and read 27 % and 1.15. Its rotors now
-# idle a second first. The decision that restates D-048 is drafted in the note's section 1.6.
+# which the test now flies as its known-wrong. On model 129 the 3.00 V warning sets at 33 % and below (the hand's 33), the loaded cell
+# passes 2.5 V at 4.0 % with the corner's T/W 1.48 (4.0 % and 1.48), and the empty pack leaves 1.09 (1.09): the corner holds its
+# weight. Red on the line for a second cause since model 127: the test's 2 s of full duty began with the flown ESC's start (0.75 s
+# from the arm), so it held 1.2 s of the full draw and read 27 % and 1.15. Its rotors now idle 1.5 s first. PHY-11's "gone at the
+# cut-off" is flown where it is true, BatteryTests.TheHeaviestBottleSinksBeforeTheCutOff (new, green): held in a hover from a full
+# pack the 3 kg bottle asks for more than full duty from 0.33 % of charge (the hand's 0.4), and the 2 kg bottle holds to the empty
+# pack at 90.4 % of mixer (91.1). The decision that restates D-048, D-191, is drafted in the note's section 1.6.
 # Red: pinned under the floor at full throttle a motor fails by heat 44.7 s after full throttle (45-179 s expected; 35.0 s on model
 # 121, 41.6 on 124). On model 125's rule its coil shorts at 44.3 s (a mean of 290.8 C, its margin 9.2 K), and the hand's two nodes at
 # the motor's own logged 58-66 A follow its windings within 5 C to 40 s: the bound is the old plant's, not this law's to move.

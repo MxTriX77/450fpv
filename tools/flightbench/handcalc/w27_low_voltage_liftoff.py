@@ -13,7 +13,8 @@ every number the note, BatteryTests and LiftoffTests quote:
   3. the 6.5 kg corner's first second of full throttle in free air, rotors from rest on the unprotected ESC
      (BatteryTests.TheHeavyCornerAtLowCharge), and the 60 % duty run from 10 % (ThePackReachesItsCutOffInALongFlight);
   4. a hover from a full pack to the cut-off at each bottle, warm and cold, the packs' temperature moving: where the OSD's
-     warning sets in the hover and in a full-throttle punch (Betaflight's display filter and hysteresis), and the margin left;
+     warning sets in the hover and in a full-throttle punch (Betaflight's display filter and hysteresis), and the margin left
+     (BatteryTests.TheHeaviestBottleSinksBeforeTheCutOff: the 2 and 3 kg rows in Mild);
   5. the lift-off: the hover and the lift-off throttle at each bottle as LiftoffTests flies them, the ground's cushion
      included, read as the stick and as the OSD's number on the pilot's curves; the class's band; what another default
      curve would give.

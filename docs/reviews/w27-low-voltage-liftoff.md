@@ -10,12 +10,12 @@ Three tests stood red since the drone took three-blade props (model 121) and the
 
 | Test | Verdict | The hand beside the sim |
 |---|---|---|
-| `BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle` | **an old plant's number, and a fixture that had drifted** | The warning under full throttle: 33 % by hand, 34 % flown (D-048: about 13 %). The empty pack's thrust over weight at 6.5 kg: 1.09 by hand, 1.11 flown (D-048: under 1). Since model 127 the test's 2 s began with the ESC's start, so it read 27 % and 1.15. |
+| `BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle` | **an old plant's number, and a fixture that had drifted** | The warning under full throttle: 33 % by hand, 33 % flown (D-048: about 13 %). The empty pack's thrust over weight at 6.5 kg: 1.09 by hand, 1.09 flown (D-048: under 1). Since model 127 the test's 2 s began with the ESC's start, so it read 27 % and 1.15. |
 | `BatteryTests.TheHeavyCornerAtLowCharge` | **an old plant's number** | A second into full throttle at 20 %: 2.956 V a cell by hand, 2.979 V flown, the signal set (D-048: above 3.00 V, not set; the two-blade plant 3.085 by hand, 3.104 flown). |
 | `LiftoffTests.TheLiftoffHoverAndClimbByStick` | **the plant is right; the test judged the wrong unit** | The 3 kg lift-off: 49.58 % of mixer by hand, 50.0 % flown. On the default curve that is 35.6 % of the stick's whole travel and 32 on the OSD. The pilot's 20–35 is the OSD's number in the spec and in D-174. |
 | `SessionTests.ACrashIntoTheRangesCarNamesIt` | **a scenario the ESC's start broke** | Its sticks were timed from the arm. Since model 127 the lift fell inside the ESC's 0.75 s start: the drone never rose and slid to the car on its legs. |
 
-**Nothing found wrong in the sim.** Where the hand and the flight differ, the cause is named: the controller holding the drone level in a punch (23 mV), and the rotors' wakes, the windings' heat and the build's spread in the hover (0.3–0.45 point of mixer).
+**Nothing found wrong in the sim.** The hand and the flight differ in two places. In a punch the flight reads 23 mV over the hand: its controller holds the drone level with its rotors unequal (*measured*: their speeds and the current). In the hover and at the lift-off it reads 0.3–0.45 point of mixer over: the sim's own held hover reads the hand's within 0.1 point, so the difference is the flight's, and its parts (the rotors' wakes, the windings' heat, the build's spread) are *assumed*, not separated here.
 
 ## 1. The low-voltage signal (D-048, PHY-11)
 
@@ -36,19 +36,19 @@ The same hand that gives the new numbers gives D-048's on its own plant (11 % ag
 
 ### 1.2 Full throttle on a held body, the tests' fixture
 
-Two seconds of full duty from the pairs at rest, the packs at 15 °C, the 6.5 kg corner (*derived* against *measured*: the flown ESC, its rotors at the idle a second first).
+Two seconds of full duty from the pairs at rest, the packs at 15 °C, the 6.5 kg corner (*derived* against *measured* on the line at model 129: the flown ESC, its rotors at the idle for 1.5 s first).
 
 | Charge | 100 % | 50 % | 35 % | 30 % | 20 % | 10 % | 5 % | 0 % |
 |---|---|---|---|---|---|---|---|---|
 | Loaded V a cell, hand | 3.419 | 3.091 | 3.006 | 2.978 | 2.915 | 2.795 | 2.605 | 2.086 |
-| Loaded V a cell, flown | 3.419 | 3.090 | 3.005 | 2.978 | 2.914 | 2.794 | 2.604 | 2.105 |
+| Loaded V a cell, flown | 3.419 | 3.091 | 3.006 | 2.978 | 2.915 | 2.795 | 2.605 | 2.088 |
 | Thrust over weight, hand | 2.45 | 2.09 | | | 1.90 | | 1.58 | 1.09 |
-| Thrust over weight, flown | 2.45 | 2.09 | | | 1.91 | | 1.58 | 1.11 |
+| Thrust over weight, flown | 2.45 | 2.09 | | | 1.91 | | 1.58 | 1.09 |
 
-- **The warning sets at 33 % and below** by hand, 34 % flown (at 34 % the loaded cell is within a millivolt of 3.00 V in both).
+- **The warning sets at 33 % and below,** by hand and flown (model 128's line read 34 %: at 34 % the loaded cell is within a millivolt of 3.00 V).
 - **The loaded cell passes the 2.5 V cut-off voltage at 4.0 %**, the corner's thrust over weight 1.48 there (flown 1.48).
-- **At the cut-off, the empty pack, the corner still holds its weight:** 1.09. By bottle: 1.48 with 0.8 kg, 1.42 with 1 kg, 1.24 with 1.7 kg, 1.18 with 2 kg and **1.01 with 3 kg**, which has no margin left.
-- **The fixture had drifted.** `PropulsionTests.FullDuty` gives full duty to rotors at rest. On the ESC that starts at once (model 124) that was 2 s of full draw: 34 %, 1.08 empty. Since model 127 the flown ESC takes its start first (no rotor turns for 0.7 s), so the same 2 s held 1.2 s of full draw: **27 % and 1.15**, between the hand's 1 s (25 %) and 2 s (33 %). The test's own fixture now turns the rotors at the idle for a second, then holds the 2 s.
+- **At the cut-off, the empty pack, the corner still holds its weight:** 1.09, by hand and flown. This is a rested pack at 15 °C, 2 s into full throttle. On the same rested pack the bottles' weights give 1.48 with 0.8 kg, 1.42 with 1 kg, 1.24 with 1.7 kg, 1.18 with 2 kg and 1.01 with 3 kg (*derived*; no test holds them). A pack flown down in a hover is another case, in §1.4.
+- **The fixture had drifted.** `PropulsionTests.FullDuty` gives full duty to rotors at rest. On the ESC that starts at once (model 124) that was 2 s of full draw: 34 %, 1.08 empty. Since model 127 the flown ESC takes its start first (no rotor turns for 0.7 s), so the same 2 s held 1.2 s of full draw: **27 % and 1.15**, between the hand's 1 s (25 %) and 2 s (33 %). The test's own fixture now turns the rotors at the idle for 1.5 s, then holds the 2 s. A second was too short on an empty pack: on its low bus the start runs longer, the rotors stood at 143 rpm when the full duty came and the full draw began 0.5 s late, which read 2.105 V and 1.11 where the hand has 2.086 V and 1.09 (the review's finding).
 
 ### 1.3 A second into full throttle in free air
 
@@ -79,7 +79,8 @@ What the tests do not fly, by hand (*derived*): a static hover from a full pack 
 
 - **In a hover the warning comes in the last tenth of the pack,** about a minute before the loaded cell passes 2.5 V and a minute and a half before the pack is empty.
 - **A punch shows it from about a third of the pack:** the feed's raw signal within a second from 26–28 % down; the OSD's filtered warning within a second from about 20 %, within three from 33–37 %.
-- **The margin falls with the sag at every bottle,** and at the cut-off only the 3 kg bottle has none: it cannot hold its hover from 0.4 %.
+- **The margin falls with the sag at every bottle,** and at the cut-off only the 3 kg bottle has none: its hover asks for more than full duty from 0.4 % of charge, so it sinks before the pack is empty. A punch out of the hover on the empty pack still gives 1.37 with 0.8 kg and 1.09 with 2 kg.
+- **Flown** (`BatteryTests.TheHeaviestBottleSinksBeforeTheCutOff`, the propulsion held in a hover from a full pack, *measured*): with 3 kg the warning at 9.5 % and more than full duty asked from 0.33 %; with 2 kg the warning at 8.3 % and the hover held to the empty pack at 90.4 % of mixer (the hand's 9.5 %, 0.4 %, 8.3 % and 91.1 %).
 
 **Frost, −15 °C** (the setup's row arrives with `w26-air-and-battery` 1.6; the cells are the provisional set, and its −40 °C row says the law's cold end is too conductive, so these sags are lower bounds until 1.3):
 
@@ -92,22 +93,24 @@ On cold-soaked packs every punch of the first minutes sets the signal, on a full
 
 ### 1.5 The tests
 
-- **`TheLowVoltageSignalAndTheCutOffUnderFullThrottle`.** Its "32–34 %" was already the hand's; its "no margin left at the cut-off" (under 1) was the two-blade plant's. Restated: the warning at 33 % within 1; the loaded cell passes 2.5 V at 4.0 % with T/W 1.48; the empty pack leaves 1.09 within 0.04, and 1.01 for the 3 kg bottle's 6.99 kg. **Known-wrong:** the skids' file (the two-blade prop, R 0.11 Ω, the packs without their cells), flown beside it: the warning inside D-048's 10–14 % and T/W under 1 at the cut-off.
+- **`TheLowVoltageSignalAndTheCutOffUnderFullThrottle`.** Its "32–34 %" was already the hand's; its "no margin left at the cut-off" (under 1) was the two-blade plant's. Restated: the warning at 33 % within 1; the loaded cell passes 2.5 V at 4.0 % within 0.5, with T/W 1.48 within 0.03; the empty pack leaves 1.09 within 0.04. **Known-wrong:** the skids' file (the two-blade prop, R 0.11 Ω, the packs without their cells), flown beside it: the warning inside D-048's 10–14 % and T/W under 1 at the cut-off.
+- **`TheHeaviestBottleSinksBeforeTheCutOff`** (new). PHY-11's "gone at the cut-off", flown where it is true: the 3 kg bottle held in a hover from a full pack sinks before the pack is empty (more than full duty from 0.4 % within 0.3), and the 2 kg bottle holds to the empty pack (91.1 % of mixer within 2). The hover's own warning at 9.5 % and 8.3 % within 0.5.
 - **`TheHeavyCornerAtLowCharge`.** Its "not set at 20 %" was the two-blade plant's. Restated: 2.956 V at 20 % and 3.075 V at 40 % within 0.04 V, the signal set at 20 % and not at 40 %; T/W 2.45 full and 1.90 at 20 % within 0.03. **Known-wrong:** the two-blade plant at 20 %, not set.
 - **`ThePackReachesItsCutOffInALongFlight`** (green, unchanged). By hand the 2.5 V cut-off comes at 108.0 s (charge 0.0188, 42.8 A, the packs 20.3 °C); flown 108.8 s, 0.0188, 42.8 A, 20.3 °C. Its printed "signal at 0.8 s" is the rotors' spin-up at 60 % duty dipping the raw bus under 3.00 V; the steady crossing is the hand's 28.3 s (charge 0.076). The test asserts only the order.
 
-### 1.6 The decision's text, drafted (the orchestrator's to record; it restates D-048)
+### 1.6 The decision's text, drafted (the orchestrator's to record as D-191; it restates D-048)
 
-> **D-next The low-voltage warning and the margin, restated on the three-blade plant · Accepted**
+> **D-191 The low-voltage warning and the margin, restated on the three-blade plant · Accepted**
 > From `w27-pilot-flight` 1.12 (`docs/reviews/w27-low-voltage-liftoff.md`; hand numbers in `tools/flightbench/handcalc/w27_low_voltage_liftoff.py`), computed, never asked (D-024). **D-048's rule stands:** the signal is the pilot's FC profile's 3.00 V a cell on the loaded voltage, through Betaflight's display filter and hysteresis on the OSD. Its numbers are restated.
 > - **D-048's numbers were its plant's:** "about 13 %", "not at 20 %" and "no margin at the cut-off" were computed on model 12's plant (about 35 A a motor at full throttle) and still held on the two-blade plant (11 %, 3.08 V at 20 %, thrust over weight 0.95 empty, by the same hand). The three-blade plant (D-174) draws 68–72 A a motor at full throttle against 48, and the packs are their cells.
-> - **Under full throttle** (the 6.5 kg corner, 15 °C, held 2 s): the warning sets at 33 % of charge and below; at 20 % the signal is set (2.92 V a cell). The margin falls with the sag: thrust over weight 2.45 on a full pack, 1.90 at 20 % (37.7 % of the margin lost), 1.48 where the loaded cell passes 2.5 V (4 %), 1.09 on the empty pack.
-> - **At the cut-off a light drone keeps a margin and the heaviest has none:** thrust over weight 1.48 with the 0.8 kg bottle, 1.18 with 2 kg and 1.01 with 3 kg, which cannot hold its hover from 0.4 % of charge. PHY-11's "gone at the cut-off" is the 3 kg bottle's.
+> - **Under full throttle on a rested pack** (the 6.5 kg corner, 15 °C, held 2 s): the warning sets at 33 % of charge and below; at 20 % the signal is set (2.92 V a cell). The margin falls with the sag: thrust over weight 2.45 on a full pack, 1.90 at 20 % (37.7 % of the margin lost), 1.48 where the loaded cell passes 2.5 V (4 %), and 1.09 on the empty pack, the cut-off: the corner still holds its weight. On the same rested, empty pack the bottles' weights give 1.48 with 0.8 kg, 1.18 with 2 kg and 1.01 with 3 kg.
+> - **At the cut-off of a pack flown down in a hover** (its pairs charged, the pack warm): a punch gives thrust over weight 1.37 with the 0.8 kg bottle and 1.09 with 2 kg. With 3 kg the hover itself asks for more than full duty from 0.4 % of charge, so the drone sinks before the pack is empty. PHY-11's "gone at the cut-off" is the 3 kg bottle's.
 > - **In a hover** the OSD's warning comes at 7–10 % of charge (0.8–3 kg): 28 minutes into a hover with 0.8 kg, 15 with 3 kg, about a minute before the loaded cell passes 2.5 V.
-> - **In a punch** it shows from about a third of the pack: the raw signal within a second from 26–28 % down, the OSD's warning within a second from about 20 %, within three from 33–37 %.
+> - **In a punch out of a hover** it shows from about a third of the pack: the raw signal within a second from 26–28 % down, the OSD's warning within a second from about 20 %, within three from 33–37 %.
 > - **Cold** (Frost, −15 °C): on packs kept warm a punch shows it from 41–56 % down; on cold-soaked packs every punch of the first minutes does, on a full pack too. These wait for the cells' identified set (`w26-air-and-battery` 1.3).
-> - **PHY-11 reads:** "State of charge and sag over the flight. The margin falls with the sag at every load; at the cut-off the heaviest drone (the 3 kg bottle) has none and cannot hold its hover. Low-voltage warnings go to the OSD (D-048, D-next)."
-> - **`airframe-effects` "The heavy corner at low charge" reads:** "… the low-voltage signal sets under full throttle from about a third of the charge down, and is set at 20 %; at the cut-off the 6.5 kg loadout holds its weight with under a tenth to spare."
+> - **The pilot's 20–35 is read as the OSD's throttle number** (D-171's "of stick"; the spec's scenario and D-174 already read it so). On the default 100 / 48, dry, calm, on a full pack, the lift-off reads 22, 23, 27 and 32 on the OSD with 0.8, 1, 2 and 3 kg (26 with 1.7 kg, by hand); that is 26.5–35.6 % of the stick's whole travel, which reads 5 + 0.95 × the OSD.
+> - **PHY-11 reads:** "State of charge and sag over the flight. The margin falls with the sag at every load; at the cut-off the heaviest drone (the 3 kg bottle) cannot hold its hover, and the lighter ones keep a margin. Low-voltage warnings go to the OSD (D-048, D-191)."
+> - **`airframe-effects` "The heavy corner at low charge" reads:** "… the low-voltage signal sets under full throttle from about a third of the charge down, and is set at 20 %; at the cut-off, on a rested pack, the 6.5 kg loadout holds its weight with under a tenth to spare (thrust over weight 1.09)."
 
 ## 2. The lift-off stick (D-171)
 
@@ -174,8 +177,8 @@ Recommended: 1. The pilot's reaction to the built curve is the judge (D-150).
 
 - **What tipped it:** the ESC's own start (model 127, `w27-pilot-flight` 1.6a: 0.75 s from the arm to the idle, the throttle capped at 2 % meanwhile). The unit gave five of the session's scripts the wait for the idle; this one kept its sticks timed from the arm. Its 0.35 s of lift at 0.53 fell inside the start, so the drone never rose (0.05 m at most), slid 17 m on its legs under the forward pitch and met the body's sheet metal with its payload at ground level (*measured*). On the ESC that starts at once (a temporary switch) the same sticks still meet the bumper, with the canister, 0.31 m up. The contact is right; the scenario was not flying.
 - **Why it tipped so easily, nine times in its history:** its height was open-loop. With the wait restored, a level throttle of 0.42 meets the bumper, 0.415 skims the ground into the sheet metal and 0.425 flies into the glass: 0.005 of stick, about 1.7 % of thrust, is 0.3–0.6 m of height at the car.
-- **The scenario now:** it waits for the idle as a pilot does (`ArmToIdle`), lifts as before, then holds 0.22 m over the start through the throttle, by the drone's own height and climb (0.5 of stick a metre, 0.17 a m/s, about the level 0.42; *assumed*: a pilot's eye and thumb low over a track), turned to 105°.
-- **Its margin** (*measured*, one value moved at a time): the bumper is met at **103–108°** of heading (102° and under pass the car, 109° and over reach the fence), held **0.12–0.32 m** up (0.07 m meets the sheet metal low, 0.37 m high), and about a level throttle anywhere in **0.36–0.46** (0.34 and 0.48 meet the sheet metal). As flown a motor meets the bumper at 8.9 m/s, 3.5 s after the idle.
+- **The scenario now:** it waits for the idle as a pilot does (`ArmToIdle`), lifts as before, then holds 0.22 m over the start through the throttle, by the drone's own height and climb (0.5 of stick a metre, 0.17 a m/s, about the level 0.42; *assumed*: a pilot's eye and thumb low over a track), turned to 106.5°.
+- **Its margin** (*measured* on the line at model 129, one value moved at a time): the bumper is met at **103.5–109°** of heading (103° and under pass the car, 109.5° and over reach the fence), so it flies 106.5°, the middle. There it is met held **0.12–0.32 m** up (0.07 m meets the sheet metal low, 0.37 m high), and about a level throttle anywhere in **0.36–0.46** (0.34 and 0.48 meet the sheet metal). As flown the payload meets the bumper at 9.3 m/s, 3.5 s after the idle. On model 128's line the window was 103–108°.
 
 ## 4. Handed back, not done here
 
@@ -183,4 +186,4 @@ Recommended: 1. The pilot's reaction to the built curve is the judge (D-150).
 - **`ThePackReachesItsCutOffInALongFlight` prints the spin-up's dip as its warning time** (§1.5). A test that wants the steady crossing should skip the start.
 - **The cold numbers of §1.4 wait for the cells' identified set** (`w26-air-and-battery` 1.3).
 - **The pilot's profile also holds a 2.80 V minimum** (`vbat_min_cell_voltage`, Betaflight's critical state). The sim publishes no critical level; nothing here needs it.
-- **`docs/requirements.md` PHY-11, `airframe-effects`' scenario and D-048's entry** keep their old wording until the decision is recorded (§1.6).
+- **`docs/requirements.md` PHY-11, `airframe-effects`' scenario and D-048's entry** keep their old wording until D-191 is recorded (§1.6).

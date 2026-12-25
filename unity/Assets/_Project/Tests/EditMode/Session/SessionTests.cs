@@ -2076,11 +2076,12 @@ namespace Fpv450.Tests.Session
         // rose (0.05 m at most), slid 17 m on its legs and met the body's sheet metal with its payload; on the ESC that starts at once
         // (a temporary switch) the same sticks still met the bumper with the canister, 0.31 m up. So the script now waits for the idle
         // as a pilot does (ArmToIdle) and, after the lift, holds its height by the throttle as a pilot's eye does, so the next plant
-        // does not move it (w27-pilot-flight 1.12, docs/reviews/w27-low-voltage-liftoff.md section 3): turned to 105°, the middle of
-        // the 103–108° that meet the bumper; held 0.22 m over the start, of the 0.12–0.32 m that meet it; about a level throttle of
-        // 0.42, of the 0.36–0.46 that meet it (a motor at 8.9 m/s, 3.5 s from the idle). Model 121's sticks met it only within about
-        // 0.005 of 0.42 (0.415 skims the ground into the sheet metal, 0.425 flies into the glass). The summary names the placed
-        // car by MapWorld.ObjectName, through the log's world id and hash; without the world, or with another, it is "object N".
+        // does not move it (w27-pilot-flight 1.12, docs/reviews/w27-low-voltage-liftoff.md section 3): turned to 106.5°, the middle
+        // of the 103.5–109° that meet the bumper on model 129; held 0.22 m over the start, of the 0.12–0.32 m that meet it; about a
+        // level throttle of 0.42, of the 0.36–0.46 that meet it (the payload at 9.3 m/s, 3.5 s from the idle). Model 121's sticks
+        // met it only within about 0.005 of 0.42 (0.415 skims the ground into the sheet metal, 0.425 flies into the glass). The
+        // summary names the placed car by MapWorld.ObjectName, through the log's world id and hash; without the world, or with
+        // another, it is "object N".
         [Test]
         public void ACrashIntoTheRangesCarNamesIt()
         {
@@ -2091,7 +2092,7 @@ namespace Fpv450.Tests.Session
                 i.Choices = new FlightChoices { StartPoint = "track", Legs = true, Payload = 1.0 };
                 i.Adjust = s =>
                 {
-                    DetMath.SinCos(105 * Math.PI / 360, out double sin, out double cos);
+                    DetMath.SinCos(106.5 * Math.PI / 360, out double sin, out double cos);
                     s.StartAttitude = new Quat(0, sin, 0, cos);
                 };
             });
