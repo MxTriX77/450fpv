@@ -148,6 +148,11 @@ namespace Fpv450.Sim.Flight
         /// the register's rules (EscFirmware.PeriodRegister).</summary>
         public ulong EscPeriod, EscWait;
 
+        /// <summary>Each rotor's groove in soil after the step (w27-pilot-flight 1.6d, Contact.PropStrikes): its floor's depth past the face
+        /// along the disc, m, and its soil's cohesion over the table's (soil.cohesion's draw, 1 + δ). 0 before a rotor's first groove,
+        /// and without them (ContactSpec.Groove off).</summary>
+        public Corners GrooveDepth, GrooveStrength;
+
         /// <summary>The flight's loose pieces (p7g-legs 1.3, design 4), or null: logged in the side record at 50 Hz
         /// (LogFormat.LooseBlock), never in the step record.</summary>
         public Contact.LoosePieces Loose;

@@ -1028,6 +1028,7 @@ namespace Fpv450.Sim.Flight
                 _propulsion.Retime(s); // the ESCs' clocks in the record are those of the way the rotors went
                 _trace.EscPeriod = _propulsion.EscPeriods;
                 _trace.EscWait = _propulsion.EscWaits;
+                _strikes.Trace(ref _trace);
                 // Each strike's push along its rotor's axis loads its arm at the tip in this step (w9-village-physics 2.2, G8).
                 if (_modes != null && ModesSpec.StrikeLoad) _modes.Strike(ref s.ModeRate, ref _modeAccel, _strikes.TipImpulse, Dt);
                 Guard(default, default, s, "prop strikes");

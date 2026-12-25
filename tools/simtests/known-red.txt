@@ -94,12 +94,6 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # w27-pilot-flight 1.6a (the ESC flies its firmware's start, limit by speed and stall stop, D-183): off the list,
 # PropDamageTests.AStalledMotorDrawsTheLowRpmLimit (a rotor its bell holds at rest draws the start's 5.1 A at most, 4.9 on average; 103.8 A on
 # the unprotected ESC, the known-wrong it now flies beside).
-# Red again by 1.6c (a blade at rest bears on soil, model 128): PropDamageTests.APropInTheGroundGrindsBeforeItStalls wants 20 turns in 2 s
-# of a rotor started from rest in the ground. 1.6a's green was no grind: the low rotors could not start against their bells' scrape, the free
-# pair rolled the drone over and all four turned in the air on its back, 33-38 turns each. Now the drone stays on its canister and one
-# prop's blades, 48 deg over; that prop's ESC cannot start it off its tips, and no rotor turns in the ground. Owner 1.6d, whose branch
-# rewrites it (ARotorThatEntersTheGroundTurningGrindsBeforeItStalls).
-Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
 # P26 and D-083, the pilot's own words, as D-186 restates them (w27-pilot-flight 1.10): a crash leaves the drone on its back on the dirt
 # track with its rotors turning under the throttle held (begun flying, its lowest part a disc by its rim 3 mm up). No motor fails by
@@ -108,7 +102,10 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # 24 degC at most; at 0.45 none is stopped either (16-24 A, 41 degC at most); at 0.6 each ESC loses its rotor in the soil, fails its
 # starts and stops it, after 5.1-13.0 s with its windings at 16-29 degC (57 at most), the blades cut to 71-86 mm.
 # Waiting for 1.6d (the groove: a pass carves what came in, so a rotor in the soil grinds on), 1.9e (the ESC catches a rotor freed
-# after a jam) and 1.9b (the stones); 1.6c (a blade at rest bears on soil) is in, model 128. The start at rest, the pilot's ESC's own law, is green beside
+# after a jam) and 1.9b (the stones); 1.6c (a blade at rest bears on soil) is in, model 128. On 1.9e's clock and 1.6d's groove (model 131) it is
+# still red: no motor fails by heat. At 0.3 every ESC stops its rotor (after 5.0-13.8 s, its windings at 16-18 degC, 20 at most, the blades
+# cut to 86-100 mm); at 0.45 none is stopped, the blades meet the soil in 57 passes only and the windings reach 46 degC (17-28 A); at
+# 0.6 every ESC stops its rotor (after 5.3-11.3 s at 16-26 degC, 44 at most, the blades cut to 83-97 mm). The start at rest, the pilot's ESC's own law, is green beside
 # it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
@@ -144,6 +141,17 @@ Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOthe
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
 Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
+# w27-pilot-flight 1.6d (model 131, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
+# ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
+# 50 mm deep at 5,157 rpm and 38.6 A (the hand 5,391 and 41.0). From rest on its side no prop grinds: the blades that bear
+# (1.6c) hold the low rotors, and the ESC's start, 4.8 A, cannot turn them.
+# Red, owner w27's stones unit (with 1.9): the spec's own grind (the hover's duty, 0.1 m/s, 20 mm deep) on the table's own soils, their
+# 1 % of 3.5 mm stones in. A stone's push of 7-32 us is taken as a steady load along the whole blade (PropStrikes.Breaks, from Stone),
+# so over 8 seeds the first blade breaks 4-96 ms in and the shortest is 17.0 mm at 20 mm (over 101.6 expected); most rotors then turn
+# free at about 10,000 rpm and 2 A (dry crust 5,116 rpm and 55.0 A expected, sod 5,497 and 50.7, within 10 %). It proves that the groove
+# and the ESC alone give no grind on real ground.
+Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5116,55.0d)
+Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("meadow_sod",5497,50.7d)
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.

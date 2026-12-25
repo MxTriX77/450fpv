@@ -97,7 +97,99 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 
 **The groove's state** (one a rotor, beside `Pending`): the face (object, shape, surface); its frame, fixed when it opens (the meeting direction, the blade's motion there, the axis); the envelope of the hub's travel in that frame (the deepest sink, the slide's two ends, the axial two walls); its drawn strength (§7). A pass reads its motion past the envelope and widens it. A pass on another face, or with the axis tilted more than h_c/R from the frame, opens a new groove. A rotor back in its own slot pays nothing.
 
-**The known limit:** the floor is one depth along the whole slide. A slot cut shallow along a slide and then deepened at one end reads as deep everywhere. It undercharges the way back by at most the shallow part's kerf. Named, not built.
+**As built (1.6d, model 131, on the three-blade sheet; `PropStrikes.Carves`, `Contact/GrooveMemory.cs`).** Of the law above the first sentence is kept: a pass pays for the soil its blade cuts that no pass has cut. The first-order sums are gone. Two builds read them past an envelope of the hub's travel, and both cut soil for free or charged it twice (PR #436's reviews: a slot kept as one box at one depth paid 17–28 % of the soil under a disc rocking as it sank, nothing on the way back beside its slot, and the whole wedge again each time the rim left the soil). What is built is the geometry itself.
+
+**What is cut** (*derived*). A blade's pass sweeps the solid of revolution of its sections about the rotor's axis: the annulus from its root to its tip, h(r) = c·|sin θ| + t·|cos θ| thick about the disc's plane (16.5 mm at the root, 4.3 mm at 0.84 R and 1.0 mm at the tip on this sheet). The soil a rotor has cut is the union of those solids over its passes, inside the soil. A pass pays for the part of its own solid that is in the soil and not yet in that union: q·ΔV of crush and ρ·ω²·∫r²dV of fling over that part, each bit of soil at its own radius about the axis.
+
+**What the rotor remembers** (*derived*; `GrooveMemory`, one a rotor):
+
+- **A frame fixed in the soil** where the rotor first cut: the blade's motion at the face, the meeting direction, the axis.
+- **A lattice of 2.5 mm cells** in that frame's plane, 128 × 128 (0.32 m), laid like bricks: each column is set off along the meeting direction by eighths of a cell, so the rim's lowest arc comes into the cells by eighths of a row. A frame opened by a disc lying within 26° of flat has cells of 5 mm: its cut is the disc's whole face, and a pass reads every cell of it.
+- **In each cell the runs along the frame's axis that are cut there,** two at most.
+
+A pass reads the cells whose middle its blade covers. Its solid's run in a cell is about the disc's plane through the cell's column, h/cos φ long (φ the disc's tilt from the frame, h the height of the station the cell's middle lies in). The soil's part of a run is the face's plane's, spread over the cell's footprint. What is not yet in the cell's runs is the pass's soil there, and joins them. A pass that jams cuts the share its rotor's energy paid, and the rest as the motor pays the crush left (design 6).
+
+The memory is fixed in size (0.5 MB a rotor, and as much again to undo one pass, built once), uses + − × ÷ √ only, and is not in the log: a replay re-flies it, and the record keeps the groove's depth and strength as before. A pass costs its cells: 11–16 µs for a cut 20 mm deep (300 cells), 42–97 µs at 60 mm, 75–153 µs for a disc lying flat on its 5 mm cells, and two to three times the flat disc's for one just past 26° from flat, on 2.5 mm cells (161–176 µs with half the disc in the soil, 236–297 µs with its hub 30 mm under). All *measured* on the bench laptop with other jobs running, beside the 380–440 µs the contacts and strikes of a milling step take there.
+
+**Exact for** every motion that leaves one or two runs in a column, to the lattice's quadrature. That is any continuous sweep (a sink, a slide, a move along the axis, a roll, a turn, any of them together, out of the soil and back), and two cuts side by side.
+
+**Its bounds** (the hand's section 4b; `GrooveMemoryTests` holds the memory to a voxel soil of 0.4 mm, `GrooveSoil`, cut by the same solid pose by pose):
+
+- **The lattice's quadrature.** The same rule by hand, against the solid's own integrals, over 200 placements of the disc on the lattice (rms / the most, %):
+
+| Depth | A first cut | The cut's area (a move along the axis) | ∫y dA (a roll) | ∫\|x\| dA (a turn) |
+|---|---|---|---|---|
+| 5 mm (two rows of cells) | 4.4 / 16.4 | 3.4 / 13.1 | 3.4 / 13.1 | 5.7 / 23.0 |
+| 20 mm | 0.32 / 0.90 | 0.69 / 1.98 | 0.71 / 2.06 | 1.23 / 3.52 |
+| 40 mm | 0.12 / 0.38 | 0.29 / 0.85 | 0.32 / 0.95 | 0.46 / 1.23 |
+
+- **The rim's lump.** A cell is cut over its whole footprint or not at all, so each cell the rim crosses puts the cut's edge within half a cell: Δ²/√12 of area (rms), √(arc/Δ) of that along the rim's arc in the soil (the table's 0.69 % of the area at 20 mm). A phase that cuts a run ℓ at the rim is off by up to three times that over it, 3·√(arc/Δ)·Δ²/√12·ℓ: 0.08 cm³ for a sink or a slide 20 mm deep (the rim cells' 2 mm of height), 0.52 cm³ for a roll of 0.1 rad (ℓ = R·tan 0.1), 0.28 cm³ for a turn of 0.1 rad, 0.21 cm³ for 5 mm along the axis. It weighs most where a phase cuts only a crescent thinner than a cell over a long run: a disc that sank 2 mm in its last swing and is then rocked in place cuts 2.06 cm³ by the voxels and 2.25 by the memory (1.81 on the rig, from another place on the lattice). It has no sign: over a motion's phases it does not add up (ten swings of a disc rocking as it sinks sum to the voxels' within 0.1 %).
+- **Every phase of every motion below is within 2 % and that lump** of the voxels' soil, and so is its ∫r²dV. The tests assert that bound; the figures are what they read.
+
+| The motion (a disc on edge in the ground, 20 mm deep unless said) | The memory, cm³ | The voxels, cm³ |
+|---|---|---|
+| A sink of 5 mm; then a slide of 50 mm; back; 30 mm past the start | 2.58; 4.08; 0; 2.45 | 2.61; 4.07; 0; 2.44 |
+| A slide of 50 mm at 10 mm, back, a sink to 20 mm, the slide again | 1.02, 0, 2.95, 2.46 | 1.03, 0, 2.94, 2.45 |
+| Rocked ±0.05 rad in place, rolled: the two wedges; every later swing | 10.50, 10.50; 0 | 10.60, 10.61; 0 |
+| The same, turned about the meeting direction | 2.37, 2.37; 0 | 2.41, 2.42; 0 |
+| Then sunk 10 mm and rocked again, rolled: the sink; the two deeper wedges | 3.00; 9.02, 9.02 | 2.97; 9.07, 9.06 |
+| The same, turned | 3.43; 3.99, 3.99 | 3.41; 4.03, 4.03 |
+| Rocking ±0.05 rad while it sinks from 5 to 25 mm, rolled: swings 1 to 10; in all | 2.50–4.14; 34.2 | 2.49–4.18; 34.2 |
+| The same, turned | 0.72–2.20; 14.4 | 0.71–2.22; 14.3 |
+| Slid 50 mm, stepped 1 / 4 / 20 mm along its axis, slid back beside its slot | 1.28 / 2.56 / 2.56 | 1.31 / 2.57 / 2.58 |
+| The step itself, 1 / 4 / 20 mm | 1.55 / 7.13 / 37.0 | 1.55 / 7.10 / 36.8 |
+| Rolled until the rim is out of the soil and back, twice (5 mm deep to 0.35 rad; 20 mm to 0.65) | 4.94, 0, 0, 0; 74.0, 0, 0, 0 | 4.77, 0, 0, 0; 73.3, 0, 0, 0 |
+| A roll in place to 0.5 rad, by tenths; back | 20.8, 19.3, 16.0, 11.4, 5.70; 0 | 20.9, 19.1, 15.8, 11.1, 5.48; 0 |
+| A turn in place to 0.5 rad, by tenths; back | 4.72, 4.74, 4.85, 4.87, 4.92; 0 | 4.81, 4.81, 4.81, 4.81, 4.81; 0 |
+| Circles of the hub, 5 mm in radius, in three planes: laps 2 and 3 | 0 | 0 |
+| A creep at a hundredth of the step | the same within 0.5 % | |
+| Four seeded sequences of twelve mixed moves, one a lift out and back | the running sums within the bound | |
+
+On the rig, the law's own passes against the same voxels (`GrooveTests.ItsPassesPayTheVoxelsSoilAndItsWork`): rocking while it sinks, rolled out of the soil and back, and back beside its slot are the voxels' soil and q·V + ρ·ω²·∫r²dV of work within 3 % and the lump.
+
+**What it forgets,** each named with its number (`GrooveMemoryTests.WhatTheMemoryForgetsIsNamed` and `AFrameKeepsTheCellsItWasOpenedWith`):
+
+- **What leaves the window.** The window follows the disc's cut by the least shift and keeps 0.32 m, so what is kept behind the disc is that less its chord in the soil: 0.18 m at 20 mm deep, 0.105 m at 60 mm. Slid 0.25 m and back at 20 mm, the last 50 mm are still held; the rest of the first slot has left and is paid again: 2.36 cm³ where the slide out paid 14.5. At 60 mm a slide of only 0.15 m and back pays 4.07 cm³ again of 48.9 (the review's reading). A slide one way is exact: 400 mm at 20 mm deep cuts 23.18 cm³ against the kerf's 23.24.
+- **What lies behind a frame.** Past 60° from its frame's axis a column would run along the disc's own plane, so a new frame opens holding only the slot the disc stands in. Turned back, the disc pays again what it cut before, the wedge and its first slot at most, and so it does on every later swing wider than 60°, not once (rolled 1.15 rad from 80 mm deep, back and out again: 978, then 1,022 and 978 cm³ where the soil asks nothing). A tumble straight through is exact, and a rock that straddles the 60° line pays once.
+- **A frame the disc leans from.** After a roll in the soil the disc leans from its frame, and a column crosses its slab askew, over h·tan φ of radius; the run is read by the station at its middle. Each end is then off by the stations' change over half of that, up to 0.24 mm at the tip for a lean of 0.8 rad (*derived*). Small phases read off by it, either way:
+
+| In a frame the disc leans from | The memory over the voxels: soil, ∫r²dV |
+|---|---|
+| 0.8 rad, 80 mm deep: a sink of 3 mm | −10.9 %, −11.0 % (0.866 cm³ against 0.971) |
+| 0.8 rad, 60 mm deep: 3 mm along the frame's axis | −3.3 %, −6.1 % (7.25 cm³ against 7.50) |
+| 1.0 rad, 80 mm deep: 3 mm along the frame's axis | −3.8 %, −8.3 % |
+| 0.4 to 1.0 rad, 60 and 80 mm deep: the first 4 mm along the disc's own axis, by millimetres | −0.1 to +3.2 % of the soil |
+| 0.96 rad (55°), 10 to 18 mm deep: rolls of 0.05 and 0.1 rad | +6 to +10 %, +6 to +11 % |
+| The same: a sink of 3 mm, over 40 placements on the lattice | −21 to −3 % of the soil |
+
+  The sums stay within 4 %, or 6 % where the rolls are most of them. The cut's volume where it stands is not moved (0.6 % in a frame it leans 0.8 rad from), and past 60° the frame is set again.
+- **A frame keeps the cells it was opened with.** A disc within 26° of flat opens a frame of 5 mm cells, and is read on them until it leans 60° from that frame, so on a disc stood up to as much as 86° from flat. Its cut is then a row or two of cells deep and a small phase is lumpy, by where the disc falls on the lattice. Opened 20° from flat, its rim 10 mm deep, and stood up 55° about its lowest rim point, a 3 mm sink (0.46 cm³) reads 0.54 to 1.14 of the voxels' over 40 placements, 24 % rms; the review's own placement read +26 %. On 2.5 mm cells the same motion would read 0.76 to 0.89, 18 % rms, which is the leaned frame's own; opened from 27°, on those cells, it is 13 % rms off. The lump does not add up: that sink, 5 mm more, a slide of 20 mm and rolls of 0.05 and 0.1 rad sum to 1.05–1.07 of the voxels' at every placement, on either cells, and what they are over is the rolls' in a leaned frame (above). A drone rolled up off its back reaches it.
+- **A third run in one column** joins the nearer of the two there, and the soil between those two then reads as cut. A third slot set down between two others 10 mm apart pays 3.3 of its 4.7 cm³ (its own widening toward the run it joined is free), and the way through to that run nothing where the soil asks 4.6 cm³; the way to the other run is paid. It takes three separate set-downs within the lattice's window, each more than a blade's height from the others along the axis. Nearer one of two, it joins that one: 3 mm from the first and 9 mm from the second, it pays 15.1 of 17.5 cm³ over the slot and both ways through (`AThirdRunJoinsTheNearer`).
+- **An undone pass can leave its frame behind.** A pass that would turn past 60° sets the frame again, and if it then meets a stone or stops short its soil is uncut but the new frame stays. It is harmless, because the pass that follows cuts the same sweep.
+
+**What moved with it:**
+
+- **A first pass in uncut soil** pays its blade's solid there by its stations, 4.72 cm³ at 20 mm (0.485 J of crush, 62.2 J of fling at the hover's speed). The older carve's pass took the centroid station's height over the whole segment, 5.71 cm³ and 78.0 J, and still does without the groove.
+- **The fling is read where the soil is cut.** A soil point under the face sees the blade's radius fall as the disc sinks, so it is cut wider only where a station is thicker than every one outboard of it, on that station's outer circle. The sums first built put each station's share at its own middle radius along the face's chord: the same volume, less moment.
+
+| Depth | A millimetre of sink, J: as first built / where it is cut | A millimetre of slide, J |
+|---|---|---|
+| 5 mm | 1.71 / 1.78 | 0.106 / 0.110 |
+| 10 mm | 3.30 / 3.57 | 0.291 / 0.310 |
+| 20 mm | 5.61 / 6.61 | 0.739 / 0.844 |
+| 40 mm | 8.37 / 11.90 | 1.72 / 2.28 |
+
+- **A pass pays its own bite.** The soil between the last pass's place and its own, not the kerf at its end times the move (36 % over for a bite from 3 to 6 mm, 16 % from 13 to 18 mm).
+- **A blade cuts only inside its own reach,** and at the same pose a taller blade cuts its own.
+- **A tilt needs no rule of its own.** A roll of 0.1 rad at 20 mm cuts 20.8 cm³ and a turn 4.72, against tan 0.1·∫y dA = 21.4 and tan 0.1·∫|x| dA = 4.83 by hand (the rim rises as the disc rolls: the voxels say 20.9 and 4.81).
+
+**The tests' 10 % on speed and current is a motor's drawn spread,** not a tolerance on the law. Seed 1's front-left motor winds 106–108 mΩ against the table's 96, and its rotor turns 3–8 % under the hand's. The passes' own soil and work are held to 5 % and less.
+
+**Near the hump a pass's lump stops the rotor early.** A pass pays its whole fling at the speed it enters with (p7f-damage design 6, every carve's rule), not as the rotor slows in it. Above the hump this costs little: 5,116 rpm against 5,160 at 0.1 m/s and 20 mm deep (*derived*: the hand's section 4b, its soil taken pass by pass and evenly). At 0.1 m/s and 40 mm it is 3,473 against 3,732; at 0.3 m/s the pass-by-pass rotor stops 31 mm deep where the even one still turns 1,322 rpm at 40 mm; at 1 m/s it stops between 18.3 and 35.2 mm by the first pass's phase (half of 200 phases by 22.1 mm), against 34.2 mm taken evenly. These are on the ESC's own clock (1.9e): the hand flies the firmware's register (`w27_strikes.py` section 7), which sets the limit by speed once an electrical revolution. Read from the speed itself they were 32 mm and 952 rpm, 18.3 to 54.4 mm and 31.3 mm: on the clock the limit follows the slowing rotor late, so it is driven harder through the hump, and the longest stops go. Paying the fling as the rotor slows, ω' = ω·exp(−Σ r²·Δm / J), follows the even hand. It is the strikes' rule, not the groove's, so it is named and not built.
+
+**On the flown ESC** (1.6a, and its own clock, 1.9e) the points above the hump do not move: its limit by speed cuts the hover's duty only under 2,240 rpm. What moves is a rotor the soil has stopped. Bluejay gives it a start's 0.040 N·m, which cannot turn it out of the crush it owes, so it stays held on 4.5 A, its windings under 40 °C, where the unprotected ESC drew 83 A, until the disc is lifted clear; after three failed starts its ESC gives it up until a disarm. The soil its jam did not reach stays uncut: set back turning, the rotor pays it.
+
+**The numbers on three blades** (the hand's section 4b prints every one the tests assert): 0.462 cm³ a millimetre of sink at 20 mm (6.61 J of fling at the hover's speed), 0.0581 cm³ of slide (0.844 J), 4.72 cm³ a first pass. Fed into dry crust at 0.1 m/s at the hover's duty, 5,116 rpm and 55.0 A as the rotor passes 20 mm (5,160 and 54.5 taken evenly; with the fling at the stations' middles the hand read 5,417 and 51.6); at 25 mm/s on stick 0.4 for 2 s, 5,391 rpm, 41.0 A and 229 J of carve (5,418, 40.7 and 227 J evenly; 5,937, 34.8 and 190 J before). Section 2.3's and section 5.2's milling rows are the design's, on the two-blade sheet with the fling at the stations' middles: a mill of dry crust draws 5–12 % more current than they say at 20 to 40 mm. The tables below are the two-blade sheet's.
 
 | Depth | Chord | A millimetre of sink | A millimetre of slide | Every pass on the line |
 |---|---|---|---|---|

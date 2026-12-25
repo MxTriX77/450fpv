@@ -439,7 +439,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
   - `ATrackStoneBreaksTheBladeWhereItHits`: 11 mm at 5,315 rpm breaks at 122.7, 117.0, 114.1 and 108.4 mm.
   - `TheStonesPlaceFollowsTheSegmentsArea`: 10,000 draws at 20 mm deep against the area's shares.
   - `AStationNickedThroughSeversTheBlade`.
-- **Off `known-red.txt`** (the groove's line): `PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5416,51.6)` and `("meadow_sod",5754,47.8)`.
+- **Off `known-red.txt`** (the groove's line): `PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5116,55.0d)` and `("meadow_sod",5497,50.7d)`.
 - **`fb` proof:** `--grind tip-in` on dry crust, sod and the dirt track, with the stones' count by mode: field soils mill 10 s with no break inboard of the apex; the track's blades are cut within a second.
 - **Goldens:** those whose discs meet a soil with stones, by the audit.
 

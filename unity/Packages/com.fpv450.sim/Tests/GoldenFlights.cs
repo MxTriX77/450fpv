@@ -837,6 +837,15 @@ namespace Fpv450.Sim.Tests
         public const ulong Model127FlyingPoweredHash = 0x7913C5E4AD349AEBUL, Model127FlyingRainPoweredHash = 0x5628C90D4A5531BBUL,
             Model127FlyingStormPoweredHash = 0xE2D22EF6AB3F1998UL;
 
+        /// <summary>The record with the rotors' grooves (format 79, w27-pilot-flight 1.6d, model 131): the first a golden flies over with the
+        /// groove, whatever a later format adds. Without it (Model130Carve: ContactSpec.Groove off), over EscClockLayout, each golden keeps
+        /// model 130's bits, every record and event: its pins are the line's own at c98d54f8, from a build of that commit (a temporary
+        /// probe there), the powered three begun flying; from rest they are Model129PoweredHash's three. GoldenFlightTests.
+        /// WithoutTheGrooveEachGoldenIsModel130s; the current pins stay held for w26-contact-step 1.12's re-record.</summary>
+        public const int GrooveLayout = 4000;
+        public const ulong Model130PoweredHash = 0x525B96FFD803DEB8UL, Model130RainPoweredHash = 0xA647CDB6F76BEBEAUL, Model130StormPoweredHash = 0x69A71493F5A1BDC3UL,
+            Model130ContactHash = 0x5E0A5585F6E7E249UL, Model130RangeHash = 0xAE6B5E2350E7DF17UL, Model130TetherHash = 0x44775B65CCD064C3UL, Model130TumbleHash = 0xE7B7D9EF96AE0464UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -2569,6 +2578,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2830,6 +2840,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2930,6 +2941,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -3017,6 +3029,7 @@ namespace Fpv450.Sim.Tests
             Model124Esc(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
@@ -3204,6 +3217,14 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < mass.PartCount; k++)
                 if (mass.Part(k).Name == name) return k;
             return -1;
+        }
+
+        /// <summary>Model 130's carve (w27-pilot-flight 1.6d): every golden flown over a record short of GrooveLayout (EscClockLayout and every
+        /// older one) keeps no groove in soil (ContactSpec.Groove off), so each kept audit stays bit for bit; the current pins
+        /// keep it.</summary>
+        public static void Model130Carve(FlightSetup setup, int layout)
+        {
+            if (layout < GrooveLayout && setup.Contacts != null) setup.Contacts.Groove = false;
         }
 
         /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:

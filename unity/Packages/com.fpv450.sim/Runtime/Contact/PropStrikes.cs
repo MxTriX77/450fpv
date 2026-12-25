@@ -46,7 +46,9 @@ namespace Fpv450.Sim.Contact
     ///   faster than the blades screw can drive the rotor); the axial push is the face's (1.3's cot θ of the whole impulse is
     ///   model 43's); a pass slower than the step gives the body, and a drive the rotor, the step's share of its arc. The
     ///   cutting force along the motion bends the inner stations edgewise; the blade is whole unless
-    ///   one breaks. The world is not changed (assumed: a carved groove is not stored). In soil, its sand bears its share s of
+    ///   one breaks. In soil a rotor keeps its groove (w27-pilot-flight 1.6d, Carves): a pass carves only what the disc's motion
+    ///   brought in since the last, so V and the fling's moment are that soil's, the speed's share then only the fling's u² and the
+    ///   attack; in any other soft face the world is not changed (assumed). In soil, its sand bears its share s of
     ///   that force on the leading edge along the path, and wears it by Archard, V = k·(s·E/path)·path/H_b (k the severe class's,
     ///   ContactSpec.WearCoefficient, while the sand's quartz is harder than the blade), off the stations in the soil; a jammed
     ///   carve's grind wears by the work it pays, put on the blade when the grind ends. A soil pass first meets a stone with
@@ -65,8 +67,9 @@ namespace Fpv450.Sim.Contact
     /// - The step's strikes go to FlightState.BladeStrikes (kind Shape) and the log (BladeStrike, BladeDamaged, RotorJammed);
     ///   the damaged rotors are rebuilt, so their coefficients change from the next step.
     /// - Randomness: each blade's flexural, crush and fracture strengths × (1 + δ), δ from "prop.blade_strength" (nearly normal,
-    ///   ContactSpec.StrengthSigma, clamped ±StrengthBound), drawn at the flight's start and logged. Nothing about a strike is
-    ///   drawn.
+    ///   ContactSpec.StrengthSigma, clamped ±StrengthBound), drawn at the flight's start and logged; a groove's soil's cohesion ×
+    ///   (1 + δ) from "soil.cohesion" as it opens (SoilCohesionSigma, ±SoilCohesionBound), in the step's record. Nothing about a
+    ///   strike is drawn.
     /// - Standing stems (w9-village-physics 2.2): PropStems.cs, each turning disc's before its pairs; every corner's strikes'
     ///   impulse along its rotor's axis is TipImpulse, which loads its arm (AirframeModes.Strike, G8).
     /// </summary>
@@ -102,18 +105,25 @@ namespace Fpv450.Sim.Contact
         readonly double _stoneDensity;
         readonly SeedStream _stoneStream;  // "soil.stones": one draw a soil carve's pass, keyed by the draws so far
         ulong _stoneDraws;
+        readonly bool _grooves; // a soil keeps its groove (ContactSpec.Groove, with the tip slide)
         readonly double[] _strength;
         readonly double[] _area, _flat, _edge, _stiff, _mass; // per station, the whole chord: A, M_f, M_e, EI_f/span, mass
         readonly Pending[] _pending = new Pending[4];
+        readonly Groove[] _groove = new Groove[4]; // each rotor's groove in soil (w27-pilot-flight 1.6d)
+        readonly GrooveMemory[] _cuts = new GrooveMemory[4]; // what each rotor has cut out of the soil (with _grooves)
+        readonly double[] _heights;                // a pass's blade's stations' frontal heights, m (Heights)
+        readonly double[][] _owed = new double[4][]; // each rotor's stopped pass's blade's heights, for the soil its work still pays for
+        SeedStream _cohesionStream;                // "soil.cohesion": one draw a groove (12 uniforms, DrawNormal's sum), in the order they open
         readonly int[] _discOf = { -1, -1, -1, -1 }; // each corner's disc shape
         readonly double[] _restPeak;
         readonly bool[] _bladeLost; // per blade: lost at its root (BladeLost logged once)
 
         /// <summary>A rotor stopped in a carve: the work still to do and where it is (design 6); in soil, the sand's wear per joule
-        /// of it (m³/J), what the grind has worn so far (m³), from where (r/R), and what it carves.</summary>
+        /// of it (m³/J), what the grind has worn so far (m³), from where (r/R), and what it carves; Groove when its work widens the
+        /// rotor's groove.</summary>
         struct Pending
         {
-            public bool Active;
+            public bool Active, Groove;
             public int Object, Shape, Blade;
             public double Left, Work, Entry, Psi;
             public double WearRate, Worn, From;
@@ -128,13 +138,14 @@ namespace Fpv450.Sim.Contact
         /// for a stopped carve's step (its Work the pass's whole work, Used this step's share, Plough the body's work on the held
         /// blade); for a carve, the body's velocity at its centroid and the blade's direction of motion (world), its speed
         /// through the face over its own (Ratio) and its attack there (rad), and in soil the stones it was expected to meet, λ;
-        /// Stone for a stone the pass met (Radius where, Exit its diameter).</summary>
+        /// Stone for a stone the pass met (Radius where, Exit its diameter); in a groove, the soil carved (Volume, m³) and its strength
+        /// over the table's (Strength).</summary>
         public struct PassRecord
         {
             public int Corner, Blade;
             public StrikeMode Mode;
             public double Radius, Exit, Work, Used, SpeedBefore, SpeedAfter, Inertia, TipBefore, TipAfter, SpeedIn, Tilt;
-            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones;
+            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength;
             public int Station;
             public bool Jammed, Grind, Stone;
             public Double3 Impulse, Point, Normal, Reaction, Body, Motion;
@@ -239,6 +250,17 @@ namespace Fpv450.Sim.Contact
             {
                 _stoneDensity = table.ParticleDensity;
                 _stoneStream = random.Open("soil.stones");
+            }
+            _grooves = table != null && _spec.Groove && _spec.TipSlide;
+            _heights = new double[_stations];
+            if (_grooves)
+            {
+                _cohesionStream = random.Open("soil.cohesion");
+                for (int i = 0; i < 4; i++)
+                {
+                    _cuts[i] = new GrooveMemory(_stations, _radius);
+                    _owed[i] = new double[_stations];
+                }
             }
 
             // The stations' sections, the whole chord: area, flatwise and edgewise strength, the flatwise stiffness over a span.
@@ -594,16 +616,30 @@ namespace Fpv450.Sim.Contact
                 // The share of that frontal height the face holds over the region (Depth): 1 for a face across the disc's plane.
                 double fill = 1, fillS = 1;
                 if (faces && !inside) Depth(rtip, root, d0, slope, rec.Tilt, height, xm, out fill, out fillS);
+                // The soil the pass carves: the whole region at the blade's speed over its own, or in its groove only what the disc's
+                // motion brought in since the rotor last cut there (Carves), its strength the groove's own.
+                double part = ratio, volume = 0, moment = 0, strength = 1;
+                if (soil && _grooves)
+                {
+                    double whole = height * area * fill;
+                    if (whole > 0) Carves(c, obj, shape, surface, hub, axis, m, motion, blade, rm, rout < rtip ? rout : double.PositiveInfinity, inside, out volume, out moment);
+                    if (!(volume > 0)) return false; // back in its own slot: the blade meets no soil
+                    part = volume / whole;
+                    strength = _groove[c].Strength;
+                    rec.Volume = volume;
+                    rec.Strength = strength;
+                }
                 if (soil && !drawn && _spec.TipSlide && _stones[surface] > 0)
                 {
                     // The soil's stones (the tip slide): the pass meets one with the probability 1 − e^(−λ) of what it sweeps (Stone),
                     // drawn once a pass; met, the stone takes its energy and its damage first, then the pass carves on with what is
                     // left of the rotor and the blade.
                     double w = _stoneSize[surface];
-                    stones = _stones[surface] * (height * fill + w) * (area + 0.5 * w * path) * ratio / (Pi * w * w * w / 6);
+                    stones = _stones[surface] * (height * fill + w) * (area + 0.5 * w * path) * part / (Pi * w * w * w / 6);
                     double draw = (_stoneStream.BitsAt(_stoneDraws++) >> 11) * (1.0 / 9007199254740992.0);
                     if (draw < 1 - DetMath.Exp(-stones))
                     {
+                        if (_grooves) _cuts[c].Undo(); // the stone first: the soil is the pass's that follows it, if the rotor still turns
                         bool struck = Stone(i, d, c, b, ref now, body, obj, shape, material, surface, hub, dir, motion, rc, stones, events, ref impulse, ref angular);
                         if (now.RotorSpeed[c] > 0)
                             struck |= Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, m, psi, events, ref impulse, ref angular, true, stones);
@@ -613,11 +649,18 @@ namespace Fpv450.Sim.Contact
                 rec.Stones = stones;
                 double fling = row.Density * height * omega * omega * second * ratio * ratio * ratio * fillS;
                 double crushing = row.CrushStrength * area * height * ratio * fill;
+                if (soil && _grooves)
+                {
+                    fling = row.Density * moment * omega * omega * ratio * ratio;
+                    crushing = row.CrushStrength * strength * volume;
+                }
                 carveCrush = crushing;
                 work = crushing + fling;
                 rec.Fling = fling;
                 // The soil the pass sweeps, flung from its centroid: its share reaches the motor's gap (p7f-damage 1.6b, MotorHealth).
-                if (soil) _contacts.Health?.Carve(c, row.Density * area * height * ratio * fill, rc, row.CrushStrength / BearingFactor, row.KineticFriction, row.Density);
+                if (soil)
+                    _contacts.Health?.Carve(c, _grooves ? row.Density * volume : row.Density * area * height * ratio * fill, rc, row.CrushStrength / BearingFactor,
+                        row.KineticFriction, row.Density);
                 rec.Ratio = ratio;
                 rec.Attack = attack;
                 rec.Body = moving;
@@ -790,7 +833,7 @@ namespace Fpv450.Sim.Contact
                 {
                     _pending[c] = new Pending
                     {
-                        Active = true, Object = obj, Shape = shape, Blade = b, Left = _spec.TipSlide ? rest * (1 - share) : rotorWork - energy, Work = rest,
+                        Active = true, Groove = soil && _grooves, Object = obj, Shape = shape, Blade = b, Left = _spec.TipSlide ? rest * (1 - share) : rotorWork - energy, Work = rest,
                         Entry = psi - alpha, Psi = psi,
                         WearRate = soil ? _sand[surface] : 0, From = rin / R, Material = material, Surface = surface, Point = m.Point,
                     };
@@ -798,6 +841,7 @@ namespace Fpv450.Sim.Contact
             }
             else after = DetMath.Sqrt(omega * omega - 2 * rotorWork / J);
             double used = jam ? energy : rotorWork;
+            if (rec.Volume > 0) Widen(c, share, rtip - rm);
 
             // The impulses: the reaction about the axis, the tangential one at the meeting point, the face's push (a hard face's
             // along n, a carve's along the axis: its face's share, Section).
@@ -890,9 +934,105 @@ namespace Fpv450.Sim.Contact
             return damaged;
         }
 
+        // ---- The groove a turning rotor carves in soil (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2) ----------------
+
+        /// <summary>A rotor's groove: the face it is in; its soil's strength over the table's; its floor's depth past the face along the
+        /// disc, m. Of a pass that stopped short (a jam): what it reached for (Wanted; its blade's heights in _owed), the share of it
+        /// cut in the memory (Cut) and the share its work has paid for so far (Paid), and the floor's depth before it and with it whole.</summary>
+        struct Groove
+        {
+            public bool Open;
+            public int Object, Shape;
+            public byte Surface;
+            public double Strength, Depth, Cut, Paid, From, To;
+            public GrooveMemory.Sweep Wanted;
+        }
+
+        /// <summary>Each rotor's groove after the step: its floor's depth past the face along the disc, m, and its soil's strength over
+        /// the table's; 0 before its first.</summary>
+        public void Trace(ref StepTrace trace)
+        {
+            for (int c = 0; c < 4; c++)
+            {
+                trace.GrooveDepth[c] = _groove[c].Depth;
+                trace.GrooveStrength[c] = _groove[c].Strength;
+            }
+        }
+
+        /// <summary>
+        /// The soil a pass carves (design G2): the part of the blade's swept solid, its sections' frontal heights h_k = c·|sin θ| +
+        /// t·|cos θ| about the disc's plane from its root to its tip, that lies in the soil and that no pass of this rotor has cut
+        /// (GrooveMemory, which holds what is cut and is exact for what it names), and moment its ∫r²dV, the fling's, each bit of soil
+        /// at the radius it is cut at. The soil is the face's side of its plane; a thin skin's ends at its far side (far), a shape
+        /// inside the rim is the circle between near and far. A groove is new, its strength drawn ("soil.cohesion"), on another face
+        /// (a disc's contact keeps the surface it was made on, so not at a border between two soils) and where the pass's soil lies
+        /// apart from all the rotor has cut.
+        /// </summary>
+        void Carves(int c, int obj, int shape, byte surface, Double3 hub, Double3 axis, in BladeCut.Meeting m, Double3 motion, BladeState blade,
+            double near, double far, bool inside, out double volume, out double moment)
+        {
+            ref Groove g = ref _groove[c];
+            Settle(c);
+            var sweep = new GrooveMemory.Sweep
+            {
+                Hub = hub, Axis = axis, Along = motion, Dir = m.Direction, Point = m.Point, Normal = m.Normal, Root = (_b.Stations[0] - 0.5 * _span) * _radius,
+                Span = _span * _radius, Tip = blade.TipRadius * _radius, Near = near, Far = far, Inside = inside,
+            };
+            Heights(blade);
+            _cuts[c].Cut(sweep, _heights, 1, true, out volume, out moment);
+            if (!(volume > 0)) return;
+            if (!(g.Open && g.Object == obj && g.Shape == shape && g.Surface == surface) || _cuts[c].Apart)
+                g = new Groove { Open = true, Object = obj, Shape = shape, Surface = surface, Strength = 1 + Cohesion() };
+            g.Wanted = sweep;
+        }
+
+        // A blade's stations' frontal heights across their own motion, m (design 5's h at no body speed), into _heights.
+        void Heights(BladeState blade)
+        {
+            for (int k = 0; k < _stations; k++)
+            {
+                DetMath.SinCos(_b.SectionAngle[k] + blade.FactoryPitch + blade.PitchSet[k], out double st, out double ct);
+                _heights[k] = _b.Chord[k] * blade.ChordShare[k] * DetMath.Abs(st) + _b.Thickness[k] * DetMath.Abs(ct);
+            }
+        }
+
+        // The next groove's strength over the table's less 1 (DrawNormal's sum of 12 uniforms, in a step, so without its record).
+        double Cohesion()
+        {
+            double sum = -6;
+            for (int i = 0; i < 12; i++) sum += _cohesionStream.NextUnit();
+            double bound = _spec.SoilCohesionBound;
+            return DetMath.Max(-bound, DetMath.Min(bound, sum * _spec.SoilCohesionSigma));
+        }
+
+        // A pass's soil is cut: all of it when the pass is through, else the share the rotor's energy paid for, the rest as its
+        // work is paid (Grind, Settle). reach is the blade's tip past the face's chord, m.
+        void Widen(int c, double share, double reach)
+        {
+            ref Groove g = ref _groove[c];
+            g.From = g.Depth;
+            g.To = DetMath.Max(g.Depth, reach);
+            g.Cut = g.Paid = share < 1 ? share : 1;
+            g.Depth = g.From + g.Paid * (g.To - g.From);
+            if (!(share < 1)) return;
+            Array.Copy(_heights, _owed[c], _stations); // still the pass's blade's, as it met the soil
+            _cuts[c].Undo();
+            _cuts[c].Cut(g.Wanted, _owed[c], share, false, out _, out _);
+        }
+
+        // A stopped pass's work, paid since it was last cut into the memory, is cut before the soil is read again.
+        void Settle(int c)
+        {
+            ref Groove g = ref _groove[c];
+            if (!(g.Paid > g.Cut)) return;
+            _cuts[c].Cut(g.Wanted, _owed[c], (g.Paid - g.Cut) / (1 - g.Cut), false, out _, out _);
+            g.Cut = g.Paid;
+        }
+
         // A soil carve's pass meets a stone (the tip slide, p7f-damage 1.3): the soil's rock fragments (surfaces.json's stone
         // fraction f_s and diameter w) sit in it at random, so the pass meets one with the probability 1 − e^(−λ), λ = f_s·V/(πw³/6),
-        // V the volume within a stone's radius of what it sweeps: (h + w)·(A + w·path/2)·(its speed over its own), the carve's
+        // V the volume within a stone's radius of what it sweeps: (h + w)·(A + w·path/2)·(its speed over its own; in a groove, the
+        // share of the segment it carves), the carve's
         // frontal height and area grown by a stone (its centre in the soil, so past the tip and not over the chord), drawn from
         // "soil.stones" in Pass, before the carve (PHY-24: the stones' number in a pass is the soil's fraction, a physical
         // parameter; where and what the ground is stays the world's). The first stone only (assumed: a later one meets an edge
@@ -1034,6 +1174,13 @@ namespace Fpv450.Sim.Contact
             if (!still) return Finish(i, d, ref p, events);
             double omega = now.RotorSpeed[c], J = _propulsion.Inertia(c), s = _spin[c], energy = 0.5 * J * omega * omega;
             double used = DetMath.Min(energy, p.Left), after = energy > p.Left ? DetMath.Sqrt(omega * omega - 2 * p.Left / J) : 0;
+            if (p.Groove)
+            {
+                // The work paid cuts that share of what the stopped pass still reached for (Settle puts it in the memory).
+                ref Groove gr = ref _groove[c];
+                gr.Paid = energy >= p.Left ? 1 : gr.Paid + used / p.Left * (1 - gr.Paid);
+                gr.Depth = gr.From + gr.Paid * (gr.To - gr.From);
+            }
             p.Left -= used;
             p.Worn += p.WearRate * used;
             double rtip = blade.TipRadius * _radius, rc = 0.5 * (m.Radius + rtip);
