@@ -27,6 +27,40 @@ namespace Fpv450.Sim.Tests
             Assert.That(byWorker + byCaller, Is.GreaterThan(4000 * 3), "the step's wind went through the batch");
         }
 
+        // flight-threads, "Park changes no result" (r2-flight-threads 2.01): under Park the worker sleeps on its event between
+        // batches, so every step's Post wakes it and the flight thread takes what the worker has not woken for. The same flight,
+        // the same bits; the worker still takes points.
+        [Test]
+        public void TheLinesWindIsTheSameBitsWithTheWorkerParked()
+        {
+            ulong spun = Fly(true, out long spunByWorker, out long spunByCaller, out _);
+            ulong parked, serial;
+            long byWorker, byCaller;
+            FlightPacing.Current = FlightPacing.Park(new NoWait());
+            try
+            {
+                Assert.That(FlightPacing.Current.WorkerSpinUs, Is.Zero, "no spin for the next batch");
+                parked = Fly(true, out byWorker, out byCaller, out _);
+                serial = Fly(false, out _, out _, out _);
+            }
+            finally
+            {
+                FlightPacing.Current = null;
+            }
+            TestContext.Progress.WriteLine($"0x{parked:X16} with the worker parked between batches ({byWorker} points on it, {byCaller} on the flight thread), "
+                + $"0x{spun:X16} with it spinning ({spunByWorker} and {spunByCaller}), 0x{serial:X16} without");
+            Assert.That((parked, serial), Is.EqualTo((spun, spun)));
+            Assert.That(byWorker + byCaller, Is.EqualTo(spunByWorker + spunByCaller), "the same points through the batch");
+            Assert.That(byWorker, Is.GreaterThan(0), "a woken worker takes points");
+        }
+
+        // A host's wait for the policy's sake: no thread waits on it here (the flight is stepped by the test).
+        sealed class NoWait : IHostWait
+        {
+            public long LeastUs => 1;
+            public bool Wait(long us) => false;
+        }
+
         static ulong Fly(bool batch, out long byWorker, out long byCaller, out int nodes)
         {
             DroneSpec spec = RepositoryDrone.Spec();

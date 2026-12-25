@@ -1,5 +1,7 @@
 using System;
 using System.Globalization;
+using Fpv450.App.Session;
+using Fpv450.Sim.Flight;
 using Fpv450.Sim.Wind;
 
 namespace Fpv450.FlightBench
@@ -61,6 +63,10 @@ namespace Fpv450.FlightBench
     {
         private static int Main(string[] args)
         {
+            // The host's pacing (r2-flight-threads 2.01), before any flight is made: FPV450_PACING=park parks the wind's worker
+            // (no case here runs the flight thread); spin is the default, and nothing is printed unless the variable is set.
+            FlightPacing pacing = HostPacing.Use();
+            if (HostPacing.Chosen) Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
             if (args.Length == 1 && args[0] == "--golden")
             {
                 Console.WriteLine("flightbench: 6 golden cases registered");

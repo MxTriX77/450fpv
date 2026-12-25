@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Threading;
+using Fpv450.App.Session;
 using Fpv450.Input.Radio;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
@@ -20,7 +21,8 @@ namespace Fpv450.RadioProbe
     //                                   the latency test (LatencyTest) on the first one, its sticks left alone (the test
     //                                   replaces their values at the device boundary), or on a recording played at its
     //                                   stamps: n stick steps (120) on the repository's drone, about 11 s; prints the
-    //                                   report interval and both figures, and writes the test flight's log
+    //                                   report interval, both figures and the steps' start lags, and writes the test
+    //                                   flight's log. FPV450_PACING=park flies it parked (HostPacing), spin the default
     // Exit codes: 0 done, 1 bad arguments, 2 no device.
     static class Program
     {
@@ -108,6 +110,8 @@ namespace Fpv450.RadioProbe
                 startUs = clock.NowUs() + LatencyTest.PreRollUs;
             }
 
+            FlightPacing pacing = HostPacing.Use();
+            Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
             Console.WriteLine("latency test: " + changes + " throttle steps " + LatencyTest.Low.ToString("0.00", C) + " / " + LatencyTest.High.ToString("0.00", C)
                 + " every " + LatencyTest.HoldUs / 1000 + " ms on '" + spec.Name + "', " + (needUs / 1e6).ToString("0.0", C) + " s");
             FcSettings settings = FcSettings.Default;
@@ -126,6 +130,10 @@ namespace Fpv450.RadioProbe
             Console.WriteLine("    the RC link's next frame: " + Spread(t.FrameWait));
             Console.WriteLine("    then the RC smoothing and the mixer to the DShot command halfway: " + Spread(t.Smoothing));
             Console.WriteLine("    then the ESC's lag: " + Spread(t.Esc));
+            Console.WriteLine("the flight thread under " + t.Pacing + ":");
+            Console.WriteLine("  each step's start behind its host time: p50 " + t.StartLags.P50Us + ", p99 " + t.StartLags.P99Us + ", p99.9 "
+                + t.StartLags.P999Us + ", max " + t.StartLags.MaxUs + " us; " + t.StartLags.Overruns + " of " + t.StartLags.Count + " over 1 ms");
+            Console.WriteLine("  each step's advance: " + t.StepTimes);
             Console.WriteLine("the test flight's log, " + Path.GetFileName(path) + " in the flights folder (LogStore):");
             FlightSummary.Read(path).Print(Console.Out, 0);
             return 0;
