@@ -795,6 +795,10 @@ namespace Fpv450.Sim.Tests
             Model126StormPoweredHash = 0xC616B784338314DDUL, Model126ContactHash = 0x20539F96941011C9UL, Model126RangeHash = 0xF2AC90CB310D0AC8UL,
             Model126TetherHash = 0x302E1E5058146B15UL, Model126TumbleHash = 0x92DCA2C0F7D3E8A4UL;
 
+        /// <summary>Model 127's record (format 77, with the ESCs' modes): the first a golden flies over on the firmware's rules, whatever
+        /// a later format adds.</summary>
+        public const int Model127Layout = 3920;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -3266,11 +3270,11 @@ namespace Fpv450.Sim.Tests
             if (layout < Model123Layout) setup.Gyro = null;
         }
 
-        /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of LogFormat.StepSize (Model126Layout and
+        /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of Model127Layout (Model126Layout and
         /// every older one) flies it (WithModel124sEsc), so each kept audit stays bit for bit; the current pins fly the firmware's rules.</summary>
         public static void Model124Esc(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize) WithModel124sEsc(setup);
+            if (layout < Model127Layout) WithModel124sEsc(setup);
         }
 
         /// <summary>The setup's ESCs as models 124 to 126 flew them: no power rules (PropulsionSpec.Esc null), and drone.json's disarm rule then,
