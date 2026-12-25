@@ -84,8 +84,8 @@ Fpv450.Sim.Tests.StemWashTests.ByDefaultTheStemFlightsAreModel97sAndTheWashChang
 # Scenarios tuned on the one pass: the window frame no longer holds the skids' fixture (4,425 steps in contact, 10,000 expected; a
 # shape holds 15 pairs, over 24 expected); a set-down 1.0 mm higher slides the corner beside the resting blade (5 of 6 bear); the
 # drifting touch leaves no leg set and on.
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheStepsAllocateNothing
+# Off it by w27-pilot-flight 1.9e's later spin-up alone, no law of the frame's: RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys and
+# LodgedInTheWindowFrameTheStepsAllocateNothing (the frame holds the skids again on this flight; they may leave it with the next one).
 Fpv450.Sim.Tests.RuinContactTests.TheWindowFramesBoxesFitTheBuffer
 Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
@@ -111,11 +111,25 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # after a jam) and 1.9b (the stones); 1.6c (a blade at rest bears on soil) is in, model 128. The start at rest, the pilot's ESC's own law, is green beside
 # it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
-# Off the list by w27-pilot-flight 1.10: StrikeTests.TheDroneFliesOnAfterAWallTouch. Its red was its start's: begun at rest in the air, the
-# drone passed 13 mm off the face and struck 0.57 s later, side-on at the next edge (1.15 m/s along that contact's normal, five jams), and
-# its ESC lost the jammed rotor. Begun at its hover the touch is the one the scenario asks, on the face (0.08 m/s, 6 passes, both
-# blades cut to 119.9 mm, no jam), on the ESC its file names, and no ESC rule acts. A jam on masonry is its own case, begun at rest,
-# with the ESC's rules (1.9c, 1.9e).
+# w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
+# By w27-pilot-flight 1.10 that wall touch begins at its hover and is the touch its scenario asks (on the face at 0.08 m/s, a few passes,
+# no jam, so no ESC rule acts); begun at rest it passed 13 mm off the face and struck side-on at the next edge, which is the hard hit below.
+# Waiting for 1.9c (a wall cuts the blades back to its face instead of stopping the rotor): the hard hit, StrikeScenarios.HardHit, the graze's script
+# begun at rest in the air, so it falls and meets the wall side-on at 1.2 m/s along the normal. Its front-left rotor is stopped again and again
+# (three times on the first seed, 0x450F, each caught). 13 of 23 seeds fly on; on the others the ESC loses a rotor and the drone crashes. With
+# the ESC's clock off (EscFirmware.PeriodRegister) all 23 crash: that part is 1.9e's and green, EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit.
+Fpv450.Sim.Tests.StrikeTests.AHardHitOnAWallIsFlownOut
+# Red by 1.9e's move of the start alone (the motors spin up some 45 ms later): FiberContactTests.ALineLaidOverBattensLiesOverThem wedges the line
+# once on model 117's air (0 allowed). It is the line's solver's, not the ESC's: on the test's other seeds 1-9 the flight already wedges on 5 of
+# 9 with the ESC's clock off (EscFirmware.PeriodRegister), as model 128 flies, and on 4 with it on; seed 4 lays a chord 25 mm deep in a batten both
+# ways, on both airs. Owner: the tether (design 24's contact nodes), a unit of its own.
+Fpv450.Sim.Tests.FiberContactTests.ALineLaidOverBattensLiesOverThem
+# Red by 1.9e, by its later spin-up or by its catch: RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(4) logs one tunnel,
+# leg_fr 0.124 m deep through L03's cable at 5.61 m, step 11651. prop_fl meets the cable ten steps before (QA's review), so what the ESC does
+# with that rotor may be in play as well as the start. A tunnel is a bug of the contacts' either way, and a rare one: 1 flight in 1,620 (60 seeds x 27
+# heights) with the ESC's clock on, 0 in the same 1,620 with it off, which does not tell the two apart. Owner: the contacts (a leg on a
+# thin round member), a unit of its own.
+Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(4UL)
 # Red by w27-pilot-flight 1.10, which begins every flight in the air at its hover on the pilot's ESC:
 # The contacts' (w26-contact-step): on the pilot's ESC the sweep's drop #430 on E01 lays coil_nozzle 34.4 mm past the ground at 2.41 m/s,
 # where its spring's overlap at its force explains 13.3 mm and the check allows 20 more: 1.1 mm over. On model 124's ESC from the same

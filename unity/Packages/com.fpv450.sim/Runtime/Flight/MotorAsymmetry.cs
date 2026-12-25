@@ -19,6 +19,9 @@ namespace Fpv450.Sim.Flight
     /// - The blades' pitch (p7f-damage design 3, D-059): each blade's sections sit Δθ off the sheet's, Δθ uniform in
     ///   ±BladePitchBound ("prop.blade_pitch"), flown by the blades' elements (DamagedRotor): their mean a per-rotor thrust and
     ///   torque offset, their difference a 1/rev hub moment and in-plane force, the baseline shake beside the unbalance's.
+    /// - The magnets' clocking (w27-pilot-flight 1.9e): the angle from a magnet's edge to blade 0, uniform over one sector ("motor.pole_clocking"):
+    ///   nobody sets it when a prop goes on. It places the zero crosses the ESC waits for on the rotor (Propulsion), so where a strike stops
+    ///   a rotor decides whether its ESC catches it.
     /// </summary>
     public sealed class MotorAsymmetry
     {
@@ -73,6 +76,13 @@ namespace Fpv450.Sim.Flight
         /// whose blades have no elements to fly them: DroneSpec.BuildAsymmetry).</summary>
         public double BladePitchBound = 0.25 * 3.141592653589793 / 180;
 
+        /// <summary>The magnets' clocking's bound, rad (derived: one sector, 60 electrical degrees, 2π/(6p) of the rotor on p pole pairs, past
+        /// which the zero crosses repeat; DroneSpec.BuildAsymmetry). 0 draws none: a magnet's edge under blade 0.</summary>
+        public double PoleClockingBound;
+
+        /// <summary>One sector of a motor's rotor, rad: from one zero cross to the next, 60 electrical degrees.</summary>
+        public static double Sector(int magnetPoles) => TwoPi / (3 * magnetPoles);
+
         /// <summary>The props' blades, each drawn its own pitch offset (drone.json's props.blades).</summary>
         public int Blades = 3;
 
@@ -85,7 +95,7 @@ namespace Fpv450.Sim.Flight
         /// One flight's per-motor draws from random (at the flight's start), each recorded for the header: "motor.kv"
         /// (kv_scale), "esc.lag" (lag_s), "prop.unbalance" (kg_m, then angle_rad), then "motor.resistance",
         /// "motor.friction" and "motor.inertia" (each a scale), corner by corner; then, with a pitch bound, "prop.blade_pitch"
-        /// (rad), corner by corner and blade by blade.
+        /// (rad), corner by corner and blade by blade; then, with a clocking bound, "motor.pole_clocking" (rad), corner by corner.
         /// </summary>
         public Draws DrawFor(FlightRandom random)
         {
@@ -112,12 +122,20 @@ namespace Fpv450.Sim.Flight
             for (int i = 0; i < 4; i++) d.FrictionScale[i] = 1 + random.DrawNormal(ref f, "motor.friction." + Corner(i), FrictionSigma, FrictionBound);
             SeedStream j = random.Open("motor.inertia");
             for (int i = 0; i < 4; i++) d.InertiaScale[i] = 1 + random.DrawNormal(ref j, "motor.inertia." + Corner(i), InertiaSigma, InertiaBound);
-            if (!(BladePitchBound > 0)) return d;
-            d.BladePitch = new double[4 * Blades];
-            SeedStream pitch = random.Open("prop.blade_pitch");
-            for (int i = 0; i < 4; i++)
-                for (int b = 0; b < Blades; b++)
-                    d.BladePitch[i * Blades + b] = random.Draw(ref pitch, "prop.blade_pitch_rad." + Corner(i) + "." + b, -BladePitchBound, BladePitchBound);
+            if (BladePitchBound > 0)
+            {
+                d.BladePitch = new double[4 * Blades];
+                SeedStream pitch = random.Open("prop.blade_pitch");
+                for (int i = 0; i < 4; i++)
+                    for (int b = 0; b < Blades; b++)
+                        d.BladePitch[i * Blades + b] = random.Draw(ref pitch, "prop.blade_pitch_rad." + Corner(i) + "." + b, -BladePitchBound, BladePitchBound);
+            }
+            if (PoleClockingBound > 0)
+            {
+                d.PoleClocking = new double[4];
+                SeedStream clocking = random.Open("motor.pole_clocking");
+                for (int i = 0; i < 4; i++) d.PoleClocking[i] = random.Draw(ref clocking, "motor.pole_clocking_rad." + Corner(i), 0, PoleClockingBound);
+            }
             return d;
         }
 
@@ -140,6 +158,9 @@ namespace Fpv450.Sim.Flight
 
             /// <summary>Each blade's factory pitch offset, rad, rotor-major (corner × Blades + blade); null without a pitch bound.</summary>
             public double[] BladePitch;
+
+            /// <summary>The angle from a magnet's edge to blade 0 the way the rotor turns, rad; null without a clocking bound.</summary>
+            public double[] PoleClocking;
         }
     }
 }

@@ -18,7 +18,7 @@ Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill so
 | φ | The plastic's strength at a strike's rate | **missing law** | Glass-filled nylon is 11 % stronger a decade of strain rate. A 1 ms strike meets 1.58 times the sheet's 205 MPa, a 10 µs one 1.80 times. |
 | St | A 3.5 mm stone (every field soil, 1 %) | **far too strong on the line** | 0.06 g for 2–12 µs. The line breaks the blade at 17–40 mm from the hub. By hand it chips the pointed apex (1.4 mm) and nicks the edge 0.1–0.5 mm. |
 | St | An 11 mm stone (the track, the yard, crater spoil) | **right in kind, wrong in place** | 1.85 g for 30–130 µs breaks the blade where it hits, from the tip to about 70 mm at grinding speed. The line agrees there, and puts every stone at one radius. |
-| G | A grind on real ground | **follows** | Field soils: nicks and wear, and the motor's heat ends it (2–85 s by the feed, w27-grinding §5.2). The track and the yard: a blade cut every 0.1 s, the props spent in about 0.6 s. Crater spoil: 0.2 s. Rubble: the first pass. |
+| G | A grind on real ground | **follows** | Field soils: nicks and wear, and the motor's heat ends it (2–85 s by the feed, w27-grinding §5.2; as flown the gap's dirt ends it first, in 0.64–1.34 s, until unit 1.11a: w27-dirt.md). The track and the yard: a blade cut every 0.1 s, the props spent in about 0.6 s. Crater spoil: 0.2 s. Rubble: the first pass. |
 | S | A wall met nearly edge-on | **too weak** (design S holds, with one more branch) | On three blades the line still leaves the tips at 122.7–125.6 mm against faces at 15–120 mm. A blade bends over a face only within its flap: 1.4 mm of bite at sin β 0.07. Past that the face's push along the span folds it and it snaps 10–16 mm inside the face for under 1 J. |
 | S | The crush's friction | **too strong** | The line charges the face's final force over the tip's whole arc: 11.6 J for a 3 mm bite at 4,516 rpm, where the section under crush pays 4.9 J. With the bend's slide this is what asked 35.1 J of a rotor holding 6.9 J. |
 | B | A root break on three blades | **correct as is** | Thrust 0.75–0.76, pull 219–392 N (the hand: 244 N at 7,768 rpm), upset 0.7–1.4°, all 24 flights held. That is the true answer for a drone with this headroom. |
@@ -30,6 +30,8 @@ Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill so
 | C | A stopped blade driven end-on | **missing law** | The blade is judged in bending only. As a column it carries 31 N (61 N without its apex). In dry soil the tip spears 22–72 mm and the blade survives; on asphalt it loses its apex and folds, and breaks at 111–123 mm if driven on. |
 
 **In short.** One principle covers every strike: a load bends the blade only as far as bending travels in the time it acts, against the strength the plastic has at that rate. A stone is a nick. A track's gravel, a branch or a wall still break blades, and a wall now cuts them back to its face instead of chipping them. The rotor that a real strike stops is tried by its ESC against a timeout the source gives; the sim flies that rule from the rotor's own angle.
+
+**Corrected 2026-12-25 (`docs/reviews/w27-dirt.md`).** Where this note says the motor's heat ends a grind on a field soil (the verdict G, §2.4, §2.5, §6), it does not count the gap. As flown on the line (model 128) the gap's dirt packs after 69 g of carved crust, 0.64–1.34 s into a grind at 0.1 m/s, and stops the rotor cold before any heat. Heat ends the grind once unit 1.11a replaces the dirt law. The heat's times quoted here are the two-blade sheet's: on three blades `w27_grinding.py` prints 66–73 s for 77–85 s, 13.5–14.9 s for 16–17 s and 1.9–2.0 s for 2.0–2.2 s.
 
 ## 1. The principle: how far a load reaches in the time it acts
 
@@ -132,14 +134,14 @@ A rotor milling 20 mm deep. The stones met a second are the stone fraction times
 | crater spoil | 10 % of 11 mm | 28 | the same | **0.2 s** (0.07 s) | the blades |
 | rubble | 60 % of 35 mm | | a hard face | the first pass | the blades |
 
-A feed of 0.1 m/s cannot last 12 s: that is 1.2 m of sink. A grind's real feed comes in bursts of centimetres, so on a field soil the props come out nicked and a little short, and the motor's heat or the ESC's stop decides. On the track the props are gone before the motor is warm. This is the pilot's "they get damaged … or they break", by the ground.
+A feed of 0.1 m/s cannot last 12 s: that is 1.2 m of sink. A grind's real feed comes in bursts of centimetres, so on a field soil the props come out nicked and a little short, and the motor's heat or the ESC's stop decides (with unit 1.11a; on the line the gap's dirt decides first: the correction above). On the track the props are gone before the motor is warm. This is the pilot's "they get damaged … or they break", by the ground.
 
 ### 2.5 A landing in grass, a tipped landing, the upturned drone
 
 - **A landing in grass.** The discs stay above the soil; the stems are the stems' law. No stone is met.
 - **A tipped landing with the rotors turning** (the idle's 1,094 rpm, tip speed 14.5 m/s). A 3.5 mm stone bounces off the edge (the elastic branch) and leaves nothing. An 11 mm stone at 14 m/s carries a fifth of the impulse it has at 5,315 rpm; by the same law it breaks only the outer stations.
 - **Braked or stopped rotors** meet no stone: a stone is met by a turning blade's pass. Their case is §8.
-- **The upturned drone with the throttle held** is the grind of §2.4 on whatever it lies on.
+- **The upturned drone with the throttle held** is the grind of §2.4 on whatever it lies on. On the line its gaps pack within a second and its rotors stop cold (w27-dirt.md §7.3).
 
 ## 3. The wall, on three blades
 
@@ -266,7 +268,7 @@ Nothing else is drawn. The outcome of a jam is computed from where the rotor sto
 
 - The ESC unit's reviewer found the same from their own reading: nothing lost at H 9 with 104–110 A, and 58–67 % lost from the hover's speed.
 - **Held on the face first**, at 4,516 rpm and duty 0.45: caught from 100, 63, 31, 11, 1 and 0 % of positions after 0, 1, 2, 3, 4 and 5 ms. A rotor the wall or the soil holds for 5 ms is always lost. That is the pilot's motor going "out of order" in a grind.
-- **Caught late**, the register jumps: a sector taken in 4.0 ms at 4,516 rpm gives ¾ × 2,531 + 8,000 = 9,898 ticks, H 38. The limit falls to 21 % and the next timeout is 19.5 ms, so a caught rotor climbs back under the staircase.
+- **Caught late**, the register jumps: a sector taken in 4.0 ms at 4,516 rpm gives ¾ × 2,531 + 8,000 = 9,898 ticks, H 38. The limit falls to 21 % and the next timeout is 16.3 ms, so a caught rotor climbs back under the staircase.
 - **The current of a stopped rotor is the commanded stall current** for the wait, 1.5–4.6 ms: 13 J into the winding at 250 A. Harmless to the motor; it is the torque that frees the rotor.
 
 ### 5.4 The wall touch, by hand
@@ -290,6 +292,34 @@ The test goes off `known-red.txt` with whichever lands second, and its note is c
 | The 348 rpm hang on a 15 V pack | **no.** It is a true fixed point of the staircase, 1.1 % under a step. What breaks it on a real ESC is the scatter of its period measure, which would be a new drawn parameter with no published bound. Named, not built. |
 | Demag (a stopped rotor's commutation under 100–240 A) | **no** (*assumed* small: the comparator is taken to read true once the phase current has decayed, tens of microseconds) |
 | BLHeli_S's `Pwm_Limit` climbing 16 of 255 between run 6's resets in the startup | **no.** A stuck start on it is held to 25–41 of 255, flown as 25. Named. |
+
+### 5.6 What the source corrected as 1.9e was built
+
+The hand's section 7 prints each of these; sections 5.1 to 5.5 above keep the design's figures.
+
+1. **The next timeout is held to 16.32 ms.** §5.3's caught-late rotor (H 38) waits that, not the design's 19.5 ms: the timer's high byte stops at 0xFF (`Timing.asm` 708–734).
+2. **How slow one sector may be depends on H's rounding.** 16.6 times its last holds only where H is whole. It is 15.2 at 4,516 rpm, 14.6 at 7,768 and 13.4 at 11,912.
+3. **A caught rotor can be lost at its next zero cross.** One that stands just before a zero cross meets it in time while it barely turns; the register then still expects a fast rotor. So §5.3's shares, which ask only for the first zero cross, are 28.5 % and 20 % where it has 30 % and 24 %; the others stand.
+4. **The run's first limit is 5 of 255 on this motor, not 9** (§5.5's third row). The law is as written, but at 2 % of duty the motor's own loss leaves it near 320 rpm, H over 127, on any pack voltage. It lasts to the run's second zero cross.
+5. **The 37.5° are the register's before the last commutation** (the timers are reloaded one wait ahead, `Timing.asm` 745–866), the timeout the register's after it. The startup averages the last two commutations' time together, in 16 bits (94–139), so Bluejay's register leaves the startup at up to twice the rotor's, and the initial run brings it down.
+
+**Assumed or left out, by 1.9e:** a commutation is booked at its zero cross, not 7.5° later; the timers' 1 µs reductions are dropped; a start's blind commutations keep a held rotor's times. BLHeli_S's return from a stop is taken as long as Bluejay's 0.304 s.
+
+**Not built: a zero cross before the scan opens.** The scan opens at 37.5° of the register's 60°, 0.625 of its sector. The sim takes an earlier zero cross when it comes.
+
+- **What the firmware's run does with one** is its demagnetisation path. The first read already finds the comparator right, so `Flag_Demag_Detected` stays set. The read is refused until the 15° timeout, and the commutation comes up to 15° late with a stale register (`Timing.asm` 598–666, 745–777). Each such commutation raises the demag metric, which advances the timing (367–387) and at its threshold turns every FET off (803–849). A late commutation also costs torque, which the DC model has no term for. So it is that machinery or nothing, and it is named here and not built.
+- **In the initial run** the flag is cleared (608–609) and the zero cross is taken as the scan opens. Bluejay's start brings a few, at 0.615, 1 % of a sector early; no limit or time moves by it.
+- **How soon one comes**, over the register's sector, at 25.2 V and full command, with no air on the prop (*derived*, the least over the sector's and the revolution's places; `w27_strikes.py`, section 7):
+
+| Rotor | Caught from a stop at 600 rpm | 1,094 rpm (the idle) | 4,516 rpm | 7,768 rpm | Speeding up from the idle |
+|---|---|---|---|---|---|
+| Sound, 8.0e-5 kg·m² | **0.615** | 0.632 | 0.664 | 0.712 | 0.832 |
+| Its least draw, −3 % | **0.614** | 0.631 | 0.664 | 0.712 | 0.829 |
+| 4e-5 (blades lost) | **0.579** | **0.600** | 0.647 | 0.720 | 0.751 |
+| 3e-5 | **0.559** | **0.586** | 0.639 | 0.713 | 0.714 |
+| 2e-5 (most of the prop lost) | **0.531** | **0.557** | **0.624** | 0.705 | 0.657 |
+
+So a sound rotor from the idle up never outruns its register, though the margin is 1 %. One stopped from under the idle can, and so can one that has lost most of its prop: there the sim's ESC keeps a rotor in step a little better than the real one. `EscCatchTests.OnlyALightRotorOutrunsTheScan` counts them.
 
 ## 6. The firmware before 0.21, and D-183
 
@@ -317,7 +347,7 @@ The test goes off `known-red.txt` with whichever lands second, and its note is c
 
 1. The flown firmware stays Bluejay 0.21.0's defaults. `esc_disarm` does not name a pre-0.21 behaviour.
 2. A motor "fails" or is "out of order" when it fails by heat **or its ESC has stopped it until a disarm**. `HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother` counts both, each by its cause in the log. Its owners stay 1.6c and 1.6d (a blade that bears, a rotor that mills): the grinding rotors still have to heat.
-3. With 1.9e, a turning rotor that a grind stops is lost after 2.6–16 ms, restarted at 2 %, and stopped after three starts that never ran. A grinding rotor that keeps turning draws 53 A at 0.1 m/s of feed, 78 A at 0.3 m/s and 122–162 A under full command, and a coil shorts at 77–85 s, 16–17 s and 2.0–2.2 s (w27-grinding §5.2, unchanged).
+3. With 1.9e, a turning rotor that a grind stops is lost after 2.6–16 ms, restarted at 2 %, and stopped after three starts that never ran. A grinding rotor that keeps turning draws 53 A at 0.1 m/s of feed, 78 A at 0.3 m/s and 122–162 A under full command, and a coil shorts at 77–85 s, 16–17 s and 2.0–2.2 s (w27-grinding §5.2, unchanged; on three blades 66–73 s, 13.5–14.9 s and 1.9–2.0 s, and on the line the gap's dirt stops the rotor before any of them: w27-dirt.md).
 4. Bluejay 0.20.0's start may be added as a third rule set, compared and not flown, if the pilot's kit is ever found to carry it.
 
 ## 7. The window between rest and the first pass

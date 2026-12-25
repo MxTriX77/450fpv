@@ -100,6 +100,11 @@ namespace Fpv450.Sim.Flight
     ///   the run loop's minimum speed, or a start that never turns it, has every FET off for the restart's pause and a new start;
     ///   the failed starts its firmware allows stop it until a disarm. So a held motor draws the start's few amps and is given up,
     ///   and a load past the torque's peak under the limit stops its rotor. Null (PropulsionSpec.Esc), model 124's ESC bit for bit.
+    /// - the ESC's clock (EscTiming, w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5): the zero crosses it commutates on sit at fixed
+    ///   angles of the rotor, one a sector (MotorAsymmetry's pole clocking places them), and from each to the next it averages its period
+    ///   register, which sets how long it waits for the one after and, once an electrical revolution, its limit by speed. So a rotor a
+    ///   strike stops is not lost there: its ESC still drives it, and it is caught or lost by where it stopped, what holds it and the torque
+    ///   its motor makes. EscFirmware.PeriodRegister off, 1.6a's ESC: lost the instant it is under the minimum speed.
     /// - the prop: T = k_T(rpm)·f_T(J)·ω² and Q = κ·k_T·q(rpm)·f_Q(J)·ω², drone.json's published tables of the
     ///   static coefficients against rpm (C_T rises with rpm) and against the advance ratio J = V_a/(n·D) of the
     ///   axial inflow through the disc (the forward-flight derate, PHB-03): never a flat factor. A descending rotor
@@ -225,6 +230,28 @@ namespace Fpv450.Sim.Flight
         readonly int[] _commutations = new int[4], _failedStarts = new int[4];
         readonly double[] _turned = new double[4], _waited = new double[4], _pause = new double[4], _motorAmps = new double[4], _lostAmps = new double[4];
         int _runsLost, _startsFailed, _escsStopped;
+
+        // An ESC's clock on its rotor (EscFirmware.PeriodRegister, w27-pilot-flight 1.9e), in place of _commutations, _turned and _waited's
+        // counts in a start and a run:
+        // - Commutations since the start began, held to the run's first revolution and one more once it runs, so their count over 6 is
+        //   the run loop's place (run 1 to run 6)
+        // - Turned, how far the rotor stands past the last zero cross's place, in sectors (0-1; under 0 where a contact turned it back),
+        //   and Waited, the time since that zero cross, s
+        // - Register, Comm_Period4x in its ticks, and Last, the last commutation's time in them, which the startup adds to the next one's;
+        //   Limit, Pwm_Limit_By_Rpm of 255; Wait, the time the next zero cross may take, s
+        // - Angle, the rotor's angle as its last sub-step left it, rad
+        struct EscTiming
+        {
+            public int Commutations, Register, Last;
+            public double Limit, Turned, Waited, Wait, Angle;
+        }
+
+        // Each one's now and as the step began, with the rotor's speed then (rad/s) and the step's time so far (s): a strike that held its
+        // rotor back is timed again from there (Retime). The sectors a radian of the rotor has, and each rotor's pole clocking, rad.
+        readonly EscTiming[] _timing = new EscTiming[4], _timingAt = new EscTiming[4];
+        readonly double[] _speedAt = new double[4], _sectors = new double[4], _clocking = new double[4];
+        double _stepTime;
+        bool Timed => _esc != null && _esc.PeriodRegister;
 
         /// <summary>A three-phase short's braking torque over the run loop's two-phase short at zero duty, which the DC model's
         /// Ke and R describe (derived: sinusoidal back-EMF E a phase, no inductance; all three phases shorted dissipate
@@ -369,6 +396,8 @@ namespace Fpv450.Sim.Flight
                 EscRules(m.EscDisarm, spec.Esc, _polePairs[i], out _runExitSpeed[i], out _stopCountExit[i], out _brakeAt[i]);
                 if (spec.Esc != null) _minimumSpeed[i] = spec.Esc.MinimumErpm / _polePairs[i] * (TwoPi / 60);
                 _periodTicks[i] = 4 * TwoPi / (6 * _polePairs[i]) / CommutationTick;
+                _sectors[i] = 6 * _polePairs[i] / TwoPi;
+                if (draws?.PoleClocking != null) _clocking[i] = draws.PoleClocking[i];
                 if (draws == null) continue;
                 _unbalance[i] = draws.Unbalance[i];
                 _unbalanceAngle[i] = draws.UnbalanceAngle[i];
@@ -666,6 +695,28 @@ namespace Fpv450.Sim.Flight
             }
         }
 
+        /// <summary>Each ESC's period register, and the time since its last zero cross, 16 bits a corner, rear right lowest, in ticks of
+        /// 0.5 µs, the time held at 0xFFFF; 0 for one out of its start and its run, and without the register's rules (StepTrace.EscPeriod,
+        /// EscWait).</summary>
+        public ulong EscPeriods
+        {
+            get
+            {
+                ulong all = 0;
+                for (int i = 0; Timed && i < 4; i++) if (Turning(i)) all |= (ulong)_timing[i].Register << (16 * i);
+                return all;
+            }
+        }
+        public ulong EscWaits
+        {
+            get
+            {
+                ulong all = 0;
+                for (int i = 0; Timed && i < 4; i++) if (Turning(i)) all |= (ulong)DetMath.Min(LongestPeriod, _timing[i].Waited / CommutationTick) << (16 * i);
+                return all;
+            }
+        }
+
         /// <summary>The step's ESC events (bit 1 &lt;&lt; corner): the running rotors lost under drive, the starts that failed and the ESCs
         /// stopped until a disarm.</summary>
         public int RunsLost => _runsLost;
@@ -925,6 +976,7 @@ namespace Fpv450.Sim.Flight
                 _amps2[i] = 0;
             }
             _runsLost = _startsFailed = _escsStopped = 0;
+            Retime(s);
         }
 
         // The packs' step (w26-air-and-battery 1.2, design 2.6): each pack's coefficients from its charge and temperature, and the
@@ -1076,10 +1128,12 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>
         /// Rotors already turning under their ESCs before the first sub-step (a flight begun flying, FlightSetup.StartFlying; a bench's
-        /// rotors set turning): each ESC whose rotor turns at its firmware's run minimum or faster is in its run, its start done and none
-        /// failed. Without this call an ESC armed on a turning rotor does its whole start, as the firmwares do. Returns the rotors
-        /// their run does not hold at the state's command (bit 1 &lt;&lt; corner): one under the minimum, left to its start, or one whose
-        /// speed's power limit is under its command. Nothing, and 0, without a firmware (PropulsionSpec.Esc null).
+        /// rotors set turning): each ESC whose rotor turns faster than its firmware's run minimum is in its run, its start done and none
+        /// failed, its clock where a rotor that has turned so for long has it (RunFrom: its register the speed's, the rotor as far past
+        /// its last zero cross as its angle has it). Without this call an ESC armed on a turning rotor does its whole start, as the
+        /// firmwares do. Returns the rotors their run does not hold at the state's command (bit 1 &lt;&lt; corner): one at or under the
+        /// minimum, left to its start, or one whose power limit, the register's, is under its command. Nothing, and 0, without a
+        /// firmware (PropulsionSpec.Esc null).
         /// </summary>
         public int StartRunning(in FlightState s)
         {
@@ -1087,14 +1141,14 @@ namespace Fpv450.Sim.Flight
             for (int i = 0; _esc != null && i < 4; i++)
             {
                 double w = s.RotorSpeed[i];
-                if (w >= _minimumSpeed[i])
+                bool runs = w > _minimumSpeed[i];
+                if (runs)
                 {
-                    _mode[i] = EscMode.Run;
-                    _commutations[i] = Ran;
+                    RunFrom(i, w, s.RotorAngle[i]);
                     _turned[i] = _waited[i] = 0;
                     _failedStarts[i] = 0;
                 }
-                if (w < _minimumSpeed[i] || ModeLimit(i, w) < s.EscCommand[i]) unheld |= 1 << i;
+                if (!runs || ModeLimit(i, w) < s.EscCommand[i]) unheld |= 1 << i;
             }
             return unheld;
         }
@@ -1336,8 +1390,9 @@ namespace Fpv450.Sim.Flight
                 if (!driving)
                 {
                     // Disarmed: a run stays in its loop until the disarm's rule leaves it; a start sees the zero throttle within an
-                    // electrical revolution and leaves at once; a pause and a stop are over.
+                    // electrical revolution and leaves at once; a pause and a stop are over (by its clock, a stop after StopClear).
                     if (_mode[i] != EscMode.Run) _escOff |= bit;
+                    if (_mode[i] == EscMode.Stopped && _esc.PeriodRegister && (_waited[i] += h) < _esc.StopClear) continue;
                     if ((_escOff & bit) != 0) _mode[i] = EscMode.Off;
                     _failedStarts[i] = 0;
                     continue;
@@ -1348,7 +1403,11 @@ namespace Fpv450.Sim.Flight
                     // StartRunning's).
                     Rest(i, _esc.ArmPause);
                 }
-                if (_mode[i] == EscMode.Stopped) continue;
+                if (_mode[i] == EscMode.Stopped)
+                {
+                    _waited[i] = 0;
+                    continue;
+                }
                 if (_mode[i] == EscMode.Pause)
                 {
                     if (_waited[i] < _pause[i])
@@ -1359,7 +1418,9 @@ namespace Fpv450.Sim.Flight
                     _mode[i] = EscMode.Startup;
                     _commutations[i] = 0;
                     _turned[i] = _waited[i] = 0;
+                    _timing[i] = new EscTiming { Register = EscFirmware.SlowestHigh << 8, Limit = _esc.StartLimit, Turned = Phase(i, s.RotorAngle[i]), Angle = s.RotorAngle[i] };
                 }
+                if (_esc.PeriodRegister) continue; // its clock follows the rotor as it turns (Follow, after the rotor's sub-step)
                 if (_mode[i] == EscMode.Run && _commutations[i] >= Ran)
                 {
                     // Under the minimum speed it is lost: by run6_check_speed while its next zero cross still comes within the run's
@@ -1400,6 +1461,158 @@ namespace Fpv450.Sim.Flight
         // stalls there: BLHeli_S 4483, Bluejay's normal_run_checks, 959).
         int Ran => _esc.StartupCommutations + _esc.InitialCommutations + 6;
 
+        /// <summary>
+        /// An ESC already in its run on a rotor turning at speed (rad/s) at angle (rad), as one that has turned so for long leaves it:
+        /// its start over, its register the speed's and the limit by speed read from it, the rotor as far past its last zero cross
+        /// as its angle has it. It begins at the run loop's run 6's end, a revolution's first commutation next, so it next reads its limit at the
+        /// second zero cross. For a rotor that begins turning (StartRunning's); at or under the run's minimum speed no
+        /// run holds it and nothing is set: the ESC does its start.
+        /// </summary>
+        void RunFrom(int i, double speed, double angle)
+        {
+            if (!(speed > _minimumSpeed[i])) return;
+            _mode[i] = EscMode.Run;
+            _commutations[i] = Ran;
+            int register = (int)(speed * LongestPeriod > _periodTicks[i] ? _periodTicks[i] / speed : LongestPeriod);
+            double past = Phase(i, angle);
+            _timing[i] = new EscTiming
+            {
+                Commutations = Ran, Register = register, Limit = PowerLimit(register >> 8, (int)FullLimit, _esc.RunSlope), Wait = Wait(register, register),
+                Turned = past, Waited = past / (speed * _sectors[i]), Angle = angle,
+            };
+        }
+
+        // Whether an ESC's clock runs on its rotor: in its start, and in its run loop (driving, or disarmed and not yet out of it).
+        bool Turning(int i) => _mode[i] == EscMode.Startup || _mode[i] == EscMode.InitialRun || _mode[i] == EscMode.Run && (_escOff & (1 << i)) == 0;
+
+        // How far a rotor at angle (rad) stands past a zero cross's place, in sectors, 0-1.
+        double Phase(int i, double angle)
+        {
+            double sectors = (angle + _clocking[i]) * _sectors[i];
+            return sectors - (int)sectors;
+        }
+
+        // The time a run waits for the zero cross after one at which the register went from before to after: the commutation, its advance and
+        // the scan's delay were set from the register before it (setup_comm_wait's and wait_for_comm's reloads, Timing.asm 745-866), the scan's
+        // timeout from the register after it.
+        double Wait(int before, int after) =>
+            _esc.ScanShare * before * CommutationTick + DetMath.Min(_esc.TimeoutStep * (after >> 8), _esc.TimeoutLongest);
+
+        // An ESC's clock over a sub-step of h seconds in which its rotor turned turn (rad): the run it loses, or the start's blind commutation.
+        void Follow(int i, double turn, double h, bool driving)
+        {
+            ref EscTiming t = ref _timing[i];
+            if (!Advance(i, ref t, turn * _sectors[i], h))
+            {
+                if (!driving)
+                {
+                    // Out of the run loop at zero throttle: a normal stop, every FET off or the brake on stop's on.
+                    _escOff |= 1 << i;
+                    if (_brakeAt[i] < double.PositiveInfinity) _escBrake |= 1 << i;
+                }
+                // Late, it counts as its firmware counts it, and in the run's first revolution as a failed start; under the minimum speed it never does.
+                else if (!(t.Waited > t.Wait)) Lose(i, false, ref _runsLost);
+                else if (t.Commutations < Ran) Lose(i, true, ref _startsFailed);
+                else Lose(i, _esc.CountsLostRuns, ref _runsLost);
+                return;
+            }
+            if (_mode[i] == EscMode.Run) return;
+            // A start's zero cross that does not come is timed out, and the ESC commutates blind; the rotor's next one stays where it is.
+            double timeout = _mode[i] == EscMode.Startup ? _esc.StartupTimeout : _esc.InitialTimeout;
+            if (t.Waited < timeout) return;
+            Commutate(i, ref t, timeout);
+            t.Waited -= timeout;
+        }
+
+        // The rotor turns sectors on (or back) in seconds, at one rate: each zero cross it passes, at its time, is a commutation. False as the
+        // run is lost: a zero cross later than its wait (Waited past Wait), or the register past the minimum speed at a revolution's end.
+        bool Advance(int i, ref EscTiming t, double sectors, double seconds)
+        {
+            double each = sectors > 0 ? seconds / sectors : 0;
+            while (t.Turned + sectors >= 1)
+            {
+                double on = 1 - t.Turned, time = t.Waited + on * each;
+                if (_mode[i] == EscMode.Run && time > t.Wait)
+                {
+                    t.Waited = time;
+                    return false;
+                }
+                sectors -= on;
+                seconds -= on * each;
+                t.Turned = t.Waited = 0;
+                if (!Commutate(i, ref t, time)) return false;
+            }
+            t.Turned += sectors;
+            t.Waited += seconds;
+            return _mode[i] != EscMode.Run || !(t.Waited > t.Wait);
+        }
+
+        // A commutation, time seconds after the last. In run 2 the limit by speed is set first, from the register as the last left it
+        // (Bluejay.asm 845, before 848; not in the startup). Then the register takes this commutation's time (calc_next_comm_period, Timing.asm 141-217,
+        // the same in BLHeli_S, 2016-2085, by the firmware's own integers): in the startup the last two commutations' time together, in 16 bits
+        // (94-139; the first has none before it, and one past 16 bits alone reads 0xFFFF); else 3/4 of it and the whole time at 8 and more in
+        // its high byte (7/8 and a half in the initial run), 7/8 and a half from 4 to 7, 15/16 and a quarter below.
+        // A zero cross that comes before the scan for it opens is taken when it comes. The firmware's run takes it for a demagnetisation: it commutates
+        // up to 15 degrees late, advances its timing and in the end cuts its power (Demag_Detected_Metric, Timing.asm 799-849), none of which this model
+        // has; a sound rotor from the idle up never brings one (docs/reviews/w27-strikes.md section 5.6, EscCatchTests).
+        // The run's end of a revolution, run 6: the failed starts forgotten, and false past the minimum speed (957-988).
+        bool Commutate(int i, ref EscTiming t, double time)
+        {
+            int n = ++t.Commutations, startup = _esc.StartupCommutations, start = startup + _esc.InitialCommutations, before = t.Register, high = before >> 8;
+            if (n > startup && n % 6 == 2)
+                t.Limit = n <= start ? PowerLimit(high, _esc.InitialNumerator, _esc.InitialSlope) : PowerLimit(high, (int)FullLimit, _esc.RunSlope);
+            int ticks = (int)DetMath.Min(LongestPeriod, time / CommutationTick), after;
+            if (n <= startup) after = ticks < (int)LongestPeriod ? before - (before >> _esc.StartupShift) + ((ticks + t.Last) & 0xFFFF) : ticks;
+            else
+            {
+                ticks &= 0x7FFF; // the 48 MHz MCU's timestamps are 15 bits
+                after = high >= 8 && n > start ? before - (before >> 2) + ticks : high >= 4 ? before - (before >> 3) + (ticks >> 1) : before - (before >> 4) + (ticks >> 2);
+            }
+            t.Last = ticks;
+            t.Register = after < (int)LongestPeriod ? after : (int)LongestPeriod;
+            t.Wait = Wait(before, t.Register);
+            if (_mode[i] != EscMode.Run) _mode[i] = n < startup ? EscMode.Startup : n < start ? EscMode.InitialRun : EscMode.Run;
+            if (n < Ran || n % 6 != 0) return true;
+            t.Commutations = Ran;
+            _failedStarts[i] = 0;
+            return t.Register >> 8 < EscFirmware.SlowestHigh;
+        }
+
+        /// <summary>
+        /// The ESCs' clocks after the step's strikes (FlightCore, for the step's record; BeginStep, for any rotor set since). The strikes
+        /// (PropStrikes) may have held a rotor back at the angle where its blade met what stopped it, behind where its sub-steps had
+        /// turned it: its ESC's clock runs again over the last step, along the way the rotor went. The time to that angle is its share of
+        /// the way. What is left of the step is the contact's own resolution and not time the rotor was held, where it turned as the
+        /// step began and stands now (it stops as the step ends); a rotor that began the step at rest, or turns on, waited it whole.
+        /// </summary>
+        public void Retime(in FlightState s)
+        {
+            if (!Timed) return;
+            for (int i = 0; i < 4; i++)
+            {
+                ref EscTiming t = ref _timing[i];
+                double angle = s.RotorAngle[i];
+                if (angle != t.Angle && Turning(i))
+                {
+                    if (_mode[i] == EscMode.Run && _timingAt[i].Commutations >= Ran)
+                    {
+                        double flown = Ahead(t.Angle - _timingAt[i].Angle), moved = Ahead(angle - _timingAt[i].Angle);
+                        double share = !(moved > 0) ? 0 : flown > moved ? moved / flown : 1;
+                        t = _timingAt[i];
+                        if (Advance(i, ref t, moved * _sectors[i], share * _stepTime) && (s.RotorSpeed[i] > 0 || !(_speedAt[i] > 0))) t.Waited += (1 - share) * _stepTime;
+                    }
+                    else t.Turned = Phase(i, angle);
+                    t.Angle = angle;
+                }
+                _timingAt[i] = t;
+                _speedAt[i] = s.RotorSpeed[i];
+            }
+            _stepTime = 0;
+        }
+
+        // An angle's difference the short way, (-π, π].
+        static double Ahead(double turn) => turn > Pi ? turn - TwoPi : turn <= -Pi ? turn + TwoPi : turn;
+
         // Every FET off for pause seconds, then a start.
         void Rest(int i, double pause)
         {
@@ -1427,6 +1640,13 @@ namespace Fpv450.Sim.Flight
         {
             if (_mode[i] == EscMode.Off || _mode[i] == EscMode.Pause || _mode[i] == EscMode.Stopped) return 0;
             if (_mode[i] == EscMode.Startup) return _esc.StartLimit / FullLimit;
+            if (_esc.PeriodRegister)
+            {
+                // The register's, held in the initial run to Pwm_Limit; the run's first commutations keep the initial run's.
+                double limit = _timing[i].Limit;
+                if (_mode[i] == EscMode.InitialRun) limit = DetMath.Min(limit, _esc.StartLimit + _esc.StartRamp * ((_timing[i].Commutations - _esc.StartupCommutations) / 6));
+                return limit / FullLimit;
+            }
             int initial = _commutations[i] - _esc.StartupCommutations;
             if (initial > _esc.InitialCommutations) return SpeedLimit(i, w, (int)FullLimit, _esc.RunSlope) / FullLimit;
             int ramp = _esc.StartLimit + _esc.StartRamp * (initial / 6);
@@ -1437,8 +1657,11 @@ namespace Fpv450.Sim.Flight
         double SpeedLimit(int i, double w, int numerator, int slope)
         {
             int high = (int)(w * LongestPeriod > _periodTicks[i] ? _periodTicks[i] / w : LongestPeriod) >> 8;
-            return high == 0 ? FullLimit : DetMath.Max(_esc.StartLimit, DetMath.Min(FullLimit, slope * (numerator / high)));
+            return PowerLimit(high, numerator, slope);
         }
+
+        // set_pwm_limit_low_rpm, of 255, from the register's high byte.
+        double PowerLimit(int high, int numerator, int slope) => high == 0 ? FullLimit : DetMath.Max(_esc.StartLimit, DetMath.Min(FullLimit, slope * (numerator / high)));
 
         /// <summary>
         /// One sub-step of h seconds with the controller's duty commands (0–1); driving is false while disarmed. The
@@ -1474,7 +1697,8 @@ namespace Fpv450.Sim.Flight
                 for (int i = 0; i < 4; i++)
                 {
                     int bit = 1 << i;
-                    if ((_escOff & bit) != 0 || (s.RotorSpeed[i] >= _runExitSpeed[i] && since < _stopCountExit[i])) continue;
+                    bool turning = Timed && _runExitSpeed[i] < double.PositiveInfinity || s.RotorSpeed[i] >= _runExitSpeed[i]; // by its clock (Follow), or its speed
+                    if ((_escOff & bit) != 0 || (turning && since < _stopCountExit[i])) continue;
                     _escOff |= bit;
                     if (_brakeAt[i] < double.PositiveInfinity) _escBrake |= bit;
                 }
@@ -1617,7 +1841,13 @@ namespace Fpv450.Sim.Flight
                 s.RotorSpeed[i] = next;
                 _thrust[i] = thrust;
                 _torque[i] = torque;
+                if (Timed && Turning(i))
+                {
+                    Follow(i, (w + next) * 0.5 * h + back, h, driving);
+                    _timing[i].Angle = s.RotorAngle[i];
+                }
             }
+            _stepTime += h;
 
             _bound = bound;
             double amps0 = (voc0 - volts) * g0, amps1 = (voc1 - volts) * g1;

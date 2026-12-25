@@ -66,11 +66,11 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A held rotor draws the start's limit and is stopped
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
-- **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until a disarm (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
+- **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until 0.304 s of zero throttle, so a disarm of 0.300 s leaves it stopped (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
 
 #### Scenario: The low-rpm limit by speed
 - **WHEN** a rotor in run mode turns 1,000, 2,000, 3,000 and 4,961 rpm
-- **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 47 ms. Model 124 limits nothing and takes 31 ms, which is the known-wrong
+- **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 55 ms, the limit read from its register once a revolution (47 ms read from the speed itself, model 127's). Model 124 limits nothing and takes 31 ms, which is the known-wrong
 
 #### Scenario: A grind's heat fails a winding at its cut-through
 - **WHEN** a motor draws 79.0 A at 2,030 rpm from the air's 15 °C
@@ -128,16 +128,28 @@ A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/s
 In run mode the ESC SHALL fly its firmware's period register: updated at each commutation by the firmware's averaging, read once a revolution for the limit by speed, and the run lost when a zero cross is later than 37.5° of the register's time plus Comm_Period4x_H × 0.512 ms, or when the register passes the minimum speed. The zero crosses SHALL sit at fixed angles of the rotor, placed by `motor.pole_clocking`, drawn once a motor within one sector (the note's section 5).
 
 #### Scenario: A rotor only slowed keeps its run
-- **WHEN** a strike slows a rotor so that one sector takes 16 times its last, and 17 times
-- **THEN** the run is kept, and is lost
+- **WHEN** a rotor at 4,516, 5,580, 7,768 and 11,912 rpm slows so that one sector takes 15, 16, 14 and 13 times its last, and one time more
+- **THEN** the run is kept, and is lost: the wait is 15.19, 16.62, 14.55 and 13.43 sectors there, by the register's high byte
 
 #### Scenario: A stopped rotor is caught by where it stopped
-- **WHEN** a rotor is stopped dead and freed at once, over the clocking's range, at 4,516 rpm and duty 0.45, at 4,516 rpm and 0.25, and at the hover's 7,768 rpm
-- **THEN** it is caught from 100 %, 55 % and 30 % of positions, the timeout 4.61, 4.61 and 2.56 ms, drawing the commanded stall current until then. On model 127 every stop is lost at once, which is the known-wrong
+- **WHEN** a rotor is stopped dead and freed at once, over the clocking's range, at 4,516 rpm and duty 0.45, at 4,516 rpm and 0.25, at the hover's 7,768 rpm, and at 11,912 rpm and full duty
+- **THEN** it keeps its run from 100 %, 55 %, 28.5 % and 20 % of positions, the timeout 4.61, 4.61, 2.56 and 1.54 ms, drawing the commanded stall current until then. On model 127 every stop is lost at once, which is the known-wrong
 
 #### Scenario: A rotor held on a face is lost
 - **WHEN** a rotor stopped at 4,516 rpm and duty 0.45 is held 5 ms before it is freed
 - **THEN** its run is lost from every position, its power is off for the firmware's pause, and it starts again
+
+#### Scenario: A strike within a step
+- **WHEN** a strike stops a rotor inside a 1 ms step and holds it back at the angle where its blade met what stopped it, once, and again each step
+- **THEN** stopped once it is caught from the same share of positions as above; held back each step it is lost within its wait, and no zero cross it never reached moves its register
+
+#### Scenario: A hard hit on a wall
+- **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, its front-left rotor stopped again and again, on 23 seeds
+- **THEN** at most 10 of the flights crash on the ESC's clock, and a flight whose jam is caught replays bit for bit. On model 128 all 23 crash, which is the known-wrong
+
+#### Scenario: The clocking is drawn once and logged
+- **WHEN** a flight starts
+- **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
 Above the rest speed a blade that stands inside a face's region SHALL take its pass in the step the face comes past it by more than its frontal height (a station's span on a hard face), and a resting pair that begins in overlap SHALL begin with that overlap as its slack (the note's section 7).
@@ -185,8 +197,16 @@ A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the 
 - **THEN** each headless replay matches every record, a step allocates nothing after the first, the header's entry holds the stick and the I terms the core found, the found trim given back builds the same rotors bit for bit, and a flight begun at rest writes no entry. A stationary state that keeps the thrusts of the evaluation before it diverges at the first step on all four moving starts, which is the known-wrong
 
 #### Scenario: The goldens that armed in free fall begin flying
-- **WHEN** the powered, rain and storm goldens fly from rest over model 127's record, and then begun flying
-- **THEN** from rest each is model 127's run bit for bit; begun flying each stays at its 300 m or above through its first 2 s (290.7, 290.0 and 290.5 m from rest) and tilts 3.4°, 1.2° and 4.5° at most (21.6°, 3.1° and 54.0°)
+- **WHEN** the powered, rain and storm goldens fly from rest over model 129's record, and then begun flying
+- **THEN** from rest each is model 129's run bit for bit; begun flying each stays at its 300 m or above through its first 2 s (290.4, 289.6 and 289.0 m from rest) and tilts 3.4°, 1.2° and 4.5° at most (25.1°, 3.8° and 62.8°)
+
+#### Scenario: The ESC's clock under a flight begun flying
+- **WHEN** the same three goldens begin flying on model 127's ESC over its record, and then on the ESC's clock
+- **THEN** on model 127's ESC each is the run the start had before the clock, bit for bit; on the clock the rotors keep those bits until the script first takes them under the limit by speed, 6 s in, and the flights then part by 0.12, 0.10 and 0.04 m at most
+
+#### Scenario: The clock begun at any angle of the rotor
+- **WHEN** a rotor turns at the stationary speed of a duty of 0.43, and of 0.08 where the limit by speed is under full, at 0, 0.05, 1.0 and 2.5 rad, and its ESC is said to run
+- **THEN** it is in its run 50 ms on, a sub-step moves its speed by under 1e-9 of it and 50 ms by the packs' sag alone
 
 #### Scenario: An ESC armed on a turning rotor
 - **WHEN** a rotor turns at the stationary speed of a duty of 0.43 and its ESC is armed at that duty
@@ -202,3 +222,22 @@ A drone that a crash leaves on its back with its rotors turning under throttle S
 #### Scenario: Armed from rest on its back
 - **WHEN** the same drone lies fallen on its back at rest and is armed with the throttle left down for 30 s
 - **THEN** each rotor the ground holds is tried three times and stopped by its ESC within 4.91 s of the arm, its windings stay within 1 K of the air, no coil shorts and no motor fails. Model 124's ESC stops nothing and drives the held rotors at ten times the current or more, which is the known-wrong
+
+### Requirement: The dirt in a motor's gap rubs by the bell's spin and does not bind a turning rotor
+Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves or its bell scrapes, by the note's share, and a wet or saturated soil SHALL give none (`docs/reviews/w27-dirt.md` section 3). The gap SHALL keep at most its loose fill. A full gap SHALL drag μ·m·ω²·r̄·r_s, its heat going into the motor, and SHALL NOT bind a turning rotor (section 4). A plastic soil that a bell's own load presses into the gap SHALL drag by its cohesion while the bell bears, and a stopped rotor SHALL keep it against its ESC's start (section 5). Each literal below is printed by `tools/flightbench/handcalc/w27_dirt.py`.
+
+#### Scenario: A carve's dust reaches the gap
+- **WHEN** a rotor carves 10 g of dry crust, and 10 g of saturated crust
+- **THEN** 476.2 µg enters its gap from the dry crust and nothing from the saturated. On model 128 70.7 mg enters from either at 20 mm deep, which is the known-wrong
+
+#### Scenario: A full gap rubs by the square of the speed
+- **WHEN** a gap full of dry crust's dust (635.5 mg) turns at 2,030, 5,140, 7,768 and 11,912 rpm, and stands still
+- **THEN** it drags 0.0042, 0.0268, 0.0612 and 0.1439 N·m and nothing at rest, and ten more fills leave its mass the same. On model 128 it drags 0.453 N·m at every speed and packs on to 1.850 N·m, which is the known-wrong
+
+#### Scenario: A grind outlasts its dirt
+- **WHEN** a rotor at the hover's command mills dry crust 20 mm deep at 0.1 m/s of feed for 10 s with its gap full
+- **THEN** it turns within 110 rpm of its clean speed and is never bound. On model 128 the gap packs 0.64 to 1.34 s into the grind and the rotor stops, which is the known-wrong
+
+#### Scenario: A plastic soil holds a stopped rotor
+- **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track
+- **THEN** the sod enters and drags 0.041 N·m while the bell bears, and the track does not enter. A stopped rotor whose gap is full of saturated burnt-field soil (0.068 N·m) is not turned by Bluejay 0.21's start and is turned by BLHeli_S 16.7's

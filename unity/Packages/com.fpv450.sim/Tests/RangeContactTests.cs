@@ -651,7 +651,9 @@ namespace Fpv450.Sim.Tests
         // gyro (w26-pid-wobble 1.2): on the board's gyro seed 1's flight at 5.42 m in model 100's contacts meets V01_M's twigs with
         // its canister first, breaks leg_fl at step 14553 and logs no tunnel. Since model 119 (w27-pilot-flight 1.5) each flies model
         // 117's air too (WindSetup.Gaussian), the air that found it: in the cascade's Severe field model 100's contacts log no tunnel at
-        // 0x450F 5.40 m, seed 4 5.36 m or seed 1 5.42 m (seed 1 no longer reaches the cable there), so those flights test nothing.
+        // 0x450F 5.40 m, seed 4 5.36 m or seed 1 5.42 m (seed 1 no longer reaches the cable there), so those flights test nothing. Since model
+        // 129 (1.9e) each flies model 127's ESC too (GoldenFlights.WithModel127sEsc): on its clock the motors spin up some 45 ms later, and seed 3's
+        // flight at 5.58 m breaks its legs first and logs no tunnel in model 100's contacts.
         [TestCase("", "RollOff", 0UL, 540, "skid_left through L03_medium cable")]
         [TestCase("", "RollOff", 4UL, 536, "skid_left through L03_medium cable")]
         [TestCase("", "RollOff", 3UL, 558, "arm_fr through L03_medium cable")]
@@ -664,7 +666,11 @@ namespace Fpv450.Sim.Tests
                 c.RollOff = laws.Contains("RollOff");
                 c.SupportByDepth = laws.Contains("SupportByDepth");
                 c.ClampedTube = laws.Contains("ClampedTube");
-            }, s => s.Gyro = null);
+            }, s =>
+            {
+                s.Gyro = null;
+                GoldenFlights.WithModel127sEsc(s);
+            });
             string at = $"{cm / 100.0:F2} m: {through}";
             Assert.That(Fly(before).Tunnels, Does.Contain(at), $"without {law}: model 100's tunnel");
             Assert.That(Fly(before + "," + law).Tunnels, Does.Not.Contain(at), $"{law} closes it");

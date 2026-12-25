@@ -894,10 +894,10 @@ namespace Fpv450.Sim.Tests
         // The known-wrong, model 29's prop crash, ends a strike faster than 3 m/s along the normal.
         // On the ESC its file names, by its firmware. From 1.6a to w27-pilot-flight 1.10 it was red there: begun at rest in the air,
         // the drone passed 13 mm off the face where the touch was asked and struck 0.57 s later, 1.34 m further along, side-on at
-        // the next edge: 1.15 m/s along that contact's normal with the body closing at 0.05 m/s, five jams, and its ESC lost the
-        // run. Begun at its hover the touch is the one the scenario asks, on the face at 0.08 m/s (at most 0.1 asked): 6 passes
-        // that cut both blades to 119.9 mm, no jam, so no ESC rule acts, on either ESC. A jam on masonry, the hard side-on hit,
-        // is no longer flown here: it is its own case, begun at rest, with the ESC's rules (1.9c, 1.9e).
+        // the next edge: 1.15 m/s along that contact's normal with the body closing at 0.05 m/s, five jams. Begun at its hover the
+        // touch is the one the scenario asks, on the face at 0.08 m/s (at most 0.1 asked): a few passes that cut both blades, no
+        // jam, so no ESC rule acts. A jam on masonry, the hard side-on hit, is the case below, begun at rest, with the ESC's clock
+        // (1.9c, 1.9e).
         [Test]
         public void TheDroneFliesOnAfterAWallTouch()
         {
@@ -920,6 +920,20 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.Part, Does.Not.StartWith("prop_"), "named by a body part");
             Assert.That(strikeAt, Is.InRange(0, crashAt - 1), "the prop's strike before it");
             Assert.That(damageAt, Is.InRange(0, crashAt - 1), "and its damage");
+        }
+
+        // A hard hit is flown out: H01_D's wall met side-on at about 1.2 m/s along its normal by a drone that fell from its start (StrikeScenarios.
+        // HardHit, its start its own), on 23 seeds of its blades' strengths. A wall should cut the blades back to its face (w27-pilot-flight 1.9c);
+        // instead each pass stops the rotor, again and again, and what its ESC then catches decides the flight. Red until 1.9c: 13 of the 23
+        // fly on. What the ESC's clock alone gives is EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit's.
+        [Test]
+        public void AHardHitOnAWallIsFlownOut()
+        {
+            StrikeScenarios.GrazeResult[] hits = StrikeScenarios.HardHits(Spec, 23, true);
+            for (int k = 0; k < hits.Length; k++) TestContext.Out.WriteLine($"seed 0x{0x450F + k:X}: {hits[k].Describe()}");
+            int flown = Array.FindAll(hits, g => g.Crashes == 0).Length;
+            TestContext.Out.WriteLine($"{flown} of {hits.Length} fly on");
+            Assert.That(flown, Is.EqualTo(hits.Length), "every seed flies on");
         }
 
         // ---- Damage's randomness ----------------------------------------------------------------------------------------------

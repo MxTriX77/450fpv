@@ -191,24 +191,14 @@ namespace Fpv450.Sim.Tests
         /// and hovers for hover seconds. The strikes push it as they do and cut the blades back; whatever the pilot asked, the
         /// contact is the physics'. The range's ground is surfaces.json's soil (since model 43; a drone that falls to it carves it).
         /// It begins at its hover (w27-pilot-flight 1.10) on the pilot's ESC, the pilot's throttle law about the hover's stick, so
-        /// the approach is level and the touch the loop's own, on the face (0.08 m/s along the normal). To model 127 it began at
-        /// rest, armed in the air on the unprotected ESC, and passed 13 mm off the face there: it struck 0.57 s later, 1.34 m
-        /// further along, side-on at the next edge (1.15 m/s along that contact's normal, the body closing at 0.05 m/s).
+        /// the approach is level and the touch the loop's own, on the face (0.08 m/s along the normal). To model 129 it began at
+        /// rest, armed in the air, and passed 13 mm off the face there: it struck 0.57 s later, 1.34 m further along, side-on at
+        /// the next edge (1.15 m/s along that contact's normal, the body closing at 0.05 m/s), which is HardHit's case now.
         /// </summary>
         public static GrazeResult Graze(DroneSpec spec, double speed, double depth, double seconds, double hover, ulong seed, bool strikes = true,
             System.Action<FlightSetup> edit = null, System.Action<FlightSetup, FlightCore> started = null, System.Action<FlightCore, StickSample> stepped = null)
         {
-            SouthWall(out Double3 face, out Double3 n, out double lo, out double hi);
-            Quat att = Heading(LeadHeading);
-            double y = System.Math.Min(hi - 0.5, lo + 1.5);
-            Double3 along = new Double3(-n.Z, 0, n.X);
-            Double3 inside = RimInto(spec, att, 3, face, n, depth, y);
-            Double3 start = inside + n * 0.08 - along * 2.0;
-            MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong mh);
-            FlightSetup setup = ContactScenarios.Setup(spec, m, mh, true, start, seed);
-            setup.Contacts = spec.BuildContacts(spec.Nominal, m, mh, SoilScenarios.Table()); // the range's soil (p7f-damage 1.3's soil carve)
-            setup.World = new FlightWorld(RangeScenarios.World);
-            setup.StartAttitude = att;
+            FlightSetup setup = BesideTheWall(spec, depth, seed, out Double3 inside, out Double3 n);
             setup.Contacts.BladeStrikes = strikes;
             CrosswindScenario.InTheAir(setup);
             edit?.Invoke(setup);
@@ -220,8 +210,67 @@ namespace Fpv450.Sim.Tests
                 core.Advance(arm);
                 stepped?.Invoke(core, arm);
             }
-            var pilot = new SimPilot(core.Controller, start) { Heading = new Double3(0.7071067811865476, 0, 0.7071067811865476) };
+            var pilot = new SimPilot(core.Controller, setup.StartPosition) { Heading = new Double3(0.7071067811865476, 0, 0.7071067811865476) };
             if (!double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle; // level at the height asked
+            return AlongTheWall(core, pilot, spec, speed, depth, seconds, hover, inside, n, setup.StartPosition, stepped);
+        }
+
+        /// <summary>
+        /// A hard hit on H01_D's wall (w27-pilot-flight 1.9e): the graze's script, 2 m/s with the rim 3 mm in, as it flew to model 129, its start
+        /// pinned here and not Graze's: at rest in the air 80 mm off the face, armed there as Betaflight arms, on the ESC its file names.
+        /// Its motors take their start first, so the drone falls away from the line it is asked, misses the face's middle and meets the
+        /// wall's next edge side-on at about 1.2 m/s along the contact's normal, on masonry, its front-left rotor stopped again and again. What the
+        /// ESC and the blades make of such a hit is its point; the graze's own touch is Graze's.
+        /// </summary>
+        public static GrazeResult HardHit(DroneSpec spec, ulong seed, System.Action<FlightSetup> edit = null, System.Action<FlightSetup, FlightCore> started = null,
+            System.Action<FlightCore, StickSample> stepped = null)
+        {
+            const double depth = 0.003;
+            FlightSetup setup = BesideTheWall(spec, depth, seed, out Double3 inside, out Double3 n);
+            edit?.Invoke(setup);
+            var core = new FlightCore(setup);
+            started?.Invoke(setup, core);
+            for (int k = 0; k < 16; k++)
+            {
+                var arm = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 };
+                core.Advance(arm);
+                stepped?.Invoke(core, arm);
+            }
+            var pilot = new SimPilot(core.Controller, setup.StartPosition) { Heading = new Double3(0.7071067811865476, 0, 0.7071067811865476) };
+            return AlongTheWall(core, pilot, spec, 2, depth, 0.3, 3, inside, n, setup.StartPosition, stepped);
+        }
+
+        /// <summary>HardHit on count seeds from the scenarios' own (0x450F), on its ESC's clock or, clock false, on 1.6a's rules (EscFirmware.PeriodRegister off).</summary>
+        public static GrazeResult[] HardHits(DroneSpec spec, int count, bool clock)
+        {
+            var hits = new GrazeResult[count];
+            System.Threading.Tasks.Parallel.For(0, count, k => hits[k] = HardHit(spec, 0x450F + (ulong)k, s => s.Propulsion.Esc.PeriodRegister = clock));
+            return hits;
+        }
+
+        // The setup of a flight along H01_D's south wall, at rest 2 m before the face's middle and 80 mm off it: inside, where the lead
+        // rim, as new, would be depth into the face; n, the face's normal.
+        static FlightSetup BesideTheWall(DroneSpec spec, double depth, ulong seed, out Double3 inside, out Double3 n)
+        {
+            SouthWall(out Double3 face, out n, out double lo, out double hi);
+            Quat att = Heading(LeadHeading);
+            double y = System.Math.Min(hi - 0.5, lo + 1.5);
+            Double3 along = new Double3(-n.Z, 0, n.X);
+            inside = RimInto(spec, att, 3, face, n, depth, y);
+            Double3 start = inside + n * 0.08 - along * 2.0;
+            MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong mh);
+            FlightSetup setup = ContactScenarios.Setup(spec, m, mh, true, start, seed);
+            setup.Contacts = spec.BuildContacts(spec.Nominal, m, mh, SoilScenarios.Table()); // the range's soil (p7f-damage 1.3's soil carve)
+            setup.World = new FlightWorld(RangeScenarios.World);
+            setup.StartAttitude = att;
+            return setup;
+        }
+
+        // The pilot's script along the wall (Graze's), from the end of the arm.
+        static GrazeResult AlongTheWall(FlightCore core, SimPilot pilot, DroneSpec spec, double speed, double depth, double seconds, double hover, Double3 inside, Double3 n,
+            Double3 start, System.Action<FlightCore, StickSample> stepped)
+        {
+            Double3 along = new Double3(-n.Z, 0, n.X);
             var r = new GrazeResult { Speed = speed, Depth = depth, TouchSpeed = double.NaN };
             int part = spec.PartIndex("prop_fl");
             const int t0 = 2000, never = int.MaxValue / 2;
@@ -341,7 +390,8 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, table: table,
                 rigid: table == null)); // 1 m up
             // flownEsc false: model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch), for a law or a known-wrong found on rotors
-            // that a pass in the soil does not stop: the pilot's ESC loses a jammed rotor at once and stops it after three starts.
+            // that a pass in the soil does not stop: the pilot's ESC catches or loses a jammed rotor by its clock (1.9e) and stops
+            // it after three failed starts.
             if (!flownEsc) CrosswindScenario.UnprotectedEsc(setup.Propulsion);
             if (airmode != null) setup.Settings.airmode = airmode.Value; // Betaflight's airmode (model 65's; off since 69, D-086)
             if (rigidAcross) setup.Contacts = LandingScenarios.RigidAcross()(setup.Contacts);
