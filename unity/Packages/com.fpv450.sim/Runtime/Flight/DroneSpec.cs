@@ -79,8 +79,10 @@ namespace Fpv450.Sim.Flight
         /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107).</summary>
         public int FailedStarts;
 
-        /// <summary>Whether a running rotor lost counts as one: BLHeli_S's run_to_wait_for_power_on_fail (4546-4547) does, Bluejay's
-        /// exit_run_mode_on_timeout (1033-1035) only a motor that never ran.</summary>
+        /// <summary>Whether a running rotor lost because its zero cross never came counts as one: BLHeli_S's
+        /// run_to_wait_for_power_on_fail (4546-4547) does, Bluejay's exit_run_mode_on_timeout (1033-1035) only a motor that never ran.
+        /// One that still turned, under the minimum speed, counts on neither: BLHeli_S leaves by run_to_wait_for_power_on, which
+        /// clears its count (4552-4553).</summary>
         public bool CountsLostRuns;
 
         /// <summary>The power off between a stall and the next start, s: BLHeli_S 0.21 (100 ms, then wait_for_power_on's 10 and

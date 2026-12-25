@@ -187,6 +187,42 @@ namespace Fpv450.Sim.Tests
             return b;
         }
 
+        // A running rotor is lost two ways, and each family counts them as its source does. Stopped dead, its zero cross never comes:
+        // BLHeli_S counts a failed start (run_to_wait_for_power_on_fail), Bluejay none, since the motor ran (exit_run_mode_on_timeout).
+        // Slowed under the register's 0xF0, 1,302 eRPM or 186 rpm, but still turning, it leaves by run6_check_speed: Bluejay counts
+        // none, and BLHeli_S clears its count (run_to_wait_for_power_on). So, held from there, Bluejay's ESC stops after 3 failed starts
+        // either way, and BLHeli_S's after 3 more or 4.
+        [TestCase(EscDisarm.Bluejay, 0.0, 0, 3)]
+        [TestCase(EscDisarm.Bluejay, 185.0, 0, 3)]
+        [TestCase(EscDisarm.BlheliS, 0.0, 1, 3)]
+        [TestCase(EscDisarm.BlheliS, 185.0, 0, 4)]
+        public void ALostRunCountsAsItsFirmwareCountsIt(EscDisarm family, double rpm, int counted, int starts)
+        {
+            var b = new Bench(EscFirmware.Of(family));
+            b.Duty[Loaded] = 0.405;
+            while (b.Time < 2) b.Loop();
+            EscMode running = b.Mode;
+            for (int k = 0; k < 8000; k++) b.Loop(187); // over the minimum speed it runs on
+            EscMode slow = b.Mode;
+            b.Loop(rpm);
+            bool lost = (b.Prop.RunsLost & 1 << Loaded) != 0;
+            int after = b.Failed, failed = 0;
+            double from = b.Time;
+            while (b.Mode != EscMode.Stopped && b.Time < from + 20)
+            {
+                b.Loop(0);
+                if ((b.Prop.StartsFailed & 1 << Loaded) != 0) failed++;
+            }
+            TestContext.Out.WriteLine($"{family}, a run lost at {rpm} rpm: {after} failed starts counted, stopped after {failed} more in {F(b.Time - from, "0.00")} s");
+            Clauses.All(c =>
+            {
+                c.That((running, slow), Is.EqualTo((EscMode.Run, EscMode.Run)), "it runs, at 187 rpm too");
+                c.That(lost, Is.True, "lost");
+                c.That(after, Is.EqualTo(counted), "the lost run's count");
+                c.That((b.Mode, failed), Is.EqualTo((EscMode.Stopped, starts)), "held, its ESC stops after its failed starts");
+            });
+        }
+
         // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.747 s on Bluejay, 0.300 s on BLHeli_S and 0.195 s on
         // the known-wrong, its start over at 0.568 s and 0.284 s; and a full command from the idle at the hover's 7,768 rpm in
         // 47 ms, 31 ms on the known-wrong, which the limit by speed does not hold back. The hand has no command lag, so neither has this

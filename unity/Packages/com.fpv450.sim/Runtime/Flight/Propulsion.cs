@@ -1210,7 +1210,9 @@ namespace Fpv450.Sim.Flight
                 }
                 if (_mode[i] == EscMode.Run && _commutations[i] >= Ran)
                 {
-                    if (w < _minimumSpeed[i]) Lose(i, _esc.CountsLostRuns, ref _runsLost);
+                    // Under the minimum speed it is lost: by run6_check_speed while its next zero cross still comes within the run's
+                    // timeout, by that timeout once it does not (it was stopped), which alone may count.
+                    if (w < _minimumSpeed[i]) Lose(i, _esc.CountsLostRuns && w * _esc.RunTimeout * (6 * _polePairs[i] / TwoPi) < 1, ref _runsLost);
                     continue;
                 }
 
