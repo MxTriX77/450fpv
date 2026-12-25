@@ -158,15 +158,31 @@ The force along a resting blade's span SHALL be held to its column's load, the E
 - **THEN** it stops inside 72 mm, whole
 
 ### Requirement: A flight may begin with its rotors turning
-A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the stationary state of a drone that has held a throttle stick for long (design 14). The controller SHALL be armed with its throttle's path settled at the stick and its I terms at the trim, each ESC SHALL be in its run at the mixer's duty, each rotor SHALL turn at the speed its duty holds, and the frame's modes SHALL rest under the thrust. With no stick given it SHALL be the hover's, found so that the rotors as drawn carry the weight with no moment about the centre of mass. The header SHALL record the start in an entry of its own so that the flight replays bit for bit, and a flight begun at rest SHALL keep its header's bytes and every bit of its run. An ESC armed on a turning rotor without the start's word SHALL do its whole start.
+A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the stationary state of a drone that has held a throttle stick for long (design 14). The controller SHALL be armed with its throttle's path settled at the stick and its I terms at the trim, each ESC SHALL be in its run at the mixer's duty, each rotor SHALL turn at the speed its duty holds, and the frame's modes SHALL rest under the thrust. With no stick given it SHALL be the hover's, found so that the rotors as drawn carry the weight with no moment about the centre of mass. The start SHALL be a function of the setup alone, never of how it was found, and the header SHALL record it in an entry of its own, so that the flight replays bit for bit whatever its start velocity and body rate; a flight begun at rest SHALL keep its header's bytes and every bit of its run, and the start SHALL take a model number of its own so that a build without it refuses such a log. What the start leaves out SHALL be named with its size (design 14): the wind, the loads of the start's own velocity but the thrusts' moments, a tilt, a surface within 0.6 m, the packs' settling and the motors' heat. An ESC armed on a turning rotor without the start's word SHALL do its whole start.
 
 #### Scenario: A flight begun at its hover holds
 - **WHEN** the repository's drone at its nominal loadout begins flying 300 m up in still air, each rotor as drawn, and the stick the core found is held
 - **THEN** without the hover's own motion (each rotor's wake, the gyro's noise) its first step moves it by under a millionth of g and in its first second it sinks under 15 mm (the packs' sag from rest, as at a take-off: 10 mm by hand), never rises, tilts under 0.01° and keeps every ESC in its run; as flown its first second is no rougher than 1.5 times the roughest of its next four. Begun at rest and armed at once it is 2.7 m lower when its rotors idle, and with its I terms empty it tilts 0.5° in its first second, which are the known-wrongs
 
+#### Scenario: The frame begins at rest under the thrust
+- **WHEN** the same drone begins at its hover and the stick is held for 0.2 s
+- **THEN** each hub stands up its arm by its thrust over the arm's stiffness (0.89 mm, within 20 %), a step under the start's loads leaves the modes' rates within 1e-6 of what it gives modes begun at no deflection, and the hubs move under a twentieth of what those ring. Modes left empty ring in full, which is the known-wrong
+
+#### Scenario: Begun at its hover with sag compensation
+- **WHEN** the same drone begins at its hover with `vbat_sag_compensation` 100 and the pack's six cells forced
+- **THEN** the controller has found the pack, its sag filter is at the bus under the hover within 5 mV, the first loop commands what the start holds, the first step moves it by under a millionth of g, and in its first second the height stays within one step of the compensation's staircase (21 mm)
+
+#### Scenario: The trim is found, not typed
+- **WHEN** the same drone begins at its hover, and then with the found stick and I terms given back, with a stick of 0.6, with empty I terms, and under `min_check` with airmode on
+- **THEN** the rotors as drawn lift the weight and make no moment about the centre of mass on any of the three axes, to 1e-6 N and N·m (with the I terms empty each axis keeps over 1e-4 N·m, which is the known-wrong); the first loop commands the start's duties; the found trim given back is the same start bit for bit; a typed stick is taken and given terms are kept; under `min_check` with airmode not past its start no I term is found; and a start at 5 or 20 m/s forward in still air leaves each rotor within 1e-7 of its speed in the first step, as the hover does (2e-5 and 3.5e-4 when found without the rotors' share of each other's air, which is the known-wrong)
+
+#### Scenario: A start that cannot be is refused
+- **WHEN** a setup begins flying without the propulsion, with a part of 40 kg, or at a stick of 1.2
+- **THEN** each is refused with its reason
+
 #### Scenario: A flight begun flying replays
-- **WHEN** such a flight in a Windy field flies the powered golden's manoeuvres for 8 s into a log
-- **THEN** the headless replay matches every record, a step allocates nothing after the first, the header's entry holds the stick and the I terms the core found, and a flight begun at rest writes no entry
+- **WHEN** such a flight in a Windy field flies the powered golden's manoeuvres for 8 s into a log, and four more hold the found stick for 2 s each: begun at 5 m/s forward in still air, at 8 m/s across and 2 m/s down in the Windy field, turning at 60°/s about each axis, and at 3 m/s with the hubs half a metre over the floor
+- **THEN** each headless replay matches every record, a step allocates nothing after the first, the header's entry holds the stick and the I terms the core found, the found trim given back builds the same rotors bit for bit, and a flight begun at rest writes no entry. A stationary state that keeps the thrusts of the evaluation before it diverges at the first step on all four moving starts, which is the known-wrong
 
 #### Scenario: The goldens that armed in free fall begin flying
 - **WHEN** the powered, rain and storm goldens fly from rest over model 127's record, and then begun flying
