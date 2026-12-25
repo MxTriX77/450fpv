@@ -106,10 +106,10 @@ namespace Fpv450.Sim.Flight
         /// <summary>Each hanging skid half's fold about the other leg's bore, body rotation vector, rad.</summary>
         public Corners3 SkidFold;
 
-        /// <summary>Each resting prop's blades' load this step (p7f-damage 1.3b): the contact force on blade 0 and blade 1, N, and
+        /// <summary>Each resting prop's blades' load this step (p7f-damage 1.3b): the contact force on blades 0, 1 and 2, N, and
         /// each blade's own deflection at its strongest contact, m (its bending's share of the series, along the contact's
         /// normal); 0 for a turning prop's.</summary>
-        public Corners BladeLoad0, BladeLoad1, BladeBend0, BladeBend1;
+        public Corners BladeLoad0, BladeLoad1, BladeLoad2, BladeBend0, BladeBend1, BladeBend2;
 
         /// <summary>Each motor's bell this step (p7f-damage 1.5, Contact.MotorBell): its scrape's moment against the turning rotor (or,
         /// at rest, its static friction's hold), N·m; the magnets' rub on the stator's teeth, N·m; and its Kt over the drawn one less 1 (exact: 0 for a gap as new). All

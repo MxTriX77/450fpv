@@ -65,16 +65,16 @@ namespace Fpv450.Sim.Flight
     }
 
     /// <summary>
-    /// The step's blade strikes per rotor and blade (FlightState.BladeStrikes): slot corner × 2 + blade, in Corners' order, for
-    /// two blades a prop (drone.json's props). Written in the step by whatever strikes a blade (p7f-damage's shapes, p7a-ground's
+    /// The step's blade strikes per rotor and blade (FlightState.BladeStrikes): slot corner × 3 + blade, in Corners' order, for up to
+    /// three blades a prop (drone.json's props; DroneSpec refuses a fourth). Written in the step by whatever strikes a blade (p7f-damage's shapes, p7a-ground's
     /// elements, p7d-tether's wires) and read in the same step by the damage; cleared at the next step's start. A value type.
     /// </summary>
     public struct BladeStrikes
     {
-        /// <summary>The slots: four rotors, two blades each.</summary>
-        public const int Slots = 8;
+        /// <summary>The blades a rotor has slots for, and the slots: four rotors'.</summary>
+        public const int PerRotor = 3, Slots = 4 * PerRotor;
 
-        public BladeStrike S0, S1, S2, S3, S4, S5, S6, S7;
+        public BladeStrike S0, S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11;
 
         public BladeStrike this[int i]
         {
@@ -90,6 +90,10 @@ namespace Fpv450.Sim.Flight
                     case 5: return S5;
                     case 6: return S6;
                     case 7: return S7;
+                    case 8: return S8;
+                    case 9: return S9;
+                    case 10: return S10;
+                    case 11: return S11;
                     default: throw new ArgumentOutOfRangeException(nameof(i));
                 }
             }
@@ -105,12 +109,16 @@ namespace Fpv450.Sim.Flight
                     case 5: S5 = value; break;
                     case 6: S6 = value; break;
                     case 7: S7 = value; break;
+                    case 8: S8 = value; break;
+                    case 9: S9 = value; break;
+                    case 10: S10 = value; break;
+                    case 11: S11 = value; break;
                     default: throw new ArgumentOutOfRangeException(nameof(i));
                 }
             }
         }
 
         /// <summary>The slot of a rotor's blade.</summary>
-        public static int Slot(int corner, int blade) => corner * 2 + blade;
+        public static int Slot(int corner, int blade) => corner * PerRotor + blade;
     }
 }
