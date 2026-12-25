@@ -55,6 +55,7 @@ namespace Fpv450.Sim.Tests
             { "Fpv450.Sim.Log.LogFormat", "Format69EndFields", "the log's readers, for a format-69 log's end layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Format73StepFields", "the log's readers, for a format-73, 72 or 69 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Format74StepFields", "the log's readers, for a format-74 log's step layout (replay)" },
+            { "Fpv450.Sim.Log.LogFormat", "Format75StepFields", "the log's readers, for a format-75 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "LooseFields", "FlightReplay's divergence report (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Magic", "the log's prologue, written by the FlightRecorder constructor (setup) and checked by the readers" },
             { "Fpv450.Sim.Log.LogFormat", "StateFieldsLogged", "read only by the suite's log-coverage tests" },

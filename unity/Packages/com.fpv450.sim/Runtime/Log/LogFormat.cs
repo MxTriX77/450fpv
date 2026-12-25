@@ -332,13 +332,21 @@ namespace Fpv450.Sim.Log
         ///    whole and FlightSetup.StartPackTemperature; written only for packs with the block). The events, the end block, the close
         ///    block and every other header entry are 74's, so this build still reads and replays a format-74 log over its 3608-byte
         ///    record (Format74StepFields, Model123StepSize), and a format-73, 72 or 69 one over its 3536 bytes.
+        /// 76: w27-pilot-flight 1.3d's second part, three blades a prop (model 126, on 75; provisional until it lands): after 75's 3656
+        ///    bytes each rotor's third blade: its strike slot (blade_strike.<corner>.2, 48 bytes each) and, for a resting prop, its load
+        ///    and its deflection (blade_load_2, blade_bend_2; 256 bytes, 3912 in all; zero on a two-blade prop). The slots of blades 0
+        ///    and 1 stay where 26 put them. The header, the events, the end block and the close block are 75's, so this build still reads
+        ///    and replays a format-75 log over its 3656-byte record (Format75StepFields, Model124StepSize), and 74, 73, 72 and 69 as 75 did.
         /// </summary>
-        public const int Version = 75;
+        public const int Version = 76;
 
-        /// <summary>The format before the packs' cells, read as well (its record the first Model123StepSize bytes of 75's).</summary>
+        /// <summary>The format before the third blade, read as well (its record the first Model124StepSize bytes of 76's).</summary>
+        public const int Format75 = 75;
+
+        /// <summary>The format before the packs' cells, read as well (its record the first Model123StepSize bytes of 76's).</summary>
         public const int Format74 = 74;
 
-        /// <summary>The format before the loop's terms, read as well (its record the first Model112StepSize bytes of 75's).</summary>
+        /// <summary>The format before the loop's terms, read as well (its record the first Model112StepSize bytes of 76's).</summary>
         public const int Format73 = 73;
 
         /// <summary>The format before the host state and the phases, read as well (73's layouts; no host state entry, no close block).</summary>
@@ -1253,8 +1261,17 @@ namespace Fpv450.Sim.Log
         ///    before the short's share over the line's coils, where model 124 took the Ke less that share (its heat and drag 16 % low).
         ///    Logged as ContactSpec.HotSpotShort with the margin's bounds in its own header
         ///    entry (50); a log without it flew 124's short and loop. A flight whose windings stay under 220 °C steps as 124 did.
+        /// 126: the blade sheet on three blades (w27-pilot-flight 1.3d's second part, D-174, on 125; provisional until it lands).
+        ///    drone.json's props.blade is the HQ1050-3's three blades and hub at the flown prop's 23.3 g (letter T's planform, w27 1.3c;
+        ///    the two-blade sheet's own 16 g is gone), its helix the prop's 5-inch pitch (4.5 before), its sections' zero-lift angle
+        ///    −7.37° and c_d0 0.066 fitted by p7c-wind 1.6's rule to model 121's static thrust and torque (−6.3° and 0.049, APC's
+        ///    two-blade prop's). So three blades 120° apart fly the damaged rotor (a lost blade is one of three), the strikes and the
+        ///    sweeps (three passes a turn), the resting blades (32 more shapes), the line's rotor cuts and the lens's shade; the flapping
+        ///    and the interference read the sheet's chord where they flew model 119's two-blade law. Each rotor's third blade has its
+        ///    strike slot and its rest load in the record (format 76); the header has no new entry. The props' tables, and so the
+        ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 125.
         /// </summary>
-        public const int ModelVersion = 125;
+        public const int ModelVersion = 126;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1284,8 +1301,12 @@ namespace Fpv450.Sim.Log
         /// deflections (p7f-damage 1.3b), then the motors' bells (1.5), then the shafts and the bearings (1.6), then the motors'
         /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
         /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2), then the packs' pairs and temperatures
-        /// (w26-air-and-battery 1.2).</summary>
-        public const int StepSize = 3656, EventSize = 72, EndSize = 96;
+        /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d).</summary>
+        public const int StepSize = 3912, EventSize = 72, EndSize = 96;
+
+        /// <summary>The record before the third blade (model 124's, format 75: through the packs' temperatures), over which a flight on
+        /// the two-blade sheet keeps model 124's bits, and a format-75 log's whole record.</summary>
+        public const int Model124StepSize = 3656;
 
         /// <summary>The record before the packs' cells (models 113–123's, format 74: through the loop's terms), over which a flight
         /// on packs without the cell block keeps model 121's bits, and a format-74 log's whole record.</summary>
@@ -1362,7 +1383,7 @@ namespace Fpv450.Sim.Log
                 "ContactForce", "ContactMoment", "LegLoad", "LegCompression", "ContactsTouching", "Wind", "RotorWind",
                 "RainForce", "FilmMass", "CameraAir", "GroundDistance", "CeilingDistance", "InterferenceInflow", "Tether",
                 "LegState", "LegSet", "LegStiffnessFactor", "LegMoment", "CornerState", "LegSideGive", "LegJaw", "SkidFold", "LegLean",
-                "BladeLoad0", "BladeLoad1", "BladeBend0", "BladeBend1", "BellScrape", "BellRub", "BellKtChange",
+                "BladeLoad0", "BladeLoad1", "BladeLoad2", "BladeBend0", "BladeBend1", "BladeBend2", "BellScrape", "BellRub", "BellKtChange",
                 "ShaftBendP", "ShaftBendQ", "BearingDrag", "BallPassOuter",
                 "WindingTemperature", "StatorTemperature", "HeatKtChange", "DirtMass", "DirtDrag", "MotorState",
                 "ArmLoad", "GyroPeak",
@@ -1378,6 +1399,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
+        public static readonly LogField[] Format75StepFields = BuildStepFields(Model124StepSize);
         public static readonly LogField[] Format74StepFields = BuildStepFields(Model123StepSize);
         public static readonly LogField[] Format73StepFields = BuildStepFields(Model112StepSize);
         public static readonly LogField[] EventFields = BuildEventFields();
@@ -1397,7 +1419,7 @@ namespace Fpv450.Sim.Log
         }
 
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
-        // (Model123StepSize, without the packs' cells) or this format's (StepSize).
+        // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade) or this format's (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1524,19 +1546,7 @@ namespace Fpv450.Sim.Log
             // The blades' strikes this step (p7f-damage 1.3), per rotor and blade.
             for (int c = 0; c < 4; c++)
             {
-                for (int blade = 0; blade < 2; blade++)
-                {
-                    string at = "blade_strike." + CornerNames[c] + "." + blade;
-                    b.Add(at + ".kind", "StrikeKind: 0 none, 1 shape, 2 element, 3 wire", LogFieldType.U8);
-                    b.Add(at + ".count", "strikes this step", LogFieldType.U8);
-                    b.Add(at + ".material", "world material id of the last; 0 none", LogFieldType.U16);
-                    b.Add(at + ".reserved", "zero", LogFieldType.Pad, 4);
-                    b.Add(at + ".energy", "J taken from the rotor", LogFieldType.F64);
-                    b.Add(at + ".impulse", "N.s on the drone, the strikes' sum of magnitudes", LogFieldType.F64);
-                    b.Add(at + ".diameter", "m, an element's or a wire's; 0 for a shape", LogFieldType.F64);
-                    b.Add(at + ".cut_energy", "J, an element's cut; 0 for a shape", LogFieldType.F64);
-                    b.Add(at + ".radius", "m, the smallest strike radius on the blade", LogFieldType.F64);
-                }
+                for (int blade = 0; blade < 2; blade++) StrikeFields(b, c, blade); // the third blade's at the record's end
             }
             // The legs (p7g-legs 1.2).
             foreach (string c in CornerNames) b.Add("leg_state." + c, "LegFlags: 1 set, 2 cracked, 4 broken, 8 detached, 16 bowed, 32 twisted, 64 skid loose", LogFieldType.U8);
@@ -1592,7 +1602,26 @@ namespace Fpv450.Sim.Log
             b.Add("pack_pair_slow1", "V a cell", LogFieldType.F64);
             b.Add("pack_temperature0", "degC, the pack's cells' mean", LogFieldType.F64);
             b.Add("pack_temperature1", "degC", LogFieldType.F64);
+            if (size == Model124StepSize) return b.Done(Model124StepSize);
+            // The third blade (w27-pilot-flight 1.3d).
+            for (int c = 0; c < 4; c++) StrikeFields(b, c, 2);
+            b.Corners("blade_load_2", "N, the contact force on blade 2 of a resting prop this step; 0 for a turning prop");
+            b.Corners("blade_bend_2", "m, blade 2's own deflection at its strongest contact, along its normal (its bending's share of the series)");
             return b.Done(StepSize);
+        }
+
+        static void StrikeFields(Layout b, int corner, int blade)
+        {
+            string at = "blade_strike." + CornerNames[corner] + "." + blade;
+            b.Add(at + ".kind", "StrikeKind: 0 none, 1 shape, 2 element, 3 wire", LogFieldType.U8);
+            b.Add(at + ".count", "strikes this step", LogFieldType.U8);
+            b.Add(at + ".material", "world material id of the last; 0 none", LogFieldType.U16);
+            b.Add(at + ".reserved", "zero", LogFieldType.Pad, 4);
+            b.Add(at + ".energy", "J taken from the rotor", LogFieldType.F64);
+            b.Add(at + ".impulse", "N.s on the drone, the strikes' sum of magnitudes", LogFieldType.F64);
+            b.Add(at + ".diameter", "m, an element's or a wire's; 0 for a shape", LogFieldType.F64);
+            b.Add(at + ".cut_energy", "J, an element's cut; 0 for a shape", LogFieldType.F64);
+            b.Add(at + ".radius", "m, the smallest strike radius on the blade", LogFieldType.F64);
         }
 
         static LogField[] BuildLooseFields()
@@ -1768,19 +1797,8 @@ namespace Fpv450.Sim.Log
             w.U8(l.Flags);
             w.U8(l.Corrections);
             w.I32(l.Trail);
-            for (int i = 0; i < BladeStrikes.Slots; i++)
-            {
-                BladeStrike x = s.BladeStrikes[i];
-                w.U8((byte)x.Kind);
-                w.U8(x.Count);
-                w.U16(x.Material);
-                w.Zero(4);
-                w.F64(x.Energy);
-                w.F64(x.Impulse);
-                w.F64(x.Diameter);
-                w.F64(x.CutEnergy);
-                w.F64(x.Radius);
-            }
+            for (int c = 0; c < 4; c++)
+                for (int b = 0; b < 2; b++) EncodeStrike(ref w, s.BladeStrikes[BladeStrikes.Slot(c, b)]);
             for (int c = 0; c < 4; c++) w.U8((byte)(t.LegState >> (8 * c)));
             for (int c = 0; c < 4; c++) w.U8((byte)(t.CornerState >> (8 * c)));
             for (int c = 0; c < 4; c++) w.V3(t.LegSet[c]);
@@ -1824,13 +1842,42 @@ namespace Fpv450.Sim.Log
             w.F64(s.PackPairSlow1);
             w.F64(s.PackTemperature0);
             w.F64(s.PackTemperature1);
+            for (int c = 0; c < 4; c++) EncodeStrike(ref w, s.BladeStrikes[BladeStrikes.Slot(c, 2)]);
+            w.C4(t.BladeLoad2);
+            w.C4(t.BladeBend2);
         }
 
-        /// <summary>A step record of StepSize bytes, a format-74 one of Model123StepSize (its packs' cells stay zero), or a format-73, 72
-        /// or 69 one of Model112StepSize (its loop's terms stay zero too).</summary>
+        static void EncodeStrike(ref Writer w, in BladeStrike x)
+        {
+            w.U8((byte)x.Kind);
+            w.U8(x.Count);
+            w.U16(x.Material);
+            w.Zero(4);
+            w.F64(x.Energy);
+            w.F64(x.Impulse);
+            w.F64(x.Diameter);
+            w.F64(x.CutEnergy);
+            w.F64(x.Radius);
+        }
+
+        static BladeStrike DecodeStrike(ref Reader r)
+        {
+            var x = new BladeStrike { Kind = (StrikeKind)r.U8(), Count = r.U8(), Material = r.U16() };
+            r.Skip(4);
+            x.Energy = r.F64();
+            x.Impulse = r.F64();
+            x.Diameter = r.F64();
+            x.CutEnergy = r.F64();
+            x.Radius = r.F64();
+            return x;
+        }
+
+        /// <summary>A step record of StepSize bytes, a format-75 one of Model124StepSize (its third blade stays zero), a format-74 one of
+        /// Model123StepSize (its packs' cells stay zero too), or a format-73, 72 or 69 one of Model112StepSize (its loop's terms too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model124StepSize ? Model124StepSize
+                : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
             k = default;
@@ -1949,17 +1996,8 @@ namespace Fpv450.Sim.Log
             l.Flags = r.U8();
             l.Corrections = r.U8();
             l.Trail = r.I32();
-            for (int i = 0; i < BladeStrikes.Slots; i++)
-            {
-                var x = new BladeStrike { Kind = (StrikeKind)r.U8(), Count = r.U8(), Material = r.U16() };
-                r.Skip(4);
-                x.Energy = r.F64();
-                x.Impulse = r.F64();
-                x.Diameter = r.F64();
-                x.CutEnergy = r.F64();
-                x.Radius = r.F64();
-                s.BladeStrikes[i] = x;
-            }
+            for (int c = 0; c < 4; c++)
+                for (int b = 0; b < 2; b++) s.BladeStrikes[BladeStrikes.Slot(c, b)] = DecodeStrike(ref r);
             for (int c = 0; c < 4; c++) t.LegState |= (uint)r.U8() << (8 * c);
             for (int c = 0; c < 4; c++) t.CornerState |= (uint)r.U8() << (8 * c);
             for (int c = 0; c < 4; c++) t.LegSet[c] = r.V3();
@@ -2005,6 +2043,10 @@ namespace Fpv450.Sim.Log
             s.PackPairSlow1 = r.F64();
             s.PackTemperature0 = r.F64();
             s.PackTemperature1 = r.F64();
+            if (size == Model124StepSize) return;
+            for (int c = 0; c < 4; c++) s.BladeStrikes[BladeStrikes.Slot(c, 2)] = DecodeStrike(ref r);
+            t.BladeLoad2 = r.C4();
+            t.BladeBend2 = r.C4();
         }
 
         /// <summary>The stick sample of a step record, without decoding the rest.</summary>

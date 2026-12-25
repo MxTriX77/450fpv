@@ -419,7 +419,7 @@ MonoBehaviour:
   id: D01
   variant: D01_bottle
   generator: drone
-  paramsSha256: 42c0c90e12a0c3af9d66b8bb87aa18499770c5a89d3e124ca1b786ae6abd77ec
+  paramsSha256: 27a5e4c5951efaa9266f945e30e15207860216fd3227220c137333b23a2ed6b7
   units: m
   frame: unity-lh-yup
   bounds:

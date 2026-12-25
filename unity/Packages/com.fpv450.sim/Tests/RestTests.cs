@@ -77,6 +77,61 @@ namespace Fpv450.Sim.Tests
             Assert.That(loggedBend, Is.EqualTo(bend), "blade_bend_1.front_left");
         }
 
+        // w27-pilot-flight 1.3d: the third blade is a part at rest too. drone.json's drone (this class flies the skids drone's two blades
+        // otherwise) is set down 5 mm onto a steel block under the front-left prop's blade 2, 240° round its turn, so out to the front
+        // left: that blade alone bears, its load and deflection are logged in their own fields of the record, and nothing breaks. The
+        // known-wrong (ContactSpec.BladeRest off, the prop passing through at rest) logs none.
+        [Test]
+        public void TheThirdBladeBearsLoadAndIsLogged()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            const int fl = RestScenarios.FrontLeft;
+            Double3 hub = spec.Motors[fl].Position;
+            double stand = SoilScenarios.Standing(spec), spin = spec.Motors[fl].Clockwise ? -1 : 1, angle = 4 * Math.PI / 3;
+            Double3 under = hub + new Double3(Math.Cos(angle), 0, spin * Math.Sin(angle)) * 0.09;
+            foreach (bool rest in new[] { true, false })
+            {
+                Contact.MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong h);
+                FlightSetup setup = ContactScenarios.Setup(spec, m, h, true, new Double3(0, stand + 0.005, 0));
+                setup.World = SoilScenarios.Floor("dirt_track");
+                setup.RuntimeObjects = new[]
+                {
+                    new RuntimeObject("block", new[]
+                    {
+                        new ShapeGeometry
+                        {
+                            Kind = ShapeKind.Box, Center = new Double3(under.X, stand + under.Y - 0.05, under.Z), AxisX = new Double3(1, 0, 0),
+                            AxisY = new Double3(0, 1, 0), AxisZ = new Double3(0, 0, 1), HalfExtents = new Double3(0.015, 0.05, 0.015),
+                            Material = setup.World.Query.MaterialId("steel"),
+                        },
+                    }),
+                };
+                setup.Contacts.BladeRest = rest;
+                var core = new FlightCore(setup);
+                var record = new byte[LogFormat.StepSize];
+                int damaged = 0;
+                for (int k = 0; k < 1500; k++)
+                {
+                    core.Advance(new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs });
+                    for (int i = 0; i < core.Events.Count; i++)
+                        if (core.Events[i].Kind == EventKind.BladeDamaged) damaged++;
+                }
+                LogFormat.EncodeStep(record, core.State, default, core.Trace);
+                LogFormat.DecodeStep(record, out _, out _, out StepTrace t);
+                TestContext.Out.WriteLine($"{(rest ? "at rest" : "passing through")}: blades {t.BladeLoad0[fl]:F2} / {t.BladeLoad1[fl]:F2} / {t.BladeLoad2[fl]:F2} N, blade 2 bent {t.BladeBend2[fl] * 1e3:F2} mm");
+                Assert.That((t.BladeLoad0[fl], t.BladeLoad1[fl]), Is.EqualTo((0.0, 0.0)), "the other two blades touch nothing");
+                if (!rest)
+                {
+                    Assert.That((t.BladeLoad2[fl], t.BladeBend2[fl]), Is.EqualTo((0.0, 0.0)), "the known-wrong's blade bears nothing");
+                    continue;
+                }
+                Assert.That(t.BladeLoad2[fl], Is.GreaterThan(RestScenarios.BladeWeight(spec)), "it bears more than its own weight");
+                Assert.That(t.BladeBend2[fl], Is.GreaterThan(0), "and bends");
+                Assert.That((t.BladeLoad2[fl], t.BladeBend2[fl]), Is.EqualTo((core.Trace.BladeLoad2[fl], core.Trace.BladeBend2[fl])), "through the record");
+                Assert.That(damaged, Is.Zero, "undamaged");
+            }
+        }
+
         // A resting blade's sections take its load by design 5's laws: dropped onto the block, the corner's share on the blade's
         // span passes a section's proportional limit or its strength and the blade sets or breaks there; passing through (the
         // known-wrong), nothing happens to it.

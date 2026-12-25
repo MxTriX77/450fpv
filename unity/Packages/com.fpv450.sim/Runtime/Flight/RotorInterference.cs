@@ -47,7 +47,7 @@ namespace Fpv450.Sim.Flight
     ///   interference carries a fluctuation, a share x of it, a first-order process with the corner of eddies of
     ///   FluctuationScale·R carried past at the rotor's in-plane airspeed, σ FluctuationSigma, bounded, its unit from the named
     ///   stream "rotor.interference" (counter-based on the step and the corner). Never on the pose. The tip vortices' passage at the
-    ///   blade-pass frequency (2/rev, 290–350 Hz) is left out: it is vibration (hover-micro-motion.md §4, the blade pass).
+    ///   blade-pass frequency (3/rev on three blades, about 370 Hz at the hover) is left out: it is vibration (hover-micro-motion.md §4, the blade pass).
     /// Basic operations and square roots only; the table is built once per layout and shared, a step allocates nothing.
     /// </summary>
     public sealed class RotorInterferenceSpec

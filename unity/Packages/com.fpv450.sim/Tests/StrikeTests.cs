@@ -32,6 +32,15 @@ namespace Fpv450.Sim.Tests
 
         static List<PropStrikes.PassRecord> Passes(StrikeScenarios.Rig rig) => rig.Core.Strikes.Record;
 
+        // The front-left prop's blades' lengths, mm.
+        static string Tips(StrikeScenarios.Rig rig)
+        {
+            DamagedRotor r = rig.Core.Propulsion.Rotor(3);
+            var tips = new string[r.Blades];
+            for (int b = 0; b < tips.Length; b++) tips[b] = $"{r.Blade(b).TipRadius * R * 1e3:F3}";
+            return string.Join(" / ", tips);
+        }
+
         // A carve's speed through the face over the blade's own and its frontal height there (p7f-damage 1.3's tip slide), from
         // the record's body velocity at the centroid and the blade's motion and the rig's axis: u = (ω·r_c + v·motion, v·axis),
         // α = θ − atan2(u_a, u_t), h = c·|sin α| + t·|cos α|.
@@ -251,8 +260,7 @@ namespace Fpv450.Sim.Tests
                 TestContext.Out.WriteLine(StrikeScenarios.Line(r));
             }
             TestContext.Out.WriteLine($"{wall}: {crush} crushes, {breaks} breaks; the face's push along its normal {push:F5} m/s in all; the dip's worst error "
-                + $"{worstDip:E2}, a crush's length {worstLength * 1e6:F4} µm off the face; blades now {rig.Core.Propulsion.Rotor(3).Blade(0).TipRadius * R * 1e3:F3} and "
-                + $"{rig.Core.Propulsion.Rotor(3).Blade(1).TipRadius * R * 1e3:F3} mm");
+                + $"{worstDip:E2}, a crush's length {worstLength * 1e6:F4} µm off the face; blades now {Tips(rig)} mm");
             if (wall == "steel")
             {
                 Assert.That(crush, Is.GreaterThan(0), "crushed back to the face");
@@ -262,6 +270,55 @@ namespace Fpv450.Sim.Tests
             else Assert.That(breaks, Is.GreaterThan(0), "masonry's friction chips the tips");
             Assert.That(worstDip, Is.LessThan(1e-9), "ω' = √(ω² − 2E/J)");
             Assert.That(push, Is.GreaterThan(0), "the face's push moves the drone away from the wall");
+        }
+
+        // w27-pilot-flight 1.3d: each of the twelve blades has its own strike slot in the state and the record (corner × 3 + blade). The
+        // lead (front-left) prop of drone.json's drone (this class flies the skids drone's two blades otherwise) grazes a steel face: its
+        // three blades meet it in turn, 120° apart, each one's strikes land in its own slot and in no other prop's, and the record gives
+        // every slot back. The known-wrong, the slot of two blades a prop (corner × 2 + blade), puts a prop's third
+        // blade in the next prop's first slot.
+        [Test]
+        public void EachBladesStrikesHaveTheirOwnSlot()
+        {
+            HashSet<int> slots = new HashSet<int>(), twoBlades = new HashSet<int>();
+            for (int c = 0; c < 4; c++)
+                for (int b = 0; b < 3; b++)
+                {
+                    slots.Add(BladeStrikes.Slot(c, b));
+                    twoBlades.Add(c * 2 + b);
+                }
+            Assert.That((slots.Count, BladeStrikes.Slots), Is.EqualTo((12, 12)));
+            Assert.That(slots, Is.All.InRange(0, 11));
+            Assert.That(twoBlades.Count, Is.LessThan(12), "the known-wrong's blades share slots");
+
+            DroneSpec spec = RepositoryDrone.Spec();
+            Double3 face = StrikeScenarios.Sky + new Double3(0, 0, 1), south = new Double3(0, 0, -1);
+            RuntimeObject[] steel = StrikeScenarios.One(StrikeScenarios.Box("steel", face + new Double3(0, 0, 0.5), new Double3(0.5, 0.5, 0.5)));
+            Quat att = StrikeScenarios.Heading(StrikeScenarios.LeadHeading);
+            Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.004, face.Y), start = at + south * 0.01;
+            var rig = new StrikeScenarios.Rig(StrikeScenarios.Setup(spec, start, att, steel), StrikeScenarios.HoverDuty(spec));
+            rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+            var struck = new int[12];
+            var record = new byte[Log.LogFormat.StepSize];
+            for (int k = 1; k <= 60; k++)
+            {
+                rig.Step(start + (at - start) * Math.Min(1, k / 34.0), (at - start) * (1000.0 / 34));
+                Log.LogFormat.EncodeStep(record, rig.Now, default, default);
+                Log.LogFormat.DecodeStep(record, out FlightState back, out _, out _);
+                for (int i = 0; i < 12; i++)
+                {
+                    if (rig.Now.BladeStrikes[i].Count > 0) struck[i]++;
+                    Assert.That(back.BladeStrikes[i], Is.EqualTo(rig.Now.BladeStrikes[i]), "slot " + i + " through the record");
+                }
+            }
+            TestContext.Out.WriteLine("steps with a strike, slot by slot: " + string.Join(" ", struck));
+            List<PropStrikes.PassRecord> passes = Passes(rig);
+            Assert.That(passes.Count, Is.GreaterThanOrEqualTo(6), "two turns' passes or more");
+            for (int k = 1; k < passes.Count; k++)
+                Assert.That(passes[k].Blade, Is.EqualTo((passes[k - 1].Blade + 2) % 3), "pass " + k + ": the blade 120° behind the last");
+            for (int i = 0; i < 12; i++)
+                if (i < BladeStrikes.Slot(3, 0)) Assert.That(struck[i], Is.Zero, "slot " + i + ", another prop's");
+                else Assert.That(struck[i], Is.GreaterThan(0), "slot " + i + ", fl's blade " + (i - 9));
         }
 
         // "A tilted disc slaps rather than crushes": the same drift with the drone pitched 20° toward the wall, and a concrete
@@ -725,22 +782,23 @@ namespace Fpv450.Sim.Tests
                 StrikeScenarios.Rig rig = StrikeScenarios.Into(spec, objects, face, South, att, 0.005, face.Y, 0.3, 100);
                 List<PropStrikes.PassRecord> passes = Passes(rig);
                 int damaged = rig.Count(EventKind.BladeDamaged);
-                BladeState b0 = rig.Core.Propulsion.Rotor(3).Blade(0), b1 = rig.Core.Propulsion.Rotor(3).Blade(1);
+                bool whole = true;
+                for (int b = 0; b < rig.Core.Propulsion.Rotor(3).Blades; b++) whole &= rig.Core.Propulsion.Rotor(3).Blade(b).Whole;
                 StrikeMode mode = passes.Count > 0 ? passes[0].Mode : StrikeMode.Glance;
                 speeds[material] = passes.Count > 0 ? passes[0].SpeedBefore * passes[0].Radius : 0; // the blade's speed where it meets the face
-                TestContext.Out.WriteLine($"{material}: {passes.Count} passes, first {mode}, {damaged} damage events; tips {b0.TipRadius * R * 1e3:F2} / {b1.TipRadius * R * 1e3:F2} mm"
+                TestContext.Out.WriteLine($"{material}: {passes.Count} passes, first {mode}, {damaged} damage events; tips {Tips(rig)} mm"
                     + (passes.Count > 0 ? "; " + StrikeScenarios.Line(passes[0]) : ""));
                 Assert.That(passes.Count, Is.GreaterThan(0));
                 if (material == "concrete" || material == "steel" || material == "masonry") Assert.That(damaged, Is.GreaterThan(0), material + " damages the blade");
                 else if (material == "straw")
                 {
                     Assert.That(damaged, Is.EqualTo(0), "the straw leaves it whole");
-                    Assert.That(b0.Whole && b1.Whole, Is.True);
+                    Assert.That(whole, Is.True);
                 }
                 else
                 {
                     Assert.That(passes.TrueForAll(r => r.Mode == StrikeMode.Carve || r.Mode == StrikeMode.Break), Is.True, material + " is carved");
-                    if (!passes.Exists(r => r.Mode == StrikeMode.Break)) Assert.That(b0.Whole && b1.Whole, Is.True, material + " leaves the blade whole");
+                    if (!passes.Exists(r => r.Mode == StrikeMode.Break)) Assert.That(whole, Is.True, material + " leaves the blades whole");
                 }
             }
             // The known-wrong: a blade damaged whenever its speed into the face passes a threshold; the straw's and the concrete's

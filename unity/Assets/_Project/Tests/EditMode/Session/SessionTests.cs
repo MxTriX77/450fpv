@@ -611,8 +611,13 @@ namespace Fpv450.Tests.Session
         /// temporary switch (not kept): with drone.json's packs stripped of their cell blocks and each step record hashed over its
         /// first 3608 bytes (model 123's record) the records are 0xED6561BADFBE170A, the line's own flight, so the cells are the whole
         /// move; that log replayed bit for bit (3041 steps, 63 events, 78 loose-piece records). On the cells the log replays headless
-        /// bit for bit (3041 steps, 63 events, 72 loose-piece records).</summary>
-        const ulong SessionFlightRecords = 0x0C09C0253AE89196;
+        /// bit for bit (3041 steps, 63 events, 72 loose-piece records).
+        /// Model 126 (w27-pilot-flight 1.3d's second part, the blade sheet on three blades, format 76's 3912-byte record, on the
+        /// battery's 124; was 0x0C09C0253AE89196): 0x43F4C16E1CC12721 (the headless twin), audited on a temporary switch (not kept):
+        /// with model 124's two-blade sheet (GoldenFlights.WithTheTwoBladeSheet) and each step record hashed over its first 3656 bytes
+        /// (model 124's record) the records are 0x0C09C0253AE89196, the line's own flight, so the sheet is the whole move; both logs
+        /// replay headless bit for bit.</summary>
+        const ulong SessionFlightRecords = 0x43F4C16E1CC12721;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
@@ -1830,19 +1835,21 @@ namespace Fpv450.Tests.Session
 
         // D-079, p7f-damage 1.3 in the player: the app's flight carries props.blade's tables (the rotors flown as blade
         // elements, the header's drone internals at tag 26), the merged physics_materials.json with what a blade meets, the
-        // strikes and each blade's factory pitch (the asymmetry's "prop.blade_pitch"). A steel wall's face stands 2 mm inside
+        // strikes and each blade's factory pitch (the asymmetry's "prop.blade_pitch"). A steel wall's face stands 5 mm inside
         // the front-left disc's rim of the drone on its legs, turned 45° so that fl leads and no other disc reaches it; the
         // wall starts 30 mm over the disc, so the props spin up free. Armed, the drone climbs along the face: at the wall's
         // foot the blades' passes chip and crush their tips back to it and push the drone off. That ends nothing, and no crash:
         // the summary lists each blade's damage, worded by FlightSummary.Describe. (Pressed 1 mm into the face from rest, the
         // idle's spin-up grinds and jams the rotor instead. From model 64 a 1 mm graze leaves 0.966 R and too little push:
         // the drone drifts 1.4 mm towards the wall in the 400 ms. At 2 mm the push wins from throttle 0.58 to 0.66, 1.4 to
-        // 3.7 mm off; at 1.5 mm only to 0.62.) The log replays bit for bit with the repository's files
+        // 3.7 mm off; at 1.5 mm only to 0.62. Model 126's three blades end in letter T's point: 2 mm in, the face meets 1.15 mm² of
+        // nylon, 129 N, against the two-blade tip's 637, and the push loses at 0.62; 5 mm in it meets 4.2 mm², 471 N, thrice a turn
+        // against twice, and wins from 0.58 to 0.66, 12 to 31 mm off.) The log replays bit for bit with the repository's files
         // (tools/replay's defaults), and R's restart flies whole props on its own draws.
         [Test]
         public void AWallGrazeDamagesABladeAndTheSummaryListsIt()
         {
-            const double depth = 0.002;
+            const double depth = 0.005;
             const int fl = 3; // PropStrikes' corners: rr, fr, rl, fl
             double radius = _spec.Props.Diameter / 2, face = 0;
             Rig rig = Make(i => i.Adjust = s =>
@@ -1872,12 +1879,20 @@ namespace Fpv450.Tests.Session
             rig.ArmCycle();
             rig.Radio.Throttle = 0.62; // lift off and climb along the wall
             rig.Run(400);
-            BladeState a = core.Propulsion.Rotor(fl).Blade(0), b = core.Propulsion.Rotor(fl).Blade(1);
-            TestContext.WriteLine("fl's blades " + (a.TipRadius * radius * 1000).ToString("0.000") + " and " + (b.TipRadius * radius * 1000).ToString("0.000") + " mm; at "
+            double shortest = 1;
+            string tips = "";
+            for (int b = 0; b < core.Propulsion.Rotor(fl).Blades; b++)
+            {
+                double tip = core.Propulsion.Rotor(fl).Blade(b).TipRadius;
+                shortest = Math.Min(shortest, tip);
+                tips += (tip * radius * 1000).ToString("0.000") + " ";
+            }
+            TestContext.WriteLine("fl's blades " + tips + "mm; at "
                 + core.State.Position.ToString() + ", " + core.State.Velocity.Length().ToString("0.000") + " m/s, fl at " + core.State.RotorSpeed[fl].ToString("0") + " rad/s");
-            Assert.That(Math.Min(a.TipRadius, b.TipRadius), Is.LessThan(1), "a blade of fl cut back");
+            Assert.That(shortest, Is.LessThan(1), "a blade of fl cut back");
             for (int c = 0; c < 3; c++)
-                Assert.That(core.Propulsion.Rotor(c).Blade(0).Whole && core.Propulsion.Rotor(c).Blade(1).Whole, "rotor " + c + " untouched");
+                for (int b = 0; b < core.Propulsion.Rotor(c).Blades; b++)
+                    Assert.That(core.Propulsion.Rotor(c).Blade(b).Whole, "rotor " + c + " untouched");
             Assert.That(core.State.Position.Z, Is.LessThan(setup.StartPosition.Z), "pushed off the wall");
             Assert.That(core.State.Crashed, Is.False, "a graze is no crash");
             Assert.That(rig.Session.State, Is.EqualTo(SessionState.Flying), "the damage ends nothing");
@@ -2016,17 +2031,18 @@ namespace Fpv450.Tests.Session
 
         static double[] Pitches(FlightCore core)
         {
-            var pitch = new double[8];
+            int blades = core.Propulsion.Rotor(0).Blades;
+            var pitch = new double[4 * blades];
             for (int c = 0; c < 4; c++)
-                for (int b = 0; b < 2; b++)
-                    pitch[c * 2 + b] = core.Propulsion.Rotor(c).Blade(b).FactoryPitch;
+                for (int b = 0; b < blades; b++)
+                    pitch[c * blades + b] = core.Propulsion.Rotor(c).Blade(b).FactoryPitch;
             return pitch;
         }
 
         static bool Whole(FlightCore core)
         {
             for (int c = 0; c < 4; c++)
-                for (int b = 0; b < 2; b++)
+                for (int b = 0; b < core.Propulsion.Rotor(c).Blades; b++)
                     if (!core.Propulsion.Rotor(c).Blade(b).Whole || core.Propulsion.Rotor(c).Blade(b).TipRadius != 1) return false;
             return true;
         }

@@ -88,12 +88,12 @@ namespace Fpv450.Sim.Tests
             return raised >= 0.995 * on.Length && own[(int)(0.005 * on.Length)] > 0;
         }
 
-        /// <summary>One blade of a rotor trimmed by a length (m), or both, through the propulsion's fixture path.</summary>
-        public static Action<Propulsion> Trim(int corner, double oneBlade, double otherBlade = 0) => p =>
+        /// <summary>Blade 0 of a rotor trimmed by a length (m), and every other blade by another, through the propulsion's fixture path.</summary>
+        public static Action<Propulsion> Trim(int corner, double oneBlade, double otherBlades = 0) => p =>
         {
             DamagedRotor r = p.Rotor(corner);
             if (oneBlade > 0) r.Blade(0).Trim(1 - oneBlade / r.Radius);
-            if (otherBlade > 0) r.Blade(1).Trim(1 - otherBlade / r.Radius);
+            for (int b = 1; b < r.Blades && otherBlades > 0; b++) r.Blade(b).Trim(1 - otherBlades / r.Radius);
             p.Rebuild(corner);
         };
 

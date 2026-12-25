@@ -22,8 +22,10 @@ namespace Fpv450.Sim.Flight
     /// - The hub moment, averaged over a turn: (N_b/2)·K_β·(s·β₁s·X − β₁c·Y), X the in-plane airflow's direction (downstream),
     ///   Y = body +y × X, s +1 for a clockwise rotor (a positive rotation about +y), −1 counter-clockwise. The rolling part (the
     ///   dissymmetry, along X) changes sign with the spin, so it cancels between a quad's opposite pairs; the pitching part
-    ///   (along Y: the disc tilting away from the airflow, back flapping) is the same for both and adds over the four. A
-    ///   2-blade rotor's 2/rev part is left out (assumed: 300 Hz at hover, above the body's and the loop's band).
+    ///   (along Y: the disc tilting away from the airflow, back flapping) is the same for both and adds over the four. On
+    ///   three blades the 1/rev flap sums to this steady moment and nothing else (derived: Σ cos² and Σ sin² over 120° steps are
+    ///   3/2 at every azimuth); its 3/rev part is the flap's 2nd and 4th harmonics', left out with them, and a 2-blade rotor's
+    ///   2/rev part is left out too (assumed: 370 and 300 Hz at hover, above the body's and the loop's band).
     /// - The inflow: λ_i from Glauert's v_i = v_h²/√(V_∥² + (V_a + v_i)²) at the rotor's thrust (momentum theory, published),
     ///   six relaxed passes from v_h with the root held at ½v_h or more (assumed: descent, where the ring takes over); the skew
     ///   κ_x = (15π/32)·tan(χ/2), tan χ = μ/λ (Pitt, D. M., Peters, D. A., Vertica 5, 1981, published), χ held at 90°.
@@ -46,7 +48,7 @@ namespace Fpv450.Sim.Flight
         public double LiftSlope = 5.7;
 
         /// <summary>The sections' zero-lift angle, rad: −6.3° (derived: p7c-wind 1.6 fitted it with c_d0 so the same elements
-        /// give APC's published static 12.43 N and κ 0.0144 m at 9000 rpm).</summary>
+        /// give APC's published static 12.43 N and κ 0.0144 m at 9000 rpm), or the drone file's own fit (DroneSpec.ZeroLiftAngle).</summary>
         public double ZeroLiftAngle = -0.10995574287564276;
 
         /// <summary>The blade's non-rotating first flapwise bending mode, Hz: 150 (assumed: a glass-filled nylon cantilever,
@@ -62,15 +64,15 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>The prop's radius, m, and its blades (drone.json's props).</summary>
         public double Radius = 0.127;
-        public int Blades = 2;
+        public int Blades = 3;
 
         /// <summary>A blade's flap inertia about the hub, kg·m²: the prop's mass as a uniform rod (drone.json's prop part,
         /// derived): m/N_b·R²/3.</summary>
-        public double BladeInertia = 4.3e-5;
+        public double BladeInertia = 4.2e-5;
 
         /// <summary>The blade's stations x = r/R, its chord there, m, and its section angle over the zero-lift line, rad
-        /// (linear between; the integrals run from the first station to the last). DroneSpec.BuildFlapping: the sheet's chord
-        /// (26 mm at 0.3 R tapering to 8 mm at the tip; 18 mm at 0.1 R assumed) and the 4.5-inch helix less ZeroLiftAngle.</summary>
+        /// (linear between; the integrals run from the first station to the last). DroneSpec.BuildFlapping: props.blade's chord and
+        /// the prop's helix less ZeroLiftAngle.</summary>
         public double[] Stations, Chords, Angles;
 
         /// <summary>The air's density, kg/m³ (drone.json's aero air_density_kg_m3, 1.225, published ISA).</summary>
@@ -82,7 +84,7 @@ namespace Fpv450.Sim.Flight
         public bool EdgewiseThrust = true;
 
         /// <summary>The sections' profile drag coefficient c_d0, for the edgewise flow's torque: 0.049 (derived: p7c-wind 1.6's
-        /// fit with ZeroLiftAngle, DamagedRotorSpec.ProfileDrag).</summary>
+        /// fit with ZeroLiftAngle, DamagedRotorSpec.ProfileDrag), or the drone file's own fit (DroneSpec.ProfileDrag).</summary>
         public double ProfileDrag = 0.049;
 
         /// <summary>The edgewise tables' in-plane advance ratios μ = V_∥/ΩR: 0 to 0.5 by 0.025 (assumed: past 0.5 the uniform

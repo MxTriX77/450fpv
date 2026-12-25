@@ -1839,9 +1839,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+            if (version != LogFormat.Version && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
                 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format74 + ", "
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
                     + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
@@ -2969,13 +2969,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-74 log not
-        /// its step record (Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-75 or 74 log not
+        /// its step record (Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
         /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
             LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format75 ? LogFormat.Format75StepFields
                 : FormatVersion == LogFormat.Format74 ? LogFormat.Format74StepFields : LogFormat.Format73StepFields;
             which = Differs(StepFields, step) ? "step" : Differs(EventFields, LogFormat.EventFields) ? "event"
                 : Differs(EndFields, end) ? "end" : null;

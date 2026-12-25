@@ -127,7 +127,7 @@ namespace Fpv450.App
                     clockwise[i] = setup.Propulsion.Motors[i].Clockwise;
                 }
                 _pieces = new PlantPieces(core.World.Query, core.Wind, surfaces, SurfaceTable.MoistureOf(setup.Rain), k => core.Contacts.Cover(k),
-                    motors, clockwise, air);
+                    motors, clockwise, air, setup.Propulsion.Props.Blades);
                 _view = new PlantPiecesView();
             }
             else if (!PiecesOn) Debug.Log("[Plants] -pieces 0: no pieces in the air");

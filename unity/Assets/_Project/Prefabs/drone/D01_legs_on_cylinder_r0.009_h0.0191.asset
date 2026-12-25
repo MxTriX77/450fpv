@@ -6,7 +6,7 @@ Mesh:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: D01_legs_on_cylinder_r0.0095_h0.0145
+  m_Name: D01_legs_on_cylinder_r0.009_h0.0191
   serializedVersion: 12
   m_SubMeshes:
   - serializedVersion: 2
@@ -18,7 +18,7 @@ Mesh:
     vertexCount: 16
     localAABB:
       m_Center: {x: 0, y: 0, z: 0}
-      m_Extent: {x: 0.0095, y: 0.00725, z: 0.0095}
+      m_Extent: {x: 0.009, y: 0.00955, z: 0.009}
   m_Shapes:
     vertices: []
     shapes: []
@@ -97,7 +97,7 @@ Mesh:
       format: 0
       dimension: 0
     m_DataSize: 192
-    _typelessdata: e3a51b3c6891edbb00000000981edc3b6891edbb981edc3b654ae4af6891edbbe3a51b3c981edcbb6891edbb981edc3be3a51bbc6891edbb654a64b0951edcbb6891edbb9a1edcbb8d1ef92e6891edbbe3a51bbc9d1edc3b6891edbb931edcbbe3a51b3c6891ed3b00000000981edc3b6891ed3b981edc3b654ae4af6891ed3be3a51b3c981edcbb6891ed3b981edc3be3a51bbc6891ed3b654a64b0951edcbb6891ed3b9a1edcbb8d1ef92e6891ed3be3a51bbc9d1edc3b6891ed3b931edcbb
+    _typelessdata: bc74133c9a771cbc00000000c588d03b9a771cbcc588d03b7a46d8af9a771cbcbc74133cc588d0bb9a771cbcc588d03bbc7413bc9a771cbc7a4658b0c388d0bb9a771cbcc888d0bbff01ec2e9a771cbcbc7413bcca88d03b9a771cbcc188d0bbbc74133c9a771c3c00000000c588d03b9a771c3cc588d03b7a46d8af9a771c3cbc74133cc588d0bb9a771c3cc588d03bbc7413bc9a771c3c7a4658b0c388d0bb9a771c3cc888d0bbff01ec2e9a771c3cbc7413bcca88d03b9a771c3cc188d0bb
   m_CompressedMesh:
     m_Vertices:
       m_NumItems: 0
@@ -152,7 +152,7 @@ Mesh:
     m_UVInfo: 0
   m_LocalAABB:
     m_Center: {x: 0, y: 0, z: 0}
-    m_Extent: {x: 0.0095, y: 0.00725, z: 0.0095}
+    m_Extent: {x: 0.009, y: 0.00955, z: 0.009}
   m_MeshUsageFlags: 0
   m_CookingOptions: 30
   m_BakedConvexCollisionMesh: 

@@ -75,8 +75,8 @@ namespace Fpv450.Sim.Tests
 
         // "A bent shaft shakes", its forms: the bent rotor's 1/rev loads (Propulsion.OneRevLoads; no factory draws, so they are the
         // shaft's alone) against an independent body-axes computation at 3000, 9000 and 15 000 rpm and eight angles, within 1e-9 of
-        // each load's size: the masses' pull ω²·(m_p·l + m_b·l_b)·u, the thrust's tilt T·u, and the couples −ω²·I_rod·(φ·q̂)·q̂ −
-        // ω²·(I_p − I_d)_bell·φ − (l − l_b)·ŷ × (ω²·m_b·l_b·u) + T·l·(u × ŷ) + s·Q·u (u = φ × ŷ); and they grow with the bend (×2).
+        // each load's size: the masses' pull ω²·(m_p·l + m_b·l_b)·u, the thrust's tilt T·u, and the couples −ω²·I_b·Σ_b (φ·q̂_b)·q̂_b (q̂_b
+        // across each of the three blades) − ω²·(I_p − I_d)_bell·φ − (l − l_b)·ŷ × (ω²·m_b·l_b·u) + T·l·(u × ŷ) + s·Q·u (u = φ × ŷ); and they grow with the bend (×2).
         [Test]
         public void ABentShaftsLoadsFollowTheirForms()
         {
@@ -86,8 +86,8 @@ namespace Fpv450.Sim.Tests
             Propulsion p = core.Propulsion;
             MotorInternals m = spec.Internals[0];
             PropBlade blade = spec.Blade;
-            double R = spec.Props.Diameter / 2, mp = 2 * blade.BladeMass(R) + blade.HubMass, l = m.HubHeight - m.UpperBearingHeight;
-            double mb = m.BellMass, lb = m.BellCentre - m.UpperBearingHeight, rod = 2 * blade.BladeInertia(R);
+            double R = spec.Props.Diameter / 2, mp = 3 * blade.BladeMass(R) + blade.HubMass, l = m.HubHeight - m.UpperBearingHeight;
+            double mb = m.BellMass, lb = m.BellCentre - m.UpperBearingHeight, each = blade.BladeInertia(R);
             double rb = core.Contacts.Bells.Radius(0) - m.CanThickness - m.BackIronThickness, band = m.BellTo - m.BellFrom;
             double dib = mb * (rb * rb / 2 - band * band / 12), s = spec.Motors[0].Clockwise ? -1 : 1;
             var up = new Double3(0, 1, 0);
@@ -110,7 +110,14 @@ namespace Fpv450.Sim.Tests
                         double c = Math.Cos(psi), sn = Math.Sin(psi);
                         Double3 pv = new Double3(c, 0, s * sn), qv = new Double3(-s * sn, 0, c), phi = pv * fp + qv * fq, u = Double3.Cross(phi, up);
                         Double3 ePull = u * (w * w * (mp * l + mb * lb)), eTilt = u * T;
-                        Double3 eCouple = qv * (-w * w * rod * Double3.Dot(phi, qv)) + phi * (-w * w * dib) - Double3.Cross(up, u * (w * w * mb * lb)) * (l - lb)
+                        Double3 blades = default;
+                        for (int b = 0; b < 3; b++)
+                        {
+                            double az = psi + b * 2 * Math.PI / 3;
+                            var q = new Double3(-s * Math.Sin(az), 0, Math.Cos(az));
+                            blades = blades + q * (-w * w * each * Double3.Dot(phi, q));
+                        }
+                        Double3 eCouple = blades + phi * (-w * w * dib) - Double3.Cross(up, u * (w * w * mb * lb)) * (l - lb)
                             + Double3.Cross(u, up) * (T * l) + u * (s * Q);
                         worst = Math.Max(worst, Math.Max((pull - ePull).Length() / ePull.Length(),
                             Math.Max((drag - eTilt).Length() / eTilt.Length(), (couple - eCouple).Length() / eCouple.Length())));
@@ -162,10 +169,12 @@ namespace Fpv450.Sim.Tests
             Assert.That(events.Count, Is.Zero, "a lighter hit adds no dent");
         }
 
-        // "A brinelled bearing", flown: the lead prop grazes a steel face 1 mm deep (StrikeTests' graze): each crush's force at the hub
-        // (its impulse over α/ω, at most σ_c·A(r_m), and along the span at most the blade's column, its centrifugal tension at the
-        // root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3 times it, past C0r (613 N, 2.22 C0r; a
-        // 0.78 µm dent). Every dent logged is 1e-4·D_w·(R/C0r)² of its load
+        // "A brinelled bearing", flown: the lead prop grazes a steel face 4 mm deep (StrikeTests' graze, deeper): each crush's force at the
+        // hub (its impulse over α/ω, at most σ_c·A(r_m), and along the span at most the blade's column, its centrifugal tension at the
+        // root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3 times it, past C0r. Letter T's blade ends in a
+        // point (w27-pilot-flight 1.3d): 1 mm in, the face met on model 124's 8.3 mm tip chord, it holds 1.15 mm² of nylon, 129 N, and
+        // the bearing's 301 N is C0r itself (276 N) before the face's friction; 4 mm in it holds 4.2 mm², 471 N, past the bearing's
+        // 118 N by four times (by hand, the sheet's stations 39 and 38, σ_c 112 MPa). Every dent logged is 1e-4·D_w·(R/C0r)² of its load
         // within 1e-9; with the shafts off (the known-wrong: rigid bearings, model 63) none is.
         [Test]
         public void AGrazeBrinellsTheBearings()
@@ -207,7 +216,7 @@ namespace Fpv450.Sim.Tests
         {
             Quat att = StrikeScenarios.Heading(StrikeScenarios.LeadHeading);
             var south = new Double3(0, 0, -1);
-            Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.001, face.Y), start = at + south * 0.01;
+            Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.004, face.Y), start = at + south * 0.01;
             FlightSetup setup = StrikeScenarios.Setup(spec, start, att, objects);
             setup.Contacts.MotorShaft = shafts;
             var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
@@ -329,8 +338,12 @@ namespace Fpv450.Sim.Tests
                 ShaftScenarios.Lost lost = ShaftScenarios.LoseBlade(spec, seed), held = ShaftScenarios.LoseBlade(spec, seed, centred: false);
                 ShaftScenarios.Lost wrong = ShaftScenarios.LoseBlade(spec, seed, wrong: true);
                 foreach (ShaftScenarios.Lost r in new[] { lost, held, wrong }) TestContext.Out.WriteLine($"seed {seed}: " + r.Describe());
-                Assert.That(lost.Pull, Is.GreaterThan(200), "the lost blade's pull, hundreds of newtons");
-                Assert.That(lost.ThrustShare, Is.InRange(0.5, 0.65), "about 0.6 of the rotor's thrust left");
+                // By hand for three blades (tools/flightbench/handcalc/blade_sheet3.py sections 3 and 4): the blade's first moment
+                // 0.3667 g·m beyond its first station, at the 1 kg hover's 741 rad/s 201 N (the two-blade sheet's 932 rad/s on model
+                // 119's plant: 284 N), the blades' pitch draws moving the hover's speed a few percent; and 0.756 of the thrust left, the
+                // other two blades' share in an inflow the lost one no longer loads (0.60 with one blade of two).
+                Assert.That(lost.Pull, Is.EqualTo(201).Within(10).Percent, "the lost blade's pull, m·r·ω²");
+                Assert.That(lost.ThrustShare, Is.EqualTo(0.756).Within(0.02), "about three quarters of the rotor's thrust left");
                 Assert.That(lost.Band, Is.GreaterThan(5 * wrong.Band), "the rotor follows the remaining blade: it shakes");
                 Assert.That(wrong.Band, Is.LessThan(2 * DamageScenario.FactoryBandHigh), "the scripted loss does not: it fails");
                 Assert.That(lost.Command, Is.GreaterThan(wrong.Command - 0.05), "rr's command rises to carry its corner");
@@ -340,7 +353,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A lost blade shakes the drone and pulls at its hub", its event: a 16 mm steel rod 15 mm from the front-right hub (its near side) breaks
-        // both blades at their root station as they pass it, each a BladeDamaged (Break) then a BladeLost with the tip at the first
+        // all three blades at their root station as they pass it, each a BladeDamaged (Break) then a BladeLost with the tip at the first
         // station or less; logged once a blade.
         [Test]
         public void ARootBreakLogsBladeLost()
@@ -361,7 +374,7 @@ namespace Fpv450.Sim.Tests
                 }
                 before = e;
             }
-            Assert.That(lost, Is.EqualTo(2), "both blades, once each");
+            Assert.That(lost, Is.EqualTo(3), "all three blades, once each");
         }
 
         // A prop lost with its shaft (design 9, 11): a hub hit past the ultimate moment breaks the shaft. PropLost is logged; from

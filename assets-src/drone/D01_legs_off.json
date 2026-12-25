@@ -6,8 +6,9 @@
   "plates": {"bottom_m": 0.003, "top_m": 0.002, "upper_m": 0.003, "corner_r_m": 0.010},
   "motor": {"base_d_m": 0.034, "base_h_m": 0.006},
   "prop": {
-    "hub_d_m": 0.019, "hub_h_m": 0.008, "chord_m": 0.026, "tip_chord_m": 0.008, "sweep_m": 0.012, "thickness_m": 0.004,
-    "rest_deg": {"rr": 178.0, "fr": 13.0, "rl": 132.0, "fl": 6.0}
+    "hub_d_m": 0.018, "hub_h_m": 0.0091, "sweep_m": 0.012, "thickness_m": 0.0055,
+    "planform": [[0.10, 0.016], [0.35, 0.023], [0.45, 0.023], [0.55, 0.020], [0.72, 0.0165], [0.85, 0.013], [0.94, 0.009]],
+    "rest_deg": {"rr": 6.0, "fr": 13.0, "rl": 132.0, "fl": 8.0}
   },
   "coil": {
     "wound_m": 0.15, "hoop_len_m": 0.015, "hoop_d_m": 0.090, "cap_d_m": 0.072, "core_d_m": 0.039, "hole_d_m": 0.011,

@@ -98,6 +98,9 @@ def test_params_conform(variant):
     (lambda p: p["canister"].update(hanger_front_m=0.2), "hangers (front before rear)"),
     (lambda p: p["coil"].update(hoop_d_m=0.105), "inside the canister's body"),
     (lambda p: p["lod"].update(lod3_switch_m=8.0), "must increase"),
+    (lambda p: p["prop"].update(planform=[[0.10, 0.016], [0.08, 0.023]]), "must increase inside (0, 1)"),
+    (lambda p: p["prop"].update(planform=[[0.10, 0.016], [0.94, 0.0]]), "chords must lie within"),
+    (lambda p: p["prop"].update(planform=[[0.10, 0.016]]), "at least two"),
 ])
 def test_check_refuses_inconsistent_params(change, words):
     p = load("D01_legs_on")
@@ -129,6 +132,39 @@ def test_prop_tips(variant, spec):
     R = spec["props"]["diameter_m"]["value"] / 2
     assert spans["radii"] == pytest.approx([R] * 4, abs=1e-9)  # the apex, and nothing beyond it
     print(f"{variant}: nose-first {spans['nose_first']:.4f} m, diagonal {spans['diagonal']:.4f} m")
+
+
+@pytest.mark.parametrize("variant", VARIANTS + (BOTTLE,))
+def test_the_drawn_props_are_the_blade_sheets(variant, spec):
+    """w27-pilot-flight 1.3c (D-174, letter T): the drawn props are the sim's blade sheet (drone.json props.blade, what
+    the flight's PropView draws and the strikes fly): its blade count, its chord at every station within 0.01 mm (the
+    planform, its pointed tip included) and its hub; the HQ1050-3's Ø18 x 9.1 mm hub; T's rest angles rr 6 and fl 8."""
+    p = load(variant)["prop"]
+    blade = {k: drone.value(v) for k, v in spec["props"]["blade"].items()}
+    assert drone.value(spec["props"]["blades"]) == 3
+    for x, c in zip(blade["stations_r_over_r"], blade["chord_m"]):
+        assert drone.blade_chord(x, p)[0] == pytest.approx(c, abs=1e-5), x
+    assert (p["hub_d_m"], p["hub_h_m"]) == (blade["hub_diameter_m"], blade["hub_thickness_m"]) == (0.018, 0.0091)
+    assert (p["rest_deg"]["rr"], p["rest_deg"]["fl"]) == (6.0, 8.0)
+    x_t, c_t = p["planform"][-1]
+    assert drone.blade_chord(1.0, p) == pytest.approx((0.0, -0.0), abs=1e-12)  # the apex: both edges meet
+    assert drone.blade_chord(x_t, p) == pytest.approx((c_t, 0.0), abs=1e-12)  # the tip starts where the table ends
+
+
+def test_three_blades_at_120_deg_their_tips_at_the_rest_angles(spec):
+    """Each prop's tips (its farthest points, at R) lie 120 deg apart at its rest angle plus the sweep's lag."""
+    params = load("D01_legs_on")
+    layout, parts = layout_parts(params)
+    R, sweep = layout.prop_d / 2, params["prop"]["sweep_m"]
+    for i, corner in enumerate(drone.CORNERS):
+        hub = layout.hubs[i]
+        tips = sorted(math.degrees(math.atan2(v[2] - hub[2], v[0] - hub[0])) % 360
+                      for v in parts[f"prop_{corner}"].vertices
+                      if abs(math.hypot(v[0] - hub[0], v[2] - hub[2]) - R) < 1e-9)
+        assert len(tips) == 3, corner
+        rest = params["prop"]["rest_deg"][corner] + math.degrees(layout.spins[i] * sweep / R)
+        for k, tip in enumerate(sorted((rest + 120 * k) % 360 for k in range(3))):
+            assert tips[k] == pytest.approx(tip, abs=1e-6), corner
 
 
 @pytest.mark.parametrize("spin", [1.0, -1.0])
