@@ -61,10 +61,53 @@ namespace Fpv450.FlightBench
             return r.Tunnels == 0;
         }
 
-        public static bool Parse(string[] args, out int seeds, out double seconds, out string csv)
+        // `--grind tip-in [seeds] [--seconds s] [--csv dir] [--no-groove]` (w27-pilot-flight 1.6d): fl's disc fed into dry soil and sod on a
+        // stand with its rotor turning (GrindScenarios.TipIn), at the duties of sticks 0.2 and 0.4 and the hover's and at four feeds, on
+        // the soil without its stones and, on seeds 1..N (3 by default), with them, for 3 s by default: its speed and current 10, 20 and
+        // 40 mm deep, against w27_grinding.py's section 4, when it stops, and what the motor and the blades come to.
+        // --no-groove flies model 130's carve, the known-wrong.
+        public static bool TipIn(int seeds, double seconds, string csv, bool groove)
+        {
+            const int fl = GrindScenarios.TipCorner;
+            DroneSpec spec = PoweredFlightCase.Drone();
+            bool ok = true;
+            if (csv != null) Directory.CreateDirectory(csv);
+            Console.WriteLine($"  the pilot's drone tipped over its front left arm on a stand, fl's disc upright and fed {GrindScenarios.TipDepth * 1e3:F0} mm into the ground"
+                + (groove ? "" : ", its groove not kept (model 130)"));
+            foreach (string ground in new[] { "dry_crust", "meadow_sod" })
+                foreach (double command in new[] { GrindScenarios.Command(0.2), GrindScenarios.Command(0.4), GrindScenarios.HoverDuty })
+                    foreach (double feed in new[] { 0.025, 0.1, 0.3, 1.0 })
+                    {
+                        var runs = new GrindScenarios.Run[seeds + 1];
+                        Parallel.For(0, seeds + 1, n => runs[n] = GrindScenarios.TipIn(spec, ground, command, feed, (ulong)Math.Max(n, 1), seconds, n > 0,
+                            s => s.Contacts.Groove = groove));
+                        Console.WriteLine($"\n  {ground}, a duty of {command:F3}, fed at {feed:F3} m/s:");
+                        for (int n = 0; n <= seeds; n++)
+                        {
+                            GrindScenarios.Run r = runs[n];
+                            string At(double mm)
+                            {
+                                GrindScenarios.Sample x = r.Samples.Find(q => q.Time * feed * 1000 >= mm);
+                                return x.Corners == null ? "-" : $"{x.Corners[fl].Rpm:F0} rpm {x.Corners[fl].Amps:F1} A";
+                            }
+                            GrindScenarios.Sample still = r.Samples.Find(q => q.Corners[fl].Rpm < 100);
+                            GrindScenarios.Corner end = r.Samples[r.Samples.Count - 1].Corners[fl];
+                            string When(double t) => double.IsNaN(t) ? "never" : $"{t:F2} s";
+                            Console.WriteLine($"    {(n == 0 ? "no stones" : "seed " + n)}: at 10 / 20 / 40 mm {At(10)} / {At(20)} / {At(40)}; {(still.Corners == null ? "turns on" : $"stops at {still.Time:F2} s")}, "
+                                + $"{end.Rpm:F0} rpm {end.Amps:F1} A at the end; {r.Strikes[fl]} strikes ({r.Work[fl]:F0} J), {r.Jams[fl]} jams; first break {When(r.FirstBreak[fl])}, blades {end.Tip0:F0} / {end.Tip1:F0} / {end.Tip2:F0} mm, "
+                                + $"{end.Mass0 + end.Mass1 + end.Mass2:F3} g; windings {r.PeakWinding[fl]:F0} °C, packed {When(r.PackedAt[fl])}, short {When(r.ShortAt[fl])}, failed {When(r.FailAt[fl])}");
+                            ok &= r.Tunnels == 0;
+                            if (csv != null)
+                                File.WriteAllText(Path.Combine(csv, FormattableString.Invariant($"tip-in-{ground}-{command:F3}-{feed:F3}-{(n == 0 ? "no-stones" : "seed" + n)}.csv")), r.Csv());
+                        }
+                    }
+            return ok;
+        }
+
+        public static bool Parse(string[] args, out int seeds, out double seconds, out string csv, double defaultSeconds = 30)
         {
             seeds = 3;
-            seconds = 30;
+            seconds = defaultSeconds;
             csv = null;
             for (int i = 1; i < args.Length; i++)
             {

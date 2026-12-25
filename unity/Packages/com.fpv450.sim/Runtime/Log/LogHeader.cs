@@ -216,6 +216,8 @@ namespace Fpv450.Sim.Log
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
             // w27-pilot-flight 1.6c, last in the contacts entry
             "BladeRestSoil",
+            // w27-pilot-flight 1.6d, in its own entry (TagGroove)
+            "Groove", "SoilCohesionSigma", "SoilCohesionBound",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -490,6 +492,8 @@ namespace Fpv450.Sim.Log
         const ushort TagBearingPull = 46;
         // w27-pilot-flight 1.6b: a coil shorts at its hot spot's cut-through (50: 49 is 1.6a's).
         const ushort TagHotSpot = 50;
+        // w27-pilot-flight 1.6d: a turning rotor keeps the groove it carves in soil.
+        const ushort TagGroove = 51;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
         // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
@@ -1898,6 +1902,17 @@ namespace Fpv450.Sim.Log
                     e.Write(StartTerms.Pitch);
                     e.Write(StartTerms.Yaw);
                 });
+            // The groove a turning rotor carves in soil since w27-pilot-flight 1.6d (model 131, format 79), an entry of its own: the
+            // switch and its strength's spread (soil.cohesion's draws are in the step records). A log without it flew the carve of the
+            // whole segment every pass.
+            Entry(w, TagGroove, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.Groove);
+                e.Write(Contacts.SoilCohesionSigma);
+                e.Write(Contacts.SoilCohesionBound);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1932,9 +1947,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format77 && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+            if (version != LogFormat.Version && version != LogFormat.Format78 && version != LogFormat.Format77 && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
                 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format77 + ", " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format78 + ", " + LogFormat.Format77 + ", " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
                     + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
@@ -1957,7 +1972,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2232,6 +2247,20 @@ namespace Fpv450.Sim.Log
                                 Contacts.BearingLifeSlope = slope;
                                 Contacts.BearingLifeMinimum = minimum;
                                 Contacts.BearingLifeTail = tail;
+                            }
+                        }
+                        break;
+                    case TagGroove:
+                        sawGroove = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool groove = r.ReadBoolean();
+                            double sigma = r.ReadDouble(), bound = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.Groove = groove;
+                                Contacts.SoilCohesionSigma = sigma;
+                                Contacts.SoilCohesionBound = bound;
                             }
                         }
                         break;
@@ -2726,6 +2755,8 @@ namespace Fpv450.Sim.Log
             if (!sawPasses) ContactsInOnePass = true;
             // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
+            // Before w27-pilot-flight 1.6d (model 131) a groove was not stored: every pass in soil carved its whole segment.
+            if (!sawGroove && Contacts != null) Contacts.Groove = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)
@@ -3092,13 +3123,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-77, 76, 75 or 74 log not
-        /// its step record (Format77StepFields, Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-78, 77, 76, 75 or 74 log not
+        /// its step record (Format78StepFields, Format77StepFields, Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
         /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
             LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format78 ? LogFormat.Format78StepFields
                 : FormatVersion == LogFormat.Format77 ? LogFormat.Format77StepFields
                 : FormatVersion == LogFormat.Format76 ? LogFormat.Format76StepFields
                 : FormatVersion == LogFormat.Format75 ? LogFormat.Format75StepFields

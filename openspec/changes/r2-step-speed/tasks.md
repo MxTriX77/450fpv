@@ -57,7 +57,8 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** bit-identical
   - **Proof:** P-sim · P-step
   - **Waits:** 2.10, 2.14
-- [ ] 2.13 [physics-engineer] Establish whether the stems' cache is a pure acceleration structure; if it is, build it ahead on a worker and swap it in at a fixed step; if it is not, stop and report why. Verify: P-sim passes, and in the heavy bench's grass stretch the stems on the parts are at p99.9 under 200 µs; or the report shows why the cache cannot be proven pure and nothing is merged.
+- [x] 2.13 [physics-engineer] Establish whether the stems' cache is a pure acceleration structure; if it is, build it ahead on a worker and swap it in at a fixed step; if it is not, stop and report why. Verify: P-sim passes, and in the heavy bench's grass stretch the stems on the parts are at p99.9 under 200 µs; or the report shows why the cache cannot be proven pure and nothing is merged.
+  - **Outcome:** stopped at its first step. The cache behaves as pure in every flight flown and cannot be shown pure: design decision 17 names the three places that feed a result. No code changed.
   - **Who:** F · Complex · M · group 2D
   - **Files:** `sim/Contact/{PartStems,PropStems,PropStrikes}.cs`
   - **Risk:** it must be bit-identical, or it is dropped
