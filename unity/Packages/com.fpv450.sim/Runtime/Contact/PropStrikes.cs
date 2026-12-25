@@ -57,7 +57,7 @@ namespace Fpv450.Sim.Contact
     ///   carved face's chord makes no thrust or air torque from the next step (Immerse, DamagedRotor.Immersed).
     /// - Every load bends the blade only as far as it has time to (ContactSpec.StrikeReach, w27-pilot-flight 1.9a, Breaks): one of τ
     ///   seconds reaches ℓ(τ) along the blade, and meets the plastic at its strength at that rate, φ(τ) times the flexural and the
-    ///   crush strength above. τ is a carve's arc over ω (the step at most), a slap's quarter of the tip's flap period, a crush's α/ω,
+    ///   crush strength above. τ is a carve's whole arc over ω, however many steps it lasts, a slap's quarter of the tip's flap period, a crush's α/ω,
     ///   the chord's crossing of a shape inside the rim, a stone's own push, a twig's or a stem's diameter over the blade's speed; a
     ///   resting blade's load and a held blade's plough are held (the whole arm, φ 1).
     /// - Each pass's work E leaves the rotor in the step, ω' = √(ω² − 2E/J); with E ≥ ½Jω² the rotor stops on the face
@@ -729,7 +729,7 @@ namespace Fpv450.Sim.Contact
                 }
                 double cut = path > 0 ? DetMath.Abs(along) / (path * ratio) : 0;
                 rec.PeakForce = cut;
-                rec.LoadTime = Contact(2 * alpha, omega);
+                rec.LoadTime = 2 * alpha / omega; // the whole arc: how long it bends the blade is not the step's to say
                 broke = Breaks(blade, f, rin, rc, cut, 0, rec.LoadTime, out rec.PeakMoment, out rec.Margin);
                 rotorWork = _spec.TipSlide ? work * rotorShare : work;
                 if (rotorWork < 0) rotorWork *= hold;

@@ -12,7 +12,7 @@ namespace Fpv450.Sim.Tests
 {
     // w27-pilot-flight 1.9a (model 133, D-185): a strike's load bends its blade only as far as its time allows, against the plastic's
     // strength at that rate (docs/reviews/w27-strikes.md sections 1.2 to 1.4). Every literal is printed by
-    // tools/flightbench/handcalc/w27_strikes.py --beam (its sections 2 and 3). The known-wrong, model 131's strike (ContactSpec.StrikeReach
+    // tools/flightbench/handcalc/w27_strikes.py --beam (its sections 2 and 3). The known-wrong, model 132's strike (ContactSpec.StrikeReach
     // off), takes every load as steady to the root at the static strength.
     public sealed class StrikeReachTests
     {
@@ -89,13 +89,14 @@ namespace Fpv450.Sim.Tests
         {
             foreach (bool reach in new[] { true, false })
             {
-                int seen = 0, parted = 0, held = 0, slivers = 0;
+                int seen = 0, parted = 0, longer = 0, slivers = 0, capped = 0;
                 foreach ((PropStrikes.PassRecord p, double strength) in Hits(kind, reach))
                 {
                     seen++;
-                    if (p.LoadTime == FlightCore.Dt) held++;
+                    if (p.LoadTime > FlightCore.Dt) longer++;
                     if (kind == "stone" && p.LoadTime < Blade.Chord[Math.Min(Blade.Stations.Length - 1, (int)((p.Radius / R - (Blade.Stations[0] - 0.5 * Blade.Span)) / Blade.Span))] / Shear) slivers++;
                     Load l = Hand(kind, p, strength, reach);
+                    if (l.Capped) capped++;
                     (int at, double share) = Judge(l, strength, p.TipBefore, reach);
                     (int other, double wrong) = Judge(l, strength, p.TipBefore, !reach);
                     if (at != other || Math.Abs(share - wrong) > 0.02 * share) parted++;
@@ -108,13 +109,15 @@ namespace Fpv450.Sim.Tests
                         c.That(p.Margin, Is.EqualTo(share).Within(1e-9).Percent, kind + ": the share of the strength");
                         if (!p.Jammed) c.That(p.Mode == StrikeMode.Break ? p.Station : -1, Is.EqualTo(at), kind + ": the station that breaks");
                         if (l.Force > 0) c.That(p.PeakForce, Is.EqualTo(l.Force).Within(1e-9).Percent, kind + ": the crush at the rate's strength, N");
+                        if (l.Work > 0 && p.Mode == StrikeMode.Crush && !p.Jammed) c.That(p.Work, Is.EqualTo(l.Work).Within(1e-9).Percent, kind + ": the work at the rate's strength, J");
                     });
                 }
                 TestContext.Out.WriteLine($"{kind}, the reach {(reach ? "on" : "off")}: {seen} first hits, the two laws part on {parted}");
                 Assert.That(seen, Is.GreaterThan(0), kind + " is met");
                 Assert.That(parted, Is.EqualTo(seen), "the other law fails every one");
                 if (kind == "stone") Assert.That(slivers, Is.InRange(1, seen - 1), "some of its pushes are shorter than the section's shear crossing, and some are not");
-                if (kind == "carve") Assert.That(held, Is.InRange(1, seen - 1), "some of its arcs outlast the step, and some do not");
+                if (kind == "carve") Assert.That(longer, Is.InRange(1, seen - 1), "some of its arcs outlast the step, and some do not");
+                if (kind == "slap") Assert.That(capped, Is.InRange(1, seen - 1), "some slaps crush the tip, and some do not");
             }
         }
 
@@ -346,10 +349,12 @@ namespace Fpv450.Sim.Tests
         static readonly PropBlade Blade = RepositoryDrone.Spec().Blade;
 
         /// <summary>A pass's load by hand: its forces edgewise and flatwise (N), where it acts and from where inward the stations bend (m),
-        /// its time (s) and, where the blade's own crush sets it, that force (N).</summary>
+        /// its time (s) and, where the blade's own dynamics or crush sets it, that force (N), for a slap whether it is the tip's crush, and
+        /// for a crush its work (J).</summary>
         struct Load
         {
-            public double Edge, Flat, At, From, Time, Force;
+            public double Edge, Flat, At, From, Time, Force, Work;
+            public bool Capped;
         }
 
         // The first hit of each whole blade in a kind's scenario (seed after seed for the stones), with its blade's drawn strength.
@@ -360,19 +365,22 @@ namespace Fpv450.Sim.Tests
             Double3 face = StrikeScenarios.Sky + new Double3(0, 0, 1), top = StrikeScenarios.Sky + new Double3(0, -0.5, 0);
             Double3 middle = face + new Double3(0, 0, 0.5), half = new Double3(0.5, 0.5, 0.5);
             Quat level = StrikeScenarios.Heading(StrikeScenarios.LeadHeading), pitched = StrikeScenarios.Heading(0, 20 * StrikeScenarios.DegToRad);
-            for (ulong seed = 1; seed <= (kind == "stone" ? 60UL : kind == "carve" ? 2UL : 1UL); seed++)
+            for (ulong seed = 1; seed <= (kind == "stone" ? 60UL : kind == "carve" || kind == "slap" ? 2UL : 1UL); seed++)
             {
                 List<PropStrikes.PassRecord> passes;
                 StrikeScenarios.Rig rig;
                 switch (kind)
                 {
                     case "crush": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, level, 0.001, face.Y); break;
-                    case "slap": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, pitched, 0.001, face.Y); break;
+                    case "slap": // pitched 20° and 1 mm in; then nearly edge-on and 8 mm in within two steps, where the slap crushes the tip
+                        rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, seed == 1 ? pitched : StrikeScenarios.Heading(0, 4 * StrikeScenarios.DegToRad),
+                            seed == 1 ? 0.001 : 0.008, face.Y, speed: seed == 1 ? 0.3 : 5);
+                        break;
                     case "twig": rig = Crown(spec, reach); break;
                     case "stone": // odd seeds 4 mm in; even ones 20 mm in within two steps, where a stone's push is shorter than the wider section's crossing
                         rig = Drive(spec, reach, null, default, Up, Rolled(), seed % 2 == 1 ? 0.004 : 0.02, 0, SoilScenarios.Floor("dry_crust"), SoilScenarios.Table(), seed, seed % 2 == 1 ? 0.3 : 5);
                         break;
-                    case "carve": // 4 mm in, its arcs shorter than a step; then 15 mm in within two steps, longer: held to it
+                    case "carve": // 4 mm in, its arcs shorter than a step; then 15 mm in within two steps, longer
                         rig = Drive(spec, reach, null, default, Up, Rolled(), seed == 1 ? 0.004 : 0.015, 0, SoilScenarios.Floor("dry_crust"), Stoneless(), seed, seed == 1 ? 0.3 : 5);
                         break;
                     default: rig = Rod(spec, reach); break;
@@ -460,13 +468,19 @@ namespace Fpv450.Sim.Tests
                     // α/ω; the face's force σ_c·φ·A at the meeting radius, its friction edgewise (the disc is level: nothing flatwise).
                     double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius));
                     double mu = Array.Find(ContactScenarios.RepositoryMaterials(out _), m => m.Name == "steel").KineticFriction;
-                    return new Load { Edge = mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f };
+                    // Its work: that strength over the blade's volume past the face, and the friction over the tip's slide r_tip·α.
+                    double volume = 0;
+                    for (int k = 0; k < b.Stations.Length; k++)
+                        volume += Area(k) * Math.Max(0, Math.Min((b.Stations[k] + 0.5 * b.Span) * R, tip) - Math.Max((b.Stations[k] - 0.5 * b.Span) * R, p.Radius));
+                    return new Load { Edge = mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f, Work = crush * Phi(t) * volume + mu * f * tip * Math.Acos(p.Radius / tip) };
                 }
                 case "slap":
                 {
-                    // A quarter of the tip's flap period at its speed, √(ω₀² + (K_s − 1)·Ω²).
-                    double w0 = 2 * Math.PI * 150;
-                    return new Load { Flat = p.PeakForce, At = tip, From = tip, Time = Math.PI / (2 * Math.Sqrt(w0 * w0 + 0.193 * p.SpeedBefore * p.SpeedBefore)) };
+                    // A quarter of the tip's flap period at its speed, √(ω₀² + (K_s − 1)·Ω²); the force the tip's modal impact at its flatwise
+                    // speed, u·√(k_f·m_tip) = u·(I_b/R²)·√(…), at most the tip's crush over 1 mm of span at that time's strength.
+                    double w0 = 2 * Math.PI * 150, flap = Math.Sqrt(w0 * w0 + 0.193 * p.SpeedBefore * p.SpeedBefore), t = Math.PI / (2 * flap);
+                    double modal = p.SpeedIn / p.Tilt * b.BladeInertia(R) / (R * R) * flap, cap = crush * Phi(t) * b.Chord[At(tip)] * 0.001;
+                    return new Load { Flat = Math.Min(modal, cap), At = tip, From = tip, Time = t, Force = Math.Min(modal, cap), Capped = cap < modal };
                 }
                 case "rod":
                 {
@@ -475,8 +489,8 @@ namespace Fpv450.Sim.Tests
                     return new Load { Edge = f, At = rc, From = p.Radius, Time = t, Force = f };
                 }
                 case "carve":
-                    // Its arc over ω, at most the step.
-                    return new Load { Edge = p.PeakForce, At = 0.5 * (p.Radius + tip), From = p.Radius, Time = Math.Min(2 * Math.Acos(p.Radius / tip) / p.SpeedBefore, 1e-3) };
+                    // Its whole arc over ω.
+                    return new Load { Edge = p.PeakForce, At = 0.5 * (p.Radius + tip), From = p.Radius, Time = 2 * Math.Acos(p.Radius / tip) / p.SpeedBefore };
                 case "stone":
                 {
                     // m·u/F at the crush F = σ_c·φ·t·w (φ at the static crush's time, the section's shear time at least); a slow blade's stone

@@ -87,12 +87,12 @@ Two corrections make it this blade's:
 
 | Strike kind (at the hover's 7,768 rpm, met at 0.90 R) | τ | ℓ | On the line | Verdict |
 |---|---|---|---|---|
-| a 3.5 mm stone (its push on a rigid blade, §2.1) | 5 µs | 3.6 mm | steady: 113 N·m at the root | **wrong** (local) |
-| an 11 mm stone (the same) | 52 µs | 15 mm | steady: 333 N·m at the root | **wrong arm**, and too strong: the blade gives (§2.1) |
+| a 3.5 mm stone (its push on a rigid blade, §2.1) | 4.9 µs | 3.6 mm | steady: 62 N·m at the root | **wrong** (local) |
+| an 11 mm stone (the same) | 52 µs | 15 mm | steady: 196 N·m at the root | **wrong arm**, and too strong: the blade gives (§2.1) |
 | a crown twig, 7.5 mm; a stalk, 4 mm | 81 µs; 43 µs | 19; 14 mm | steady | **wrong arm**: fewer breaks far inboard |
 | a rod, wire, branch or pole inside the rim | 117 µs (the chord's crossing) | 23 mm | steady | **wrong arm** |
 | a wall or slab past the tip | 0.4–1.8 ms | 42 mm to all | steady | right arm; **the rate and the fold missing** (§3) |
-| soil carved | 1.4 ms (the sim holds a pass to its step: 1 ms) | 78 mm (66 mm) | steady | right |
+| soil carved, 20 mm deep | 1.4 ms | 78 mm | steady | right |
 | the slap over a pitched face | 1.56 ms, a quarter of the tip's flap period | the root from any tip, by the taper | its own modal force, steady | right arm; **the rate missing** |
 | a blade at rest; a held blade's plough | held | all | steady | right in bending; **no column** (§8) |
 
@@ -118,7 +118,7 @@ Two corrections make it this blade's:
 
 **The nick ends as soon as the edge gives.** The same beam under a point force moves at v = F·√t/(ρA·√(2πa)) (*derived*), so the crush lasts until F·(t/m_s + √t/(ρA·√(2πa))) = u and is F·t·(t/2m_s + √t/(3·ρA·√(2πa))) deep. A rigid blade's would be ½·m_s·u²/F.
 
-| Met 1 mm outboard of a station's middle, mean strength | u | The line (131) | The reach alone (133) | As built | Its nick | A rigid blade's |
+| Met 1 mm outboard of a station's middle, mean strength | u | The line (132) | The reach alone (133) | As built | Its nick | A rigid blade's |
 |---|---|---|---|---|---|---|
 | 3.5 mm, 5,315 rpm, 0.989 R | 70 m/s | breaks at 125.6 mm | chips at 125.6 mm | holds, 0.98 | 0.030 mm | 0.440 mm |
 | 0.966 R | 69 m/s | **breaks at 17.0 mm** | holds, 0.77 | holds, 0.61 | 0.080 mm | 0.215 mm |
@@ -465,13 +465,13 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 ### 1.9a The reach and the rate
 
 - **The law:** §1.2 and §1.3. `Breaks` takes the load's time τ. Each station's arm is min(arm, ℓ) edgewise and flatwise; its strengths are multiplied by φ(τ). The stations' a, Z and shear times are built once (square roots only).
-- **Each caller's τ:** a resting blade and the plough, held (the arm and the strength as now); a carve, its arc over ω, held to the step; the slap, a quarter of the tip's flap period, π/(2·√(k_f/m_tip)); the crush, α/ω; a hard shape inside the rim, the chord's crossing c/u; a stone, §2.1's; a twig and a stem, its diameter over u.
+- **Each caller's τ:** a resting blade and the plough, held (the arm and the strength as now); a carve, its whole arc over ω; the slap, a quarter of the tip's flap period, π/(2·√(k_f/m_tip)); the crush, α/ω; a hard shape inside the rim, the chord's crossing c/u; a stone, §2.1's; a twig and a stem, its diameter over u.
 - **Tests** (`StrikeReachTests`, literals from the hand's §2 and §3): 100 N at 0.90 R for 30 µs bends the stations 31, 51 and 100 mm inboard with 2.94, 4.25 and 3.57 N·m (steady: 3.1, 5.1, 10.0); for 1 ms the steady arm at every station; φ 1.83, 1.75, 1.58 and 1.00 at 5 µs, 30 µs, 1 ms and held. The known-wrong (the switch off): the steady arm and φ 1.
 - **Likely to move:** every strike that broke a station by a steady arm longer than its reach, and every crush's work (φ). `StrikeTests`' breaks and `fb --strike-rates` are re-read.
 - **`fb` proof:** `--strike-rates`, `--damage` and `--blade-break` before and after.
 - **Goldens:** those with a hard strike, by the audit.
-- **As built** (model 133, header tag 52, no format step; the known-wrong `ContactSpec.StrikeReach` off, the line's bit for bit over 70 strike flights):
-  - **The carve is held to its step as listed**, so at the hover it acts 1 ms and reaches 66 mm, not §1.4's 1.4 ms and 78 mm. Over the 60 flights of `--strike-rates` the whole arc's time would name another first station in 13 of 383 carves, all of them jams that break nothing: no outcome turns on it.
+- **As built** (model 133, header tag 52, no format step; the known-wrong `ContactSpec.StrikeReach` off, the line's bit for bit over 98 strike flights):
+  - **The carve acts for its whole arc, 2α/ω**, a step or many: the time a load acts is not the step length's to say. This list first held it to the step, which 20 mm deep at the hover would reach 47, 66 or 78 mm for a step of 0.5, 1 or 2 ms. The two are not the same in flight: 4 of the 60 flights of `--strike-rates` step differently and 2 of them break other blades (QA's review).
   - **Only φ acts on the slap.** From any tip a break leaves, a quarter of the flap's period reaches the root (by the taper, 1.24 times the arm at the least at 14,000 rpm). A slap's set is judged at the same strength as its break.
   - **A stone's φ** is taken at its static crush's time (the section's own at the least), as the hand has it, and its crush force and time follow.
   - **The hub's load too.** The shaft takes a pass's impulse over the pass's contact time. A groove leaves passes of a microradian of arc and 0.2 mN·s, meganewtons over their own time. The false break at the apex used to bound them; now the hub takes them over the section's shear crossing at the least, §1.2's second correction.
@@ -491,7 +491,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
   - `AStationNickedThroughSeversTheBlade`; the header; a flight with stones replayed bit for bit at 0 B a step.
 - **`fb` proof:** `--grind tip-in` on dry crust, sod and the dirt track, with the stones counted by what they did.
 - **Goldens:** those whose discs meet a soil with stones, by the audit.
-- **As built** (the switch `ContactSpec.StoneLaw`, last in the header's contacts entry; no format step and no new tag; with the reach, so `StrikeReach` off still flies model 131):
+- **As built** (the switch `ContactSpec.StoneLaw`, last in the header's contacts entry; no format step and no new tag; with the reach, so `StrikeReach` off still flies model 132):
   - **Two bounds the design did not have** (§2.1), and with them the restated track: an 11 mm stone nicks a blade at grinding speed. The design's "the track's blades are cut within a second" is gone.
   - **The rates' two times** stay as 1.9a has them (§2.1).
   - **Left as they were:** the stone is crushed across its whole diameter (§11), the first stone of a pass only, and the rotor's price of a crush, m_s·u² (the beam throws the stone at 1.0–1.4 of the blade's speed, for up to 1.4 times that).

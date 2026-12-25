@@ -214,9 +214,9 @@ def kinds():
     rows = []
     k = 35
     u = w * XS[k] * RADIUS
-    # the stones' push on a blade that does not give, at the crush strength of its rate (section 5 holds their bending to less)
-    rows.append(("a 3.5 mm stone (0.06 g)", *stone_push(k, 0.0035, u)[1:3], True))
-    rows.append(("an 11 mm stone (1.85 g)", *stone_push(k, 0.011, u)[1:3], True))
+    # a stone's crush at the sheet's strength, for its push on a blade that does not give (section 5 holds its bending to less)
+    rows.append(("a 3.5 mm stone (0.06 g)", SIGMA_C * THICK[k] * 0.0035, stone_push(k, 0.0035, u)[2], True))
+    rows.append(("an 11 mm stone (1.85 g)", SIGMA_C * THICK[k] * 0.011, stone_push(k, 0.011, u)[2], True))
     rows.append(("a crown twig, 7.5 mm", None, 0.0075 / u, True))
     rows.append(("a stalk or stem, 4 mm", None, 0.004 / u, True))
     rows.append(("a rod or wire inside the rim, 6 mm", SIGMA_C * THICK[k] * 0.006, CHORD[k] / u, True))
@@ -234,8 +234,8 @@ def kinds():
         lroot = reach(0, tau, edge, k) if tau < 1 else float("inf")
         depth = CHORD[k] if edge else THICK[k]
         regime = "local: a nick or a chip at the edge" if l < depth else "partial: the moment peaks ℓ inboard" if l < arm else "steady: the whole arm"
-        root = "" if force is None else f"{force * arm:6.1f}, {force * min(arm, lroot):6.1f} of {M_EDGE[0] * rate(tau):5.1f} N·m"
-        ts = "held" if tau > 1 else f"{tau * 1e6:6.0f} µs" if tau < 1e-3 else f"{tau * 1e3:6.2f} ms"
+        root = "" if force is None else f"{force * arm:6.1f}, {force * rate(tau) * min(arm, lroot):6.1f} of {M_EDGE[0] * rate(tau):5.1f} N·m"
+        ts = "held" if tau > 1 else f"{tau * 1e6:6.{0 if tau >= 10e-6 else 1}f} µs" if tau < 1e-3 else f"{tau * 1e3:6.2f} ms"
         ls = "all" if l > 1 else f"{l * 1e3:7.1f}"
         print(f"  {name:<40} {ts:>9} {ls:>7} {rate(tau):5.2f} {regime:<34} {root:>32}")
     # The slap acts at the tip, from which the taper widens every reach: the least reach over the arm, from any tip a break leaves.
@@ -245,7 +245,6 @@ def kinds():
     full = 1321.0              # rad/s, that section's full duty
     print(f"  that slap at 1,321 rad/s (φ {rate(quarter(full * RPM)):.3f}), over the last station's strength at its rate (the sheet's in brackets): "
           + ", ".join(f"{x}° {B.slap(x, full) / rate(quarter(full * RPM)):.3f} ({B.slap(x, full):.3f})" for x in (1, 2, 5, 15)))
-    print(f"  the carve's arc held to the step, as the sim passes it: 1 ms, ℓ {reach(k, 1e-3, True) * 1e3:.1f} mm, φ {rate(1e-3):.2f}")
 
 
 GIVE = [math.sqrt(EI_EDGE[k] * RHO * AREA[k]) for k in range(N)]                 # a section struck at u is bent by u*sqrt(EI rho A) at most
@@ -321,7 +320,7 @@ def stones():
     for w_stone in (0.0035, 0.011):
         ms = PARTICLE * math.pi * w_stone ** 3 / 6
         print(f"  a {w_stone * 1e3:.1f} mm stone, {ms * 1e3:.3f} g, met 1 mm outboard of a station's middle, on a blade of mean strength:")
-        print(f"    {'rpm':>6} {'r/R':>6} {'r mm':>6} {'u m/s':>6} {'F N':>6} {'τ µs':>6} {'model 131: steady':>20} {'model 133: the reach':>22} "
+        print(f"    {'rpm':>6} {'r/R':>6} {'r mm':>6} {'u m/s':>6} {'F N':>6} {'τ µs':>6} {'model 132: steady':>20} {'model 133: the reach':>22} "
               f"{'as built: the bounds too':>34} {'nick mm':>8} {'rigid mm':>9}")
         for rpm, label in speeds:
             omega = rpm / RPM

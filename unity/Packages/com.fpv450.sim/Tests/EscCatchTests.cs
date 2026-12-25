@@ -548,16 +548,14 @@ namespace Fpv450.Sim.Tests
 
         // "The clock catches what the speed loses": H01_D's wall hit hard (StrikeScenarios.HardHit: the front-left rotor stopped again and again) on 23
         // seeds. On 1.6a's rules, the known-wrong, the first jam loses the rotor's run and every flight crashes; on its ESC's clock at most 10
-        // do. What the hit should do is StrikeTests.AHardHitOnAWallIsFlownOut's, red until the wall cuts the blades back (1.9c). Flown on model 131's
-        // strikes (ContactSpec.StrikeReach off), whose jams this comparison of the two ESCs was measured on: with the reach (1.9a) a wall's
-        // blow no longer breaks a blade far inboard, the longer blades meet the masonry again and again until 1.9c folds them, and
-        // 13 crash on the clock and 6 on 1.6a's rules, by the blades and not by the ESC. 1.9c re-reads it.
+        // do. What the hit should do is StrikeTests.AHardHitOnAWallIsFlownOut's, red until the wall cuts the blades back (1.9c). Red with it since
+        // the reach (1.9a, model 133), the comparison turned over: 13 crash on the clock and 6 on 1.6a's rules. The blades no longer snap far
+        // inboard, and a rotor its ESC drives on meets the masonry again and again, where a lost one stays out of it.
         [Test]
         public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
         {
             const int seeds = 23;
-            StrikeScenarios.GrazeResult[] on = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, true, reach: false),
-                off = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, false, reach: false);
+            StrikeScenarios.GrazeResult[] on = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, true), off = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, false);
             int crashedOn = on.Count(g => g.Crashes > 0), crashedOff = off.Count(g => g.Crashes > 0);
             TestContext.Out.WriteLine($"{seeds} hard hits: {crashedOn} crash on the clock, {crashedOff} on 1.6a's rules; jams {on.Sum(g => g.Jams)} and {off.Sum(g => g.Jams)}, the first seed: {on[0].Describe()}");
             Clauses.All(c =>

@@ -700,7 +700,7 @@ namespace Fpv450.Sim.Tests
         // What the stones do is their size's and the blade's speed's (w27-pilot-flight 1.9a and 1.9b, w27_strikes.py section 5): the track's 11 mm
         // nick a blade slower than 69 m/s and break a faster one where they hit, S04's 3.5 mm nick the edge and take the apex at most (125.6 mm
         // left). The known-wrong on the track, model 133's stone (ContactSpec.StoneLaw off), breaks the slow ones too; on S04's soil model
-        // 131's steady load (ContactSpec.StrikeReach off) snaps them 19.8 mm from the hub.
+        // 132's steady load (ContactSpec.StrikeReach off) snaps them 19.8 mm from the hub.
         // Since model 48 (the tip slide on the line) the landing flies the legs rigid across (StrikeScenarios.TippedLanding: on
         // p7g-legs' side give it does not tip at this drift), and the disarmed drone's ESCs brake as drone.json's BLHeli_S does
         // (p6-flight-core 1.6c, model 44): the props are stopped before the roll brings them to the soil, so the disarmed tip-over
@@ -971,7 +971,7 @@ namespace Fpv450.Sim.Tests
         // "The strength draws cover their bounds and set the chip": 10 000 seeds' draws within ±12 %, both clamps reached; one
         // scripted strike on 1000 seeds breaks the blade at a length that varies across them only through the drawn strength
         // (one factor, one length), from a chip near the tip on the weakest blades to none on the strongest. The scripted strike
-        // is the pitched wall's slap near its margin, the rim 1 mm in (0.5 mm to model 131: at the slap's rate the blade is 1.56 times as
+        // is the pitched wall's slap near its margin, the rim 1 mm in (0.5 mm to model 132: at the slap's rate the blade is 1.56 times as
         // strong, w27-pilot-flight 1.9a, and the same margin takes that much more force), its force the tip's own dynamics, not its crush, so the drawn strength
         // moves the first station it breaks inward and, past the margin, keeps the blade whole; a crush's break does not move
         // with it (its force σ_c·A and its strength scale alike: the masonry graze chips at 117.0 mm, the head-on rod breaks at

@@ -74,7 +74,7 @@ namespace Fpv450.Sim.Tests
         // 5,116 rpm and 55.0 A in dry crust, 5,497 rpm and 50.7 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and sits anywhere along the blade
         // in the soil (1.9b): it nicks the edge where it strikes, or on the way down, while the blade is faster than 72 m/s at its point, takes
         // the apex (w27_strikes.py section 5). So every blade keeps all but its last station, 125.6 mm. Green since 1.9a (ContactSpec.StrikeReach).
-        // The known-wrong, model 131's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
+        // The known-wrong, model 132's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
         // root and the rotor turns free.
         [TestCase("dry_crust", 5116, 55.0)]
         [TestCase("meadow_sod", 5497, 50.7)]
