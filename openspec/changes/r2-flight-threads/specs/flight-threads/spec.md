@@ -7,7 +7,7 @@ How the sim's threads are paced, counted and fed with work, so that no thread ho
 ## ADDED Requirements
 
 ### Requirement: Flight pacing is a host policy
-The flight scheduler and the wind worker SHALL take how they wait from a policy the host passes in: **Spin**, the default, which waits as the build before this change did, or **Park**, which sleeps until shortly before the next step's host time with a precise wait the host supplies beside its clock, and spins only the last tens of microseconds. Under Park the wind worker SHALL spin only while a batch runs. Pacing SHALL change when a step runs and never what it computes. The scheduler SHALL report how late each step started behind its host time, and the log's host block SHALL name the policy in force. A host that cannot wait precisely SHALL run Spin and say so.
+The flight scheduler and the wind worker SHALL take how they wait from a policy the host passes in: **Spin**, the default, which waits as the build before this change did, or **Park**, which sleeps towards the next step's host time on a wait the host supplies beside its clock, and spins the rest: the policy's spin, tens of microseconds, and whatever is shorter than the host's wait can sleep (on Windows one clock interrupt, about 0.5 ms). Under Park the wind worker SHALL spin only while a batch runs. Pacing SHALL change when a step runs and never what it computes. The scheduler SHALL report how late each step started behind its host time, and the log's host block SHALL name the policy in force. A host that cannot wait precisely SHALL run Spin and say so.
 
 #### Scenario: Spin is the build before
 - **WHEN** `flightbench --golden`, `flightbench --floor` and `worldbench --golden` run under Spin, and the scheduler's virtual-clock tests run

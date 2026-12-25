@@ -28,9 +28,12 @@ namespace Fpv450.Sim.Flight
         /// <summary>A text the log would not hold (Clean).</summary>
         public const string Withheld = "withheld";
 
-        /// <summary>The flight thread's wait for its next step in FlightScheduler.Run, its only policy today: it sleeps 1 ms while
-        /// more than 2 ms remain and yields otherwise (the mobile audit's Spin).</summary>
+        /// <summary>The flight thread's wait for its next step in FlightScheduler.Run, the default policy (FlightPacing.Spin): it
+        /// sleeps 1 ms while more than 2 ms remain and yields otherwise (the mobile audit's Spin).</summary>
         public const string Spin = "spin";
+
+        /// <summary>The first word of the other policy's name (FlightPacing.Park), which goes on with the host's wait and the spin.</summary>
+        public const string Park = "park";
 
         /// <summary>The longest text the log holds.</summary>
         public const int MaxText = 64;
@@ -59,7 +62,8 @@ namespace Fpv450.Sim.Flight
         /// the close; −1 in the header.</summary>
         public long FlightThreadCpuUs = -1, FlightThreadWallUs = -1;
 
-        /// <summary>How the flight thread waits for its next step (Spin), the core's.</summary>
+        /// <summary>How the flight thread waits for its next step (FlightPacing.Name: Spin, or Park with its wait and spin), the
+        /// policy in force as the flight is made, the core's.</summary>
         public string Pacing = Unknown;
 
         /// <summary>The threads beside the flight thread: the wind's batch worker and the wake grid's worker with its helpers,
@@ -74,7 +78,7 @@ namespace Fpv450.Sim.Flight
         public static HostState Of(FlightCore core) => new HostState
         {
             UsableProcessors = Environment.ProcessorCount,
-            Pacing = Spin,
+            Pacing = FlightPacing.Current.Name,
             WindWorkers = core.WindBatch != null ? 1 : 0,
             WakeThreads = core.Wind.Wakes != null ? 1 + WakeGridWorker.DefaultHelpers : 0,
         };
@@ -97,6 +101,7 @@ namespace Fpv450.Sim.Flight
             if (string.IsNullOrEmpty(text)) return Unknown;
             if (text == Unknown || text == Spin) return text; // the core's own texts, the same on every machine (the pin's)
             if (text.Length > MaxText || text.IndexOf('/') >= 0 || text.IndexOf('\\') >= 0) return Withheld;
+            if (text.StartsWith(Park + ",", StringComparison.Ordinal)) return text; // the core's own too (FlightPacing.Name)
             if (Holds(text, MachineName()) || Holds(text, UserName())) return Withheld;
             return text;
         }
