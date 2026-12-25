@@ -64,7 +64,7 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The 10 ms samples of a rotor its drag holds at rest under drive (MotorBound), and their current: 2 s at stick 0.4.
+        // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4.
         static (int held, double mean, double most) Held(Action<FlightSetup> edit)
         {
             GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2, edit: edit);
@@ -75,7 +75,7 @@ namespace Fpv450.Sim.Tests
                 if (s.Time < 0) continue;
                 foreach (GrindScenarios.Corner k in s.Corners)
                 {
-                    if (k.Esc != "bound" || k.Rpm > 0) continue;
+                    if (!(k.Amps > 0) || k.Rpm > 0) continue;
                     amps += k.Amps;
                     most = Math.Max(most, k.Amps);
                     held++;
