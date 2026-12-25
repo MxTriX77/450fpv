@@ -119,11 +119,11 @@ The rotor's unbalance pull SHALL load its motor's bearings through the brinell l
 - **THEN** a bearing brinells within 1 s. Model 116 pulls 299 N with no motor event, which is the known-wrong
 
 ### Requirement: A strike bends a blade only as far as its load reaches
-A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
+A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
 
 #### Scenario: A short load bends only its reach
 - **WHEN** 100 N acts edgewise at 0.90 R for 30 µs, and for 1 ms
-- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On model 126 every load is steady, which is the known-wrong
+- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On every model to 132 each load is steady, which is the known-wrong
 
 #### Scenario: The strength at the strike's rate
 - **WHEN** a load lasts 5 µs, 30 µs, 1 ms, and is held
@@ -266,16 +266,16 @@ A drone that a crash leaves on its back with its rotors turning under throttle S
 Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves or its bell scrapes, by the note's share, and a wet or saturated soil SHALL give none (`docs/reviews/w27-dirt.md` section 3). The gap SHALL keep at most its loose fill. A full gap SHALL drag μ·m·ω²·r̄·r_s, its heat going into the motor, and SHALL NOT bind a turning rotor (section 4). A plastic soil that a bell's own load presses into the gap SHALL drag by its cohesion while the bell bears, and a stopped rotor SHALL keep it against its ESC's start (section 5). Each literal below is printed by `tools/flightbench/handcalc/w27_dirt.py`.
 
 #### Scenario: A carve's dust reaches the gap
-- **WHEN** a rotor carves 10 g of dry crust, and 10 g of saturated crust
-- **THEN** 476.2 µg enters its gap from the dry crust and nothing from the saturated. On model 128 70.7 mg enters from either at 20 mm deep, which is the known-wrong
+- **WHEN** a rotor carves 10 g of dry crust; and a prop carves the dirt track, and a bell scrapes it, dry, in Rain and in Severe rain
+- **THEN** 476.2 µg enters its gap from the dry crust, and the track's dust enters when it is dry and none in Rain or Severe rain. On model 128 70.7 mg enters from the crust at 20 mm deep, and the track's soil in every weather, which is the known-wrong
 
 #### Scenario: A full gap rubs by the square of the speed
 - **WHEN** a gap full of dry crust's dust (635.5 mg) turns at 2,030, 5,140, 7,768 and 11,912 rpm, and stands still
 - **THEN** it drags 0.0042, 0.0268, 0.0612 and 0.1439 N·m and nothing at rest, and ten more fills leave its mass the same. On model 128 it drags 0.453 N·m at every speed and packs on to 1.850 N·m, which is the known-wrong
 
 #### Scenario: A grind outlasts its dirt
-- **WHEN** a rotor at the hover's command mills dry crust 20 mm deep at 0.1 m/s of feed for 10 s with its gap full
-- **THEN** it turns within 110 rpm of its clean speed and is never bound. On model 128 the gap packs 0.64 to 1.34 s into the grind and the rotor stops, which is the known-wrong
+- **WHEN** a rotor at the hover's command mills dry crust 20 mm deep for 10 s, cutting what a sink of 0.1 m/s cuts there, with its gap full and with it clean
+- **THEN** the full gap takes 86 rpm of its speed after 1 s, the rub's own part, and 96 rpm after 10 s, with the rub's heat in the motor too, each within 10 %, and the rotor is never bound. With model 128's dirt the gap packs within 2 s and the rotor stops, which is the known-wrong
 
 #### Scenario: A plastic soil holds a stopped rotor
 - **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track

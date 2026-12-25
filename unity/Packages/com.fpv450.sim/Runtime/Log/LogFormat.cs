@@ -1346,12 +1346,27 @@ namespace Fpv450.Sim.Log
         ///    soil.cohesion). Its depth and strength a rotor are in the record (format 79), the switch and the spread in the header's
         ///    groove entry (51); ContactSpec.Groove false flies the older carve bit for bit. A flight whose turning discs meet no soil
         ///    steps as 130 did.
-        /// 134: the parts' stems' cache holds every stem the parts can meet before it is next rebuilt (r2-step-speed 2.56, design 18, on 131).
+        /// 132: the dirt in a motor's gap is dust and rubs by the spin (w27-pilot-flight 1.11a, D-189, docs/reviews/w27-dirt.md, on 131).
+        ///    Of the dry soil a prop carves or a turning bell scrapes 4.76e-5 reaches the gap, its dust by the air (ContactSpec's
+        ///    DustShare × VentPassage × MouthShare × the openings over the prop's disc), and nothing of a wet or saturated soil; the gap
+        ///    keeps at most its loose fill; full, it drags μ·m·ω²·(r_s + g/2)·r_s, which heats the motor and is nothing at rest
+        ///    (MotorHealth). Models 70 to 131 took a half-space share of every fling (0.6-1.2 % of a carve, 19.8 % of a scrape), wet or
+        ///    dry, at the undisturbed soil's cohesion, packed it to its solids and bound the motor, so a grind ended in seconds with
+        ///    its motor cold. Logged as ContactSpec.GapDust with the shares in its own header entry (56); a log without it flew that
+        ///    dirt. MotorDamaged's band 8 is now the gap first full. A flight whose props and bells meet no soil steps as 131 did.
+        /// 133: a strike's load bends its blade only as far as its time allows (w27-pilot-flight 1.9a, docs/reviews/w27-strikes.md sections 1.2
+        ///    and 1.3, D-185, on 132). A load of τ seconds bends a station over at most ℓ = √(2aτ/π) of arm, widened by the blade's taper,
+        ///    against the plastic's flexural and crush strengths at that rate, up to 2 times the sheet's; every load to 132 was steady to the
+        ///    root at the static strength, and a 3.5 mm stone's few microseconds broke a blade 17–40 mm from its hub. Each strike kind has
+        ///    its own τ (PropStrikes: a carve its whole arc's, longer than a step or not); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
+        ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 132 bit for bit. A flight whose blades
+        ///    neither break, crush nor bend steps as 132 did.
+        /// 134: the parts' stems' cache holds every stem the parts can meet before it is next rebuilt (r2-step-speed 2.56, design 18, on 133).
         ///    Its reach is the scan's own at each step (a part's farthest corner grown by the scan's reach, a disc's rim), and the
         ///    cache is rebuilt when that has grown, with the travel, by the refresh; its depth takes a stem's half thickness; its slots are 16,384.
-        ///    Model 131's could miss a stem whose top came within its half thickness of the lowest part, a lodged one leaning toward a
+        ///    Model 133's could miss a stem whose top came within its half thickness of the lowest part, a lodged one leaning toward a
         ///    far corner of the parts, and any past its 4,096th. So what a flight meets no longer hangs on where its cache was rebuilt.
-        ///    The switch is in the header's entry 57 (no format change); ContactSpec.StemsHeld false flies 131 bit for bit, and so does a flight that
+        ///    The switch is in the header's entry 57 (no format change); ContactSpec.StemsHeld false flies 133 bit for bit, and so does a flight that
         ///    met no such stem, whatever the switch.
         /// </summary>
         public const int ModelVersion = 134;

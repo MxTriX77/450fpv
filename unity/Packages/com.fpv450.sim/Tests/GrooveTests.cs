@@ -532,7 +532,9 @@ namespace Fpv450.Sim.Tests
         }
 
         // A milling rotor's step allocates nothing: the contacts' sense, the strikes and their trace over sinks, slides, tilts and new grooves,
-        // counted after a first round of them.
+        // counted after a first round of them. Out of its slot the rim slides exactly on the face, where a pass's arc is a microradian and its
+        // impulse, 0.2 to 0.5 mN·s, would be meganewtons over it: the blade and the hub take it over the section's shear crossing at the least
+        // (w27-pilot-flight 1.9a), so such a sliver chips a blade's point at the most and breaks no shaft.
         [Test]
         public void MillingAllocatesNothing()
         {
@@ -543,7 +545,7 @@ namespace Fpv450.Sim.Tests
             FlightState now = core.State;
             StepTrace trace = default;
             long bytes = 0, passes = 0;
-            int grooves = 0;
+            int grooves = 0, lost = 0;
             double strength = 0;
             for (int k = 0; k < 3000; k++)
             {
@@ -561,6 +563,8 @@ namespace Fpv450.Sim.Tests
                 long before = AllocProbe.Before();
                 Mill(core, was, ref now, events, ref trace);
                 long grew = AllocProbe.After(before);
+                for (int i = 0; i < events.Count; i++)
+                    if (events[i].Kind == EventKind.PropLost) lost++;
                 if (k == 1499) passes = core.Strikes.Passes;
                 if (k >= 1500) bytes += grew;
                 if (k >= 1500 && trace.GrooveStrength[fl] != strength) grooves++;
@@ -568,6 +572,7 @@ namespace Fpv450.Sim.Tests
             }
             passes = core.Strikes.Passes - passes;
             TestContext.Out.WriteLine($"in the second round {passes} passes, {grooves} grooves opened, {bytes} B");
+            Assert.That(lost, Is.Zero, "no sliver of a pass breaks a shaft");
             Assert.That(passes, Is.GreaterThan(200), "it mills");
             Assert.That(grooves, Is.GreaterThan(0), "and opens a groove");
             Assert.That(bytes, Is.Zero, "0 B a step" + AllocProbe.Report());

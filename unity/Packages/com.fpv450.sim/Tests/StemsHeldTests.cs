@@ -17,7 +17,7 @@ namespace Fpv450.Sim.Tests
     /// cache rebuilt every step, at half the refresh, taken 1, 4 and 16 steps after the pose it was built for, and made 0.05 and
     /// 0.3 m wider and lower:
     /// - r2-step-speed 2.13's flights through the stems;
-    /// - constructed ones that model 130's cache misses, where the switch off must differ (the known-wrong): a stem's top within its
+    /// - constructed ones that model 133's cache misses, where the switch off must differ (the known-wrong): a stem's top within its
     ///   half thickness under the lowest part, a lodged stem leaning toward a far corner of the parts (level, rolled and pitched),
     ///   a field laid flat by a storm with a tumbling drone in it, and the farmland's densest cell, which holds more than its 4,096.
     /// </summary>
@@ -26,7 +26,7 @@ namespace Fpv450.Sim.Tests
         /// <summary>The flat weeds cell PartStemTests' skims fly over; the farmland's densest cell of all (its stems from the ground up).</summary>
         static readonly XZ Weeds = new XZ(823.00, 34.60), Densest = new XZ(869.63, 151.86);
 
-        /// <summary>How a flight's cache is made: the rule (held: 2.56's; else model 130's) and the comparison's terms.</summary>
+        /// <summary>How a flight's cache is made: the rule (held: 2.56's; else model 133's) and the comparison's terms.</summary>
         sealed class How
         {
             public string Name;
@@ -42,7 +42,7 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        static readonly How Built = new How { Name = "as built" }, Before = new How { Name = "model 130's", Held = false };
+        static readonly How Built = new How { Name = "as built" }, Before = new How { Name = "model 133's", Held = false };
 
         static readonly How[] Moved =
         {
@@ -239,8 +239,8 @@ namespace Fpv450.Sim.Tests
         {
             Flown built = MovedAsBuilt(flight, how => Fly(flight, how));
             Flown before = Fly(flight, Before);
-            TestContext.Out.WriteLine($"model 130's cache: at most {before.Cached}; the first step to differ {Differ(built, before)}");
-            Assert.That(Differ(built, before), Is.EqualTo(-1), "none of these flights met a stem model 130's cache did not hold");
+            TestContext.Out.WriteLine($"model 133's cache: at most {before.Cached}; the first step to differ {Differ(built, before)}");
+            Assert.That(Differ(built, before), Is.EqualTo(-1), "none of these flights met a stem model 133's cache did not hold");
         }
 
         // ---- constructed cases --------------------------------------------------------------------------------------------
@@ -309,9 +309,9 @@ namespace Fpv450.Sim.Tests
             int first = Differ(built, before), fewer = 0;
             for (int k = 0; k < built.Active.Count; k++)
                 if (before.Active[k] < built.Active[k]) fewer++;
-            TestContext.Out.WriteLine($"{name}, model 130's cache: at most {before.Cached}{(before.Full ? " (full)" : "")}; the first step to differ {first}"
-                + (first > 0 ? $": {built.Active[first - 1]} stems on the parts, {before.Active[first - 1]} with model 130's cache, fewer in {fewer} of the {built.Active.Count} steps" : ""));
-            Assert.That(first, Is.GreaterThan(0), name + ": model 130's cache must miss a stem here (the known-wrong)");
+            TestContext.Out.WriteLine($"{name}, model 133's cache: at most {before.Cached}{(before.Full ? " (full)" : "")}; the first step to differ {first}"
+                + (first > 0 ? $": {built.Active[first - 1]} stems on the parts, {before.Active[first - 1]} with model 133's cache, fewer in {fewer} of the {built.Active.Count} steps" : ""));
+            Assert.That(first, Is.GreaterThan(0), name + ": model 133's cache must miss a stem here (the known-wrong)");
         }
 
         // The parts of a drone at rest at a pose about the origin: their lowest point's core and the masses' bounds.
@@ -361,7 +361,7 @@ namespace Fpv450.Sim.Tests
             return core;
         }
 
-        // A drawn stem, 5 mm thick and upright, its top 0.3 mm further under a leg's tip than the 0.1 m model 130's cache looked
+        // A drawn stem, 5 mm thick and upright, its top 0.3 mm further under a leg's tip than the 0.1 m model 133's cache looked
         // down: the tip falls into the 2.2 mm its half thickness reaches over that, at 1.4 mm a step, before the cache is rebuilt.
         [Test]
         public void ADrawnStemUnderTheLowestPartIsMet()
@@ -381,7 +381,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // The same with a stem of the field, in the farmland's densest tall cell, left standing upright by what passed before: of the
-        // stems there, the one whose half thickness reaches furthest over what model 130's rule took (its length over its square's
+        // stems there, the one whose half thickness reaches furthest over what model 133's rule took (its length over its square's
         // highest ground), with the leg's tip that is lowest as it arrives let go right over it.
         [Test]
         public void AFieldStemUnderTheLowestPartIsMet()
@@ -415,12 +415,12 @@ namespace Fpv450.Sim.Tests
             Double3 tip = free.State.Position + new Parts(free).Low;
             c.At = c.At + new Double3(foot.X - tip.X, over + PropStrikes.StemCacheRefresh + 0.0001 - from, foot.Z - tip.Z);
             c.Lodge = (b, _, length) => b.X == foot.X && b.Z == foot.Z ? new XZ(0, 0) : (XZ?)null;
-            TestContext.Out.WriteLine($"the stem at ({foot.X:F3}, {foot.Z:F3}): its half thickness reaches {most * 1000:F2} mm over model 130's rule");
+            TestContext.Out.WriteLine($"the stem at ({foot.X:F3}, {foot.Z:F3}): its half thickness reaches {most * 1000:F2} mm over model 133's rule");
             MissedBefore("a field stem under the lowest part", c);
         }
 
         // A stem of the farmland's densest tall cell, lodged toward the drone by whatever passed before, that a far corner of the parts
-        // comes to: of the stems there, the one based furthest past model 130's reach when its natural link's bounds come within the
+        // comes to: of the stems there, the one based furthest past model 133's reach when its natural link's bounds come within the
         // scan's reach of a mass's corner, the drone let go 0.09 m short of that at 1.5 m/s. Its lean takes it through a part. The
         // last one turns as it comes, so that its corner reaches further than it did where its cache was built.
         [TestCase("level", 0, 0, 0)]
@@ -489,7 +489,7 @@ namespace Fpv450.Sim.Tests
             c.Velocity = new Double3(way.X * speed, 0, way.Z * speed);
             c.Lodge = (b, tip, length) => b.X == stemBase.X && b.Z == stemBase.Z ? stemLean : (XZ?)null;
             TestContext.Out.WriteLine($"the stem at ({stemBase.X:F3}, {stemBase.Z:F3}) leaning {Math.Sqrt(stemLean.X * stemLean.X + stemLean.Z * stemLean.Z) * 180 / Math.PI:F0} deg toward the drone: "
-                + $"based {most * 1000:F1} mm past model 130's reach as the drone is let go");
+                + $"based {most * 1000:F1} mm past model 133's reach as the drone is let go");
             MissedBefore("a lodged stem toward a far corner, " + pose, c);
         }
 
@@ -523,15 +523,15 @@ namespace Fpv450.Sim.Tests
             for (int n = 0; n < 6; n++) MovedAsBuilt("thrown into the lodged field " + n, Thrown(n).Fly);
         }
 
-        // The farmland's densest cell holds more stems within the parts' reach than model 130's 4,096 slots: a drone let go over it met
+        // The farmland's densest cell holds more stems within the parts' reach than model 133's 4,096 slots: a drone let go over it met
         // only the first of them, from the south, and which those were hung on where its cache was rebuilt.
         [Test, Timeout(1200000)]
         public void TheDensestCellIsHeldWhole()
         {
             var c = new Case { World = SlopeScenarios.Farmland, At = new Double3(Densest.X, StemScenarios.Ground(Densest) + 0.5, Densest.Z - 0.3), Velocity = new Double3(0, 0, 1.5), Steps = 500 };
             Flown before = c.Fly(Before), beforeMoved = c.Fly(new How { Name = Before.Name + ", every step", Held = false, Refresh = -1 });
-            TestContext.Out.WriteLine($"model 130's cache: {before.Cached}, full {before.Full}; rebuilt every step the first step to differ is {Differ(before, beforeMoved)}");
-            Assert.That(before.Full, Is.True, "model 130's cache is full here");
+            TestContext.Out.WriteLine($"model 133's cache: {before.Cached}, full {before.Full}; rebuilt every step the first step to differ is {Differ(before, beforeMoved)}");
+            Assert.That(before.Full, Is.True, "model 133's cache is full here");
             Assert.That(Differ(before, beforeMoved), Is.GreaterThan(0), "and what it held hung on where it was rebuilt");
             MissedBefore("the densest cell", c);
         }
@@ -634,6 +634,47 @@ namespace Fpv450.Sim.Tests
             Assert.That(longest, Is.GreaterThan(0));
         }
 
+        // A stem drawn longer than its layer's tallest top (a length is read between the table's 0.05 m steps) that leans past that top's
+        // reach: farmland's at (747.168, 938.670), 0.6933 m over a top of 0.6705 m. Its base is put 0.2 mm inside the reach, the refresh and
+        // its own lean's reach, the drone level and at rest: a cache that looked at the layer to its top only would leave it out.
+        [Test]
+        public void AStemLongerThanItsLayersTopIsHeld()
+        {
+            var at = new XZ(747.168, 938.670);
+            int Find(FlightCore core, out Double3 b, out double length, out double lean)
+            {
+                for (int k = 0; k < core.Strikes.PartCached; k++)
+                {
+                    core.Strikes.PartStem(k, out b, out Double3 tip, out length, out _);
+                    lean = Math.Sqrt((tip.X - b.X) * (tip.X - b.X) + (tip.Z - b.Z) * (tip.Z - b.Z));
+                    if (Math.Abs(b.X - at.X) < 0.0006 && Math.Abs(b.Z - at.Z) < 0.0006 && Math.Abs(length - 0.6933) < 0.0001) return k;
+                }
+                b = default;
+                length = lean = 0;
+                return -1;
+            }
+            var c = new Case { World = SlopeScenarios.Farmland, At = new Double3(at.X, StemScenarios.Ground(at) + 0.45, at.Z) };
+            FlightCore over = Placed(c, 0);
+            Assert.That(Find(over, out Double3 stem, out double long1, out double reach), Is.GreaterThanOrEqualTo(0), "the stem is there");
+
+            var patches = new StemPatch[64];
+            int count = SlopeScenarios.Farmland().StemsNear(at, 1e-3, 0, patches);
+            double top = 0; // the tallest top under its length: its layer's
+            for (int p = 0; p < count; p++)
+                if (patches[p].HeightMax < long1) top = Math.Max(top, patches[p].HeightMax);
+            double across = over.Strikes.PartCacheReach + PropStrikes.StemCacheRefresh + reach - 0.0002;
+            c.At = new Double3(stem.X - across, stem.Y + 0.45, stem.Z);
+            FlightCore far = Placed(c, 0);
+            TestContext.Out.WriteLine($"{long1:F4} m long over a top of {top:F4} m, leaning {reach * 1000:F1} mm where the top's reach is {top * Math.Sin(PropStrikes.StemNaturalLean) * 1000:F1} mm, based {across:F4} m from the origin");
+            Clauses.All(k =>
+            {
+                k.That(top, Is.EqualTo(0.6705).Within(0.0001), "its layer's tallest top");
+                k.That(reach, Is.GreaterThan(top * Math.Sin(PropStrikes.StemNaturalLean) + 0.0002), "its own lean reaches past the top's");
+                k.That(far.Strikes.PartCacheReach, Is.EqualTo(over.Strikes.PartCacheReach).Within(1e-9), "the same pose, further off");
+                k.That(Find(far, out _, out _, out _), Is.GreaterThanOrEqualTo(0), "the cache holds it");
+            });
+        }
+
         // What the cache's slots are sized by: the widest the parts can reach, a resting prop's blades at any angle and the drone at any
         // attitude, and there the most stems of each layer that any cell the reach touches holds, over every map we ship. The held stems are
         // that many on the mean at most, and chance (a place's hash) spreads them by the root of their number: the slots keep six of those.
@@ -709,7 +750,7 @@ namespace Fpv450.Sim.Tests
             Clauses.All(k =>
             {
                 k.That(level, Is.LessThanOrEqualTo(widest), "the reach by hand holds the flown one");
-                k.That(most, Is.GreaterThan(PropStrikes.PartCacheBefore), "model 130's slots could not hold them");
+                k.That(most, Is.GreaterThan(PropStrikes.PartCacheBefore), "model 133's slots could not hold them");
                 k.That(most + 6 * Math.Sqrt(most), Is.LessThan(PropStrikes.PartCacheSize), "the slots hold the densest cells");
             });
         }
@@ -753,7 +794,7 @@ namespace Fpv450.Sim.Tests
                     Velocity = new Double3(Pick(2), 0, Pick(2)), Spin = new Double3(Pick(8), Pick(8), Pick(8)), Steps = 500,
                 };
                 Flown built = MovedAsBuilt("thrown into the range's stems " + n, c.Fly), before = c.Fly(Before);
-                TestContext.Out.WriteLine($"   model 130's cache: at most {before.Cached}; the first step to differ {Differ(built, before)}");
+                TestContext.Out.WriteLine($"   model 133's cache: at most {before.Cached}; the first step to differ {Differ(built, before)}");
                 pushed += built.Pushed;
             }
             Assert.That(pushed, Is.GreaterThan(100), "the stems push the parts");
@@ -761,7 +802,7 @@ namespace Fpv450.Sim.Tests
 
         // ---- the switch in the log ----------------------------------------------------------------------------------------
 
-        // The header keeps the switch both ways in its own entry (57), and a log without the entry flew model 130's cache.
+        // The header keeps the switch both ways in its own entry (57), and a log without the entry flew model 133's cache.
         [TestCase(true)]
         [TestCase(false)]
         public void TheHeaderKeepsTheSwitch(bool held)
@@ -780,7 +821,7 @@ namespace Fpv450.Sim.Tests
             without.RemoveRange(at, size);
             byte[] length = BitConverter.GetBytes(BitConverter.ToUInt32(header, LogHeader.PrologueSize - 4) - (uint)size);
             for (int k = 0; k < 4; k++) without[LogHeader.PrologueSize - 4 + k] = length[k];
-            Assert.That(LogHeader.Read(new MemoryStream(without.ToArray())).Contacts.StemsHeld, Is.False, "a log without the entry flew model 130's cache");
+            Assert.That(LogHeader.Read(new MemoryStream(without.ToArray())).Contacts.StemsHeld, Is.False, "a log without the entry flew model 133's cache");
         }
     }
 }
