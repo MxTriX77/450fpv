@@ -141,15 +141,18 @@ def free_start(fw, command, to_rpm, e, r, w0=0.0):
     rev = 2 * math.pi
     startup, initial = STARTUP_COMMS / (6 * POLE_PAIRS) * rev, INITIAL_REVS / POLE_PAIRS * rev
     done = None if w0 == 0 else 0.0
+    # P: the run's limit is first set in run 2, after its zero cross (set_pwm_limit, Bluejay.asm 845; BLHeli_S.asm 4356), so the start's
+    # holds through the run's first commutation (as on a held rotor, whose first normal wait draws the start's current)
+    first = rev / (6 * POLE_PAIRS)
     while t < 5 and w * RPM < to_rpm:
         if done is None and angle < startup:
             limit = f["beg"]
-        elif done is None and angle < startup + initial:
+        elif w0 == 0 and angle < startup + initial + first:
+            if done is None and angle >= startup + initial:
+                done = t
             ramp = f["beg"] + 16 * int((angle - startup) / (rev / POLE_PAIRS)) if f["ramp"] else f["beg"]
             limit = min(ramp, run_limit(fw, w * RPM, True))
         else:
-            if done is None:
-                done = t
             limit = run_limit(fw, w * RPM)
         d = min(command, limit / 255)
         amps = (d * e - KT * w) / R

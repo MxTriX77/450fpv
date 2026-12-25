@@ -187,11 +187,10 @@ namespace Fpv450.Sim.Tests
             return b;
         }
 
-        // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.670 s on Bluejay, 0.195 s on BLHeli_S and on the
+        // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.674 s on Bluejay, 0.195 s on BLHeli_S and on the
         // known-wrong, its start's phases over at 0.495 s and 0.187 s; and a full command from the idle at the hover's 7,768 rpm in
         // 47 ms, 31 ms on the known-wrong, which the limit by speed does not hold back. The hand has no command lag, so neither has this
-        // bench: the drone's 0.4 ms (esc_tau_s) makes them 48 ms and 0.676 s, the hand's with that lag 48.4 ms and 0.675 s. The hand
-        // also gives the run's limit from the run's first commutation, where the firmware sets it in the second (4 ms at 311 rpm).
+        // bench: the drone's 0.4 ms (esc_tau_s) makes them 48 ms and 0.676 s, the hand's with that lag 48.4 ms and 0.675 s.
         [Test]
         public void AFreeRotorStartsInItsPhases()
         {
@@ -201,7 +200,7 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(bluejay.running, Is.EqualTo(0.495).Within(0.005), "Bluejay's start");
-                c.That(bluejay.idling, Is.EqualTo(0.670).Within(0.005), "Bluejay to the idle");
+                c.That(bluejay.idling, Is.EqualTo(0.674).Within(0.005), "Bluejay to the idle");
                 c.That(bluejay.punch, Is.EqualTo(0.047).Within(0.001), "Bluejay's punch");
                 c.That(blheli.running, Is.EqualTo(0.187).Within(0.005), "BLHeli_S's start");
                 c.That(blheli.idling, Is.EqualTo(0.195).Within(0.005), "BLHeli_S to the idle");
