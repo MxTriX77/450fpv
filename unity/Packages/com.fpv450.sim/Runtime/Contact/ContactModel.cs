@@ -395,6 +395,7 @@ namespace Fpv450.Sim.Contact
         int _passed;
         readonly Double3[] _hub = new Double3[4];
         readonly double[] _spinSign = new double[4], _restAngle = new double[4], _restRate = new double[4];
+        readonly double[] _turned = new double[4]; // each rotor's turn since its blades last rested, rad (InItsDent)
         double[] _flat0, _flat1, _flat2, _edge0, _edge1, _edge2, _axial0;
         double[] _stripPlan, _stripIn, _stripOut; // a soil pair's strips (Soiled): each one's plan (m²) and its ends' depths (m)
         int _resting, _carveHeld;
@@ -979,6 +980,7 @@ namespace Fpv450.Sim.Contact
                 if (_spec.BladeRest && now.RotorSpeed[c] <= _spec.BladeRestSpeed && (_carveHeld & (1 << c)) == 0) resting |= 1 << c;
             for (int c = 0; c < 4; c++)
             {
+                _turned[c] = ((_resting & (1 << c)) != 0 ? 0 : _turned[c]) + now.RotorSpeed[c] * _dt;
                 if ((resting & (1 << c)) == 0) continue;
                 double turn = now.RotorAngle[c] - _restAngle[c];
                 while (turn > 3.141592653589793) turn -= 6.283185307179586;
@@ -1160,11 +1162,13 @@ namespace Fpv450.Sim.Contact
         // A blade back at rest before any pass, inside what it lay in (PlaceBlades): its pair's slack leaves pressed the
         // compression it had when its rotor took it off (none on a face it did not press then) and what the rotor's turn since
         // pressed in, the depth at its placement now past the depth at its last, both at the body's pose now. A blade in its slot
-        // takes its overlap, as any slot pair does.
+        // takes its overlap, as any slot pair does. In a soil that holds while it still lies over the dent it left (InItsDent); a blade
+        // whose rotor turned it out of there lies unloaded where it stopped (w27-pilot-flight 1.6c: a tipping drone carried its braking
+        // props' blades 34-73 mm into the ground between two passes, and all of it read as the turn's pressing: 0 to 420 N in a step).
         double Returned(int i, in Pair p, in FlightState now)
         {
             double d = DetMath.Max(p.Depth, 0);
-            if (double.IsPositiveInfinity(p.Slack)) return d;
+            if (double.IsPositiveInfinity(p.Slack) || Bears(p.Surface) && !InItsDent(i)) return d;
             Pair last = p;
             var part = new Capsule(World(now, _offA[i]), World(now, _offB[i]), _shapes[i].Radius);
             Depth(ref last, part);
@@ -1177,6 +1181,16 @@ namespace Fpv450.Sim.Contact
                     break;
                 }
             return DetMath.Min(DetMath.Max(last.Depth - press, 0), d);
+        }
+
+        // Blade shape i, back at rest, lies over the place it last rested: the arc its outer end went since is within its chord there.
+        bool InItsDent(int i)
+        {
+            int slot = _bladeSlot[i], c = slot / _bladesPer;
+            BladeState state = _rotors.Rotor(c).Blade(slot % _bladesPer);
+            double to = DetMath.Min(ContactSpec.BladeSegmentEnds[_bladeSeg[i]], state.TipRadius);
+            int k = BladeStation(to);
+            return _turned[c] * to * _bladeR < _blade.Chord[k] * state.ChordShare[k];
         }
 
         // Blade shape i's core at the rotor's angle (body): its segment's ends at their stations' chord, pitch and flap set, the

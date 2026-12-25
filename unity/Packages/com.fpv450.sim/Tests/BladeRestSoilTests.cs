@@ -183,6 +183,35 @@ namespace Fpv450.Sim.Tests
             Assert.That(damaged, Is.Zero);
         }
 
+        // A blade that stops inside a soil its rotor carried it into lies there unloaded: a prop braking above its rest speed is neither a
+        // part at rest nor, between two passes, a strike, so the drone's fall takes it in unresisted (a gap of its own), and no motion
+        // pressed its spring. Turned once while it goes 30 mm into dry crust and stopped there it carries nothing; pressed a
+        // millimetre further its tips bear. The whole depth read as a spring gave 420 N in a step and broke tips in a tipped landing.
+        // A rotor past its rest speed for one step, its blades still over their dents, keeps their load.
+        [Test]
+        public void ABladeCarriedIntoASoilByABrakingPropLiesUnloaded()
+        {
+            Rig rig = Pressed("dry_crust", RainLevel.Sunny, true, -3, (r, depth) => true); // the tips 3 mm clear
+            double Load() => rig.Contacts.RestLoadOf(Fl * Blades + 1).Force.Length() + rig.Contacts.RestLoadOf(Fl * Blades + 2).Force.Length();
+            for (int k = 0; k < 330; k++) rig.Move(new Double3(0, -0.0001, 0), 1.1 * rig.RestSpeed, 2 * Math.PI / 330);
+            Assert.That(Load(), Is.Zero, "turning, no part at rest");
+            rig.Move(default);
+            double first = Load(), sunk = rig.Contacts.RestLoadOf(Fl * Blades + 1).Sink;
+            for (int k = 0; k < 100; k++) rig.Move(new Double3(0, -0.00001, 0));
+            double pressed = Load();
+            rig.Move(default, 1.1 * rig.RestSpeed, 1.1 * rig.RestSpeed * FlightCore.Dt);
+            rig.Move(default);
+            double again = Load();
+            TestContext.Out.WriteLine($"stopped {sunk * 1e3:F1} mm in: {first:F2} N; a millimetre further {pressed:F1} N on two tips; after a step past the rest speed {again:F1} N");
+            Clauses.All(c =>
+            {
+                c.That(sunk, Is.GreaterThan(0.025), "the tip stopped in the soil");
+                c.That(first, Is.Zero, "nothing pressed it there");
+                c.That(pressed, Is.GreaterThan(10), "and it bears what presses it from there");
+                c.That(again, Is.GreaterThan(0.8 * pressed), "a step past the rest speed keeps the load");
+            });
+        }
+
         // What a start would have to turn (the note's section 2.1): a prop standing on its tips turned a third of a turn at 0.2 rad/s, the
         // drone free to be lifted. By hand the drive lifts the prop's share W over a tip, W·R·sin 60°, and the soil's cut comes on top;
         // the ESC's start gives 0.040 N·m (Bluejay 0.21) or 0.258 N·m (BLHeli_S) past the motor's friction, so it cannot. The
@@ -292,17 +321,26 @@ namespace Fpv450.Sim.Tests
             public ContactModel Contacts => _core.Contacts;
             public byte Surface;
 
-            public Rig(FlightCore core)
+            public double RestSpeed { get; }
+
+            public Rig(FlightCore core, double restSpeed = 0)
             {
                 _core = core;
+                RestSpeed = restSpeed;
                 _events = new StepEvents(StepEvents.ForContacts(core.Contacts.ShapeCount));
                 State = core.State;
             }
 
-            public void Move(Double3 by)
+            public void Move(Double3 by, double spin = 0, double turn = 0)
             {
                 FlightState was = State;
                 State.Position = State.Position + by;
+                for (int c = 0; c < 4; c++)
+                {
+                    double a = State.RotorAngle[c] + turn;
+                    State.RotorSpeed[c] = spin;
+                    State.RotorAngle[c] = a > Math.PI ? a - 2 * Math.PI : a;
+                }
                 State.Velocity = new Double3(by.X, 0, by.Z) * (1 / FlightCore.Dt); // pressed at rest, slid at its speed
                 Sense(was);
                 Double3 f = default, m = default;
@@ -334,12 +372,14 @@ namespace Fpv450.Sim.Tests
         static Rig Pressed(string surface, RainLevel rain, bool on, double depth, Func<Rig, double, bool> pressing)
         {
             DroneSpec spec = RepositoryDrone.Spec();
+            double rest = 0;
             var core = new FlightCore(GrindScenarios.PilotSetup(spec, surface, 1, rain, edit: s =>
             {
                 s.Contacts.BladeRestSoil = on;
                 s.Asymmetry = null; // the sheet's own blades, no drawn pitch
+                rest = s.Contacts.BladeRestSpeed;
             }));
-            var rig = new Rig(core);
+            var rig = new Rig(core, rest);
             var ground = new GroundSample[1];
             core.World.SampleGround(new[] { new XZ(0, 0) }, ground);
             rig.Surface = ground[0].Surface;
