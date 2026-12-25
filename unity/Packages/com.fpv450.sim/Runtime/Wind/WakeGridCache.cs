@@ -50,7 +50,7 @@ namespace Fpv450.Sim.Wind
                 if (same && Bits(last.Grid.FromDeg) == Bits(fromDeg))
                 {
                     Hits++;
-                    return new WakeGridWorker(last.Grid.Copy(), threads);
+                    return threads.WakeWorker(last.Grid.Copy());
                 }
                 Misses++;
                 WakeObstacles obstacles = same ? last.Obstacles : layout.Obstacles();
@@ -66,7 +66,7 @@ namespace Fpv450.Sim.Wind
                     Obstacles = obstacles,
                     Grid = grid.Copy(),
                 };
-                return new WakeGridWorker(grid, threads);
+                return threads.WakeWorker(grid);
             }
         }
 

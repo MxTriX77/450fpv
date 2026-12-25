@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using Fpv450.Sim.World;
 
 namespace Fpv450.Sim.Flight
 {
@@ -26,7 +27,8 @@ namespace Fpv450.Sim.Flight
     /// wait (FlightPacing: the spin budgets) and the hook each calls as it starts. The host sets Current before a flight; the
     /// flight's WindField reads it once, as the flight is built, and carries it (WindField.Threads): the flight's batch worker, its
     /// wake grid's threads, its flight thread (a resumed one's too), its plants and its log's host block all take that one, so a log
-    /// never names a policy its threads did not fly. A map sizes its region caches from Current as it loads.
+    /// never names a policy its threads did not fly. The world's folder knows no flight, so it is handed numbers: the wake grid's
+    /// worker its helpers and priority (WakeWorker), a map its region caches (MapWorld.RegionCaches, set with Current).
     ///
     /// The policy decides when work is done and by which thread, never what it computes: every count gives the same bits.
     /// Nothing else in the sim core reads the machine's processor count or names a priority (HostThreadsTests).
@@ -45,11 +47,16 @@ namespace Fpv450.Sim.Flight
 
         static HostThreads _current = Default;
 
-        /// <summary>The policy the next flight is built under: the host's (null for Default).</summary>
+        /// <summary>The policy the next flight is built under, and the next map loaded: the host's (null for Default).</summary>
         public static HostThreads Current
         {
             get => Volatile.Read(ref _current);
-            set => Volatile.Write(ref _current, value ?? Default);
+            set
+            {
+                HostThreads threads = value ?? Default;
+                MapWorld.RegionCaches = threads.RegionCaches;
+                Volatile.Write(ref _current, threads);
+            }
         }
 
         /// <summary>
@@ -96,7 +103,11 @@ namespace Fpv450.Sim.Flight
         /// <summary>The region caches a map makes: twice the processors, at least 8, so every thread can query at once.</summary>
         public int RegionCaches => Processors < 4 ? 8 : 2 * Processors;
 
-        /// <summary>The priority a thread is made with.</summary>
+        /// <summary>The wake grid's worker, started on `first` with the policy's helpers, priority and hook.</summary>
+        public WakeGridWorker WakeWorker(WakeGrid first) => new WakeGridWorker(first, WakeHelpers, PriorityOf(SimThread.WakeGrid),
+            helper => Started(helper ? SimThread.WakeGridHelper : SimThread.WakeGrid));
+
+        /// <summary>The priority a thread is made with (a wake grid's helpers have its worker's).</summary>
         public ThreadPriority PriorityOf(SimThread thread)
         {
             switch (thread)

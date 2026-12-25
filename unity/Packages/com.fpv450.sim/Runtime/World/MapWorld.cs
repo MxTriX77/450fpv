@@ -61,7 +61,6 @@
 
 using System;
 using System.Threading;
-using Fpv450.Sim.Flight;
 
 namespace Fpv450.Sim.World
 {
@@ -836,6 +835,12 @@ namespace Fpv450.Sim.World
         private long _regionsShort;
 
         /// <summary>
+        /// The region caches a world loaded from now makes, enough for every thread to query at once: the host's thread policy
+        /// sets it with itself (HostThreads.Current), 32 until then (the dev laptop's: twice its 16 logical processors).
+        /// </summary>
+        public static int RegionCaches = 32;
+
+        /// <summary>
         /// Small queries that found every region cache in use and walked the grid instead: the same results, slower. Nonzero
         /// means more queries ran at once than the world has caches (RegionCache.PerWorld): a step's budget is at risk, so a test
         /// or a bench that sees it fails.
@@ -875,8 +880,8 @@ namespace Fpv450.Sim.World
         /// </summary>
         private sealed class RegionCache
         {
-            /// <summary>Caches a world makes as it loads: the host's thread policy's, enough for every thread to query at once.</summary>
-            public static int PerWorld => HostThreads.Current.RegionCaches;
+            /// <summary>Caches a world makes as it loads (RegionCaches).</summary>
+            public static int PerWorld => RegionCaches;
             /// <summary>Its slot in the world's _regions.</summary>
             public readonly int Slot;
             public RegionCache(int slot) => Slot = slot;
