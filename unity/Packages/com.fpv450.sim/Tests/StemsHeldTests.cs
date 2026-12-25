@@ -230,11 +230,11 @@ namespace Fpv450.Sim.Tests
         [TestCase("dense plough at 5 m/s")]
         [TestCase("over the dense cell at 6 m/s")]
         [TestCase("landing")]
-        [TestCase("landing forward", Explicit = true, Reason = "the long ones, a minute each")]
+        [TestCase("landing forward")]
         [TestCase("approach")]
-        [TestCase("creep", Explicit = true, Reason = "the long ones, a minute each")]
-        [TestCase("shuffle", Explicit = true, Reason = "the long ones, a minute each")]
-        [TestCase("slow shuffle", Explicit = true, Reason = "the long ones, a minute each")]
+        [TestCase("creep")]
+        [TestCase("shuffle")]
+        [TestCase("slow shuffle")]
         public void WhereAndWhenItWasRebuiltChangesNoBit(string flight)
         {
             Flown built = MovedAsBuilt(flight, how => Fly(flight, how));
