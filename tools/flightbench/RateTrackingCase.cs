@@ -58,7 +58,8 @@ namespace Fpv450.FlightBench
             return s;
         }
 
-        /// <summary>The session's flight (the player branch's SessionSetup.Build) on the floor world, 100 m up.</summary>
+        /// <summary>The session's flight (the player branch's SessionSetup.Build) on the floor world, 100 m up, begun flying at its
+        /// hover (FlightSetup.StartFlying, w27-pilot-flight 1.10: at rest the pilot's ESC idles 0.75 s after the arm, 2.7 m lower).</summary>
         internal static FlightSetup Setup(DroneSpec spec, double payload, in FcSettings settings, ulong seed)
         {
             var loadout = new Loadout { Payload = payload, Legs = true, CoilPaidOut = 0 };
@@ -72,7 +73,7 @@ namespace Fpv450.FlightBench
                 Asymmetry = spec.BuildAsymmetry(), Placement = spec.BuildPlacement(), VortexRing = spec.BuildVortexRing(),
                 GroundEffect = spec.BuildGroundEffect(), RotorWake = spec.BuildRotorWake(), Flapping = spec.BuildFlapping(),
                 Interference = spec.BuildInterference(), Modes = spec.BuildModes(),
-                StartPosition = new Double3(0, 100, 0), StartPackCharge = 1,
+                StartPosition = new Double3(0, 100, 0), StartPackCharge = 1, StartFlying = true,
             };
         }
 
@@ -147,8 +148,7 @@ namespace Fpv450.FlightBench
             var core = new FlightCore(setup);
             FlightController fc = core.Controller;
             long Us() => core.State.Step * FlightCore.StepUs;
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { HostUs = Us(), Arm = false });
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { HostUs = Us(), Arm = true });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k)); // begun flying: the start held
             var pilot = new SimPilot(fc, core.State.Position);
             if (cruise > 0)
             {

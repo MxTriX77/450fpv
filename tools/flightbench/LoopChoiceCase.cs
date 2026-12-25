@@ -94,7 +94,7 @@ namespace Fpv450.FlightBench
             pilotSetup?.Invoke(pilot);
             int from = (int)(settle * 1000), n = (int)(seconds * 1000), cut = (int)(HoverSeconds * 1000);
             var f = new Flown { Roll = new double[n], Pitch = new double[n] };
-            for (int k = 0; k < 16; k++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k));
             double stick = double.IsNaN(held) ? double.NaN : StickFor(core.Controller, held);
             for (int k = 0; k < from + n; k++)
             {
@@ -560,9 +560,9 @@ namespace Fpv450.FlightBench
             {
                 Seed = 1, World = FlightWorld.Floor(), Mass = skids.BuildMass(skids.Nominal), Propulsion = propulsion,
                 StartPosition = new Double3(0, 500, 0), StartAttitude = Quat.Identity, StartPackCharge = 1, Settings = settings,
+                StartFlying = true,
             });
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { Arm = false });
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { Arm = true });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k)); // begun flying: the start held
             var pilot = new SimPilot(core.Controller, core.State.Position);
             double trim = 0;
             int n = 0;
@@ -606,8 +606,7 @@ namespace Fpv450.FlightBench
         {
             var core = new FlightCore(RateTrackingCase.Setup(Spec, 1, settings, seed));
             long Us() => core.State.Step * FlightCore.StepUs;
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { HostUs = Us(), Arm = false });
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { HostUs = Us(), Arm = true });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k)); // begun flying: the start held
             var pilot = new SimPilot(core.Controller, core.State.Position);
             double trim = 0;
             int n = 0;
