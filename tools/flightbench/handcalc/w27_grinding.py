@@ -651,6 +651,7 @@ def groove():
                              (0.020, math.sqrt(RADIUS ** 2 - rm ** 2) * math.tan(0.1), "a turn of 0.1 rad, the half chord's"),
                              (0.020, 0.005, "5 mm along the axis")):
         print(f"      {depth * 1e3:.0f} mm deep, {what}: {lump(depth, run) * 1e6:.3f} cm³")
+    print(f"      a cm³ of soil at the rim asks q + ρ·ω²·R² = {(q + rho * w * w * RADIUS ** 2) * 1e-6:.1f} J at the hover's speed")
     duty = hover()[0]
     e, r = bus_at_rest()
     others = 3 * duty * hover()[2]

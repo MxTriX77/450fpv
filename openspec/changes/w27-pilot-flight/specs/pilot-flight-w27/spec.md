@@ -66,7 +66,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: What the memory forgets is named
 - **WHEN** a disc slides 0.25 m and back, rolls past 60° from where its frame opened and back, and is set down a third time between two slots 10 mm apart
-- **THEN** it pays again only what left its 0.32 m window (the slide's own kerf at most) and what lay behind its new frame (the wedge and its first slot at most), and the third slot reads the soil toward the slot it joins as cut (3.3 of its 4.7 cm³ paid). Two slots side by side are both held
+- **THEN** it pays again only what left its 0.32 m window (the slide's own kerf at most) and what lay behind its new frame (the wedge and its first slot at most), and the third slot reads the soil toward the slot it joins as cut (3.3 of its 4.7 cm³ paid). Two slots side by side are both held, and join when the soil between them is cut. In a frame the disc leans 0.8 rad from after a roll, a move of 3 mm along the frame's axis is within 10 % and the lump (7.25 cm³ against the voxels' 7.50)
 
 #### Scenario: A stopped pass's soil stays owed
 - **WHEN** a pass asks more than its rotor holds 20 mm into uncut dry crust
