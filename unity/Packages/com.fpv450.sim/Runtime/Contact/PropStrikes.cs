@@ -925,7 +925,7 @@ namespace Fpv450.Sim.Contact
         // ---- The groove a turning rotor carves in soil (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2) ----------------
 
         /// <summary>
-        /// How far a rotor has cut, in its groove's frame, m: the deepest reach of a blade's tip along the meeting direction, the two
+        /// How far a rotor has cut, from its groove's frame, m: the deepest reach of a blade's tip along the meeting direction, the two
         /// ends of the disc's slide along the face, and the slot's walls along the axis, read at the centroids of the cut's two
         /// halves, either side of the meeting direction.
         /// </summary>
@@ -934,17 +934,18 @@ namespace Fpv450.Sim.Contact
             public double Reach, Lo, Hi, LeftLo, LeftHi, RightLo, RightHi;
         }
 
-        /// <summary>A rotor's groove: the face it is in; its frame (the hub, the meeting direction, the blade's motion there, the axis and
-        /// the face's normal, world); what is cut (Cut) and what will be once the last pass's work is paid (Wanted); its soil's
-        /// strength over the table's; its floor's depth past the face, m; the tilt from its frame past which the frame moves (Widen).</summary>
+        /// <summary>A rotor's groove: the face it is in; its frame at the last pass (the hub, the meeting direction, the blade's motion there
+        /// and the axis, world); what is cut (Cut) and what will be once the last pass's work is paid (Wanted); where the last pass read the
+        /// disc in the frame before it (Slid along the face, Left and Right along the axis at the two halves), m; its soil's strength
+        /// over the table's; its floor's depth past the face, m.</summary>
         struct Groove
         {
             public bool Open;
             public int Object, Shape;
             public byte Surface;
-            public Double3 Hub, Dir, Along, Axis, Normal;
+            public Double3 Hub, Dir, Along, Axis;
             public Kerf Cut, Wanted;
-            public double Strength, Depth, Limit;
+            public double Slid, Left, Right, Strength, Depth;
         }
 
         /// <summary>Each rotor's groove after the step: its floor's depth past the face along the disc, m, and its soil's strength over
@@ -1002,8 +1003,8 @@ namespace Fpv450.Sim.Contact
                 double reach = Double3.Dot(v, g.Dir) + rtip, along = Double3.Dot(v, g.Along), lean = yc * Double3.Dot(g.Dir, axis),
                     turn = xc * Double3.Dot(g.Along, axis), at = Double3.Dot(v, g.Axis) - lean, left = at - turn, right = at + turn;
                 Kerf k = g.Cut;
-                double dn = DetMath.Max(0, reach - k.Reach), dt = DetMath.Max(0, DetMath.Max(along - k.Hi, k.Lo - along));
-                double da = 0.5 * (DetMath.Max(0, DetMath.Max(left - k.LeftHi, k.LeftLo - left)) + DetMath.Max(0, DetMath.Max(right - k.RightHi, k.RightLo - right)));
+                double dn = Past(reach - k.Reach), dt = Past(DetMath.Max(along - k.Hi, k.Lo - along));
+                double da = 0.5 * (Past(DetMath.Max(left - k.LeftHi, k.LeftLo - left)) + Past(DetMath.Max(right - k.RightHi, k.RightLo - right)));
                 double side = fill * dt * slide + da * area;
                 if (!open && side >= whole) continue; // out of its slot
                 volume = fill * dn * sink + side;
@@ -1021,7 +1022,10 @@ namespace Fpv450.Sim.Contact
                 k.RightLo = DetMath.Min(k.RightLo, right);
                 k.RightHi = DetMath.Max(k.RightHi, right);
                 g.Wanted = k;
-                g.Limit = 0.5 * height / _radius;
+                g.Slid = along;
+                g.Left = left;
+                g.Right = right;
+                if (!(volume > 0)) Follow(ref g, hub, axis, m, motion, rtip); // in its slot: nothing to cut
                 return;
             }
         }
@@ -1064,8 +1068,8 @@ namespace Fpv450.Sim.Contact
         // The chord of the circle r at x from its centre, 2·√(r² − x²); 0 past it.
         static double Across(double r, double x) => r > x ? 2 * DetMath.Sqrt((r - x) * (r + x)) : 0;
 
-        // The angle between two unit vectors, by its sine; 2 for opposite ones.
-        static double Tilted(Double3 a, Double3 b) => Double3.Dot(a, b) > 0 ? Double3.Cross(a, b).Length() : 2;
+        // How far the disc is past what is cut, m: none within BladeCut's touch (numerical).
+        static double Past(double d) => d > BladeCut.Touch ? d : 0;
 
         static void Frame(ref Groove g, Double3 hub, Double3 axis, in BladeCut.Meeting m, Double3 motion)
         {
@@ -1073,7 +1077,6 @@ namespace Fpv450.Sim.Contact
             g.Dir = m.Direction;
             g.Along = motion;
             g.Axis = axis;
-            g.Normal = m.Normal;
         }
 
         // The next groove's strength over the table's less 1 (DrawNormal's sum of 12 uniforms, in a step, so without its record).
@@ -1085,17 +1088,32 @@ namespace Fpv450.Sim.Contact
             return DetMath.Max(-bound, DetMath.Min(bound, sum * _spec.SoilCohesionSigma));
         }
 
-        // The pass's share of what it reached for is cut (the rest as its work is paid: Grind). Past half of h_c/R of tilt, the disc's or
-        // its face's, the frame moves to where the disc now is, its slot just cut, so the first-order reading holds.
+        // The pass's share of what it reached for is cut, the rest as its work is paid (Grind); a pass that is through moves the frame.
         void Widen(int c, double share, Double3 hub, Double3 axis, in BladeCut.Meeting m, Double3 motion, double rtip)
         {
             ref Groove g = ref _groove[c];
             g.Cut = Toward(g.Cut, g.Wanted, share);
-            double at = Double3.Dot(hub - g.Hub, g.Dir);
-            g.Depth = DetMath.Max(0, g.Cut.Reach - at - m.Radius);
-            if (share < 1 || !(Tilted(axis, g.Axis) > g.Limit) && !(Tilted(m.Normal, g.Normal) > g.Limit)) return;
+            g.Depth = DetMath.Max(0, g.Cut.Reach - Double3.Dot(hub - g.Hub, g.Dir) - m.Radius);
+            if (!(share < 1)) Follow(ref g, hub, axis, m, motion, rtip);
+        }
+
+        // The frame moves to where the disc now is, so the next pass's motion is read to first order from here, and what is cut goes with
+        // it, read from there: a disc that rocks or slides back meets no soil again. The slide's ends and the reach count by how far
+        // the new directions lie along the old (a flat disc's meeting direction turns with the least tilt); a frame turned about has
+        // its two halves the other way round.
+        static void Follow(ref Groove g, Double3 hub, Double3 axis, in BladeCut.Meeting m, Double3 motion, double rtip)
+        {
+            Kerf k = g.Cut;
+            double at = Double3.Dot(hub - g.Hub, g.Dir), along = Double3.Dot(motion, g.Along);
+            bool about = along < 0;
+            double lo = along * (k.Lo - g.Slid), hi = along * (k.Hi - g.Slid);
+            g.Cut = new Kerf
+            {
+                Reach = rtip + DetMath.Max(0, along * (k.Reach - at - rtip)), Lo = about ? hi : lo, Hi = about ? lo : hi,
+                LeftLo = about ? k.RightLo - g.Right : k.LeftLo - g.Left, LeftHi = about ? k.RightHi - g.Right : k.LeftHi - g.Left,
+                RightLo = about ? k.LeftLo - g.Left : k.RightLo - g.Right, RightHi = about ? k.LeftHi - g.Left : k.RightHi - g.Right,
+            };
             Frame(ref g, hub, axis, m, motion);
-            g.Cut = new Kerf { Reach = DetMath.Max(rtip, g.Cut.Reach - at) };
         }
 
         static Kerf Toward(in Kerf a, in Kerf b, double share) => share >= 1 ? b : new Kerf
