@@ -182,7 +182,8 @@ namespace Fpv450.Sim.Tests
         public static Push Pushed(DroneSpec spec, string surface, double down, double tw, double wind, bool tips = true, double payload = double.NaN)
         {
             double h = down * down / (2 * G);
-            FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor(surface), new Double3(0, SoilScenarios.Standing(spec) + h, 0));
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, SoilScenarios.Floor(surface),
+                new Double3(0, SoilScenarios.Standing(spec) + h, 0))); // its pilot's thrust loop timed from the arm
             if (!double.IsNaN(payload)) Load(spec, setup, payload);
             if (!tips) setup.Contacts.LegTips = false;
             setup.Wind = WindSetup.SteadyFrom(270, wind);

@@ -57,11 +57,11 @@ namespace Fpv450.Sim.Tests
             // Two powered flights on one seed and level, flown alike: the wind at every rotor and at the body bit for bit;
             // a third flown otherwise goes elsewhere and meets other air there (the field is a function of place).
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightCore Fly(ulong seed) => new FlightCore(new FlightSetup
+            FlightCore Fly(ulong seed) => new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(new FlightSetup // in the air
             {
                 Seed = seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(spec.Nominal), Propulsion = spec.BuildPropulsion(),
                 Aero = spec.BuildAero(), Wind = WindSetup.Of(WindLevel.Windy), StartPosition = new Double3(0, 300, 0),
-            });
+            }));
             FlightCore a = Fly(0x450F), b = Fly(0x450F);
             FlightCore c = Fly(0x450F);
             for (int k = 0; k < 5000; k++)

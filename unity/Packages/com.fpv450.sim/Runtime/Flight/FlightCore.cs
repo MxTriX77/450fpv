@@ -347,15 +347,6 @@ namespace Fpv450.Sim.Flight
         readonly Contact.PropStrikes _strikes; // the blades against what the discs cut (p7f-damage 1.3), or null
         int _bound; // the motors bound at the last step's end (MotorBound)
 
-        /// <summary>
-        /// BLHeli_S 16.7's low-rpm power protection's floor, the duty share its ESC allows a stalled or slow motor
-        /// (bitdump/BLHeli, BLHeli_S SiLabs/BLHeli_S.asm, derived, p7f-damage 1.5): Pwm_Limit_Beg is the high byte of
-        /// 50 × Pgm_Startup_Pwr_Decoded doubled, 0x40 at DEFAULT_PGM_STARTUP_PWR 9, so 25 of 255; set_pwm_limit_low_rpm holds the
-        /// duty to Low_Rpm_Pwr_Slope (the startup power, 9) × (255 div Comm_Period4x_H), no lower than that floor, full above about
-        /// 5000 rpm on these 7-pole-pair motors. Not flown (drone.json's esc_current_limit_a note): MotorBound logs the drive it
-        /// would allow.
-        /// </summary>
-        public const double BlheliSLowRpmFloor = 25.0 / 255;
         readonly Contact.LoosePieces _loose; // the pieces a damaged leg drops (p7g-legs 1.3), with the legs' law
         readonly Double3[] _hubWind = new Double3[4];
         readonly Sim.World.XZ[] _windAt = new Sim.World.XZ[1];
@@ -1337,8 +1328,14 @@ namespace Fpv450.Sim.Flight
             }
             s.EscLimited = (byte)loads.Limited;
 
+            // EscLost as an ESC loses its motor (w27-pilot-flight 1.6a): a running rotor, a failed start, then its stop (EscLoss).
+            _trace.EscMode = _propulsion.EscModes;
+            LoseEscs(_propulsion.RunsLost, EscLoss.Run, duty);
+            LoseEscs(_propulsion.StartsFailed, EscLoss.Start, duty);
+            LoseEscs(_propulsion.EscsStopped, EscLoss.Stopped, duty);
+
             // MotorBound as each motor's drag begins to hold it at rest under drive (p7f-damage 1.5, design 8, D-073) and lets go
-            // (A: 0). C: the drive BLHeli_S's low-rpm protection would allow there, its floor of 25/255 (derived, not flown).
+            // (A: 0). C: the most its firmware's start drives there.
             int bound = _propulsion.Bound;
             for (int i = 0; i < 4; i++)
             {
@@ -1348,7 +1345,7 @@ namespace Fpv450.Sim.Flight
                 e.Index = (byte)i;
                 e.A = now ? _propulsion.MotorDrag(i) : 0;
                 e.B = now ? _propulsion.HeldDrive(i) : 0;
-                e.C = now ? _propulsion.TorqueConstant(i) * BlheliSLowRpmFloor * loads.Volts / _propulsion.Resistance(i) : 0;
+                e.C = now ? _propulsion.TorqueConstant(i) * _propulsion.StartDuty * loads.Volts / _propulsion.Resistance(i) : 0;
                 _events.Add(e);
             }
             _bound = bound;
@@ -1407,6 +1404,20 @@ namespace Fpv450.Sim.Flight
             if (_propulsion.HasCells) _propulsion.StepPacks(ref s, Dt);
 
             Field(s, amps, loads.Volts);
+        }
+
+        void LoseEscs(int lost, EscLoss how, in Corners duty)
+        {
+            for (int i = 0; lost != 0 && i < 4; i++)
+            {
+                if ((lost & (1 << i)) == 0) continue;
+                FlightEvent e = FlightEvent.Of(EventKind.EscLost);
+                e.Index = (byte)(i | (int)how << 4);
+                e.A = _propulsion.FailedStarts(i);
+                e.B = _propulsion.LostAmps(i);
+                e.C = duty[i];
+                _events.Add(e);
+            }
         }
 
         // The rotors' moment about the CoM in one sub-step (body N·m), from the loads' sums after and before it: each thrust at its

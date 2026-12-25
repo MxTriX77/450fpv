@@ -326,7 +326,7 @@ namespace Fpv450.Sim.Tests
             double stand = ContactScenarios.Standing(contacts);
             // The CoM 0.05 m south of the conductor: it then crosses the front skid halves at body z +0.05.
             Double3 over = new Double3(mid.X, mid.Y, mid.Z - 0.05);
-            FlightSetup setup = ContactScenarios.Setup(spec, materials, hash, true, over + new Double3(0, stand + 1.5, 0));
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(ContactScenarios.Setup(spec, materials, hash, true, over + new Double3(0, stand + 1.5, 0))); // 1.5 m up
             setup.World = new FlightWorld(World);
             var core = new FlightCore(setup);
             CrosswindScenario.Arm(core);

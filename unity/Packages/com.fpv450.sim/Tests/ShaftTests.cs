@@ -36,6 +36,8 @@ namespace Fpv450.Sim.Tests
         // with the bend up to the bind, past it the run-out binds the motor (the scenario's words since model 68; since model 70 the bound
         // motor's stalled current then burns it out, p7f-damage 1.6b, so the bind is judged as it happens). The known-wrong, a straight shaft and the motor a flat efficiency loss
         // (Kt × 0.95), keeps the straight hover's band: it fails.
+        // On model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch, by CrosswindScenario's prompt start in the air): it isolates the
+        // bend's shake in a hover. On the flown firmware a bend that rubs 0.23 N·m cannot start (its start gives 0.040); not tested yet.
         [Test]
         public void ABentShaftShakes()
         {

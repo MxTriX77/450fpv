@@ -41,14 +41,15 @@ namespace Fpv450.Sim.Tests
             Double3 _at;
 
             /// <summary>fl's rim depth (m) past the face; the soil's strength the table's own unless drawn, its stones out unless
-            /// stones.</summary>
-            public Stand(double depth, bool groove = true, bool drawn = false, ulong seed = 1, bool stones = false)
+            /// stones, its ESCs the pilot's unless unprotected (model 124's).</summary>
+            public Stand(double depth, bool groove = true, bool drawn = false, ulong seed = 1, bool stones = false, bool unprotected = false)
             {
                 SurfaceTable table = Table(stones);
                 _at = StrikeScenarios.RimInto(_spec, OnItsSide, fl, default, Up, depth, 0);
                 FlightSetup setup = StrikeScenarios.Setup(_spec, _at, OnItsSide, null, seed, true, SoilScenarios.Floor("dry_crust"), table);
                 setup.Contacts.Groove = groove;
                 if (!drawn) setup.Contacts.SoilCohesionSigma = 0;
+                if (unprotected) GoldenFlights.WithModel124sEsc(setup);
                 Rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(_spec));
                 Rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             }
@@ -404,11 +405,12 @@ namespace Fpv450.Sim.Tests
         }
 
         // A pass past the rotor's energy cuts its share of the soil and holds the blade; the crush left is paid by the next steps, and
-        // then the rest is cut too: the next pass meets nothing.
+        // then the rest is cut too: the next pass meets nothing. On model 124's ESC, which drives a held rotor at full current: the
+        // pilot's gives it a start's 0.040 N·m (w27_grinding.py section 1), which cannot pay it, so there a jammed rotor stays held.
         [Test]
         public void AJammedPassLeavesTheRestToBePaid()
         {
-            var stand = new Stand(0.02);
+            var stand = new Stand(0.02, unprotected: true);
             StrikeScenarios.Rig rig = stand.Rig;
             Double3 at = rig.Core.State.Position;
             for (int c = 0; c < 4; c++) rig.Now.RotorSpeed[c] = Hover / 16; // slow: the crush alone is more than it holds

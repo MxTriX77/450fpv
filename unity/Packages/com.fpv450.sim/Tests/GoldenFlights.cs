@@ -762,6 +762,7 @@ namespace Fpv450.Sim.Tests
         /// powered, rain, storm, contact, range and tether pins still red there until w26-contact-step 1.12 re-records them, the tumble
         /// its pin). CellModelTests.APackWithoutTheBlockFliesModel123's.</summary>
         public const int Model123Layout = LogFormat.Model123StepSize;
+
         public const ulong Model123PoweredHash = 0x83D4FBE08CF91C8BUL, Model123RainPoweredHash = 0x03E063F2C9A2F37BUL,
             Model123StormPoweredHash = 0x251F65EB5E2F2F30UL, Model123ContactHash = 0xCA830198DE266F1BUL, Model123RangeHash = 0x1710359EA6594CF8UL,
             Model123TetherHash = 0x8636735A180A4F15UL, Model123TumbleHash = 0xE6371B241EB68F24UL;
@@ -775,14 +776,37 @@ namespace Fpv450.Sim.Tests
             Model124StormPoweredHash = 0xDE0B2C4E8C6193D0UL, Model124ContactHash = 0x52074444291577DAUL, Model124RangeHash = 0x1A4308A4401EA570UL,
             Model124TetherHash = 0x6E923D3AFD46711CUL, Model124TumbleHash = 0xAF4D3382040338A4UL;
 
-        /// <summary>Model 126's record (format 76, w27-pilot-flight 1.6d: the record before the rotors' grooves), over which a golden flown
-        /// with model 126's carve (Model126Carve: ContactSpec.Groove off) keeps model 126's bits. Its pins are each golden of the line at
-        /// 2df65993 (model 126) over its whole 3912-byte record, its own run there (flightbench --golden and the storm on that build); the
-        /// current pins stay held for w26-contact-step 1.12's re-record. GoldenFlightTests.WithoutTheGrooveEachGoldenIsModel126s.</summary>
+        /// <summary>Model 126's record (format 76, w27-pilot-flight 1.6a: the record before the ESCs' modes), over which a golden flown on
+        /// model 126's ESC (Model124Esc) keeps model 126's bits: the three-blade sheet and all before it on. Its pins are each golden of
+        /// the three-blade sheet at 457cab5f (model 126) over its whole 3912-byte record, its own run there (a temporary probe on that
+        /// commit). GoldenFlightTests.OnModel126sEscEachGoldenIsModel126s; the current pins stay held for w26-contact-step 1.12's re-record.
+        /// Audited case by case on model 127: with the switch each is 126's run, so the ESC's start (0.1 s with every FET off, then 15
+        /// electrical revolutions at no more than 2 % of duty) is the whole move, each from its first armed step (126's in brackets):
+        /// - contact, tether (0x2D0C399692C49F67, 0x55BD49DE32723A61): the last rotor passes the idle 0.649 s after the arm (0.015 s: the
+        ///   script throttles up at once) and the drone has risen 0.1 m at 0.926 s (0.284 s); at most 0.90 m and 1.3° apart; the same rest.
+        /// - range (0x78DE68D8F22BF714): the same start, 0.1 m at 0.870 s (0.272 s); at most 0.88 m and 1.6° apart; the same rest.
+        /// - powered, rain, storm (0xC8767BE318735761, 0xEDC9F3BB5E359EF0, 0x5E2F03AB78823CD0): armed in free fall 300 m up; the idle 0.696,
+        ///   0.648 and 0.695 s after the arm (0.215, 0.200, 0.210). Until the rotors run nothing holds the attitude, so the wind tips the
+        ///   drone, and the open-loop sticks fly from there: at most 23.0°, 4.1° and 54.2°, and 21.4, 3.0 and 51.2 m, apart, ending
+        ///   20.2 m higher, 0.3 m higher and 39.0 m lower.
+        /// The tumble flies no rotor and keeps its run.</summary>
         public const int Model126Layout = LogFormat.Model126StepSize;
         public const ulong Model126PoweredHash = 0x81020815E2C710A6UL, Model126RainPoweredHash = 0x6F08EBDC029F5D94UL,
             Model126StormPoweredHash = 0xC616B784338314DDUL, Model126ContactHash = 0x20539F96941011C9UL, Model126RangeHash = 0xF2AC90CB310D0AC8UL,
             Model126TetherHash = 0x302E1E5058146B15UL, Model126TumbleHash = 0x92DCA2C0F7D3E8A4UL;
+
+        /// <summary>Model 127's record (format 77, with the ESCs' modes: the record before the rotors' grooves), over which a golden flown
+        /// without them (Model127Carve: ContactSpec.Groove off) keeps model 127's bits on the firmware's rules. Its pins are each golden of
+        /// the line at c26d1e10 (model 127) over its whole 3920-byte record, its own run there (flightbench --golden and the storm on
+        /// that build). GoldenFlightTests.WithoutTheGrooveEachGoldenIsModel127s; the current pins stay held for w26-contact-step 1.12's
+        /// re-record.</summary>
+        public const int Model127Layout = LogFormat.Model127StepSize;
+        public const ulong Model127PoweredHash = 0xC8767BE318735761UL, Model127RainPoweredHash = 0xEDC9F3BB5E359EF0UL, Model127StormPoweredHash = 0x5E2F03AB78823CD0UL,
+            Model127ContactHash = 0x2D0C399692C49F67UL, Model127RangeHash = 0x78DE68D8F22BF714UL, Model127TetherHash = 0x55BD49DE32723A61UL, Model127TumbleHash = 0x2CCA36CE669FB2E4UL;
+
+        /// <summary>Model 128's record (format 78, with the rotors' grooves): the first a golden flies over with the groove, whatever a later
+        /// format adds.</summary>
+        public const int Model128Layout = 3984;
 
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
@@ -2477,6 +2501,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
@@ -2484,7 +2509,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
-            Model126Carve(setup, layout);
+            Model127Carve(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2736,6 +2761,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2745,7 +2771,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
-            Model126Carve(setup, layout);
+            Model127Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2838,6 +2864,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
@@ -2845,7 +2872,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
-            Model126Carve(setup, layout);
+            Model127Carve(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -2930,9 +2957,10 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
-            Model126Carve(setup, layout);
+            Model127Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
@@ -3122,12 +3150,12 @@ namespace Fpv450.Sim.Tests
             return -1;
         }
 
-        /// <summary>Model 126's carve (w27-pilot-flight 1.6d): every golden flown over a record short of LogFormat.StepSize (Model126Layout and
+        /// <summary>Model 127's carve (w27-pilot-flight 1.6d): every golden flown over a record short of Model128Layout (Model127Layout and
         /// every older one) keeps no groove in soil (ContactSpec.Groove off), so each kept audit stays bit for bit; the current pins
         /// keep it.</summary>
-        public static void Model126Carve(FlightSetup setup, int layout)
+        public static void Model127Carve(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize && setup.Contacts != null) setup.Contacts.Groove = false;
+            if (layout < Model128Layout && setup.Contacts != null) setup.Contacts.Groove = false;
         }
 
         /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:
@@ -3262,6 +3290,22 @@ namespace Fpv450.Sim.Tests
         {
             if (layout < Model123Layout) setup.Gyro = null;
         }
+
+        /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of Model127Layout (Model126Layout and
+        /// every older one) flies it (WithModel124sEsc), so each kept audit stays bit for bit; the current pins fly the firmware's rules.</summary>
+        public static void Model124Esc(FlightSetup setup, int layout)
+        {
+            if (layout < Model127Layout) WithModel124sEsc(setup);
+        }
+
+        /// <summary>The setup's ESCs as models 124 to 126 flew them: no power rules (PropulsionSpec.Esc null), and drone.json's disarm rule then,
+        /// BLHeli_S's, where D-183 has Bluejay's.</summary>
+        public static void WithModel124sEsc(FlightSetup setup)
+        {
+            if (setup.Propulsion != null) WithModel124sEsc(setup.Propulsion);
+        }
+
+        public static void WithModel124sEsc(PropulsionSpec propulsion) => CrosswindScenario.UnprotectedEsc(propulsion);
 
         /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of model 124's
         /// (Model124Layout; Model123Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind

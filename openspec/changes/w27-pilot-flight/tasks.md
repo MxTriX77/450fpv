@@ -33,10 +33,15 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - **Proof:** `GustTests.TheGustsAreIntermittentAtTheArmsSpacing` off known-red; T7 and T9b re-graded; `fb --gusts` before and after.
 - [ ] 1.6 [physics-engineer] **Grinding props wear, load and heat their motors** (P47). Complex. Designs G and E of `w27-prop-damage.md`, re-derived on model 124 in `docs/reviews/w27-grinding.md`, which holds each unit's law, files, tests and proof (its section 8). Every unit re-runs `tools/flightbench/handcalc/w27_grinding.py` and pins its tests to what it prints.
   - [x] **The design note** `docs/reviews/w27-grinding.md` and its hand numbers. The firmware the class flies is Bluejay (its section 3.1): `esc_disarm`'s move from `blheli_s` is a D-entry for the orchestrator.
-  - [ ] **1.6a [physics-engineer] The ESC's start, low-rpm limit and stall, from its source** (design E). Runs beside 1.6b, 1.3d part 2 and 1.9.
-    - The firmware's modes a rotor (start, run, off, stopped), its duty limits by speed, three or four failed starts, then stopped until a disarm; both families behind `esc_disarm`.
-    - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `drone.json` `motors[].esc_*`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test).
-    - **Proof:** `PropDamageTests.AStalledMotorDrawsTheLowRpmLimit` off known-red, re-pinned to the start's current by hand; `EscProtectionTests`; `fb --grind-one dry_crust 0.4 1 10`, `--grind-one asphalt 0.4 1 10`, `--aero-validation motor-prop` and `--liftoff-yaw` before and after; every powered golden audited (the start, and each spin-up below 4,961 rpm).
+  - [x] **1.6a [physics-engineer] The ESC's start, low-rpm limit and stall, from its source** (design E, D-183). Runs beside 1.6b, 1.3d part 2 and 1.9.
+    - The firmware's modes a rotor (the arm's 0.1 s off, startup, initial run, run, the pause after a stall, stopped), its duty limits by speed, three or four failed starts, then stopped until a disarm; both families behind `esc_disarm` (`EscFirmware`), Bluejay 0.21 flown.
+    - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Log/FlightLogReader.cs`, `drone.json` `motors[].esc_*`, `handcalc/w27_grinding.py`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test), the format, header and golden pins, the session's scripts.
+    - **Outcome** (model 127 on the three-blade sheet's 126, format 77, header tag 49, event 45 `EscLost`; the known-wrong `PropulsionSpec.Esc` null):
+      - the hand's numbers (`EscProtectionTests`): 5.1 A into a held rotor, three starts of 1.54 s, stopped 4.91 s from the arm; the idle 0.75 s after the arm (0.195 s before); a full command from the idle at the hover's speed in 47 ms (31 ms); 0.90 N·m past the hump stops the rotor;
+      - on the known-wrong every golden is model 126's run bit for bit (`GoldenFlightTests.OnModel126sEscEachGoldenIsModel126s`); on the firmware each powered one moves by its start; the steady hover, full throttle and the lift-off stick do not move;
+      - two timings the note had missed are in it now, from the source: the 0.1 s before the first start, and 11 more turns in the initial run, not 12;
+      - scenarios that begin in the air with their rotors at rest, or on the ground timed from the arm, keep the unprotected ESC by one name (`CrosswindScenario.PromptStartOnTheUnprotectedEsc`), until a flight can start with its rotors turning (its own unit);
+      - red by it, with their owners, in `known-red.txt`: the pilot's upside-down motors (1.6c, 1.6d), the wall graze (1.9), two known-wrongs.
   - [x] **1.6b [physics-engineer] A coil shorts at its hot spot's cut-through** (the note's section 5.2). Runs beside 1.6a, 1.3d part 2 and 1.9. Held back if the orchestrator keeps the line's rule.
     - The class rating (220 °C) shorts nothing; a coil shorts where the windings' mean plus the motor's drawn margin (`motor.winding_hot_spot`, 5–25 K) passes the cut-through.
     - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
@@ -71,9 +76,31 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - `ThePilotsCausesOverSeeds` (FIBER_SEEDS 10): the line's 130 outcomes, line for line; the batten's coating holds (0 worn through, 0.00 µm), red on its 3 wedges as on 121;
     - the goldens: with the switch and the line's coating every golden class and `fb --golden` print the line's output; with the change, the same; the header pins re-pinned (model, tether entry); the let-out re-read: chords across a block's corner keep 14–104 mm for up to 10 s, named in design 27, not built;
     - the full suite (`dotnet test tools/simtests -c Release`): 1,165 passed, 57 failed, 36 not run; the failed names are known-red.txt's 57 exactly.
-- [ ] 1.9 [physics-engineer] **A wall cuts the blades back to its face** (P48; design S). Standard. After 1.6 (`PropStrikes.cs`).
-  - The bend branch holds only within the blade's elastic flap; past it, the crush branch applies; the slide's pressing force goes through `Breaks`.
-  - Files: `Contact/PropStrikes.cs`, `ContactSpec.cs`.
-  - **Proof:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace` off known-red; `fb --strike-one wall 10 1` and `--strike-rates` before and after.
+- [ ] 1.9 [physics-engineer] **What breaks a blade: stones, a wall, a jam** (P47, P48; design S re-derived on three blades). Complex. `docs/reviews/w27-strikes.md` holds each unit's law, files, tests and proof (its section 10). Every unit re-runs `tools/flightbench/handcalc/w27_strikes.py` and pins its tests to what it prints.
+  - [x] **The design note** `docs/reviews/w27-strikes.md` and its hand numbers. Its section 6 recommends a D-entry amending D-183 (the orchestrator's).
+  - [ ] **1.9a [physics-engineer] The reach and the rate.** **After 1.6d** (`PropStrikes.cs`). Runs beside 1.9e and 1.6c.
+    - `Breaks` takes the load's time: each station's arm is min(x, ℓ) and its strengths are those at the load's rate; every caller passes its time.
+    - **Files:** `Contact/PropStrikes.cs` (`Breaks` and its callers), `Contact/PropStems.cs` (one call), `Contact/ContactSpec.cs`, `Log/LogHeader.cs` (tag 52), `Tests/StrikeReachTests.cs` (new).
+    - **Proof:** `StrikeReachTests` on the hand's arms and factors; `fb --strike-rates`, `--damage` and `--blade-break` before and after; the goldens with a hard strike audited.
+  - [ ] **1.9b [physics-engineer] The stones.** After 1.9a. Runs beside 1.9c, 1.9d and 1.9e.
+    - A stone's radius drawn by the swept segment's area; its time and impulse; the chip or the nick by the reach; a station nicked through severs the blade.
+    - **Files:** `Contact/PropStrikes.cs` (`Stone`, `Notch`, the draw in `Pass`), `Tests/StoneTests.cs` (new), `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
+    - **Proof:** `PropDamageTests.AGrindOutlivesTheSoilsStones` (both cases) off known-red; `StoneTests`; `fb --grind tip-in` on dry crust, sod and the dirt track with the stones counted by mode.
+  - [ ] **1.9c [physics-engineer] The wall.** After 1.9a. Runs beside 1.9b, 1.9d and 1.9e.
+    - The bend only within the flap's break force; past it the fold, the break by the face's force, or the crush with its friction on the section under crush.
+    - **Files:** `Contact/PropStrikes.cs` (`Pass`'s hard face past the tip), `Contact/ContactSpec.cs`, `Log/LogHeader.cs` (tag 53), `Tests/WallTests.cs` (new), `Tests/PropDamageTests.cs` and `Tests/StrikeTests.cs` (one test each).
+    - **Proof:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace` off known-red; `StrikeTests.TheDroneFliesOnAfterAWallTouch` off known-red with whichever of 1.9c and 1.9e lands second, its note corrected by the first; `fb --strike-one wall 10 1` and `--strike-rates` before and after.
+  - [ ] **1.9d [physics-engineer] A blade meets a face that comes to it.** After 1.6c, 1.6d and 1.9a. Runs beside 1.9b, 1.9c and 1.9e.
+    - Above the rest speed a blade standing inside a face's region takes its pass in the step the face comes past it; a resting pair that begins in overlap begins with it as slack.
+    - **Files:** `Contact/PropStrikes.cs` (`Apply`'s loop, the groove's state), `Contact/ContactModel.cs`, `Tests/EntryTests.cs` (new).
+    - **Proof:** `EntryTests`; a hover-speed rotor's flight the line's bit for bit; the tumble's goldens audited.
+  - [ ] **1.9e [physics-engineer] The ESC catches or loses a rotor.** After 1.6a. Runs beside every other unit.
+    - The firmware's period register a rotor: its averaging, the limit read from it once a revolution, the zero-cross wait and the minimum speed by it; `motor.pole_clocking` drawn; the initial run's own limit, the stop's 0.3 s of zero throttle, BLHeli_S's two counts.
+    - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightRandom` and `MotorAsymmetry`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs` (tag 54), `Tests/EscProtectionTests.cs`, `Tests/EscCatchTests.cs` (new).
+    - **Proof:** `EscCatchTests` on the hand's shares and times; `fb --grind tip-in`, `--strike-rates` and `--liftoff-yaw` before and after; `--aero-validation motor-prop` unmoved; every powered golden that slows a rotor under 4,961 rpm audited.
+  - [ ] **1.9f [physics-engineer] A stopped blade is a column.** After 1.6c and 1.9a. Runs beside 1.9b, 1.9c and 1.9e. May follow the pilot's build.
+    - A resting blade's force along its span held to its Euler load; the fold breaks a station by its moment; a soil holds the buried tip.
+    - **Files:** `Contact/ContactModel.cs` (the blade pair), `Contact/PropStrikes.cs` (`RestDamage`), `Contact/ContactSpec.cs`, `Tests/ColumnTests.cs` (new).
+    - **Proof:** `ColumnTests` on the hand's loads and folds; `fb --damage`'s tipped landings before and after.
 - [ ] 2.1 [qa-engineer] **Review** against the scenarios. Each test is mutated once to see it fail (TST-06), and each golden audit is read case by case.
 - [ ] 2.2 [orchestrator] **The build:** `tools/build_latest.json` describes it, the pilot's build is made, and the ledger rows P47–P54 carry their status.

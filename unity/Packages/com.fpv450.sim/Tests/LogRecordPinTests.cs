@@ -389,11 +389,13 @@ namespace Fpv450.Sim.Tests
 
         // ---- the pins: LogFormat.Version 78, ModelVersion 128 ----
         // Format 78 (w27-pilot-flight 1.6d, model 128), audited: the step record gains each rotor's groove, its floor's depth and its soil's
-        // strength (GrooveDepth, GrooveStrength, 64 bytes, 3916 to 3980), named in the roster; no other block moved.
+        // strength (GrooveDepth, GrooveStrength, 64 bytes, 3924 to 3988), named in the roster; no other block moved.
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
         // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0
         // and 1 where format 26 put them); no other block moved.
+        // Format 77 (w27-pilot-flight 1.6a, model 127), audited: the step record gains each ESC's mode (EscMode, 8 bytes with the pad,
+        // 3916 to 3924), named in the roster, and the new event EscLost its row; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
@@ -423,11 +425,10 @@ namespace Fpv450.Sim.Tests
             "StepTrace: RotorCommand PackVolts0 PackVolts1 PackAmps0 PackAmps1 NetForce NetMoment AeroForce AeroMoment ContactForce",
             "StepTrace: ContactMoment LegLoad LegCompression ContactsTouching Wind RotorWind RainForce FilmMass CameraAir",
             "StepTrace: GroundDistance CeilingDistance InterferenceInflow Tether LegState LegSet LegStiffnessFactor LegMoment",
-            "StepTrace: CornerState LegSideGive LegLean LegJaw SkidFold BladeLoad0 BladeLoad1 BladeLoad2 BladeBend0 BladeBend1 BladeBend2",
-            "StepTrace: BellScrape BellRub",
-            "StepTrace: BellKtChange ShaftBendP ShaftBendQ BearingDrag BallPassOuter WindingTemperature StatorTemperature HeatKtChange",
-            "StepTrace: DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm",
-            "StepTrace: GrooveDepth GrooveStrength Loose",
+            "StepTrace: CornerState LegSideGive LegLean LegJaw SkidFold BladeLoad0 BladeLoad1 BladeLoad2 BladeBend0 BladeBend1",
+            "StepTrace: BladeBend2 BellScrape BellRub BellKtChange ShaftBendP ShaftBendQ BearingDrag BallPassOuter WindingTemperature",
+            "StepTrace: StatorTemperature HeatKtChange DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm EscMode GrooveDepth",
+            "StepTrace: GrooveStrength Loose",
             "Corners3: RearRight FrontRight RearLeft FrontLeft",
             "TetherTrace: PaidOut PayoutSpeed PayoutTension ExitTension LipAngle Irregularity Force Moment Nodes Trail Flags Corrections",
             "FlightEvent: Kind Part Index Object Shape Material Surface Point A B C",
@@ -441,7 +442,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 3980, 0xFE3EC907217C5B44UL),
+            new Pin("step", 3988, 0xC36FF7DEAC02161BUL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),
@@ -485,6 +486,7 @@ namespace Fpv450.Sim.Tests
             new Pin("event TipPloughed", 76, 0x3A728102F801EF90UL),
             new Pin("event Liftoff", 76, 0x75E883D23A58B379UL),
             new Pin("event SetDown", 76, 0xAA73B846F5754B86UL),
+            new Pin("event EscLost", 76, 0x47F7FF81769F8CDFUL),
             new Pin("end", 100, 0x487922D88B4C422EUL),
             new Pin("close", 953, 0x2DBFECE102DBF33AUL),
         };

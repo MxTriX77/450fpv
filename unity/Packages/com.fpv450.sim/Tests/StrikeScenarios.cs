@@ -191,9 +191,12 @@ namespace Fpv450.Sim.Tests
         /// new, would be depth into it, holds that until seconds after its first blade strike there, backs off at 1 m/s for 0.5 s
         /// and hovers for hover seconds. The strikes push it as they do and cut the blades back; whatever the pilot asked, the
         /// contact is the physics'. The range's ground is surfaces.json's soil (since model 43; a drone that falls to it carves it).
+        /// It begins in the air with its rotors at rest, so on the unprotected ESC but for flownEsc: on the pilot's, the
+        /// repository drone is on the ground 0.5 s in (w27-pilot-flight 1.6a's review).
         /// </summary>
         public static GrazeResult Graze(DroneSpec spec, double speed, double depth, double seconds, double hover, ulong seed, bool strikes = true,
-            System.Action<FlightSetup> edit = null, System.Action<FlightSetup, FlightCore> started = null, System.Action<FlightCore, StickSample> stepped = null)
+            System.Action<FlightSetup> edit = null, System.Action<FlightSetup, FlightCore> started = null, System.Action<FlightCore, StickSample> stepped = null,
+            bool flownEsc = false)
         {
             SouthWall(out Double3 face, out Double3 n, out double lo, out double hi);
             Quat att = Heading(LeadHeading);
@@ -207,6 +210,7 @@ namespace Fpv450.Sim.Tests
             setup.World = new FlightWorld(RangeScenarios.World);
             setup.StartAttitude = att;
             setup.Contacts.BladeStrikes = strikes;
+            if (!flownEsc) CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // in the air
             edit?.Invoke(setup);
             var core = new FlightCore(setup);
             started?.Invoke(setup, core);
@@ -333,7 +337,8 @@ namespace Fpv450.Sim.Tests
             bool tipSlide = true, bool rigidAcross = true, System.Func<ContactSpec, ContactSpec> edit = null, bool? airmode = null)
         {
             double stand = SoilScenarios.Standing(spec);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, table: table, rigid: table == null);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, table: table,
+                rigid: table == null)); // 1 m up
             if (airmode != null) setup.Settings.airmode = airmode.Value; // Betaflight's airmode (model 65's; off since 69, D-086)
             if (rigidAcross) setup.Contacts = LandingScenarios.RigidAcross()(setup.Contacts);
             if (edit != null) setup.Contacts = edit(setup.Contacts); // e.g. the legs without the skid's frame (p7g-legs, model 54)

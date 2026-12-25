@@ -175,6 +175,8 @@ namespace Fpv450.Sim.Tests
         // at the limit cannot turn it: bound. The class's ESC limits no current (D-069, D-073): the same rub keeps turning on the
         // chain's own drive (about Kt·V/R at full duty), which a rub past that binds. The known-wrong, design 8's 40 A bind for the
         // class's ESC, binds at the first.
+        // On model 124's ESC (BellScenarios.Dented): it isolates the rub against the chain's whole drive. The flown firmware holds that
+        // drive to its limit by speed; a rubbing motor on it is not tested yet.
         [Test]
         public void ARubPastTheDriveBindsTheMotor()
         {
@@ -220,6 +222,8 @@ namespace Fpv450.Sim.Tests
         // Full duty from the hover asks far past 40 A, so both meet the limit in the first steps; the rubbing motor's no later, from a
         // higher current before the punch, and holds it longer, and the total current is the motors' sum (1e-9). The known-wrong, a
         // rub only logged (its drag never in the motor's torque balance), is the sound drone's.
+        // On model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch, by ShakeScenario's prompt start in the air): it isolates the
+        // rub in the torque balance. The flown firmware on a rubbing motor is not tested yet.
         [Test]
         public void ADraggingMotorHoldsItsLimitLonger()
         {

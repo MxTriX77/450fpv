@@ -8,7 +8,7 @@ namespace Fpv450.Sim.Tests
 {
     // w27-prop-damage (the pilot's P47 and P48, docs/reviews/w27-prop-damage.md): what grinding, a broken blade and a strike must do
     // at the pilot's setup (GrindScenarios, BreakScenarios), each against the physics it rests on. All four are red on model 116
-    // (tools/simtests/known-red.txt, with the numbers); the known-wrong each fails is the model as it stands, named in its comment.
+    // (tools/simtests/known-red.txt, with the numbers) until the unit that builds its law; the known-wrong is named in its comment.
     public sealed class PropDamageTests
     {
         static DroneSpec Spec => RepositoryDrone.Spec();
@@ -121,36 +121,44 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // P47, the overheat. BLHeli_S never holds a stalled motor at full duty (the BLHeli_S source, SiLabs/BLHeli_S.asm, published,
-        // docs/reviews/w27-prop-damage.md E1): below about 5000 rpm set_pwm_limit_low_rpm caps the duty at 9·(255 div Comm_Period4x_H),
-        // never under Pwm_Limit_Beg 25/255 (FlightCore.BlheliSLowRpmFloor); with no zero crossings it leaves run mode, retries the
-        // start at that limit, and after the 4th stall stops the motor. A held motor so draws about 0.098·25 V/0.11 Ω ≈ 22 A while it
-        // tries, then nothing, however hard the stick asks. The known-wrong, model 116's unprotected stall (drone.json: "acts only in
-        // the spin-up from idle and is left out"), draws d·V/R: 70–132 A at stick 0.4, which shorts a coil in 3–11 s and fails the
-        // motor in 8–20 s.
+        // P47, the overheat. An ESC never holds a stalled motor at full duty: Bluejay 0.21 (D-183) starts it at no more than 5 of 255 of
+        // duty and gives it up after three failed starts (EscFirmware, w27-pilot-flight 1.6a; EscProtectionTests has the law). So on its
+        // side on dry crust the rotors whose bells the ground holds draw the start's 5.1 A at most while they are tried (the hand's,
+        // w27_grinding.py section 1: 5/255 of the bus over 0.096 ohm), however hard the stick asks. The known-wrong, model 124's
+        // unprotected stall (PropulsionSpec.Esc null), draws d·V/R into the same motors: 89 A and 87 A on average at stick 0.4, which
+        // shorts a coil in 4-5 s.
         [Test]
         public void AStalledMotorDrawsTheLowRpmLimit()
         {
-            GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2);
-            double amps = 0;
+            (int held, double mean, double most) r = Held(null), wrong = Held(s => s.Propulsion.Esc = null);
+            TestContext.Out.WriteLine($"{r.held} samples (10 ms) of a rotor held at rest under drive: {r.mean:F1} A mean, {r.most:F1} A at most; "
+                + $"the known-wrong: {wrong.held} samples, {wrong.mean:F1} A mean, {wrong.most:F1} A at most");
+            Clauses.All(c =>
+            {
+                c.That(r.held, Is.AtLeast(50), "a rotor is held (half a second of samples)");
+                c.That(r.most, Is.AtMost(5.2), "its current is the start's, 5.1 A");
+                c.That(wrong.mean, Is.GreaterThan(50), "the known-wrong's is the stall's");
+            });
+        }
+
+        // The 10 ms samples of a rotor its drag holds at rest under drive (MotorBound), and their current: 2 s at stick 0.4.
+        static (int held, double mean, double most) Held(Action<FlightSetup> edit)
+        {
+            GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2, edit: edit);
+            double amps = 0, most = 0;
             int held = 0;
             foreach (GrindScenarios.Sample s in r.Samples)
             {
                 if (s.Time < 0) continue;
                 foreach (GrindScenarios.Corner k in s.Corners)
                 {
-                    if (!(k.Rpm < 300 && k.Command > 0.2)) continue;
+                    if (k.Esc != "bound" || k.Rpm > 0) continue;
                     amps += k.Amps;
+                    most = Math.Max(most, k.Amps);
                     held++;
                 }
             }
-            double mean = held > 0 ? amps / held : 0;
-            TestContext.Out.WriteLine($"{held} samples (10 ms) of a rotor held under 300 rpm at a command over 0.2: {mean:F1} A mean");
-            Clauses.All(c =>
-            {
-                c.That(held, Is.AtLeast(50), "a rotor is held (half a second of samples)");
-                c.That(mean, Is.AtMost(25.0), "its current is the low-rpm floor's, about 22 A");
-            });
+            return (held, held > 0 ? amps / held : 0, most);
         }
 
         // P48, a broken blade. The lost blade's pull m·r·ω² acts at the hub 16 mm over the upper bearing, the bearings 12 mm apart

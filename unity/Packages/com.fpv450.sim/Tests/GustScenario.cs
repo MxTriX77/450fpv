@@ -166,6 +166,7 @@ namespace Fpv450.Sim.Tests
             setup = Setup(spec, StepWind(state), seed, off);
             if (!double.IsNaN(skewGain) && setup.Flapping != null) setup.Flapping.SkewGain = skewGain;
             setup.StartPosition = new Double3(0, StepHeight, 0);
+            CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // in the air
             if (state == State.Cruise) setup.StartVelocity = new Double3(0, 0, CruiseSpeed);
             if (gust.X != 0 || gust.Y != 0 || gust.Z != 0)
             {
@@ -471,6 +472,7 @@ namespace Fpv450.Sim.Tests
             if (air == Air.Storm) setup.Rain = RainLevel.SevereThunderstorm;
             double height = c == Case.Hover3 ? 3 : 15;
             setup.StartPosition = new Double3(0, height, 0);
+            CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // in the air
             if (c == Case.Cruise) setup.StartVelocity = new Double3(0, 0, CruiseSpeed);
             var core = new FlightCore(setup);
             CrosswindScenario.Arm(core);

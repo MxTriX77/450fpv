@@ -78,7 +78,7 @@ namespace Fpv450.Sim.Tests
             MapWorld village = SlopeScenarios.Farmland();
             double y = StemScenarios.Ground(StemScenarios.Dense) + 2.0 - StemScenarios.HubOverOrigin;
             var at = new Double3(StemScenarios.Dense.X, y, StemScenarios.Dense.Z);
-            FlightSetup setup = SoilScenarios.Setup(spec, new FlightWorld(village), at);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, new FlightWorld(village), at)); // 2 m up
             setup.Wind = WindSetup.ForMap(village, WindLevel.Calm);
             setup.Tether = GoldenFlights.TetherFor(spec, TetherScenarios.Table());
             setup.TetherCoilPart = spec.Coil.Part;
