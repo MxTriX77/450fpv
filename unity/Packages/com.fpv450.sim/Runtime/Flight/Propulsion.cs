@@ -33,7 +33,7 @@ namespace Fpv450.Sim.Flight
         /// <summary>Starting: the startup's 24 commutations at the start's limit.</summary>
         Startup = 1,
 
-        /// <summary>Starting: the initial run's 12 electrical revolutions.</summary>
+        /// <summary>Starting: the initial run's 11 electrical revolutions.</summary>
         InitialRun = 2,
 
         /// <summary>Running, at most at the limit by speed (disarmed, its run loop at zero power).</summary>
@@ -94,8 +94,8 @@ namespace Fpv450.Sim.Flight
     ///   then turns on the three low-side FETs, a three-phase short, i = −1.095·Ke·ω/R. Freewheel coasts at once. The ESC
     ///   starts with its motor stopped, every FET off, and brakes on stop only after a run loop.
     /// - the ESC's firmware while it drives (EscFirmware, w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md): the duty is
-    ///   min(command, the mode's limit), the limit taken before the command's filter. An armed ESC starts its motor: 24 commutations,
-    ///   then 12 electrical revolutions, each commutation as the rotor turns 60 electrical degrees or, on a rotor that does not, as
+    ///   min(command, the mode's limit), the limit taken before the command's filter. An armed ESC waits with its FETs off, then starts its motor: 24
+    ///   commutations, then 11 electrical revolutions, each commutation as the rotor turns 60 electrical degrees or, on a rotor that does not, as
     ///   its zero cross times out; then it runs, its limit rising with the rotor's speed. A running rotor that stops or falls below
     ///   the run loop's minimum speed, or a start that never turns it, has every FET off for the restart's pause and a new start;
     ///   the failed starts its firmware allows stop it until a disarm. So a held motor draws the start's few amps and is given up,

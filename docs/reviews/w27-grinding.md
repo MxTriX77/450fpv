@@ -16,7 +16,7 @@ The pilot, after flying model 113 (ledger P47): "when you grind props they get d
 | G1 | A blade at rest on soil | **design G1 holds, on another strength** | It bears on the table's tip law (the legs' own, q_t·z/z_ref), not on c·N_c. A tip sinks 4–7 mm on dry crust and 15–24 mm on saturated sod under 5–15 N. On the line it bears nothing and the disc lies 106 mm in. |
 | G2 | The groove a turning blade cuts | **design G2 holds, made exact** | A pass pays for the soil the disc's motion brought in since the last pass: 0.41 cm³ a millimetre of sink at 20 mm, against 5.2 cm³ every pass on the line. Without it a rotor at the hover's speed stops in its first pass. |
 | G | What grinds | **the fling, not the crush** | At the hover's speed 99 % of a pass's work is throwing the soil. A rotor milling dry crust at 0.1 m/s settles at 5,300 rpm and 53 A, at 0.3 m/s at 3,100 rpm and 78 A. A metre a second stops it. |
-| E | The ESC on a slow or held rotor | **design E holds; three things move** | The firmware is Bluejay, not stock BLHeli_S (§3.1). A held rotor draws 5.1 A (25.7 A on BLHeli_S's constants) for three (four) starts of 1.62 s, then nothing until a disarm. The limit also acts in every spin-up below 4,961 rpm. |
+| E | The ESC on a slow or held rotor | **design E holds; three things move** | The firmware is Bluejay, not stock BLHeli_S (§3.1). A held rotor draws 5.1 A (25.7 A on BLHeli_S's constants) for three (four) starts of 1.54 s, then nothing until a disarm. The limit also acts in every spin-up below 4,961 rpm. |
 | E | The torque a grind can ask | **new: the hump** | Under the low-rpm limit the motor's torque peaks: 0.81 N·m at 2,030 rpm and 79 A at stick 0.4, 1.81 N·m at 4,470 rpm and 178 A at full command. A load past it collapses the rotor to a stop. |
 | H | The motor's heat | **the law correct as is; its first limit is misread** | 220 °C is the wire's 20,000-hour class, not a failure. A coil shorts where its hot spot passes the cut-through (300 °C). From a warm hover the stick-0.4 hump shorts a coil at 7–9 s where the line does at 3.9 s; at full command both are under a second. |
 | A1 | Asphalt | **moves with E** | Each jam now drops the ESC out of run for 0.1 s and into a start at 2 % duty. The "jam the motor drives through" at stall current is gone. Re-flown by the units, not designed here. |
@@ -147,7 +147,8 @@ BLHeli_S 16.7: `bitdump/BLHeli`, `BLHeli_S SiLabs/BLHeli_S.asm`. Bluejay 0.21.0:
 |---|---|---|---|
 | **Low-rpm power limit** (run mode) | `set_pwm_limit_low_rpm` (1681–1714): 9 × (255 div Comm_Period4x_H), held to 255 and to Pwm_Limit_Beg; on by default (328) | `set_pwm_limit` (`Power.asm`): the same, slope 9 (156) | the duty is min(command, L(ω)); H = floor(44,642.9 / rpm) on 7 pole pairs |
 | **The start's limit** | Pwm_Limit_Beg 25 of 255 (`set_startup_pwm`, 1889; startup power 9, line 314) | Pgm_Startup_Power_Max, 5 of 255 (173; 25 in 0.20.0, its line 174) | the duty is at most 9.8 % or 2.0 % in the start |
-| **The start's length** | 24 commutations, then 12 electrical revolutions (4421–4437); there slope 5 (1697–1698) and Pwm_Limit up 16 a revolution (1858–1867) | 24 (the `subb A, #24` under `run6`), then 12 (808); Pwm_Limit held at the start's until the end ("Lift startup power restrictions", 942–954) | 2.29 turns of the rotor |
+| **The start's length** | 24 commutations, then 11 electrical revolutions: the counter is set to 12 and the pass that ends the startup already takes one (4433–4438 jump to 4451–4467); there slope 5 (1697–1698) and Pwm_Limit up 16 a revolution (1858–1867) | 24 (the `subb A, #24` under `run6`), then 11: the counter is 12 (808), and `startup_phase_done` (921) falls into `initial_run_phase`, which takes one (925–935); Pwm_Limit held at the start's until the end ("Lift startup power restrictions", 942–954) | 2.14 turns of the rotor |
+| **The first start after the arm** | `wait_for_power_on`'s poll, every 10 ms (3980–3981), then 100 ms ("Wait to see if start pulse was only a glitch", 4000–4001) | 100 ms (`wait_for_start_nonzero`, 726–727) | every FET off for 0.105 s (the poll met in its middle, *assumed*) or 0.10 s, then the start |
 | **Zero-cross timeout** | `comp_check_timeout` (2556–2570), `evaluate_comparator_integrity` (2712–2715); not in the start phases | `Timing.asm` 636–652, 771–788; the wait is extended to about 4 × Comm_Period4x, at most 16.3 ms (693–734) | run mode ends when the rotor stops within a step, or turns under 186 rpm (`run6_check_speed`, H ≥ 0xF0) |
 | **A stall's count** | `run_to_wait_for_power_on_fail` (4546–4547); reset by a full normal revolution (4483) | `exit_run_mode_on_timeout` (1033–1035), only if the motor never ran; reset in `normal_run_checks` (959) | a start that ends on a timeout counts one. BLHeli_S also counts the jam of a running rotor, so three failed starts follow it, not four |
 | **The restart** | power off, 100 ms (4555–4564), then `wait_for_power_on`'s 10 ms and 100 ms | `wait100ms`, then `motor_start` (1084–1085) | 0.21 s or 0.10 s with every FET off |
@@ -168,15 +169,15 @@ BLHeli_S 16.7: `bitdump/BLHeli`, `BLHeli_S SiLabs/BLHeli_S.asm`. Bluejay 0.21.0:
 | 4,000 | 11 | 81.2 | 45.1 |
 | 4,961 and up | ≤ 8 | 100 | 60.8 at 5,000 |
 
-**A held rotor** (*derived* from the timers in Bluejay's `Timing.asm`, lines 540–557 and 693–734; BLHeli_S's `wait_before_zc_scan` and `comp_check_timeout` set the same waits. Every zero cross times out, so the start runs blind: 24 commutations at 26.6 ms, 72 at 13.3 ms, then one normal wait of 21 ms):
+**A held rotor** (*derived* from the timers in Bluejay's `Timing.asm`, lines 540–557 and 693–734; BLHeli_S's `wait_before_zc_scan` and `comp_check_timeout` set the same waits. Every zero cross times out, so the start runs blind: 24 commutations at 26.6 ms, 66 at 13.3 ms, then one normal wait of 21 ms; the stop is counted from the arm, the first start's wait in it):
 
 | Firmware | Start duty | A held rotor draws | Torque past Kt·I0 | Failed starts | Stopped at | Heat in the winding |
 |---|---|---|---|---|---|---|
-| BLHeli_S 16.7 | 9.8 % | 25.7 A | 0.258 N·m | 4, 0.21 s apart | 7.10 s | 193 J |
-| Bluejay 0.20 | 9.8 % | 25.7 A | 0.258 N·m | 3, 0.10 s apart | 5.05 s | 144 J |
-| **Bluejay 0.21** | **2.0 %** | **5.1 A** | **0.040 N·m** | **3, 0.10 s apart** | **5.05 s** | **6 J** |
+| BLHeli_S 16.7 | 9.8 % | 25.7 A | 0.258 N·m | 4, 0.21 s apart | 6.88 s | 183 J |
+| Bluejay 0.20 | 9.8 % | 25.7 A | 0.258 N·m | 3, 0.10 s apart | 4.91 s | 137 J |
+| **Bluejay 0.21** | **2.0 %** | **5.1 A** | **0.040 N·m** | **3, 0.10 s apart** | **4.91 s** | **5.5 J** |
 
-- An attempt lasts **1.62 s** on any of them. No stall fails a motor: 25.7 A held for good would take 165 s to bring the magnets to 120 °C, and the ESC stops it at 7 s.
+- An attempt lasts **1.54 s** on any of them. No stall fails a motor: 25.7 A held for good would take 165 s to bring the magnets to 120 °C, and the ESC stops it at 7 s.
 - The start's torque is the DC model's Kt·I. A rotor the soil holds does not creep, since a plastic hold has no rate, so the blind steps' torque ripple is left out (*assumed*).
 
 **A free rotor** (*derived*):
@@ -184,8 +185,8 @@ BLHeli_S 16.7: `bitdump/BLHeli`, `BLHeli_S SiLabs/BLHeli_S.asm`. Bluejay 0.21.0:
 | | Arm to 95 % of the idle's 1,094 rpm | A full command from the idle to the hover's speed |
 |---|---|---|
 | Model 124 (no limit) | 0.195 s | 31 ms |
-| BLHeli_S 16.7, Bluejay 0.20 | 0.195 s | 47 ms |
-| Bluejay 0.21 | 0.670 s | 47 ms |
+| BLHeli_S 16.7, Bluejay 0.20 | 0.300 s, 0.295 s | 47 ms |
+| Bluejay 0.21 | 0.747 s | 47 ms |
 
 So unit E moves **every powered flight**: the start after arming, and every spin-up of a rotor that was below 4,961 rpm. `drone.json`'s "acts only in the spin-up from idle and is left out" is superseded. The yaw kick's first 50 ms and the shake cases that start from the idle are re-read by the unit.
 
@@ -321,14 +322,14 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 
 ### 1.6a E
 
-- **The law:** §3.2's table as a mode a rotor: *start* (the startup's 24 commutations, then the initial run's 12 electrical revolutions, counted on the rotor's angle or on the blind timers, whichever comes first), *run*, *off* (the restart's pause), *stopped*. The duty is min(command, the mode's limit). A start that reaches the normal run and loses the rotor before one electrical revolution counts a stall. The constants are the firmware's, selected by `esc_disarm`'s family, each with its source line in its note.
+- **The law:** §3.2's table as a mode a rotor: *start* (the startup's 24 commutations, then the initial run's 11 electrical revolutions, counted on the rotor's angle or on the blind timers, whichever comes first), *run*, *off* (the restart's pause), *stopped*. The duty is min(command, the mode's limit). A start that reaches the normal run and loses the rotor before one electrical revolution counts a stall. The constants are the firmware's, selected by `esc_disarm`'s family, each with its source line in its note.
 - **Logged:** the mode a rotor each step; an event for each failed start and for the stop.
 - **The known-wrong:** a switch that flies model 124's unprotected ESC.
 - **Tests** (`EscProtectionTests`, literals from the hand's §1 and §2):
   - `TheLowRpmLimitIsTheFirmwaresStaircase`: the duty at §3.2's speeds, both phases, both families.
-  - `AHeldRotorDrawsItsStartAndIsStopped`: 5.1 A (25.7 A), attempts of 1.62 s, stopped at 5.05 s (7.10 s), still stopped at 30 s, running again after a disarm.
+  - `AHeldRotorDrawsItsStartAndIsStopped`: 5.1 A (25.7 A), attempts of 1.54 s, stopped 4.91 s (6.88 s) from the arm, still stopped at 30 s, running again after a disarm.
   - `ALoadPastTheHumpStopsTheRotor`: at command 0.405 a held load of 0.70 N·m settles above 2,030 rpm; 0.90 N·m stops it and the ESC stops.
-  - `AFreeRotorStartsInItsPhases`: 0.670 s to 95 % of the idle's speed (0.195 s); a full command from the idle reaches the hover's speed in 47 ms (31 ms on the known-wrong).
+  - `AFreeRotorStartsInItsPhases`: 0.747 s from the arm to 95 % of the idle's speed (0.300 s on BLHeli_S, 0.195 s on the known-wrong); a full command from the idle reaches the hover's speed in 47 ms (31 ms on the known-wrong).
 - **Off `known-red.txt`:** `PropDamageTests.AStalledMotorDrawsTheLowRpmLimit`, its bound re-pinned to the start's current by hand (the line: 89.0 A and 86.7 A).
 - **Likely to move, to be listed with their hand values:** the arming-on-the-rack cells of `RestTests`, the bind tests (D-073's bound motor now takes the start's drive: a D-entry), `HeatTests`' stall cases, the shake and yaw-kick cases that start from the idle.
 - **`fb` proof:** `--grind-one dry_crust 0.4 1 10` and `--grind-one asphalt 0.4 1 10` before and after; `--aero-validation motor-prop` (the steady hover and full throttle unmoved); `--liftoff-yaw`.
@@ -398,8 +399,8 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 python tools/flightbench/handcalc/w27_grinding.py     # exit 0; key lines:
   7 pole pairs: Comm_Period4x_H = floor(44642.9 / rpm); run mode ends under 186 rpm (Comm_Period4x_H >= 0xF0)
   full duty from 4961 rpm (H <= 8)
-  a start on a held rotor: startup 0.637 s (24 blind commutations), initial run 0.958 s (72), the first normal wait 0.021 s: 1.62 s an attempt
-    Bluejay 0.21: start duty 2.0 %, a held rotor draws 5.1 A (0.055 N·m, 0.040 past Kt·I0); 3 failed starts, 0.10 s apart: stopped at 5.05 s, 6 J in the winding
+  a start on a held rotor: startup 0.637 s (24 blind commutations), initial run 0.879 s (66), the first normal wait 0.021 s: 1.54 s an attempt
+    Bluejay 0.21: start duty 2.0 %, a held rotor draws 5.1 A (0.055 N·m, 0.040 past Kt·I0); 3 failed starts, 0.10 s apart: stopped at 4.81 s, 4.91 s from the arm, 5.5 J in the winding
   the hover at 1.7 kg (5.687 kg): duty 44.91 %, mixer 41.71 %, 7768 rpm, 25.1 A a motor, bus 24.59 V
      0.405     7140 /  21.2         0.810               2030      79.0      40.5 %
         20      136.8       0.413 / 0.598               0.056 / 0.081           5.16 /    7.5

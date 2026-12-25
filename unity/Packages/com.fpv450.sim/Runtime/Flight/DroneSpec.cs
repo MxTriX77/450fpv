@@ -59,13 +59,14 @@ namespace Fpv450.Sim.Flight
         /// (check_voltage_start, 1858-1867); Bluejay 0, held at StartLimit until the start is over (942-954).</summary>
         public int StartRamp;
 
-        /// <summary>The start's commutations: the startup's 24 ("subb A, #24"), then the initial run's 12 electrical revolutions of
-        /// 6 (Initial_Run_Rot_Cntd).</summary>
+        /// <summary>The start's commutations: the startup's 24 ("subb A, #24"), then the initial run's 11 electrical revolutions of 6:
+        /// Initial_Run_Rot_Cntd is set to 12 and the pass of run 6 that ends the startup already counts it down to 11 (Bluejay's
+        /// startup_phase_done falls into initial_run_phase, 921-935; BLHeli_S's jumps to normal_run_checks, 4433-4467).</summary>
         public int StartupCommutations, InitialCommutations;
 
         /// <summary>The longest a commutation waits for its zero cross, s (derived from the timers, Timing.asm 540-557 and 693-734,
-        /// the same waits in BLHeli_S's wait_before_zc_scan and comp_check_timeout): in the startup and the initial run it then
-        /// commutates blind; in the run it is a timeout.</summary>
+        /// the same waits in BLHeli_S's wait_before_zc_scan and comp_check_timeout; the startup's is the mean of its 24, the first two 25.5 ms
+        /// and the rest 26.6): in the startup and the initial run it then commutates blind; in the run it is a timeout.</summary>
         public double StartupTimeout, InitialTimeout, RunTimeout;
 
         /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107).</summary>
@@ -79,7 +80,10 @@ namespace Fpv450.Sim.Flight
         /// 100 ms, 4555-4564), Bluejay 0.1 (wait100ms, 1084).</summary>
         public double RestartPause;
 
-        /// <summary>The power off between the arm and the first start, s.</summary>
+        /// <summary>The power off between the arm and the first start, s ("Wait to see if start pulse was glitch"): Bluejay 0.1
+        /// (wait_for_start_nonzero, 726-727); BLHeli_S 0.105, the same 100 ms (wait_for_power_on_nonzero, 4000-4001) after its poll of
+        /// the throttle every 10 ms (3980-3981), met in its middle (assumed). A stall's restart passes it on BLHeli_S alone, and
+        /// RestartPause has it.</summary>
         public double ArmPause;
 
         /// <summary>The firmware behind a disarm rule (one value, drone.json's esc_disarm, names both), or null for Freewheel, which
@@ -91,9 +95,9 @@ namespace Fpv450.Sim.Flight
             return new EscFirmware
             {
                 StartLimit = blheli ? 25 : 5, RunSlope = 9, InitialNumerator = blheli ? 255 : 127, InitialSlope = blheli ? 5 : 9,
-                StartRamp = blheli ? 16 : 0, StartupCommutations = 24, InitialCommutations = 72,
-                StartupTimeout = 0.02662, InitialTimeout = 0.01331, RunTimeout = 0.02144,
-                FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1,
+                StartRamp = blheli ? 16 : 0, StartupCommutations = 24, InitialCommutations = 66,
+                StartupTimeout = 0.02653, InitialTimeout = 0.01331, RunTimeout = 0.02144,
+                FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1, ArmPause = blheli ? 0.105 : 0.1,
             };
         }
     }

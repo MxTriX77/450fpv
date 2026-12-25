@@ -57,7 +57,7 @@ namespace Fpv450.Sim.Tests
         static string F(double x, string format = "0.000") => x.ToString(format, CultureInfo.InvariantCulture);
 
         // Spec "The low-rpm limit by speed": a full command on a rotor held at each speed; the duty the ESC drives it at, in the initial
-        // run (its last revolution: BLHeli_S's Pwm_Limit has climbed to 201 of 255, over every limit here) and in the run. The hand's
+        // run (its last revolution: BLHeli_S's Pwm_Limit has climbed to 185 of 255, over every limit here) and in the run. The hand's
         // staircase, 9 x (255 div H) and 5 x (255 div H) of 255 with H = floor(44642.9 / rpm), each printed to 0.1 %.
         [Test]
         public void TheLowRpmLimitIsTheFirmwaresStaircase()
@@ -88,7 +88,7 @@ namespace Fpv450.Sim.Tests
         // The duty of a full command on a rotor held at rpm, %: at the initial run's end and in the run.
         static (double initial, double run) Limits(EscFirmware firmware, double rpm)
         {
-            var b = new Bench(firmware);
+            var b = new Bench(firmware, false);
             b.Duty[Loaded] = 1;
             for (int k = 0; k < 4; k++) b.Loop(0); // from rest: a start
             double initial = 0;
@@ -102,10 +102,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // Spec "A held rotor draws the start's limit and is stopped": a rotor no drive turns, armed at the command of 0.4 of stick. The
-        // hand: 5.1 A on Bluejay (25.7 A on BLHeli_S) through 3 (4) starts of 1.62 s, 0.10 s (0.21 s) apart, stopped at 5.05 s (7.10 s)
-        // with 6 J (193 J) in its winding, for good until a disarm. The known-wrong drives it at 0.405 of duty for good, about 100 A.
-        [TestCase(EscDisarm.Bluejay, 3, 5.1, 0.10, 5.05, 6.0)]
-        [TestCase(EscDisarm.BlheliS, 4, 25.7, 0.21, 7.10, 193.0)]
+        // hand: 5.1 A on Bluejay (25.7 A on BLHeli_S) through 3 (4) starts of 1.54 s, 0.10 s (0.21 s) apart, stopped 4.91 s (6.88 s) from
+        // the arm with 5.5 J (183.0 J) in its winding, for good until a disarm. The known-wrong drives it at 0.405 of duty for good, about 100 A.
+        [TestCase(EscDisarm.Bluejay, 3, 5.1, 0.10, 4.91, 5.5)]
+        [TestCase(EscDisarm.BlheliS, 4, 25.7, 0.21, 6.88, 183.0)]
         public void AHeldRotorDrawsItsStartAndIsStopped(EscDisarm family, int starts, double amps, double pause, double stoppedAt, double heat)
         {
             var b = new Bench(EscFirmware.Of(family));
@@ -147,7 +147,7 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(most, Is.EqualTo(amps).Within(0.05), "the start's current");
                 c.That(failed.Count, Is.EqualTo(starts), "the failed starts");
-                for (int k = 0; k < failed.Count; k++) c.That(failed[k] - began[k], Is.EqualTo(1.62).Within(0.005), $"start {k + 1} lasts");
+                for (int k = 0; k < failed.Count; k++) c.That(failed[k] - began[k], Is.EqualTo(1.54).Within(0.005), $"start {k + 1} lasts");
                 for (int k = 1; k < began.Count; k++) c.That(began[k] - failed[k - 1], Is.EqualTo(pause).Within(0.001), $"the pause before start {k + 1}");
                 c.That(stop, Is.EqualTo(stoppedAt).Within(0.01), "stopped");
                 c.That(joules, Is.EqualTo(heat).Within(5).Percent, "the winding's heat");
@@ -187,10 +187,10 @@ namespace Fpv450.Sim.Tests
             return b;
         }
 
-        // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.674 s on Bluejay, 0.195 s on BLHeli_S and on the
-        // known-wrong, its start's phases over at 0.495 s and 0.187 s; and a full command from the idle at the hover's 7,768 rpm in
+        // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.747 s on Bluejay, 0.300 s on BLHeli_S and 0.195 s on
+        // the known-wrong, its start over at 0.568 s and 0.284 s; and a full command from the idle at the hover's 7,768 rpm in
         // 47 ms, 31 ms on the known-wrong, which the limit by speed does not hold back. The hand has no command lag, so neither has this
-        // bench: the drone's 0.4 ms (esc_tau_s) makes them 48 ms and 0.676 s, the hand's with that lag 48.4 ms and 0.675 s.
+        // bench: the drone's 0.4 ms (esc_tau_s) makes the first 48 ms and the second 1 ms longer.
         [Test]
         public void AFreeRotorStartsInItsPhases()
         {
@@ -199,11 +199,11 @@ namespace Fpv450.Sim.Tests
                 TestContext.Out.WriteLine($"{name}: its start over at {F(r.running)} s, 95 % of the idle at {F(r.idling)} s, idle to the hover's speed in {F(1000 * r.punch, "0.0")} ms");
             Clauses.All(c =>
             {
-                c.That(bluejay.running, Is.EqualTo(0.495).Within(0.005), "Bluejay's start");
-                c.That(bluejay.idling, Is.EqualTo(0.674).Within(0.005), "Bluejay to the idle");
+                c.That(bluejay.running, Is.EqualTo(0.568).Within(0.005), "Bluejay's start");
+                c.That(bluejay.idling, Is.EqualTo(0.747).Within(0.005), "Bluejay to the idle");
                 c.That(bluejay.punch, Is.EqualTo(0.047).Within(0.001), "Bluejay's punch");
-                c.That(blheli.running, Is.EqualTo(0.187).Within(0.005), "BLHeli_S's start");
-                c.That(blheli.idling, Is.EqualTo(0.195).Within(0.005), "BLHeli_S to the idle");
+                c.That(blheli.running, Is.EqualTo(0.284).Within(0.005), "BLHeli_S's start");
+                c.That(blheli.idling, Is.EqualTo(0.300).Within(0.005), "BLHeli_S to the idle");
                 c.That(blheli.punch, Is.EqualTo(0.047).Within(0.001), "BLHeli_S's punch");
                 c.That(wrong.idling, Is.EqualTo(0.195).Within(0.005), "the known-wrong to the idle");
                 c.That(wrong.punch, Is.EqualTo(0.031).Within(0.001), "the known-wrong's punch");

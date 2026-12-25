@@ -52,16 +52,22 @@ def section(title):
 TICK = 0.5e-6          # P: Comm_Period4x counts timer 2 in 0.5 µs (halved on the 48 MHz MCU: calc_next_comm_period)
 T3_HI = 64e-6          # P: timer 3's high byte on the 48 MHz MCU, 256 × 0.25 µs ("TMR3H, #-(8 SHL IS_MCU_48MHZ): ~1 ms")
 STARTUP_COMMS = 24     # P: "subb A, #24": the startup phase's commutations
-INITIAL_REVS = 12      # P: Initial_Run_Rot_Cntd, electrical revolutions (one run loop each)
+# P: Initial_Run_Rot_Cntd is set to 12 and counted down once an electrical revolution (one run loop each), the first time by the
+# startup's own last revolution, in the pass of run6 that ends the startup: Bluejay.asm 0.21.0, startup_phase_done (921) falls into
+# initial_run_phase (925-935); BLHeli_S.asm 16.7, run6's direct startup (4433-4438) jumps to normal_run_checks (4451-4467). So 11 more.
+INITIAL_REVS = 12 - 1
 EXIT_H = 0xF0          # P: run6_check_speed, "Default minimum speed"
 
 FIRMWARES = {
     # beg: Pwm_Limit_Beg of 255; slope: Low_Rpm_Pwr_Slope; init: the initial run's (numerator, slope); stalls: the failed
     # starts that stop the ESC; pause: power off between a stall and the next start, s; ramp: Pwm_Limit's steps of 16 an
-    # electrical revolution in the initial run (BLHeli_S's check_voltage_start; Bluejay holds Pwm_Limit at beg until the end)
-    "BLHeli_S 16.7": dict(beg=25, slope=9, init=(255, 5), stalls=4, pause=0.100 + 0.010 + 0.100, ramp=True),
-    "Bluejay 0.20": dict(beg=25, slope=9, init=(127, 9), stalls=3, pause=0.100, ramp=False),
-    "Bluejay 0.21": dict(beg=5, slope=9, init=(127, 9), stalls=3, pause=0.100, ramp=False),
+    # electrical revolution in the initial run (BLHeli_S's check_voltage_start; Bluejay holds Pwm_Limit at beg until the end);
+    # arm: power off between the arm and the first start, s. Bluejay.asm 0.21.0, wait_for_start_nonzero (726-727): 100 ms. BLHeli_S.asm
+    # 16.7, wait_for_power_on_nonzero (4000-4001): 100 ms, after wait_for_power_on_no_beep's poll sees the throttle, once every 10 ms
+    # (3980-3981), which the arm meets at no known moment: its middle, 5 ms (A). A stall's restart passes neither on Bluejay (1084-1086)
+    "BLHeli_S 16.7": dict(beg=25, slope=9, init=(255, 5), stalls=4, pause=0.100 + 0.010 + 0.100, arm=0.005 + 0.100, ramp=True),
+    "Bluejay 0.20": dict(beg=25, slope=9, init=(127, 9), stalls=3, pause=0.100, arm=0.100, ramp=False),
+    "Bluejay 0.21": dict(beg=5, slope=9, init=(127, 9), stalls=3, pause=0.100, arm=0.100, ramp=False),
 }
 FLOWN = "Bluejay 0.21"   # the note's verdict (section 3.1); the orchestrator's D-entry decides
 
@@ -108,7 +114,7 @@ def firmware():
     print(f"  {POLE_PAIRS} pole pairs: Comm_Period4x_H = floor({4 / (6 * POLE_PAIRS / 60) / TICK / 256:.1f} / rpm); "
           f"run mode ends under {exit_rpm():.0f} rpm (Comm_Period4x_H >= 0x{EXIT_H:X})")
     names = list(FIRMWARES)
-    print("  Pwm_Limit_By_Rpm, % of duty (run / the initial run's 12 electrical revolutions; Bluejay's Pwm_Limit also holds its whole "
+    print(f"  Pwm_Limit_By_Rpm, % of duty (run / the initial run's {INITIAL_REVS} electrical revolutions; Bluejay's Pwm_Limit also holds its whole "
           "start at the start's limit):")
     print("    rpm      H   " + "   ".join(f"{n:>20s}" for n in names))
     for rpm in (200, 300, 500, 750, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 4960, 5000, 6000):
@@ -117,7 +123,7 @@ def firmware():
     full = next(r for r in range(100, 9000) if run_limit("BLHeli_S 16.7", r) == 255)
     print(f"  full duty from {full} rpm (H <= 8)")
     s, i, n = held_attempt()
-    print(f"  a start on a held rotor: startup {s:.3f} s (24 blind commutations), initial run {i:.3f} s (72), the first normal "
+    print(f"  a start on a held rotor: startup {s:.3f} s (24 blind commutations), initial run {i:.3f} s ({INITIAL_REVS * 6}), the first normal "
           f"wait {n:.3f} s: {s + i + n:.2f} s an attempt")
     e, r = bus_at_rest()
     for name, f in FIRMWARES.items():
@@ -128,16 +134,16 @@ def firmware():
         t = f["stalls"] * (s + i + n) + (f["stalls"] - 1) * f["pause"]
         heat = amps * amps * RW20 * (1 + ALPHA * (T_AIR - 20)) * f["stalls"] * (s + i + n)
         print(f"    {name}: start duty {d * 100:.1f} %, a held rotor draws {amps:.1f} A ({KT * amps:.3f} N·m, {KT * (amps - I0):.3f} past Kt·I0); "
-              f"{f['stalls']} failed starts, {f['pause']:.2f} s apart: stopped at {t:.2f} s, {heat:.0f} J in the winding "
+              f"{f['stalls']} failed starts, {f['pause']:.2f} s apart: stopped at {t:.2f} s, {f['arm'] + t:.2f} s from the arm, {heat:.1f} J in the winding "
               f"(+{heat / CW:.1f} K with no path out)")
     starts()
 
 
 def free_start(fw, command, to_rpm, e, r, w0=0.0):
-    """A free rotor from w0 (rad/s) on a command: the time its start phases take (0 from a turning rotor), and the time to
+    """A free rotor from w0 (rad/s) on a command: from the arm (0 from a turning rotor), the time its start is over and the time to
     to_rpm, by the firmware's limits (explicit Euler at 0.1 ms; the prop's air torque, Kt·I0 and the bus's first second)."""
     f = FIRMWARES[fw]
-    w, angle, t, dt = w0, 0.0, 0.0, 1e-4
+    w, angle, t, dt = w0, 0.0, f["arm"] if w0 == 0 else 0.0, 1e-4
     rev = 2 * math.pi
     startup, initial = STARTUP_COMMS / (6 * POLE_PAIRS) * rev, INITIAL_REVS / POLE_PAIRS * rev
     done = None if w0 == 0 else 0.0
@@ -170,10 +176,10 @@ def starts():
     idle = A.IDLE
     w_idle = next(x for x in range(20000, 0, -1) if (idle * e - KT * x / RPM) / R >= A.k_q(x / RPM, 1.0) * (x / RPM) ** 2 / KT + I0) / RPM
     print(f"  a free rotor (the idle {idle * 100:.1f} % turns it {w_idle * RPM:.0f} rpm; no limit: model 124):")
-    print("    firmware           arm to the idle: start phases over / 95 % of the idle's speed, s     a full command from the idle to the hover's speed, s")
+    print("    firmware           arm to the idle: start over        / 95 % of the idle's speed, s     a full command from the idle to the hover's speed, s")
     for name in list(FIRMWARES) + [None]:
         if name is None:
-            FIRMWARES["none"] = dict(beg=255, slope=255, init=(255, 255), stalls=0, pause=0, ramp=False)
+            FIRMWARES["none"] = dict(beg=255, slope=255, init=(255, 255), stalls=0, pause=0, arm=0, ramp=False)
             name = "none"
         done, at = free_start(name, idle, 0.95 * w_idle * RPM, e, r)
         _, punch = free_start(name, 1.0, w_h * RPM, e, r, w_idle)

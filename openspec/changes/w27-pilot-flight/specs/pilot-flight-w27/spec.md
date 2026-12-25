@@ -66,7 +66,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A held rotor draws the start's limit and is stopped
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
-- **THEN** it draws at most 5.1 A through 3 failed starts of 1.62 s, is stopped at 5.05 s and stays stopped until a disarm (25.7 A, 4 starts and 7.10 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
+- **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until a disarm (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
 
 #### Scenario: The low-rpm limit by speed
 - **WHEN** a rotor in run mode turns 1,000, 2,000, 3,000 and 4,961 rpm
