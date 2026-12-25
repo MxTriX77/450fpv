@@ -15,7 +15,7 @@ namespace Fpv450.Input.Radio
     /// - **The path:** the device's reports (a recording, or a live radio's) cross the device boundary through an
     ///   injector that keeps each report's arrival stamp and replaces its values with the pattern; then the input
     ///   thread (RadioReader, the raw map), the flight's StickInbox and the flight thread (FlightScheduler, with the
-    ///   app's 1 ms timer period, paced by the host's policy in force, FlightPacing.Current) on the bench: the
+    ///   app's 1 ms timer period, paced by the host's policy in force, HostThreads.Current) on the bench: the
     ///   repository's drone at its nominal loadout, 300 m up in still air, through the controller's RC link, RC
     ///   smoothing and mixer and the ESCs.
     /// - **The pattern,** from the flight's start: disarmed, throttle down; the arm switch on at ArmUs; the throttle stick

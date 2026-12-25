@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using Fpv450.Sim.Flight;
 using Fpv450.Sim.World;
 using NUnit.Framework;
 
@@ -352,7 +353,7 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void TheWorkerHandsOverAtFixedStepsWithTheDirectBuildsBits()
         {
-            using var worker = new WakeGridWorker(Obstacles(), 0);
+            using var worker = HostThreads.Current.WakeWorker(WakeGrid.Build(Obstacles(), 0));
             Assert.That(worker.Active.Hash(), Is.EqualTo(North().Hash()));
             for (long s = 0; s < 100; s++) worker.Step(s, 4.9); // within 5 degrees: no request
             Assert.That(worker.Pending, Is.False);
@@ -383,6 +384,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(worker.Builds, Is.EqualTo(1));
         }
 
+        // A thread policy with so many wake helpers.
+        static HostThreads Helped(int helpers) => new HostThreads(16, 1, helpers);
+
         [Test]
         public void TheHelpersRebuildWithTheOneThreadBits()
         {
@@ -391,14 +395,15 @@ namespace Fpv450.Sim.Tests
             foreach (int helpers in new[] { 0, 1, 3 })
                 foreach (double deg in new[] { 10.0, 37, 215.5 })
                 {
-                    using var worker = new WakeGridWorker(WakeGrid.Build(Obstacles(), 0), helpers);
+                    using var worker = Helped(helpers).WakeWorker(WakeGrid.Build(Obstacles(), 0));
+                    Assert.That(worker.Helpers, Is.EqualTo(helpers));
                     long takeover = WakeGridWorker.LatencySteps;
                     for (long s = 0; s <= takeover; s++) worker.Step(s, deg);
                     Assert.That(worker.Fading, Is.Not.Null, $"{helpers} helpers, {deg} deg");
                     Assert.That(worker.Fading.Hash(), Is.EqualTo(WakeGrid.Build(Obstacles(), deg).Hash()), $"{helpers} helpers, {deg} deg");
                 }
             // Disposed while its helpers rebuild: it stops (a stop never strands the worker waiting for a helper).
-            using (var busy = new WakeGridWorker(WakeGrid.Build(Obstacles(), 0), 3))
+            using (var busy = Helped(3).WakeWorker(WakeGrid.Build(Obstacles(), 0)))
                 busy.Step(0, 40);
         }
 
@@ -410,7 +415,7 @@ namespace Fpv450.Sim.Tests
             // meanwhile. The helper must serve the next rebuild, not stop, or the worker waits for it forever and Dispose
             // with it (time-boxed here: a failure, not a hang).
             const System.Reflection.BindingFlags Private = System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
-            var worker = new WakeGridWorker(WakeGrid.Build(Obstacles(), 0), 1);
+            var worker = Helped(1).WakeWorker(WakeGrid.Build(Obstacles(), 0));
             var held = new ManualResetEventSlim(false);
             var release = new ManualResetEventSlim(false);
             int served = 0;
@@ -440,7 +445,7 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void StepAndSampleAllocateNothing()
         {
-            using var worker = new WakeGridWorker(Obstacles(), 0);
+            using var worker = HostThreads.Current.WakeWorker(WakeGrid.Build(Obstacles(), 0));
             WakeSample s = default;
             double sum = 0;
             // Warm up with one whole cycle (request, a possible stall, takeover, fade): first calls may allocate.
