@@ -54,7 +54,11 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A turning rotor mills its groove
 - **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
-- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), and the rotor keeps turning: by hand at 5,416 rpm and 51.6 A as it passes 20 mm, within 10 % (5,140 rpm and 54.7 A held there). Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 127)
+- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), and the rotor keeps turning: by hand at 5,417 rpm and 51.6 A as it passes 20 mm, within 10 % (5,140 rpm and 54.7 A held there). The 10 % is a motor's drawn spread: over 16 seeds the rotor turns −8.1 to +3.0 % off the hand and draws −2.3 to +7.4 % off it, by its drawn resistance. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 127)
+
+#### Scenario: A disc that tilts pays for its wedge once
+- **WHEN** a rotor held at 7,768 rpm 20 mm deep in dry crust is rolled over the face, or turned about the meeting direction, by 0.1 rad at 1 rad/s, and another is rocked ±0.05 rad in its slot
+- **THEN** the turn carves 21.3 cm³ rolled and 4.81 cm³ turned, within 5 %, without a jam; the rocked one carves its wedges in the first cycle and at most 0.3 cm³ a swing after it. A groove opened anew past a tilt of h_c/R charges 34 cm³ either way and jams, and a frame that moves without its slot's walls charges 20 cm³ a swing for good, which are the known-wrongs
 
 #### Scenario: A feed past the hump stops the rotor
 - **WHEN** a held load on one rotor's shaft at a command of 0.405 passes 0.810 N·m
@@ -107,7 +111,7 @@ A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swep
 
 #### Scenario: A grind outlives a field's stones
 - **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
-- **THEN** it turns 5,416 rpm on 51.6 A, and 5,754 rpm on 47.8 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
+- **THEN** it turns 5,417 rpm on 51.6 A, and 5,755 rpm on 47.8 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
 
 ### Requirement: A wall met edge-on cuts the blades back
 A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush (the note's section 3).

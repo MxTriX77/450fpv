@@ -93,16 +93,31 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 
 **The groove's state** (one a rotor, beside `Pending`): the face (object, shape, surface); its frame, fixed when it opens (the meeting direction, the blade's motion there, the axis); the envelope of the hub's travel in that frame (the deepest sink, the slide's two ends, the axial two walls); its drawn strength (§7). A pass reads its motion past the envelope and widens it. A pass on another face, or with the axis tilted more than h_c/R from the frame, opens a new groove. A rotor back in its own slot pays nothing.
 
-**As built (1.6d, model 128, on the three-blade sheet; `PropStrikes.Carves`).** The law above, with two readings changed:
+**As built (1.6d, model 128, on the three-blade sheet; `PropStrikes.Carves`).** The law above, with three things changed:
 
-- **A tilt pays as it goes.** The hub's travel does not show a disc that turns out of its slot, and a new groove past h_c/R (1.4° at 20 mm) charged a whole segment at once: rolled or yawed at 1 rad/s in 20 mm of dry crust, a rotor at the hover's speed stopped 6 times in 0.1 rad and paid 34 cm³ either way. The axial move is now read at the centroids of the cut's two halves, either side of the meeting direction, so 0.1 rad pays 21.0 cm³ rolled and 4.7 cm³ yawed, against 21.3 and 4.8 cm³ by geometry (*derived*). The frame follows the disc past half of h_c/R, once a pass is through. A new groove opens on another face, and where the slide and the axial move alone bring in a whole segment.
+- **A tilt pays as it goes.** The hub's travel does not show a disc that turns out of its slot, and a new groove past h_c/R (1.4° at 20 mm) charged a whole segment at once: rolled or yawed at 1 rad/s in 20 mm of dry crust, a rotor at the hover's speed stopped 6 times in 0.1 rad and paid 34 cm³ either way. The axial move is now read at the centroids of the cut's two halves, either side of the meeting direction, so 0.1 rad pays 21.0 cm³ rolled and 4.7 cm³ yawed, against 21.3 and 4.8 cm³ by geometry (*derived*). A new groove opens on another face, and where the slide and the axial move alone bring in a whole segment. A disc dragged over a border between two soils stays in its groove: a contact keeps the surface it was made on while it holds (`ContactModel`'s pair), and so do the carve's strength and density.
+- **The frame follows the disc,** every pass that is through, and what is cut goes with it: the slot's walls, the slide's ends and the depth, read from where the disc now is. By geometry a disc rocked in its slot, or tilted and set back in it, meets no soil a second time. 20 mm deep at the hover's speed, rolled ±0.05 rad at 1 rad/s, the first cycle cuts 21.0 cm³ and a later swing at most 0.2, which is where the last pass of a swing falls. (As first built the frame moved without the walls, and charged 20 cm³ a swing for good.)
 - **The sink is read at the tip,** the hub's travel and the blade's own radius, so a shortened blade cuts nothing in a longer one's slot.
 
-Checked against the geometry itself (a random sampling of the swept solid, *derived*): one motion at a time is within 1.5 % with the disc upright and 11 % with it rolled 62° or 30°. Two at once are over by 9–18 %, because the sum counts the rim twice where both cut it. A shortened blade's slide and tilt still count as the whole rotor's (named, not built).
+Checked against the geometry itself (the swept solid's own volume, *derived*):
 
-**Near the hump a pass's lump stops the rotor early.** A pass pays its whole fling at the speed it enters with (p7f-damage design 6, every carve's rule), not as the rotor slows in it. Above the hump this costs little: 5,376 rpm against 5,416 at 0.1 m/s and 20 mm deep (*derived*, the hand taken pass by pass and continuously). At 0.3 m/s it stops the rotor 35–37 mm deep where the continuous hand turns on at 2,200 rpm (the low-rpm limit stops it at 56 mm), and at 1 m/s at 21–27 mm against 34–39. Paying the fling as the rotor slows, ω' = ω·exp(−Σ r²·Δm / J), follows the continuous hand. It is the strikes' rule, not the groove's, so it is named and not built.
+| The disc | Its motion | The law against the geometry |
+|---|---|---|
+| upright | one at a time: sink, slide or axial | within 2 % |
+| upright | a sink with a slide | 6–32 % over: the sum counts the rim twice where both cut it, most in a shallow slide-heavy move |
+| rolled 30–62° off the ground | down, or outward across the face | −13 to +6 % |
+| rolled 30–62° | along the face | 12–34 % over |
+| rolled 30–62° | back across the face | 0.4 to 3 times, on under 1.2 cm³ over 2 mm |
 
-**The numbers on three blades:** 0.462 cm³ a millimetre of sink at 20 mm, 0.058 cm³ of slide, 5.71 cm³ the whole segment (the tables below are the two-blade sheet's).
+A shortened blade's slide and tilt still count as the whole rotor's (named, not built).
+
+**The tests' 10 % on speed and current is a motor's drawn spread,** not a tolerance on the law. Seed 1's front-left motor winds 106–108 mΩ against the table's 96. Over 16 seeds the rotor turns −8.1 to +3.0 % off the hand's speed and draws −2.3 to +7.4 % off its current (*measured* on the sim). The passes' own soil and work are held to 5 % and less.
+
+**Near the hump a pass's lump stops the rotor early.** A pass pays its whole fling at the speed it enters with (p7f-damage design 6, every carve's rule), not as the rotor slows in it. Above the hump this costs little: 5,376 rpm against 5,417 at 0.1 m/s and 20 mm deep (*derived*: the hand's section 4b, its soil taken pass by pass and evenly). At 0.3 m/s it has the rotor at 260 rpm 40 mm deep where the even hand turns on at 2,176, and at 1 m/s it stops it from 20 mm on, by the first pass's phase, against 34. Paying the fling as the rotor slows, ω' = ω·exp(−Σ r²·Δm / J), follows the even hand. It is the strikes' rule, not the groove's, so it is named and not built.
+
+**On the flown ESC** (1.6a) the points above do not move: its limit by speed cuts the hover's duty only under 2,240 rpm. What moves is a rotor the soil has stopped. Bluejay gives it a start's 0.040 N·m, which cannot turn it out of the crush it owes, so it stays held on 4.5 A, its windings under 40 °C, where the unprotected ESC drew 83 A, until the disc is lifted clear; after three failed starts its ESC gives it up until a disarm.
+
+**The numbers on three blades** (the hand's section 4b prints every one the tests assert): 0.462 cm³ a millimetre of sink at 20 mm, 0.0581 cm³ of slide, 5.71 cm³ the whole segment. Fed into dry crust at 0.1 m/s at the hover's duty, 5,417 rpm and 51.6 A as the rotor passes 20 mm; at 25 mm/s on stick 0.4 for 2 s, 5,937 rpm, 34.8 A and 190 J of carve (192 J pass by pass; the sim's rotor, a little slower, 183 J). The tables below are the two-blade sheet's.
 
 **The known limit:** the floor is one depth along the whole slide. A slot cut shallow along a slide and then deepened at one end reads as deep everywhere. It undercharges the way back by at most the shallow part's kerf. Named, not built.
 

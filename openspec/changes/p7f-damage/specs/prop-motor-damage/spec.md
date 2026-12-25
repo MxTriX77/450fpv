@@ -98,7 +98,7 @@ A face softer than the blade SHALL be carved at its own crushing pressure over t
 
 #### Scenario: Props that touch the ground bog down
 - **WHEN** a disc tilted 30° reaches 2 and 10 mm into a soil-like face: the materials table's soil-like row (`sandbag`: dry sand's c·N_c and density), and, once `p7a-ground`'s `surfaces.json` lands, the dirt track's and S04's bare soil when the drone tips over on landing, their stones taken out
-- **THEN** each pass's energy is p·V + m_f·v² within 1e-9 relative at the blade's speed through the soil, the flung mass dominates, the 10 mm dig stops the rotor within its first two passes, and, with the soils' sand share (`p7a-ground`), the blades' leading edges show Archard wear
+- **THEN** each pass's energy is p·V + m_f·v² within 1e-9 relative at the blade's speed through the soil, the flung mass dominates, and, with the soils' sand share (`p7a-ground`), the blades' leading edges show Archard wear. The carve without a groove (`ContactSpec.Groove` off), which pays its whole segment every pass, stops the rotor within its first two passes 10 mm deep. In a soil a turning rotor keeps its groove (`w27-pilot-flight` 1.6d) and bogs down instead: with its disc upright, fed into dry crust at 0.1 m/s at the hover's duty, it is down to 6,557 rpm on 38.7 A at 10 mm and 4,415 rpm on 62.9 A at 40 mm, within 10 %, and still turns, where the carve without a groove has stopped it by 13 mm, which is the known-wrong
 
 #### Scenario: A soil pass meets its stones
 - **WHEN** a disc tilted 30° reaches 2 mm into the dirt track and S04's ground on 150 seeds each
