@@ -134,11 +134,12 @@ Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOthe
 # Off the list again at 1.10's merge with 1.9e: SweepTests.AFramePartAtItsForcePasses_ASoftOneFails. On the ESC's clock every drop of the
 # sweep passes. By 1.6a's rules from the same start its drop #430 on E01 laid coil_nozzle 34.4 mm past the ground where 13.3 + 20 mm are
 # allowed, 1.1 mm over (and 1.6a's own start had the like: #447, arm_fl_b, 0.2 mm over): a margin that comes and goes with the start.
-# The stems' wash with distance (w9-village-physics 2.13, a bench's option no flight flies, D-111): its twin vertical landings, the air
-# taken every step and every 8, cut the same fresh stems (246 and 240) but part in their slices by 24 % (7,162 against 8,891; 5 % asked),
-# touching 70 ms apart. From rest they read 7,846 against 7,691. The ESC moves nothing: model 124's reads 7,200 against 8,891 from the same
-# start. The two flights part as two landings through stems do; whether the 8-step refresh biases the slices wants more than one pair.
-Fpv450.Sim.Tests.StemWashTests.TheRefreshHoldsTheCuts
+# Not on the list, and not to be trusted green: StemWashTests.TheRefreshHoldsTheCuts (w9-village-physics 2.13, the stems' wash with
+# distance, a bench's option no flight flies, D-111). It compares one pair of vertical landings, the air taken every step and every 8, at
+# 5 % of their slices, and has turned with the last bits of 1.10's start each time they moved: from rest 7,846 against 7,691 (green), begun
+# at the hover 7,162 against 8,891 and on the ESC's clock 7,179 against 8,891 (red, 24 %, touching 70 ms apart), and with the rotors' solve
+# returning its root 8,630 against 8,877 (green, 16 ms apart). The two flights part as two landings through stems do; whether the 8-step
+# refresh biases the slices wants more than one pair.
 # A known-wrong that lost its teeth on the flown ESC (the law the test proves still holds on it): model 89's twig shells no longer hang the drone
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.

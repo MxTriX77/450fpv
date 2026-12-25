@@ -137,7 +137,7 @@ namespace Fpv450.Sim.Tests
         // 5.3 and 9 m/s) the shake lasts past the kick on at most two thirds as many as the ringed rotors' (on 200 seeds 107
         // of 1200 against 258, 0.41; a fresh 40's ratio reaches 0.58 at its 99th percentile and 0.65 at its 99.9th).
         // Since w27-pilot-flight 1.10 every flight begins at its hover, and the band's 120 fly the pilot's ESC: 116 in the band,
-        // the median 0.64 s on its clock (1.9e; 115 and 0.60 s by 1.6a's rules; on model 124's ESC from the same start 106 and
+        // the median 0.63 s on its clock (1.9e; 115 and 0.60 s by 1.6a's rules; on model 124's ESC from the same start 106 and
         // 0.52 s, as from rest: the start moves neither). The ring's comparison flies model 124's ESC
         // (CrosswindScenario.UnprotectedEsc), where nothing but the ring differs: 43 of 240 against 76. On the pilot's ESC it
         // does not hold: the limit by speed steps each rotor's duty up through the punch at that rotor's own speed, which shakes
