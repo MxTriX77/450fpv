@@ -2,19 +2,16 @@ using System.Text;
 using Fpv450.Sim;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
-using Fpv450.Sim.World;
 
 namespace Fpv450.App
 {
     /// <summary>
-    /// The smoke test's leg flights (p7g-legs 1.5, AppFlow's -smokelegs): on the legs at the houses' start, disarmed, each
-    /// on a seed of its own, started so a leg is left in a state the player draws, then shot in the FPV and chase views.
-    /// The bent leg lands at Down m/s rolled RollDeg right side down and stays upright: a level landing on the range's soil
-    /// leaves no visible set at model 50 (at most 0.17° on seeds 1–6, and 0.02 m/s faster parts every leg), rolled 5–10°
-    /// sets the legs by degrees. The others rise from rest at Up m/s with rear right's skid overhang 2 mm under a steel bar
-    /// (as LegDamageTests.ALegComesOff hooks it, a runtime object the scene does not draw) and fall back onto the ground on
-    /// their back: by the seed and the speed the hooked leg breaks or slides out of its clamp, its skid half hanging from
-    /// front right, and the fall breaks more. LegShotsTests flies each case as the player does.
+    /// The smoke test's leg flights (p7g-legs 1.5, AppFlow's -smokelegs): on the legs at the map's start, disarmed, each on a
+    /// seed of its own, landing at Down m/s rolled RollDeg right side down so a leg is left in a state the player draws, then
+    /// shot in the FPV and chase views. A level landing on the range's soil leaves no visible set at model 50 (at most 0.17° on
+    /// seeds 1–6, and 0.02 m/s faster parts every leg); a rolled one takes the right side's legs first, and by the seed, the
+    /// speed and the roll a leg is set, breaks or leaves its clamp. LegShotsTests flies each case on the test range, from the
+    /// houses' start; the smoke test flies them on the farmland, from the village's.
     /// </summary>
     public static class LegShots
     {
@@ -22,7 +19,7 @@ namespace Fpv450.App
         {
             public string Name;
             public ulong Seed;
-            public double Up, Down, RollDeg; // m/s at the start, and a landing's roll
+            public double Down, RollDeg; // the landing's speed at the start, m/s, and its roll
             public double ShotS; // the flight's time at the shot, s
             public int Leg; // the corner shown (Corners order)
             public LegFlags Flags; // its leg's state holds these at the shot
@@ -49,13 +46,18 @@ namespace Fpv450.App
         /// right and leaves its half hanging, the rest intact; no rise leaves a pulled-out leg's half folded any more (the hanging
         /// half bears on the ground, 2.6b), so the missing leg is seed 1 at 4.5 m/s, rear right out and its half hanging unfolded
         /// from front right (at 4.75 too), the rest intact; and seed 6 at 2 m/s leaves front left broken and hanging (rear and
-        /// front right broken too).</summary>
+        /// front right broken too).
+        /// The four separate legs (model 106) have no skid, so no half hangs: the rises, whose steel bar hooked rear right's skid,
+        /// went, and the hanging leg's shot with them. The three landings are model 131's, each held from 2.5 s to 3.5 s on the test
+        /// range and on the farmland: seed 15 at 1.2 m/s rolled 13.5° sets front left 4.3° (6.5° on the farmland), the right side's
+        /// legs off (12.5–14.5° at 1.2 m/s, 1.15–1.35 m/s at 13.5°); seed 5 at 1.25 m/s rolled 25° breaks rear right (22–28° at
+        /// 1.0–1.5 m/s); seed 2 at 1.25 m/s rolled 12° takes rear right off whole (12–13° at 1.0–1.5 m/s). Seed 3 at 1.25 m/s
+        /// rolled 12.5° sets front left on the range alone: on the farmland that leg comes off.</summary>
         public static readonly Case[] Cases =
         {
-            new Case { Name = "bent", Seed = 5, Down = 1.25, RollDeg = 15, ShotS = 2.5, Leg = 0, Flags = LegFlags.Set, Corner = CornerState.None, SetDeg = 3 },
-            new Case { Name = "broken", Seed = 3, Up = 2.75, ShotS = 2.5, Leg = 0, Flags = LegFlags.Broken, Corner = CornerState.Stub | CornerState.Hanging },
-            new Case { Name = "missing", Seed = 1, Up = 4.5, ShotS = 2.5, Leg = 0, Flags = LegFlags.Detached, Corner = CornerState.TubeGone | CornerState.Hanging },
-            new Case { Name = "hanging", Seed = 6, Up = 2.0, ShotS = 2.5, Leg = 3, Flags = LegFlags.Broken, Corner = CornerState.Stub | CornerState.Hanging },
+            new Case { Name = "bent", Seed = 15, Down = 1.2, RollDeg = 13.5, ShotS = 2.5, Leg = 3, Flags = LegFlags.Set, Corner = CornerState.None, SetDeg = 3 },
+            new Case { Name = "broken", Seed = 5, Down = 1.25, RollDeg = 25, ShotS = 2.5, Leg = 0, Flags = LegFlags.Broken, Corner = CornerState.Stub },
+            new Case { Name = "missing", Seed = 2, Down = 1.25, RollDeg = 12, ShotS = 2.5, Leg = 0, Flags = LegFlags.Detached, Corner = CornerState.TubeGone },
         };
 
         /// <summary>Whether the pose shows the case's leg in its state.</summary>
@@ -77,30 +79,14 @@ namespace Fpv450.App
 
         static double Degrees(Double3 set) => set.Length() * 180 / System.Math.PI;
 
-        /// <summary>The case's start: the rolled landing, or the rise and the bar over rear right's skid.</summary>
+        /// <summary>The case's start: the rolled landing.</summary>
         public static void Apply(Case c, FlightSetup s)
         {
-            if (c.Down > 0)
-            {
-                // Rolled right side down by RollDeg about the body's forward axis, its lowest foot 2 mm over the ground.
-                DetMath.SinCos(c.RollDeg * System.Math.PI / 360, out double sin, out double cos);
-                s.StartAttitude = s.StartAttitude * new Quat(0, 0, -sin, cos);
-                s.StartPosition = s.StartPosition + new Double3(0, 0.002 + System.Math.Abs(s.Contacts.Legs.Foot[0].X) * 2 * sin * cos, 0);
-                s.StartVelocity = new Double3(0, -c.Down, 0);
-                return;
-            }
-            Double3 foot = s.Contacts.Legs.Foot[0];
-            // On the overhang between the T-joint and the skid's end, its underside 2 mm over the skid's top.
-            var centre = new Double3(foot.X, foot.Y + 0.015 + 0.002 + 0.01, foot.Z - 0.06);
-            Quat turn = s.StartAttitude;
-            var bar = new ShapeGeometry
-            {
-                Kind = ShapeKind.Box, Center = s.StartPosition + turn.Rotate(centre),
-                AxisX = turn.Rotate(new Double3(1, 0, 0)), AxisY = turn.Rotate(new Double3(0, 1, 0)), AxisZ = turn.Rotate(new Double3(0, 0, 1)),
-                HalfExtents = new Double3(0.03, 0.01, 0.01), Material = s.World.Query.MaterialId("steel"),
-            };
-            s.RuntimeObjects = new[] { new RuntimeObject("bar", new[] { bar }) };
-            s.StartVelocity = new Double3(0, c.Up, 0);
+            // Rolled right side down by RollDeg about the body's forward axis, its lowest foot 2 mm over the ground.
+            DetMath.SinCos(c.RollDeg * System.Math.PI / 360, out double sin, out double cos);
+            s.StartAttitude = s.StartAttitude * new Quat(0, 0, -sin, cos);
+            s.StartPosition = s.StartPosition + new Double3(0, 0.002 + System.Math.Abs(s.Contacts.Legs.Foot[0].X) * 2 * sin * cos, 0);
+            s.StartVelocity = new Double3(0, -c.Down, 0);
         }
     }
 }
