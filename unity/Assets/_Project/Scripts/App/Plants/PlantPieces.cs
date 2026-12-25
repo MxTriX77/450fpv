@@ -110,6 +110,7 @@ namespace Fpv450.App
         readonly Double3[] _motors;
         readonly double[] _spin = new double[4];
         readonly double _airDensity, _extinction, _dustSettling;
+        readonly int _blades;
         readonly double[] _clay = new double[256];
         readonly bool[] _dusty = new bool[256];
         readonly double[] _filmSupply = new double[256];
@@ -180,7 +181,7 @@ namespace Fpv450.App
         /// <param name="motors">The hubs, body frame, Corners' order, and which spin clockwise.</param>
         /// <param name="airDensity">The air's density, kg/m³ (the line's table).</param>
         public PlantPieces(IWorldQuery world, WindField wind, SurfaceTable surfaces, Moisture moisture, Func<CoverKind, CoverSet> cover,
-            Double3[] motors, bool[] clockwise, double airDensity)
+            Double3[] motors, bool[] clockwise, double airDensity, int blades = 3)
         {
             _world = world ?? throw new ArgumentNullException(nameof(world));
             _wind = new PlantAir(wind);
@@ -188,6 +189,7 @@ namespace Fpv450.App
             _motors = (Double3[])motors.Clone();
             for (int c = 0; c < 4; c++) _spin[c] = clockwise[c] ? -1 : 1;
             _airDensity = airDensity;
+            _blades = blades;
             double grain = surfaces.ParticleDensity > 0 ? surfaces.ParticleDensity : 2650;
             _extinction = 3 * 2 / (4 * grain * DustRadius);
             _dustSettling = grain * G * 4 * DustRadius * DustRadius / (18 * Viscosity);
@@ -479,7 +481,7 @@ namespace Fpv450.App
         }
 
         // The cuts of the fields that ended in the tick (t0, t0 + tick], each piece off its rotor's blade at the cut's mean radius
-        // where the blade stood at the field's last cut (one of the two blades, by the field's hash), at the blade's speed there.
+        // where the blade stood at the field's last cut (one of the prop's blades, by the piece's hash), at the blade's speed there.
         void SpawnCuts(long step, double t0, double tick, PlantWash grid)
         {
             long from = step - (long)Math.Round(tick / FlightCore.Dt);
@@ -517,7 +519,7 @@ namespace Fpv450.App
             for (int j = 0; j < n; j++)
             {
                 ulong hj = Hash(h, (ulong)j, 0x5EED);
-                double psi = f.Angle[c] + ((hj & 1) == 0 ? 0 : Math.PI);
+                double psi = f.Angle[c] + 2 * Math.PI * (hj % (ulong)_blades) / _blades;
                 Double3 dirBody = new Double3(Math.Cos(psi), 0, s * Math.Sin(psi));
                 Double3 dir = q.Rotate(dirBody), motion = Double3.Cross(up, dir) * -s;
                 Double3 at = hub + dir * radius;
