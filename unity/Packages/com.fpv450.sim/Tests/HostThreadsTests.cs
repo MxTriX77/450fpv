@@ -108,12 +108,20 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        // Flies the core on a flight thread of its own, on the real clock, to step `to` or past it: a flight's start or its
-        // resume, its next step due 20 ms on (the app's lead), so the thread waits at least once. The pacing it flew.
+        // The host's clock in virtual time, read by the flight thread alone: 10 µs a read, so a step's wait is there to be seen
+        // however late the machine runs the thread.
+        sealed class ReadClock : IHostClock
+        {
+            long _now;
+            public long NowUs() => _now += 10;
+        }
+
+        // Flies the core on a flight thread of its own to step `to` or past it: a flight's start or its resume, its next step due
+        // a step on. The pacing it flew.
         static FlightPacing FlyTo(FlightCore core, long to, IFlightRecorder log)
         {
-            var scheduler = new FlightScheduler(core, new StickInbox(), new PoseBuffer(), HostClock.Instance, log);
-            scheduler.Start(HostClock.Instance.NowUs() + 20000 - core.State.Step * FlightCore.StepUs);
+            var scheduler = new FlightScheduler(core, new StickInbox(), new PoseBuffer(), new ReadClock(), log);
+            scheduler.Start((1 - core.State.Step) * FlightCore.StepUs);
             for (int ms = 0; core.State.Step < to && scheduler.Fault == null && ms < 20000; ms++) Thread.Sleep(1);
             scheduler.Stop();
             Assert.That(scheduler.Fault, Is.Null);
