@@ -72,7 +72,8 @@ Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 # farmland #329 stays within its allowance; model 100's wires-band tunnels close (green in one pass on model 118's build and red
 # both ways on 119's cascade). The third, model 43's carve that stopped on the track (StrikeTests.ATippedLandingDigsItsPropsIn("track",
 # Sunny,False)), is off the list by w27-pilot-flight 1.10: begun at its hover the landing tips onto another stretch of the track and
-# the known-wrong slides on again (22.5 m, 12.5 m/s at the end), on model 124's ESC, the one it slid on.
+# the known-wrong slides on again, on model 124's ESC, the one it slid on: 22.5 m, 12.5 m/s at the end, and with 1.11a's dust (model
+# 132), whose gaps brake no rotor, 22.9 m and 12.8 m/s.
 Fpv450.Sim.Tests.HangingHalfTests.ASlideWithAHangingHalfKeepsItOutOfTheGround
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",4UL,536,"skid_left through L03_medium cable")
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",ulong.MinValue,540,"skid_left through L03_medium cable")
@@ -105,7 +106,8 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # after a jam) and 1.9b (the stones); 1.6c (a blade at rest bears on soil) is in, model 128. On 1.9e's clock and 1.6d's groove (model 131) it is
 # still red: no motor fails by heat. At 0.3 every ESC stops its rotor (after 5.0-13.8 s, its windings at 16-18 degC, 20 at most, the blades
 # cut to 86-100 mm); at 0.45 none is stopped, the blades meet the soil in 57 passes only and the windings reach 46 degC (17-28 A); at
-# 0.6 every ESC stops its rotor (after 5.3-11.3 s at 16-26 degC, 44 at most, the blades cut to 83-97 mm). The start at rest, the pilot's ESC's own law, is green beside
+# 0.6 every ESC stops its rotor (after 5.3-11.3 s at 16-26 degC, 44 at most, the blades cut to 83-97 mm). With 1.11a's dust (model 132) it
+# reads the same: the gaps take 1 mg at most and drag nothing, so what is left is not dirt. The start at rest, the pilot's ESC's own law, is green beside
 # it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
 # With 1.9a's reach (model 133) it is still red, and grinds more: the track's 11 mm stones still break its blades where they hit, but no
 # longer to the root. At 0.3 every ESC stops its rotor (after 5.0-5.6 s at 16 degC, 19 at most, 3-7 passes, the blades cut to 91-111 mm); at

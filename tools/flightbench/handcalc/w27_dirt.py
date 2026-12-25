@@ -390,8 +390,8 @@ def turning(humps):
     print(f"  where it lands (its slope of repose would hold {HS / 2 * math.tan(math.radians(33)) * 1e3:.1f} mm of it at the middle of a "
           f"{HS * 1e3:.0f} mm face; the gap allows {GAP * 1e3:.1f})")
     print("    rpm      ω²·r, m/s² (g)      a full layer's pressure on the magnets, kPa   its most drag, N·m   heat, W   the line's c·A·r_s")
-    rows = ((2030, "the hump at stick 0.4"), (5140, "milling 0.1 m/s, hover's command"), (w_h * RPM, "the hover"),
-            (9945, "milling 0.1 m/s, full command"), (11912, "full throttle, static"))
+    rows = ((2030, "the hump at stick 0.4"), (5140, "a grind's order, hover's command"), (w_h * RPM, "the hover"),
+            (9945, "a grind's order, full command"), (11912, "full throttle, static"))
     line_drag = soil("dry_crust")["cohesion_pa"] * FACE * RS
     for rpm, tag in rows:
         w = rpm / RPM
@@ -651,6 +651,86 @@ def outcomes(shares, fill_crust, humps, k):
     print("    packed), past every torque above: the rotor stops, the ESC's start cannot turn it, and the motor stays cold")
 
 
+def slide_speed(depth=0.020, sink=0.10):
+    """The slide (m/s) of a disc depth deep along its own plane that cuts what it cuts sinking at sink there (groove_sums' two kerfs)."""
+    sx, _, sr, _ = G.groove_sums(depth)
+    return sink * sx / sr
+
+
+def flown_mill(name, level, command, full, seconds, depth=0.020, sink=0.10):
+    """A rotor milling on as it is flown (HeatScenarios.Milled): slid at slide_speed at a command, the other three at the hover's, its gap
+    clean or full. The balance follows the heat: the copper's rise over 15 °C on the whole chain's resistance, the magnets' reversible
+    loss on Kt, the two nodes on that current (backward Euler at 5 ms, the balance every 50 ms), the dirt's drag times ω into the rest;
+    and the packs' two pairs sag under the four motors (cell_model.Packs), half a second of hover before the ground. Returns
+    {s: (rpm, A)} at 0, 1 and 10 s, and the time the winding's mean passes the cut-through less 25 K (nan: not in seconds)."""
+    duty, _, amps_h, _, _ = G.hover()
+    others = 3 * duty * amps_h
+    cells, p = G.cells()
+    _, _, sr, srr = G.groove_sums(depth)
+    slide = slide_speed(depth, sink)
+    s = soil(name, level)
+    q, rho, mu = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"], s["friction_kinetic"]
+    fill = VG * rho
+    rub = (lambda w: spin_drag(fill, w, mu)) if full else (lambda w: 0.0)
+
+    def balance(tw, ts, peak, bus):
+        e, r = bus
+        kt = G.KT * (1 + IN["magnet_remanence_coefficient_per_k"] * (ts - G.T_AIR + max(0.0, peak - IN["magnet_max_temperature_c"])))
+        chain = G.R + G.RW20 * G.ALPHA * (tw - G.T_AIR)
+
+        def net(w):
+            d = min(command, G.run_limit(G.FLOWN, w * RPM) / 255)
+            v = e - r * others
+            for _ in range(30):
+                amps = (d * v - kt * w) / chain
+                v = e - r * (others + d * max(amps, 0))
+            load = q * sr * slide / w + rho * w * srr * slide + rub(w)
+            return kt * amps - G.KT * G.I0 - A.k_q(w, 1.0) * w * w - load, amps
+
+        lo, hi = 2500 / RPM, 20000 / RPM          # past the hump, where the balance falls with speed
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            lo, hi = (mid, hi) if net(mid)[0] >= 0 else (lo, mid)
+        return lo, net(lo)[1]
+
+    tw = ts = peak = G.T_AIR
+    packs = G.CM.Packs(cells, p["series"]["value"], p["parallel"]["value"], p["cell_capacity_ah"]["value"], tw, tw, 1.0)
+    lift = G.MASS * 9.80665 / 4
+    packs.step(4 * duty * amps_h, lift, 0.5)
+    w, a = balance(tw, ts, peak, packs.bus())
+    at, dt = {0: (w * RPM, a)}, 0.005
+    rwa = G.RW20 * (1 + G.ALPHA * (G.T_AIR - 20))
+    for k in range(1, round(seconds / dt) + 1):
+        th_w, th_s = tw - G.T_AIR, ts - G.T_AIR
+        heat = a * a * dt
+        a11, a12 = G.CW + dt * (G.GWS + G.end_turns(w)) - heat * G.RW20 * G.ALPHA, -dt * G.GWS
+        a22 = G.CS + dt * (G.GWS + G.ambient(th_s, w, 0.0)[0])
+        b1 = G.CW * th_w + heat * rwa
+        b2 = G.CS * th_s + (G.KT * G.I0 * w + rub(w) * w) * dt
+        det = a11 * a22 - a12 * a12
+        tw, ts = G.T_AIR + (b1 * a22 - a12 * b2) / det, G.T_AIR + (a11 * b2 - a12 * b1) / det
+        peak = max(peak, ts)
+        if k % 10 == 0:
+            packs.step(others + command * a, lift, 10 * dt)
+            w, a = balance(tw, ts, peak, packs.bus())
+        if k in (200, 2000):
+            at[k // 200] = (w * RPM, a)
+        if tw >= IN["insulation_breakdown_c"] - 25:
+            return at, k * dt
+    return at, float("nan")
+
+
+def flown():
+    print(f"  9.4 The same mill as it is flown, slid at {slide_speed():.4f} m/s: the current follows the heat and the pack's sag, where 9.1 holds the cold")
+    print("  motor's. Its rpm and A after 1 s, and the time a coil shorts at a margin of 25 K, its gap clean and full from the start:")
+    duty = G.hover()[0]
+    for name, level, command in (("dry_crust", "dry", duty), ("dry_crust", "dry", 1.0), ("dry_crust", "saturated", duty), ("meadow_sod", "dry", duty),
+                                 ("dirt_track", "dry", duty), ("dirt_track", "saturated", duty)):
+        at, clean = flown_mill(name, level, command, False, 200)
+        full = f"{flown_mill(name, level, command, True, 200)[1]:5.1f} s" if level == "dry" else "no dust"
+        print(f"    {name:11s} {level:9s} {command:5.3f}   {at[1][0]:5.0f} rpm {at[1][1]:5.1f} A   {clean:5.1f} s   {full}")
+
+
 # --- 10. the literals ---------------------------------------------------------------------------------------------------------------
 def literals(shares, k):
     section("10. The literals for the build units' tests")
@@ -671,8 +751,14 @@ def literals(shares, k):
     print(f"    10 g of dry crust carved: {10e-3 * DUST_SHARE[1] * shares[1][0] * 1e9:.1f} µg in the gap (the line: "
           f"{10e-3 * line_share(0.5 * ((RADIUS - 0.020) + RADIUS) - RC) * 1e6:.1f} mg at 20 mm); past the fill nothing is kept: "
           f"{fill * 1e6:.1f} mg after any amount")
+    scraped = SCRAPE_K * 13.0 * (7768 / RPM) * RC / (s["cohesion_pa"] * N_C) * s["bulk_density_kg_m3"]
+    print(f"    a bell bearing 13 N on dry crust at 7768 rpm scrapes {scraped * 1e3:.3f} g/s: {scraped * DUST_SHARE[1] * shares[1][0] * 1e9:.1f} µg/s into the gap")
     print(f"    the heat: the drag times ω into the rest of the motor, {spin_drag(fill, w_h) * w_h:.1f} W at the hover and "
           f"{spin_drag(fill, 11912 / RPM) * 11912 / RPM:.1f} W at 11912 rpm, bridged")
+    clean, full = (flown_mill("dry_crust", "dry", duty, x, 10)[0] for x in (False, True))
+    print(f"    a grind with its gap full, dry crust 20 mm deep slid at {slide_speed():.4f} m/s (a sink of 0.1 m/s there) at the hover's command {duty:.4f}: clean "
+          + ", ".join(f"{clean[k][0]:.0f} rpm {clean[k][1]:.1f} A" for k in (0, 1, 10)) + " cold, after 1 s and after 10 s; the full gap's rub takes "
+          + ", ".join(f"{clean[k][0] - full[k][0]:.0f}" for k in (0, 1, 10)) + " rpm of it")
     print(f"  1.11b: a plastic soil's reach into the gap {N_C * GAP / 2 * 1e3:.3f} mm; the load's bound F × {k_wet * 1e3:.3f} mm (wet), "
           f"F × {k_dry * 1e3:.3f} mm (dry); at rest c × {FACE * RS * 1e6:.3f} cm³ in the gap and c × {k_roof * 1e6:.3f} cm³ under the roof")
 
@@ -690,6 +776,7 @@ def main():
     k = wet(starts)
     wear(fill)
     outcomes(shares, fill, humps, k)
+    flown()
     literals(shares, k)
     return 0
 

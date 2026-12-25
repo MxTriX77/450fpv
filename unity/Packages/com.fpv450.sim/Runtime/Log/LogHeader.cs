@@ -218,6 +218,8 @@ namespace Fpv450.Sim.Log
             "BladeRestSoil",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
+            // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
+            "GapDust", "DustShare", "VentPassage", "MouthShare",
             // w27-pilot-flight 1.9a, in its own entry (TagStrikeReach)
             "StrikeReach", "BladePoisson", "RateSlope", "RateCap",
         };
@@ -516,6 +518,8 @@ namespace Fpv450.Sim.Log
 
         // w27-pilot-flight 1.6a: the ESCs' firmware while it drives (PropulsionSpec.Esc).
         const ushort TagEsc = 49;
+        // w27-pilot-flight 1.11a: the dirt in a motor's gap is dry soil's dust (56: 51-55 are the line's other units').
+        const ushort TagGapDust = 56;
 
         // w27-pilot-flight 1.9e: the ESCs' clock (EscFirmware's PeriodRegister and its values) and the magnets' clocking's bound.
         const ushort TagEscTiming = 54;
@@ -1917,6 +1921,17 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.SoilCohesionSigma);
                 e.Write(Contacts.SoilCohesionBound);
             });
+            // The dirt in a motor's gap is dry soil's dust and rubs by the spin since w27-pilot-flight 1.11a (model 132), an entry of its own
+            // (no format change): the switch and the dust's shares. A log without it flew model 128's dirt.
+            Entry(w, TagGapDust, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.GapDust);
+                e.Write(Contacts.DustShare);
+                e.Write(Contacts.VentPassage);
+                e.Write(Contacts.MouthShare);
+            });
             // A strike's load bends its blade only as far as its time allows, at that rate's strength, since w27-pilot-flight 1.9a (model
             // 133), an entry of its own (no format change): the switch, the blade's Poisson's ratio, the strengths' gain a decade of
             // strain rate and their cap. A log without it flew every load steady to the root.
@@ -1988,7 +2003,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawStrikeReach = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2306,6 +2321,21 @@ namespace Fpv450.Sim.Log
                                 Contacts.HotSpotShort = hotSpot;
                                 Contacts.WindingHotSpotMin = least;
                                 Contacts.WindingHotSpotMax = most;
+                            }
+                        }
+                        break;
+                    case TagGapDust:
+                        sawGapDust = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool dust = r.ReadBoolean();
+                            double dustShare = r.ReadDouble(), vents = r.ReadDouble(), mouth = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.GapDust = dust;
+                                Contacts.DustShare = dustShare;
+                                Contacts.VentPassage = vents;
+                                Contacts.MouthShare = mouth;
                             }
                         }
                         break;
@@ -2788,6 +2818,8 @@ namespace Fpv450.Sim.Log
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
             // Before w27-pilot-flight 1.6d (model 131) a groove was not stored: every pass in soil carved its whole segment.
             if (!sawGroove && Contacts != null) Contacts.Groove = false;
+            // Before w27-pilot-flight 1.11a (model 132) every fling's soil packed the motors' gaps and bound them.
+            if (!sawGapDust && Contacts != null) Contacts.GapDust = false;
             // Before w27-pilot-flight 1.9a (model 133) a strike's load bent its blade steadily to the root, at the static strength.
             if (!sawStrikeReach && Contacts != null) Contacts.StrikeReach = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.

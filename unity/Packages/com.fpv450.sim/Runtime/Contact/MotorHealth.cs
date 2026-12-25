@@ -40,25 +40,26 @@ namespace Fpv450.Sim.Contact
     ///   share of the line; its inductance the winding's L/R at the drawn R, assumed in proportion), dissipating E_c²·R_c/(R_c² +
     ///   X_c²) in the windings and braking the rotor by that over ω. The mean past the cut-through, the turns short throughout, the
     ///   phases with them: the motor fails (Propulsion.Fail: no drive, the shorted winding brakes as a three-phase short).
-    /// - Dirt: soil enters the gap from a turning bell's scrape on a soil (Scrape: the bell slides at ω·R, Archard's V =
-    ///   k·F_n·s/H with H the soil's bearing pressure c·N_c, its bulk density's mass) and from a blade's carve of soil next to
-    ///   it (Carve: PropStrikes' swept mass), each by the share of the motor's openings in the half space its source sees,
-    ///   A_open/(2π·d²), d at least the can's radius and the share at most a half (derived: an isotropic fling into a
-    ///   hemisphere; the openings drone.json's). Its loose volume V (its mass at its soil's bulk density) lies over the stator's
-    ///   face (assumed: the bell's turn spreads it) and fills the gap's volume V_g = A_face·g by φ = V/V_g: thinner than the gap
-    ///   it rides the turning magnets (their spin presses it outward) and touches nothing; filled, φ ≥ 1, it bridges the gap over
-    ///   the face and shears at the soil's own cohesion, c·A_face·r_s (assumed: no grain spans a part-filled gap). Past φ = 1 more soil packs the
-    ///   layer toward its solids (its mass at surfaces.json's particle density filling V_g, where no more enters: the rest
-    ///   clogs the openings and falls away, assumed), and the packed layer presses the teeth with the soil's bearing pressure
-    ///   c·N_c over the face times its packing share s = (V − V_g)/(V − m/ρ_p), 0 loose and 1 solid (assumed: linear between,
-    ///   the pressure it resisted a blade with at its solids), its friction μ·c·N_c·s·A_face·r_s (μ the soil's kinetic). The drag
-    ///   goes to Propulsion.SetMotor with the bell's, so a packed gap binds a motor its drive cannot turn through it, by the
-    ///   bind law (MotorBound). What enters stays (assumed). The carve's flung mass is PropStrikes' own, in a soil what
-    ///   the disc's motion brought into its groove (w27-pilot-flight 1.6d); without the groove (ContactSpec.Groove off) a held carve
-    ///   flings the same soil each pass, so there this channel is an upper bound the solids' cap holds.
+    /// - Dirt (w27-pilot-flight 1.11a, D-189, docs/reviews/w27-dirt.md): what a prop carves is thrown along its blades' motion and what a
+    ///   bell scrapes along the ground, neither toward the hub (derived); what reaches the gap is dry soil's dust, by the rotor's own
+    ///   air. Of the mass a pass carves (Carve: PropStrikes' swept mass, only what the groove lets it cut, 1.6d) and a turning bell scrapes off (Scrape: it slides at ω·R,
+    ///   Archard's V = k·F_n·s/H with H the soil's bearing pressure c·N_c) the gap takes ContactSpec.DustShare (what breaks to dust) ×
+    ///   VentPassage (through the turning roof's vents) × MouthShare (into the gap's mouth) × A_open/A_disc (the motor's openings over
+    ///   its prop's disc, the dust passing the disc evenly), 4.76e-5 on drone.json; a wet or saturated soil's water binds its grains
+    ///   and gives none. The spin presses the grains outward: thinner than the gap V_g = A_face·g the layer rides the turning magnets
+    ///   and touches nothing. The gap holds its loose fill, V_g of soil at its bulk density: its two ends are open and what comes past
+    ///   the fill is thrown out. Full, the layer rubs the stator's face with at most its whole centrifugal weight, T =
+    ///   μ·m·ω²·(r_s + g/2)·r_s (μ the soil's kinetic; an upper bound on purpose): nothing at rest, so it warms a turning rotor and
+    ///   binds none.
+    ///   With ContactSpec.GapDust off (the known-wrong, models 70 to 131's, D-083): each fling enters by the share of the openings in
+    ///   the half space its source sees, A_open/(2π·d²), d at least the can's radius and the share at most a half, wet or dry; filled,
+    ///   it shears at the undisturbed soil's cohesion, c·A_face·r_s, at any speed; more soil packs it toward its solids (its mass at
+    ///   surfaces.json's particle density filling V_g), which press the teeth with c·N_c times the packing share s = (V − V_g)/(V −
+    ///   m/ρ_p), μ·c·N_c·s·A_face·r_s more, and a packed gap binds a motor its drive cannot turn through it (MotorBound).
+    ///   The drag goes to Propulsion.SetMotor with the bell's. What enters stays (assumed).
     /// - Logged: each motor's winding and stator temperatures, its Kt's change by heat, its dirt's mass and drag, and its state
     ///   (StepTrace); MotorDamaged's bands 5 (the magnets past their maximum), 6 (a coil shorted: A the windings' mean, B the mean
-    ///   it shorts at, °C), 7 (the motor failed), 8 (the gap packed with dirt) and 11 (the windings past the wire's class, ageing:
+    ///   it shorts at, °C), 7 (the motor failed), 8 (the gap first full of dirt) and 11 (the windings past the wire's class, ageing:
     ///   A their mean, B the class rating, °C).
     /// </summary>
     public sealed class MotorHealth
@@ -82,7 +83,8 @@ namespace Fpv450.Sim.Contact
         // and at the air's temperature (Ω), the end turns' area (m²) and bundle (m), the coil's share of the line n and the share a
         // short takes, the pole pairs; the thresholds (°C) and the remanence's coefficient (1/K); the convection's areas (m²: the
         // bell's spinning side, the motor's still side, the top), its diameter, radius and height (m), the emissivity; the dirt's
-        // openings (m²), the stator's face (m²), radius (m) and the gap (m); the soils' particle density (kg/m³, 0 without surfaces.json).
+        // openings (m²), the stator's face (m²), radius (m) and the gap (m); the soils' particle density (kg/m³, 0 without surfaces.json);
+        // the share of the soil carved or scraped that reaches the gap as dust (0 on wet or saturated ground, and without the prop's disc).
         readonly double[] _cw = new double[4], _cs = new double[4], _gws = new double[4], _rw20 = new double[4], _rwa = new double[4];
         // The winding at the reference air's 15 °C (Ω), the zero of the chain's rise: drone.json's resistance and Kv are a bench's, taken
         // as the reference's (w26-air-and-battery 1.1, design 1.4: the makers' benches at room temperature, 5–10 K above, 0.6–1.2 % of
@@ -99,6 +101,8 @@ namespace Fpv450.Sim.Contact
         readonly double[] _height = new double[4], _emissivity = new double[4];
         readonly double[] _open = new double[4], _face = new double[4], _statorRadius = new double[4], _gap = new double[4];
         readonly double _particle;
+        readonly bool _dust;
+        readonly double[] _dustShare = new double[4];
         readonly int[] _part = new int[4];
         readonly double _pr3, _chu, _bernstein;
 
@@ -115,8 +119,9 @@ namespace Fpv450.Sim.Contact
         readonly double[] _ambient = new double[4], _windingAir = new double[4];
 
         /// <summary>The motors of spec's internals (ContactSpec.Motors) on propulsion's rotors, beside their bells; with
-        /// ContactSpec.HotSpotShort each one's hot-spot margin drawn from random ("motor.winding_hot_spot", corner by corner).</summary>
-        public MotorHealth(ContactSpec spec, Propulsion propulsion, MotorBell bells, FlightRandom random)
+        /// ContactSpec.HotSpotShort each one's hot-spot margin drawn from random ("motor.winding_hot_spot", corner by corner); moisture the
+        /// flight's (surfaces.json's sets): only a dry soil gives the gap dust.</summary>
+        public MotorHealth(ContactSpec spec, Propulsion propulsion, MotorBell bells, FlightRandom random, Moisture moisture)
         {
             _spec = spec ?? throw new ArgumentNullException(nameof(spec));
             _propulsion = propulsion ?? throw new ArgumentNullException(nameof(propulsion));
@@ -171,6 +176,10 @@ namespace Fpv450.Sim.Contact
                 propulsion.SetMotor(c, bells.KtRatio(c) * _kt[c], 0);
                 _shortAt[c] = m.InsulationRating;
             }
+            _dust = spec.GapDust;
+            foreach (ContactShape s in spec.Shapes)
+                if (s.Role == ContactRole.Disc && moisture == Moisture.Dry)
+                    _dustShare[s.Corner] = spec.DustShare * spec.VentPassage * spec.MouthShare * (_open[s.Corner] / (Pi * s.Radius * s.Radius));
             _hotSpot = spec.HotSpotShort;
             if (!_hotSpot) return;
             if (random == null) throw new ArgumentNullException(nameof(random), "the windings' hot spots are drawn from the flight's randomness");
@@ -196,7 +205,8 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>The nodes' capacities (J/K), the windings' conductance to the stator (W/K), the last step's conductances to the
         /// air (W/K: the rest's, with its arm, and the windings' end turns'), a shorted coil's loop heat (W), the gap's capacity
-        /// (the stator's face times the gap, m³) and the most dirt it takes (its solids at the particle density, kg).</summary>
+        /// (the stator's face times the gap, m³: its loose fill), the most dirt it takes with ContactSpec.GapDust off (its solids at the
+        /// particle density, kg), and the share of the soil carved or scraped that reaches it as dust (0 on wet or saturated ground).</summary>
         public double WindingCapacity(int corner) => _cw[corner];
         public double StatorCapacity(int corner) => _cs[corner];
         public double WindingConductance(int corner) => _gws[corner];
@@ -205,20 +215,23 @@ namespace Fpv450.Sim.Contact
         public double LoopHeat(int corner) => _loop[corner];
         public double GapCapacity(int corner) => _face[corner] * _gap[corner];
         public double DirtCapacity(int corner) => _face[corner] * _gap[corner] * _particle;
+        public double DustShare(int corner) => _dustShare[corner];
 
         /// <summary>The winding's resistance at temperature t (°C), Ω (its copper's, before a short).</summary>
         public double WindingResistanceAt(int corner, double t) => _rw20[corner] * (1 + _spec.CopperTemperatureCoefficient * (t - 20));
 
         /// <summary>
         /// A turning bell scraping a soil (ContactModel, a bell pair on a soil surface): its load fn (N) and its slide on it (m/s) over
-        /// dt seconds, at distance (m) from the motor's openings, the soil set: the soil it scrapes off by Archard and its share in.
+        /// dt seconds, at distance (m) from the motor's openings (the known-wrong's), the soil set: the soil it scrapes off by Archard and
+        /// its share in.
         /// </summary>
         public void Scrape(int corner, double fn, double slide, double distance, in SoilSet set, double dt)
         {
             double hardness = set.Cohesion * PropStrikes.BearingFactor;
             if (!(hardness > 0) || !(fn > 0) || !(slide > 0)) return;
             double volume = _spec.ScrapeWearCoefficient * fn * slide * dt / hardness;
-            Enter(corner, volume * set.BulkDensity * Share(corner, distance), set.Cohesion, set.KineticFriction, set.BulkDensity);
+            double share = _dust ? _dustShare[corner] : Share(corner, distance);
+            Enter(corner, volume * set.BulkDensity * share, set.Cohesion, set.KineticFriction, set.BulkDensity);
         }
 
         /// <summary>A blade's carve of a soil next to the motor (PropStrikes): the mass it swept (kg) at radius r (m) from the hub, the
@@ -226,10 +239,11 @@ namespace Fpv450.Sim.Contact
         public void Carve(int corner, double mass, double r, double cohesion, double friction, double density)
         {
             if (!(mass > 0) || !(density > 0)) return;
-            Enter(corner, mass * Share(corner, r - _radius[corner]), cohesion, friction, density);
+            Enter(corner, mass * (_dust ? _dustShare[corner] : Share(corner, r - _radius[corner])), cohesion, friction, density);
         }
 
-        // The share of a fling from distance d that reaches the openings: A_open/(2π·d²), d at least the can's radius, at most a half.
+        // The known-wrong's share (ContactSpec.GapDust off) of a fling from distance d that reaches the openings: A_open/(2π·d²), d at
+        // least the can's radius, at most a half.
         double Share(int c, double d)
         {
             double r = DetMath.Max(d, _radius[c]);
@@ -238,12 +252,14 @@ namespace Fpv450.Sim.Contact
 
         void Enter(int c, double mass, double cohesion, double friction, double density)
         {
-            // At most what fills the gap with the soil's solids; the rest clogs the openings and falls away.
-            double room = DirtCapacity(c) - _dirtMass[c];
+            // At most what fills the gap: loose, each soil at its bulk density, the rest thrown out of its open ends; the known-wrong's with
+            // the soil's solids, the rest clogging the openings.
+            double loose = GapCapacity(c) - _dirtVolume[c], room = _dust ? loose * density : DirtCapacity(c) - _dirtMass[c];
+            bool full = _dust && mass >= room;
             if (mass > room) mass = room;
             if (!(mass > 0)) return;
             _dirtMass[c] += mass;
-            _dirtVolume[c] += mass / density;
+            _dirtVolume[c] = full ? GapCapacity(c) : _dirtVolume[c] + mass / density;
             _dirtCohesion[c] += mass * cohesion;
             _dirtFriction[c] += mass * friction;
         }
@@ -318,8 +334,8 @@ namespace Fpv450.Sim.Contact
             _propulsion.SetWinding(c, keep * WindingResistanceAt(c, _tw[c]) - _rw15[c]);
             _loopDrag[c] = speed > 0 ? loop / speed : 0;
 
-            // The dirt: a layer thinner than the gap rides the magnets; filled, it shears at its cohesion over the face, and packed past
-            // the gap it presses the teeth with its bearing pressure by its packing share.
+            // The dirt: a layer thinner than the gap rides the magnets; full, it rubs by the spin's press on it. The known-wrong's shears at
+            // its cohesion over the face, and packed past the gap presses the teeth with its bearing pressure by its packing share.
             double drag = 0;
             if (_dirtMass[c] > 0)
             {
@@ -327,9 +343,14 @@ namespace Fpv450.Sim.Contact
                 double cohesion = _dirtCohesion[c] / _dirtMass[c];
                 if (fill >= 1)
                 {
-                    drag = cohesion * _face[c] * rs;
-                    double packing = (v - vg) / (v - _dirtMass[c] / _particle);
-                    drag += _dirtFriction[c] / _dirtMass[c] * cohesion * PropStrikes.BearingFactor * packing * _face[c] * rs;
+                    if (_dust)
+                        drag = _dirtFriction[c] * speed * speed * (rs + _gap[c] / 2) * rs; // the sum is μ·m
+                    else
+                    {
+                        drag = cohesion * _face[c] * rs;
+                        double packing = (v - vg) / (v - _dirtMass[c] / _particle);
+                        drag += _dirtFriction[c] / _dirtMass[c] * cohesion * PropStrikes.BearingFactor * packing * _face[c] * rs;
+                    }
                     if (!_packed[c])
                     {
                         _packed[c] = true;

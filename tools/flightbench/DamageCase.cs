@@ -133,11 +133,13 @@ namespace Fpv450.FlightBench
             bool cools = c.SteadySpinWinding < c.SteadyStallWinding && c.SteadySpinStator < c.SteadyStallStator;
             Console.WriteLine($"    a spinning motor cools by its own air: {(cools ? "PASS" : "FAIL")}");
             double hover = StrikeScenarios.HoverDuty(spec);
-            HeatScenarios.Fouled f = HeatScenarios.Scraped(spec, hover, seconds: 5), clean = HeatScenarios.Scraped(spec, hover, heat: false, seconds: 5);
-            Console.WriteLine("    " + f.Describe());
-            Console.WriteLine("    " + clean.Describe());
-            bool dirt = !double.IsNaN(f.PackedAt) && f.BoundAt >= f.PackedAt && clean.Bound == 0;
-            Console.WriteLine($"    dirt in the gap drags, then binds: {(dirt ? "PASS" : "FAIL")}");
+            // The dirt rubs a turning rotor by the spin and does not bind it (D-189); the known-wrong, model 128's, packs and binds.
+            HeatScenarios.Fouled scraped = HeatScenarios.Scraped(spec, hover, seconds: 5), f = HeatScenarios.Scraped(spec, hover, seconds: 5, full: true),
+                packed = HeatScenarios.Scraped(spec, hover, seconds: 5, dust: false);
+            foreach (HeatScenarios.Fouled x in new[] { scraped, f, packed }) Console.WriteLine("    " + x.Describe());
+            bool dirt = Enumerable.Range(0, f.Times.Length).All(i => f.Drag[i] > 0 && Math.Abs(f.Drag[i] * f.Speed[0] * f.Speed[0] / (f.Drag[0] * f.Speed[i] * f.Speed[i]) - 1) < 1e-6)
+                && f.Bound == 0 && scraped.Bound == 0 && packed.Bound > 0;
+            Console.WriteLine($"    a full gap rubs by the square of the speed and binds no turning rotor: {(dirt ? "PASS" : "FAIL")} (the known-wrong binds it at {packed.BoundAt:F3} s)");
             double[] throttles = { 0.3, 0.45, 0.6 };
             var runs = throttles.Select(t => HeatScenarios.Upside(spec, t)).ToArray();
             foreach (HeatScenarios.Upturned u in runs) Console.WriteLine("    " + u.Describe());
