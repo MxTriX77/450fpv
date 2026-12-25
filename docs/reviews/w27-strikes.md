@@ -266,7 +266,7 @@ Nothing else is drawn. The outcome of a jam is computed from where the rotor sto
 
 - The ESC unit's reviewer found the same from their own reading: nothing lost at H 9 with 104–110 A, and 58–67 % lost from the hover's speed.
 - **Held on the face first**, at 4,516 rpm and duty 0.45: caught from 100, 63, 31, 11, 1 and 0 % of positions after 0, 1, 2, 3, 4 and 5 ms. A rotor the wall or the soil holds for 5 ms is always lost. That is the pilot's motor going "out of order" in a grind.
-- **Caught late**, the register jumps: a sector taken in 4.0 ms at 4,516 rpm gives ¾ × 2,531 + 8,000 = 9,898 ticks, H 38. The limit falls to 21 % and the next timeout is 19.5 ms, so a caught rotor climbs back under the staircase.
+- **Caught late**, the register jumps: a sector taken in 4.0 ms at 4,516 rpm gives ¾ × 2,531 + 8,000 = 9,898 ticks, H 38. The limit falls to 21 % and the next timeout is 16.3 ms, so a caught rotor climbs back under the staircase.
 - **The current of a stopped rotor is the commanded stall current** for the wait, 1.5–4.6 ms: 13 J into the winding at 250 A. Harmless to the motor; it is the torque that frees the rotor.
 
 ### 5.4 The wall touch, by hand
@@ -290,6 +290,18 @@ The test goes off `known-red.txt` with whichever lands second, and its note is c
 | The 348 rpm hang on a 15 V pack | **no.** It is a true fixed point of the staircase, 1.1 % under a step. What breaks it on a real ESC is the scatter of its period measure, which would be a new drawn parameter with no published bound. Named, not built. |
 | Demag (a stopped rotor's commutation under 100–240 A) | **no** (*assumed* small: the comparator is taken to read true once the phase current has decayed, tens of microseconds) |
 | BLHeli_S's `Pwm_Limit` climbing 16 of 255 between run 6's resets in the startup | **no.** A stuck start on it is held to 25–41 of 255, flown as 25. Named. |
+
+### 5.6 What the source corrected as 1.9e was built
+
+The hand's section 7 prints each of these; sections 5.1 to 5.5 above keep the design's figures.
+
+1. **The next timeout is held to 16.32 ms.** §5.3's caught-late rotor (H 38) waits that, not the design's 19.5 ms: the timer's high byte stops at 0xFF (`Timing.asm` 708–734).
+2. **How slow one sector may be depends on H's rounding.** 16.6 times its last holds only where H is whole. It is 15.2 at 4,516 rpm, 14.6 at 7,768 and 13.4 at 11,912.
+3. **A caught rotor can be lost at its next zero cross.** One that stands just before a zero cross meets it in time while it barely turns; the register then still expects a fast rotor. So §5.3's shares, which ask only for the first zero cross, are 28.5 % and 20 % where it has 30 % and 24 %; the others stand.
+4. **The run's first limit is 5 of 255 on this motor, not 9** (§5.5's third row). The law is as written, but at 2 % of duty the motor's own loss leaves it near 320 rpm, H over 127, on any pack voltage. It lasts to the run's second zero cross.
+5. **The 37.5° are the register's before the last commutation** (the timers are reloaded one wait ahead, `Timing.asm` 745–866), the timeout the register's after it. The startup averages the last two commutations together (120–139).
+
+**Assumed or left out, by 1.9e:** a commutation is booked at its zero cross, not 7.5° later; the timers' 1 µs reductions are dropped; a start's blind commutations keep a held rotor's times; a zero cross before the scan opens is taken when it comes (the motor's own acceleration never brings one: at least 0.627 of the register's sector against the scan's 0.625). BLHeli_S's return from a stop is taken as long as Bluejay's 0.304 s.
 
 ## 6. The firmware before 0.21, and D-183
 
