@@ -439,12 +439,16 @@ namespace Fpv450.Sim.Tests
         // turning rotor does its whole start, as the firmwares do (BLHeli_S 16.7 and Bluejay 0.21 enter the start from the arm
         // whatever the rotor does): every FET off for 0.1 s, so the rotor coasts down. A rotor under the run's minimum speed is left
         // to its start either way, and named.
+        // On the ESC's clock (w27-pilot-flight 1.9e) the start gives each ESC its register at the rotor's speed and the limit read
+        // from it, wherever the rotor stands in its sector (Propulsion.RunFrom): a clock begun mid-revolution must neither lose the
+        // run nor cut the duty. So the same holds from any angle, at the hover's duty and near the idle, where the limit by speed
+        // is under full (0.08 of duty holds 1,570 rpm; the limit there is 0.32 of full, 1,570/4,961).
         [Test]
         public void AnEscArmedOnATurningRotorDoesItsWholeStartUnlessTheStartSaysItRuns()
         {
             PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
-            const double duty = 0.43;
-            (EscMode mode, double from, double first, double to, int unheld) Fly(bool said, double crawl = 0)
+            const double hover = 0.43;
+            (EscMode mode, double from, double first, double to, int unheld) Fly(bool said, double crawl = 0, double duty = hover, double angle = 0)
             {
                 var prop = new Propulsion(spec);
                 var s = new FlightState { Attitude = Quat.Identity, PackCharge0 = 0.9, PackCharge1 = 0.9 };
@@ -453,6 +457,7 @@ namespace Fpv450.Sim.Tests
                 prop.Steady(ref s, held, FlightController.LoopDt, out _, out _);
                 s.EscCommand = held;
                 for (int i = 0; crawl > 0 && i < 4; i++) s.RotorSpeed[i] = crawl;
+                for (int i = 0; i < 4; i++) s.RotorAngle[i] = angle;
                 double from = s.RotorSpeed.RearRight;
                 int unheld = said ? prop.StartRunning(s) : -1;
                 double first = 0;
@@ -468,6 +473,17 @@ namespace Fpv450.Sim.Tests
             var said = Fly(true);
             var unsaid = Fly(false);
             var slow = Fly(true, 100 / Rpm);
+            double[] duties = { hover, 0.08 }, angles = { 0, 0.05, 1.0, 2.5 }; // a sector is 0.1496 rad of the rotor
+            var anywhere = new (EscMode mode, double from, double first, double to, int unheld)[duties.Length, angles.Length];
+            for (int d = 0; d < duties.Length; d++)
+                for (int a = 0; a < angles.Length; a++)
+                {
+                    anywhere[d, a] = Fly(true, duty: duties[d], angle: angles[a]);
+                    var r = anywhere[d, a];
+                    TestContext.Out.WriteLine($"duty {F(duties[d], "0.00")} at {F(angles[a], "0.00")} rad: {F(r.from * Rpm, "0.0")} rpm, {r.mode}, moved by {r.first / r.from - 1:E2} in a sub-step and "
+                        + $"{r.to / r.from - 1:E2} in 50 ms, unheld bits {r.unheld}");
+                }
+            const double duty = hover;
             TestContext.Out.WriteLine($"duty {F(duty, "0.00")} holds {F(said.from * Rpm, "0.000")} rpm; 50 ms on: said to run, {said.mode}, moved by {said.first / said.from - 1:E2} in a sub-step and {said.to / said.from - 1:E2} in all; "
                 + $"armed with no word, {unsaid.mode} at {F(unsaid.to * Rpm, "0")} rpm; from 100 rpm, {slow.mode}, unheld bits {slow.unheld}");
             Clauses.All(c =>
@@ -480,6 +496,16 @@ namespace Fpv450.Sim.Tests
                 c.That(unsaid.to, Is.LessThan(0.9 * unsaid.from), "and the rotor coasts down");
                 c.That(slow.mode, Is.EqualTo(EscMode.Pause), "a rotor under the run's minimum is left to its start");
                 c.That(slow.unheld, Is.EqualTo(0xF), "and named");
+                for (int d = 0; d < duties.Length; d++)
+                    for (int a = 0; a < angles.Length; a++)
+                    {
+                        var r = anywhere[d, a];
+                        string at = $"duty {duties[d]} from {angles[a]} rad: ";
+                        c.That(r.mode, Is.EqualTo(EscMode.Run), at + "in its run 50 ms on");
+                        c.That(r.unheld, Is.Zero, at + "every rotor held");
+                        c.That(r.first / r.from, Is.EqualTo(1).Within(1e-9), at + "a sub-step does not move the rotor");
+                        c.That(r.to / r.from, Is.EqualTo(1).Within(2e-4), at + "nor 50 ms, but for the packs' sag");
+                    }
             });
         }
 
