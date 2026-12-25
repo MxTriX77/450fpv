@@ -132,12 +132,14 @@ namespace Fpv450.Sim.Tests
         // bit for bit; and its steps through them allocate nothing. 12 s of throttle since the board's gyro (w26-pid-wobble 1.2, model
         // 113; 7 s before): on it the first short comes at 8.94 s of throttle (8.30 s with the chip's chain but no noise, 5.47 s on
         // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
-        // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s).
+        // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s). On model 124's ESC (w27-pilot-flight
+        // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = HeatScenarios.UpsideSetup(spec);
+            setup.Propulsion.Esc = null;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);
