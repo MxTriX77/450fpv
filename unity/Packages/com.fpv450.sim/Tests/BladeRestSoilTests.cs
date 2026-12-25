@@ -280,6 +280,39 @@ namespace Fpv450.Sim.Tests
             return soil.Cohesion * PropStrikes.BearingFactor * sum;
         }
 
+        // A blade slid out of the side of a soil shape is free of it at once, no Tunnel (a physics bug's event): a box of dry sod 5 m up, the low
+        // tips 10 mm in its top, so 17 mm of each along it, slid 300 mm along it and out: 40 mm past the side all of the blade is out. Kept on
+        // the top's plane it bore on nothing for the 0.1 m the query still finds the box in, and then would have logged a tunnel.
+        [Test]
+        public void ABladeSlidOutOfASoilsSideIsFree()
+        {
+            const double top = 5;
+            FlightWorld sod = SoilScenarios.Floor("meadow_sod");
+            var ground = new GroundSample[1];
+            sod.SampleGround(new[] { new XZ(0, 0) }, ground);
+            var box = new ShapeGeometry
+            {
+                Kind = ShapeKind.Box, Center = new Double3(5, top - 0.25, 0), AxisX = new Double3(1, 0, 0), AxisY = new Double3(0, 1, 0), AxisZ = new Double3(0, 0, 1),
+                HalfExtents = new Double3(1, 0.25, 0.2), Surface = ground[0].Surface,
+            };
+            Rig rig = Pressed("meadow_sod", RainLevel.Sunny, true, double.NaN, null, 0, sod, StrikeScenarios.One(box), clear: 2 * top);
+            rig.Move(new Double3(5, 0, 0)); // over it from beside, never through it
+            rig.Move(new Double3(0, 0.004 - top, 0));
+            for (int k = 0; k < 1400; k++) rig.Move(new Double3(0, -0.00001, 0));
+            int blade = rig.Tip(1).Z < rig.Tip(2).Z ? 1 : 2;
+            double before = rig.Contacts.RestLoadOf(Fl * Blades + blade).Force.Y, beside = 0;
+            for (int k = 0; k < 600; k++)
+            {
+                rig.Move(new Double3(0, 0, -0.0005));
+                if (rig.Tip(blade).Z < -0.24) beside = Math.Max(beside, rig.Contacts.RestLoadOf(Fl * Blades + blade).Force.Length());
+            }
+            TestContext.Out.WriteLine($"{before:F1} N in the soil, {beside:F2} N at most beside it, {rig.Tunnels} tunnels");
+            Assert.That(before, Is.GreaterThan(3), "it bears in the soil");
+            Assert.That(rig.Tip(blade).Z, Is.LessThan(-0.31), "it went out past the query's reach");
+            Assert.That(beside, Is.Zero, "beside the soil it bears on nothing");
+            Assert.That(rig.Tunnels, Is.Zero);
+        }
+
         const double BladeLoadFloor = 1; // N: over fifteen times a blade's own weight
 
         // The header keeps the switch both ways, the last field of its contacts entry, and a model-126 log, whose entry ends before it, reads it

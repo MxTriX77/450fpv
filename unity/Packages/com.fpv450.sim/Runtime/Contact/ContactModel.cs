@@ -4695,10 +4695,11 @@ namespace Fpv450.Sim.Contact
                 else if (c.Distance < -shape.Radius && !(soil && Double3.Dot(c.Normal, p.N) > 0.5))
                 {
                     // The core is inside the shape: the plane stays where it was (P1). A blade in soil lies there with its core in as a
-                    // rule, millimetres to centimetres deep, so it reads its own face where it is now (within 60°, no box's next one).
+                    // rule, millimetres to centimetres deep, so it reads its own face where it is now (within 60°, no box's next one),
+                    // and out of the soil whatever face it is by, below: slid out of a soil shape's side it bears on nothing.
                     p.Latched = true;
                 }
-                else if (!p.Latched || Double3.Dot(c.Normal, p.N) > 0)
+                else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0)
                 {
                     if (!p.Touching) p.Entry = c.Normal;
                     p.P = c.Point; // refreshed: an ordinary contact
@@ -4733,9 +4734,8 @@ namespace Fpv450.Sim.Contact
                 if (!p.Seen || p.Suppressed)
                 {
                     // Only a rigid shape or the ground can be passed by mistake: a compliant one (a crown's twig shell, a
-                    // straw mat, a soil under a resting blade) yields to its own law, and leaving it is an ordinary break.
-                    if (!p.Seen && p.Latched && p.Depth > 0 && RowOf(p).Rigid && !(blade && Bears(p.Surface)) && (p.Flipped || PastCentre(p, part)))
-                        Tunnel(i, p, part, now, events);
+                    // straw mat) yields to its own law, and leaving it is an ordinary break.
+                    if (!p.Seen && p.Latched && p.Depth > 0 && RowOf(p).Rigid && (p.Flipped || PastCentre(p, part))) Tunnel(i, p, part, now, events);
                     if (p.Touching) Broken(ref p, i, now.Step, events);
                     continue;
                 }
