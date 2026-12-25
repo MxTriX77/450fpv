@@ -350,14 +350,14 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The dust's law recorded and replayed headless (1.11a): the upturned drone on the dry track at stick 0.6 for 6 s, the three shares
-        // raised until its gaps fill inside the flight. Every step replays bit for bit, the filling and the rub in it, and allocates nothing.
+        // The dust's law recorded and replayed headless (1.11a) on the flown ESC and the groove: the upturned drone on the dry track, its
+        // rotors turning as a crash leaves them, at stick 0.6 for 8 s, the three shares raised until its gaps fill inside the flight. Every
+        // step replays bit for bit, the filling and the rub in it, and allocates nothing.
         [Test]
         public void ADustyFlightReplaysBitForBitAndAllocatesNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = HeatScenarios.UpsideSetup(spec);
-            setup.Propulsion.Esc = null;
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 0.6);
             setup.Contacts.DustShare = setup.Contacts.VentPassage = 1;
             setup.Contacts.MouthShare = 20;
             var core = new FlightCore(setup);
@@ -371,10 +371,10 @@ namespace Fpv450.Sim.Tests
             double rub = 0;
             for (int k = 0; k < 8000; k++)
             {
-                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
+                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = true, Throttle = 0.6 };
                 long before = AllocProbe.Before();
                 core.Advance(stick);
-                if (k >= 2100) allocated += AllocProbe.After(before);
+                if (k >= 100) allocated += AllocProbe.After(before);
                 for (int i = 0; i < core.Events.Count; i++)
                     if (core.Events[i].Kind == EventKind.MotorDamaged && core.Events[i].Index >> 4 == 8) filled++;
                 for (int c = 0; c < 4; c++) rub = Math.Max(rub, core.Trace.DirtDrag[c]);
@@ -384,15 +384,45 @@ namespace Fpv450.Sim.Tests
             ContactScenarios.RepositoryMaterials(out ulong materials);
             ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("dirt_track"), spec.ContentHash, null,
                 SoilScenarios.Table().Hash, materialsHash: materials);
-            TestContext.Out.WriteLine($"{filled} gaps full, the most rub {rub:F4} N·m; {allocated} B allocated in the 5.9 s of throttle; replay: {replay.Outcome}, {replay.Steps} steps; {replay.Message}");
+            TestContext.Out.WriteLine($"{filled} gaps full, the most rub {rub:F4} N·m; {allocated} B allocated in the last 7.9 s; replay: {replay.Outcome}, {replay.Steps} steps; {replay.Message}");
             Clauses.All(c =>
             {
                 c.That(recorder.Fault, Is.Null, "the recorder");
-                c.That(filled, Is.EqualTo(2), "two gaps fill, each logged once");
+                c.That(filled, Is.EqualTo(4), "the four gaps fill, each logged once");
                 c.That(rub, Is.GreaterThan(0), "and rubs");
                 c.That(allocated, Is.Zero, AllocProbe.Report());
                 c.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
                 c.That(replay.Steps, Is.EqualTo(8000), "every step");
+            });
+        }
+
+        // "A grind outlasts its dirt" (1.11a on 1.6d's groove; the literals are section 10's of tools/flightbench/handcalc/w27_dirt.py): a rotor
+        // at the hover's command mills dry crust 20 mm deep, slid at the speed that cuts what a sink of 0.1 m/s cuts there, for 10 s. With its
+        // gap full from the start it turns on, slower than the same rotor with a clean gap by the rub's own 86 rpm after 1 s and by 96 after
+        // 10 s, when the rub has warmed the motor too; by the law's own shares the gap does not fill. The known-wrong, model 128's dirt, packs
+        // the gap and stops the rotor.
+        [Test]
+        public void AGrindOutlastsItsDirt()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            const double hover = 0.4491, slide = 0.7948;
+            HeatScenarios.Mill clean = HeatScenarios.Milled(spec, hover, slide, false), full = HeatScenarios.Milled(spec, hover, slide, true);
+            HeatScenarios.Mill wrong = HeatScenarios.Milled(spec, hover, slide, false, dust: false);
+            TestContext.Out.WriteLine("a clean gap: " + clean.Describe());
+            TestContext.Out.WriteLine("a full gap: " + full.Describe());
+            TestContext.Out.WriteLine("model 128's dirt (the known-wrong): " + wrong.Describe());
+            TestContext.Out.WriteLine($"the rub takes {clean.Rpm1 - full.Rpm1:F1} rpm after 1 s (by hand 86) and {clean.Rpm10 - full.Rpm10:F1} after 10 s (96)");
+            Clauses.All(c =>
+            {
+                c.That(clean.Rpm1, Is.EqualTo(4675).Within(5).Percent, "the clean grind's speed after 1 s, rpm");
+                c.That(clean.Rpm10, Is.EqualTo(4374).Within(5).Percent, "and after 10 s");
+                c.That(clean.FullAt, Is.NaN, "its dust does not fill the gap");
+                c.That(clean.Rpm1 - full.Rpm1, Is.EqualTo(86).Within(10).Percent, "the rub's part, rpm");
+                c.That(clean.Rpm10 - full.Rpm10, Is.EqualTo(96).Within(10).Percent, "with 10 s of its heat in the motor, rpm");
+                c.That(full.BoundAt, Is.NaN, "the full gap never binds it");
+                c.That(full.StoppedAt, Is.NaN, "nor stops it");
+                c.That(wrong.FullAt, Is.LessThan(10), "the known-wrong packs the gap");
+                c.That(wrong.StoppedAt, Is.GreaterThan(wrong.FullAt).And.LessThan(10), "and stops the rotor");
             });
         }
 
@@ -499,42 +529,55 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The pilot's case at its top throttle recorded and replayed headless on the flown laws, the ESC's firmware (1.6a, 1.9e) and the
-        // gap's dust (1.11a) at its own shares: heating, shorting and failing motors, every step bit for bit; and its steps through them
-        // allocate nothing. 44 s of throttle: the two rotors the ground holds are stopped cold by their ESCs, and the two clear of it draw
-        // about 56 A, short at 41.2 and 41.8 s and fail at 41.5 and 42.5 s, so the window holds 8 events at band 5 or more. To
-        // model 129 it flew 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
+        // Motors that heat, short and fail on the flown laws, recorded and replayed headless: the ESC's firmware (1.6a, 1.9e), the groove
+        // (1.6d) and the gap's dust (1.11a) at its own shares. The pilot's case at full throttle on crater spoil, the drone on its back with
+        // its rotors turning as a crash leaves them. Every step replays bit for bit and allocates nothing. 56 s of throttle, for the
+        // first motor to heat: rr, one of the high pair, its prop clear of the ground; its magnets pass their maximum at 35.2 s, a coil
+        // shorts at 54.48 s and it fails at 54.84 s; fl's magnets pass theirs at 45.1 s (5 events at band 5 or more). The low pair, rl
+        // and fl, cuts grooves in the spoil and takes its dust. The dirt track holds no such flight since the groove: on this seed, from
+        // rest or turning, no motor passes 110 °C there in 90 s at sticks 0.3 to 1.0. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = HeatScenarios.UpsideSetup(spec, buried: true);
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 1);
+            setup.World = SoilScenarios.Floor("crater_spoil");
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);
-            header.WorldId = "track";
+            header.WorldId = "crater spoil";
             header.SetDrone(spec, spec.Nominal);
             var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
             long steps = 0, allocated = 0;
-            int health = 0;
-            for (int k = 0; k < 46000; k++)
+            int health = 0, shorts = 0, failures = 0;
+            for (int k = 0; k < 56000; k++)
             {
-                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
+                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = true, Throttle = 1 };
                 long before = AllocProbe.Before();
                 core.Advance(stick);
-                if (k >= 2100) allocated += AllocProbe.After(before);
+                if (k >= 100) allocated += AllocProbe.After(before);
                 for (int i = 0; i < core.Events.Count; i++)
-                    if (core.Events[i].Kind == EventKind.MotorDamaged && core.Events[i].Index >> 4 >= 5) health++;
+                {
+                    int band = core.Events[i].Index >> 4;
+                    if (core.Events[i].Kind != EventKind.MotorDamaged || band < 5) continue;
+                    health++;
+                    if (band == 6) shorts++;
+                    if (band == 7) failures++;
+                    TestContext.Out.WriteLine($"  motor {core.Events[i].Index & 0xF}, band {band}, at {(k + 1) / 1000.0:F3} s");
+                }
                 recorder.RecordStep(core.State, stick, core.Trace, core.Events);
                 steps++;
             }
             recorder.Close();
             Assert.That(recorder.Fault, Is.Null);
-            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 43.9 s of throttle");
-            Assert.That(health, Is.GreaterThan(3), "the motors short and fail");
+            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the last 55.9 s");
+            Assert.That(health, Is.GreaterThan(3), "the motors heat");
+            Assert.That(shorts, Is.GreaterThan(0), "a coil shorts");
+            Assert.That(failures, Is.GreaterThan(0), "and a motor fails");
+            Assert.That(core.Trace.DirtMass[2] > 0 && core.Trace.DirtMass[3] > 0 && core.Trace.GrooveDepth[2] > 0 && core.Trace.GrooveDepth[3] > 0, Is.True, "the low rotors cut their grooves and take the dust");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
-            ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("dirt_track"), spec.ContentHash, null,
+            ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("crater_spoil"), spec.ContentHash, null,
                 SoilScenarios.Table().Hash, materialsHash: materials);
             TestContext.Out.WriteLine($"  replay: {replay.Outcome}, {replay.Steps} steps; {replay.Message}");
             Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
