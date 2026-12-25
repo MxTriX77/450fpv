@@ -483,7 +483,8 @@ namespace Fpv450.Sim.Tests
         /// <summary>StrikeScenarios.TippedLanding (the skid catches drifting at 2.5 m/s and the drone rolls onto its lower props
         /// near the hover's speed, the throttle cut) on the slope, dry, with surfaces.json; at 0° on the stub floor of the same
         /// surface (a plane), or on the package's terrain. On model 124's ESC (flownEsc false): the blades' meeting with a terrain is
-        /// read off their passes in its soil, and the pilot's ESC stops a rotor after 5 of them (w27-pilot-flight 1.6d, 1.9e).</summary>
+        /// read off their passes in its soil (over 10 asked), and the pilot's ESC stops a rotor after 9 of them on its clock (5 by
+        /// 1.6a's rules), until a pass carves what came in and a rotor in the soil grinds on (w27-pilot-flight 1.6d).</summary>
         public static StrikeScenarios.TipResult Strike(DroneSpec spec, double deg, bool terrainAtZero = false) =>
             StrikeScenarios.TippedLanding(spec, Site(deg, out Double3 at, out _, terrainAtZero: terrainAtZero), at, RainLevel.Sunny, SoilScenarios.Table(), false,
                 flownEsc: false);

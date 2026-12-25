@@ -114,9 +114,11 @@ namespace Fpv450.Sim.Tests
             StrikeScenarios.Airframe(spec)(setup);
             setup.GroundEffect = spec.BuildGroundEffect();
             setup.Interference = spec.BuildInterference();
-            // Begun flying (w27-pilot-flight 1.10), on the unprotected ESC until 1.9e's catch-or-lose rule: on the pilot's ESC a blade's
-            // jam on the floor loses the run at once and the props meet it a dozen times, not hundreds, so the blades' law on a
-            // floor would go unflown.
+            // Begun flying (w27-pilot-flight 1.10), on model 124's ESC: on the pilot's the blades' law on a floor would go unflown.
+            // By its clock (1.9e) a rotor jammed on the timber is caught or lost: flat under the floor the props meet it 23 times
+            // in 8 jams and break nothing, the slowest rotor stopped at the end, where this ESC drives them on through 4,399
+            // passes (the tests ask over 100, and broken blades). Until a hard face cuts the blades back instead of stopping the
+            // rotor (1.9c).
             CrosswindScenario.UnprotectedEsc(setup.Propulsion);
             var core = new FlightCore(CrosswindScenario.InTheAir(setup));
             FlightRecorder recorder = null;
