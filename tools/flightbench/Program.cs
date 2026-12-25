@@ -14,7 +14,8 @@ namespace Fpv450.FlightBench
     // default (p7f-damage 1.2). `--damage [seeds]` flies the damage harness's first cells along H01_D's wall, 8 seeds a cell by
     // default (p7f-damage 1.3). `--grind [seeds] [--seconds s] [--csv dir]` holds the throttle with the drone tipped onto its side,
     // a prop in the ground, on asphalt, dry soil, sod and grass, and `--grind-one <surface> <stick> <seed> [seconds] [rain]` one such run
-    // with its 10 ms table; `--blade-break [seeds] [--seconds s]` cuts a blade in flight (root, half span, tip chip; every rotor;
+    // with its 10 ms table; `--grind tip-in [seeds] [--seconds s] [--csv dir] [--no-groove]` feeds a turning prop into dry soil and sod on a
+    // stand, at three duties and four feeds, with and without the soil's stones (w27-pilot-flight 1.6d); `--blade-break [seeds] [--seconds s]` cuts a blade in flight (root, half span, tip chip; every rotor;
     // hover and cruise); `--strike-rates [seeds]` flies walls, poles, branches and the ground at 3–10 m/s and `--strike-one
     // <wall|pole|branch|ground> <speed> <seed>` one with its passes (w27-prop-damage). `--floor [seconds]` flies full throttle under a timber floor until a motor fails, 180 s by default
     // (w20-hunter-track design 11). `--legs [seeds]` flies the legs' outcomes over touchdown speed, roll and drift, 40 seeds a
@@ -221,6 +222,12 @@ namespace Fpv450.FlightBench
                 Console.WriteLine($"flightbench: a blade broken in flight at the pilot's setup (w27-prop-damage), {breakSeeds} seeds a cell");
                 return BreakCase.Run(breakSeeds, breakSeconds) ? 0 : 1;
             }
+            if (args.Length >= 2 && args[0] == "--grind" && args[1] == "tip-in"
+                && GrindCase.Parse(Array.FindAll(args[1..], a => a != "--no-groove"), out int tipSeeds, out double tipSeconds, out string tipCsv, 3))
+            {
+                Console.WriteLine($"flightbench: a turning prop fed into the ground (w27-pilot-flight 1.6d), {tipSeeds} seeds a cell");
+                return GrindCase.TipIn(tipSeeds, tipSeconds, tipCsv, Array.IndexOf(args, "--no-groove") < 0) ? 0 : 1;
+            }
             if (args.Length >= 1 && args[0] == "--grind" && GrindCase.Parse(args, out int grindSeeds, out double grindSeconds, out string grindCsv))
             {
                 Console.WriteLine($"flightbench: props grinding the ground at the pilot's setup (w27-prop-damage), {grindSeeds} seeds a cell");
@@ -420,7 +427,7 @@ namespace Fpv450.FlightBench
             }
             if (args.Length == 2 && args[0] == "--aero-validation")
                 return AeroValidation.Run(args[1]);
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --abrasion [seeds] | --abrasion trace [csv] | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --contact-cost [seconds] [rounds] | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...] | --aero-validation <module> | --list | --data | all");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind tip-in [seeds] [--seconds s] [--csv dir] [--no-groove] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --abrasion [seeds] | --abrasion trace [csv] | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --contact-cost [seconds] [rounds] | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...] | --aero-validation <module> | --list | --data | all");
             return 2;
         }
     }

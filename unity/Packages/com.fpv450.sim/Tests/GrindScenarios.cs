@@ -120,6 +120,9 @@ namespace Fpv450.Sim.Tests
             /// holds the rotor), "short" (a coil), "fail" (the motor: no drive).</summary>
             public double Command;
             public string Esc;
+
+            /// <summary>The floor of the rotor's groove past the face, mm (w27-pilot-flight 1.6d; 0 without one).</summary>
+            public double Groove;
         }
 
         public struct Sample
@@ -133,7 +136,8 @@ namespace Fpv450.Sim.Tests
         public sealed class Run
         {
             public string Surface;
-            public double Stick, Power, Seconds;
+            /// <summary>The throttle stick held (NaN in a tip-in, whose fl flies the duty Power), and a tip-in's feed, m/s (NaN otherwise).</summary>
+            public double Stick, Power, Seconds, Feed = double.NaN;
             public RainLevel Rain;
             public ulong Seed;
             public readonly List<Sample> Samples = new List<Sample>();
@@ -164,7 +168,8 @@ namespace Fpv450.Sim.Tests
 
             public string Summary()
             {
-                var s = new StringBuilder($"{Surface}{(Rain != RainLevel.Sunny ? " (" + Rain + ")" : "")}, stick {Stick:F2} ({Power * 100:F0} % power), seed {Seed}, "
+                var s = new StringBuilder($"{Surface}{(Rain != RainLevel.Sunny ? " (" + Rain + ")" : "")}, "
+                    + (double.IsNaN(Feed) ? $"stick {Stick:F2} ({Power * 100:F0} % power)" : $"fed at {Feed:F2} m/s on a duty of {Power:F3}") + $", seed {Seed}, "
                     + $"{Seconds:F0} s: resting on{Resting}; tilt {MaxTilt:F0}° max, {EndTilt:F0}° at the end; {Tunnels} tunnels, {Crashes} crashes, {Lost} events lost");
                 for (int c = 0; c < 4; c++)
                 {
@@ -181,7 +186,7 @@ namespace Fpv450.Sim.Tests
             /// <summary>The run's rows every `every` s for one corner, a table.</summary>
             public string Table(int corner, double every)
             {
-                var s = new StringBuilder($"      {Ids[corner]}:     t   force N  power W  scrape Nm  tip0/tip1/tip2 mm    mass g   torque Nm    amps     rpm  wind °C  magn °C   Kt   cmd  esc   tilt°\n");
+                var s = new StringBuilder($"      {Ids[corner]}:     t   force N  power W  scrape Nm  tip0/tip1/tip2 mm    mass g   torque Nm    amps     rpm  wind °C  magn °C   Kt   cmd  esc   tilt°  groove mm\n");
                 double next = 0;
                 foreach (Sample x in Samples)
                 {
@@ -189,7 +194,7 @@ namespace Fpv450.Sim.Tests
                     next += every;
                     Corner k = x.Corners[corner];
                     s.Append($"          {x.Time,6:F2} {k.Force,8:F1} {k.Power,8:F1} {k.Scrape,9:F3} {k.Tip0,7:F1}/{k.Tip1:F1}/{k.Tip2,-6:F1} {k.Mass0 + k.Mass1 + k.Mass2,7:F2} {k.Torque,9:F3} "
-                        + $"{k.Amps,8:F1} {k.Rpm,7:F0} {k.Winding,8:F0} {k.Magnets,8:F0} {k.Kt,5:F3} {k.Command,5:F2}  {k.Esc,-5} {x.Tilt,5:F0}\n");
+                        + $"{k.Amps,8:F1} {k.Rpm,7:F0} {k.Winding,8:F0} {k.Magnets,8:F0} {k.Kt,5:F3} {k.Command,5:F2}  {k.Esc,-5} {x.Tilt,5:F0} {k.Groove,10:F1}\n");
                 }
                 return s.ToString();
             }
@@ -200,13 +205,13 @@ namespace Fpv450.Sim.Tests
                 var s = new StringBuilder("t,tilt_deg,height_m,speed_m_s");
                 foreach (string id in Ids)
                     s.Append($",{id}_force_n,{id}_power_w,{id}_scrape_nm,{id}_tip0_mm,{id}_tip1_mm,{id}_tip2_mm,{id}_mass0_g,{id}_mass1_g,{id}_mass2_g,{id}_torque_nm,{id}_amps,{id}_rpm,"
-                        + $"{id}_winding_c,{id}_magnets_c,{id}_kt,{id}_command,{id}_esc");
+                        + $"{id}_winding_c,{id}_magnets_c,{id}_kt,{id}_command,{id}_esc,{id}_groove_mm");
                 s.Append('\n');
                 foreach (Sample x in Samples)
                 {
                     s.Append(FormattableString.Invariant($"{x.Time:F3},{x.Tilt:F2},{x.Height:F4},{x.Speed:F3}"));
                     foreach (Corner k in x.Corners)
-                        s.Append(FormattableString.Invariant($",{k.Force:F3},{k.Power:F3},{k.Scrape:F5},{k.Tip0:F2},{k.Tip1:F2},{k.Tip2:F2},{k.Mass0:F4},{k.Mass1:F4},{k.Mass2:F4},{k.Torque:F5},{k.Amps:F3},{k.Rpm:F1},{k.Winding:F2},{k.Magnets:F2},{k.Kt:F5},{k.Command:F4},{k.Esc}"));
+                        s.Append(FormattableString.Invariant($",{k.Force:F3},{k.Power:F3},{k.Scrape:F5},{k.Tip0:F2},{k.Tip1:F2},{k.Tip2:F2},{k.Mass0:F4},{k.Mass1:F4},{k.Mass2:F4},{k.Torque:F5},{k.Amps:F3},{k.Rpm:F1},{k.Winding:F2},{k.Magnets:F2},{k.Kt:F5},{k.Command:F4},{k.Esc},{k.Groove:F2}"));
                     s.Append('\n');
                 }
                 return s.ToString();
@@ -233,15 +238,10 @@ namespace Fpv450.Sim.Tests
         public static Run Grind(DroneSpec spec, string surface, double stick, ulong seed, double seconds = 30, RainLevel rain = RainLevel.Sunny,
             double roll = Roll, Action<FlightSetup> edit = null, Action<FlightCore, double> stepped = null)
         {
-            FlightSetup setup = PilotSetup(spec, surface, seed, rain, roll, edit);
-            var core = new FlightCore(setup);
+            var core = new FlightCore(PilotSetup(spec, surface, seed, rain, roll, edit));
             var r = new Run { Surface = surface, Stick = stick, Power = CurvePower(stick), Seconds = seconds, Rain = rain, Seed = seed };
             int settle = (int)(SettleSeconds * 1000), arm = settle + (int)(ArmSeconds * 1000), steps = arm + (int)(seconds * 1000);
-            PropBlade blade = spec.Blade;
-            double radius = spec.Props.Diameter / 2;
-            var acc = new Corner[4];
-            for (int c = 0; c < 4; c++) acc[c] = default;
-            int n = 0;
+            var meter = new Meter(spec, core, r, steps - arm);
             var resting = new bool[core.Contacts.ShapeCount];
             for (int k = 0; k < steps; k++)
             {
@@ -249,7 +249,6 @@ namespace Fpv450.Sim.Tests
                 core.Advance(sample);
                 double t = (k + 1 - arm) / 1000.0;
                 ref readonly FlightState s = ref core.State;
-                Propulsion p = core.Propulsion;
                 stepped?.Invoke(core, t);
                 for (int i = 0; i < core.Events.Count; i++) Note(spec, core, core.Events[i], t, k >= arm, r);
                 r.Lost += core.Events.Lost;
@@ -259,10 +258,130 @@ namespace Fpv450.Sim.Tests
                     continue;
                 }
                 if (k < arm) continue;
+                meter.Step(s, core.Trace, t, k == steps - 1);
+            }
+            var names = new StringBuilder();
+            for (int i = 0; i < core.Contacts.ShapeCount; i++)
+                if (resting[i] && core.Contacts.Shape(i).Role != ContactRole.Disc) names.Append(" " + core.Contacts.Shape(i).Name);
+            r.Resting = names.Length > 0 ? names.ToString() : " nothing";
+            return r;
+        }
+
+        /// <summary>The corner whose disc a tip-in feeds: fl.</summary>
+        public const int TipCorner = 3;
+
+        /// <summary>The 1.7 kg hover's duty on a full pack, which the other three rotors fly through a tip-in: 46.00 % at 24.00 V (flightbench
+        /// --aero-validation motor-prop), the volts of the hand's 44.91 % at 24.59 V (w27_grinding.py, section 2).</summary>
+        public const double HoverDuty = 0.46;
+
+        /// <summary>How far a tip-in sinks the disc, m: the motor's can then meets the ground.</summary>
+        public const double TipDepth = 0.1;
+
+        /// <summary>fl's duty in a tip-in at a throttle stick: the idle and the rest by the pilot's curve (the hand's 0.405 at 0.4).</summary>
+        public static double Command(double stick)
+        {
+            double idle = PilotSettings().dshot_idle_value / 10000.0;
+            return idle + (1 - idle) * CurvePower(stick);
+        }
+
+        /// <summary>
+        /// The tip-in (w27-pilot-flight 1.6d, w27-grinding 2.3): the pilot's drone in a low hover, tipped over its front left arm until
+        /// fl's disc stands upright with its rim on the ground, its rotors turning; a stand then feeds it into the ground at feed (m/s)
+        /// down to TipDepth and holds it there, fl's ESC at command (0-1) and the others at the hover's duty, on a full pack. The
+        /// motors' heat, the bells, the dirt, the wear and the stones are flown; the body is not (in free flight the legs keep a rim off
+        /// flat ground to 61° of roll, and past it the drone falls in at metres a second and snaps its blades: no grind to read against
+        /// the hand). stones false takes the soil's out (the carve's own claims).
+        /// </summary>
+        public static Run TipIn(DroneSpec spec, string surface, double command, double feed, ulong seed, double seconds, bool stones = true,
+            Action<FlightSetup> edit = null, Action<FlightCore, FlightState, double> stepped = null)
+        {
+            double h = 0.5, s = Math.Sqrt(0.25); // 90° about body (1, 0, 1)/√2: fl's arm straight down
+            var tipped = new Quat(h, 0, s, Math.Sqrt(0.5));
+            Double3 up = new Double3(0, 1, 0), at = StrikeScenarios.RimInto(spec, tipped, TipCorner, default, up, 0, 0);
+            FlightSetup setup = PilotSetup(spec, surface, seed, edit: x =>
+            {
+                x.StartAttitude = tipped;
+                x.StartPosition = at;
+                x.StartPackCharge = 1;
+                if (!stones)
+                {
+                    x.Contacts.Surfaces = x.Contacts.Surfaces.Clone();
+                    for (int i = 0; i < x.Contacts.Surfaces.Surfaces.Length; i++) x.Contacts.Surfaces.Surfaces[i].Dry.StoneFraction = 0;
+                }
+                edit?.Invoke(x);
+            });
+            var core = new FlightCore(setup);
+            var r = new Run { Surface = surface, Stick = double.NaN, Power = command, Feed = feed, Seconds = seconds, Seed = seed, Resting = " a stand" };
+            var duty = new Corners { RearRight = HoverDuty, FrontRight = HoverDuty, RearLeft = HoverDuty, FrontLeft = command };
+            int free = 500, steps = free + (int)(seconds * 1000); // the rotors at their free speeds first, 0.5 s clear of the ground
+            var meter = new Meter(spec, core, r, steps - free);
+            var events = new StepEvents(StepEvents.ForContacts(core.Contacts.ShapeCount));
+            FlightState now = core.State;
+            now.Armed = true;
+            now.Attitude = tipped;
+            for (int c = 0; c < 4; c++)
+            {
+                now.EscCommand[c] = duty[c];
+                now.RotorSpeed[c] = 7768 * Math.PI / 30;
+            }
+            for (int k = 1 - free; k <= steps - free; k++)
+            {
+                double t = k / 1000.0, sunk = k < 0 ? -0.001 : Math.Min(feed * t, TipDepth);
+                now.BladeStrikes = default;
+                Corners angles = now.RotorAngle;
+                Propulsion p = core.Propulsion;
+                p.BeginStep(now);
+                var loads = new RotorLoads();
+                for (int j = 0; j < Control.FlightController.LoopsPerStep; j++) p.SubStep(ref now, duty, true, Control.FlightController.LoopDt, ref loads);
+                events.Clear();
+                Double3 force = default, moment = default;
+                StepTrace trace = default;
+                core.Contacts.Forces(ref now, core.Body, ref force, ref moment, ref trace, events);
+                FlightState was = now;
+                now.Position = at - up * sunk;
+                now.Velocity = k > 0 && sunk < TipDepth ? up * -feed : default;
+                now.Attitude = tipped;
+                now.BodyRate = default;
+                now.Step++;
+                core.Contacts.Sense(was, ref now, events);
+                core.Strikes.Apply(angles, ref now, core.Body, events);
+                core.Strikes.Trace(ref trace);
+                now.Velocity = k > 0 && sunk < TipDepth ? up * -feed : default;
+                now.BodyRate = default;
+                stepped?.Invoke(core, now, t);
+                for (int i = 0; i < events.Count; i++) Note(spec, core, events[i], t, k > 0, r);
+                r.Lost += events.Lost;
+                if (k > 0) meter.Step(now, trace, t, k == steps - free);
+            }
+            return r;
+        }
+
+        // A run's rows and means: a step's state and trace into each corner's sums, a Sample every 10 ms and at the last step.
+        sealed class Meter
+        {
+            readonly FlightCore core;
+            readonly Run r;
+            readonly PropBlade blade;
+            readonly double radius;
+            readonly int steps;
+            readonly Corner[] acc = new Corner[4];
+            int n;
+
+            public Meter(DroneSpec spec, FlightCore core, Run r, int steps)
+            {
+                this.core = core;
+                this.r = r;
+                this.steps = steps;
+                blade = spec.Blade;
+                radius = spec.Props.Diameter / 2;
+            }
+
+            public void Step(in FlightState s, in StepTrace tr, double t, bool last)
+            {
+                Propulsion p = core.Propulsion;
                 double tilt = Math.Acos(Math.Max(-1, Math.Min(1, s.Attitude.Rotate(new Double3(0, 1, 0)).Y))) * 180 / Math.PI;
                 r.MaxTilt = Math.Max(r.MaxTilt, tilt);
                 r.EndTilt = tilt;
-                StepTrace tr = core.Trace;
                 for (int c = 0; c < 4; c++)
                 {
                     double force = 0, energy = 0;
@@ -282,14 +401,14 @@ namespace Fpv450.Sim.Tests
                     acc[c].Amps += amps;
                     acc[c].Rpm += s.RotorSpeed[c] * 30 / Math.PI;
                     acc[c].Command += s.EscCommand[c];
-                    r.MeanAmps[c] += amps / (steps - arm);
+                    r.MeanAmps[c] += amps / steps;
                     if (core.Contacts.Health != null)
                     {
                         r.PeakWinding[c] = Math.Max(r.PeakWinding[c], core.Contacts.Health.WindingTemperature(c));
                         r.PeakMagnets[c] = Math.Max(r.PeakMagnets[c], core.Contacts.Health.StatorTemperature(c));
                     }
                 }
-                if (++n < 10 && k < steps - 1) continue;
+                if (++n < 10 && !last) return;
                 var row = new Sample { Time = t, Corners = new Corner[4], Tilt = tilt, Height = s.Position.Y, Speed = s.Velocity.Length() };
                 for (int c = 0; c < 4; c++)
                 {
@@ -315,17 +434,13 @@ namespace Fpv450.Sim.Tests
                     int bit = 1 << c, state = h != null ? h.State(c) : 0;
                     x.Esc = (p.Failed & bit) != 0 ? "fail" : (p.Bound & bit) != 0 ? "bound" : s.RotorSpeed[c] == 0 && s.EscCommand[c] > 0.1 ? "jam"
                         : state == MotorHealth.Shorted ? "short" : "run";
+                    x.Groove = tr.GrooveDepth[c] * 1e3;
                     row.Corners[c] = x;
                     acc[c] = default;
                 }
                 r.Samples.Add(row);
                 n = 0;
             }
-            var names = new StringBuilder();
-            for (int i = 0; i < core.Contacts.ShapeCount; i++)
-                if (resting[i] && core.Contacts.Shape(i).Role != ContactRole.Disc) names.Append(" " + core.Contacts.Shape(i).Name);
-            r.Resting = names.Length > 0 ? names.ToString() : " nothing";
-            return r;
         }
 
         /// <summary>A blade's mass left, kg: its stations inside its tip on their chord shares (DamagedRotor's material law).</summary>
