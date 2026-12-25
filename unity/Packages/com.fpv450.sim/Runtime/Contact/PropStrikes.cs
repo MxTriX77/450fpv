@@ -1151,7 +1151,7 @@ namespace Fpv450.Sim.Contact
             if (!_stoneLaw)
             {
                 hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin);
-                if (!hit.Bounce) hit.Nick = 0.5 * ms * u * u / crush;
+                hit.Nick = 0.5 * ms * u * u / crush; // model 133's: a bounce leaves it too where its break stops the rotor (Stone)
                 return hit;
             }
             double chi = blade.ChordShare[k];
