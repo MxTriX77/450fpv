@@ -54,7 +54,7 @@ namespace Fpv450.Replay
             {
                 // Before any flight is made: its wind's worker, its log's host block and its thread read the policy.
                 FlightPacing pacing = HostPacing.Use();
-                if (pacing.Parks) Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
+                if (HostPacing.Chosen) Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
                 if (args.Length >= 2 && args[0] == "--summary") return Summary(args[1]);
                 if (args.Length >= 2 && args[0] == "--record") return Record(args);
                 if (args.Length >= 1 && !args[0].StartsWith("--", StringComparison.Ordinal)) return Replay(args);

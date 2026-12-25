@@ -138,8 +138,8 @@ namespace Fpv450.App.Session
     /// - **arms and disarms** by the flight controller's own rules (the switch on with the throttle low)
     /// - **runs** on the flight thread (FlightScheduler) under the 1 ms timer period, which the session holds while it
     ///   lives, paced by the host's policy (HostPacing.Use as the session is made: Spin, or Park on the host's wait,
-    ///   r2-flight-threads 2.01); Pause stops the stepping and Resume goes on with every later step's host time moved by the pause, logged
-    ///   as a Pause hitch. A radio lost during the pause is the failsafe in force for the first RC frame after it, even
+    ///   r2-flight-threads 2.01); Pause stops the stepping and Resume goes on with every later step's host time moved
+    ///   by the pause, logged as a Pause hitch. A radio lost during the pause is the failsafe in force for the first RC frame after it, even
     ///   when plugged back in before Resume, so the log has it with its stamp and an armed drone disarms; the pilot's end
     ///   of a paused flight runs that frame first
     /// - **ends only by the pilot** (D-063): Restart, EndFlight and Dispose. A crash, an upside-down rest, the failsafe

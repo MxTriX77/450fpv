@@ -20,10 +20,12 @@ namespace Fpv450.App.Session
         public const string Default = "spin";
 
         /// <summary>Puts the policy the environment asks for in force (FlightPacing.Current) and returns it. Park asked of a host
-        /// with no wait (WindowsWait.Instance null) is Spin, and its name says so.</summary>
+        /// with no wait (WindowsWait.Instance null) is Spin, and its name says so. The OS is asked for its timer only when Park
+        /// is asked for.</summary>
         public static FlightPacing Use()
         {
-            FlightPacing pacing = Parse(Environment.GetEnvironmentVariable(Variable), WindowsWait.Instance);
+            string asked = Asked();
+            FlightPacing pacing = Parse(asked, asked.StartsWith("park", StringComparison.Ordinal) ? WindowsWait.Instance : null);
             FlightPacing.Current = pacing;
             return pacing;
         }
@@ -31,7 +33,7 @@ namespace Fpv450.App.Session
         /// <summary>The policy text asks for on a host whose wait is wait (null for none).</summary>
         public static FlightPacing Parse(string text, IHostWait wait)
         {
-            text = string.IsNullOrWhiteSpace(text) ? Default : text.Trim().ToLowerInvariant();
+            text = Normal(text);
             if (text == "park") return FlightPacing.Park(wait);
             if (text.StartsWith("park:", StringComparison.Ordinal)
                 && long.TryParse(text.Substring(5), NumberStyles.None, CultureInfo.InvariantCulture, out long spinUs))
@@ -39,13 +41,20 @@ namespace Fpv450.App.Session
             return FlightPacing.Spin;
         }
 
-        /// <summary>What a host prints of its pacing: the policy in force, and that Park was asked of a host that cannot wait.</summary>
+        /// <summary>What a host prints of its pacing: the policy in force, and why Park is not when it was asked for.</summary>
         public static string Describe(FlightPacing pacing)
         {
-            string asked = Environment.GetEnvironmentVariable(Variable);
-            bool park = asked != null && asked.Trim().StartsWith("park", StringComparison.OrdinalIgnoreCase);
-            return pacing.Name + (park && !pacing.Parks ? " (park was asked: this host has no wait for it)" : "");
+            if (pacing.Parks || !Asked().StartsWith("park", StringComparison.Ordinal)) return pacing.Name;
+            return pacing.Name + (WindowsWait.Instance == null ? " (park was asked: this host has no wait for it)"
+                : " (park was asked with a spin that is not a count of microseconds)");
         }
+
+        /// <summary>Whether the environment asks for a policy at all: a tool then prints the one in force.</summary>
+        public static bool Chosen => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable));
+
+        static string Asked() => Normal(Environment.GetEnvironmentVariable(Variable));
+
+        static string Normal(string text) => string.IsNullOrWhiteSpace(text) ? Default : text.Trim().ToLowerInvariant();
     }
 
     /// <summary>
