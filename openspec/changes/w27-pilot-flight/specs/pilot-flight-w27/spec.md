@@ -130,15 +130,19 @@ A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2a
 - **THEN** the blade's strengths are 1.83, 1.75, 1.58 and 1.00 times the sheet's
 
 ### Requirement: A soil's stones nick, chip or break a blade by their size
-A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swept segment's area, act for its own time m·u/F, and chip or nick the blade through the reach's law. A station nicked or worn through SHALL sever the blade there (the note's section 2).
+A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swept segment's area and bend the blade through the reach's law, held to the lesser of two bounds: the moment its speed imposes on the section it strikes, u·√(EI·ρA), carried inboard by the taper; and its energy, the bending from the hit inward holding at most ½·m·u². It SHALL nick the edge only until the edge, giving way, and the stone share a speed. A station nicked or worn through SHALL sever the blade there (the note's section 2).
 
 #### Scenario: A field's stone nicks the edge
 - **WHEN** a 3.5 mm stone is met at 5,315 rpm at 0.989, 0.966, 0.921 and 0.876 R
-- **THEN** it chips the apex at 125.6 mm from the first, and from the others leaves nicks of 0.21, 0.12 and 0.09 mm with the blade whole. On the groove's model the same stones break the blade at 17.0, 34.1 and 39.8 mm, which is the known-wrong
+- **THEN** the blade is whole, its apex at 0.98 of its mean strength, with nicks of 0.030, 0.080, 0.079 and 0.067 mm. At 7,768 rpm the first chips the apex at 125.6 mm. On the groove's model the last three break the blade at 17.0, 34.1 and 39.8 mm; on model 133 the first chips the apex at 5,315 rpm and the nicks are 0.44, 0.22, 0.13 and 0.09 mm, which are the known-wrongs
 
-#### Scenario: A track's stone breaks the blade where it hits
-- **WHEN** an 11 mm stone is met at 5,315 rpm at 0.966, 0.944, 0.921 and 0.876 R
-- **THEN** the blade breaks at 122.7, 117.0, 114.1 and 108.4 mm
+#### Scenario: A track's stone nicks a grinding blade and breaks a fast one where it hits
+- **WHEN** an 11 mm stone is met at 0.944, 0.921 and 0.876 R, at 5,315 rpm and at 7,768 rpm
+- **THEN** at 5,315 rpm the blade holds at 0.83, 0.83 and 0.80 of its mean strength with nicks of 0.05 to 0.09 mm, and at 7,768 rpm it breaks at 117.0, 114.1 and 108.4 mm. The least speed that breaks it at 118 mm is 79.0 m/s, and to 7,768 rpm no hit breaks it more than 9.6 mm inboard. On model 133 it breaks at both speeds, at half of the least speed, and up to 63.5 mm inboard, which is the known-wrong
+
+#### Scenario: A stone brings no more than its energy
+- **WHEN** an 11 mm stone bounces off a mid-span section at 21.6 m/s, and one is met at 72.6 mm at 9,250 rpm by a blade at 0.88 of its strength
+- **THEN** the first bends the blade to 0.28–0.32 of its strength, and the second to 0.95 with the blade whole. On model 133 the first breaks it 11 to 15 mm inboard, and by its speed alone the second would break it at the root, which are the known-wrongs
 
 #### Scenario: A grind outlives a field's stones
 - **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
