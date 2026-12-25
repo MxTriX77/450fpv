@@ -35,6 +35,67 @@ namespace Fpv450.Sim.Flight
     }
 
     /// <summary>
+    /// An ESC firmware's power rules for the motor it drives (w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md
+    /// section 3.2; Propulsion flies them): its start, its duty limit by speed, and its stall restarts and stop. Published, read
+    /// from each source: BLHeli_S 16.7 (bitdump/BLHeli, BLHeli_S SiLabs/BLHeli_S.asm) and Bluejay 0.21.0 (bird-sanctuary/bluejay at
+    /// v0.21.0, src/Bluejay.asm and src/Modules/), with that file's line numbers. The limits are the firmware's own registers, of
+    /// 255. drone.json's esc_disarm names the family (Of), and the header's tag 49 records every value.
+    /// </summary>
+    public sealed class EscFirmware
+    {
+        /// <summary>Pwm_Limit_Beg, of 255: the most duty in a start, and the floor of the limit by speed. BLHeli_S 25
+        /// (set_startup_pwm, 1889, at its startup power 9); Bluejay 5 (Pgm_Startup_Power_Max, 173).</summary>
+        public int StartLimit;
+
+        /// <summary>The run's limit by speed, of 255: RunSlope × (255 div H), H the high byte of Comm_Period4x
+        /// (set_pwm_limit_low_rpm, BLHeli_S 1681-1714; Power.asm). Both 9 by default.</summary>
+        public int RunSlope;
+
+        /// <summary>The initial run's limit by speed: InitialSlope × (InitialNumerator div H). BLHeli_S 5 and 255 (1697-1698);
+        /// Bluejay 9 and 127 (Power.asm).</summary>
+        public int InitialNumerator, InitialSlope;
+
+        /// <summary>What Pwm_Limit climbs by an electrical revolution of the initial run, of 255: BLHeli_S 16
+        /// (check_voltage_start, 1858-1867); Bluejay 0, held at StartLimit until the start is over (942-954).</summary>
+        public int StartRamp;
+
+        /// <summary>The start's commutations: the startup's 24 ("subb A, #24"), then the initial run's 12 electrical revolutions of
+        /// 6 (Initial_Run_Rot_Cntd).</summary>
+        public int StartupCommutations, InitialCommutations;
+
+        /// <summary>The longest a commutation waits for its zero cross, s (derived from the timers, Timing.asm 540-557 and 693-734,
+        /// the same waits in BLHeli_S's wait_before_zc_scan and comp_check_timeout): in the startup and the initial run it then
+        /// commutates blind; in the run it is a timeout.</summary>
+        public double StartupTimeout, InitialTimeout, RunTimeout;
+
+        /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107).</summary>
+        public int FailedStarts;
+
+        /// <summary>Whether a running rotor lost counts as one: BLHeli_S's run_to_wait_for_power_on_fail (4546-4547) does, Bluejay's
+        /// exit_run_mode_on_timeout (1033-1035) only a motor that never ran.</summary>
+        public bool CountsLostRuns;
+
+        /// <summary>The power off between a stall and the next start, s: BLHeli_S 0.21 (100 ms, then wait_for_power_on's 10 and
+        /// 100 ms, 4555-4564), Bluejay 0.1 (wait100ms, 1084).</summary>
+        public double RestartPause;
+
+        /// <summary>The firmware behind a disarm rule (one value, drone.json's esc_disarm, names both), or null for Freewheel, which
+        /// names none: a motor without it is driven at the controller's duty whatever its speed, model 124's.</summary>
+        public static EscFirmware Of(EscDisarm rule)
+        {
+            if (rule == EscDisarm.Freewheel) return null;
+            bool blheli = rule == EscDisarm.BlheliS || rule == EscDisarm.BlheliSBrakeOnStop;
+            return new EscFirmware
+            {
+                StartLimit = blheli ? 25 : 5, RunSlope = 9, InitialNumerator = blheli ? 255 : 127, InitialSlope = blheli ? 5 : 9,
+                StartRamp = blheli ? 16 : 0, StartupCommutations = 24, InitialCommutations = 72,
+                StartupTimeout = 0.02662, InitialTimeout = 0.01331, RunTimeout = 0.02144,
+                FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1,
+            };
+        }
+    }
+
+    /// <summary>
     /// One motor and its rotor, at a corner in Betaflight's Quad X order (Corners): a DC motor seen through its ESC
     /// (Propulsion), whose first-order lag τ_m = J / (Kt·Ke/R + ∂Q/∂ω) follows from these constants and the load.
     /// </summary>
@@ -663,7 +724,10 @@ namespace Fpv450.Sim.Flight
             props.InflowAdvanceRatio = (double[])Props.InflowAdvanceRatio.Clone();
             props.InflowThrustRatio = (double[])Props.InflowThrustRatio.Clone();
             props.InflowTorqueRatio = (double[])Props.InflowTorqueRatio.Clone();
-            return new PropulsionSpec { Motors = (DroneMotor[])Motors.Clone(), Props = props, Packs = packs, Rotor = BuildRotor() };
+            return new PropulsionSpec
+            {
+                Motors = (DroneMotor[])Motors.Clone(), Props = props, Packs = packs, Rotor = BuildRotor(), Esc = EscFirmware.Of(Motors[0].EscDisarm),
+            };
         }
 
         /// <summary>The props' blades as elements (DamagedRotorSpec, p7f-damage 1.2): props.blade with the flapping's sections
@@ -1306,6 +1370,8 @@ namespace Fpv450.Sim.Flight
                     withInternals++;
                 }
                 if (withInternals != 0 && withInternals != list.Items.Count) Fail("motors", "internals go on all four motors or on none");
+                for (int i = 1; i < 4; i++)
+                    if (motors[i].EscDisarm != motors[0].EscDisarm) { Fail("motors", "esc_disarm is the same on all four motors: the 4-in-1 runs one firmware"); break; }
                 // The diagonal pairs spin alike and the two pairs oppositely, so the rotor torques cancel at hover.
                 if (System.Array.IndexOf(spins, null) < 0
                     && !(spins[0] == spins[3] && spins[1] == spins[2] && spins[0] != spins[1]))
