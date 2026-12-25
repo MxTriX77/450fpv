@@ -87,9 +87,9 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** bit-identical
   - **Proof:** simbench before and after · P-sim · `flightbench --replay-step <log> --phases` (it flies a wrapped world)
   - **Waits:** 2.15, 2.48
-- [ ] 2.50 [physics-engineer] Cut the steady cost of the stems the parts push (D-179, `r2-weak-pc`). First a scratch probe, never committed, splits the phase into the shape pass, the cache scan, the bend loop and the cache rebuild; then the largest part is cut with the same stems made active in the same order. Stop with a report if no part is worth more than a tenth of the phase. Verify: every pinned hash equal, base against head (the heavy start's records included); `flightbench --contact-cost 10 5` alternated three times shows the phase's mean and p99.
+- [x] 2.50 [physics-engineer] Cut the steady cost of the stems the parts push (D-179, `r2-weak-pc`). First a scratch probe, never committed, splits the phase into the shape pass, the cache scan, the bend loop and the cache rebuild; then the largest part is cut with the same stems made active in the same order. Stop with a report if no part is worth more than a tenth of the phase. Verify: every pinned hash equal, base against head (the heavy start's records included); `flightbench --contact-cost 10 5` alternated three times shows the phase's mean and p99.
   - **Who:** F · Complex · M
-  - **Files:** `sim/Contact/PartStems.cs` only (`PropStems.cs` if the begin phase's share is taken too); every member keeps its name (the class is a partial with `PropStrikes.cs`, which w27 holds)
+  - **Files:** `sim/Contact/PartStems.cs` only (`PropStems.cs` if the begin phase's share is taken too); every member keeps its name (the class is a partial with `PropStrikes.cs`, which w27 holds); the unit's own test, `simtests/PartStemCellTests.cs`
   - **Risk:** bit-identical, or not merged. Two earlier attempts did not pay: read `w16-plants-in-the-air`'s design first
   - **Proof:** measured 2026-12-25: the phase is 38.1 % of the heavy start's mean step and 163 µs of its p99
   - **Waits:** nothing

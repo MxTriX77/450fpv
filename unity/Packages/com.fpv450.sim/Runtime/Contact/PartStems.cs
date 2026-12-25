@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Tether;
 using Fpv450.Sim.World;
@@ -64,6 +65,12 @@ namespace Fpv450.Sim.Contact
 
         const int ShortEntries = 5, PartCacheSize = 4096, ActiveMax = 2048, PartGroups = 5, BodyGroup = 4;
 
+        /// <summary>The parts' cells: a side of the grid over the parts' bounds in x–z, and the growth its cells hold for a
+        /// link as it leans now, m (numerical: a 20 mm stem's half thickness; a thicker link asks every mass).</summary>
+        const int GridCells = 8;
+
+        const double GridGrow = 0.01;
+
         /// <summary>The parts' stems' and leaves' push on a group this step (the four legs in Corners' order: a corner's supports,
         /// skid half and leg tube; then the body, its resting blades among it): the force, world N; the stems touching it; the
         /// leaves' share of the force, world N.</summary>
@@ -88,6 +95,18 @@ namespace Fpv450.Sim.Contact
         /// and the leaves none (model 103's contacts; ContactSpec.PartStems off is the same, and what a log without entry 34 flew).</summary>
         public bool PartPush = true;
 
+        /// <summary>The parts' cells' switch, for a test's comparison only (a flight never sets it): off, a link asks every mass,
+        /// as before r2-step-speed 2.50, and each mass whose bounds it meets is looked for in the cells' answer
+        /// (PartCellMisses). On or off the step is the same bit for bit (PartStemCellTests).</summary>
+        public bool PartCells = true;
+
+        /// <summary>Whether the last step's cells held its masses (stems near, a bit a mass).</summary>
+        public bool PartCellsHeld => _gOn;
+
+        /// <summary>With PartCells off: the masses a link's bounds met that the cells' answer for that link left out, so far.
+        /// The cells are whole (Near) exactly when this stays 0.</summary>
+        public long PartCellMisses { get; private set; }
+
 
         bool _partsOn;
         double _droneReach;
@@ -100,6 +119,19 @@ namespace Fpv450.Sim.Contact
         bool[] _mOn;
         int[] _massStart, _massShapes;
         int _masses;
+
+        // The parts' masses by cell (r2-step-speed 2.50): a grid over the parts' bounds grown by the scan's reach in x–z (its
+        // corner and its cells per metre), each cell the masses whose bounds enter it, a bit a mass: grown by GridGrow (_gMask,
+        // for a link as it leans now) and by the scan's reach (_gWide, _gReach, for the scan's natural links); on while it
+        // holds this step's masses. A link asks the masses of its own cells alone (Near), in their order.
+        readonly ulong[] _gMask = new ulong[GridCells * GridCells], _gWide = new ulong[GridCells * GridCells];
+        double _gX, _gZ, _gPerX, _gPerZ, _gReach;
+        bool _gOn;
+
+        // The lowest set bit's index of a power of two p is _gLowest[(p · DeBruijn) >> 58] (as MapWorld's; a flight's own table,
+        // filled at setup, so no step first touches a static one).
+        const ulong DeBruijn = 0x03F79D71B4CB0A89UL;
+        readonly byte[] _gLowest = new byte[64];
 
         // The parts' cache: the stems that can reach the drone's lowest point, their natural links' tips, its centre and that point.
         readonly Stalk[] _pStalk = new Stalk[PartCacheSize];
@@ -183,6 +215,7 @@ namespace Fpv450.Sim.Contact
             for (int m = 0; m < _masses; m++) _massStart[m + 1] += _massStart[m];
             var fill = new int[_masses];
             for (int i = 0; i < n; i++) _massShapes[_massStart[_massOf[i]] + fill[_massOf[i]]++] = i;
+            for (int b = 0; b < 64; b++) _gLowest[((1UL << b) * DeBruijn) >> 58] = (byte)b;
             _partsOn = _stemsOn && _spec.PartStems;
         }
 
@@ -400,6 +433,7 @@ namespace Fpv450.Sim.Contact
             for (int g = 0; g < PartGroups; g++) PartLast[g] = default;
             if (!_partsOn || !PartPush) return;
             long step = now.Step;
+            _gOn = false;
             Double3 lo = new Double3(double.PositiveInfinity, double.PositiveInfinity, double.PositiveInfinity), hi = lo * -1;
             double grow = 0;
             for (int m = 0; m < _masses; m++) _mOn[m] = false;
@@ -453,6 +487,7 @@ namespace Fpv450.Sim.Contact
             // length is its reach.
             double reach = grow + 0.01; // the parts' largest radius and a thick stem's half diameter
             double R2 = _radius * _radius;
+            if (_pCount > 0 || _aCount > 0) Cells(lo, hi, reach);
             for (int e = 0; e < _pCount; e++)
             {
                 ref Stalk k = ref _pStalk[e];
@@ -464,10 +499,17 @@ namespace Fpv450.Sim.Contact
                     double hx = k.Base.X - _hubXZ[c].X, hz = k.Base.Z - _hubXZ[c].Z;
                     if (_discOf[c] >= 0 && hx * hx + hz * hz <= R2) around = reach + k.Length;
                 }
-                if (DetMath.Max(k.Base.X, tip.X) < lo.X - around || DetMath.Min(k.Base.X, tip.X) > hi.X + around) continue;
-                if (DetMath.Max(k.Base.Z, tip.Z) < lo.Z - around || DetMath.Min(k.Base.Z, tip.Z) > hi.Z + around) continue;
-                bool any = false;
-                for (int mp = 0; mp < _masses && !any; mp++) any = _mOn[mp] && Overlaps(k.Base, tip, _mLo[mp], _mHi[mp], around);
+                Double3 least = Min(k.Base, tip), most = Max(k.Base, tip);
+                if (most.X < lo.X - around || least.X > hi.X + around) continue;
+                if (most.Z < lo.Z - around || least.Z > hi.Z + around) continue;
+                bool any = false, grid = _gOn && around <= _gReach, cells = grid && PartCells;
+                ulong ask = grid ? Near(_gWide, least, most) : 0;
+                int mp = -1;
+                while (!any && Next(cells, ref ask, ref mp))
+                {
+                    any = _mOn[mp] && Reaches(least, most, _mLo[mp], _mHi[mp], around);
+                    if (any && grid && !cells && (ask >> mp & 1) == 0) PartCellMisses++;
+                }
                 if (!any) continue;
                 // Its lean now: its state's if it has one (the jet's, or as the parts left it), else its natural one.
                 int s = Find(k.Id);
@@ -546,13 +588,18 @@ namespace Fpv450.Sim.Contact
         // Whether a link base–tip of half thickness half meets any part now.
         bool Meets(Double3 basePoint, Double3 tip, double half)
         {
-            for (int mp = 0; mp < _masses; mp++)
+            Double3 least = Min(basePoint, tip), most = Max(basePoint, tip);
+            bool grid = _gOn && half <= GridGrow, cells = grid && PartCells;
+            ulong near = grid ? Near(_gMask, least, most) : 0;
+            int mp = -1;
+            while (Next(cells, ref near, ref mp))
             {
-                if (!_mOn[mp] || !Overlaps(basePoint, tip, _mLo[mp], _mHi[mp], half)) continue;
+                if (!_mOn[mp] || !Reaches(least, most, _mLo[mp], _mHi[mp], half)) continue;
+                if (grid && !cells && (near >> mp & 1) == 0) PartCellMisses++;
                 for (int at = _massStart[mp]; at < _massStart[mp + 1]; at++)
                 {
                     int i = _massShapes[at];
-                    if (!_pOn[i] || !Overlaps(basePoint, tip, _pLo[i], _pHi[i], half)) continue;
+                    if (!_pOn[i] || !Reaches(least, most, _pLo[i], _pHi[i], half)) continue;
                     double re = _pR[i] + half;
                     if (FiberContacts.SegmentSegment(basePoint, tip, _pA[i], _pB[i], out _, out _) < re * re) return true;
                 }
@@ -629,17 +676,22 @@ namespace Fpv450.Sim.Contact
             // Each part its link meets moves it out (a few passes, so a stem between two parts settles where it can); the moves
             // summed per part.
             int hits = 0;
-            Link(k, len, bx, bz, out Double3 tip, out Double3 axis);
+            Link(k, len, bx, bz, out Double3 tip, out Double3 axis, out double linkPhi, out double linkX, out double linkZ, out double linkSin, out double linkCos);
+            Double3 least = Min(k.Base, tip), most = Max(k.Base, tip);
+            bool grid = _gOn && half <= GridGrow, cells = grid && PartCells;
             for (int pass = 0; pass < ProjectionPasses; pass++)
             {
                 bool moved = false;
-                for (int mp = 0; mp < _masses; mp++)
+                ulong near = grid ? Near(_gMask, least, most) : 0;
+                int mp = -1;
+                while (Next(cells, ref near, ref mp))
                 {
-                    if (!_mOn[mp] || !Overlaps(k.Base, tip, _mLo[mp], _mHi[mp], half)) continue;
+                    if (!_mOn[mp] || !Reaches(least, most, _mLo[mp], _mHi[mp], half)) continue;
+                    if (grid && !cells && (near >> mp & 1) == 0) PartCellMisses++;
                     for (int at = _massStart[mp]; at < _massStart[mp + 1]; at++)
                     {
                         int i = _massShapes[at];
-                        if (!_pOn[i] || !Overlaps(k.Base, tip, _pLo[i], _pHi[i], half)) continue;
+                        if (!_pOn[i] || !Reaches(least, most, _pLo[i], _pHi[i], half)) continue;
                         double re = _pR[i] + half;
                         double d2 = FiberContacts.SegmentSegment(k.Base, tip, _pA[i], _pB[i], out double u, out double w);
                         if (!(d2 < re * re)) continue;
@@ -668,14 +720,17 @@ namespace Fpv450.Sim.Contact
                         double along = Double3.Dot(n, axis);
                         Double3 across = n - axis * along;
                         double w2 = Double3.Dot(across, across);
-                        Turn(bx, bz, s, across * (push / DetMath.Max(w2, LeastAcross * LeastAcross)), out double dbx, out double dbz);
+                        Turn(linkPhi, linkX, linkZ, linkSin, linkCos, s, across * (push / DetMath.Max(w2, LeastAcross * LeastAcross)), out double dbx, out double dbz);
                         double nbx = bx + dbx, nbz = bz + dbz;
                         Clamp(ref nbx, ref nbz);
                         dbx = nbx - bx;
                         dbz = nbz - bz;
                         bx = nbx;
                         bz = nbz;
-                        Link(k, len, bx, bz, out tip, out axis);
+                        Link(k, len, bx, bz, out tip, out axis, out linkPhi, out linkX, out linkZ, out linkSin, out linkCos);
+                        least = Min(k.Base, tip);
+                        most = Max(k.Base, tip);
+                        if (grid) near = Near(_gMask, least, most) & (ulong.MaxValue << mp << 1); // the masses after this one, at the link now
                         moved = true;
                         int h = 0;
                         while (h < hits && _hPart[h] != i) h++;
@@ -768,15 +823,23 @@ namespace Fpv450.Sim.Contact
         }
 
         // A stem's link at the lean (bx, bz): its tip and axis.
-        static void Link(in Stalk k, double len, double bx, double bz, out Double3 tip, out Double3 axis)
+        static void Link(in Stalk k, double len, double bx, double bz, out Double3 tip, out Double3 axis) =>
+            Link(k, len, bx, bz, out tip, out axis, out _, out _, out _, out _, out _);
+
+        // The link, and the lean's frame it was taken in (φ, its way ê, sin φ, cos φ), which a turn at that lean takes as they
+        // are (r2-step-speed 2.50: the same root, quotients and SinCos, once a lean).
+        static void Link(in Stalk k, double len, double bx, double bz, out Double3 tip, out Double3 axis, out double phi, out double ex, out double ez,
+            out double sp, out double cp)
         {
-            double phi = DetMath.Sqrt(bx * bx + bz * bz), ex = k.Lean.X, ez = k.Lean.Z;
+            phi = DetMath.Sqrt(bx * bx + bz * bz);
+            ex = k.Lean.X;
+            ez = k.Lean.Z;
             if (phi > 1e-12)
             {
                 ex = bx / phi;
                 ez = bz / phi;
             }
-            DetMath.SinCos(phi, out double sp, out double cp);
+            DetMath.SinCos(phi, out sp, out cp);
             axis = new Double3(ex * sp, cp, ez * sp);
             tip = k.Base + axis * len;
         }
@@ -785,15 +848,25 @@ namespace Fpv450.Sim.Contact
         // way it moves s·(cos φ·ê, −sin φ) a radian, across it s·(sin φ/φ)·ê⊥ (upright, s·Δb).
         static void Turn(double bx, double bz, double s, Double3 move, out double dbx, out double dbz)
         {
-            double phi = DetMath.Sqrt(bx * bx + bz * bz);
+            double phi = DetMath.Sqrt(bx * bx + bz * bz), ex = 0, ez = 0, sp = 0, cp = 0;
+            if (phi > 1e-9)
+            {
+                ex = bx / phi;
+                ez = bz / phi;
+                DetMath.SinCos(phi, out sp, out cp);
+            }
+            Turn(phi, ex, ez, sp, cp, s, move, out dbx, out dbz);
+        }
+
+        // The turn in the lean's frame as Link took it (past 1e-9 rad its way is the lean over φ, which is Link's own past 1e-12).
+        static void Turn(double phi, double ex, double ez, double sp, double cp, double s, Double3 move, out double dbx, out double dbz)
+        {
             if (!(phi > 1e-9))
             {
                 dbx = move.X / s;
                 dbz = move.Z / s;
                 return;
             }
-            double ex = bx / phi, ez = bz / phi;
-            DetMath.SinCos(phi, out double sp, out double cp);
             double dphi = (move.X * cp * ex - move.Y * sp + move.Z * cp * ez) / s;
             double dpsi = (-move.X * ez + move.Z * ex) / s * (phi / sp);
             dbx = dphi * ex - dpsi * ez;
@@ -801,9 +874,85 @@ namespace Fpv450.Sim.Contact
         }
 
         // A link's bounds grown by grow against a box.
-        static bool Overlaps(Double3 a, Double3 b, Double3 lo, Double3 hi, double grow) =>
-            !(DetMath.Max(a.X, b.X) < lo.X - grow || DetMath.Min(a.X, b.X) > hi.X + grow || DetMath.Max(a.Y, b.Y) < lo.Y - grow
-              || DetMath.Min(a.Y, b.Y) > hi.Y + grow || DetMath.Max(a.Z, b.Z) < lo.Z - grow || DetMath.Min(a.Z, b.Z) > hi.Z + grow);
+        static bool Overlaps(Double3 a, Double3 b, Double3 lo, Double3 hi, double grow) => Reaches(Min(a, b), Max(a, b), lo, hi, grow);
+
+        // Overlaps on a link's own bounds, taken once a link (least and most: Min and Max of its base and its tip, in that
+        // order): the same comparisons of the same values, with no end and no box copied (r2-step-speed 2.50).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool Reaches(in Double3 least, in Double3 most, in Double3 lo, in Double3 hi, double grow) =>
+            !(most.X < lo.X - grow || least.X > hi.X + grow || most.Y < lo.Y - grow || least.Y > hi.Y + grow || most.Z < lo.Z - grow
+              || least.Z > hi.Z + grow);
+
+        // The grid over the parts' masses now (their bounds lo to hi, the scan's reach): each mass's bit in every cell its
+        // bounds enter, grown by GridGrow and by reach. Off, so that every mass is asked, when a bit a mass cannot hold them
+        // or the bounds have no size to divide.
+        void Cells(Double3 lo, Double3 hi, double reach)
+        {
+            double x = lo.X - reach, z = lo.Z - reach, perX = GridCells / (hi.X + reach - x), perZ = GridCells / (hi.Z + reach - z);
+            if (_masses > 64 || !(perX > 0 && perX < double.PositiveInfinity && perZ > 0 && perZ < double.PositiveInfinity)) return;
+            _gX = x;
+            _gZ = z;
+            _gPerX = perX;
+            _gPerZ = perZ;
+            _gReach = reach;
+            Array.Clear(_gMask, 0, _gMask.Length);
+            Array.Clear(_gWide, 0, _gWide.Length);
+            for (int mp = 0; mp < _masses; mp++)
+            {
+                if (!_mOn[mp]) continue;
+                Mark(_gMask, mp, GridGrow);
+                Mark(_gWide, mp, reach);
+            }
+            _gOn = true;
+        }
+
+        // Mass mp's bit into every cell of masks that its bounds grown by grow enter.
+        void Mark(ulong[] masks, int mp, double grow)
+        {
+            int x0 = Cell((_mLo[mp].X - grow - _gX) * _gPerX, 0), x1 = Cell((_mHi[mp].X + grow - _gX) * _gPerX, GridCells - 1);
+            int z0 = Cell((_mLo[mp].Z - grow - _gZ) * _gPerZ, 0), z1 = Cell((_mHi[mp].Z + grow - _gZ) * _gPerZ, GridCells - 1);
+            if (x0 > x1 || z0 > z1) // bounds inside out: every cell
+            {
+                x0 = z0 = 0;
+                x1 = z1 = GridCells - 1;
+            }
+            for (int cz = z0; cz <= z1; cz++)
+                for (int cx = x0; cx <= x1; cx++) masks[cz * GridCells + cx] |= 1UL << mp;
+        }
+
+        // The cell of a grid coordinate (cells from the grid's corner): the first and the last cell take all that lies outside,
+        // and a NaN, which no comparison rules out, takes the end given (a least edge the first cell, a most edge the last).
+        // It never falls as the coordinate rises, which is what makes Near's answer whole.
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static int Cell(double c, int unknown) => c >= GridCells ? GridCells - 1 : c > 0 ? (int)c : c <= 0 ? 0 : unknown;
+
+        // The masses in the cells a link's bounds enter, by the masks of a growth G (GridGrow's, or the scan's reach's): every
+        // mass Reaches can pass for that link at a growth of G or less is among them. Reaches passes a mass in x only if
+        // most.X >= lo.X - grow and least.X <= hi.X + grow; rounding keeps order, so with grow <= G most.X >= lo.X - G and
+        // least.X <= hi.X + G as Mark took them, and Cell keeps order too: the link's cells and the mass's share one in x, and
+        // so in z.
+        ulong Near(ulong[] masks, in Double3 least, in Double3 most)
+        {
+            int x0 = Cell((least.X - _gX) * _gPerX, 0), x1 = Cell((most.X - _gX) * _gPerX, GridCells - 1);
+            int z0 = Cell((least.Z - _gZ) * _gPerZ, 0), z1 = Cell((most.Z - _gZ) * _gPerZ, GridCells - 1);
+            ulong near = 0;
+            for (int cz = z0; cz <= z1; cz++)
+                for (int cx = x0; cx <= x1; cx++) near |= masks[cz * GridCells + cx];
+            return near;
+        }
+
+        // The next mass to ask after mp, in the masses' order: by the cells the lowest of near (taken off it), else the next one
+        // (near then stays whole, for PartCellMisses).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        bool Next(bool cells, ref ulong near, ref int mp)
+        {
+            if (!cells) return ++mp < _masses;
+            if (near == 0) return false;
+            ulong low = near & (0 - near);
+            mp = _gLowest[(int)((low * DeBruijn) >> 58)];
+            near ^= low;
+            return true;
+        }
 
         // A stem's point on a part's core with no side to keep: pushed away from the body origin across.
         static Double3 Away(Double3 p, Double3 origin)
