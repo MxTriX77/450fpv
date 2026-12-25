@@ -14,7 +14,7 @@ namespace Fpv450.Sim.Tests
     // (tools/flightbench/handcalc/w27_grinding.py, section 4b, on the three-blade sheet): a millimetre of sink, a millimetre of slide
     // and the whole segment 20 mm deep; the works are q = c·N_c (102.8 kPa) and ρ (1,450 kg/m³) on its own sums (groove_sums, segment).
     // Every test here flies the soil without its stones: they are another law (Stone), and at the table's 1 % they snap a blade
-    // before the groove can be read. The known-wrong, model 127's carve (ContactSpec.Groove off), takes the whole segment every pass.
+    // before the groove can be read. The known-wrong, model 128's carve (ContactSpec.Groove off), takes the whole segment every pass.
     public sealed class GrooveTests
     {
         const int fl = 3;
@@ -396,6 +396,49 @@ namespace Fpv450.Sim.Tests
             Assert.That(passes, Is.GreaterThan(200), "it mills");
             Assert.That(grooves, Is.GreaterThan(0), "and opens a groove");
             Assert.That(bytes, Is.Zero, "0 B a step" + AllocProbe.Report());
+        }
+
+        // A flight that cuts grooves replays headless bit for bit, and its steps allocate nothing: the pilot's upturned drone on the dirt
+        // track (HeatScenarios.UpsideSetup), the stick up at 2 s.
+        [Test]
+        public void AGroovedFlightReplaysBitForBitAndAllocatesNothing()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec);
+            var core = new FlightCore(setup);
+            var stream = new System.IO.MemoryStream();
+            LogHeader header = LogHeader.For(setup, core);
+            header.WorldId = "track";
+            header.SetDrone(spec, spec.Nominal);
+            var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
+            long bytes = 0;
+            int grooved = 0;
+            double deepest = 0;
+            for (int k = 0; k < 5000; k++)
+            {
+                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
+                long before = AllocProbe.Before();
+                core.Advance(stick);
+                if (k >= 2100) bytes += AllocProbe.After(before);
+                double depth = 0;
+                for (int c = 0; c < 4; c++) depth = Math.Max(depth, core.Trace.GrooveDepth[c]);
+                if (depth > 0) grooved++;
+                deepest = Math.Max(deepest, depth);
+                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+            }
+            recorder.Close();
+            Assert.That(recorder.Fault, Is.Null);
+            ContactScenarios.RepositoryMaterials(out ulong materials);
+            ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("dirt_track"), spec.ContentHash, null,
+                SoilScenarios.Table().Hash, materialsHash: materials);
+            TestContext.Out.WriteLine($"a groove in {grooved} steps, {deepest * 1e3:F1} mm at the deepest; {core.Strikes.Passes} passes; {bytes} B; replay: {replay.Message}");
+            Clauses.All(c =>
+            {
+                c.That(grooved, Is.GreaterThan(100), "steps with a groove");
+                c.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
+                c.That(replay.Steps, Is.EqualTo(5000), "every step");
+                c.That(bytes, Is.Zero, "0 B a step" + AllocProbe.Report());
+            });
         }
 
         static void Mill(FlightCore core, in FlightState was, ref FlightState now, StepEvents events, ref StepTrace trace)
