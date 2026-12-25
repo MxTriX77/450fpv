@@ -48,6 +48,7 @@ namespace Fpv450.Sim.Tests
             FlightSetup still = GoldenFlights.PoweredSetup(RepositoryDrone.Spec());
             still.Wind = WindSetup.Of(WindLevel.Still);
             still.Rain = RainLevel.SevereThunderstorm;
+            still.StartFlying = false; // at rest, as the hand has it
             var atRest = new FlightCore(still);
             atRest.Advance(new StickSample());
             DronePart coil = still.Mass.Part(still.Aero.CoilPart);

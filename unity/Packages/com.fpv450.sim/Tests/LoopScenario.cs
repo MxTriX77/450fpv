@@ -96,7 +96,7 @@ namespace Fpv450.Sim.Tests
             {
                 PropulsionSpec p = Spec.BuildPropulsion();
                 _change?.Invoke(p);
-                return CrosswindScenario.PromptStartOnTheUnprotectedEsc(p); // the rigs' rotors from rest for 0.6 s, the flights' in the air
+                return p;
             }
 
             public bool[] Clockwise()
@@ -260,7 +260,7 @@ namespace Fpv450.Sim.Tests
             {
                 Seed = 1, World = FlightWorld.Floor(), Mass = drive.Spec.BuildMass(new Loadout { Payload = t.Payload, Legs = true }),
                 Propulsion = drive.Build(), Aero = drive.Spec.BuildAero(), Flapping = drive.Spec.BuildFlapping(), Settings = settings,
-                StartPosition = new Double3(0, 300, 0), StartPackCharge = t.Charge,
+                StartPosition = new Double3(0, 300, 0), StartPackCharge = t.Charge, StartFlying = true,
             };
             var core = new FlightCore(setup);
             Arm(core);
@@ -326,7 +326,7 @@ namespace Fpv450.Sim.Tests
         public static void Arm(FlightCore core)
         {
             for (int k = 0; k < 16; k++)
-                core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
+                core.Advance(CrosswindScenario.ArmStick(core, k));
             if (!core.State.Armed) throw new InvalidOperationException("the controller did not arm");
         }
 
@@ -339,6 +339,10 @@ namespace Fpv450.Sim.Tests
 
             public Rig(PropulsionSpec spec, RotorFlappingSpec flapping, in FlightState s, double charge)
             {
+                // The rig linearises the plant about a held duty: on model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch),
+                // which drives any duty at any speed, a probe past full duty too, and spins a hold up from rest. The pilot's
+                // ESC's limits are not in the linear loop; the scenario's flights (Hover, the cruise) fly it.
+                CrosswindScenario.UnprotectedEsc(spec);
                 Prop = new Propulsion(spec) { Flapping = flapping?.Clone() };
                 S = s;
                 Charge = charge;
@@ -944,6 +948,7 @@ namespace Fpv450.Sim.Tests
             {
                 Seed = 1, World = FlightWorld.Floor(), Mass = trim.Drive.Spec.BuildMass(new Loadout { Payload = trim.Payload, Legs = true }),
                 Propulsion = trim.Drive.Build(), Settings = settings, StartPosition = new Double3(0, 500, 0), StartPackCharge = trim.Charge,
+                StartFlying = true, StartThrottle = trim.Stick,
             });
             Arm(core);
             for (int k = 0; k < 2000; k++) core.Advance(Stick(core, trim.Stick, 0));

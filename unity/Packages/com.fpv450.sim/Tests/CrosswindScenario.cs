@@ -58,7 +58,7 @@ namespace Fpv450.Sim.Tests
         {
             PropulsionSpec propulsion = spec.BuildPropulsion();
             if (!rotorDrag) propulsion.Props.HForce = 0;
-            return PromptStartOnTheUnprotectedEsc(new FlightSetup
+            return InTheAir(new FlightSetup
             {
                 Seed = seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(spec.Nominal), Propulsion = propulsion,
                 Aero = drag ? spec.BuildAero() : null, Wind = wind, StartPosition = new Double3(0, 300, 0), StartPackCharge = 0.9,
@@ -66,28 +66,36 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>
-        /// A prompt start, on the ESC of the models before w27-pilot-flight 1.6a and not the pilot's (GoldenFlights.WithModel124sEsc:
-        /// PropulsionSpec.Esc null, the known-wrong switch). Two kinds of scenario need their rotors at speed within 0.1 s of a 16 ms arm:
-        /// one that begins in the air with its rotors at rest, and one that flies from the ground on a script timed from the arm. The
-        /// pilot's ESC takes 0.75 s from the arm to the idle (EscProtectionTests), so the first would fall 2.7 m and tip before it flew,
-        /// which no pilot's flight does, and the second would run behind its own path. Each tests its own law as before 1.6a, and NOT the
-        /// flown ESC: bit for bit, but for LandingScenarios' approach throttle, which ContactScenarios.Land finds on the flown ESC.
-        /// It gives drone.json's Bluejay model 126's disarm rule, BLHeli_S's: a scenario that names a family of its own names it after.
-        /// This one name finds them all, for the unit that starts a flight with its rotors turning.
+        /// A scenario that begins in the air begins flying (FlightSetup.StartFlying, w27-pilot-flight 1.10): at its hover's trim, on
+        /// the ESC the pilot flies. Before it each began at rest and armed at once, which the pilot's ESC answers 0.75 s later
+        /// (EscProtectionTests), 2.7 m lower; from 1.6a to 1.10 they flew the unprotected ESC for its prompt start. Its first 16
+        /// steps hold the start (ArmStick), where a start at rest arms.
         /// </summary>
-        public static FlightSetup PromptStartOnTheUnprotectedEsc(FlightSetup setup)
+        public static FlightSetup InTheAir(FlightSetup setup)
         {
-            PromptStartOnTheUnprotectedEsc(setup.Propulsion);
+            setup.StartFlying = true;
             return setup;
         }
 
-        public static PropulsionSpec PromptStartOnTheUnprotectedEsc(PropulsionSpec propulsion)
+        /// <summary>Step k of the 16 a scenario begins with. At rest: Betaflight's arm, the switch off, then on with the throttle
+        /// low. Begun flying (InTheAir): armed, the sticks centred and the start's throttle held.</summary>
+        public static StickSample ArmStick(FlightCore core, int k)
         {
-            UnprotectedEsc(propulsion);
-            return propulsion;
+            var s = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 };
+            if (double.IsNaN(core.StartThrottle)) return s;
+            s.Arm = true;
+            s.Throttle = core.StartThrottle;
+            return s;
         }
 
-        /// <summary>GoldenFlights.WithModel124sEsc's switch, here because tools/replay links these scenarios without the goldens.</summary>
+        /// <summary>
+        /// Model 124's ESC, the known-wrong switch of w27-pilot-flight 1.6a (GoldenFlights.WithModel124sEsc; here because tools/replay
+        /// links these scenarios without the goldens): no power rules (PropulsionSpec.Esc null: any duty at any speed, a stalled
+        /// rotor driven for good), and drone.json's Bluejay given model 126's disarm rule, BLHeli_S's. Never the pilot's ESC: a
+        /// test that isolates another law on it names it where it flies it, with its reason. From 1.6a to 1.10 every scenario that
+        /// began in the air or timed a script from its arm flew it for its prompt start; they begin flying or at the idle now
+        /// (InTheAir, AtTheIdle).
+        /// </summary>
         public static void UnprotectedEsc(PropulsionSpec propulsion)
         {
             propulsion.Esc = null;
@@ -95,11 +103,23 @@ namespace Fpv450.Sim.Tests
                 if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
         }
 
-        /// <summary>Arms by Betaflight's rules (the switch off, then on with the throttle low), 16 steps.</summary>
+        /// <summary>
+        /// A scenario that flies from the ground on a script timed from its arm begins armed with its rotors at the idle
+        /// (FlightSetup.StartFlying at no throttle, w27-pilot-flight 1.10): where the pilot's ESC has them 0.75 s after the arm
+        /// (EscProtectionTests), on the scenario's own clock, so its script, its wind and the steps its test reads stay where they
+        /// were. From 1.6a to 1.10 such a scenario flew the unprotected ESC for its prompt start. Its script's samples come armed.
+        /// </summary>
+        public static FlightSetup AtTheIdle(FlightSetup setup)
+        {
+            setup.StartFlying = true;
+            setup.StartThrottle = 0;
+            return setup;
+        }
+
+        /// <summary>A scenario's first 16 steps (ArmStick): at rest, armed by Betaflight's rules; begun flying, the start held.</summary>
         public static void Arm(FlightCore core)
         {
-            for (int k = 0; k < 16; k++)
-                core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
+            for (int k = 0; k < 16; k++) core.Advance(ArmStick(core, k));
         }
 
         /// <summary>Holds the start point for Seconds and measures the last MeasuredSeconds.</summary>

@@ -387,7 +387,7 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 78, ModelVersion 129 ----
+        // ---- the pins: LogFormat.Version 78, ModelVersion 130 ----
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
         // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0

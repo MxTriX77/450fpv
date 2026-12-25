@@ -44,7 +44,7 @@ namespace Fpv450.Sim.Tests
                 StartPosition = new Double3(0, HoverHeight, 0), StartPackCharge = 1, Air = air,
             };
             GoldenFlights.WithoutTheCells(setup);
-            return CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // in the air
+            return CrosswindScenario.InTheAir(setup); // in the air
         }
 
         /// <summary>The setup's hover, armed in 16 steps and held by SimPilot at the start.</summary>
@@ -60,7 +60,7 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < end; k++)
             {
                 long us = core.State.Step * FlightCore.StepUs;
-                core.Advance(k < arm ? new StickSample { HostUs = us, Arm = k >= 8 } : pilot.Sticks(core, us));
+                core.Advance(k < arm ? CrosswindScenario.ArmStick(core, k) : pilot.Sticks(core, us));
                 if (k < from) continue;
                 ref readonly FlightState s = ref core.State;
                 if (k == from) start = s.Position.Y;
@@ -125,7 +125,7 @@ namespace Fpv450.Sim.Tests
                     double t = (k - push) * FlightCore.Dt;
                     pilot.Target = new Double3(0, setup.StartPosition.Y - 0.5 * DescentPush * t * t, 0);
                 }
-                core.Advance(k < arm ? new StickSample { HostUs = us, Arm = k >= 8 } : pilot.Sticks(core, us));
+                core.Advance(k < arm ? CrosswindScenario.ArmStick(core, k) : pilot.Sticks(core, us));
                 for (int i = 0; i < core.Events.Count; i++)
                 {
                     ref readonly FlightEvent e = ref core.Events[i];

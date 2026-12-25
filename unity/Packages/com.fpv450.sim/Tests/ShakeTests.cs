@@ -136,7 +136,14 @@ namespace Fpv450.Sim.Tests
         // Known-wrong, rings that never re-ingest their wash: on seeds 1–40 of the six arrested descents (both payloads, 2.5,
         // 5.3 and 9 m/s) the shake lasts past the kick on at most two thirds as many as the ringed rotors' (on 200 seeds 107
         // of 1200 against 258, 0.41; a fresh 40's ratio reaches 0.58 at its 99th percentile and 0.65 at its 99.9th).
-        // 600 flights, each on its own seed and independent, in parallel.
+        // Since w27-pilot-flight 1.10 every flight begins at its hover, and the band's 120 fly the pilot's ESC: 116 in the band,
+        // the median 0.63 s on its clock (1.9e; 115 and 0.60 s by 1.6a's rules; on model 124's ESC from the same start 106 and
+        // 0.52 s, as from rest: the start moves neither). The ring's comparison flies model 124's ESC
+        // (CrosswindScenario.UnprotectedEsc), where nothing but the ring differs: 43 of 240 against 76. On the pilot's ESC it
+        // does not hold: the limit by speed steps each rotor's duty up through the punch at that rotor's own speed, which shakes
+        // the arrest without a ring too: 124 of 240 against 137 on its clock, the limit read once a revolution as the firmware
+        // reads it (103 against 120 by 1.6a's rules, read at every sub-step).
+        // 600 flights (480 for the ring, 120 for the band), each on its own seed and independent, in parallel.
         [Test]
         public void TheShakeLastsAboutTheArrest()
         {
@@ -144,26 +151,27 @@ namespace Fpv450.Sim.Tests
             double[] payloads = { 0, 2 }, drops = { 0.3, 0.6, 1.0 };
             const int Seeds = 40, BandSeeds = 120;
             var runs = new ShakeScenario.Result[2, payloads.Length * drops.Length, Seeds]; // [ring off, cell, seed]
-            var band = new ShakeScenario.Result[BandSeeds - Seeds];
+            var band = new ShakeScenario.Result[BandSeeds];
             System.Threading.Tasks.Parallel.For(0, runs.Length + band.Length, j =>
             {
                 if (j >= runs.Length)
                 {
                     int b = j - runs.Length;
-                    band[b] = ShakeScenario.Fly(ShakeScenario.Setup(spec, 0, (ulong)(Seeds + b + 1)), 1.0, false);
+                    band[b] = ShakeScenario.Fly(ShakeScenario.Setup(spec, 0, (ulong)(b + 1)), 1.0, false);
                     return;
                 }
                 int ringless = j / (runs.GetLength(1) * Seeds), cell = j / Seeds % runs.GetLength(1), s = j % Seeds;
                 FlightSetup setup = ShakeScenario.Setup(spec, payloads[cell / drops.Length], (ulong)(s + 1));
+                CrosswindScenario.UnprotectedEsc(setup.Propulsion); // the ring's comparison: nothing else shakes the punch
                 if (ringless == 1) setup.VortexRing = null;
                 runs[ringless, cell, s] = ShakeScenario.Fly(setup, drops[cell % drops.Length], false);
             });
 
             var lengths = new double[BandSeeds];
-            int inside = 0, pilots = drops.Length - 1; // the empty drone from 9 m/s
+            int inside = 0;
             for (int s = 0; s < lengths.Length; s++)
             {
-                lengths[s] = s < Seeds ? runs[0, pilots, s].Duration : band[s - Seeds].Duration;
+                lengths[s] = band[s].Duration; // the empty drone from 9 m/s
                 if (ShakeScenario.LastsInTenths(lengths[s], 0.3, 0.7)) inside++;
             }
             System.Array.Sort(lengths);

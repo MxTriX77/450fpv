@@ -113,7 +113,8 @@ namespace Fpv450.Tests.Session
 
         // The airframe's effects: the app's flight sets every FlightSetup field the powered golden flies
         // (GoldenFlights.PoweredSetup), value for value, built alike from drone.json. The fields left out are the flight's own
-        // choices (the air among them: its season and the field's elevation are the setup's rows, D-175; null, the specs' own
+        // choices (the start among them: the golden begins flying 300 m up, w27-pilot-flight 1.10, a pilot's flight at rest; and
+        // the air: its season and the field's elevation are the setup's rows, D-175; null, the specs' own
         // air, in both until the session sets it, w26-air-and-battery 1.6), and the line, which the golden does not fly
         // (TheFlightCarriesTheGroundTheCutsAndTheLine), and the stems' table for their wash with distance (StemAir,
         // w9-village-physics 2.13), a bench's option that neither flies (D-111: StemWash off, compared below). A field
@@ -124,7 +125,7 @@ namespace Fpv450.Tests.Session
         public void TheFlightFliesTheGoldensEffects()
         {
             var choices = new HashSet<string> { "Seed", "Settings", "World", "Mass", "Wind", "Rain", "Contacts", "RuntimeObjects",
-                "StartPosition", "StartAttitude", "StartVelocity", "StartBodyRate", "StartPackCharge",
+                "StartPosition", "StartAttitude", "StartVelocity", "StartBodyRate", "StartPackCharge", "StartFlying", "StartThrottle", "StartTerms",
                 "Tether", "TetherLayout", "TetherCoilPart", "TetherSpoolMass", "TetherTwoWay", "StemAir", "Air" };
             foreach (bool legs in new[] { true, false })
             {

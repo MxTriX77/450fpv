@@ -1319,8 +1319,17 @@ namespace Fpv450.Sim.Log
         ///    revolution (127 took the speed itself), the initial run's own through the run's first commutations; an ESC stopped after its
         ///    failed starts needs 0.304 s of zero throttle to start again (any disarm). The disarm's run loop ends by the same clock. The clocks
         ///    are in the record (format 78), the values in the header's entry 54; EscFirmware.PeriodRegister off flies 128 bit for bit.
+        /// 130: a flight may begin flying (w27-pilot-flight 1.10, on 129). FlightSetup.StartFlying begins a flight in the stationary
+        ///    state of a drone that has held a throttle stick: each rotor at the speed its ESC's duty holds on the bus under all four
+        ///    (Propulsion.Steady), each ESC in its run with its clock at that speed (StartRunning), the controller armed with its
+        ///    throttle's path settled and its I terms at the trim, the frame's modes at rest under the thrust; with no stick given,
+        ///    the hover's. No law of a flight moves and no record: a flight begun at rest steps as 129 did, bit for bit. The stick
+        ///    and the I terms are in the header's entry 55, written only for a flight begun flying; the number is what makes a
+        ///    build without the entry refuse such a log, which it would otherwise start at rest. Until 129 a rotor already turning
+        ///    at an ESC's first armed sub-step counted as running (a bench's convention): an ESC armed on a turning rotor now does
+        ///    its whole start, as the firmwares do.
         /// </summary>
-        public const int ModelVersion = 129;
+        public const int ModelVersion = 130;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

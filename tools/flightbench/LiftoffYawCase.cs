@@ -97,11 +97,19 @@ namespace Fpv450.FlightBench
             return inputs;
         }
 
-        internal static FlightCore Armed(SessionInputs inputs, ulong seed)
+        /// <summary>The session's flight, armed. aloft: begun flying at its hover (FlightSetup.StartFlying, w27-pilot-flight 1.10), for
+        /// a start in the air; the session's own begins at rest.</summary>
+        internal static FlightCore Armed(SessionInputs inputs, ulong seed, bool aloft = false)
         {
-            var core = new FlightCore(SessionSetup.Build(inputs, seed, out _, out _));
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { Arm = false });
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { Arm = true });
+            FlightSetup setup = SessionSetup.Build(inputs, seed, out _, out _);
+            setup.StartFlying = aloft;
+            var core = new FlightCore(setup);
+            for (int k = 0; k < 16; k++)
+            {
+                StickSample arm = CrosswindScenario.ArmStick(core, k);
+                arm.HostUs = 0;
+                core.Advance(arm);
+            }
             if (!core.State.Armed) throw new InvalidOperationException("not armed");
             return core;
         }
@@ -154,7 +162,7 @@ namespace Fpv450.FlightBench
         {
             var r = new Lift();
             FcSettings fs = settings;
-            FlightCore aloft = Armed(Inputs(payload, fs, s => { s.StartPosition += new Double3(0, 100, 0); s.StartPackCharge = charge; }), Seeds[0]);
+            FlightCore aloft = Armed(Inputs(payload, fs, s => { s.StartPosition += new Double3(0, 100, 0); s.StartPackCharge = charge; }), Seeds[0], aloft: true);
             r.Mass = aloft.Body.Mass;
             var pilot = new SimPilot(aloft.Controller, aloft.State.Position);
             int n = 0;
@@ -476,6 +484,7 @@ namespace Fpv450.FlightBench
                 (Job j, int s) = flights[i];
                 FcSettings fs = j.Variant.Settings != null ? j.Variant.Settings(pilots) : pilots;
                 FlightSetup setup = SessionSetup.Build(Inputs(PilotsPayload, fs, x => x.StartPosition += new Double3(0, 100, 0)), Seeds[s], out _, out _);
+                setup.StartFlying = true; // 100 m up
                 j.Variant.Setup?.Invoke(setup);
                 double hold = j.Stick >= 1 ? (j.Axis == 2 ? 1.2 : 2.0) : 1.0;
                 j.Runs[s] = RateTrackingCase.Fly(setup, j.Axis, j.Stick, hold, 0, j.Cruise);

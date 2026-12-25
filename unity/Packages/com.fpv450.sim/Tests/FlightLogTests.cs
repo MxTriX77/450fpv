@@ -208,6 +208,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = GoldenFlights.PoweredSetup(spec);
+            GoldenFlights.Model127Start(setup); // at rest: the worker's timing is the test, and its inbox's own reports arm the flight
             var core = new FlightCore(setup);
             var log = new MemoryStream();
             var recorder = new FlightRecorder(log, Header(setup, core, spec), FlightRecorder.DefaultCapacity, ownsStream: false);

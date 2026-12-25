@@ -209,7 +209,7 @@ namespace Fpv450.Sim.Tests
         public static Relanding Relandings(DroneSpec spec, FlightWorld world, Double3 at, bool rigid = false)
         {
             double stand = Standing(spec);
-            var core = new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(Setup(spec, world, at + new Double3(0, stand + 1, 0), rigid: rigid))); // 1 m up
+            var core = new FlightCore(CrosswindScenario.InTheAir(Setup(spec, world, at + new Double3(0, stand + 1, 0), rigid: rigid))); // 1 m up
             CrosswindScenario.Arm(core);
             var pilot = new SimPilot(core.Controller, at + new Double3(0, stand + 1, 0));
             var r = new Relanding { Touch = new double[3], Floor = new double[3], Yield = new double[3], Print = new bool[3] };

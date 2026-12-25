@@ -665,9 +665,11 @@ namespace Fpv450.Sim.Tests
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             var goldens = new (string name, ulong line, Func<int, Action<byte[]>, ulong> fly)[]
             {
-                ("powered", powered, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep)),
-                ("rain", rain, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep)),
-                ("storm", storm, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep)),
+                // The powered three from rest on both, as models to 129 began them (w27-pilot-flight 1.10's start is
+                // FromRestEachPoweredGoldenIsModel129s').
+                ("powered", powered, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep, flying: false)),
+                ("rain", rain, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep, flying: false)),
+                ("storm", storm, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep, flying: false)),
                 ("contact", contact, (layout, keep) => GoldenFlights.FlyContact(spec, out _, layout: layout, onRecord: keep)),
                 ("range", range, (layout, keep) => GoldenFlights.FlyRange(spec, out _, layout: layout, onRecord: keep)),
                 ("tether", tether, (layout, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: layout, onRecord: keep)),
@@ -689,6 +691,92 @@ namespace Fpv450.Sim.Tests
                     c.That(flown, Is.Not.EqualTo(old), name + " moves with the next");
                 }
                 c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(tumble), "the tumble (no rotor) is its model's");
+            });
+        }
+
+        // w27-pilot-flight 1.10's audit (model 130, the start, on 129): the powered, rain and storm goldens begin flying
+        // (GoldenFlights.PoweredSetup). From rest (flying false: the start and the script's first second as models to 129 flew them)
+        // each over the record with the ESCs' clocks is model 129's own run, every record and event (its pins the line's at
+        // c8f88a91), so the start is the whole move; begun flying each leaves that run from its first step. Prints what each now
+        // flies beside what it flew: the lowest it came and the most it tilted in its first two seconds, and where it ends.
+        [Test]
+        public void FromRestEachPoweredGoldenIsModel129s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const int at = GoldenFlights.EscClockLayout;
+            var goldens = new (string name, ulong line, Func<bool, Action<byte[]>, ulong> fly)[]
+            {
+                ("powered", GoldenFlights.Model129PoweredHash, (flying, keep) => GoldenFlights.FlyPowered(spec, out _, layout: at, onRecord: keep, flying: flying)),
+                ("rain", GoldenFlights.Model129RainPoweredHash, (flying, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: at, onRecord: keep, flying: flying)),
+                ("storm", GoldenFlights.Model129StormPoweredHash, (flying, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: at, onRecord: keep, flying: flying)),
+            };
+            Clauses.All(c =>
+            {
+                foreach ((string name, ulong line, Func<bool, Action<byte[]>, ulong> fly) in goldens)
+                {
+                    string Flown(bool flying, out ulong hash)
+                    {
+                        double low = double.PositiveInfinity, tilt = 0;
+                        int n = 0;
+                        FlightState end = default;
+                        hash = fly(flying, r =>
+                        {
+                            LogFormat.DecodeStep(r, out end, out _, out _);
+                            if (n++ >= 2000) return;
+                            low = Math.Min(low, end.Position.Y);
+                            tilt = Math.Max(tilt, Math.Acos(Math.Min(1, end.Attitude.Rotate(new Double3(0, 1, 0)).Y)) * 180 / Math.PI);
+                        });
+                        return $"0x{hash:X16}, in its first 2 s no lower than {low:F2} m and tilted {tilt:F1} deg at most, ends at ({end.Position.X:F1}, {end.Position.Y:F1}, "
+                            + $"{end.Position.Z:F1}) m, armed {end.Armed}, crashed {end.Crashed}";
+                    }
+                    string rest = Flown(false, out ulong old), flying = Flown(true, out ulong now);
+                    TestContext.Out.WriteLine($"{name}, from rest (model 129's): {rest}");
+                    TestContext.Out.WriteLine($"{name}, begun flying: {flying}");
+                    c.That(old, Is.EqualTo(line), name + " from rest is model 129's run");
+                    c.That(now, Is.Not.EqualTo(old), name + " moves with the start");
+                }
+            });
+        }
+
+        // The same audit's other half, the ESC's clock under a flight begun flying (1.9e met 1.10 at their merge): begun flying on
+        // model 127's ESC (GoldenFlights.WithModel127sEsc) each over model 127's record is the run 1.10 had before the clock, every
+        // record (its pins that unit's at 686eaf87, re-pinned by the start's last bits when the rotors' solve was made to return
+        // its root), so the clock is the whole move from there. It moves nothing until the script
+        // first takes the rotors under the limit by speed's 4,961 rpm, its chop 6 s in (to 1,065 rpm): the rotors keep their bits
+        // to there, so a clock begun mid-revolution at the start neither kicks the limit nor loses a run. After it the limit, read
+        // from the register once a revolution, lets the rotors up later: the flights end 0.12, 0.10 and 0.04 m apart at most.
+        [Test]
+        public void BegunFlyingOnModel127sEscEachPoweredGoldenIsTheStartsOwn()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            var goldens = new (string name, ulong line, Func<int, Action<byte[]>, ulong> fly)[]
+            {
+                ("powered", GoldenFlights.Model127FlyingPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep, flying: true)),
+                ("rain", GoldenFlights.Model127FlyingRainPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep, flying: true)),
+                ("storm", GoldenFlights.Model127FlyingStormPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep, flying: true)),
+            };
+            Clauses.All(c =>
+            {
+                foreach ((string name, ulong line, Func<int, Action<byte[]>, ulong> fly) in goldens)
+                {
+                    var before = new System.Collections.Generic.List<FlightState>();
+                    var after = new System.Collections.Generic.List<FlightState>();
+                    Action<byte[]> Keep(System.Collections.Generic.List<FlightState> into) => r =>
+                    {
+                        LogFormat.DecodeStep(r, out FlightState s, out _, out _);
+                        into.Add(s);
+                    };
+                    ulong old = fly(GoldenFlights.Model127Layout, Keep(before)), flown = fly(GoldenFlights.EscClockLayout, Keep(after));
+                    int part = -1;
+                    for (int k = 0; k < before.Count && part < 0; k++)
+                        if (!before[k].RotorSpeed.Equals(after[k].RotorSpeed)) part = k;
+                    TestContext.Out.WriteLine($"{name}, begun flying: 0x{old:X16} on model 127's ESC, 0x{flown:X16} on the clock. {Moved(before, after)}");
+                    c.That(old, Is.EqualTo(line), name + " begun flying on model 127's ESC is the start's own run");
+                    c.That(flown, Is.Not.EqualTo(old), name + " moves with the clock");
+                    c.That(part, Is.GreaterThanOrEqualTo(6000), name + ": the rotors keep their bits until the script's chop, 6 s in");
+                }
             });
         }
 

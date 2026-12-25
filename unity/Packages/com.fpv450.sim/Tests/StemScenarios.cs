@@ -110,7 +110,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = SkidsDrone.Spec();
             var world = new FlightWorld(Village);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at)); // in the air
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at)); // in the air
             setup.StartVelocity = velocity;
             setup.Contacts.Stems = stems;
             setup.Contacts.PartStems = parts;
@@ -228,7 +228,7 @@ namespace Fpv450.Sim.Tests
         static void Arm(FlightCore core, Run r, FlightRecorder recorder, Action<FlightCore> stepped)
         {
             for (int k = 0; k < 16; k++)
-                Step(core, new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 }, r, recorder, true, stepped);
+                Step(core, CrosswindScenario.ArmStick(core, k), r, recorder, true, stepped);
         }
 
         /// <summary>
@@ -342,16 +342,20 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>
         /// A creep: 4 s of hover with the hubs height m over the ground 1.3 m south of the densest tall cell's centre, then forward
-        /// (+z, the nose) at speed m/s for seconds, the hubs' height over the ground held throughout.
+        /// (+z, the nose) at speed m/s for seconds, the hubs' height over the ground held throughout. aboutTheHover: the pilot's
+        /// throttle law about the hover's stick; without it about SimPilot's own 0.5.
         /// </summary>
         public static Run Creep(double height = 0.6, double speed = 0.3, double seconds = 6, Stream log = null, Action<FlightCore> stepped = null, bool stems = true,
-            Scales? scales = null, bool wash = false, bool parts = false, Action<FlightSetup> edit = null)
+            Scales? scales = null, bool wash = false, bool parts = false, Action<FlightSetup> edit = null, bool aboutTheHover = true)
         {
             var start = new XZ(Dense.X, Dense.Z - 1.3);
             double y = Ground(start) + height - HubOverOrigin;
             FlightCore core = Start(new Double3(start.X, y, start.Z), false, log, out FlightRecorder recorder, stems, scales, wash, parts, edit: edit);
             var r = new Run(Capacity);
             var pilot = new SimPilot(core.Controller, new Double3(start.X, y, start.Z));
+            // Begun at its hover (w27-pilot-flight 1.10), the pilot's throttle law about that stick: the hover holds the height asked
+            // from its first step (about the pilot's own 0.5 the height's integral is still taking the difference up as it creeps).
+            if (aboutTheHover && !double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle;
             Arm(core, r, recorder, stepped);
             int steps = (int)(seconds / FlightCore.Dt);
             for (int k = 0; k < 4000 + steps; k++)
@@ -397,7 +401,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = SkidsDrone.Spec();
             Double3 foot = RangeScenarios.Straw;
             var at = new Double3(foot.X, height - HubOverOrigin, foot.Z - 1.0);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, new FlightWorld(RangeScenarios.World), at)); // in the air
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, new FlightWorld(RangeScenarios.World), at)); // in the air
             setup.StemWash = wash;
             setup.Contacts.PartStems = parts;
             edit?.Invoke(setup);

@@ -746,8 +746,11 @@ namespace Fpv450.Sim.Tests
             Assert.That(wrong.Glances, Is.GreaterThan(0), "the known-wrong's props meet the ground");
             Assert.That(r.Stones, Is.GreaterThan(0), "its props meet the soil's stones");
             Assert.That(r.Broken, Is.GreaterThan(0), "and the armed props are chewed up");
-            StrikeScenarios.TipResult slid = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, tipSlide: false);
-            TestContext.Out.WriteLine("  the known-wrong (model 43's carve): " + slid.Describe());
+            // The known-wrong on the ESC it slid on, model 124's: on the pilot's (w27-pilot-flight 1.10 flies the landing itself on it)
+            // the carve's jams stop its rotors, and model 43's drone then comes to rest on belt and in Rain too.
+            StrikeScenarios.TipResult slid = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, tipSlide: false,
+                flownEsc: false);
+            TestContext.Out.WriteLine("  the known-wrong (model 43's carve, on model 124's ESC): " + slid.Describe());
             Assert.That(StrikeScenarios.TipStops(slid), Is.False, "model 43's carve slides on, so it fails");
         }
 
@@ -889,13 +892,17 @@ namespace Fpv450.Sim.Tests
         // 3 mm into it for 0.3 s, then away and hovering: no crash, damaged blades, a hover at the end. And at 10 m/s into the
         // wall (1.6b's approach): a crash by acceleration named by a body part, the prop's strike and damage logged before it.
         // The known-wrong, model 29's prop crash, ends a strike faster than 3 m/s along the normal.
-        // On the ESC its file names, by its firmware (flownEsc). Begun at rest it is not the touch it asks for but a hard hit side-on (the case
-        // below), which the ESC's clock (1.9e) catches on this seed.
+        // On the ESC its file names, by its firmware. From 1.6a to w27-pilot-flight 1.10 it was red there: begun at rest in the air,
+        // the drone passed 13 mm off the face where the touch was asked and struck 0.57 s later, 1.34 m further along, side-on at
+        // the next edge: 1.15 m/s along that contact's normal with the body closing at 0.05 m/s, five jams. Begun at its hover the
+        // touch is the one the scenario asks, on the face at 0.08 m/s (at most 0.1 asked): a few passes that cut both blades, no
+        // jam, so no ESC rule acts. A jam on masonry, the hard side-on hit, is the case below, begun at rest, with the ESC's clock
+        // (1.9c, 1.9e).
         [Test]
         public void TheDroneFliesOnAfterAWallTouch()
         {
             DroneSpec spec = Spec;
-            StrikeScenarios.GrazeResult g = StrikeScenarios.Graze(spec, 2, 0.003, 0.3, 3, 0x450F, flownEsc: true);
+            StrikeScenarios.GrazeResult g = StrikeScenarios.Graze(spec, 2, 0.003, 0.3, 3, 0x450F);
             TestContext.Out.WriteLine(g.Describe());
             Assert.That(g.Crashes, Is.EqualTo(0), "a graze ends no flight");
             Assert.That(g.Damaged, Is.GreaterThan(0), "damaged");

@@ -91,7 +91,7 @@ namespace Fpv450.Sim.Tests
             var world = new FlightWorld(new ElementWorld(new[] { OneStem() }));
             double stand = SoilScenarios.Standing(spec), skid = stand - 0.005; // the skids' cores over the body origin's stand
             var at = new Double3(0, height + skid, 0);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at)); // in the air
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at)); // in the air
             setup.Contacts.PartStems = parts;
             setup.StartVelocity = new Double3(speed, 0, 0);
             var core = new FlightCore(setup);
@@ -275,13 +275,20 @@ namespace Fpv450.Sim.Tests
             {
                 HoldVelocity = true, TargetVelocity = new Double3(0, 0, speed), ThrottleGain = 0.5, ThrottleDamping = 0.3,
             };
+            // Begun at its hover (w27-pilot-flight 1.10), the pilot's throttle law about that stick.
+            if (!double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle;
             Arm(core, pilot);
+            double trim = 0;
             var r = new Skim();
             for (int k = 0; k < (int)((4 + 0.5 * speed * speed / 3) / speed / FlightCore.Dt); k++)
             {
                 ref readonly FlightState s = ref core.State;
-                double over = s.Position.Y - stand - StemScenarios.Ground(new XZ(s.Position.X, s.Position.Z));
-                pilot.Target = new Double3(start.X, pilot.Target.Y + 5 * (height - over) * FlightCore.Dt, pilot.Target.Z);
+                double ground = StemScenarios.Ground(new XZ(s.Position.X, s.Position.Z)), over = s.Position.Y - stand - ground;
+                // The target rides the ground under the drone at the height asked, and the integral takes up what is left. The
+                // integral alone (to w27-pilot-flight 1.10) trails a rising ground by its climb over 5 /s: 7 cm low at 5 m/s
+                // here, where the ground climbs 0.35 m/s (from rest the fall's rebound hid it: 22 mm high over the cell).
+                trim += 5 * (height - over) * FlightCore.Dt;
+                pilot.Target = new Double3(start.X, ground + stand + height + trim, pilot.Target.Z);
                 StickSample stick = pilot.Sticks(core, s.Step * FlightCore.StepUs);
                 long t0 = System.Diagnostics.Stopwatch.GetTimestamp();
                 core.Advance(stick);
@@ -311,7 +318,7 @@ namespace Fpv450.Sim.Tests
             MaterialRow[] rows = ContactScenarios.RepositoryMaterials(out ulong hash);
             var world = new FlightWorld(new FloorWorld(0, "belt_bare", "steel", "timber", "twig", "foliage"));
             var start = new Double3(0, CrownCentre, -6 - 0.5 * speed * speed / 3);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(ContactScenarios.Setup(spec, rows, hash, true, start)); // 10 m up
+            FlightSetup setup = CrosswindScenario.InTheAir(ContactScenarios.Setup(spec, rows, hash, true, start)); // 10 m up
             setup.World = world;
             setup.StartVelocity = new Double3(0, 0, speed);
             Loadout legs = spec.Nominal;
@@ -407,7 +414,7 @@ namespace Fpv450.Sim.Tests
         // Armed over the first 16 steps, the throttle low as the flight controller asks (already moving: FlightSetup.StartVelocity).
         static void Arm(FlightCore core, SimPilot pilot)
         {
-            for (int k = 0; k < 16; k++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k));
         }
 
         // ---- The step's cost ----------------------------------------------------------------------------------------------

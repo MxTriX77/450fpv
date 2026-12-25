@@ -32,6 +32,7 @@ namespace Fpv450.Sim.Tests
             public bool Armed = true;
             public bool Lost;
             public double Time;
+            bool _begun;
 
             public Bench(bool register = true, double clocking = 0, bool stiff = true, bool heavy = false, EscDisarm family = EscDisarm.Bluejay,
                 double volts = Bus, double inertia = double.NaN)
@@ -65,7 +66,8 @@ namespace Fpv450.Sim.Tests
             public int Register => (int)(Prop.EscPeriods & 0xFFFF);
             public double Waited => (Prop.EscWaits & 0xFFFF) * Tick;
 
-            /// <summary>A step of sub-steps of h seconds, the loaded rotor held at rpm through each when given.</summary>
+            /// <summary>A step of sub-steps of h seconds, the loaded rotor held at rpm through each when given. A rotor that turns at the
+            /// armed bench's first sub-step is said to run (Propulsion.StartRunning): without the word its ESC would do its whole start.</summary>
             public void Step(double? rpm = null, int subSteps = 1, double h = H)
             {
                 Prop.BeginStep(State);
@@ -73,13 +75,18 @@ namespace Fpv450.Sim.Tests
                 for (int k = 0; k < subSteps; k++)
                 {
                     if (rpm != null) State.RotorSpeed[Loaded] = rpm.Value / Rpm;
+                    if (!_begun)
+                    {
+                        _begun = true;
+                        if (Armed) Prop.StartRunning(State);
+                    }
                     Prop.SubStep(ref State, Duty, Armed, h, ref loads);
                 }
                 Lost |= (Prop.RunsLost & 1 << Loaded) != 0;
                 Time += subSteps * h;
             }
 
-            /// <summary>Turned at rpm until its register has long settled there (Bench's first sub-step finds it turning, so in its run).</summary>
+            /// <summary>Turned at rpm until its register has long settled there (the bench says it runs at its first sub-step).</summary>
             public Bench Steady(double rpm, int subSteps = 1)
             {
                 for (int k = 0; k < 400; k++) Step(rpm, subSteps);
@@ -185,7 +192,7 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // An ESC whose rotor turns before its first sub-step (RunFrom, for a flight begun turning) is in its run as if the rotor had turned for long:
+        // An ESC whose rotor turns before its first sub-step and is said to run (Propulsion.StartRunning, a flight begun flying) is in its run as if the rotor had turned for long:
         // wherever its angle stands in its sector, the first zero cross already reads four sectors. At or under the run's minimum, 186 rpm, no run
         // holds it: its ESC pauses and does its start.
         [Test]

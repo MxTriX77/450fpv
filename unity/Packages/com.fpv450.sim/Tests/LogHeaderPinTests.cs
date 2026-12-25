@@ -316,7 +316,7 @@ namespace Fpv450.Sim.Tests
             "interference", "rotor wake", "placement", "tether", "drone internals", "stems", "ground", "crown", "hull", "stem air",
             "hanging", "members", "part stems", "tips", "flat", "host state", "storm", "lens", "gyro", "sockets", "layer face",
             "socket friction", "passes", null, "bearing pull", // 45: the line's other units' (none of them on this branch)
-            "air", "battery", "esc", "hot spot", null, null, null, "esc timing", // 51-53: the line's other units'
+            "air", "battery", "esc", "hot spot", null, null, null, "esc timing", "flying start", // 51-53: the line's other units'
         };
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length && TagNames[tag] != null ? TagNames[tag] : "a tag this pin does not name";
@@ -413,11 +413,17 @@ namespace Fpv450.Sim.Tests
         // 3920 to 3936 bytes); in the eight that fly propulsion (every case but the tumble) the new esc timing entry (54: EscFirmware's clock,
         // Bluejay's, and the magnets' clocking's bound, 46 bytes, the same in the eight), written after the esc's (49), and randomness (7, 377
         // bytes longer: the stream motor.pole_clocking and its four draws; the other streams' draws keep theirs). No other entry moved.
+        // Model 130 (w27-pilot-flight 1.10, a flight may begin flying, on 129; no format change), audited case by case: in all nine the
+        // flight entry (the model number); in the two that begin flying, golden powered and golden rain, the new flying start entry (55:
+        // the throttle stick held and the three I terms, 32 bytes, the same in the two), written after the esc timing's (54), before the
+        // host state. The seven that begin at rest gain no entry; no other entry moved. Re-pinned once before 130 landed, when the
+        // rotors' stationary solve was made to return its root: in those two the flying start entry alone (the last bits of the
+        // stick and the I terms; it was 0x09DDDDE602A61EFC).
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 78, 129, 95463, 0x05D82937F0F473DBUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden powered", 78, 130, 95501, 0xDDDC2AEB612F01A2UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x08A1B27DF0E86633UL), // drone
@@ -465,9 +471,10 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 78, 129, 95880, 0xE94AEE36E25E9955UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(55,     32, 0x0B96CDD140449C60UL), // flying start
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state,
+            new Pin("golden rain", 78, 130, 95918, 0xA782758A59F1D52EUL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x08A1B27DF0E86633UL), // drone
@@ -515,9 +522,10 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 78, 129, 104582, 0x7900140BE326D6EFUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(55,     32, 0x0B96CDD140449C60UL), // flying start
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state,
+            new Pin("golden contact", 78, 130, 104582, 0x9D71EFF2AA9136D4UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x08A1B27DF0E86633UL), // drone
@@ -565,9 +573,9 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 78, 129, 110451, 0x1EB70D0D9FBC569CUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state,
+            new Pin("golden tether", 78, 130, 110451, 0xFB87AC5264478F11UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x08A1B27DF0E86633UL), // drone
@@ -615,9 +623,9 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 78, 129, 110402, 0x118860E173C502DCUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state,
+            new Pin("golden range", 78, 130, 110402, 0x9C7D14E118975937UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x08A1B27DF0E86633UL), // drone
@@ -665,9 +673,9 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 78, 129, 54675, 0xCFFEA145578FA30DUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(37,     78, 0xA75E833F5964E09CUL)), // host state,
+            new Pin("golden tumble", 78, 130, 54675, 0x3B3268AAECD643B4UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x08A1B27DF0E86633UL), // drone
@@ -712,9 +720,9 @@ namespace Fpv450.Sim.Tests
                 E(43,      1, 0xAF63BD4C8601B7DFUL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,      1, 0xAF63BD4C8601B7DFUL), // hot spot
-                E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 78, 129, 128971, 0x0260B247A69F5DD0UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(37,     78, 0xA039EAFB16F42120UL)), // host state,
+            new Pin("pilot test-range", 78, 130, 128971, 0xD501AF853D906A91UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x33D2C7440C4458C9UL), // drone
@@ -762,9 +770,9 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 78, 129, 303355, 0xFC84604D9FB1FA78UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(37,     78, 0xA539D8BA3322E14DUL)), // host state,
+            new Pin("pilot farmland", 78, 130, 303355, 0x71E8FE172234D9B5UL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
                 E( 4,     43, 0x33D2C7440C4458C9UL), // drone
@@ -812,9 +820,9 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 78, 129, 150932, 0x95ED78E35E97EBBEUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+                E(37,     78, 0xA539D8BA3322E14DUL)), // host state,
+            new Pin("pilot hunter-09", 78, 130, 150932, 0x094E0B6876F7613DUL,
+                E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
                 E( 4,     43, 0x33D2C7440C4458C9UL), // drone
@@ -862,7 +870,7 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(37,     78, 0xA539D8BA3322E14DUL)), // host state
+                E(37,     78, 0xA539D8BA3322E14DUL)), // host state,
         };
     }
 }

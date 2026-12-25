@@ -293,7 +293,7 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < steps; k++)
             {
                 StickSample stick;
-                if (k < 20) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 10 };
+                if (k < 20) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 10 || core.State.Armed }; // begun at the idle, it stays armed
                 else
                 {
                     plan(k * Dt, core, pilot);
@@ -498,7 +498,7 @@ namespace Fpv450.Sim.Tests
         public static Turned Turn(DroneSpec spec, WindLevel wind, ulong seed, double speed, double rate, double degrees = 90,
             Action<FlightSetup> edit = null, double seconds = 16, bool heightFirst = false)
         {
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(Setup(spec, wind, seed, edit)); // timed from the arm
+            FlightSetup setup = CrosswindScenario.AtTheIdle(Setup(spec, wind, seed, edit)); // timed from the arm
             double stand = TetherScenarios.Stand(setup);
             double w = rate * Pi / 180, total = degrees * Pi / 180;
             var r = new Turned();
@@ -1537,7 +1537,7 @@ namespace Fpv450.Sim.Tests
         /// </summary>
         public static FreeLine Flips(DroneSpec spec, ulong seed = 11)
         {
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(TetherScenarios.Setup(spec, WindLevel.Calm, seed: seed, cuts: true,
+            FlightSetup setup = CrosswindScenario.AtTheIdle(TetherScenarios.Setup(spec, WindLevel.Calm, seed: seed, cuts: true,
                 layout: new[] { new Double3(0, 0, -2000), new Double3(0, 0, -1) })); // timed from the arm
             FcSettings fc = setup.Settings;
             fc.roll_srate = fc.pitch_srate = 60;
@@ -1557,7 +1557,7 @@ namespace Fpv450.Sim.Tests
             {
                 double time = k * Dt;
                 StickSample stick;
-                if (k < 20) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 10 };
+                if (k < 20) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = true }; // begun armed, at the idle
                 else
                 {
                     pilot.HoldVelocity = false;
