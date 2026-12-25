@@ -94,9 +94,15 @@ def fly(r, u, w_stone, dx=1.4e-3, seconds=1.0e-3, crush=1.0, clamped=False):
     return near, max(s for x, s in share if x < 0.030), out, crushed, impulse / (ms * u)
 
 
+def rigid_bends(r, force, tau):
+    """Model 133's stone, on a blade that does not give: its largest share of the strength within 35 mm inboard of the hit."""
+    k = W.station(r)
+    return max(force * min(r - x, W.reach(j, tau, True, k)) / (W.M_EDGE[j] * W.rate(tau)) for j, x in enumerate(XM) if r - 0.035 <= x < r)
+
+
 def main():
     print("A stone against a Timoshenko blade by hand: each place's largest moment over its strength at the law's rate, beside the law's (w27_strikes.py, section 5)")
-    print(f"  the rest of the rotor {HUB:.2e} kg·m²; 1.4 mm mesh, 1 ms; a law's share is its first station past 1, else its largest, the beam's always its largest")
+    print(f"  the rest of the rotor {HUB:.2e} kg·m²; 1.4 mm mesh, 1 ms; model 133's share and the beam's are the largest near the hit, the built law's its first station past 1, else its largest")
     print(f"    {'stone':>8} {'rpm':>6} {'r mm':>6} {'u m/s':>6} | {'model 133':>9} {'as built':>9} {'the beam near':>14} {'at the root':>12} {'outboard':>9} | "
           f"{'nick mm':>8} {'the beam':>9} {'rigid':>7} | {'impulse/(m·u)':>13}")
     for w_stone in (0.0035, 0.011):
@@ -106,7 +112,7 @@ def main():
                 u = rpm / W.RPM * r
                 _, share, _, deep, rigid, force, tau, _ = W.meet(r, u, w_stone)
                 near, root, out, crushed, thrown = fly(r, u, w_stone)
-                print(f"    {w_stone * 1e3:5.1f} mm {rpm:6d} {r * 1e3:6.1f} {u:6.1f} | {W.breaks(1.0, r, force, 0, tau)[1]:9.2f} {share:9.2f} {near:14.2f} {root:12.2f} {out:9.2f} | "
+                print(f"    {w_stone * 1e3:5.1f} mm {rpm:6d} {r * 1e3:6.1f} {u:6.1f} | {rigid_bends(r, force, tau):9.2f} {share:9.2f} {near:14.2f} {root:12.2f} {out:9.2f} | "
                       f"{deep * 1e3:8.3f} {crushed * 1e3:9.3f} {rigid * 1e3:7.3f} | {thrown:13.2f}")
     print("  how they stand, an 11 mm stone at 118.0 mm (near / root / outboard, the nick):")
     r = W.XS[36] * W.RADIUS + 0.001
