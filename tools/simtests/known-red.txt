@@ -108,9 +108,9 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
 # passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
 # unprotected ESC they stalled at full drive and burnt.
-# On 1.11a (model 131) no dirt holds them: the gaps take 1 mg at most in the 30 s and drag nothing. The case reads as on 128, whose gaps
-# no longer packed either (600 mg at most, since 1.6c rests the drone on its payload): none fails, the windings peak at 46 degC. What is
-# left is D-186's start (1.10) and the groove (1.6d).
+# On 1.11a (model 131) no dirt holds them: the gaps take under 1 mg in the 30 s and drag nothing. The case reads as on 129, whose gaps
+# no longer packed either (237 mg at most, since 1.6c rests the drone on its payload): none fails, the windings peak at 197 degC at 0.60 on
+# the two rotors that clear the ground (56 A). What is left is D-186's start (1.10) and the groove (1.6d).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Red by 1.11a (model 131), not by its dirt (the gaps take 2-8 mg and drag nothing), owner the ground contact and the sweep's allowance
 # (w26-contact-step 1.12): two of E01's drops, #430 and #436. On 128 packed gaps bound the rotors after the first touch and the drone lay

@@ -412,7 +412,7 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
 
 The law is section 10's, with one argument more (the flight's `Moisture`, from `ContactModel.AttachBells`) and each soil filling the gap at its own bulk density. The tests hold the hand's literals to the last printed digit.
 
-**Milling, flown on the groove.** A scratch merge with 1.6d (not landed) held one rotor 20 mm deep and slid its disc at 0.68 m/s, which by the hand cuts what a sink at 0.1 m/s cuts there (section 7.1). No stones, no wear, the motor's nominal draws, a hot-spot margin of 24.6 K. "Hand" is section 7.1's at 25 K.
+**Milling, flown on the groove.** A scratch merge with 1.6d (not landed), on model 128 before 1.9e's ESC clock, held one rotor 20 mm deep and slid its disc at 0.68 m/s, which by the hand cuts what a sink at 0.1 m/s cuts there (section 7.1). No stones, no wear, the motor's nominal draws, a hot-spot margin of 24.6 K. "Hand" is section 7.1's at 25 K.
 
 | Soil, level, command | At 1 s: flown (hand) | Model 128's dirt | The law: a coil shorts, the motor fails (hand) | The bound: full at (hand); shorts, fails |
 |---|---|---|---|---|
