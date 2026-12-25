@@ -17,6 +17,21 @@ The plant SHALL be the heavy 10-inch class's on its published and measured bench
 - **WHEN** the drone lifts off from dry ground at 1.7 kg on the player's default curve (thr_mid 100, thr_expo 48), and on the pilot's saved 12 / 12 and FpvPrep's 4UMA 12 / 62
 - **THEN** the stick at lift-off on the default curve is inside the pilot's 20–35 % of the OSD. The other two curves are printed with their OSD numbers, and the wet holds of `w27-liftoff-yaw.md` beside them
 
+#### Scenario: The lift-off at each cargo
+- **WHEN** the drone lifts off from dry ground on a slow ramp of the stick, on a full pack in calm air, with 0.8, 1, 2 and 3 kg of cargo
+- **THEN** the mixer throttle at lift-off is 37.50, 38.60, 44.07 and 49.58 % within 0.75 point, the hand's numbers of `tools/flightbench/handcalc/w27_low_voltage_liftoff.py` (the static hover on the cells, the ground's gain 1.0131 with the discs 269 mm up), and on the default curve the OSD's throttle number is inside the pilot's 20–35 at every cargo (22, 23, 27 and 32; 26.5–35.6 % of the stick's whole travel, which reads 5 + 0.95 × the OSD). Model 119's two-blade plant (44.45, 45.68, 51.64 and 57.43 % by the same hand) is the known-wrong
+
+### Requirement: The low-voltage signal and the margin are the three-blade plant's
+The OSD's low-voltage signal SHALL stay the pilot's FC profile's 3.00 V a cell on the loaded voltage (D-048), and the charges at which it sets and the thrust margin left SHALL be the ones the three-blade plant and the packs' cells compute, pinned to the hand numbers of `tools/flightbench/handcalc/w27_low_voltage_liftoff.py` (`docs/reviews/w27-low-voltage-liftoff.md`). This restates the numbers of `airframe-effects` "The heavy corner at low charge" (PHY-11), which were the two-blade plant's.
+
+#### Scenario: Full throttle from half charge to the cut-off
+- **WHEN** the 6.5 kg loadout holds full throttle for 2 s on a held body, its rotors at the idle before it, from each charge from 50 % to empty, the packs at 15 °C
+- **THEN** the signal sets at 33 % and below within 1 %; the loaded cell passes the 2.5 V cut-off voltage at 4.0 % within 0.5 %, the thrust over weight 1.48 there; and at the cut-off, the empty pack, it is 1.09 within 0.04, and 1.01 for the drone with the 3 kg bottle, which has no margin left. The two-blade plant on the packs without their cells (the signal at 10–14 %, the thrust over weight under 1 at the cut-off) is the known-wrong
+
+#### Scenario: A second into full throttle at 20 % and at 40 %
+- **WHEN** the 6.5 kg loadout flies full throttle for 1 s from rest in free air at 20 % and at 40 % charge
+- **THEN** the loaded cell reads 2.956 V and 3.075 V within 0.04 V: the signal is set at 20 % and not at 40 %. The two-blade plant, whose cell holds over 3.00 V at 20 %, is the known-wrong
+
 ### Requirement: A thunderstorm flight starts in a burst
 A Severe thunderstorm flight SHALL start its storm chain at a point where a burst holds, chosen by the flight's seed. Lulls, half spells and shifts SHALL follow at D-146's timings (D-172).
 
