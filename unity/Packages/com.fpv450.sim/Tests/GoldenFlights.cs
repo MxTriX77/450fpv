@@ -3221,10 +3221,13 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>Model 130's carve (w27-pilot-flight 1.6d): every golden flown over a record short of GrooveLayout (EscClockLayout and every
         /// older one) keeps no groove in soil (ContactSpec.Groove off), so each kept audit stays bit for bit; the current pins
-        /// keep it.</summary>
+        /// keep it. It also bends its blades steadily to the root (ContactSpec.StrikeReach off, model 133 on, 1.9a), which every model
+        /// to 131 did.</summary>
         public static void Model130Carve(FlightSetup setup, int layout)
         {
-            if (layout < GrooveLayout && setup.Contacts != null) setup.Contacts.Groove = false;
+            if (!(layout < GrooveLayout) || setup.Contacts == null) return;
+            setup.Contacts.Groove = false;
+            setup.Contacts.StrikeReach = false;
         }
 
         /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:

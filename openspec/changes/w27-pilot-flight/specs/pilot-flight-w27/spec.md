@@ -119,11 +119,11 @@ The rotor's unbalance pull SHALL load its motor's bearings through the brinell l
 - **THEN** a bearing brinells within 1 s. Model 116 pulls 299 N with no motor event, which is the known-wrong
 
 ### Requirement: A strike bends a blade only as far as its load reaches
-A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
+A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
 
 #### Scenario: A short load bends only its reach
 - **WHEN** 100 N acts edgewise at 0.90 R for 30 µs, and for 1 ms
-- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On model 126 every load is steady, which is the known-wrong
+- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On every model to 132 each load is steady, which is the known-wrong
 
 #### Scenario: The strength at the strike's rate
 - **WHEN** a load lasts 5 µs, 30 µs, 1 ms, and is held

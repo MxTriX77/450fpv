@@ -220,6 +220,8 @@ namespace Fpv450.Sim.Log
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
             "GapDust", "DustShare", "VentPassage", "MouthShare",
+            // w27-pilot-flight 1.9a, in its own entry (TagStrikeReach)
+            "StrikeReach", "BladePoisson", "RateSlope", "RateCap",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -496,6 +498,8 @@ namespace Fpv450.Sim.Log
         const ushort TagHotSpot = 50;
         // w27-pilot-flight 1.6d: a turning rotor keeps the groove it carves in soil.
         const ushort TagGroove = 51;
+
+        const ushort TagStrikeReach = 52;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
         // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
@@ -1928,6 +1932,18 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.VentPassage);
                 e.Write(Contacts.MouthShare);
             });
+            // A strike's load bends its blade only as far as its time allows, at that rate's strength, since w27-pilot-flight 1.9a (model
+            // 133), an entry of its own (no format change): the switch, the blade's Poisson's ratio, the strengths' gain a decade of
+            // strain rate and their cap. A log without it flew every load steady to the root.
+            Entry(w, TagStrikeReach, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.StrikeReach);
+                e.Write(Contacts.BladePoisson);
+                e.Write(Contacts.RateSlope);
+                e.Write(Contacts.RateCap);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1987,7 +2003,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2276,6 +2292,21 @@ namespace Fpv450.Sim.Log
                                 Contacts.Groove = groove;
                                 Contacts.SoilCohesionSigma = sigma;
                                 Contacts.SoilCohesionBound = bound;
+                            }
+                        }
+                        break;
+                    case TagStrikeReach:
+                        sawStrikeReach = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool strikeReach = r.ReadBoolean();
+                            double poisson = r.ReadDouble(), slope = r.ReadDouble(), cap = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.StrikeReach = strikeReach;
+                                Contacts.BladePoisson = poisson;
+                                Contacts.RateSlope = slope;
+                                Contacts.RateCap = cap;
                             }
                         }
                         break;
@@ -2789,6 +2820,8 @@ namespace Fpv450.Sim.Log
             if (!sawGroove && Contacts != null) Contacts.Groove = false;
             // Before w27-pilot-flight 1.11a (model 132) every fling's soil packed the motors' gaps and bound them.
             if (!sawGapDust && Contacts != null) Contacts.GapDust = false;
+            // Before w27-pilot-flight 1.9a (model 133) a strike's load bent its blade steadily to the root, at the static strength.
+            if (!sawStrikeReach && Contacts != null) Contacts.StrikeReach = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

@@ -363,6 +363,24 @@ namespace Fpv450.Sim.Contact
         /// clamped ±30 % (assumed: a field soil's strength from place to place).</summary>
         public double SoilCohesionSigma = 0.15, SoilCohesionBound = 0.30;
 
+        /// <summary>
+        /// A strike's load bends its blade only as far as its time allows, against the plastic's strength at that rate (w27-pilot-flight 1.9a,
+        /// docs/reviews/w27-strikes.md sections 1.2 and 1.3, D-185, PropStrikes.Breaks). On for every flight; off only for the known-wrong
+        /// and the kept audits against model 132, where every load was steady to the root at the static strength: a 3.5 mm stone's few
+        /// microseconds broke a blade 17-40 mm from its hub. The header records it with the three values below in its own entry (tag 52);
+        /// a log without it flew the steady law.
+        /// </summary>
+        public bool StrikeReach = true;
+
+        /// <summary>The blade's Poisson's ratio, in its shear wave's speed √(E/2(1+ν)ρ) (the shortest time a load bends a section in): 0.35
+        /// (assumed, inside the makers' 0.35-0.40 for glass-filled PA66).</summary>
+        public double BladePoisson = 0.35;
+
+        /// <summary>The blade's strengths' gain a decade of strain rate over ISO 178's (PropStrikes.RateReference), and the most they gain: 0.11
+        /// (published for conditioned PA6-GF30, Pascu and Stefanoaea 2025; assumed for this blade's nylon), held to 2 (the fastest read:
+        /// +97 % at 150 /s, long-glass PA6-GF30, Khapra et al. 2024).</summary>
+        public double RateSlope = 0.11, RateCap = 2;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>

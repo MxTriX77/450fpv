@@ -1013,7 +1013,7 @@ namespace Fpv450.Sim.Contact
             double edge = (fresh + slices) * t.Cut, fling = t.Mu * (fresh * band + flung) * u * u, energy = edge + fling;
             // The stem's force on the blade's edge, through its sections (as a twig's).
             double f = _strength[c * _blades + b];
-            int broke = Breaks(blade, f, r, r, t.Cut / t.D, 0, out _, out _);
+            int broke = Breaks(blade, f, r, r, t.Cut / t.D, 0, t.D / u, out _, out _);
             if (broke >= 0) energy += _b.FractureEnergy * f * _area[broke] * blade.ChordShare[broke];
             double J = _propulsion.Inertia(c), stored = 0.5 * J * omega * omega, share = 1;
             if (!(energy < stored))

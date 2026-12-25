@@ -695,14 +695,17 @@ namespace Fpv450.Sim.Tests
         // the drone disarmed (prop-motor-damage's "Props that touch the ground bog down" when the drone tips over on landing):
         // it rolls onto its side, its lower props carve the soil and stop in it; the known-wrong, the rigid ground without
         // surfaces.json, only glances. "An armed tip-over chews its props up and stops" (p7f-damage 1.3's tip slide): with the
-        // throttle cut and airmode's authority, the props meet the soil's stones and break, and the drone is at rest 3 s after the
+        // throttle cut and airmode's authority, the props meet the soil's stones, and the drone is at rest 3 s after the
         // touch (StrikeScenarios.TipStops); the known-wrong, model 43's carve (ContactSpec.TipSlide off), slides on at 13 m/s.
+        // What the stones do is their size's (w27-pilot-flight 1.9a, w27_strikes.py section 5): the track's 11 mm break the blades where
+        // they hit, S04's 3.5 mm nick the edge and take the apex at most (125.6 mm left). The known-wrong there, model 132's steady load
+        // (ContactSpec.StrikeReach off), snaps them 19.8 mm from the hub.
         // Since model 48 (the tip slide on the line) the landing flies the legs rigid across (StrikeScenarios.TippedLanding: on
         // p7g-legs' side give it does not tip at this drift), and the disarmed drone's ESCs brake as drone.json's BLHeli_S does
         // (p6-flight-core 1.6c, model 44): the props are stopped before the roll brings them to the soil, so the disarmed tip-over
         // carves next to nothing and breaks no blade (a stopped prop survives the tumble, the research 1.3's tip slide cites); the
-        // known-wrong, the ESCs freewheeling (EscDisarm.Freewheel, model 38's coast), still spins them into the soil, its stones
-        // and their breaks, and without surfaces.json there it glances.
+        // known-wrong, the ESCs freewheeling (EscDisarm.Freewheel, model 38's coast), still spins them into the soil and its stones,
+        // which break them on the track and nick them on S04's soil, and without surfaces.json there it glances.
         [TestCase("track", RainLevel.Sunny, false)]
         [TestCase("track", RainLevel.Rain, false)]
         [TestCase("belt", RainLevel.Sunny, false)]
@@ -714,6 +717,8 @@ namespace Fpv450.Sim.Tests
         public void ATippedLandingDigsItsPropsIn(string site, RainLevel rain, bool disarm)
         {
             DroneSpec spec = Spec;
+            bool gravel = site == "track"; // 11 mm stones; S04's soil's are 3.5 mm
+            const double apex = 0.1255 / R;  // the hand's 125.6 mm, the last station: what a 3.5 mm stone leaves at the least, r/R
             StrikeScenarios.TipResult r = StrikeScenarios.TippedLanding(spec, World(site, out Double3 at), at, rain, SoilScenarios.Table(), disarm);
             StrikeScenarios.TipResult wrong = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, null, disarm);
             TestContext.Out.WriteLine($"{site} in {rain}, {(disarm ? "disarmed" : "the throttle cut")}: " + r.Describe());
@@ -734,20 +739,30 @@ namespace Fpv450.Sim.Tests
                 Assert.That(r.Lost, Is.LessThan(1e-6), "under a milligram worn");
                 Assert.That(free.InSoil, Is.GreaterThan(0), "freewheeling, the spinning props carve the soil");
                 Assert.That(free.Stones, Is.GreaterThan(0), "meet its stones");
-                Assert.That(free.Broken, Is.GreaterThan(0), "and break: the brake is what saves them, so the known-wrong fails");
+                if (gravel) Assert.That(free.Broken, Is.GreaterThan(0), "and break: the brake is what saves them, so the known-wrong fails");
+                else Assert.That(free.Lost, Is.GreaterThan(1e-6), "and are nicked, over a milligram: the brake is what saves them, so the known-wrong fails");
                 Assert.That(freeWrong.Glances, Is.GreaterThan(0), "without surfaces.json its props meet the ground");
                 Assert.That(freeWrong.Passes, Is.EqualTo(0), "and only glance");
                 return;
             }
             Assert.That(r.InSoil, Is.GreaterThan(0), "its props carve the soil");
             Assert.That(r.Work, Is.GreaterThan(0));
-            // Since model 64 on S04's wet soil the cut tip-over ends on its side at 74° (the canister props it, upside down on the
-            // old coil) and its lower props are chewed to stumps on 12 stones (9 breaks, the shortest blade 19.8 mm) before any
-            // jams: stopped by breaking, not by the soil's grip.
             Assert.That(r.Jams + r.Broken, Is.GreaterThan(0), "and stop in it: jammed, or chewed to stumps");
             Assert.That(wrong.Glances, Is.GreaterThan(0), "the known-wrong's props meet the ground");
             Assert.That(r.Stones, Is.GreaterThan(0), "its props meet the soil's stones");
-            Assert.That(r.Broken, Is.GreaterThan(0), "and the armed props are chewed up");
+            if (gravel) Assert.That(r.Broken, Is.GreaterThan(0), "and the armed props are chewed up");
+            else
+            {
+                StrikeScenarios.TipResult steady = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, edit: c =>
+                {
+                    c.StrikeReach = false;
+                    return c;
+                });
+                TestContext.Out.WriteLine("  the known-wrong (each load steady to the root): " + steady.Describe());
+                Assert.That(r.Damaged, Is.GreaterThan(r.Worn), "and the armed props are nicked");
+                Assert.That(r.ShortestTip, Is.GreaterThan(apex), "but keep all but the apex");
+                Assert.That(steady.ShortestTip, Is.LessThan(apex), "the known-wrong's are snapped inboard, so it fails");
+            }
             // The known-wrong on the ESC it slid on, model 124's: on the pilot's (w27-pilot-flight 1.10 flies the landing itself on it)
             // the carve's jams stop its rotors, and model 43's drone then comes to rest on belt and in Rain too.
             StrikeScenarios.TipResult slid = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, tipSlide: false,
@@ -926,8 +941,9 @@ namespace Fpv450.Sim.Tests
 
         // A hard hit is flown out: H01_D's wall met side-on at about 1.2 m/s along its normal by a drone that fell from its start (StrikeScenarios.
         // HardHit, its start its own), on 23 seeds of its blades' strengths. A wall should cut the blades back to its face (w27-pilot-flight 1.9c);
-        // instead each pass stops the rotor, again and again, and what its ESC then catches decides the flight. Red until 1.9c: 13 of the 23
-        // fly on. What the ESC's clock alone gives is EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit's.
+        // instead each pass stops the rotor, again and again, and what its ESC then catches decides the flight. Red until 1.9c: 10 of the 23
+        // fly on (13 to model 131, whose steady loads snapped the blades far inboard, out of the wall's reach). What the ESC's clock alone
+        // gives is EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit's.
         [Test]
         public void AHardHitOnAWallIsFlownOut()
         {
@@ -943,8 +959,9 @@ namespace Fpv450.Sim.Tests
         // "The strength draws cover their bounds and set the chip": 10 000 seeds' draws within ±12 %, both clamps reached; one
         // scripted strike on 1000 seeds breaks the blade at a length that varies across them only through the drawn strength
         // (one factor, one length), from a chip near the tip on the weakest blades to none on the strongest. The scripted strike
-        // is the pitched wall's slap near its margin (its force the tip's own dynamics, not its crush, so the drawn strength
-        // moves the first station it breaks inward and, past the margin, keeps the blade whole); a crush's break does not move
+        // is the pitched wall's slap near its margin, the rim 1 mm in (0.5 mm to model 132: at the slap's rate the blade is 1.56 times as
+        // strong, w27-pilot-flight 1.9a, and the same margin takes that much more force), its force the tip's own dynamics, not its crush, so the drawn strength
+        // moves the first station it breaks inward and, past the margin, keeps the blade whole; a crush's break does not move
         // with it (its force σ_c·A and its strength scale alike: the masonry graze chips at 117.0 mm, the head-on rod breaks at
         // 85.57 mm, at both bounds). The known-wrong, a fixed chip per strike, gives one length on every seed.
         [Test]
@@ -976,7 +993,7 @@ namespace Fpv450.Sim.Tests
             double weak = double.NaN, strong = double.NaN;
             for (ulong seed = 1; seed <= 1000 || double.IsNaN(weak) || double.IsNaN(strong); seed++)
             {
-                PropStrikes.PassRecord hit = StrikeScenarios.WallChip(spec, seed, out double f);
+                PropStrikes.PassRecord hit = StrikeScenarios.WallChip(spec, seed, out double f, depth: 0.001);
                 double tip = hit.TipAfter * R;
                 if (f == 1 - 0.12) weak = tip;
                 if (f == 1 + 0.12) strong = tip;

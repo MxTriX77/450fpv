@@ -189,6 +189,8 @@ def reach_law(long_runs):
     arm = (XS[35] - XS[0]) * RADIUS
     print(f"  the reach meets the root from 0.90 R ({arm * 1e3:.0f} mm) at τ = πL²/2a: edgewise {math.pi * arm * arm / (2 * DIFF_EDGE[10]) * 1e3:.2f} ms, "
           f"flatwise {math.pi * arm * arm / (2 * DIFF_FLAT[10]) * 1e3:.1f} ms (a at 0.34 R)")
+    print(f"  the law alone for 5 µs, under the section's {CHORD[35] / C_SHEAR * 1e6:.1f} µs crossing, 100 N edgewise at 0.90 R, N·m: "
+          + ", ".join(f"{(XS[35] - XS[k]) * RADIUS * 1e3:.0f} mm {100.0 * min((XS[35] - XS[k]) * RADIUS, reach(k, 5e-6, True, 35)):.2f}" for k in (33, 31, 28, 24, 17, 10, 0)))
     print("  the beam by hand (40 masses, clamped root, 100 N at 0.90 R): each station's peak moment, the beam's over the law's, N·m")
     runs = [(True, 30e-6, 0.4e-3, 0.05e-6), (True, 100e-6, 0.8e-3, 0.05e-6), (False, 100e-6, 1.5e-3, 0.2e-6)]
     if long_runs:
@@ -205,19 +207,14 @@ def reach_law(long_runs):
         print(f"    {'edgewise' if edge else 'flatwise'}, τ {tau * 1e6:5.0f} µs: " + ", ".join(cells) + f"; the beam over the law ×{least:.2f} to ×{worst:.2f}")
 
 
-def kinds(fe1, ff1):
+def kinds():
     print("\n4. Each strike kind's time, reach and regime at the hover's 7,768 rpm (the line's steady law beside it)")
     w = 7768 / RPM
     rows = []
     k = 35
     u = w * XS[k] * RADIUS
-    # a 3.5 mm stone, crush regime
-    ms = PARTICLE * math.pi * 0.0035 ** 3 / 6
-    f_stone = SIGMA_C * THICK[k] * 0.0035
-    rows.append(("a 3.5 mm stone (0.06 g)", f_stone, ms * u / f_stone, True))
-    ms11 = PARTICLE * math.pi * 0.011 ** 3 / 6
-    f11 = SIGMA_C * THICK[k] * 0.011
-    rows.append(("an 11 mm stone (1.85 g)", f11, ms11 * u / f11, True))
+    rows.append(("a 3.5 mm stone (0.06 g)", SIGMA_C * THICK[k] * 0.0035, stone_at(k, 0.0035, w)[3], True))   # its push at the rate's strength (section 5)
+    rows.append(("an 11 mm stone (1.85 g)", SIGMA_C * THICK[k] * 0.011, stone_at(k, 0.011, w)[3], True))
     rows.append(("a crown twig, 7.5 mm", None, 0.0075 / u, True))
     rows.append(("a stalk or stem, 4 mm", None, 0.004 / u, True))
     rows.append(("a rod or wire inside the rim, 6 mm", SIGMA_C * THICK[k] * 0.006, CHORD[k] / u, True))
@@ -225,7 +222,8 @@ def kinds(fe1, ff1):
     alpha = math.acos(120.0 / 127.0)
     rows.append(("a wall or slab past the tip, 7 mm in", SIGMA_C * AREA[station(0.120)], alpha / w, True))
     rows.append(("soil carved, 20 mm deep", None, 2 * math.acos(107.0 / 127.0) / w, True))
-    rows.append(("the slap over a pitched face", None, 0.25 / ff1, False))
+    quarter = lambda rpm: math.pi / (2 * math.sqrt((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * (rpm / RPM) ** 2))   # π/(2·√(k_f/m_tip))
+    rows.append(("the slap over a pitched face", None, quarter(7768), False))
     rows.append(("a blade at rest, a held blade's plough", None, float("inf"), True))
     arm = (XS[k] - XS[0]) * RADIUS
     print(f"  {'kind':<40} {'τ':>9} {'ℓ mm':>7} {'φ':>5} {'regime':<34} {'the root: steady, with the reach':>32}")
@@ -234,10 +232,17 @@ def kinds(fe1, ff1):
         lroot = reach(0, tau, edge, k) if tau < 1 else float("inf")
         depth = CHORD[k] if edge else THICK[k]
         regime = "local: a nick or a chip at the edge" if l < depth else "partial: the moment peaks ℓ inboard" if l < arm else "steady: the whole arm"
-        root = "" if force is None else f"{force * arm:6.1f}, {force * min(arm, lroot):6.1f} of {M_EDGE[0] * rate(tau):5.1f} N·m"
-        ts = "held" if tau > 1 else f"{tau * 1e6:6.0f} µs" if tau < 1e-3 else f"{tau * 1e3:6.2f} ms"
+        root = "" if force is None else f"{force * arm:6.1f}, {force * rate(tau) * min(arm, lroot):6.1f} of {M_EDGE[0] * rate(tau):5.1f} N·m"
+        ts = "held" if tau > 1 else f"{tau * 1e6:6.{0 if tau >= 10e-6 else 1}f} µs" if tau < 1e-3 else f"{tau * 1e3:6.2f} ms"
         ls = "all" if l > 1 else f"{l * 1e3:7.1f}"
         print(f"  {name:<40} {ts:>9} {ls:>7} {rate(tau):5.2f} {regime:<34} {root:>32}")
+    # The slap acts at the tip, from which the taper widens every reach: the least reach over the arm, from any tip a break leaves.
+    least = min(reach(j, quarter(14000), False, s) / ((XS[s] - XS[j]) * RADIUS) for s in range(1, N) for j in range(s))
+    print(f"  the slap's quarter flap period, {quarter(7768) * 1e6:.0f} µs at 7,768 rpm and {quarter(14000) * 1e6:.0f} at 14,000, reaches the root from any tip: ×{least:.2f} of the arm at the least, so only φ acts on it")
+    import blade_sheet3 as B   # its section 5: the lead disc at full duty, its rim 1 mm in a hard face (FloorTests)
+    full = 1321.0              # rad/s, that section's full duty
+    print(f"  that slap at 1,321 rad/s (φ {rate(quarter(full * RPM)):.3f}), over the last station's strength at its rate (the sheet's in brackets): "
+          + ", ".join(f"{x}° {B.slap(x, full) / rate(quarter(full * RPM)):.3f} ({B.slap(x, full):.3f})" for x in (1, 2, 5, 15)))
 
 
 def stone_at(k, w_stone, omega, share=1.0):
@@ -835,7 +840,7 @@ def main():
     print("   (P for PA6-GF30, conditioned: 131.1, 144.8, 157.1, 174.3 MPa at 2.1e-4 to 0.21 /s; A for this blade's nylon)")
     print("   " + ", ".join(f"{t * 1e6:.0f} µs ×{rate(t):.2f}" for t in (5e-6, 30e-6, 300e-6)) + ", "
           + ", ".join(f"{t * 1e3:.0f} ms ×{rate(t):.2f}" for t in (1e-3, 10e-3, 100e-3)) + ", 1 s ×{:.2f}, held ×1.00".format(rate(1.0)))
-    kinds(fe1, ff1)
+    kinds()
     stones()
     wall(ff1)
     jam()

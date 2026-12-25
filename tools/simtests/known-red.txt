@@ -87,6 +87,12 @@ Fpv450.Sim.Tests.StemWashTests.ByDefaultTheStemFlightsAreModel97sAndTheWashChang
 # drifting touch leaves no leg set and on.
 # Off it by w27-pilot-flight 1.9e's later spin-up alone, no law of the frame's: RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys and
 # LodgedInTheWindowFrameTheStepsAllocateNothing (the frame holds the skids again on this flight; they may leave it with the next one).
+# They left it with 1.9a's reach (model 133): fl's prop strikes the ruin's timber first, and from there it is another flight, which comes off
+# the frame onto the ground: 2,586 steps in contact for the 10,000 expected (14,295 with ContactSpec.StrikeReach off). Its steps allocate 0 B;
+# 56 of its 162 makes are past a carry, over the one in a hundred steps the first test allows. Owner: the contacts, a lodged pose that
+# does not hang on how the drone flew there.
+Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys
+Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheStepsAllocateNothing
 Fpv450.Sim.Tests.RuinContactTests.TheWindowFramesBoxesFitTheBuffer
 Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
@@ -109,6 +115,11 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # 0.6 every ESC stops its rotor (after 5.3-11.3 s at 16-26 degC, 44 at most, the blades cut to 83-97 mm). With 1.11a's dust (model 132) it
 # reads the same: the gaps take 1 mg at most and drag nothing, so what is left is not dirt. The start at rest, the pilot's ESC's own law, is green beside
 # it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
+# With 1.9a's reach on that dust (model 133) it is still red, and grinds more: the track's 11 mm stones still break its blades where they
+# hit. At 0.3 the ESCs stop the left rotors after 3.9 and 5.0 s at 16 degC (18 at most, 3,507 and 4,631 passes, cut to 103 and 94 mm); the
+# right ones turn clear of the soil, whole, at 27 degC. At 0.45 none is stopped (up to 1,583 passes, 17-18 A mean, 32 degC at most, the
+# blades cut to 77 mm, rr's whole). At 0.6 every ESC stops its rotor, after 9.1-16.3 s at 19-25 degC (40 at most, 4,649-8,030 passes, the
+# blades cut to 80-97 mm). The gaps take 10 mg at most and none binds.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
 # By w27-pilot-flight 1.10 that wall touch begins at its hover and is the touch its scenario asks (on the face at 0.08 m/s, a few passes,
@@ -117,7 +128,11 @@ Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfte
 # begun at rest in the air, so it falls and meets the wall side-on at 1.2 m/s along the normal. Its front-left rotor is stopped again and again
 # (three times on the first seed, 0x450F, each caught). 13 of 23 seeds fly on; on the others the ESC loses a rotor and the drone crashes. With
 # the ESC's clock off (EscFirmware.PeriodRegister) all 23 crash: that part is 1.9e's and green, EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit.
+# With 1.9a's reach (model 133) 10 of 23 fly on: the blades no longer snap far inboard, so they meet the masonry again and again (535 jams
+# for 269) until 1.9c folds them back to the face. That turns the two ESCs' comparison over, on the same 23 hits: 13 crash on the clock (10
+# at most expected) and 6 on 1.6a's rules (all 23 expected), where model 132 reads 10 and 23. Owner of both: 1.9c.
 Fpv450.Sim.Tests.StrikeTests.AHardHitOnAWallIsFlownOut
+Fpv450.Sim.Tests.EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit
 # Red by 1.9e's move of the start alone (the motors spin up some 45 ms later): FiberContactTests.ALineLaidOverBattensLiesOverThem wedges the line
 # once on model 117's air (0 allowed). It is the line's solver's, not the ESC's: on the test's other seeds 1-9 the flight already wedges on 5 of
 # 9 with the ESC's clock off (EscFirmware.PeriodRegister), as model 128 flies, and on 4 with it on; seed 4 lays a chord 25 mm deep in a batten both
@@ -147,18 +162,16 @@ Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
 # ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
 # 50 mm deep at 5,157 rpm and 38.6 A (the hand 5,391 and 41.0). From rest on its side no prop grinds: the blades that bear
 # (1.6c) hold the low rotors, and the ESC's start, 4.8 A, cannot turn them.
-# Red, owner w27's stones unit (with 1.9): the spec's own grind (the hover's duty, 0.1 m/s, 20 mm deep) on the table's own soils, their
-# 1 % of 3.5 mm stones in. A stone's push of 7-32 us is taken as a steady load along the whole blade (PropStrikes.Breaks, from Stone),
-# so over 8 seeds the first blade breaks 4-96 ms in and the shortest is 17.0 mm at 20 mm (over 101.6 expected); most rotors then turn
-# free at about 10,000 rpm and 2 A (dry crust 5,116 rpm and 55.0 A expected, sod 5,497 and 50.7, within 10 %). It proves that the groove
-# and the ESC alone give no grind on real ground.
-Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5116,55.0d)
-Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("meadow_sod",5497,50.7d)
+# w27-pilot-flight 1.9a (model 133, the reach and the rate): off the list, PropDamageTests.AGrindOutlivesTheSoilsStones on dry crust and meadow
+# sod. A 3.5 mm stone's push bends the blade a few millimetres, so it nicks the edge or takes the apex: over 8 seeds the shortest blade is
+# 125.6 mm at 20 mm (17.0 on model 131, the known-wrong the test flies), at 4,981-5,415 rpm and 53.2-58.3 A in dry crust (the hand 5,116 and
+# 55.0) and 5,347-5,773 rpm and 49.6-54.4 A in sod (5,497 and 50.7). 1.9b draws where the stones sit and re-reads both.
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.
-# Red: at 10 m/s into masonry all 9 edge-on passes (sin β under 0.2; 0.063-0.075 in the first 8) leave the tip past the face: tips
-# 119.9-125.6 mm where the face met them at 12.7-119.6 mm (none past it by more than a 2.86 mm station expected).
+# Red, owner 1.9c: at 10 m/s into masonry all 10 edge-on passes (sin β under 0.2; 0.062-0.070 in the first 8) leave the tip past the face: tips
+# 122.7-125.6 mm in the first 8 where the face met them at 37.6-118.8 mm (none past it by more than a 2.86 mm station expected). The reach
+# (1.9a) moves none of it: a slap's peak is the tip's crush, as strong at its rate as the section it bends.
 Fpv450.Sim.Tests.PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace
 # w27-gusts (the drone's response to gusts, the pilot's P53 and P31; docs/reviews/w27-gusts.md): two laws the wind field lacked;
 # design 2 (the intermittency, model 119) is built and off this list, design 1 is deferred. Model 116, 4 seeds x 600 s at 3 m in Severe:

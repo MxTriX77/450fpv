@@ -548,7 +548,9 @@ namespace Fpv450.Sim.Tests
 
         // "The clock catches what the speed loses": H01_D's wall hit hard (StrikeScenarios.HardHit: the front-left rotor stopped again and again) on 23
         // seeds. On 1.6a's rules, the known-wrong, the first jam loses the rotor's run and every flight crashes; on its ESC's clock at most 10
-        // do. What the hit should do is StrikeTests.AHardHitOnAWallIsFlownOut's, red until the wall cuts the blades back (1.9c).
+        // do. What the hit should do is StrikeTests.AHardHitOnAWallIsFlownOut's, red until the wall cuts the blades back (1.9c). Red with it since
+        // the reach (1.9a, model 133), the comparison turned over: 13 crash on the clock and 6 on 1.6a's rules. The blades no longer snap far
+        // inboard, and a rotor its ESC drives on meets the masonry again and again, where a lost one stays out of it.
         [Test]
         public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
         {
