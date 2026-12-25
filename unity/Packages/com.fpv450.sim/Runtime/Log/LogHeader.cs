@@ -1918,7 +1918,7 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.SoilCohesionBound);
             });
             // A strike's load bends its blade only as far as its time allows, at that rate's strength, since w27-pilot-flight 1.9a (model
-            // 132), an entry of its own (no format change): the switch, the blade's Poisson's ratio, the strengths' gain a decade of
+            // 133), an entry of its own (no format change): the switch, the blade's Poisson's ratio, the strengths' gain a decade of
             // strain rate and their cap. A log without it flew every load steady to the root.
             Entry(w, TagStrikeReach, e =>
             {
@@ -2788,7 +2788,7 @@ namespace Fpv450.Sim.Log
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
             // Before w27-pilot-flight 1.6d (model 131) a groove was not stored: every pass in soil carved its whole segment.
             if (!sawGroove && Contacts != null) Contacts.Groove = false;
-            // Before w27-pilot-flight 1.9a (model 132) a strike's load bent its blade steadily to the root, at the static strength.
+            // Before w27-pilot-flight 1.9a (model 133) a strike's load bent its blade steadily to the root, at the static strength.
             if (!sawStrikeReach && Contacts != null) Contacts.StrikeReach = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
