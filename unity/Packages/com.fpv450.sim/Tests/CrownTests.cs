@@ -149,7 +149,7 @@ namespace Fpv450.Sim.Tests
             FlightWorld world = Floor();
             const double radius = 3;
             var start = new Double3(0, Centre, -6);
-            FlightSetup setup = ContactScenarios.Setup(spec, rows, hash, true, start);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(ContactScenarios.Setup(spec, rows, hash, true, start)); // in the air
             setup.World = world;
             Loadout legs = spec.Nominal;
             legs.Legs = true;

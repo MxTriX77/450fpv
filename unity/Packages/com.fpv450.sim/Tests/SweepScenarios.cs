@@ -313,7 +313,7 @@ namespace Fpv450.Sim.Tests
             public FlightSetup Setup(Double3 start, double headingDeg, ulong seed)
             {
                 double yaw = headingDeg / 57.29577951308232;
-                return new FlightSetup
+                return CrosswindScenario.PromptStartOnTheUnprotectedEsc(new FlightSetup // a hover begun in the air
                 {
                     Seed = seed, World = World, Mass = Spec.BuildMass(Loadout), Propulsion = Spec.BuildPropulsion(), Aero = Spec.BuildAero(),
                     Wind = Wind, Rain = RainLevel.Sunny, CameraPosition = Spec.CameraPosition, Contacts = Contacts(),
@@ -321,7 +321,7 @@ namespace Fpv450.Sim.Tests
                     GroundEffect = Spec.BuildGroundEffect(), RotorWake = Spec.BuildRotorWake(), Flapping = Spec.BuildFlapping(),
                     Interference = Spec.BuildInterference(), Modes = Spec.BuildModes(), Gyro = Gyro?.Clone(),
                     StartPosition = start, StartAttitude = new Quat(0, Math.Sin(yaw / 2), 0, Math.Cos(yaw / 2)),
-                };
+                });
             }
         }
 
