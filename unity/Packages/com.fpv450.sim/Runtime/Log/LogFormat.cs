@@ -1287,7 +1287,7 @@ namespace Fpv450.Sim.Log
         ///    turns it, has 0.1 s with every FET off and a new start; 3 failed starts stop its ESC until a disarm. Models to 126 drove
         ///    any rotor at the controller's duty: 89 A into a stalled motor for good, and full duty from the idle. BLHeli_S 16.7's
         ///    values are the other family's. The mode a rotor is in the record (format 77), EscLost (45) each loss, the firmware's
-        ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit, and every powered golden
+        ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit while armed, and every powered golden
         ///    moves from its first armed step. The run loop's least speed is 1,302 eRPM on both families (the register's; 42 took the
         ///    comments' 1,220 and 1,330), on a disarm too.
         /// </summary>

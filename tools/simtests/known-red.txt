@@ -105,9 +105,11 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # unprotected ESC they stalled at full drive and burnt.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
-# On the test's drone (SkidsDrone) a pass asks 35 J of the front-left rotor's 6.9 J at 4,516 rpm, so it stops dead, and a stopped rotor now
-# costs 0.1 s off and a start (back over 4,961 rpm 0.33 s later). The touch is the unprotected ESC's own (1.17 against 1.15 m/s along
-# the normal), so its later start in the air is not the cause; the drone crashes on 10 of 12 seeds against 0 of 12.
+# The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
+# stops dead; that costs it 0.21 s off, a start (back over 4,961 rpm 0.33 s after the loss) and a counted failed start. The touch is
+# the unprotected ESC's own (1.17 against 1.15 m/s along the normal), so its later start in the air is not the cause; the drone
+# crashes on 21 of 23 seeds against 0 of 23. The sim loses a stopped rotor at once; by the firmware's own zero-cross timeout (4.6 ms
+# there) a rotor free after the jam would turn on first (60 electrical degrees in about 4.0 ms at its stalled current): the ESC unit's.
 Fpv450.Sim.Tests.StrikeTests.TheDroneFliesOnAfterAWallTouch
 # A known-wrong that lost its teeth on the flown ESC (the law the test proves still holds on it): model 89's twig shells no longer hang the drone
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the

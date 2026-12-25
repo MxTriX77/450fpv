@@ -22,6 +22,7 @@ namespace Fpv450.Sim.Tests
     // p6-flight-core's bootstrap drone.json on K§5.2's assumed layout, kept as a fixture when p5-drone replaced the
     // repository's file, so the K§5.2 cross-check and the rigid-body tests that need its large product of inertia
     // still run on it.
+    // It names no ESC firmware, so by EscFirmware.Of's rule it flies the unprotected ESC (PropulsionSpec.Esc null), not the pilot's.
     public static class BootstrapDrone
     {
         public const string RelativePath = "unity/Packages/com.fpv450.sim/Tests/Fixtures/drone-bootstrap.json";
@@ -35,6 +36,7 @@ namespace Fpv450.Sim.Tests
 
     // Model 13's drone.json, D-043's layout (the spool on top, the payload slung below), kept as a fixture when D-050
     // replaced it, so the kept golden audits of models 7–13 still fly the file they were recorded on.
+    // It names no ESC firmware either: the unprotected ESC, by EscFirmware.Of's rule.
     public static class Model13Drone
     {
         public const string RelativePath = GoldenFlights.Model13DronePath;
