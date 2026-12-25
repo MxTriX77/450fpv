@@ -1290,8 +1290,18 @@ namespace Fpv450.Sim.Log
         ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit, and every powered golden
         ///    moves from its first armed step. With a firmware the run loop ends at its register's 1,302 eRPM, on a disarm too (42 took the
         ///    comments' 1,220 and 1,330).
+        /// 128: a blade at rest bears on soil (w27-pilot-flight 1.6c, w27-grinding 2.1's design G1, on 127). A resting blade's
+        ///    pairs on a soil of surfaces.json carry at most the table's tip law, q(z) = q_t·z/z_ref (the legs' tips' own), over the
+        ///    blade's plan in the soil, each bit at its own depth, its two edges' pairs half each, and the tip its end face; what
+        ///    passes it is the dent, the pair's slack, which shrinks as the blade lifts; and across the blade's motion the soil's
+        ///    cut c·N_c on the frontal height that is in adds to the friction (ContactModel.Soiled). A blade found inside a soil
+        ///    that no motion pressed it into (set down there at the start, or carried in by a braking prop) lies there unloaded. So
+        ///    a drone on its side stands on its low props' tips, two a prop, and an upturned one on its low blades, where model
+        ///    127's resting blade bore nothing and the disc lay 106 mm in. Logged as ContactSpec.BladeRestSoil, the contacts entry's
+        ///    last field (no new entry, no format change); a log without it flew 127's. A flight whose resting blades meet no soil
+        ///    steps as 127 did.
         /// </summary>
-        public const int ModelVersion = 127;
+        public const int ModelVersion = 128;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

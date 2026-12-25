@@ -62,7 +62,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A blade at rest bears on soil
 - **WHEN** a three-blade prop stands on edge on dry crust, and on saturated meadow sod, under 5 to 15 N a tip
-- **THEN** its tips sink 3.9–7.1 mm, and 14.6–23.7 mm, within 10 %. On model 124 the blades bear nothing and the disc lies 106 mm in, which is the known-wrong
+- **THEN** its tips' lowest points sink 5.8–8.8 mm, and 15.5–23.7 mm, within 3 %. On model 127 the blades bear nothing and the disc lies 106 mm in, which is the known-wrong
 
 #### Scenario: A held rotor draws the start's limit and is stopped
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
