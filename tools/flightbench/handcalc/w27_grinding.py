@@ -8,7 +8,8 @@ ESC firmwares' published constants, read from their source (the note's section 3
   2. the motor's torque against speed under those limits (the hump), on the cells' bus;
   3. a blade at rest on soil: the depth it sinks to under a load, and the torque a start needs to turn the prop on its tips;
   4. a turning rotor milling its groove: the volume a sink or a slide brings in, its work, the speed and current it settles
-     at or the collapse, beside a pass without the groove's memory (the known-wrong);
+     at or the collapse, beside a pass without the groove's memory (the known-wrong); then the works and volumes of its unit's
+     tests (1.6d), and the rotor on its way down, its own inertia in it, its soil taken evenly and pass by pass;
   5. the motor's heat, MotorHealth's two nodes by hand: the hover, full throttle, the start and the grind's points, the time
      to each limit;
   6. full throttle against the ESC's 60 A: the current as the cells polarise, and the board's heat (its FETs assumed);
@@ -399,6 +400,98 @@ def grind():
     return points
 
 
+# --- 4b. the groove's own tests (GrooveTests, PropDamageTests: every literal they assert) ------------------------------------
+PASS = 2 * math.pi / BLADES                        # rad between two blades
+
+
+def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
+    """A rotor fed into a soil at sink (m/s) from its free speed: J·dω/dt = the motor's torque less its prop's and the mill's, the
+    other three at the hover. phase None: the mill's power spread evenly, (q·Σh·Δx + ρ·ω²·Σh·Δx·r²)·sink/ω. Else a pass a third of a turn,
+    the first phase of one in: it cuts what the disc sank since the last, and pays its fling at the speed it enters with (p7f-damage
+    design 6, the sim's rule for every carve). The means over 13 ms about each mark (m), the stop's depth (m) or None, the carve's work (J)."""
+    duty, _, amps_h, _, _ = hover()
+    e, r = bus_at_rest()
+    others = 3 * duty * amps_h
+    s = soil(name)
+    q, rho = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"]
+    w = next(x for x in range(20000, 100, -10) if motor(x / RPM, command, FLOWN, others, e, r)[3] >= 0) / RPM
+    sums = {}
+    t = last = work = 0.0
+    angle = (phase or 0) * PASS
+    read = {m: [0.0, 0.0, 0] for m in marks}
+    end = seconds or max(marks) / sink + 0.0066
+    while t < end:
+        _, a, _, torque = motor(w, command, FLOWN, others, e, r)
+        if phase is None:
+            z = sink * t
+            if z > 1e-5:
+                key = round(z * 1e5)
+                sx, sxr, _, _ = sums.setdefault(key, groove_sums(key * 1e-5))
+                load = (q * sx / w + rho * w * sxr) * sink
+                torque -= load
+                work += load * w * dt
+            w += dt * torque / J_ROTOR
+        else:
+            w += dt * torque / J_ROTOR
+            angle += w * dt
+            if angle >= PASS:
+                angle -= PASS
+                z = sink * (t + dt)
+                sx, sxr, _, _ = groove_sums((z + last) / 2)
+                pays = (q * sx + rho * w * w * sxr) * (z - last)
+                last = z
+                work += pays
+                w = math.sqrt(max(0.0, w * w - 2 * pays / J_ROTOR))
+        t += dt
+        if w < 5:
+            return {m: (x[0] / x[2], x[1] / x[2]) if m < sink * t else None for m, x in read.items()}, sink * t, work
+        for m in marks:
+            if abs(t - m / sink) <= 0.0065:
+                read[m][0] += w * RPM
+                read[m][1] += a
+                read[m][2] += 1
+    return {m: (x[0] / x[2], x[1] / x[2]) for m, x in read.items()}, None, work
+
+
+def groove():
+    section("4b. The groove's tests: a held rotor's volumes and works, a fed one on its way down (D)")
+    s = soil("dry_crust")
+    q, rho, z, w = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"], 0.020, 7768 / RPM
+    sx, sxr, sr, srr = groove_sums(z)
+    area, second, hc, _ = segment(z)
+    crush, fling = q * sx * 1e-3, rho * w * w * sxr * 1e-3
+    wear_j = 3e-3 * s["sand_share"] / BL["hardness_pa"]
+    print(f"  held at the hover's 7,768 rpm 20 mm into dry crust (q {q / 1e3:.1f} kPa, {rho:.0f} kg/m³):")
+    print(f"    a millimetre of sink:  {sx * 1e3:.3f} cm³, {crush:.4f} J of crush, {fling:.2f} J of fling; the blades' wear {wear_j * 1e9:.2e} mm³ a joule, "
+          f"{wear_j * (crush + fling) * 1e9:.4f} mm³")
+    print(f"    a millimetre of slide: {sr * 1e3:.4f} cm³, {q * sr * 1e-3:.5f} J of crush, {rho * w * w * srr * 1e-3:.3f} J of fling")
+    print(f"    the whole segment:     {hc * area * 1e6:.2f} cm³, {q * hc * area:.3f} J of crush, {rho * hc * w * w * second:.1f} J of fling")
+    rm = RADIUS - z
+    print("    turned 0.1 rad in its slot, 0.1·∫|arm| dA over the segment past the chord: rolled over the face, 0.1·(2/3)·(R² − r_m²)^1.5 = "
+          f"{0.1 * 2 / 3 * (RADIUS ** 2 - rm ** 2) ** 1.5 * 1e6:.1f} cm³; about")
+    print(f"      the meeting direction, 0.1·(R²·(R − r_m) − (R³ − r_m³)/3) = {0.1 * (RADIUS ** 2 * z - (RADIUS ** 3 - rm ** 3) / 3) * 1e6:.2f} cm³")
+    duty = hover()[0]
+    e, r = bus_at_rest()
+    others = 3 * duty * hover()[2]
+    free = next(x for x in range(20000, 100, -10) if motor(x / RPM, duty, FLOWN, others, e, r)[3] >= 0)
+    print(f"  fed from its free speed ({free} rpm, {motor(free / RPM, duty, FLOWN, others, e, r)[1]:.1f} A) at the hover's duty, firmware {FLOWN}; rpm / A as it passes each depth:")
+    under = lambda command: next(x for x in range(200, 20000, 10) if run_limit(FLOWN, x) / 255 >= command)
+    print(f"    (the limit by speed cuts a duty of {duty:.3f} only under {under(duty)} rpm, and 0.405 under {under(0.405)})")
+    print("    soil        sink       the soil taken   10 mm          20 mm          40 mm          it stops by 40 mm at")
+    row = lambda m: "   ".join(f"{x[0]:5.0f} / {x[1]:4.1f}" if x else "      -     " for x in m.values())
+    for name, sink in (("dry_crust", 0.10), ("meadow_sod", 0.10), ("dry_crust", 0.30)):
+        for how, phase in (("evenly", None), ("by pass", 0.0)):
+            at, stop, _ = fed(name, sink, duty, (0.010, 0.020, 0.040), phase)
+            print(f"    {name:11s} {sink:4.2f} m/s  {how:14s}  {row(at)}   {'-' if stop is None else f'{stop * 1e3:.0f} mm'}")
+    stops = [fed("dry_crust", 1.0, duty, (0.060,), k / 10)[1] for k in range(10)]
+    even = fed("dry_crust", 1.0, duty, (0.060,))[1]
+    print(f"    dry_crust   1.00 m/s  no speed holds it: evenly it stops {even * 1e3:.0f} mm deep, by pass at {min(stops) * 1e3:.0f} to {max(stops) * 1e3:.0f} mm over ten phases of the first pass "
+          f"(a pass bites {1e3 * PASS / (free / RPM):.1f} mm at the free speed)")
+    for how, phase in (("evenly", None), ("by pass, 0", 0.0)):
+        at, stop, work = fed("dry_crust", 0.025, 0.405, (0.050,), phase, seconds=2.0)
+        print(f"  on stick 0.4 (0.405 of duty) at 25 mm/s for 2 s, dry crust, {how}: {row(at)} 50 mm deep; the carve's work {work:.1f} J")
+
+
 # --- 5. the motor's heat (Contact.MotorHealth's two nodes, by hand) ----------------------------------------------------------
 C_CU, C_FE = 385.0, 450.0                       # P: ContactSpec.CopperSpecificHeat, IronSpecificHeat
 K_AIR, NU_AIR, PR_AIR = 0.0253, 1.48e-5, 0.71   # P: ContactSpec's air at 15 °C
@@ -631,6 +724,7 @@ def main():
     humps = hump()
     rest()
     points = grind()
+    groove()
     heat(humps, points)
     throttle()
     wear(points)
