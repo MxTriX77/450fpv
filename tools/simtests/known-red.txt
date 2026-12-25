@@ -100,8 +100,8 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
 # passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
 # unprotected ESC they stalled at full drive and burnt. Still red on 1.6c's bearing blades and 1.6d's groove together
-# (model 129): the drone lies on its payload, its blades cut to 34-103 mm at throttle 0.30-0.60 without airmode, and no winding passes
-# 31 degC in 30 s (46 on 1.6c's 128 alone).
+# (model 129): the drone lies on its payload, its blades cut to 88-127 mm at throttle 0.30-0.60 without airmode, and in 30 s the
+# hottest winding reaches 22, 35 and 63 degC at throttle 0.30, 0.45 and 0.60 (46 at most on 1.6c's 128 alone).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
 # The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
