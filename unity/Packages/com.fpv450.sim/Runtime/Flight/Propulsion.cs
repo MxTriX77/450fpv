@@ -242,8 +242,8 @@ namespace Fpv450.Sim.Flight
         // - Angle, the rotor's angle as its last sub-step left it, rad
         struct EscTiming
         {
-            public int Commutations, Register, Limit;
-            public double Turned, Waited, Wait, Angle;
+            public int Commutations, Register;
+            public double Limit, Turned, Waited, Wait, Angle;
         }
 
         // Each one's now and as the step began, with the rotor's speed then (rad/s) and the step's time so far (s): a strike that held its
@@ -1475,8 +1475,8 @@ namespace Fpv450.Sim.Flight
             if (_esc.PeriodRegister)
             {
                 // The register's, held in the initial run to Pwm_Limit; the run's first commutations keep the initial run's.
-                int limit = _timing[i].Limit;
-                if (_mode[i] == EscMode.InitialRun) limit = Math.Min(limit, _esc.StartLimit + _esc.StartRamp * ((_timing[i].Commutations - _esc.StartupCommutations) / 6));
+                double limit = _timing[i].Limit;
+                if (_mode[i] == EscMode.InitialRun) limit = DetMath.Min(limit, _esc.StartLimit + _esc.StartRamp * ((_timing[i].Commutations - _esc.StartupCommutations) / 6));
                 return limit / FullLimit;
             }
             int initial = _commutations[i] - _esc.StartupCommutations;
@@ -1493,7 +1493,7 @@ namespace Fpv450.Sim.Flight
         }
 
         // set_pwm_limit_low_rpm, of 255, from the register's high byte.
-        int PowerLimit(int high, int numerator, int slope) => high == 0 ? (int)FullLimit : Math.Max(_esc.StartLimit, Math.Min((int)FullLimit, slope * (numerator / high)));
+        double PowerLimit(int high, int numerator, int slope) => high == 0 ? FullLimit : DetMath.Max(_esc.StartLimit, DetMath.Min(FullLimit, slope * (numerator / high)));
 
         /// <summary>
         /// One sub-step of h seconds with the controller's duty commands (0–1); driving is false while disarmed. The
