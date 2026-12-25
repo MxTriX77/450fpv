@@ -355,23 +355,77 @@ def rest():
 N_C = 2 + math.pi
 
 
-def groove_sums(depth):
-    """The kerf a disc depth (m) into a face cuts as it moves: per metre of sink Σ h·Δx (m²) and Σ h·Δx·r² (m⁴), per metre of
-    slide Σ h·Δr (m²) and Σ h·Δr·r² (m⁴), over the stations between the face's chord at r_m = R − depth and the tip."""
+def sections():
+    """The blade's stations: each one's inner and outer radius (m) and its frontal height (m)."""
     stations, span = BL["stations_r_over_r"], BL["stations_r_over_r"][1] - BL["stations_r_over_r"][0]
+    lo = [(x - span / 2) * RADIUS for x in stations]
+    return lo, [min(a + span * RADIUS, RADIUS) for a in lo], [station_height(k) for k in range(len(stations))]
+
+
+def across(r, x):
+    """The chord of the circle r at x from its centre."""
+    return 2 * math.sqrt((r - x) * (r + x)) if r > x else 0.0
+
+
+def past(r, x):
+    """The circle r's part past the chord at x: its area, its first moment along the chord's normal and its ∫r² dA, about the centre
+    (PropStrikes.Segment and Polar)."""
+    if x >= r:
+        return 0.0, 0.0, 0.0
+    w = math.sqrt((r - x) * (r + x))
+    a = math.acos(max(-1.0, x / r))
+    return r * r * a - x * w, 2 * w ** 3 / 3, 0.5 * r ** 4 * a - 0.5 * x ** 3 * w - x * w ** 3 / 6
+
+
+def groove_sums(depth):
+    """The kerf a disc depth (m) into a face cuts as it moves, the soil where it is cut. A soil point under the face sees the blade's
+    radius fall as the disc sinks, so it is cut wider only where a station is thicker than every station outboard of it: on that
+    station's outer circle r = hi_k, by the step of the running height there, over the circle's width in the soil (the tip's own
+    height on the rim). Per metre of sink Σ step·Δx(hi) (m²) and Σ step·Δx(hi)·hi² (m⁴); per metre of slide the same steps over the
+    depth each circle covers on the leading side, Σ step·(hi − r_m) and Σ step·(hi − r_m)·hi²."""
+    lo, hi, h = sections()
     rm = RADIUS - depth
-    sx = sxr = sr = srr = 0.0
-    for k, x in enumerate(stations):
-        lo, hi = max((x - span / 2) * RADIUS, rm), (x + span / 2) * RADIUS
-        if hi <= lo:
-            continue
-        h, rr = station_height(k), ((lo + hi) / 2) ** 2
-        dx = 2 * (math.sqrt(hi * hi - rm * rm) - math.sqrt(max(lo * lo - rm * rm, 0)))
-        sx += h * dx
-        sxr += h * dx * rr
-        sr += h * (hi - lo)
-        srr += h * (hi - lo) * rr
+    sx = sxr = sr = srr = run = 0.0
+    for k in range(len(h) - 1, -1, -1):
+        step = max(h[k] - run, 0.0)
+        run = max(run, h[k])
+        if hi[k] > rm:
+            sx += step * across(hi[k], rm)
+            sxr += step * across(hi[k], rm) * hi[k] ** 2
+            sr += step * (hi[k] - rm)
+            srr += step * (hi[k] - rm) * hi[k] ** 2
     return sx, sxr, sr, srr
+
+
+def cut(depth):
+    """A disc put depth (m) into uncut soil: the blade's whole solid past the chord by its stations, Σ h_k·A_k (m³), and its ∫r²dV
+    (m⁵). What a first pass pays, and what a sink has cut in all (the heights grow inward, so every point keeps its last)."""
+    lo, hi, h = sections()
+    rm = RADIUS - depth
+    v = m = 0.0
+    for k in range(len(h)):
+        a1, _, p1 = past(hi[k], rm)
+        a0, _, p0 = past(lo[k], rm)
+        v += h[k] * (a1 - a0)
+        m += h[k] * (p1 - p0)
+    return v, m
+
+
+def bite(z0, z1):
+    """A pass that finds the disc sunk from z0 to z1 (m) since the last: the soil it cuts (m³) and that soil's ∫r²dV about the hub
+    where it now is (m⁵). A point at r now was at r' before, r² = r'² − 2·ξ'·Δ + Δ² (ξ' its place along the sink from the old hub),
+    and gains h(r) − h(r'), so the moment is the new solid's less the old one's read from the new hub."""
+    lo, hi, h = sections()
+    d = z1 - z0
+    v1, m1 = cut(z1)
+    v0 = m0 = 0.0
+    rm = RADIUS - z0
+    for k in range(len(h)):
+        a1, x1, p1 = past(hi[k], rm)
+        a0, x0, p0 = past(lo[k], rm)
+        v0 += h[k] * (a1 - a0)
+        m0 += h[k] * (p1 - p0 - 2 * d * (x1 - x0) + d * d * (a1 - a0))
+    return v1 - v0, m1 - m0
 
 
 def segment(depth):
@@ -444,9 +498,10 @@ PASS = 2 * math.pi / BLADES                        # rad between two blades
 
 def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
     """A rotor fed into a soil at sink (m/s) from its free speed: J·dω/dt = the motor's torque less its prop's and the mill's, the
-    other three at the hover. phase None: the mill's power spread evenly, (q·Σh·Δx + ρ·ω²·Σh·Δx·r²)·sink/ω. Else a pass a third of a turn,
-    the first phase of one in: it cuts what the disc sank since the last, and pays its fling at the speed it enters with (p7f-damage
-    design 6, the sim's rule for every carve). The means over 13 ms about each mark (m), the stop's depth (m) or None, the carve's work (J)."""
+    other three at the hover. phase None: the mill's power spread evenly, (q·Σstep·Δx + ρ·ω²·Σstep·Δx·r²)·sink/ω (groove_sums). Else a
+    pass a third of a turn, the first phase of one in: it cuts what the disc sank since the last (bite), and pays its fling at the
+    speed it enters with (p7f-damage design 6, the sim's rule for every carve). The means over 13 ms about each mark (m), the stop's
+    depth (m) or None, the carve's work (J)."""
     duty, _, amps_h, _, _ = hover()
     e, r = bus_at_rest()
     others = 3 * duty * amps_h
@@ -475,8 +530,8 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
             if angle >= PASS:
                 angle -= PASS
                 z = sink * (t + dt)
-                sx, sxr, _, _ = groove_sums((z + last) / 2)
-                pays = (q * sx + rho * w * w * sxr) * (z - last)
+                carved, moment = bite(last, z)
+                pays = q * carved + rho * w * w * moment
                 last = z
                 work += pays
                 w = math.sqrt(max(0.0, w * w - 2 * pays / J_ROTOR))
@@ -491,6 +546,82 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
     return {m: (x[0] / x[2], x[1] / x[2]) for m, x in read.items()}, None, work
 
 
+CELL = 0.0025                                      # D: GrooveMemory.Cell, the lattice's pitch, m
+
+
+def lattice(depth, hub_u, face_v):
+    """GrooveMemory's quadrature by hand, for a disc on edge depth (m) into the ground: the cells whose middle the blade covers, laid
+    like bricks (column i set off by ((5·i) mod 8)/8 of a cell along the meeting direction), each with the blade's height averaged
+    over its footprint along the radius (±p, inside the blade) and the soil's share of its footprint under the face at face_v.
+    {cell: (share, height, u − hub, v − hub, r²)}; hub_u and face_v place the disc on the lattice."""
+    lo, hi, h = sections()
+    root, tip, span = lo[0], hi[-1], lo[1] - lo[0]
+    heap = [0.0]
+    for k in range(len(h)):
+        heap.append(heap[-1] + h[k] * (hi[k] - lo[k]))
+
+    def upto(r):
+        if r <= root:
+            return 0.0
+        if r >= tip:
+            return heap[-1]
+        k = min(len(h) - 1, int((r - root) / span))
+        return heap[k] + (r - lo[k]) * h[k]
+
+    hub_v = face_v - (RADIUS - depth)
+    cells = {}
+    for i in range(int((hub_u - tip) / CELL) - 1, int((hub_u + tip) / CELL) + 2):
+        u = (i + 0.5) * CELL
+        for j in range(int(face_v / CELL) - 2, int((hub_v + tip) / CELL) + 2):
+            v = (j + 0.5 + ((5 * i) & 7) / 8) * CELL
+            du, dv = u - hub_u, v - hub_v
+            r = math.hypot(du, dv)
+            if not root < r < tip:
+                continue
+            share = min(1.0, max(0.0, (v - face_v + CELL / 2) / CELL))
+            if share <= 0:
+                continue
+            p = 0.5 * CELL * (abs(du) + abs(dv)) / r
+            top, low = min(r + p, tip), max(r - p, root)
+            cells[(i, j)] = (share, (upto(top) - upto(low)) / (top - low), du, dv, r * r)
+    return cells
+
+
+def lattice_errors(depth, n=200, seed=1):
+    """The quadrature's error over n placements of the disc on the lattice, against the solid itself: a first cut's soil and moment,
+    a millimetre of sink after it, and what a move along the axis, a roll over the face and a turn about the meeting direction read
+    there (the cut's area, ∫y dA and ∫|x| dA). Each (rms, most), as shares."""
+    import random
+    rnd = random.Random(seed)
+    names = ("first cut", "its moment", "1 mm of sink", "the area", "∫y dA", "∫|x| dA")
+    errs = {k: [] for k in names}
+    for _ in range(n):
+        z = depth + (rnd.random() - 0.5) * 2 * CELL
+        hub_u, face_v = rnd.random() * 8 * CELL, 1.0 + rnd.random() * CELL
+        rm = RADIUS - z
+        a = lattice(z, hub_u, face_v)
+        b = lattice(z + 0.001, hub_u, face_v)
+        vol, mom = cut(z)
+        errs["first cut"].append(sum(c[0] * c[1] for c in a.values()) * CELL ** 2 / vol - 1)
+        errs["its moment"].append(sum(c[0] * c[1] * c[4] for c in a.values()) * CELL ** 2 / mom - 1)
+        more = sum(c[0] * max(0.0, c[1] - (a[k][1] if k in a else 0.0)) for k, c in b.items()) * CELL ** 2
+        errs["1 mm of sink"].append(more / (cut(z + 0.001)[0] - vol) - 1)
+        area, first, _ = past(RADIUS, rm)
+        errs["the area"].append(sum(c[0] for c in a.values()) * CELL ** 2 / area - 1)
+        errs["∫y dA"].append(sum(c[0] * c[3] for c in a.values()) * CELL ** 2 / first - 1)
+        errs["∫|x| dA"].append(sum(c[0] * abs(c[2]) for c in a.values()) * CELL ** 2 / (RADIUS ** 2 * z - (RADIUS ** 3 - rm ** 3) / 3) - 1)
+    return {k: (math.sqrt(sum(e * e for e in v) / n), max(abs(e) for e in v)) for k, v in errs.items()}
+
+
+def lump(depth, run):
+    """What a phase's soil can be off by for the cells coming in whole at the rim (m³). A cell is cut whole or not at all, so each of
+    the cells the rim crosses, its arc in the soil over Δ of them, puts the cut's edge within half a cell, uniformly: Δ²/√12 of area
+    each (rms), √(arc/Δ) of that for them all (the table's own rms of the area, 0.69 % of 18.6 cm² at 20 mm), and three times it over
+    the run (m) the phase cuts at the rim."""
+    arc = 2 * RADIUS * math.acos(max(-1.0, 1 - depth / RADIUS))
+    return 3 * math.sqrt(arc / CELL) * CELL ** 2 / math.sqrt(12) * run
+
+
 def groove():
     section("4b. The groove's tests: a held rotor's volumes and works, a fed one on its way down (D)")
     s = soil("dry_crust")
@@ -499,15 +630,41 @@ def groove():
     area, second, hc, _ = segment(z)
     crush, fling = q * sx * 1e-3, rho * w * w * sxr * 1e-3
     wear_j = 3e-3 * s["sand_share"] / BL["hardness_pa"]
-    print(f"  held at the hover's 7,768 rpm 20 mm into dry crust (q {q / 1e3:.1f} kPa, {rho:.0f} kg/m³):")
+    print(f"  held at the hover's 7,768 rpm 20 mm into dry crust (q {q / 1e3:.1f} kPa, {rho:.0f} kg/m³), the soil where it is cut:")
     print(f"    a millimetre of sink:  {sx * 1e3:.3f} cm³, {crush:.4f} J of crush, {fling:.2f} J of fling; the blades' wear {wear_j * 1e9:.2e} mm³ a joule, "
           f"{wear_j * (crush + fling) * 1e9:.4f} mm³")
     print(f"    a millimetre of slide: {sr * 1e3:.4f} cm³, {q * sr * 1e-3:.5f} J of crush, {rho * w * w * srr * 1e-3:.3f} J of fling")
-    print(f"    the whole segment:     {hc * area * 1e6:.2f} cm³, {q * hc * area:.3f} J of crush, {rho * hc * w * w * second:.1f} J of fling")
+    first, moment = cut(z)
+    print(f"    a first pass in uncut soil, the blade's solid past the chord by its stations: {first * 1e6:.2f} cm³, {q * first:.3f} J of crush, "
+          f"{rho * w * w * moment:.1f} J of fling")
+    print(f"    the older carve's pass, the centroid station's height over the segment:       {hc * area * 1e6:.2f} cm³, {q * hc * area:.3f} J of crush, "
+          f"{rho * hc * w * w * second:.1f} J of fling")
+    for depth, d in ((0.020, 0.001), (0.005, 0.001), (0.040, 0.001)):
+        ev, em = cut(depth)
+        print(f"      {depth * 1e3:.0f} mm deep: the first pass {ev * 1e6:.3f} cm³ and {rho * w * w * em:.2f} J of fling; the fling of a millimetre of sink "
+              f"{rho * w * w * groove_sums(depth)[1] * 1e-3:.2f} J, of slide {rho * w * w * groove_sums(depth)[3] * 1e-3:.3f} J")
     rm = RADIUS - z
-    print("    turned 0.1 rad in its slot, 0.1·∫|arm| dA over the segment past the chord: rolled over the face, 0.1·(2/3)·(R² − r_m²)^1.5 = "
-          f"{0.1 * 2 / 3 * (RADIUS ** 2 - rm ** 2) ** 1.5 * 1e6:.1f} cm³; about")
-    print(f"      the meeting direction, 0.1·(R²·(R − r_m) − (R³ − r_m³)/3) = {0.1 * (RADIUS ** 2 * z - (RADIUS ** 3 - rm ** 3) / 3) * 1e6:.2f} cm³")
+    lo, hi, h = sections()
+    inside = run = 0.0
+    for k in range(len(h) - 1, -1, -1):
+        if rm < hi[k] <= 0.92 * RADIUS:
+            inside += max(h[k] - run, 0.0) * across(hi[k], rm)
+        run = max(run, h[k])
+    print(f"    of that millimetre of sink, on the circles inside 0.92 R (a blade cut back to there cuts a third of it, its turn among three): {inside * 1e3:.4f} cm³")
+    print("    turned 0.1 rad in its slot, tan 0.1·∫|arm| dA over the segment past the chord: rolled over the face, ·(2/3)·(R² − r_m²)^1.5 = "
+          f"{math.tan(0.1) * 2 / 3 * (RADIUS ** 2 - rm ** 2) ** 1.5 * 1e6:.1f} cm³; about")
+    print(f"      the meeting direction, ·(R²·(R − r_m) − (R³ − r_m³)/3) = {math.tan(0.1) * (RADIUS ** 2 * z - (RADIUS ** 3 - rm ** 3) / 3) * 1e6:.2f} cm³; "
+          f"a millimetre along the axis, the segment's area, {past(RADIUS, rm)[0] * 1e3:.3f} cm³")
+    print(f"  the memory's lattice (a cell {CELL * 1e3:.1f} mm, laid like bricks): its quadrature against the solid, rms / most over 200 placements, %:")
+    print("    depth      " + "   ".join(f"{k:>13s}" for k in ("first cut", "its moment", "1 mm of sink", "the area", "∫y dA", "∫|x| dA")))
+    for depth in (0.005, 0.020, 0.040):
+        e = lattice_errors(depth)
+        print(f"    {depth * 1e3:3.0f} mm     " + "   ".join(f"{e[k][0] * 100:5.2f} / {e[k][1] * 100:5.2f}" for k in e))
+    print("    the cells that come in whole at the rim, 3·√(arc/Δ)·Δ²/√12 of area (the rim's arc in the soil, 2·R·acos(1 − depth/R)) over the run a phase cuts there:")
+    for depth, run, what in ((0.020, 0.002, "a sink or a slide, the rim cells' 2 mm of height"), (0.020, RADIUS * math.tan(0.1), "a roll of 0.1 rad, R·tan 0.1"),
+                             (0.020, math.sqrt(RADIUS ** 2 - rm ** 2) * math.tan(0.1), "a turn of 0.1 rad, the half chord's"),
+                             (0.020, 0.005, "5 mm along the axis")):
+        print(f"      {depth * 1e3:.0f} mm deep, {what}: {lump(depth, run) * 1e6:.3f} cm³")
     duty = hover()[0]
     e, r = bus_at_rest()
     others = 3 * duty * hover()[2]
@@ -521,10 +678,15 @@ def groove():
         for how, phase in (("evenly", None), ("by pass", 0.0)):
             at, stop, _ = fed(name, sink, duty, (0.010, 0.020, 0.040), phase)
             print(f"    {name:11s} {sink:4.2f} m/s  {how:14s}  {row(at)}   {'-' if stop is None else f'{stop * 1e3:.0f} mm'}")
-    stops = [fed("dry_crust", 1.0, duty, (0.060,), k / 10)[1] for k in range(10)]
-    even = fed("dry_crust", 1.0, duty, (0.060,))[1]
-    print(f"    dry_crust   1.00 m/s  no speed holds it: evenly it stops {even * 1e3:.0f} mm deep, by pass at {min(stops) * 1e3:.0f} to {max(stops) * 1e3:.0f} mm over ten phases of the first pass "
-          f"(a pass bites {1e3 * PASS / (free / RPM):.1f} mm at the free speed)")
+    stops = sorted(fed("dry_crust", 1.0, duty, (0.080,), k / 200)[1] for k in range(200))
+    even = fed("dry_crust", 1.0, duty, (0.080,))[1]
+    print(f"    dry_crust   1.00 m/s  no speed holds it: evenly it stops {even * 1e3:.1f} mm deep, by pass at {stops[0] * 1e3:.1f} to {stops[-1] * 1e3:.1f} mm over 200 phases "
+          f"of the first pass (5 % {stops[10] * 1e3:.1f}, median {stops[100] * 1e3:.1f}, 95 % {stops[190] * 1e3:.1f}; a pass bites "
+          f"{1e3 * PASS / (free / RPM):.1f} mm at the free speed)")
+    for a, b in ((0.003, 0.006), (0.009, 0.013), (0.013, 0.018)):
+        v, m = bite(a, b)
+        end = groove_sums(b)[0] * (b - a)
+        print(f"      a bite from {a * 1e3:.0f} to {b * 1e3:.0f} mm: {v * 1e6:.3f} cm³ (the kerf at its end times it, {end * 1e6:.3f}: {(end / v - 1) * 100:.0f} % over)")
     for how, phase in (("evenly", None), ("by pass, 0", 0.0)):
         at, stop, work = fed("dry_crust", 0.025, 0.405, (0.050,), phase, seconds=2.0)
         print(f"  on stick 0.4 (0.405 of duty) at 25 mm/s for 2 s, dry crust, {how}: {row(at)} 50 mm deep; the carve's work {work:.1f} J")
