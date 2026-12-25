@@ -33,7 +33,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - The firmware's modes a rotor (start, run, off, stopped), its duty limits by speed, three or four failed starts, then stopped until a disarm; both families behind `esc_disarm`.
     - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `drone.json` `motors[].esc_*`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test).
     - **Proof:** `PropDamageTests.AStalledMotorDrawsTheLowRpmLimit` off known-red, re-pinned to the start's current by hand; `EscProtectionTests`; `fb --grind-one dry_crust 0.4 1 10`, `--grind-one asphalt 0.4 1 10`, `--aero-validation motor-prop` and `--liftoff-yaw` before and after; every powered golden audited (the start, and each spin-up below 4,961 rpm).
-  - [ ] **1.6b [physics-engineer] A coil shorts at its hot spot's cut-through** (the note's section 5.2). Runs beside 1.6a, 1.3d part 2 and 1.9. Held back if the orchestrator keeps the line's rule.
+  - [x] **1.6b [physics-engineer] A coil shorts at its hot spot's cut-through** (the note's section 5.2). Runs beside 1.6a, 1.3d part 2 and 1.9. Held back if the orchestrator keeps the line's rule.
     - The class rating (220 °C) shorts nothing; a coil shorts where the windings' mean plus the motor's drawn margin (`motor.winding_hot_spot`, 5–25 K) passes the cut-through.
     - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
     - **Proof:** `HeatTests` on the hand's times; `fb --grind` before and after.
