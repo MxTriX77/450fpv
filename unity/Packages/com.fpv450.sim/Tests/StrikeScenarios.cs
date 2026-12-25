@@ -242,11 +242,16 @@ namespace Fpv450.Sim.Tests
             return AlongTheWall(core, pilot, spec, 2, depth, 0.3, 3, inside, n, setup.StartPosition, stepped);
         }
 
-        /// <summary>HardHit on count seeds from the scenarios' own (0x450F), on its ESC's clock or, clock false, on 1.6a's rules (EscFirmware.PeriodRegister off).</summary>
-        public static GrazeResult[] HardHits(DroneSpec spec, int count, bool clock)
+        /// <summary>HardHit on count seeds from the scenarios' own (0x450F), on its ESC's clock or, clock false, on 1.6a's rules (EscFirmware.PeriodRegister off);
+        /// reach false: its blades bent as to model 131 (ContactSpec.StrikeReach off).</summary>
+        public static GrazeResult[] HardHits(DroneSpec spec, int count, bool clock, bool reach = true)
         {
             var hits = new GrazeResult[count];
-            System.Threading.Tasks.Parallel.For(0, count, k => hits[k] = HardHit(spec, 0x450F + (ulong)k, s => s.Propulsion.Esc.PeriodRegister = clock));
+            System.Threading.Tasks.Parallel.For(0, count, k => hits[k] = HardHit(spec, 0x450F + (ulong)k, s =>
+            {
+                s.Propulsion.Esc.PeriodRegister = clock;
+                s.Contacts.StrikeReach = reach;
+            }));
             return hits;
         }
 

@@ -10,7 +10,7 @@ using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
 {
-    // w27-pilot-flight 1.9a (model 132, D-185): a strike's load bends its blade only as far as its time allows, against the plastic's
+    // w27-pilot-flight 1.9a (model 133, D-185): a strike's load bends its blade only as far as its time allows, against the plastic's
     // strength at that rate (docs/reviews/w27-strikes.md sections 1.2 to 1.4). Every literal is printed by
     // tools/flightbench/handcalc/w27_strikes.py --beam (its sections 2 and 3). The known-wrong, model 131's strike (ContactSpec.StrikeReach
     // off), takes every load as steady to the root at the static strength.

@@ -139,21 +139,22 @@ namespace Fpv450.Sim.Tests
         // for three blades (w27-pilot-flight 1.3d; blade_sheet3.py section 5): a flat pass rubs 0.753 J round the whole turn, three
         // a turn 0.33 N·m on each of the four motors (the level slab lies over all four discs), so 1121 rad/s against 1308 free; leaned,
         // the lead rotor alone rubs an arc of its turn, 1257 to 1295 rad/s. Model 119's two blades stood at 1250-1520. The tip's slap
-        // on the face loads the sheet's last station (letter T's point, 0.49 mm thick there) to 0.31, 0.46, 0.76 and 1.37 of its strength
-        // at 1, 2, 5 and 15°: past 0.7 it leaves a set, past 1 it snaps those 1.4 mm off (the two-blade tip, 1.0 mm thick, held at all).
+        // on the face loads the sheet's last station (letter T's point, 0.49 mm thick there) to 0.195, 0.295, 0.485 and 0.876 of its strength
+        // at its rate (w27_strikes.py section 4: a quarter of the flap's period, φ 1.564; 1.9a, model 133) at 1, 2, 5 and 15°: past 0.7 it
+        // leaves a set, past 1 it would snap. To model 131, at the sheet's strength, 0.31, 0.46, 0.76 and 1.37: a set at 5° and the point off at 15°.
         [Test]
         public void FlatOnConcreteTheBladesSlideAndWear()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             foreach ((double a, double hand, double slap, StrikeMode mode) in new[]
                      {
-                         (0.0, 1121.0, 0.0, StrikeMode.Wear), (1, 1257, 0.305, StrikeMode.Wear), (2, 1273, 0.461, StrikeMode.Wear),
-                         (5, 1286, 0.759, StrikeMode.Bend), (15, 1295, 1.370, StrikeMode.Break),
+                         (0.0, 1121.0, 0.0, StrikeMode.Wear), (1, 1257, 0.195, StrikeMode.Wear), (2, 1273, 0.295, StrikeMode.Wear),
+                         (5, 1286, 0.485, StrikeMode.Wear), (15, 1295, 0.876, StrikeMode.Bend),
                      })
             {
                 FloorScenarios.Press r = FloorScenarios.Pressed(spec, a, 0.001, 1, "concrete");
                 TestContext.Out.WriteLine($"{a:F0}°: " + r.Describe());
-                Assert.That(r.First.Mode, Is.EqualTo(mode), a + "°: it bends over the face and slides, its point set or snapped by a harder slap");
+                Assert.That(r.First.Mode, Is.EqualTo(mode), a + "°: it bends over the face and slides, its point set by a harder slap");
                 Assert.That(r.First.Margin, Is.EqualTo(slap).Within(0.02), a + "°: the slap over the last station's strength");
                 Assert.That(r.First.BendForce, Is.InRange(1.5, 2.1), a + "°: the tip bent by its millimetre against k_f");
                 Assert.That(r.Jams, Is.Zero, a + "°");

@@ -482,13 +482,11 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>StrikeScenarios.TippedLanding (the skid catches drifting at 2.5 m/s and the drone rolls onto its lower props
         /// near the hover's speed, the throttle cut) on the slope, dry, with surfaces.json; at 0° on the stub floor of the same
-        /// surface (a plane), or on the package's terrain. On model 124's ESC (flownEsc false): the blades' meeting with a terrain is
-        /// read off their passes in its soil (over 10 asked), and on the pilot's ESC there are 5 of them on the plane and the terrain and 9 on
-        /// 20°, with the groove too (w27-pilot-flight 1.6d, model 131): 12 and 13 stones break 8 and 9 blades there first. It waits for
-        /// the stones' law (1.9a).</summary>
+        /// surface (a plane), or on the package's terrain. The blades' meeting with a terrain is read off their passes in its soil (over 10
+        /// asked). On the pilot's ESC since w27-pilot-flight 1.9a (model 133): 3,020 passes on the plane and the terrain and 334 on 20°, its
+        /// stones nicking the blades. To model 131 they snapped 8 and 9 blades there first, 5 and 9 passes in, so it flew model 124's ESC.</summary>
         public static StrikeScenarios.TipResult Strike(DroneSpec spec, double deg, bool terrainAtZero = false) =>
-            StrikeScenarios.TippedLanding(spec, Site(deg, out Double3 at, out _, terrainAtZero: terrainAtZero), at, RainLevel.Sunny, SoilScenarios.Table(), false,
-                flownEsc: false);
+            StrikeScenarios.TippedLanding(spec, Site(deg, out Double3 at, out _, terrainAtZero: terrainAtZero), at, RainLevel.Sunny, SoilScenarios.Table(), false);
 
         // ---- The ledge ------------------------------------------------------------------------------------------------------
 
