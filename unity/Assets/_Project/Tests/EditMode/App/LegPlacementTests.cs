@@ -119,17 +119,20 @@ namespace Fpv450.Tests.App
         }
 
         // The summary's flight (SessionTests.TheSummaryNamesTheDamage): dropped at 1.0 m/s and carried at 1.5 m/s towards its
-        // front right onto a steel kerb 8 mm tall under the rear left foot, seed 7 (on the skids: seed 3 until model 50, seed 14
-        // until model 99, seed 38 level at 1.4 m/s until model 105). On the four legs no tube parts at its clamp's edge: in 1,212
-        // flights at model 112 (kerb drops, drops to 8 m/s, rolled 20–50°, bars at the tube to 10 m/s) every parted leg slid out
-        // at its socket's fracture and none broke. Here rear left slides out of its socket on the kerb and flies whole, front
-        // left cracks and keeps a set of a hundredth of a degree, and the two right legs part on the ground.
+        // front left onto a steel kerb 8 mm tall under the rear left foot, seed 8 (on the skids: seed 3 until model 50, seed 14
+        // until model 99, seed 38 level at 1.4 m/s until model 105; on the four legs towards the front right, seed 7, until the
+        // sockets' law of model 116, on which that drop frees no rear left leg on any of seeds 1–20). Here rear left slides out of
+        // its socket on the kerb and flies whole, front left cracks and keeps 6.35° of set, rear right cracks and stays on, and
+        // front right comes off on the ground. The margin, at model 130: it holds dropped at 0.90–1.10 m/s, carried at 1.40–1.60
+        // m/s, on a kerb 7–10 mm tall, from 1–7 mm over it, and on seeds 3, 9 and 15 of 1–20 as well (front left's set above 5.8°
+        // but for 0.01–0.05° at 1.05 m/s and over, and at 1.45 m/s and under, and 0.45° on seed 15); on a 6 mm kerb, or from
+        // 12 mm over it, rear left stays on.
         static FlightCore Kerb(int steps)
         {
             const double kerb = 0.008, drop = 1.0, across = 1.5;
-            FlightCore core = Core(7, s =>
+            FlightCore core = Core(8, s =>
             {
-                Double3 foot = s.Contacts.Legs.Foot[rl], to = s.Contacts.Legs.Foot[fr] - foot;
+                Double3 foot = s.Contacts.Legs.Foot[rl], to = s.Contacts.Legs.Foot[fl] - foot;
                 to = new Double3(to.X, 0, to.Z) * (1 / System.Math.Sqrt(to.X * to.X + to.Z * to.Z));
                 s.StartPosition = s.StartPosition + new Double3(0, kerb + 0.002, 0);
                 s.StartVelocity = new Double3(0, -drop, 0) + to * across;
