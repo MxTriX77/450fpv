@@ -11,7 +11,7 @@ namespace Fpv450.Sim.Tests
 {
     // w27-pilot-flight 1.10: a flight may begin flying (FlightSetup.StartFlying), the state of a drone that has held a throttle stick for
     // long: the controller armed with its throttle's path settled, each ESC in its run at the mixer's duty, each rotor at the speed
-    // that duty holds, the packs' pairs at their current's drop, the frame's modes at rest under the thrust. The known-wrong is the
+    // that duty holds, the packs as taken to their flight (their pairs at rest), the frame's modes at rest under the thrust. The known-wrong is the
     // start every scenario in the air had before it: the rotors at rest, armed at once, on the pilot's ESC (0.75 s from the arm to
     // the idle, EscProtectionTests), which falls first.
     public sealed class FlyingStartTests
@@ -158,8 +158,35 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        /// <summary>The rotors' lift, N, and their moments about the centre of mass, N·m (about the body's z, x and y: roll, pitch and
+        /// the reactions' yaw), at a core's start, on a bench's rotors of the same draws.</summary>
+        static void Loads(FlightSetup setup, FlightCore core, out Corners thrust, out double lift, out double roll, out double pitch, out double yaw)
+        {
+            var bench = new Propulsion(setup.Propulsion, core.Draws);
+            bench.BeginStep(core.State);
+            thrust = default;
+            lift = roll = pitch = yaw = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                Double3 arm = bench.Hub(i) - core.Body.CenterOfMass;
+                thrust[i] = bench.Thrust(i);
+                lift += bench.Thrust(i);
+                pitch -= arm.Z * bench.Thrust(i);
+                roll += arm.X * bench.Thrust(i);
+                yaw += (setup.Propulsion.Motors[i].Clockwise ? -1 : 1) * bench.Torque(i);
+            }
+        }
+
         // Spec "The trim is found, not typed": at the stick and the I terms the core found, the rotors as drawn (a bench's, the
-        // same draws) lift the weight and make no moment about the centre of mass, to the solve's 1e-6 (N, N·m); the controller's
+        // same draws) lift the weight and make no moment about the centre of mass, the reactions' about the body's y with the
+        // thrusts' two, to the solve's 1e-6 (N, N·m); with the I terms empty they leave moments a hundred times that and more, which is
+        // what the terms are found for. The controller's first loop zeroes I terms it does not integrate, so none is found for it:
+        // under min_check with airmode on and not yet past its start throttle, the terms stay empty and the first loop commands
+        // the start's idle. A start moving through still air is stationary too: at 5 and 20 m/s forward each rotor has its share
+        // of the others' air from the thrusts they hold, so the first step moves no rotor's speed by more than the hover's own
+        // does, the packs' first millisecond of sag (3.2e-6 of the voltage through the rotors' 50 ms: 6e-8; under 1e-7 here).
+        // Found without the others' air the rotors move 2e-5 of their speed in that step at 5 m/s and 3.5e-4 at 20, which is
+        // the known-wrong. The controller's
         // own first loops then command the duties the start holds (Mix against HeldDuty, to 1e-6 of the range in the quiet
         // flight). The found stick and terms given back build the same start bit for bit, which is how a replay starts; a typed
         // stick is taken as it is, its terms found for it; given terms are kept, the hover's stick found with them; a start at rest
@@ -169,17 +196,9 @@ namespace Fpv450.Sim.Tests
         {
             FlightSetup setup = Setup(quiet: true);
             var core = new FlightCore(setup);
-            var bench = new Propulsion(setup.Propulsion, core.Draws);
             FlightState s = core.State;
-            bench.BeginStep(s);
-            double weight = core.Body.Mass * G, lift = 0, roll = 0, pitch = 0;
-            for (int i = 0; i < 4; i++)
-            {
-                Double3 arm = bench.Hub(i) - core.Body.CenterOfMass;
-                lift += bench.Thrust(i);
-                pitch -= arm.Z * bench.Thrust(i);
-                roll += arm.X * bench.Thrust(i);
-            }
+            double weight = core.Body.Mass * G;
+            Loads(setup, core, out _, out double lift, out double roll, out double pitch, out double yaw);
             Corners held = core.State.EscCommand;
             core.Advance(Held(core, core.StartThrottle));
             double commandOff = 0;
@@ -194,13 +213,41 @@ namespace Fpv450.Sim.Tests
             setup.StartThrottle = double.NaN;
             setup.StartTerms = default(Axes3);
             var empty = new FlightCore(setup);
-            TestContext.Out.WriteLine($"hover stick {F(core.StartThrottle, "0.000000")}: lift {F(lift, "0.0000000")} N of {F(weight, "0.0000000")} N, moments {roll:E2} and {pitch:E2} N·m; "
-                + $"the first step's commands within {commandOff:E2} of the start's; at stick 0.6: {F(more.State.RotorSpeed.RearRight * Rpm, "0")} rpm against {F(s.RotorSpeed.RearRight * Rpm, "0")}");
+            Loads(setup, empty, out _, out _, out double emptyRoll, out double emptyPitch, out double emptyYaw);
+            FlightSetup low = Setup(quiet: true);
+            low.Settings.airmode = true;
+            low.StartThrottle = 0.02;
+            var idle = new FlightCore(low);
+            Corners idleHeld = idle.State.EscCommand;
+            idle.Advance(Held(idle, 0.02));
+            double idleOff = 0;
+            for (int i = 0; i < 4; i++) idleOff = Math.Max(idleOff, Math.Abs(idle.Trace.RotorCommand[i] - idleHeld[i]));
+            double[] forward = { 0, 5, 20 }, stepMoves = new double[3];
+            for (int k = 0; k < forward.Length; k++)
+            {
+                FlightSetup moving = Setup(quiet: true);
+                moving.StartVelocity = new Double3(0, 0, forward[k]);
+                var flown = new FlightCore(moving);
+                Corners speed0 = flown.State.RotorSpeed;
+                flown.Advance(Held(flown, flown.StartThrottle));
+                for (int i = 0; i < 4; i++) stepMoves[k] = Math.Max(stepMoves[k], Math.Abs(flown.State.RotorSpeed[i] / speed0[i] - 1));
+            }
+            TestContext.Out.WriteLine($"hover stick {F(core.StartThrottle, "0.000000")}: lift {F(lift, "0.0000000")} N of {F(weight, "0.0000000")} N, moments {roll:E2}, {pitch:E2} and {yaw:E2} N·m "
+                + $"(the I terms empty: {emptyRoll:E2}, {emptyPitch:E2} and {emptyYaw:E2}); "
+                + $"the first step's commands within {commandOff:E2} of the start's; at stick 0.6: {F(more.State.RotorSpeed.RearRight * Rpm, "0")} rpm against {F(s.RotorSpeed.RearRight * Rpm, "0")}; "
+                + $"airmode on, stick 0.02: I terms {idle.StartTerms.Roll:E1} / {idle.StartTerms.Pitch:E1} / {idle.StartTerms.Yaw:E1}, commands within {idleOff:E2}; "
+                + $"the first step moves the rotors by {stepMoves[0]:E2} of their speed at the hover, {stepMoves[1]:E2} at 5 m/s forward, {stepMoves[2]:E2} at 20");
             Clauses.All(c =>
             {
                 c.That(lift, Is.EqualTo(weight).Within(1e-6), "the thrust at the found stick is the weight, N");
                 c.That(Math.Abs(roll), Is.LessThan(1e-6), "no moment about the body's z, N·m");
                 c.That(Math.Abs(pitch), Is.LessThan(1e-6), "nor about its x, N·m");
+                c.That(Math.Abs(yaw), Is.LessThan(1e-6), "nor about its y: the rotors' reactions cancel, N·m");
+                c.That(Math.Min(Math.Abs(emptyRoll), Math.Min(Math.Abs(emptyPitch), Math.Abs(emptyYaw))), Is.GreaterThan(1e-4), "known-wrong: with the I terms empty the drawn rotors leave each moment, N·m");
+                c.That(idle.StartTerms, Is.EqualTo(default(Axes3)), "under min_check, airmode not past its start: no I term is found");
+                c.That(idleOff, Is.LessThan(1e-6), "and the first loop commands the start's idle");
+                for (int k = 0; k < forward.Length; k++)
+                    c.That(stepMoves[k], Is.LessThan(1e-7), $"at {forward[k]} m/s forward the first step leaves each rotor at its speed, of it");
                 c.That(commandOff, Is.LessThan(1e-6), "the controller's first loops command what the start holds");
                 c.That(again.State.RotorSpeed, Is.EqualTo(s.RotorSpeed), "the found trim, given, is the same start");
                 c.That(again.State.EscCommand, Is.EqualTo(s.EscCommand), "and the same commands");
@@ -213,45 +260,82 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // Spec "A flight begun flying replays": the powered golden's sticks from a flying start, logged and replayed without Unity,
-        // every record bit for bit, the step 0 B after the first; the header carries the entry with the stick the core found, and a
-        // start at rest writes none (its header's bytes are as before, which the header pins hold).
+        // Spec "A flight begun flying replays": a flight from a flying start, logged and replayed without Unity, every record bit
+        // for bit, the step 0 B after the first; the header carries the entry with the stick and the I terms the core found, and
+        // the found trim given back builds the same start bit for bit, which is how the replay starts. The core finds the trim
+        // over many evaluations of the rotors' stationary state and the replay builds it in one, so the state must not depend on
+        // the evaluations before it: a start with its own motion is where it would (the rotors' share of each other's air and the
+        // ground's fade read the thrust each rotor made last, and only a rotor moving through the air has either). The known-wrong
+        // keeps the last evaluation's thrusts: the two starts then part by 1e-13 to 1e-5 rad/s and the replay at its first
+        // step, on every start here but the hover. The starts: the hover in a Windy field under the powered golden's
+        // sticks; then, the found stick held, 5 m/s forward in still air; 8 m/s across and 2 m/s down in the Windy field; turning
+        // at 60 degrees a second about all three axes; and 3 m/s forward with the hubs half a metre over the floor. A start at
+        // rest writes no entry (its header's bytes are as before, which the header pins hold).
         [Test]
         public void AFlightBegunFlyingReplaysBitForBitAndAllocatesNothing()
         {
-            const int steps = 8000;
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = Setup(quiet: false);
-            setup.Wind = WindSetup.Of(WindLevel.Windy);
-            var core = new FlightCore(setup);
-            LogHeader header = Header(setup, core, spec);
-            var log = new MemoryStream();
-            var recorder = new FlightRecorder(log, header, FlightRecorder.DefaultCapacity, ownsStream: false);
-            long allocated = 0;
-            for (int k = 0; k < steps; k++)
+            const double turn = 60 / RadToDeg;
+            var starts = new (string name, int steps, bool golden, Action<FlightSetup> edit)[]
             {
-                StickSample stick = GoldenFlights.PoweredStick(k + 2000);
-                stick.HostUs = k * FlightCore.StepUs;
-                long before = AllocProbe.Before();
-                core.Advance(stick);
-                if (k >= 1) allocated += AllocProbe.After(before);
-                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
-            }
-            recorder.Close();
-            byte[] bytes = log.ToArray();
-            ReplayResult r = FlightReplay.Run(new MemoryStream(bytes), id => id == "floor" ? FlightWorld.Floor() : null, spec.ContentHash);
-            LogHeader read = LogHeader.Read(new MemoryStream(bytes));
+                ("the hover, Windy, the golden's sticks", 8000, true, s => s.Wind = WindSetup.Of(WindLevel.Windy)),
+                ("5 m/s forward, still air", 2000, false, s => s.StartVelocity = new Double3(0, 0, 5)),
+                ("8 m/s across and 2 m/s down, Windy", 2000, false, s =>
+                {
+                    s.Wind = WindSetup.Of(WindLevel.Windy);
+                    s.StartVelocity = new Double3(8, -2, 0);
+                }),
+                ("turning 60 deg/s about each axis", 2000, false, s => s.StartBodyRate = new Double3(turn, turn, turn)),
+                ("3 m/s forward, the hubs half a metre over the floor", 2000, false, s =>
+                {
+                    s.StartPosition = new Double3(0, 0.5, 0);
+                    s.StartVelocity = new Double3(0, 0, 3);
+                }),
+            };
             LogHeader rest = LogHeader.Read(new MemoryStream(Header(Setup(false, flying: false), new FlightCore(Setup(false, flying: false)), spec).Encode()));
             Clauses.All(c =>
             {
-                c.That(recorder.Fault, Is.Null, "the recorder");
-                c.That(allocated, Is.Zero, "0 B a step after the first" + AllocProbe.Report());
-                c.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
-                c.That(r.Steps, Is.EqualTo(steps), "every step replayed");
-                c.That(read.StartFlying, Is.True, "the header's entry");
-                c.That(read.StartThrottle, Is.EqualTo(core.StartThrottle), "with the stick the core found, bit for bit");
-                c.That(read.Unknown, Is.Empty, "nothing the reader does not know");
                 c.That(rest.StartFlying, Is.False, "a start at rest writes no entry");
+                foreach (var start in starts)
+                {
+                    FlightSetup setup = Setup(quiet: false);
+                    start.edit(setup);
+                    var core = new FlightCore(setup);
+                    FlightState s0 = core.State;
+                    LogHeader header = Header(setup, core, spec);
+                    var log = new MemoryStream();
+                    var recorder = new FlightRecorder(log, header, FlightRecorder.DefaultCapacity, ownsStream: false);
+                    long allocated = 0;
+                    for (int k = 0; k < start.steps; k++)
+                    {
+                        StickSample stick = start.golden ? GoldenFlights.PoweredStick(k + 2000) : Held(core, core.StartThrottle);
+                        stick.HostUs = k * FlightCore.StepUs;
+                        long before = AllocProbe.Before();
+                        core.Advance(stick);
+                        if (k >= 1) allocated += AllocProbe.After(before);
+                        recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+                    }
+                    recorder.Close();
+                    byte[] bytes = log.ToArray();
+                    ReplayResult r = FlightReplay.Run(new MemoryStream(bytes), id => id == "floor" ? FlightWorld.Floor() : null, spec.ContentHash);
+                    LogHeader read = LogHeader.Read(new MemoryStream(bytes));
+                    setup.StartThrottle = core.StartThrottle;
+                    setup.StartTerms = core.StartTerms;
+                    FlightState again = new FlightCore(setup).State;
+                    double off = 0;
+                    for (int i = 0; i < 4; i++) off = Math.Max(off, Math.Abs(again.RotorSpeed[i] - s0.RotorSpeed[i]));
+                    TestContext.Out.WriteLine($"{start.name}: stick {F(core.StartThrottle, "0.000000")}, the found trim given back builds the rotors within {off:E2} rad/s; "
+                        + $"replay {r.Outcome}, {r.Steps} steps; {allocated} B");
+                    c.That(recorder.Fault, Is.Null, start.name + ": the recorder");
+                    c.That(allocated, Is.Zero, start.name + ": 0 B a step after the first" + AllocProbe.Report());
+                    c.That(again.RotorSpeed, Is.EqualTo(s0.RotorSpeed), start.name + ": the found trim, given back, builds the same rotors bit for bit");
+                    c.That(again.EscCommand, Is.EqualTo(s0.EscCommand), start.name + ": and the same commands");
+                    c.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), start.name + ": " + r.Message);
+                    c.That(r.Steps, Is.EqualTo(start.steps), start.name + ": every step replayed");
+                    c.That(read.StartFlying, Is.True, start.name + ": the header's entry");
+                    c.That(read.StartThrottle, Is.EqualTo(core.StartThrottle), start.name + ": with the stick the core found, bit for bit");
+                    c.That(read.Unknown, Is.Empty, start.name + ": nothing the reader does not know");
+                }
             });
         }
 

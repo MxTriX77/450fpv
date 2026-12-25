@@ -674,11 +674,12 @@ namespace Fpv450.Sim.Flight
             else if (!(stick >= 0 && stick <= 1)) throw new ArgumentException("setup.StartThrottle is not a stick position, 0 to 1: " + stick);
             x[3] = stick;
             // The unknowns: each axis's I term the controller integrates (a gain of none holds none, and Betaflight holds them
-            // all at zero with the throttle under min_check and no airmode), then the hover's stick; and the residual each answers
-            // for: roll the moment about the body's z, pitch about x, yaw about y, the stick the lift.
+            // all at zero with the throttle under min_check, unless airmode is active: the start's controller is armed with
+            // airmode not yet past its start throttle, which under min_check only a start of 0 % is), then the hover's stick; and
+            // the residual each answers for: roll the moment about the body's z, pitch about x, yaw about y, the stick the lift.
             int[] unknown = new int[4], row = new int[4];
             int n = 0;
-            bool integrates = _settings.airmode || 1000 + 1000 * stick >= _settings.min_check;
+            bool integrates = 1000 + 1000 * stick >= _settings.min_check || (_settings.airmode && _settings.airmode_start_throttle_percent <= 0);
             for (int axis = 0; terms == null && integrates && axis < 3; axis++)
             {
                 _fc.Gains(axis, out _, out double ki, out _, out _);

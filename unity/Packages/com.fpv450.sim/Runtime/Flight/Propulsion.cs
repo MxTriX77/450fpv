@@ -952,7 +952,10 @@ namespace Fpv450.Sim.Flight
         /// what the four motors take, Σ(E − V)·G = P(V)/V: its left only falls and its right only rises with V, so that root is
         /// bracketed between nothing and the open circuit. The packs are the state's, as a sub-step finds them (Battery.Source: their
         /// charge, their temperature and their pairs), so a pack taken to its flight at rest sags from the first step as it does at
-        /// any take-off. Three rounds settle the rotors' share of each other's air (none in a hover). Sets the state's rotor speeds
+        /// any take-off. A sub-step takes each rotor's wash, its share of the others' air and the ground's fade from the thrust it
+        /// made a sub-step before, and stationary is where that thrust is the one it makes: found in rounds from no thrust (a still
+        /// hover far from a surface has none of the three, and takes two), so the state is a function of the duties and the
+        /// motion alone and never of what the rotors made before the call. Sets the state's rotor speeds
         /// and leaves the rotors' loads at them, as a sub-step does; each rotor's thrust into thrust, N, and the rotors' reaction
         /// about +y into yaw, N·m; returns the bus's voltage. h is the sub-step the packs' source is taken over, s.
         /// </summary>
@@ -961,8 +964,13 @@ namespace Fpv450.Sim.Flight
             double volts = 0;
             thrust = default;
             yaw = 0;
-            for (int round = 0; round < SteadyRounds; round++)
+            // From no thrust, whatever the rotors made last: the state is the duties' and the motion's alone, so the flight that
+            // found its trim over many of these and the replay that builds it in one begin on the same bits.
+            for (int i = 0; i < 4; i++) _meanThrust[i] = 0;
+            bool moved = true;
+            for (int round = 0; moved && round < SteadyRounds; round++)
             {
+                Corners last = thrust;
                 RotorInflow(s, null);
                 double e0, e1, g0, g1;
                 if (_packs == null)
@@ -1003,13 +1011,18 @@ namespace Fpv450.Sim.Flight
                     }
                 }
                 SteadyPower(ref s, duty, volts, ref thrust, ref yaw);
+                moved = false;
+                for (int i = 0; i < 4; i++) moved |= DetMath.Abs(thrust[i] - last[i]) > SteadyHeld * DetMath.Abs(thrust[i]);
             }
             return volts;
         }
 
-        // Steady's rounds, the most steps of each of its two solves, and where a solve stops: its bracket this share of its range.
-        const int SteadyRounds = 3, SteadySolves = 60;
-        const double SteadyRoot = 1e-14;
+        // Steady's most rounds and the share of a rotor's thrust a round may still move it by (from no thrust the rounds close on
+        // the stationary thrusts by a factor of 10 to 300 each: 4 to 8 rounds at 5 to 20 m/s, 2 in a hover; the two solves leave
+        // a few 1e-10 of noise, under it); the most steps of each of the two solves, and where a solve stops: its bracket this
+        // share of its range.
+        const int SteadyRounds = 12, SteadySolves = 60;
+        const double SteadyHeld = 1e-8, SteadyRoot = 1e-14;
 
         // The four rotors' stationary speeds at a bus voltage, into the state, their loads left at them; returns what their
         // motors' terminals take from the bus, W: (i·R + Ke·ω)·i each, limited or not.
