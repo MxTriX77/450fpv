@@ -46,10 +46,12 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - A resting blade's pairs on a soil, capped by the table's tip law over the blade's plan, the excess kept as the pair's slack; the soil's cut across the blade's motion.
     - **Files:** `Contact/ContactModel.cs`, `Contact/ContactSpec.cs`, `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs`.
     - **Proof:** `BladeRestSoilTests` on the hand's depths; `fb --grind` and `--damage`'s resting-prop cells before and after; the goldens that rest a blade on soil audited.
-  - [ ] **1.6d [physics-engineer] The groove** (design G2). **After 1.3d part 2; before 1.9** (`PropStrikes.cs`). Runs beside 1.6a, 1.6b and 1.6c.
+  - [x] **1.6d [physics-engineer] The groove** (design G2). **After 1.3d part 2; before 1.9** (`PropStrikes.cs`). Runs beside 1.6a, 1.6b and 1.6c.
     - A pass carves what the disc's motion brought in since the last one (sink, slide, axial), held to the whole segment; the groove's state a rotor; `soil.cohesion` drawn within ±30 % a groove.
     - **Files:** `Contact/PropStrikes.cs`, `Contact/ContactSpec.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Tests/GrooveTests.cs` (new), `Tests/GrindScenarios.cs`, `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
     - **Proof:** `PropDamageTests.APropInTheGroundGrindsBeforeItStalls` off known-red, rewritten as `ARotorThatEntersTheGroundTurningGrindsBeforeItStalls` on a tip-in pose; `GrooveTests`; `fb --grind` and a new `--grind tip-in` before and after, against the note's section 2.3; the goldens whose discs meet soil audited.
+    - **Outcome** (model 128, format 78, header tag 51, on the line's 126 and 76; no event kind; the known-wrong `ContactSpec.Groove`): the passes' soil, crush, fling and wear are the hand's within 5 %, and a rotor fed into dry crust without its stones at 0.1 m/s turns 5,222 rpm on 51.1 A at 20 mm (the hand 5,416 and 51.6), where the older carve stops it. One reading changed from the note: a tilt pays as it goes (its section 2.2). No golden's flight moves.
+    - **Still open:** the soils' stones snap the blades 7 to 96 ms into the spec's own grind (`AGrindOutlivesTheSoilsStones`, on known-red: the stones' unit, with 1.9); from rest a prop on its side still jams (1.6c); the operating points are re-pinned with 1.6a's ESC.
 - [x] 1.7 [physics-engineer] **A broken blade loads its bearings** (P48; design B). Standard.
   - The unbalance pull reaches MotorShaft's brinell law, plus Lundberg–Palmgren fatigue drawn as `motor.bearing_life`.
   - Files: `Contact/MotorShaft.cs`, `Flight/DamagedRotor.cs`, `Flight/FlightRandom`.

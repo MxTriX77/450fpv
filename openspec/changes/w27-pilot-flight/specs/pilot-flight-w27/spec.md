@@ -54,7 +54,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A turning rotor mills its groove
 - **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
-- **THEN** each pass carves 0.413 cm³ a millimetre of sink within 5 %, and the rotor keeps turning: by hand at 5,315 rpm and 52.7 A. Without the groove's memory every pass carves 5.16 cm³ and the rotor stops in its first pass, which is the known-wrong (model 124)
+- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), and the rotor keeps turning: by hand at 5,416 rpm and 51.6 A as it passes 20 mm, within 10 % (5,140 rpm and 54.7 A held there). Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 127)
 
 #### Scenario: A feed past the hump stops the rotor
 - **WHEN** a held load on one rotor's shaft at a command of 0.405 passes 0.810 N·m

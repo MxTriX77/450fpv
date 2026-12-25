@@ -93,6 +93,17 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 
 **The groove's state** (one a rotor, beside `Pending`): the face (object, shape, surface); its frame, fixed when it opens (the meeting direction, the blade's motion there, the axis); the envelope of the hub's travel in that frame (the deepest sink, the slide's two ends, the axial two walls); its drawn strength (§7). A pass reads its motion past the envelope and widens it. A pass on another face, or with the axis tilted more than h_c/R from the frame, opens a new groove. A rotor back in its own slot pays nothing.
 
+**As built (1.6d, model 128, on the three-blade sheet; `PropStrikes.Carves`).** The law above, with two readings changed:
+
+- **A tilt pays as it goes.** The hub's travel does not show a disc that turns out of its slot, and a new groove past h_c/R (1.4° at 20 mm) charged a whole segment at once: rolled or yawed at 1 rad/s in 20 mm of dry crust, a rotor at the hover's speed stopped 6 times in 0.1 rad and paid 34 cm³ either way. The axial move is now read at the centroids of the cut's two halves, either side of the meeting direction, so 0.1 rad pays 21.0 cm³ rolled and 4.7 cm³ yawed, against 21.3 and 4.8 cm³ by geometry (*derived*). The frame follows the disc past half of h_c/R, once a pass is through. A new groove opens on another face, and where the slide and the axial move alone bring in a whole segment.
+- **The sink is read at the tip,** the hub's travel and the blade's own radius, so a shortened blade cuts nothing in a longer one's slot.
+
+Checked against the geometry itself (a random sampling of the swept solid, *derived*): one motion at a time is within 1.5 % with the disc upright and 11 % with it rolled 62° or 30°. Two at once are over by 9–18 %, because the sum counts the rim twice where both cut it. A shortened blade's slide and tilt still count as the whole rotor's (named, not built).
+
+**Near the hump a pass's lump stops the rotor early.** A pass pays its whole fling at the speed it enters with (p7f-damage design 6, every carve's rule), not as the rotor slows in it. Above the hump this costs little: 5,376 rpm against 5,416 at 0.1 m/s and 20 mm deep (*derived*, the hand taken pass by pass and continuously). At 0.3 m/s it stops the rotor 35–37 mm deep where the continuous hand turns on at 2,200 rpm (the low-rpm limit stops it at 56 mm), and at 1 m/s at 21–27 mm against 34–39. Paying the fling as the rotor slows, ω' = ω·exp(−Σ r²·Δm / J), follows the continuous hand. It is the strikes' rule, not the groove's, so it is named and not built.
+
+**The numbers on three blades:** 0.462 cm³ a millimetre of sink at 20 mm, 0.058 cm³ of slide, 5.71 cm³ the whole segment (the tables below are the two-blade sheet's).
+
 **The known limit:** the floor is one depth along the whole slide. A slot cut shallow along a slide and then deepened at one end reads as deep everywhere. It undercharges the way back by at most the shallow part's kerf. Named, not built.
 
 | Depth | Chord | A millimetre of sink | A millimetre of slide | Every pass on the line |
