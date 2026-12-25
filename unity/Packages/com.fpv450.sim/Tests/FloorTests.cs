@@ -83,8 +83,11 @@ namespace Fpv450.Sim.Tests
 
         // The gap it closes: the lead disc clamped at full duty under a timber face, its slab's deepest point 1 mm in, from flat to
         // leaned. Model 108 made no pass under 1° (the face met at radius 0, inside the blade's root); now every angle carves, the
-        // first pass's work falls as the face leans away (693 J flat, about 1 J at 20°) and the rotor's speed after 1 s rises with
-        // it, stalled flat and near free at 20°.
+        // first pass's work falls as the face leans away (575 J flat, 0.83 J at 20°) and the rotor's speed after 1 s rises with
+        // it, stalled flat and near free at 20°. By hand for three blades (w27-pilot-flight 1.3d; tools/flightbench/handcalc/
+        // blade_sheet3.py section 5): at 20° a pass carves 0.830 J, three passes a turn 0.40 N·m, and the motor at full duty on the
+        // rig's 90 % packs turns against it and the air's torque at 1154 rad/s, 1308 free (model 119's two blades: 1334, and
+        // over 1200 asked).
         [Test]
         public void ClampedFlatTheBladesMeetTheFaceAtEveryAngle()
         {
@@ -104,7 +107,7 @@ namespace Fpv450.Sim.Tests
             }
             FloorScenarios.Press flat = FloorScenarios.Pressed(spec, 0, 0.001, 1), steep = FloorScenarios.Pressed(spec, 20, 0.001, 1);
             Assert.That(flat.MeanSpeed, Is.LessThan(50), "flat, the carve stalls the rotor");
-            Assert.That(steep.MeanSpeed, Is.GreaterThan(1200), "at 20° it barely slows it");
+            Assert.That(steep.MeanSpeed, Is.EqualTo(1154).Within(1.5).Percent, "at 20° it barely slows it: the hand's speed");
             // The known-wrong: model 108's law (no blade inside its root) leaves a flat face untouched.
             foreach (double a in new[] { 0.0, 0.5 })
                 Assert.That(FloorScenarios.Pressed(spec, a, 0.001, 1, faces: false).Passes, Is.Zero, a + "°: model 108 made no pass");
@@ -130,21 +133,31 @@ namespace Fpv450.Sim.Tests
             Assert.That(FloorScenarios.Pressed(spec, 2, 0.0041, 0.05, faces: false).Passes, Is.Zero, "model 108's gap past the root");
         }
 
-        // A hard face flat on the disc: the blades bend over it by the slab's depth (k_f·p/sin β, 1.75 N a millimetre) and slide and
-        // wear, at 0° as at 15° (model 108's k_f·p·cot β was nothing flat); concrete never jams the rotor, it only slows it.
+        // A hard face flat on the disc: the blades bend over it by the slab's depth (k_f·p/sin β, 1.89 N a millimetre) and slide and
+        // wear, at 0° as at 15° (model 108's k_f·p·cot β was nothing flat); concrete never jams the rotor, it only slows it. By hand
+        // for three blades (w27-pilot-flight 1.3d; blade_sheet3.py section 5): a flat pass rubs 0.753 J round the whole turn, three
+        // a turn 0.33 N·m on each of the four motors (the level slab lies over all four discs), so 1121 rad/s against 1308 free; leaned,
+        // the lead rotor alone rubs an arc of its turn, 1257 to 1295 rad/s. Model 119's two blades stood at 1250-1520. The tip's slap
+        // on the face loads the sheet's last station (letter T's point, 0.49 mm thick there) to 0.31, 0.46, 0.76 and 1.37 of its strength
+        // at 1, 2, 5 and 15°: past 0.7 it leaves a set, past 1 it snaps those 1.4 mm off (the two-blade tip, 1.0 mm thick, held at all).
         [Test]
         public void FlatOnConcreteTheBladesSlideAndWear()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            foreach (double a in new[] { 0.0, 1, 2, 5, 15 })
+            foreach ((double a, double hand, double slap, StrikeMode mode) in new[]
+                     {
+                         (0.0, 1121.0, 0.0, StrikeMode.Wear), (1, 1257, 0.305, StrikeMode.Wear), (2, 1273, 0.461, StrikeMode.Wear),
+                         (5, 1286, 0.759, StrikeMode.Bend), (15, 1295, 1.370, StrikeMode.Break),
+                     })
             {
                 FloorScenarios.Press r = FloorScenarios.Pressed(spec, a, 0.001, 1, "concrete");
                 TestContext.Out.WriteLine($"{a:F0}°: " + r.Describe());
-                Assert.That(r.First.Mode, Is.EqualTo(StrikeMode.Wear), a + "°: it bends over the face and slides");
+                Assert.That(r.First.Mode, Is.EqualTo(mode), a + "°: it bends over the face and slides, its point set or snapped by a harder slap");
+                Assert.That(r.First.Margin, Is.EqualTo(slap).Within(0.02), a + "°: the slap over the last station's strength");
                 Assert.That(r.First.BendForce, Is.InRange(1.5, 2.1), a + "°: the tip bent by its millimetre against k_f");
                 Assert.That(r.Jams, Is.Zero, a + "°");
                 Assert.That(r.Damaged, Is.GreaterThan(100), a + "°: worn every pass");
-                Assert.That(r.MeanSpeed, Is.InRange(1250.0, 1520.0), a + "°: slowed, not stopped");
+                Assert.That(r.MeanSpeed, Is.EqualTo(hand).Within(1.5).Percent, a + "°: slowed, not stopped: the hand's speed");
             }
             Assert.That(FloorScenarios.Pressed(spec, 0, 0.001, 1, "concrete", faces: false).Passes, Is.Zero, "model 108 made no pass flat");
         }

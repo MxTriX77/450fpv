@@ -25,6 +25,12 @@ namespace Fpv450.Sim.Tests
             return (c1 - c0) / (2 * d);
         }
 
+        // The elements' axial ratio is the props' inflow table within 0.03 to J 0.3. Red on the three-blade tables (known-red.txt), and by
+        // hand it stays so (tools/flightbench/handcalc/blade_sheet3.py section 2): the sheet's three blades, fitted to the static
+        // thrust and torque, give 0.9180 at J 0.087 against 0.9606 and 0.7269 at 0.258 against 0.8030, and a few hundredths closer with
+        // annular inflow and a tip loss. The static thrust needs a mean lift coefficient of 1.20, so the real blade is near its stall at
+        // rest and its measured curve starts flat, which a linear lift slope cannot follow. The sections' own polars are
+        // w26-aero-validation 1.5's; the expected value stays the table and the band stays 0.03.
         [Test]
         public void TheBladeElementsAxialRatioIsThePropsPublishedTable()
         {

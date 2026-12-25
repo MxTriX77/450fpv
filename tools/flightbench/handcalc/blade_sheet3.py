@@ -7,7 +7,9 @@ sheet, and what one of its three blades is worth, written from the formulas and 
   torque at 9,000 rpm: p7c-wind 1.6's rule, whose two-blade fit to APC's 10x4.5MR was -6.3 deg and 0.049 (D);
 - the elements' axial ratio against the props' inflow table (EdgewiseThrustTests), and why linear lift cannot follow it;
 - a rotor with a blade lost at its root and with all three trimmed (DamagedRotor's annular momentum with Sissingh's tip loss);
-- the lost blade's mass, first moment and pull, and the bearings' loads (p7f-damage design 9, w27 1.7).
+- the lost blade's mass, first moment and pull, and the bearings' loads (p7f-damage design 9, w27 1.7);
+- a disc at full duty pressed 1 mm into concrete and timber (FloorTests, p7f-damage design 11): its steady speed, the motor
+  against the air's torque and three blades' friction or carve a turn, on cell_model.py's packs.
 drone.json is never edited by hand: --write puts the four lines in, --check fails unless the file holds them. Labels: published
 (P), measured (M), derived (D), assumed (A).
 
@@ -20,6 +22,9 @@ import math
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cell_model as cm  # noqa: E402  the packs' cells, and by it air.py's motor and props (drone.json)
 
 DRONE = Path(__file__).resolve().parents[3] / "assets-src/drone/drone.json"
 PITCH = 0.127               # P: HQProp MacroQuad 10x5x3, 5 inches a revolution
@@ -40,6 +45,7 @@ THRUST = PROPS["k_t_n_per_rad2_s2"]["value"] * W * W          # N, static at 9,0
 TORQUE = PROPS["kappa_m"]["value"] * THRUST                   # N.m
 Q = RHO * math.pi * R * R * (W * R) ** 2                      # N: C_T's scale; times R, C_Q's
 MOTOR = SPEC["motors"][0]["internals"]
+APC_9_10 = ((6000, 3.859, 5.473), (9000, 8.746, 12.431), (12000, 15.706, 22.391))   # P: PER3_9x45MR.dat, PER3_10x45MR.dat, static N
 
 
 def helix(x, pitch=PITCH):
@@ -70,14 +76,14 @@ def integrals(angles):
     return i, j
 
 
-def uniform(alpha0, cd0, lambda_c=0.0):
+def uniform(alpha0, cd0, lambda_c=0.0, n=N, pitch=PITCH):
     """C_T, C_Q: N a/(2 pi R) (J2 - l I1), N/(2 pi R) (a (l J2 - l^2 I1) + cd0 I3), 2 l (l - lambda_c) = C_T (Johnson)."""
-    i, j = integrals([helix(x) - alpha0 for x in XF])
-    k = N * LIFT_SLOPE / (2 * math.pi * R)
+    i, j = integrals([helix(x, pitch) - alpha0 for x in XF])
+    k = n * LIFT_SLOPE / (2 * math.pi * R)
     # 2 l^2 - 2 l lambda_c = k (J2 - l I1): the quadratic's positive root
     b = k * i[1] - 2 * lambda_c
     lam = (-b + math.sqrt(b * b + 8 * k * j[2])) / 4
-    return k * (j[2] - lam * i[1]), N / (2 * math.pi * R) * (LIFT_SLOPE * (lam * j[2] - lam * lam * i[1]) + cd0 * i[3])
+    return k * (j[2] - lam * i[1]), n / (2 * math.pi * R) * (LIFT_SLOPE * (lam * j[2] - lam * lam * i[1]) + cd0 * i[3])
 
 
 def fit():
@@ -141,6 +147,87 @@ def bearings(pull):
     return loads, tuple(1e-4 * ball * (f / rating) ** 2 if f > rating else 0.0 for f in loads)
 
 
+# --- a disc pressed into a face at full duty --------------------------------------------------------------------------------
+FLAP_HZ, SOUTHWELL = 150.0, 1.193          # A: the blade's first flap mode; P: its Southwell coefficient (ContactSpec)
+ROOT = 0.1                                 # r/R: the blade's root
+SECTION_FORM, SLAP_WIDTH = 0.7, 0.001    # A: ContactSpec.SectionForm and SlapWidth (m)
+
+
+def pass_work(material, lean, w, depth=0.001):
+    """One blade's pass (J) at w (rad/s) with the face leaned lean (deg) on the disc and the rim's deepest edge depth in it."""
+    row = json.loads((DRONE.parents[1] / "physics_materials.json").read_text(encoding="utf-8"))["materials"][material]
+    a = math.radians(lean)
+    near = R - depth / math.sin(a) if a > 0 else -R           # the chord where the slab meets the face
+    if row["hardness_pa"]["value"] > BLADE["hardness_pa"]:
+        # It bends over the hard face: k_f depth / cos a on the tip, sliding round its arc in the face.
+        kf = lost(0)[2] * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * w * w) / R ** 2
+        return row["friction_kinetic"] * kf * depth / math.cos(a) * 2 * math.acos(max(near / R, -1)) * R
+    # It carves the soft one: the crush pressure over the volume its frontal height sweeps in the face, and the mass flung.
+    rc = 0.5 * (max(near, ROOT * R) + R)
+    k = min(range(len(X)), key=lambda i: abs(X[i] - rc / R))
+    height = C[k] * math.sin(helix(X[k])) + T[k] * math.cos(helix(X[k]))
+    volume = turned = 0.0
+    n = 1200
+    lo = max(near, -R)
+    for i in range(n):
+        x = lo + (R - lo) * (i + 0.5) / n
+        half = math.sqrt(R * R - x * x)
+        h = min(height, max(0.0, depth - (R - x) * math.sin(a)) / math.cos(a))
+        inner = math.sqrt(max((ROOT * R) ** 2 - x * x, 0))    # no blade inside its root
+        volume += h * 2 * (half - inner)
+        turned += h * 2 * (x * x * (half - inner) + (half ** 3 - inner ** 3) / 3)
+    dx = (R - lo) / n
+    return row["crush_strength_pa"]["value"] * volume * dx + row["density_kg_m3"]["value"] * w * w * turned * dx
+
+
+def slap(lean, w, depth=0.001):
+    """The slap of a tip meeting a hard face leaned lean (deg) at w (rad/s), as a share of its last station's flatwise strength:
+    its flatwise speed u against the tip's flap stiffness and modal mass, u sqrt(k_f m_tip), m_tip = I_b/R^2, at most the tip's
+    crush sigma_c c SLAP_WIDTH, on the arm from that station to the tip; over PROPORTIONAL it leaves a set, over 1 it breaks."""
+    a = math.radians(lean)
+    if a == 0:
+        return 0.0
+    arc = math.acos(1 - depth / (math.sin(a) * R))            # the tip's half-arc in the face
+    u = w * R * math.sin(arc) * math.sin(a) / math.cos(a)     # the approach along the face's normal, over sin(beta) = cos a
+    inertia = lost(0)[2]
+    kf = inertia * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * w * w) / R ** 2
+    force = min(u * math.sqrt(kf * inertia / R ** 2), BLADE["crush_strength_pa"] * C[-1] * SLAP_WIDTH)
+    return force * (1 - X[-1]) * R / (SECTION_FORM * BLADE["flexural_strength_pa"] * C[-1] * T[-1] ** 2 / 6)
+
+
+def pressed(material=None, lean=0.0):
+    """The lead rotor's mean speed over the last 0.5 s of a second in the face at full duty, after 0.3 s free (FloorScenarios.
+    Pressed), rad/s: every 10 ms the four motors at rest on the packs' bus (from 90 % charge, the rig's), the lead one with N
+    passes' work a turn over 2 pi; under a level face all four, since its slab lies over the whole drone."""
+    a = cm.A
+    b = SPEC["packs"][0]
+    pack = cm.Packs(cm.Cell(b["cell"]), b["series"]["value"], b["parallel"]["value"], b["cell_capacity_ah"]["value"], 15.0, 15.0, 1.0)
+    pack.s, inside = 0.9, 4 if lean == 0 else 1
+
+    def speed(volts, extra):
+        lo, hi = 0.0, 3000.0
+        for _ in range(50):
+            w = 0.5 * (lo + hi)
+            i = (a.k_q(w, 1.0) * w * w + extra(w)) / a.KT + a.I0
+            lo, hi = (w, hi) if volts - a.R_MOTOR * i > a.KT * w else (lo, w)
+        return w, (a.k_q(w, 1.0) * w * w + extra(w)) / a.KT + a.I0
+
+    still, grown = (0.0, 0.0) if material is None else (pass_work(material, lean, 0), pass_work(material, lean, 1000))
+    total = 0.0
+    for step in range(130):
+        # A pass's work is a constant and a part that grows with the speed squared (k_f's and the fling's).
+        load = (lambda w: N * (still + (grown - still) * w * w / 1e6) / (2 * math.pi)) if step >= 30 else (lambda w: 0.0)
+        e, r = pack.bus()
+        volts = e
+        for _ in range(30):
+            (w, i), (free, i0) = speed(volts, load), speed(volts, lambda w: 0.0)
+            volts = 0.5 * (volts + e - r * (inside * i + (4 - inside) * i0))
+        pack.step(inside * i + (4 - inside) * i0, a.k_t(free, 1.0) * free * free, 0.01)
+        if step >= 80:
+            total += w / 50
+    return total
+
+
 # --- drone.json's lines --------------------------------------------------------------------------------------------------
 def values():
     alpha0, cd0 = fit()
@@ -197,6 +284,12 @@ def main():
         cut = annular(tips, a0, cd)
         p(f"   {name}: thrust x {cut[0] / whole[0]:.4f}, torque x {cut[1] / whole[1]:.4f}")
 
+    # A 9-inch prop of the 10-inch's pitch has the 10-inch's sections at 10/9 of it, so at one rpm T9/T10 = 0.9^4 x C_T(10/9)/C_T.
+    rise = {b: uniform(a0, cd, 0, b, PITCH / 0.9)[0] / uniform(a0, cd, 0, b)[0] for b in (2, 3)}
+    p("   the 9-inch prop of one pitch over the 10-inch, thrust at one rpm: APC's MR 4.5 (published, two blades) "
+      + ", ".join(f"{n / t:.4f} at {rpm} rpm" for rpm, n, t in APC_9_10) + f"; on three blades x {rise[3] / rise[2]:.4f} (the elements' pitch effect "
+      f"{rise[3]:.4f} against {rise[2]:.4f}); the affinity law {0.9 ** 4:.4f}")
+
     m, first, inertia = lost(X[0])
     full = lost(0)
     hub = BLADE["density_kg_m3"] * math.pi / 4 * (BLADE["hub_diameter_m"] ** 2 - BLADE["hub_bore_m"] ** 2) * BLADE["hub_thickness_m"]
@@ -208,6 +301,12 @@ def main():
         pull = first * w * w
         loads, dents = bearings(pull)
         p(f"   {name}: {pull:.0f} N; upper {loads[0]:.0f} N, {dents[0] * 1e6:.2f} um; lower {loads[1]:.0f} N, {dents[1] * 1e6:.2f} um")
+
+    p(f"\n5. The lead disc at full duty, its rim 1 mm in a face, {N} passes a turn (FloorTests); free it turns {pressed():.0f} rad/s")
+    p(f"   the slap on the last station ({T[-1] * 1e3:.2f} mm thick), of its strength (a set over {BLADE['proportional_limit']}, a break over 1): "
+      + ", ".join(f"{x} deg {slap(x, 1321):.3f}" for x in (1, 2, 5, 15)))
+    for material, leans in (("concrete", (0, 1, 2, 5, 15)), ("timber", (10, 15, 20))):
+        p(f"   {material}: " + "; ".join(f"{x} deg {pass_work(material, x, 1321):.3f} J a pass at 1321 rad/s, {pressed(material, x):.0f} rad/s" for x in leans))
     return 0
 
 

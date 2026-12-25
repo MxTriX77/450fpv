@@ -63,7 +63,7 @@ namespace Fpv450.Sim.Tests
             Loadout offLoadout = spec.Nominal;
             offLoadout.Legs = false;
             ContactSpec off = spec.BuildContacts(offLoadout, m, h);
-            // Since model 52 (p7f-damage 1.3b) each prop's blades follow every other shape: 4 rotors × 2 blades × 4 span segments
+            // Since model 52 (p7f-damage 1.3b) each prop's blades follow every other shape: 4 rotors × the prop's blades (the skids drone's two) × 4 span segments
             // × their 2 edges.
             int blades = 4 * spec.Props.Blades * ContactSpec.BladeSegmentEnds.Length * 2;
             Assert.That(on.Shapes.Length, Is.EqualTo(spec.Contacts.Shapes.Length + blades));

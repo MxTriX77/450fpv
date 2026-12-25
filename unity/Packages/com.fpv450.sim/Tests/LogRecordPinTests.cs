@@ -387,14 +387,18 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 75, ModelVersion 124 ----
+        // ---- the pins: LogFormat.Version 76, ModelVersion 125 ----
+        // Format 76 (w27-pilot-flight 1.3d's second part, model 125), audited: the step record gains each rotor's third blade, its strike
+        // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
+        // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0
+        // and 1 where format 26 put them); no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
         // the fields the filler gives a value: a field added to a block's structs is named until it is listed here, so a format step's
         // re-record shows its new fields by name. The close block's pin is the 10 MHz clock's. PinnedFormat is no const: compared with
         // LogFormat.Version, a const's branch is dropped code.
-        static readonly int PinnedFormat = 75;
+        static readonly int PinnedFormat = 76;
 
         static readonly string[] Roster =
         {
@@ -411,13 +415,14 @@ namespace Fpv450.Sim.Tests
             "FcState: DynNotch1 DynNotch2 DynNotch3 DynNotch4 DynNotch5 DynLpfThrottle DynLpfLoops SagVolts Cells",
             "Axes3: Roll Pitch Yaw",
             "ModeSet: M0 M1 M2 M3 M4 M5 M6 M7 M8 M9",
-            "BladeStrikes: S0 S1 S2 S3 S4 S5 S6 S7",
+            "BladeStrikes: S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11",
             "BladeStrike: Kind Count Material Energy Impulse Diameter CutEnergy Radius",
             "StickSample: HostUs Roll Pitch Yaw Throttle Arm Failsafe",
             "StepTrace: RotorCommand PackVolts0 PackVolts1 PackAmps0 PackAmps1 NetForce NetMoment AeroForce AeroMoment ContactForce",
             "StepTrace: ContactMoment LegLoad LegCompression ContactsTouching Wind RotorWind RainForce FilmMass CameraAir",
             "StepTrace: GroundDistance CeilingDistance InterferenceInflow Tether LegState LegSet LegStiffnessFactor LegMoment",
-            "StepTrace: CornerState LegSideGive LegLean LegJaw SkidFold BladeLoad0 BladeLoad1 BladeBend0 BladeBend1 BellScrape BellRub",
+            "StepTrace: CornerState LegSideGive LegLean LegJaw SkidFold BladeLoad0 BladeLoad1 BladeLoad2 BladeBend0 BladeBend1 BladeBend2",
+            "StepTrace: BellScrape BellRub",
             "StepTrace: BellKtChange ShaftBendP ShaftBendQ BearingDrag BallPassOuter WindingTemperature StatorTemperature HeatKtChange",
             "StepTrace: DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm Loose",
             "Corners3: RearRight FrontRight RearLeft FrontLeft",
@@ -433,7 +438,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 3660, 0xA025093FAEE4A5EAUL),
+            new Pin("step", 3916, 0x19D6FB3D467FE5ADUL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),

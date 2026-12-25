@@ -31,7 +31,7 @@ namespace Fpv450.Sim.Tests
         {
             MapWorld village = SlopeScenarios.Farmland();
             SurfaceTable table = SoilScenarios.Table();
-            PropBlade blade = RepositoryDrone.Spec().BuildPropulsion().Rotor.Blade;
+            PropBlade blade = SkidsDrone.Spec().BuildPropulsion().Rotor.Blade; // the drone StemScenarios fly
             int k = blade.Stations.Length - 1;
             double rim = R, band = blade.Chord[k] * Math.Sin(blade.SectionAngle[k]) + blade.Thickness[k] * Math.Cos(blade.SectionAngle[k]);
             var patches = new StemPatch[64];

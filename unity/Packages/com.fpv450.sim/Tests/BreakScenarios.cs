@@ -315,7 +315,7 @@ namespace Fpv450.Sim.Tests
             double radius = spec.Props.Diameter / 2, whole = GrindScenarios.BladeMass(spec.Blade, new BladeState(spec.Blade.Stations.Length), radius);
             r.Shortest = double.PositiveInfinity;
             for (int c = 0; c < 4; c++)
-                for (int b = 0; b < 2; b++)
+                for (int b = 0; b < spec.Props.Blades; b++)
                 {
                     BladeState st = core.Propulsion.Rotor(c).Blade(b);
                     double tip = (core.Propulsion.Lost & 1 << c) != 0 ? 0 : st.TipRadius;

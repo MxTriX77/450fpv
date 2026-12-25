@@ -142,7 +142,7 @@ namespace Fpv450.Sim.Tests
             MotorAsymmetry a = setup.Asymmetry;
             Assert.That(core.Random.Opened, Is.EqualTo(new[] { "motor.kv", "esc.lag", "prop.unbalance", "motor.resistance", "motor.friction", "motor.inertia", "prop.blade_pitch", "imu.noise" }),
                 "still air draws nothing first; the board's gyro opens its noise last (w26-pid-wobble 1.2)");
-            Assert.That(core.Random.Draws.Count, Is.EqualTo(36));
+            Assert.That(core.Random.Draws.Count, Is.EqualTo(40), "seven draws a motor and its prop's three blades' pitch");
             foreach (ParameterDraw d in core.Random.Draws)
             {
                 Assert.That(d.Value, Is.InRange(d.Lo, d.Hi), d.Parameter);

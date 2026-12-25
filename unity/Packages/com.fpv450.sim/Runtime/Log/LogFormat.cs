@@ -1257,7 +1257,7 @@ namespace Fpv450.Sim.Log
         ///    the two-blade sheet's own 16 g is gone), its helix the prop's 5-inch pitch (4.5 before), its sections' zero-lift angle
         ///    −7.37° and c_d0 0.066 fitted by p7c-wind 1.6's rule to model 121's static thrust and torque (−6.3° and 0.049, APC's
         ///    two-blade prop's). So three blades 120° apart fly the damaged rotor (a lost blade is one of three), the strikes and the
-        ///    sweeps (three passes a turn), the resting blades (48 more shapes), the line's rotor cuts and the lens's shade; the flapping
+        ///    sweeps (three passes a turn), the resting blades (32 more shapes), the line's rotor cuts and the lens's shade; the flapping
         ///    and the interference read the sheet's chord where they flew model 119's two-blade law. Each rotor's third blade has its
         ///    strike slot and its rest load in the record (format 76); the header has no new entry. The props' tables, and so the
         ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 124.

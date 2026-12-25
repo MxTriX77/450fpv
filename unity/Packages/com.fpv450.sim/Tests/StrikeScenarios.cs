@@ -173,12 +173,12 @@ namespace Fpv450.Sim.Tests
         {
             public double Speed, Depth;
             public int Passes, Damaged, Jams, Crashes, Tunnels;
-            public double TipA, TipB, EndSpeed, EndHeight, TouchSpeed, HoverCommand, HoverAmps, Band;
+            public double TipA, TipB, TipC, EndSpeed, EndHeight, TouchSpeed, HoverCommand, HoverAmps, Band;
             public string CrashBy, TunnelBy;
 
             public string Describe() =>
                 $"graze at {Speed} m/s, the rim {Depth * 1e3} mm in: {Passes} passes, {Damaged} damage events, {Jams} jams, {Crashes} crashes{(CrashBy != null ? " (" + CrashBy + ")" : "")}, "
-                + $"{Tunnels} tunnels{(TunnelBy != null ? " (" + TunnelBy + ")" : "")}; fl's blades {TipA * 127:F2} / {TipB * 127:F2} mm; at the end {EndSpeed:F3} m/s, {EndHeight:F2} m up, fl's command {HoverCommand:F4}, "
+                + $"{Tunnels} tunnels{(TunnelBy != null ? " (" + TunnelBy + ")" : "")}; fl's blades {TipA * 127:F2} / {TipB * 127:F2} / {TipC * 127:F2} mm; at the end {EndSpeed:F3} m/s, {EndHeight:F2} m up, fl's command {HoverCommand:F4}, "
                 + $"{HoverAmps:F2} A, the camera's 50–200 Hz band {Band:F4} m/s²; the first touch at {TouchSpeed:F2} m/s along its normal";
         }
 
@@ -273,6 +273,7 @@ namespace Fpv450.Sim.Tests
             }
             r.TipA = core.Propulsion.Rotor(3).Blade(0).TipRadius;
             r.TipB = core.Propulsion.Rotor(3).Blade(1).TipRadius;
+            r.TipC = core.Propulsion.Rotor(3).Blade(2).TipRadius;
             r.EndSpeed = core.State.Velocity.Length();
             r.EndHeight = core.State.Position.Y;
             r.HoverCommand = commands / measured;

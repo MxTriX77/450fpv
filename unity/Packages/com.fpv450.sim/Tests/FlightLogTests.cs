@@ -104,7 +104,8 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>A log's blocks from byte from to byte to as format 73 (and 72, 69) wrote them: each step record its first
         /// LogFormat.Model112StepSize bytes (w26-pid-wobble 1.2's loop terms follow them), every other block as it is. With size
-        /// LogFormat.Model123StepSize, as format 74 wrote them (w26-air-and-battery 1.2's packs follow them).</summary>
+        /// LogFormat.Model123StepSize, as format 74 wrote them (w26-air-and-battery 1.2's packs follow them); with Model124StepSize, as
+        /// format 75 (w27-pilot-flight 1.3d's third blade follows them).</summary>
         public static void WriteFormat73Blocks(Stream into, byte[] log, int from, int to, int size = LogFormat.Model112StepSize)
         {
             var head = new byte[LogFormat.BlockHeaderSize];
@@ -581,7 +582,7 @@ namespace Fpv450.Sim.Tests
             format69[8] = 70;
             FlightSummary other = FlightSummary.Read(new MemoryStream(format69));
             Assert.That(other.Header, Is.Null);
-            StringAssert.Contains("format is version 70; this build reads versions 74, 73, 72 and 69", other.HeaderProblem);
+            StringAssert.Contains("format is version 70; this build reads versions 75, 74, 73, 72 and 69", other.HeaderProblem);
         }
 
         // w26-air-and-battery 1.2's "old logs still read": a format-74 log (each record its first 3608 bytes, before the packs' cells;
@@ -610,6 +611,33 @@ namespace Fpv450.Sim.Tests
             s.Print(text);
             StringAssert.Contains("format 74, model " + LogFormat.ModelVersion, text.ToString());
             ReplayResult r = FlightReplay.Run(new MemoryStream(format74), OpenWorld, BootstrapDrone.Spec().ContentHash);
+            Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
+            Assert.That(r.Steps, Is.EqualTo(300));
+        }
+
+        // w27-pilot-flight 1.3d's "old logs still read": a format-75 log (each record its first 3656 bytes, before the third blade) reads
+        // whole and replays bit for bit.
+        [Test]
+        public void AFormat75LogStillReads()
+        {
+            var log = new MemoryStream();
+            LogHeader header = Record(log, 300);
+            byte[] bytes = log.ToArray();
+            long headerLength = header.Length;
+            header.FormatVersion = LogFormat.Format75;
+            header.StepFields = LogFormat.Format75StepFields;
+            byte[] head = header.Encode();
+            var old = new MemoryStream();
+            old.Write(head, 0, head.Length);
+            WriteFormat73Blocks(old, bytes, (int)headerLength, bytes.Length, LogFormat.Model124StepSize);
+            byte[] format75 = old.ToArray();
+            Assert.That(BitConverter.ToUInt32(format75, 8), Is.EqualTo((uint)LogFormat.Format75), "the prologue's version");
+
+            FlightSummary s = FlightSummary.Read(new MemoryStream(format75));
+            Assert.That(s.HeaderProblem, Is.Null);
+            Assert.That(s.Complete, s.CutReason);
+            Assert.That((s.Steps, s.End.Steps), Is.EqualTo((300L, 300L)));
+            ReplayResult r = FlightReplay.Run(new MemoryStream(format75), OpenWorld, BootstrapDrone.Spec().ContentHash);
             Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
             Assert.That(r.Steps, Is.EqualTo(300));
         }
@@ -1045,7 +1073,7 @@ namespace Fpv450.Sim.Tests
 
             foreach ((LogField[] fields, int size) in new[] { (LogFormat.StepFields, LogFormat.StepSize), (LogFormat.EventFields, LogFormat.EventSize),
                          (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize),
-                         (LogFormat.Format74StepFields, LogFormat.Model123StepSize) })
+                         (LogFormat.Format74StepFields, LogFormat.Model123StepSize), (LogFormat.Format75StepFields, LogFormat.Model124StepSize) })
             {
                 int at = 0;
                 foreach (LogField f in fields)
@@ -1056,13 +1084,17 @@ namespace Fpv450.Sim.Tests
                 Assert.That(at, Is.EqualTo(size));
             }
             // Format 74's record is format 73's and the loop's three terms after it (w26-pid-wobble 1.2); format 75's is format 74's
-            // and the packs' pairs and temperatures after it (w26-air-and-battery 1.2).
+            // and the packs' pairs and temperatures after it (w26-air-and-battery 1.2); format 76's is format 75's and each rotor's third
+            // blade after it, its strike slot, rest load and deflection (w27-pilot-flight 1.3d).
             for (int i = 0; i < LogFormat.Format73StepFields.Length; i++)
                 Assert.That((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset), Is.EqualTo((LogFormat.Format73StepFields[i].Name, LogFormat.Format73StepFields[i].Offset)));
             Assert.That(LogFormat.Format74StepFields.Length - LogFormat.Format73StepFields.Length, Is.EqualTo(9), "fc.pterm, fc.dterm and fc.fterm, three axes each");
             for (int i = 0; i < LogFormat.Format74StepFields.Length; i++)
-                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset)));
-            Assert.That(LogFormat.StepFields.Length - LogFormat.Format74StepFields.Length, Is.EqualTo(6), "each pack's two pairs and its temperature");
+                Assert.That((LogFormat.Format75StepFields[i].Name, LogFormat.Format75StepFields[i].Offset), Is.EqualTo((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset)));
+            Assert.That(LogFormat.Format75StepFields.Length - LogFormat.Format74StepFields.Length, Is.EqualTo(6), "each pack's two pairs and its temperature");
+            for (int i = 0; i < LogFormat.Format75StepFields.Length; i++)
+                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format75StepFields[i].Name, LogFormat.Format75StepFields[i].Offset)));
+            Assert.That(LogFormat.StepFields.Length - LogFormat.Format75StepFields.Length, Is.EqualTo(4 * 9 + 2 * 4), "four strike slots of nine fields, four corners' load and deflection");
 
             // Every field of a step and an event, each a distinct value, through the encoder and back.
             var s = new FlightState
