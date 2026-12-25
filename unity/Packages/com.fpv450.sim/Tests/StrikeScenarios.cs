@@ -105,14 +105,16 @@ namespace Fpv450.Sim.Tests
         /// <summary>
         /// The lead disc (fl, corner 3) driven from 10 mm short of a face (through p, outward normal n) to depth past it at speed
         /// (m/s) along −n, then held there for hold steps, with the body at attitude and the hub at height y; every pass recorded
-        /// (PropStrikes.Record). world, table and rain as Setup's.
+        /// (PropStrikes.Record). world, table and rain as Setup's; groove false flies the older carve (ContactSpec.Groove).
         /// </summary>
         public static Rig Into(DroneSpec spec, RuntimeObject[] objects, Double3 p, Double3 n, Quat attitude, double depth, double y, double speed = 0.3,
             int hold = 300, ulong seed = 0x450F, bool strikes = true, bool free = false, FlightWorld world = null, SurfaceTable table = null,
-            RainLevel rain = RainLevel.Sunny)
+            RainLevel rain = RainLevel.Sunny, bool groove = true)
         {
             Double3 at = RimInto(spec, attitude, 3, p, n, depth, y), start = at + n * 0.01;
-            var rig = new Rig(Setup(spec, start, attitude, objects, seed, strikes, world, table, rain), HoverDuty(spec)) { Free = free };
+            FlightSetup setup = Setup(spec, start, attitude, objects, seed, strikes, world, table, rain);
+            setup.Contacts.Groove = groove;
+            var rig = new Rig(setup, HoverDuty(spec)) { Free = free };
             if (rig.Core.Strikes != null) rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             int steps = (int)System.Math.Ceiling(0.01 / speed * 1000);
             Double3 v = (at - start) * (1000.0 / steps);
