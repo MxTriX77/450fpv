@@ -1270,8 +1270,17 @@ namespace Fpv450.Sim.Log
         ///    and the interference read the sheet's chord where they flew model 119's two-blade law. Each rotor's third blade has its
         ///    strike slot and its rest load in the record (format 76); the header has no new entry. The props' tables, and so the
         ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 125.
+        /// 129: a blade at rest bears on soil (w27-pilot-flight 1.6c, w27-grinding 2.1's design G1, on 126; provisional until it lands:
+        ///    127 and 128 are 1.6a's and 1.6d's). A resting blade's pairs on a soil of surfaces.json carry at most the table's tip law,
+        ///    q(z) = q_t·z/z_ref (the legs' tips' own), over the blade's plan in the soil, each edge half the section at its own depth and
+        ///    the tip its end face; what passes it is the pair's slack, the dent, kept; and across the blade's motion the soil's cut
+        ///    c·N_c on the frontal height that is in adds to the friction (ContactModel.Soiled). A blade set down inside a soil at the
+        ///    flight's start lies in its dent unloaded. So a drone on its side stands on its low props' tips, two a prop, and an upturned
+        ///    one on its low blades, where model 126's resting blade bore nothing and the disc lay 106 mm in. Logged as
+        ///    ContactSpec.BladeRestSoil, the contacts entry's last field (no new entry, no format change); a log without it flew 126's. A
+        ///    flight whose resting blades meet no soil steps as 126 did.
         /// </summary>
-        public const int ModelVersion = 126;
+        public const int ModelVersion = 129;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

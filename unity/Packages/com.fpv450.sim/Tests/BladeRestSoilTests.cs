@@ -1,6 +1,9 @@
 using System;
+using System.IO;
+using System.IO.Compression;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
 using Fpv450.Sim.Wind;
 using Fpv450.Sim.World;
 using NUnit.Framework;
@@ -18,8 +21,8 @@ namespace Fpv450.Sim.Tests
         // A prop's low blades' two tips pressed into a soil a hundredth of a millimetre at a time, the drone on its left side with its
         // rotors at angle 0: blades 1 and 2 of the front-left prop lie 60° either side of straight down, each 30° to the ground, as
         // the hand's. At 5, 10 and 15 N up on a tip it has sunk to the hand's depth within 10 %, on every soil row the hand prints.
-        // The tip's sink is its lowest point's; the hand's strips lie on one line, the sim's two edges each bear half the section at
-        // their own depth (the upper one 3 mm shallower at the tip), so the sim reads 5–8 % shallower.
+        // The tip's sink is its lowest point's; the hand's strips lie on one line at that depth, the sim's two edges each bear half the
+        // section at their own, and the lower edge of a widening blade rises slower than its middle line: the sim reads 3–9 % shallower.
         [TestCase("dry_crust", RainLevel.Sunny, 5.2, 6.9, 8.1)]
         [TestCase("dry_crust", RainLevel.Rain, 8.5, 11.3, 13.3)]
         [TestCase("dry_crust", RainLevel.SevereThunderstorm, 11.3, 14.9, 17.5)]
@@ -219,6 +222,49 @@ namespace Fpv450.Sim.Tests
         }
 
         const double BladeLoadFloor = 1; // N: over fifteen times a blade's own weight
+
+        // The header keeps the switch both ways, the last field of its contacts entry, and a model-126 log, whose entry ends before it, reads it
+        // off and replays as it was flown, every step and event bit for bit. The log is a real one: 150 steps of model 126 at acf7cec0,
+        // the pilot's drone falling on its left side onto dry crust, its low props' tips going 20 mm in with nothing to hold them. The
+        // replay refuses another model's log, so the header's number is set to this build's for it: what differs since 126 is then
+        // the switches the header carries. With the switch set on, the blades bear and the replay parts from the log.
+        [Test]
+        public void AModel126LogReadsOffAndReplaysAsFlown()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            foreach (bool on in new[] { true, false })
+            {
+                FlightSetup setup = GrindScenarios.PilotSetup(spec, "dry_crust", 1, edit: s => s.Contacts.BladeRestSoil = on);
+                LogHeader header = LogHeader.For(setup, new FlightCore(setup));
+                header.SetDrone(spec, spec.Nominal);
+                Assert.That(LogHeader.Read(new MemoryStream(header.Encode())).Contacts.BladeRestSoil, Is.EqualTo(on), "the header keeps the switch");
+            }
+
+            byte[] log = Model126Log();
+            LogHeader old = LogHeader.Read(new MemoryStream(log));
+            Assert.That(old.ModelVersion, Is.EqualTo(126));
+            Assert.That(old.Unknown, Is.Empty);
+            Assert.That(old.Contacts.BladeRestSoil, Is.False, "a log without the field flew without it");
+            foreach (bool on in new[] { false, true })
+            {
+                using var reader = new FlightLogReader(new MemoryStream(log));
+                LogHeader h = reader.Header;
+                h.ModelVersion = LogFormat.ModelVersion;
+                h.Contacts.BladeRestSoil |= on;
+                ReplayResult r = FlightReplay.Run(reader, SoilScenarios.Floor("dry_crust"), h.DroneHash, null, h.Contacts.Surfaces.Hash, materialsHash: h.Contacts.MaterialsHash);
+                TestContext.Out.WriteLine($"  the switch {(on ? "on" : "as read")}: {r.Outcome}, {r.Steps} steps; {r.Message}");
+                Assert.That(r.Outcome, Is.EqualTo(on ? ReplayOutcome.Diverged : ReplayOutcome.Match), r.Message);
+                if (!on) Assert.That(r.Steps, Is.EqualTo(150));
+            }
+        }
+
+        static byte[] Model126Log()
+        {
+            using var file = new GZipStream(File.OpenRead(TestFiles.Find("unity/Packages/com.fpv450.sim/Tests/Fixtures/model126-on-its-side.log.gz")), CompressionMode.Decompress);
+            var bytes = new MemoryStream();
+            file.CopyTo(bytes);
+            return bytes.ToArray();
+        }
 
         // Standing on its props' tips in soil a step allocates nothing.
         [Test]
