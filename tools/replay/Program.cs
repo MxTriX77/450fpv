@@ -247,8 +247,11 @@ namespace Fpv450.Replay
             Console.WriteLine($"  {r.Bytes} bytes: header {r.HeaderBytes} B, then {perStep:F1} B a step = {perStep * 60000 / 1e6:F2} MB a minute; "
                 + $"seed 0x{r.Seed:X16}, drone.json 0x{r.DroneHash:X16}; {r.WallSeconds:F2} s of wall time");
             if (realtime)
-                Console.WriteLine($"  the flight thread under {r.Pacing}: each step's start behind its host time p50 {r.Lags.P50Us}, p99 {r.Lags.P99Us}, "
-                    + $"p99.9 {r.Lags.P999Us}, max {r.Lags.MaxUs} us, {r.Lags.Overruns} of {r.Lags.Count} over 1 ms; each step's advance: {c.Times}");
+            {
+                Console.WriteLine($"  the flight thread under {r.Pacing}, each step's start behind its host time: {Lags(r.Lags)}, {r.Hitches} hitches"
+                    + (r.EarlyLags.Count == 0 ? "" : $" after the first {ScriptedFlight.SettleSteps / 1000} s; in them (the runtime compiling the step) {Lags(r.EarlyLags)}, {r.EarlyHitches} hitches"));
+                Console.WriteLine($"  each step's advance: {c.Times}");
+            }
             Console.WriteLine("  landing: " + r.Landing);
             if (r.Line != null) Console.WriteLine("  the line: " + r.Line);
             if (r.Fault != null)
@@ -258,6 +261,9 @@ namespace Fpv450.Replay
             }
             return 0;
         }
+
+        static string Lags(in StepTimeSummary s) =>
+            $"p50 {s.P50Us}, p99 {s.P99Us}, p99.9 {s.P999Us}, max {s.MaxUs} us, {s.Overruns} of {s.Count} over 1 ms";
 
         static string Option(string[] args, string name)
         {
