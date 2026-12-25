@@ -205,6 +205,15 @@ namespace Fpv450.Sim.Flight
             slow = v2;
         }
 
+        /// <summary>The pairs (V a cell) once the pack's current (A, positive in discharge) has flowed for long: each at its resistor's
+        /// drop, v_j = i·R_j, where Advance leaves it for good (a flight begun flying, Propulsion.Steady). After Begin.</summary>
+        public void Settled(double amps, out double fast, out double slow)
+        {
+            double i = amps / _parallel;
+            fast = i * _r1;
+            slow = i * _r2;
+        }
+
         // A pair's heat over a sub-step, J: its resistor's v'²h/R and backward Euler's ½C(v' − v)² (a pair of no resistance holds
         // nothing: the pure resistor's).
         static double Pair(double next, double was, double r, double c, double h)
