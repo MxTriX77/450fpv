@@ -616,8 +616,13 @@ namespace Fpv450.Tests.Session
         /// battery's 124; was 0x0C09C0253AE89196): 0x43F4C16E1CC12721 (the headless twin), audited on a temporary switch (not kept):
         /// with model 124's two-blade sheet (GoldenFlights.WithTheTwoBladeSheet) and each step record hashed over its first 3656 bytes
         /// (model 124's record) the records are 0x0C09C0253AE89196, the line's own flight, so the sheet is the whole move; both logs
-        /// replay headless bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x43F4C16E1CC12721;
+        /// replay headless bit for bit.
+        /// Model 128 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 78's 3976-byte record, on 126; was
+        /// 0x43F4C16E1CC12721): 0x980C683189B68321 (the headless twin), audited on a temporary edit (not kept): with each step record
+        /// hashed over its first 3912 bytes (model 126's record) the records are 0x43F4C16E1CC12721, the line's own flight, with the
+        /// groove (ContactSpec.Groove) on and off, so the record's 64 new bytes, all zero, are the whole move; the log replays headless
+        /// bit for bit.</summary>
+        const ulong SessionFlightRecords = 0x980C683189B68321;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
