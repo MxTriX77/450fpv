@@ -107,7 +107,8 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
       - the source corrected the note in five places, listed in its section 5.6;
       - with the switch off every golden is model 127's run bit for bit (`GoldenFlightTests.OnModel127sEscEachGoldenIsModel127s`); on the clock each powered one leaves it where its start ends (0.6 s) and the tumble keeps it; all held for `w26-contact-step` 1.12;
       - `StrikeTests.TheDroneFliesOnAfterAWallTouch` is green on its own seed and off `known-red.txt`; over 23 seeds the touch still crashes 10 (23 of 23 with the switch off) until 1.9c;
-      - owed: the Mono run of the session's header pin.
+      - the later spin-up (some 45 ms after a throttled arm) turns two reds that are not the ESC's: the line over battens wedges once (the tether's; it does on half its other seeds either way), and one leg tunnels L03's cable (the contacts'; 1 flight in 1,620, 0 with the switch off); both listed with their owners;
+      - owed: the Mono run of the session's records and the header pins.
   - [ ] **1.9f [physics-engineer] A stopped blade is a column.** After 1.6c and 1.9a. Runs beside 1.9b, 1.9c and 1.9e. May follow the pilot's build.
     - A resting blade's force along its span held to its Euler load; the fold breaks a station by its moment; a soil holds the buried tip.
     - **Files:** `Contact/ContactModel.cs` (the blade pair), `Contact/PropStrikes.cs` (`RestDamage`), `Contact/ContactSpec.cs`, `Tests/ColumnTests.cs` (new).
