@@ -1,0 +1,130 @@
+using System;
+using System.Globalization;
+using System.Runtime.InteropServices;
+using Fpv450.Sim.Flight;
+
+namespace Fpv450.App.Session
+{
+    /// <summary>
+    /// The host's choice of pacing (r2-flight-threads 2.01, FlightPacing): Spin unless the environment asks for Park and this
+    /// host can wait. The session and the tools' hosts call Use before they make a flight; it is the one place a host's
+    /// default is set.
+    /// </summary>
+    public static class HostPacing
+    {
+        /// <summary>The environment variable that asks for a policy: "spin", "park", or "park:N" for a spin of N µs before each
+        /// step (FlightPacing.DefaultSpinUs without). Unset, empty or anything else is the default.</summary>
+        public const string Variable = "FPV450_PACING";
+
+        /// <summary>The host's default policy, by its name in the variable. Park becomes it only by measurement (2.18).</summary>
+        public const string Default = "spin";
+
+        /// <summary>Puts the policy the environment asks for in force (FlightPacing.Current) and returns it. Park asked of a host
+        /// with no wait (WindowsWait.Instance null) is Spin, and its name says so.</summary>
+        public static FlightPacing Use()
+        {
+            FlightPacing pacing = Parse(Environment.GetEnvironmentVariable(Variable), WindowsWait.Instance);
+            FlightPacing.Current = pacing;
+            return pacing;
+        }
+
+        /// <summary>The policy text asks for on a host whose wait is wait (null for none).</summary>
+        public static FlightPacing Parse(string text, IHostWait wait)
+        {
+            text = string.IsNullOrWhiteSpace(text) ? Default : text.Trim().ToLowerInvariant();
+            if (text == "park") return FlightPacing.Park(wait);
+            if (text.StartsWith("park:", StringComparison.Ordinal)
+                && long.TryParse(text.Substring(5), NumberStyles.None, CultureInfo.InvariantCulture, out long spinUs))
+                return FlightPacing.Park(wait, spinUs);
+            return FlightPacing.Spin;
+        }
+
+        /// <summary>What a host prints of its pacing: the policy in force, and that Park was asked of a host that cannot wait.</summary>
+        public static string Describe(FlightPacing pacing)
+        {
+            string asked = Environment.GetEnvironmentVariable(Variable);
+            bool park = asked != null && asked.Trim().StartsWith("park", StringComparison.OrdinalIgnoreCase);
+            return pacing.Name + (park && !pacing.Parks ? " (park was asked: this host has no wait for it)" : "");
+        }
+    }
+
+    /// <summary>
+    /// The Windows host's wait for Park (IHostWait): a high-resolution waitable timer (CreateWaitableTimerExW with
+    /// CREATE_WAITABLE_TIMER_HIGH_RESOLUTION; published: Windows 10 version 1803 and later), set and waited on by the
+    /// flight thread. Instance is null on another OS or an older Windows, and Park is then Spin.
+    ///
+    /// What it can do is one clock interrupt, not microseconds. Published: a high-resolution timer's accuracy is limited by
+    /// the system clock's maximum rate, and a relative one expires up to about 1 ms late and never early (Microsoft's
+    /// driver documentation, "High-Resolution Timers"); that rate is one interrupt per 0.5 ms (Microsoft's Go team gives
+    /// the same timer "~0.5 ms" in Go 1.23). Measured here (Windows 11 26300, a Ryzen 7 7735HS on AC, the 1 ms timer period held or not,
+    /// 3000 to 5000 waits a row, other work on 16 to 50 % of the machine): the timer's finest resolution reads 500 µs; a
+    /// wait asked for 50 to 200 µs took 522 to 543 µs at the median, 547 to 619 at the 90th percentile, 856 to 1242 at the
+    /// 99th and 1205 to 1894 at the 99.9th, counted from the call whatever the clock's phase; asked for 300 to 450 µs it
+    /// took a second interrupt one time in ten (794 to 1053 µs at the 90th percentile); a periodic timer of 1 ms fired every
+    /// 1.5 ms. So a wait here is whole interrupts: TickUs each, the first asked for well inside its interrupt (AskUs).
+    /// Not measured: a hybrid processor's efficiency cores, battery power, a power-saving mode (published: Windows may run
+    /// a process it rates as background at a lower clock and on efficiency cores, and since Windows 11 need not honour the
+    /// timer period of a process whose window is hidden; the session's 1 ms period is unchanged, and this timer does not
+    /// depend on it).
+    /// </summary>
+    public sealed class WindowsWait : IHostWait
+    {
+        /// <summary>The clock interrupt's shortest period, µs (measured and published: 0.5 ms).</summary>
+        public const long TickUs = 500;
+
+        /// <summary>What the first interrupt's wait took over TickUs at the 90th percentile, µs (measured: 47 to 119; assumed
+        /// 60, tunable): the shortest wait is TickUs and this.</summary>
+        public const long WakeUs = 60;
+
+        // What the timer is asked for inside its last interrupt, µs (measured: 50 to 200 wake on that interrupt nine times
+        // in ten or more, 300 and up on the next one time in ten).
+        const long AskUs = 100;
+
+        /// <summary>This process's wait, or null where the OS has no high-resolution timer. One thread waits on it at a time
+        /// (the flight thread); the OS closes it with the process.</summary>
+        public static readonly WindowsWait Instance = Make();
+
+        readonly IntPtr _timer;
+
+        WindowsWait(IntPtr timer) => _timer = timer;
+
+        static WindowsWait Make()
+        {
+            if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows)) return null;
+            try
+            {
+                IntPtr timer = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, HighResolution, Synchronize | TimerModifyState);
+                return timer == IntPtr.Zero ? null : new WindowsWait(timer);
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        public long LeastUs => TickUs + WakeUs;
+
+        /// <summary>Waits the whole interrupts that fit in us, at least one, and returns true; false for less than LeastUs or
+        /// when the timer cannot be set. Two calls and no allocation.</summary>
+        public bool Wait(long us)
+        {
+            long ticks = (us - WakeUs) / TickUs;
+            if (ticks < 1) return false;
+            long due = -((ticks - 1) * TickUs + AskUs) * 10; // relative, in 100 ns
+            if (!SetWaitableTimer(_timer, ref due, 0, IntPtr.Zero, IntPtr.Zero, false)) return false;
+            WaitForSingleObject(_timer, (uint)(ticks / 2 + 20)); // ms: well past any wait, so a timer reset under it cannot hang it
+            return true;
+        }
+
+        const uint HighResolution = 0x2, Synchronize = 0x00100000, TimerModifyState = 0x2;
+
+        [DllImport("kernel32.dll")]
+        static extern IntPtr CreateWaitableTimerExW(IntPtr attributes, IntPtr name, uint flags, uint access);
+
+        [DllImport("kernel32.dll")]
+        static extern bool SetWaitableTimer(IntPtr timer, ref long due, int period, IntPtr routine, IntPtr argument, bool resume);
+
+        [DllImport("kernel32.dll")]
+        static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+    }
+}

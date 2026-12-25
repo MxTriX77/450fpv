@@ -137,7 +137,8 @@ namespace Fpv450.App.Session
     ///   (RadioReader.HoldArm); the keyboard only when no radio is connected, and only where it is allowed
     /// - **arms and disarms** by the flight controller's own rules (the switch on with the throttle low)
     /// - **runs** on the flight thread (FlightScheduler) under the 1 ms timer period, which the session holds while it
-    ///   lives; Pause stops the stepping and Resume goes on with every later step's host time moved by the pause, logged
+    ///   lives, paced by the host's policy (HostPacing.Use as the session is made: Spin, or Park on the host's wait,
+    ///   r2-flight-threads 2.01); Pause stops the stepping and Resume goes on with every later step's host time moved by the pause, logged
     ///   as a Pause hitch. A radio lost during the pause is the failsafe in force for the first RC frame after it, even
     ///   when plugged back in before Resume, so the log has it with its stamp and an armed drone disarms; the pilot's end
     ///   of a paused flight runs that frame first
@@ -145,7 +146,8 @@ namespace Fpv450.App.Session
     ///   or the battery cut-off ends nothing: the drone stays under physics, each step goes to the log, and PostFlight
     ///   lists them when the pilot ends the flight. A failed flight thread ends it too (Fault).
     /// - **is timed** (p7h-step-budget 1.1): each step's advance on the host clock, across its pauses (StepTimes), goes to
-    ///   its log's end block, and Ended tells the host once it has ended
+    ///   its log's end block, and Ended tells the host once it has ended; how late each step started behind its host time
+    ///   (StartLags) is the host's to report
     /// - **logs its host** (r1-measurements 1.10): the host's readings (HostReadings) fill the log's host block as the flight
     ///   starts and again as it closes, the close with the flight threads' own time and the core's phase times; the power
     ///   plan and mode are its watch's, read off the scene's thread at each change the OS reports (HostReadings.PowerWatch)
@@ -165,7 +167,7 @@ namespace Fpv450.App.Session
         public const long RcFrameSteps = FlightController.LoopsPerRcFrame / FlightController.LoopsPerStep;
 
         readonly SessionInputs _in;
-        readonly StepTimes _times = new StepTimes();
+        readonly StepTimes _times = new StepTimes(), _lags = new StepTimes();
         IDisposable _period;
         FlightCore _core;
         FlightScheduler _scheduler;
@@ -201,7 +203,11 @@ namespace Fpv450.App.Session
             if (inputs.Drone == null) throw new ArgumentException("the session needs the drone", nameof(inputs));
             if (inputs.Materials == null) throw new ArgumentException("the session needs the physics materials", nameof(inputs));
             if (inputs.Clock == null) throw new ArgumentException("the session needs a clock", nameof(inputs));
-            if (inputs.Threaded) _period = TimerPeriod.Begin();
+            if (inputs.Threaded)
+            {
+                _period = TimerPeriod.Begin();
+                HostPacing.Use(); // before any flight is built: its wind's worker, its log's host block and its thread read it
+            }
             _power = new HostReadings.PowerWatch();
         }
 
@@ -234,6 +240,10 @@ namespace Fpv450.App.Session
 
         /// <summary>The current (or last) flight's step times on the host clock: read them only while the flight is not stepping.</summary>
         public StepTimes StepTimes => _times;
+
+        /// <summary>How late each of the current (or last) flight's steps started behind its host time, on its flight threads
+        /// (FlightScheduler.Lags, r2-flight-threads 2.01): read them only while the flight is not stepping.</summary>
+        public StepTimes StartLags => _lags;
 
         /// <summary>
         /// The app's plant threads beside the current flight, for its log's host block (r1-measurements 1.10): the app's plants
@@ -430,6 +440,7 @@ namespace Fpv450.App.Session
             _shiftUs = 0;
             _hitches = 0;
             _times.Reset();
+            _lags.Reset();
             _lostWhilePaused = false;
             _heldToStep = 0;
             End = default;
@@ -563,7 +574,7 @@ namespace Fpv450.App.Session
         void Step(long startUs)
         {
             IFlightRecorder log = _in.Threaded ? _host.Watch(_log) : _log;
-            _scheduler = new FlightScheduler(_core, _inbox, Poses, _in.Clock, log, _times);
+            _scheduler = new FlightScheduler(_core, _inbox, Poses, _in.Clock, log, _times, _lags);
             if (_in.Threaded) _scheduler.Start(startUs);
             else _scheduler.Begin(startUs);
             _stepping = true;
