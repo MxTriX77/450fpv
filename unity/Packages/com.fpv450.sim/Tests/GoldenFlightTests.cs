@@ -653,9 +653,10 @@ namespace Fpv450.Sim.Tests
             const int at = GoldenFlights.Model126Layout, now = LogFormat.StepSize;
             var goldens = new (string name, ulong line, Func<int, Action<byte[]>, ulong> fly)[]
             {
-                ("powered", GoldenFlights.Model126PoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep)),
-                ("rain", GoldenFlights.Model126RainPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep)),
-                ("storm", GoldenFlights.Model126StormPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep)),
+                // Both from rest, as models 126 and 127 began them (w27-pilot-flight 1.10's start is FromRestEachPoweredGoldenIsModel127s').
+                ("powered", GoldenFlights.Model126PoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep, flying: false)),
+                ("rain", GoldenFlights.Model126RainPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep, flying: false)),
+                ("storm", GoldenFlights.Model126StormPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep, flying: false)),
                 ("contact", GoldenFlights.Model126ContactHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, layout: layout, onRecord: keep)),
                 ("range", GoldenFlights.Model126RangeHash, (layout, keep) => GoldenFlights.FlyRange(spec, out _, layout: layout, onRecord: keep)),
                 ("tether", GoldenFlights.Model126TetherHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: layout, onRecord: keep)),
@@ -677,6 +678,51 @@ namespace Fpv450.Sim.Tests
                     c.That(flown, Is.Not.EqualTo(old), name + " moves with the firmware");
                 }
                 c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model126TumbleHash), "the tumble (no rotor) is 126's");
+            });
+        }
+
+        // w27-pilot-flight 1.10's audit (the start, on model 127): the powered, rain and storm goldens begin flying
+        // (GoldenFlights.PoweredSetup). From rest (flying false: the start and the script's first second as models to 127 flew them)
+        // each over model 127's record is model 127's own run, every record and event (its pins 1.6a's audit's at 1cce1130), so the
+        // start is the whole move; begun flying each leaves that run from its first step. Prints what each now flies beside what it
+        // flew: the lowest it came and the most it tilted in its first two seconds, and where it ends.
+        [Test]
+        public void FromRestEachPoweredGoldenIsModel127s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const int at = GoldenFlights.Model127Layout;
+            var goldens = new (string name, ulong line, Func<bool, Action<byte[]>, ulong> fly)[]
+            {
+                ("powered", GoldenFlights.Model127PoweredHash, (flying, keep) => GoldenFlights.FlyPowered(spec, out _, layout: at, onRecord: keep, flying: flying)),
+                ("rain", GoldenFlights.Model127RainPoweredHash, (flying, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: at, onRecord: keep, flying: flying)),
+                ("storm", GoldenFlights.Model127StormPoweredHash, (flying, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: at, onRecord: keep, flying: flying)),
+            };
+            Clauses.All(c =>
+            {
+                foreach ((string name, ulong line, Func<bool, Action<byte[]>, ulong> fly) in goldens)
+                {
+                    string Flown(bool flying, out ulong hash)
+                    {
+                        double low = double.PositiveInfinity, tilt = 0;
+                        int n = 0;
+                        FlightState end = default;
+                        hash = fly(flying, r =>
+                        {
+                            LogFormat.DecodeStep(r, out end, out _, out _);
+                            if (n++ >= 2000) return;
+                            low = Math.Min(low, end.Position.Y);
+                            tilt = Math.Max(tilt, Math.Acos(Math.Min(1, end.Attitude.Rotate(new Double3(0, 1, 0)).Y)) * 180 / Math.PI);
+                        });
+                        return $"0x{hash:X16}, in its first 2 s no lower than {low:F2} m and tilted {tilt:F1} deg at most, ends at ({end.Position.X:F1}, {end.Position.Y:F1}, "
+                            + $"{end.Position.Z:F1}) m, armed {end.Armed}, crashed {end.Crashed}";
+                    }
+                    string rest = Flown(false, out ulong old), flying = Flown(true, out ulong now);
+                    TestContext.Out.WriteLine($"{name}, from rest (model 127's): {rest}");
+                    TestContext.Out.WriteLine($"{name}, begun flying: {flying}");
+                    c.That(old, Is.EqualTo(line), name + " from rest is model 127's run");
+                    c.That(now, Is.Not.EqualTo(old), name + " moves with the start");
+                }
             });
         }
 

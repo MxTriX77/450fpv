@@ -317,6 +317,7 @@ namespace Fpv450.Sim.Tests
             "hanging", "members", "part stems", "tips", "flat", "host state", "storm", "lens", "gyro", "sockets", "layer face",
             "socket friction", "passes", null, "bearing pull", // 45: the line's other units' (none of them on this branch)
             "air", "battery", "esc", "hot spot",
+            null, null, null, null, "flying start", // 51 to 54: the groove's and the strikes' (none of them on this branch)
         };
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length && TagNames[tag] != null ? TagNames[tag] : "a tag this pin does not name";
@@ -409,7 +410,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 77, 127, 94169, 0x308160B7E3D0C048UL,
+            new Pin("golden powered", 77, 127, 94207, 0x06739D2FC94B417BUL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -457,8 +458,9 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(55,     32, 0x62379B0F2A4FDD77UL), // flying start
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 77, 127, 94586, 0x7647AB751E01AA7FUL,
+            new Pin("golden rain", 77, 127, 94624, 0x653759309A54E38CUL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -506,6 +508,7 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(55,     32, 0x62379B0F2A4FDD77UL), // flying start
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
             new Pin("golden contact", 77, 127, 103288, 0x2A5568C5A21DE038UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
