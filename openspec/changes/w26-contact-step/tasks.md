@@ -113,6 +113,166 @@ Each task is one unit for one fresh agent (D-029), on its own branch `unity/phys
   - **Seen on the way, not this task's** (both on model 111's carry as well, so neither is #339's; each wants its own unit, switch and audit):
     - **A leg's tube in the straw mat pushes itself down.** In the range golden's landing (steps 9,166 on, the tips 67–78 mm into the 125 mm mat) the tube's capsule takes a pair on a second tile's bottom face, normal down, 53–64 mm deep on the tile's soft spring: 26 N a time on average, 41 N at most, held 1–5 steps, 38 times (40 on model 111's carry). The tip's sphere is latched on the top face of the tile it entered by; the tube, found inside the other tile with no first touch, gets the query's nearest face, the far one past the mat's middle, and nothing carries it. `StemLiftoffTests.ALiftoffFromTheRangesStrawIsFlown` counts 5,700 pairs of the drone's leg tubes made and then broken by the carry on the same mat (not traced). Whether this feeds the range golden's 16 mm/s at rest is not measured.
     - **A loose leg's tube flickers.** A tube with a sphere at each end (`LoosePieces`) makes and breaks its own pair in single sub-steps where it lies across coplanar boxes or tilts end to end: 35,390 times in `FiberCutTests.ThePilotsCausesOnEightSeeds` (29,546 on model 111's carry). Its events are not logged. A capsule's line contact on a face made of several boxes is one pair a box where a sphere's is one (`Seam`): a seam rule for capsules belongs there.
+- [x] 1.15 [physics-engineer] **The contact step's remedy, flown through the proof and costed** (§4.3; D-163; PHB-01, PLT-04). Complex. Closes the five `ContactStepTests` cases on known-red. Model 121 at landing (built as 120 on the cascade's 119; merged on the sockets' 120, below).
+  - **First, an independent read.** Read the proof's chain in `ContactStepScenarios` (`Soil.State`, the modes, `Fly`: `Forces` → `RigidBody.Step(h)` → `Sense`, `s.Step` on the last sub-step) and every use of `_dt` in `ContactModel*.cs`. One is known: an event's duration at `ContactModel.cs:4647`. `PropStrikes`, `PropStems` and `PartStems` use `FlightCore.Dt`. State in the handoff whether the 1/16 ms reference is itself sound, and list any quantity that does not scale with the step.
+  - **The candidates.** Each is flown through `ContactStepTests`:
+    - **(a) Four fixed sub-steps** (§4.3). Each sub-step runs `ContactModel.Forces` at h = 250 µs and `RigidBody.Step(h)`, holding the step's other forces. Depths are read against the latched planes and held ground samples. There is one world sweep a step, and `Sense` runs once.
+    - **(b) An implicit or half-step damper on the ground chain:** the leg's damper along its tube, and the soil's damper under a tip. It removes the damper's half-step lag without adding a damper nobody built. A bounce keeps its stored energy (§4.1). Show the undamped mode's amplitude per cycle under both candidates.
+  - **The criterion.**
+    - The peak load separates them. The leg made 64 times stiffer must fail on it: 1,296 against 1,109 N at 1.0 m/s on asphalt.
+    - Every drop of the proof must land within its tolerance of N = 16.
+    - The cheapest candidate that passes every drop wins.
+  - **The cost.** Measure each candidate on a step that touches: the contact phase's mean and p99, on this laptop, on AC. Scale it to the floor phone the way `r2-step-speed`'s step-budget bar does: Geekbench 6 single-core, the iPhone 11's ≈ 1,750 against this laptop's ≈ 2,100–2,150. Hold it against PLT-04's 300 µs p99 for the whole step.
+  - **The 1 ms step itself is never varied** (PHB-01). The remedy uses DetMath only, allocates nothing in steady state and replays bit for bit.
+  - **The files:**
+    - `Runtime/Flight/FlightCore.cs` (`Advance`) and `Runtime/Contact/ContactModel*.cs`;
+    - `Tests/ContactStepScenarios.cs` and `Tests/ContactStepTests.cs`;
+    - `LogHeader.cs` and `LogFormat.cs`: header tag 44 if the sub-step count or the damper's form enters the header, and the line's next physics model number.
+  - **Run:**
+    - `dotnet test tools/simtests -c Release --filter "FullyQualifiedName~ContactStepTests|FullyQualifiedName~ContactModesTests|FullyQualifiedName~StartRestTests|FullyQualifiedName~TipTests|FullyQualifiedName~LegDamageTests|FullyQualifiedName~LogHeaderPinTests"`;
+    - `dotnet run -c Release --project tools/worldbench -- --golden`;
+    - `dotnet run -c Release --project tools/flightbench -- --restarts 30`;
+    - `--replay-step … --phases`;
+    - `python -m pytest tools`.
+  - **Proof:**
+    - the five `ContactStepTests` cases green and off known-red;
+    - the stiff leg red on the peak load;
+    - each candidate's cost printed, with the floor phone's figure;
+    - the goldens red by this change alone (re-recorded in 1.12).
+  - **The record:** the orchestrator writes the decision on the trunk from the handback's numbers.
+  - **Found** (the independent read):
+    - **The reference is sound:** the 1/16 ms run against a 1/64 ms run lands within every tolerance on all eleven drops (at most a peak 0.31 % and a rebound 0.51 %); the tips' series solve converges to 1e-13 N at 1 ms and at 1/16 ms alike.
+    - **What does not scale with the step:** an event's duration (`Broken`, `(step − Since)·FlightCore.Dt`) counts whole flight steps, so a touch made and broken inside one step's passes reads 0 ms; the impact window counts in passes (`SubSteps` a whole step); the bells' turn (`PlaceBlades`) and their step into the rotors are once a step at `_dt`. `PropStrikes`, `PropStems` and `PartStems` take `FlightCore.Dt` but run once a step in `FlightCore`, outside the chain. Every impulse, stretch and scrape takes the pass's `h`.
+  - **The candidates through the proof** (measured, `ContactStepTests`' eleven drops against the 1/16 ms run; the drops the one pass misses):
+
+    | Drop | one pass (every model before 120) | (a) four passes | (b) half-step damper |
+    |---|---|---|---|
+    | asphalt 0.5 m/s | peak +3.45 % FAIL | +0.25 % | +2.25 % |
+    | asphalt 1.0 m/s | peak +3.92 % FAIL | +0.76 % | +2.50 % |
+    | saturated sod 1.0 m/s | rebound +9.86 % FAIL | +1.31 % | +3.72 % FAIL, slide +1.07 mm FAIL |
+    | asphalt 0.5 m/s, 0.3 m/s along | slide +4.62 mm FAIL | +1.01 mm | +4.14 mm FAIL |
+    | asphalt 0.5 m/s, tilted 10° | peak +6.37 % FAIL | −0.06 % | +3.59 % FAIL |
+    | drops passed | 6 of 11 | **11 of 11** | 8 of 11 |
+    | the legs 64× stiffer, 1.0 m/s asphalt (1,108.98 N at 1/16 ms) | 1,296.32 N (+16.9 %) | 1,124.88 N (+1.4 %) | 1,185.59 N (+6.9 %) |
+    | the undamped heave's amplitude a cycle (33.5 cycles) | 1.000000 | 1.000000 | 1.000000 |
+
+    The half-step damper takes ≈ 0.8 N of the 2.3 N the one pass overshoots on asphalt at 0.5 m/s: the rest is the touch met at the step's start after it and the slide's anchor stretched over a whole step, neither of them the damper's lag. Neither candidate adds damping.
+  - **The winner: (a), four passes** (the only one that passes every drop). `ContactModel.Step` runs `Forces` and `RigidBody.Step` four times at 250 µs with the step's other forces held (the rotors', the air's, the line's), `Redepth` between the passes against the latched planes and held ground samples, one sweep a step; `ContactModel.Passes` gives four where a pair touches or closes within `PassReach` (1 mm, assumed) by the step's end, or a tip, half-skid or cling holds, else one (a step clear of everything keeps its bits). The count is the model's constant `ContactModel.SubSteps`; `FlightSetup.ContactsInOnePass` flies the one pass (the known-wrong, and the switch 1.12's audit by values and the kept audits need to fly an older model), recorded in header entry 44 (a log without it flew one pass). (b)'s code is gone; the comparison is the commit before the winner's.
+  - **The proof's teeth:** with the passes the 64-times leg agrees with its 1/16 ms run (+1.4 %), so `TheProofCanFail` flies the known-wrong in one pass a millisecond (+16.9 %, red on the peak). At 128× and 256× the leg saturates on its cap at 1,543.55 N in both runs.
+  - **The cost** (measured on the comparison commit before the line's 117 was merged, `flightbench --contact-cost 10 5`, each candidate on a fresh core of one seed in turn, 50,000 timed steps each, every one touching, 0 B; AC, Balanced plan, best power efficiency mode, the machine shared with other agents' runs; the floor phone ×1.200–1.229, derived from D-130):
+
+    | Scene | step | contact phase mean / p99, µs | whole step mean / p99, µs | the floor phone's whole-step p99 against PLT-04's 300 µs |
+    |---|---|---|---|---|
+    | the nominal drone on its tips in dry sod, still air, no line | one pass | 17.8 / 68.8 | 61.7 / 217.8 | 261–268, under |
+    | | (a) | 55.5 / 100.8 (×3.12 / ×1.47) | 97.2 / 180.2 | 216–221, under |
+    | | (b) | 17.0 / 34.4 | 58.3 / 113.6 | 136–140, under |
+    | the heavy case's start (hunter-09, 1.5 kg, Severe wind, Severe rain, the line), in grass | one pass | 16.4 / 37.6 | 435.4 / 899.7 | 1,080–1,105, OVER |
+    | | (a) | 48.8 / 91.2 (×2.98 / ×2.43) | 451.8 / 847.9 | 1,017–1,042, OVER |
+    | | (b) | 17.8 / 40.8 | 440.0 / 949.5 | 1,139–1,167, OVER |
+
+    On the merged build, the shipped harness (`--contact-cost 10 5`: the one pass by `FlightSetup.ContactsInOnePass` against the passes, in turn): the floor's contact phase 14.1 / 52.8 → 43.0 / 84.8 µs, its whole step's p99 178.7 → 155.4 µs (the floor phone 214–220 → 186–191 µs, under); the heavy case's contact phase 16.8 / 37.6 → 50.6 / 105.6 µs, its whole step's p99 926.0 → 1,087.5 µs (the floor phone 1,111–1,138 → 1,305–1,336 µs, over either way). Each step's records hash as the comparison's (the switch flies the one pass bit for bit; the shipped passes are candidate (a)'s bits).
+
+    The passes add ≈ 29–38 µs mean to a step that touches (≈ 35–47 µs on the floor phone). The heavy case missed PLT-04 before this change (r2-step-speed: its p99 936 µs on a quiet machine), the stems, the line and the strikes its bulk; the remedy's share of it is the contact phase alone. The whole step's p99 on a shared machine is noise at this size: the one pass's 217.8 µs on the floor is its outliers.
+  - **The goldens, re-recorded here** (the coordinator's word, not left for 1.12; model 120 on the cascade's 119, header entry 44 after the bearings' 46). Each is model 119's pin with `FlightSetup.ContactsInOnePass`, every record and event (`ContactPassesAuditTests.InOnePassEachGoldenIsModel119s`), so the passes are the whole move; each parts at step 0, set down on its four tips:
+
+    | Golden | model 119 (one pass) | model 120 (passes) | at most apart | the end |
+    |---|---|---|---|---|
+    | contact | 0x67112BD298387B56 | 0x09DAA46AC00FC3A8 | 1.69 mm (11.72 s), 0.094° (11.47 s) | the same 2 impacts, 0.2010 m up on 4 pairs (31.9 mm/s at 12 s against 30.9), 0.75 mm from 119's |
+    | range | 0xC77AB19B9DEA02A6 | 0xD37A01B48D2724AB | 0.84 mm (9.81 s), 0.058° (9.20 s) | the same 4 impacts, at rest 0.2074 m up on 4 pairs (4.50 mm/s at 12 s against 4.45), 0.72 mm from 119's |
+    | tether | 0xBEDD31CCB2247669 | 0xC8155C1B1ED1D2C7 | 1.57 mm (11.73 s), 0.094° (11.96 s) | the same 2 impacts, 0.57 mm from 119's, the line whole, 0.712 m paid out, one liftoff draw |
+
+    Powered, rain, storm and tumble touch nothing and do not move. Every kept audit flown over a record short of the current one flies the one pass (`GoldenFlights.OnePass`, as it flies model 112's gyro); `WithModel115sFaceTheRangeGoldenIsModel113s` and the cascade's own audit (`WithModel117sAirEachGoldenIsModel117s`), over the whole record, say so outright. The nine header pins move by the model number and the new passes entry alone (1 byte, off in all nine). The Unity session's records (`SessionTests.SessionFlightRecords`, 0x169A6864CB4A7BFF) move by the passes alone: with the switch (a temporary build) they are 0x322C14E24B176F88, the cascade's 119 (the line still pins model 118's 0x56C8D4ABBC036FDB), and both logs replay headless bit for bit.
+  - **Seen on the way, not closed here (on known-red with their reasons):**
+    - **The sweep's energy check fails on range #154 Slide in passes** (`SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot`, the skids' fixture; measured before the cascade's merge, and red on model 120 too, green in one pass): 1.64 J more than the contacts took (tolerance 0.1 J). Not the check's one re-integration a step: with each pass's own kick summed (a temporary probe) it is 1.95 J. Its worst steps press the front-right support 10–12 mm into object 1's shape 15 (a rigid face) at 1.4–1.9 kN while the front rotors' blades meet the same face (+2.66 J in step 4096). Each touching pair's depth at a step's sweep against its passes' run-on (a temporary probe over the flight's 1,173 sweeps after a step in passes): the supports, legs and frame run on within 0.3 mm (one leg met anew at 1.19 mm); the jumps are the blades', placed once a step at the rotor's turn: 29 blade pairs met anew 0.9–13.5 mm deep in the face, and a held blade read 0.8 mm shallower each sweep. Sweeping the world every pass instead of `Redepth` (a temporary build) takes the excess to 0.099 J; holding the capsules' carry through the passes changes nothing. So the blades' pairs, carried through the passes by `Redepth`, give energy that the sweep does not; which term (the blade's slack, its latch, or the check's credit of the rotors' work, which counts only `PropStrikes`' kicks) is not found. A defect of the passes as built until shown otherwise, to find before this merges or as its own task. **Found and fixed in the follow-up below: not the passes, a blade back at rest met anew with no slack.**
+    - **One of E01's 36 drops put a frame part past its allowance in passes before the cascade's merge** (`SweepTests.AFramePartAtItsForcePasses_ASoftOneFails`: 5 past 20 mm, the deepest 30.0 mm, 1 failing; none in one pass; sweeping every pass left 2 failing, the deepest 41.7 mm). On model 120 it passes in passes and in one pass: a drop at the edge of its allowance, not closed.
+    - **Known-wrongs and kept audits of older laws** fly the current step and lose their teeth or their pins (model 98's hanging half, model 43's carve, model 50's hanging give, model 97's stems; on model 118's build also the wires band's tunnels, model 115's face, model 50's fiber goldens and model 27's rain flight): each passes in one pass, and each wants the one pass in its own file, as it flies model 112's gyro. The wires band's three tunnels are red both ways on 119's cascade.
+    - **Scenarios tuned on the one pass:** the window frame no longer holds the skids' fixture (4,425 steps in contact, 10,000 expected), a set-down 1.0 mm higher slides the corner beside the resting blade (5 of 6 bear), the drifting touch breaks its set legs (none set and on), and in Unity `TheSummaryNamesTheDamage`'s kerb leaves the rear left on its clamp (the one pass detached it 2.1 % over its hold). Each passes in one pass.
+    - **The line on the batten** (`FiberCutTests.ALineOnABattenInSevereWindKeepsItsCoating`, on known-red since the base) wedges 17 times in passes on model 120 (the most tension 1.066 N, none worn through) and none in one pass (0.585 N); on model 118's build the reverse (one pass 1 wedge, passes none). It stays on the list, its reason updated.
+    - **The full suite on model 120** (1,196 tests: 1,174 pass, 22 fail, 36 Explicit): the failing names are known-red's but two, `FiberContactTests.ALineLaidOverBattensLiesOverThem` and `FiberCutTests.AUTurnsSpanReadsWhatTheStepApplied`, red in one pass too (the line's 119, its cascade), so not this change's and not added.
+  - **The follow-up: the energy defect, found and fixed** (the sweep's energy check on range #154 Slide; PHB-01). Not the passes: a blade back at rest inside a rigid face was met anew with no slack. Found and fixed on the line at 119; it lands with the passes as model 121 (below). No header entry, no tolerance, no damping.
+    - **The probe** (temporary, not committed; on 0ea97420, the skids' fixture as the check flies it). Each pass's work on the body: by the blades' pairs, and by all the contacts, at the pass's mean CoM velocity and rate. At every sweep, each blade and frame pair's spring energy is set against its passes' run-on to the moved pose. The jumps are split by source: pairs met anew; a held pair's new placement at the rotor's turn; its plane or slack (latch); pairs dropped while loaded.
+    - **Found** (measured; #154 Slide in passes; the check's worst 5.433 J at step 4355, the first past its 0.05 J at step 4079, 1.161 J):
+      - **The check reads the contacts' own work.** The probe's pass-by-pass work at the worst step is 5.434 J. The passes' kicks it credits are −1.688 J there, under the 101.4 J the strikes took, so its crediting adds nothing.
+      - **The blades' pairs did +6.588 J of it.** Their spring energy appearing at a sweep with no work done:
+        - **+7.603 J met anew**, four pairs in two returns;
+        - +0.501 J a held pair's plane refreshed (one pair, below);
+        - −0.033 J their placement at the rotor's turn;
+        - −3.095 J pairs dropped while loaded.
+      - The frame's pairs: +0.003 J.
+      - **The sequence** (the front-left rotor):
+        - It rests (0.02–1.8 rad/s) with a blade on the shed's plank wall (object 1 shape 15, rigid).
+        - At step 4077 it turns at 13.84 rad/s for one step, past `BladeRestSpeed` (6.7 rad/s). Its blades leave the set and their pairs break. The strikes judge no pass: the blades already lie inside the face, past the azimuth a pass crosses.
+        - At step 4078 it is back at 0.0 rad/s. Its blades are found 3.25 and 6.94 mm inside the wall, with no first touch in the sweep (Time 1). With no pass judged, their slack is 0: 4.589 J loaded at once.
+        - Again at steps 4079–4080: 14.59 rad/s for a step, then 2.87 and 5.51 mm inside, 3.014 J.
+        - The body took 2.020, 2.296, 1.377 and 0.540 J of it in steps 4079 and 4081–4083.
+      - **Not the passes' carry of the blades.**
+        - Placing the blades once a step moves their springs by −0.033 J over the whole flight. A resting blade turns less than its own tip's half-thickness a step (`BladeRestSpeed`'s definition). So placing them at every pass would move only that term, and re-sweeping every pass is not needed.
+        - The rule that loaded them is the one pass's too. The one-pass flight of #154 makes no such return (2 blade pairs met anew, none loaded), and the fix leaves its sums the same.
+        - The previous probe's 0.099 J with a sweep every pass: by inference, the same rule on a path without the return.
+    - **The fix** (`ContactModel.Off`, `Returned`, `PlaceBlades`, `Update`): a blade back at rest before any pass, inside what it lay in (no first touch, 0 < Time < 1, in the step's sweep), keeps the compression each of its pairs had when its rotor took it off (none on a face it did not press then) and takes what the rotor's own turn since pressed in: the depth at its placement now past the depth at its last placement, both at the body's pose now. What the body's motion took it into while it was off is slack, as after the strikes' passes (`_appeared`): no spring was there to resist that motion. The rotor's turn is the motor's, as at every resting placement.
+      - A blade the sweep takes in from clear presses as before, as any part's first touch does. At the flight's start the blades stand where they are set down, as every part does. A blade in its slot takes its overlap, as any slot pair does.
+      - DetMath only. The blades' placements and their pressed pairs' compressions at going off (two `Double3` arrays a shape, three arrays of `PairsPerShape` a shape as `_pairs`) are allocated in `AttachRotors`; nothing in a step; one more `Depth` a pair, only at a return.
+    - **A first rule, withdrawn** (8f1246d9). Taking the whole overlap at a return as slack closed #154 (2.1e-14 J) but broke `RestTests.ArmingWithAPropOnTheRackMovesTheDrone`: 7 of 20 seeds struck their bearings (20 before). The rack's motor presses a blade into the steel rail and the rotor flickers past `BladeRestSpeed` for single steps (seed 1: 7.80, 5.36, 8.99, 0.00 rad/s at steps 3082–3085); each return forgave the press (the load fell from about 4 N to 0), so the blade worked into the rail a step at a time and never struck. Seven return rules flown on a temporary switch over #154, #405 and #86 Slide and the rack's 20 seeds:
+
+      | Return rule | #154 Slide | #405, #86 | the rack's bearing strikes |
+      |---|---|---|---|
+      | before: the overlap met anew, no slack | 5.433 J | 0.000 J | 20 of 20 |
+      | the whole overlap slack (the first fix) | 0.000 J | 0.000 J | 7 |
+      | the slack carried from going off | 0.946 J | 0.000 J | 20 |
+      | the same, a face it did not press forgiven | 0.946 J | 0.000 J | 20 |
+      | the compression carried | 0.000 J | 0.000 J | 7 |
+      | **the compression carried, the rotor's turn pressed (kept)** | **0.000 J** | 0.000 J | **20** |
+      | the same, a face it did not press met anew | 0.000 J | 0.000 J | 20 |
+
+      Carrying the slack loads the body's motion while the blade was off: over #154's 15 matched returns the blades' springs held 1.299 J at going off, 1.837 J at their old placement after the body's motion (one step: 3.17 mm into the plank on step 4078) and 1.963 J at the new. So the body's unresisted motion is the term the old rule loaded; forgiving the rotor's turn as well is what let the rack's blade work in. The last two rules differ only on a face the blade did not press at going off; the kept one treats it as any pair (none pressed), one rule for all.
+    - **Proof** (the last fix on 0ea97420's line, then on the merge below, model 121):
+      - `SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot` is green and off known-red, before and after the merge. #154 Slide's worst is 2.1e-14 J (5.433 J before); #405 and #86 Slide are within. The active leg damper, its known-wrong, still fails at 1.246 J.
+      - `RestTests.ArmingWithAPropOnTheRackMovesTheDrone` green: the rack's 20 seeds all strike their bearings.
+      - Each touching golden flown in one pass with the new rule is the line's own flight bit for bit (`ContactPassesAuditTests`, below), so none of them makes such a return.
+      - The cost is unchanged by the fix: no sweep or pass is added (the cost table is the merge's, below).
+    - **Seen, not fixed here:**
+      - A held blade's latched plane. `Depth` reads a capsule's depth at its core point nearest the latched point. A blade latched at a first touch, then turned or slid along the face, can read clear while the query finds it in: at step 4073 the run-on read −5.38 mm and the sweep +2.59 mm, +0.506 J. It is the one pass's rule too (its latch jumps net −0.011 J over the one-pass flight). In passes, the stale reading is carried through three passes. With the fix #154 reads 0.000 J (on the first rule the probe read the latch +0.415 J over the flight, within the contacts' losses). Its own unit, with its own known-wrong.
+      - A rotor pressed into a face flickers across `BladeRestSpeed` for single steps (#154's front-left, the rack's). In its off step that blade resists nothing: on #154 the body's motion took a blade from clear to 3.17 mm into the plank in one step. The fix leaves that overlap slack, so no energy appears, but the blade lies that far in until it leaves. A band about the rest speed would hold the blade on through a flicker; its width would be an assumed number, so it is left to a unit of its own.
+  - **The merge onto the sockets' 120** (the line at e5b117aa: 1.2's friction as model 120, header entry 43, with the air's 1.1). The passes and their follow-up land as **model 121**, header entry 44 written after 46, 47 and 43, before the host state.
+    - **The seat in passes.** 1.2's `Socket` moves the tube's offset once a `Forces`, so in passes once a pass, on the last pass's load and give, as every leg state is; `LeverPush` takes the pass's h, as `LeverTrial` does. In one pass both are the line's operations.
+    - **The audit kept** (`ContactPassesAuditTests.InOnePassEachGoldenIsModel120s`): with `FlightSetup.ContactsInOnePass` each touching golden is the line's own flight, flown on its build, every record and event: contact 0x5EEA6FBCF891AFB9, range 0x532C9A7718A560C7, tether 0x6626B6350EC7945B (`GoldenFlights.Model120…Hash`). So the passes, their follow-up and the seat in passes are the whole move from 120. In passes the three part at step 0:
+
+      | Golden | model 120 (one pass) | model 121 (passes) | at most apart | the ends |
+      |---|---|---|---|---|
+      | contact | 0x5EEA6FBCF891AFB9 | 0x6161A8E096BD3CE4 | 1.86 mm, 0.079° | 1.64 mm apart, the same 2 impacts, 0.2010 m up on 4 pairs |
+      | range | 0x532C9A7718A560C7 | 0x73DCAF3235D6765D | 0.69 mm, 0.066° | 0.63 mm apart, the same 4 impacts, 0.2074 m up on 4 pairs |
+      | tether | 0x6626B6350EC7945B | 0x7ED6470DC9C0B8C7 | 2.21 mm, 0.151° | 2.05 mm apart, the same 2 impacts, the line whole, 0.729 m paid out, one liftoff draw |
+
+      The audit's own pin check is left to the golden tests, held red below.
+    - **The goldens, held red with 1.2's until 1.12.** Their pins are 1.15's re-record on 119 (the tubes free in their play). Flown with drone.json at 119's values (a temporary file, not kept), all 13 names 1.2 holds pass, each pin bit for bit: the friction and the passes each move only their own part. `flightbench --golden` gives the same 7 FAIL lines 1.2 found (powered, contact, range and its cuts, rain, tether and its Weibull audit), every other line PASS.
+    - **The headers** (`LogHeaderPinTests`, re-pinned from the printed blocks): in all nine the flight entry alone moved (the model number), and each header is 7 bytes longer by the passes entry (1 byte, off). 120's moves (drone, drone internals, contacts, randomness, the socket friction entry) are 1.2's, audited there.
+    - **The session's flight** (`SessionTests.AFlightIsTheSameInUnityAndHeadless`, run in .NET by `tools/inputtests`): 0x5EC7CFA32839CD6D. In one pass (a temporary default, not kept) it is 0xA16A8699774FCA23, the sockets' pin, which their build also flies, and that log replays bit for bit (3,041 steps, 28 events).
+    - **One drop held red** (`ContactStepTests`, asphalt, 0.5 m/s tilted 10°): it comes to rest in 0.855 s against its 1/16 ms run's 0.751 (10 % or 20 ms allowed); its peak, rebound and slide agree. With the seats' friction the drone sways in its play, and the sway's third swing peaks at the 1 cm/s rest speed itself (a temporary probe, peaks in mm/s):
+
+      | Run | rest | 0.42–0.62 s | 0.62–0.80 s | 0.80–0.92 s |
+      |---|---|---|---|---|
+      | 1 ms, passes | 0.855 s | 30.66 | 20.80 | 10.36 |
+      | 1/16 ms, one pass (the reference) | 0.751 s | 30.63 | 20.48 | 9.61 |
+      | 1/64 ms, one pass | 0.750 s | 30.69 | 20.64 | 9.90 |
+      | 1/16 ms, passes | 0.850 s | 30.72 | 20.70 | 10.01 |
+      | 1 ms, one pass (the line) | 0.450 s | not printed | not printed | not printed |
+
+      The reference's own refinement straddles the line, so the time to rest reads which side of 1 cm/s that swing peaks, not the step. Without the friction no run rests within 2.5 s and the two agree, so the drop held 11 of 11 before the merge. For 1.12: a rest measure the reference resolves (the tolerance is not moved here).
+    - **Runs on the merge** (6ecaeebf; AC, Balanced plan, best power efficiency mode; other agents' tests on the machine):
+      - The focused classes (`ContactStepTests`, `ContactModesTests`, `RestTests`, `TipTests`, `LegDamageTests`, `LogHeaderPinTests`, `ContactPassesAuditTests`, `SweepTests`, `SocketTests`): 82 of 84 green; the two red are the tilted drop (held above) and `RestTests.ARestingPropBearsLoad` (on known-red before this change).
+      - `dotnet test tools/simtests -c Release`: 1,222 run, 1,187 passed, 35 failed (1 h 54 min). Every one of `known-red.txt`'s 33 names fails; the other two are the line's own reds, left to their agent (`FiberContactTests.ALineLaidOverBattensLiesOverThem`, `FiberCutTests.AUTurnsSpanReadsWhatTheStepApplied`). `RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(1UL)`, which the line lists red, passes here.
+      - `flightbench --golden`: 61 lines PASS, 7 FAIL, 1.2's seven (powered, contact, range and its flight without the cuts, rain, tether and its flight without the Weibull), held until 1.12.
+      - `flightbench --restarts 30`: PASS; 10 restarts on the tips and 20 on the frame move at most 0.111 and 0.133 mm.
+      - The heavy case recorded and replayed headless (`tools/replay`): 67,686 steps and 8,949 events, the line 369.7 m paid out and whole, the drone up; the replay matches bit for bit.
+      - `flightbench --contact-cost 10 5`, run twice: PASS both times (every timed step touched, in passes where flown so, nothing allocated, each scene's rounds the same bits, and the same hashes in both runs). The machine was shared and the absolute times moved up to 2× between the runs (the floor's one-pass whole step p99 330.8 and 422.9 µs; 205.6 before the merge), so only the contact phase's ratios are read (derived from the printed tables):
+
+        | Scene | contact phase mean, one pass → passes (µs), runs 1; 2 | × one pass, mean | × one pass, p50 | before the merge, × mean / × p50 |
+        |---|---|---|---|---|
+        | the floor (nominal drone on its tips) | 28.5 → 106.3; 21.6 → 66.5 | 3.73; 3.08 | 3.55; 3.67 | 2.80 / 3.38 |
+        | the heavy case's start | 24.7 → 75.3; 29.7 → 86.8 | 3.05; 2.92 | 2.92; 3.24 | 2.68 / 2.68 |
+
+        The passes' ratio to the one pass rose by 0.2–0.6 at the median in both scenes; the seats' friction now runs in each pass (it is in `Forces`), which the table before the merge did not have (a likely cause, not measured apart). PLT-04's floor-phone verdict is not readable from these runs: the passes' whole step p99 scales to 2,150–2,201 µs in run 1 and 239–244 µs in run 2 (198–203 before the merge, under 300). A run on a quiet machine is owed. The heavy case is over either way, as before.
+
 - [x] 1.16 [physics-engineer] **The legs bend, break or come off by the drawn parts' own sections** (D-164; D-079, PHB-05, PHY-02, LOG-02, TST-06). Complex: the legs' law in the hot path. Model 115 (on the gyro's 113 and the capsule's 114). Stands alone; its header and version pins move by the model number and the new header entry, re-pinned with 113 and 114.
   - **Files:** `Runtime/Contact/LegDamage.cs` (`LegDamageSpec.SocketSize` and `SocketAxis`, `SocketMoment(leg, way)`, `RootFactor`, `Step`'s socket judgment, `CurvatureMoment`, `RotationRatio`, `OffsetRatio` and `PowerIntegral`; `TearsFirst` gone), `Runtime/Flight/DroneSpec.cs` (`BuildTipLegDamage` reads `clamp_<c>`'s box and `arm_<c>`'s way; `LegClamp.SocketDiameter` gone), `Runtime/Log/LogHeader.cs` (entry 41, the sockets' boxes; 40 is the gyro's), `Runtime/Log/LogFormat.cs` (the model number and its line), `assets-src/drone/drone.json` (the clamp's `socket_outer_diameter_m` gone, the interlayer note), `tools/flightbench/handcalc/contact_step.py` (§7.5's socket by the box), `Tests/LegDamageTests.cs`.
   - **Found** (by hand and by the law's own code, D-164's check; numbers at the file's values, the 6 × 1 mm 6061-T6 tube: first yield 4.697 N·m, parting 6.986, squash 4,335 N, buckling 1,543 N, f 1.4887):

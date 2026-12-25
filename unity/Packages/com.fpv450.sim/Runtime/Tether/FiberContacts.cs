@@ -1611,8 +1611,8 @@ namespace Fpv450.Sim.Tether
 
         // Design 21: whether a member abrades the coating (Archard's severe band): a rough face, a sharp arris (FiberCuts.AbrasiveEdge)
         // or a record, of a row harder than the coating by AbrasiveRatio. Wood, bark, twigs, fabric and sandbags are softer than
-        // the acrylate (their rows' 6–70 MPa against its 70.7) and wear it mildly; masonry, concrete, asbestos cement and the
-        // metals abrade it. Before it (FiberCuts' own rule) every rough row, every record and every sharp arris abraded.
+        // the acrylate (their rows' 6–70 MPa against its 123 MPa, published since design 27; straw's 93 and plastic's 100 too, which
+        // abraded on model 120's assumed 70.7) and wear it mildly; masonry, concrete, asbestos cement and the metals abrade it. Before it (FiberCuts' own rule) every rough row, every record and every sharp arris abraded.
         bool AbrasiveOf(in MemberSeg m, bool rough)
         {
             bool hard;

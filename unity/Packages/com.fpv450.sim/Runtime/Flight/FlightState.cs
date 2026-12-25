@@ -86,5 +86,9 @@ namespace Fpv450.Sim.Flight
         /// twist about its axis, rad, with their rates; the arms broken at their clamp, bit 1 &lt;&lt; corner. 0 without it.</summary>
         public Corners ArmBend, ArmBendRate, ArmTwist, ArmTwistRate;
         public byte ArmBroken;
+
+        /// <summary>Each pack's cells (w26-air-and-battery 1.2, Battery; 0 without the cell block): the fast and the slow pair's
+        /// voltage, V a cell (the sag that lags the current: seconds and minutes), and the pack's temperature, °C.</summary>
+        public double PackPairFast0, PackPairFast1, PackPairSlow0, PackPairSlow1, PackTemperature0, PackTemperature1;
     }
 }

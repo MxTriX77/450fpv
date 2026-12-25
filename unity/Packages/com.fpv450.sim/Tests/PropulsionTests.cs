@@ -354,6 +354,7 @@ namespace Fpv450.Sim.Tests
         internal static FlightState FullDuty(Propulsion prop, double charge, double seconds, out RotorLoads last)
         {
             var s = new FlightState { Attitude = Quat.Identity, PackCharge0 = charge, PackCharge1 = charge };
+            prop.StartPacks(ref s, Air.ReferenceTemperature); // packs with their cells (w26-air-and-battery 1.2) at 15 °C; nothing without
             var full = new Corners { RearRight = 1, FrontRight = 1, RearLeft = 1, FrontLeft = 1 };
             last = default;
             for (int k = 0; k < seconds * 1000; k++)
@@ -361,6 +362,7 @@ namespace Fpv450.Sim.Tests
                 prop.BeginStep(s);
                 last = new RotorLoads();
                 for (int j = 0; j < FlightController.LoopsPerStep; j++) prop.SubStep(ref s, full, true, FlightController.LoopDt, ref last);
+                prop.StepPacks(ref s, FlightCore.Dt);
             }
             return s;
         }

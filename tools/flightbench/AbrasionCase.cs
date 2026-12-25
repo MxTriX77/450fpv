@@ -22,7 +22,10 @@ namespace Fpv450.FlightBench
     // concrete barrier beside it), seeds a cell (8 by default), the line laid by the session's launch with its cuts on, and judges
     // the standing case: no line standing up to 30 s is cut by abrasion (a real line under its own weight needs kilometres of slide
     // to wear through: derived in the review). It prints every cut by mechanism, what wore and how deep, the line's press and its
-    // slip on the ground.
+    // slip on the ground. Since p7d-tether design 27 the spawn as laid is flown also on model 120's line (FlightSetup.
+    // TetherBeforeDesign27 and its coating, GoldenFlights.Model120Coating), the known-wrong, which must cut by abrasion; and each
+    // cell prints the turn the launch gave the station's bearing and the deepest overlap a shape's slot kept after the launch
+    // (design 21's let-out, design 27's re-reading of its 10 mm bound).
     // `--abrasion trace [csv]` flies §3b's ramp (seed 0, dry) with the cuts on and prints every contact of the line each 0.25 s
     // and the break; with csv, every pressing contact but the ground's at every step: its press, slip, overlap and wear.
     internal static class AbrasionCase
@@ -129,6 +132,8 @@ namespace Fpv450.FlightBench
         {
             public string Name;
             public Func<FcSettings, double, SessionInputs> Inputs;
+            /// <summary>Model 120's line (design 27's known-wrong): its target is the opposite, abrasion cuts.</summary>
+            public bool KnownWrong;
         }
 
         sealed class Outcome
@@ -140,6 +145,9 @@ namespace Fpv450.FlightBench
             /// <summary>The deepest wear any pressing contact's point reached, a share of the coating, by FiberMember.</summary>
             public readonly double[] Wear = new double[16];
             public double Lip, Press, LaunchDepth, GroundSlip, GroundAir;
+            /// <summary>Design 27: the launch's turn of the station's bearing, rad; the deepest overlap a shape's slot kept after the
+            /// launch's first 20 steps, m.</summary>
+            public double Turn, Kept;
         }
 
         static Ground[] Grounds()
@@ -151,10 +159,16 @@ namespace Fpv450.FlightBench
                 Name = name,
                 Inputs = (f, payload) => LiftoffYawCase.WorldInputs(f, rain, true, payload, null, x => x.World = () => SoilScenarios.Floor(surface)),
             };
-            Ground Hunter(string name, Rain rain, bool laidClear) => new Ground
+            Ground Hunter(string name, Rain rain, bool laidClear, bool modelBefore = false) => new Ground
             {
                 Name = name,
-                Inputs = (f, payload) => LiftoffYawCase.SpawnInputs(f, rain, true, payload, laidClear ? x => x.TetherLayout = new[] { clear } : null),
+                KnownWrong = modelBefore,
+                Inputs = (f, payload) => LiftoffYawCase.SpawnInputs(f, rain, true, payload, laidClear ? x => x.TetherLayout = new[] { clear }
+                    : modelBefore ? x =>
+                    {
+                        x.TetherBeforeDesign27 = true;
+                        x.Tether = GoldenFlights.Model120Coating(x.Tether);
+                    } : null),
             };
             return new[]
             {
@@ -167,6 +181,7 @@ namespace Fpv450.FlightBench
                 Hunter("hunter-09 spawn, wet (Rain), as laid", Rain.Rain, false),
                 Hunter("hunter-09 spawn, saturated (Severe), as laid", Rain.SevereThunderstorm, false),
                 Hunter("hunter-09 spawn, dry, laid clear of the barrier", Rain.Sunny, true),
+                Hunter("hunter-09 spawn, dry, as laid, model 120's line (known-wrong)", Rain.Sunny, false, true),
             };
         }
 
@@ -194,6 +209,7 @@ namespace Fpv450.FlightBench
             FlightCore core = LiftoffYawCase.Armed(inputs, seed);
             double stick = LiftoffYawCase.StickFor(core.Controller, mixer);
             FiberLine line = core.Tether;
+            r.Turn = line.LaunchTurn;
             int spool = (int)(SpoolUp / FlightCore.Dt), steps = (int)(Standing / FlightCore.Dt), free = 0, airborne = (int)(Airborne / FlightCore.Dt);
             double slip = 0;
             long onGround = 0;
@@ -209,6 +225,7 @@ namespace Fpv450.FlightBench
                         if (!c.Active) continue;
                         // The launch's overlap: how deep a shape's slot found its node in the first steps.
                         if (k < 20 && c.MemberKind == (byte)FiberMember.Shape && -c.Sunk > r.LaunchDepth) r.LaunchDepth = -c.Sunk;
+                        if (k >= 20 && c.MemberKind == (byte)FiberMember.Shape && -c.Sunk > r.Kept) r.Kept = -c.Sunk;
                         if (c.MemberKind == (byte)FiberMember.Ground)
                         {
                             Double3 v = ch[i].Velocity - c.Velocity;
@@ -292,9 +309,10 @@ namespace Fpv450.FlightBench
                 + "before the lift-off's 0.1 s). Worn through: the median time a pressing point wore through its coating. "
                 + "Wear: the deepest point's wear, % of the coating, median / most, on a world shape (Shape), a drone part (Part), a drawn element (twig, stem, straw) and the hole's "
                 + "edge (Lip); the ground and a layer never wear the line (FiberCuts.Wear). Press: the most own press of the line on a wearing member, N. Launch: how deep the "
-                + "launch laid the line inside a shape, mm. Ground: the mean slip of the line's nodes on the ground, mm/s, and the most air at them, m/s.");
-            Console.WriteLine("| Ground | Mixer % / cargo kg | Lifted off | Cuts by 10 / 20 / 30 s | Cuts by mechanism | First cut, s | Worn through, s | Wear: Shape | Part | element | Lip | Press, N | Launch, mm | Ground: slip, mm/s; air, m/s |");
-            Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+                + "launch laid the line inside a shape, mm, and the turn it gave the station's bearing from behind the start, ° (design 27). Kept: the deepest overlap a shape's slot "
+                + "kept after the launch's first 20 steps, mm (design 21's let-out). Ground: the mean slip of the line's nodes on the ground, mm/s, and the most air at them, m/s.");
+            Console.WriteLine("| Ground | Mixer % / cargo kg | Lifted off | Cuts by 10 / 20 / 30 s | Cuts by mechanism | First cut, s | Worn through, s | Wear: Shape | Part | element | Lip | Press, N | Launch, mm; ° | Kept, mm | Ground: slip, mm/s; air, m/s |");
+            Console.WriteLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
             var verdicts = new List<string>();
             bool ok = true;
             for (int g = 0; g < grounds.Length; g++)
@@ -336,16 +354,18 @@ namespace Fpv450.FlightBench
                         + $"{(worn.Count == 0 ? "-" : $"{Median(worn):0.0} ({worn.Count}/{seeds})")} | {Spread(cell, o => o.Wear[(int)FiberMember.Shape])} | "
                         + $"{Spread(cell, o => o.Wear[(int)FiberMember.Part])} | "
                         + $"{Spread(cell, o => Math.Max(o.Wear[(int)FiberMember.Twig], Math.Max(o.Wear[(int)FiberMember.Stem], o.Wear[(int)FiberMember.Straw])))} | "
-                        + $"{Spread(cell, o => o.Lip)} | {Most(cell, o => o.Press):0.000} | {1000 * Most(cell, o => o.LaunchDepth):0.0} | "
-                        + $"{1000 * slip:0.0}; {Most(cell, o => o.GroundAir):0.0} |");
+                        + $"{Spread(cell, o => o.Lip)} | {Most(cell, o => o.Press):0.000} | {1000 * Most(cell, o => o.LaunchDepth):0.0}; {cell[0].Turn * 180 / Math.PI:0} | "
+                        + $"{1000 * Most(cell, o => o.Kept):0.0} | {1000 * slip:0.0}; {Most(cell, o => o.GroundAir):0.0} |");
                 }
                 // The standing case's target is abrasion's: a line under its own weight on the ground, or resting on a shape at its
                 // own press, keeps its coating for hours (the review's §3.4). Other cuts are printed, not judged here.
-                ok &= abrasion == 0;
+                // The known-wrong (model 120's line at the spawn as laid) must fail that target: it cuts by abrasion.
+                bool pass = grounds[g].KnownWrong ? abrasion > 0 : abrasion == 0;
+                ok &= pass;
                 var rest = new List<string>();
                 foreach (var kv in others) rest.Add($"{kv.Key} {kv.Value}");
-                verdicts.Add($"{(abrasion == 0 ? "PASS" : "FAIL")} [standing] {grounds[g].Name}: {abrasion} of {stood} standing flights cut by abrasion within {Standing:0} s "
-                    + $"(target: none); other cuts: {(rest.Count == 0 ? "none" : string.Join(", ", rest))}");
+                verdicts.Add($"{(pass ? "PASS" : "FAIL")} [{(grounds[g].KnownWrong ? "known-wrong" : "standing")}] {grounds[g].Name}: {abrasion} of {stood} standing flights "
+                    + $"cut by abrasion within {Standing:0} s (target: {(grounds[g].KnownWrong ? "some" : "none")}); other cuts: {(rest.Count == 0 ? "none" : string.Join(", ", rest))}");
             }
             Console.WriteLine();
             foreach (string v in verdicts) Console.WriteLine(v);

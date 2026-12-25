@@ -11,7 +11,9 @@ namespace Fpv450.Sim.Tests
     /// rotors' whole air (the ring, the ground's reach, the own wake, the flapping, the interference) and its drag, hovers in still
     /// air HoverHeight above the floor on a full pack under the closed-loop pilot for HoverSeconds; the last MeanSeconds are
     /// averaged. No contacts: the motors stay at the reference's 15 °C, so the moves are the density's alone, as the
-    /// hand calculation's (tools/flightbench/handcalc/air.py) are. The suite asserts it (AirTests).
+    /// hand calculation's (tools/flightbench/handcalc/air.py) are. The suite asserts it (AirTests). Since w26-air-and-battery 1.2 the
+    /// packs fly without their cell blocks (model 123's n_s·OCV behind n_s·R/n_p, air.py's bus), so a cold air's cold pack (1.2's own
+    /// scenario, BatteryScenario) does not move the density's numbers.
     /// </summary>
     public static class AirScenario
     {
@@ -33,7 +35,7 @@ namespace Fpv450.Sim.Tests
 
         public static FlightSetup Setup(DroneSpec spec, double cargo, AirSpec air)
         {
-            return new FlightSetup
+            var setup = new FlightSetup
             {
                 Seed = Seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(new Loadout { Payload = cargo, Legs = true }),
                 Propulsion = spec.BuildPropulsion(), Aero = spec.BuildAero(), Wind = WindSetup.Of(WindLevel.Still),
@@ -41,6 +43,8 @@ namespace Fpv450.Sim.Tests
                 Flapping = spec.BuildFlapping(), Interference = spec.BuildInterference(),
                 StartPosition = new Double3(0, HoverHeight, 0), StartPackCharge = 1, Air = air,
             };
+            GoldenFlights.WithoutTheCells(setup);
+            return setup;
         }
 
         /// <summary>The setup's hover, armed in 16 steps and held by SimPilot at the start.</summary>
@@ -79,6 +83,7 @@ namespace Fpv450.Sim.Tests
             PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
             foreach (DronePack pack in spec.Packs)
             {
+                pack.Cell = null; // model 123's pack (w26-air-and-battery 1.2), made stiff
                 pack.CellResistance = 1e-9;
                 pack.CellCapacity = 1e9;
             }

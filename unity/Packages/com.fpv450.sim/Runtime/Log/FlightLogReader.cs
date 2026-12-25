@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Text;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
@@ -31,7 +32,8 @@ namespace Fpv450.Sim.Log
     /// to its last whole block: Next then returns false with CutAt at the first byte it could not use and CutReason
     /// saying why. A log closed properly ends with its close block (format 73: Closing) and its end block (Complete, End). A
     /// block kind this build does not know is skipped by its length. The header must be whole and of this format version, of
-    /// format 73 (LogFormat.Format73, its step record without the loop's terms, Model112StepSize bytes), of format 72
+    /// format 74 (LogFormat.Format74, its step record without the packs' pairs and temperatures, Model123StepSize bytes), of
+    /// format 73 (LogFormat.Format73, its step record without the loop's terms as well, Model112StepSize bytes), of format 72
     /// (LogFormat.Format72, without the host state and the close block as well) or of format 69 (LogFormat.Format69, its end
     /// block without the step times as well), or the constructor throws FlightLogException.
     /// </summary>
@@ -107,7 +109,8 @@ namespace Fpv450.Sim.Log
                 if (got < LogFormat.BlockHeaderSize) return Cut(start, "the log is cut inside a block's header");
                 ushort kind = BinaryPrimitives.ReadUInt16LittleEndian(_head);
                 int length = BinaryPrimitives.ReadUInt16LittleEndian(_head.AsSpan(2));
-                int expected = kind == LogFormat.StepBlock ? (Header.FormatVersion == LogFormat.Version ? LogFormat.StepSize : LogFormat.Model112StepSize)
+                int expected = kind == LogFormat.StepBlock ? (Header.FormatVersion == LogFormat.Version ? LogFormat.StepSize
+                        : Header.FormatVersion == LogFormat.Format74 ? LogFormat.Model123StepSize : LogFormat.Model112StepSize)
                     : kind == LogFormat.EventBlock ? LogFormat.EventSize
                     : kind == LogFormat.EndBlock ? (Header.FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndSize : LogFormat.EndSize)
                     : kind == LogFormat.LooseBlock ? Contact.LoosePieces.RecordSize : -1;
@@ -128,8 +131,9 @@ namespace Fpv450.Sim.Log
                     Complete = true;
                     return false;
                 }
-                // Format 73's close block (74's too), taken here like the end block; an older log's kind 5 is not this one, and is skipped.
-                if (kind == LogFormat.CloseBlock && (Header.FormatVersion == LogFormat.Version || Header.FormatVersion == LogFormat.Format73))
+                // Format 73's close block (74's and 75's too), taken here like the end block; an older log's kind 5 is not this one, and is skipped.
+                if (kind == LogFormat.CloseBlock && (Header.FormatVersion == LogFormat.Version || Header.FormatVersion == LogFormat.Format74
+                    || Header.FormatVersion == LogFormat.Format73))
                 {
                     try
                     {
@@ -198,6 +202,10 @@ namespace Fpv450.Sim.Log
 
         public bool HasSteps;
         public LoggedStep First, Last;
+
+        /// <summary>The first step the drone is crashed in (HasCrash): the crash report's state.</summary>
+        public bool HasCrash;
+        public LoggedStep AtCrash;
 
         /// <summary>Steps missing between records; 0 in a sound log.</summary>
         public long Gaps;
@@ -272,6 +280,11 @@ namespace Fpv450.Sim.Log
                     s.Last = step;
                     s.HasSteps = true;
                     s.Steps++;
+                    if (step.State.Crashed && !s.HasCrash)
+                    {
+                        s.AtCrash = step;
+                        s.HasCrash = true;
+                    }
                 }
                 else if (reader.Kind == LogFormat.EventBlock)
                 {
@@ -330,6 +343,7 @@ namespace Fpv450.Sim.Log
                 + "; camera lens at " + h.CameraPosition.X.ToString("R", CultureInfo.InvariantCulture) + ", "
                 + h.CameraPosition.Y.ToString("R", CultureInfo.InvariantCulture) + ", " + h.CameraPosition.Z.ToString("R", CultureInfo.InvariantCulture) + " m");
             w.WriteLine("  air: " + AirLine(h));
+            w.WriteLine("  packs' cells: " + CellLine(h));
             if (h.Aero != null)
                 w.WriteLine("  aero: air " + G(h.Aero.AirDensity) + " kg/m3, body silhouette side/top/front " + V(h.Aero.BodyArea, "0.0000")
                     + " m2 at " + V(h.Aero.BodyCenterOfPressure, "0.000") + " m, C_d " + G(h.Aero.DragCoefficient) + ", coil "
@@ -455,8 +469,7 @@ namespace Fpv450.Sim.Log
                 w.WriteLine("  attitude (" + G(s.Attitude.X) + ", " + G(s.Attitude.Y) + ", " + G(s.Attitude.Z) + ", " + G(s.Attitude.W)
                     + "), body rate " + V(s.BodyRate, "0.0000") + " rad/s");
                 w.WriteLine("  rotor speed " + C4(s.RotorSpeed) + " rad/s, command " + C4(t.RotorCommand) + ", esc " + C4(s.EscCommand));
-                w.WriteLine("  packs " + G(t.PackVolts0) + " / " + G(t.PackVolts1) + " V, " + G(t.PackAmps0) + " / " + G(t.PackAmps1) + " A, charge "
-                    + G(s.PackCharge0) + " / " + G(s.PackCharge1));
+                PackLines(w, h, Last);
                 w.WriteLine("  net force " + V(t.NetForce, "0.000") + " N, net moment " + V(t.NetMoment, "0.0000") + " N.m; the air's "
                     + V(t.AeroForce, "0.000") + " N, " + V(t.AeroMoment, "0.0000") + " N.m; wind " + V(t.Wind, "0.000") + " m/s, at the hubs " + V(t.RotorWind[0], "0.000") + ", "
                     + V(t.RotorWind[1], "0.000") + ", " + V(t.RotorWind[2], "0.000") + ", " + V(t.RotorWind[3], "0.000") + " m/s"
@@ -465,6 +478,13 @@ namespace Fpv450.Sim.Log
                     + " N.m; legs " + C4(t.LegLoad) + " N, compressed " + C4(t.LegCompression) + " m" + (s.Crashed ? "; CRASHED" : ""));
                 w.WriteLine("  stick roll " + G(k.Roll) + ", pitch " + G(k.Pitch) + ", yaw " + G(k.Yaw) + ", throttle " + G(k.Throttle) + ", arm "
                     + (k.Arm ? "on" : "off") + " (host " + k.HostUs + " us)");
+            }
+
+            if (HasCrash)
+            {
+                // The crash report (LOG-03): the packs as the drone crashed, their sag split into its causes.
+                w.WriteLine("at the crash, step " + AtCrash.State.Step + " (t = " + (AtCrash.State.Step * FlightCore.Dt).ToString("0.000", c) + " s):");
+                PackLines(w, h, AtCrash);
             }
 
             foreach (LoggedStep f in Failsafes)
@@ -772,6 +792,54 @@ namespace Fpv450.Sim.Log
         }
 
         static string G(double v) => v.ToString("G6", CultureInfo.InvariantCulture);
+
+        // The packs' cells (w26-air-and-battery 1.2): the circuit's numbers at its reference and the packs' start temperature.
+        static string CellLine(LogHeader h)
+        {
+            CellSpec cell = h.Propulsion?.Packs[0].Cell;
+            if (cell == null) return "none: n_s·OCV behind n_s·R/n_p (no battery entry)";
+            CultureInfo c = CultureInfo.InvariantCulture;
+            return "the circuit at " + cell.ReferenceTemperature.ToString("0.#", c) + " °C, half charge: R0 " + Milli(Half(cell, cell.R0))
+                + ", R1 " + Milli(Half(cell, cell.R1)) + " (" + G(Half(cell, cell.R1) * cell.C1) + " s), R2 " + Milli(Half(cell, cell.R2)) + " ("
+                + G(Half(cell, cell.R2) * cell.C2) + " s) mΩ a cell; heat capacity " + G(cell.CellMass * cell.SpecificHeat) + " J/K a cell; start at "
+                + (double.IsNaN(h.StartPackTemperature) ? "the air's temperature (cold-soaked)" : h.StartPackTemperature.ToString("0.0", c) + " °C (kept warm)");
+        }
+
+        static double Half(CellSpec cell, double[] table)
+        {
+            int k = 0;
+            while (k < cell.Soc.Length - 1 && cell.Soc[k] < 0.5) k++;
+            return table[k];
+        }
+
+        static string Milli(double ohms) => (ohms * 1000).ToString("0.00", CultureInfo.InvariantCulture);
+
+        // A step's packs: their bus voltage, currents and charge; with the cells their temperature and the sag from the open circuit split
+        // into its ohmic part (the pack's current through n_s·R0/n_p at the step's charge and temperature) and its lagged part (the pairs').
+        static void PackLines(TextWriter w, LogHeader h, in LoggedStep step)
+        {
+            ref readonly FlightState s = ref step.State;
+            ref readonly StepTrace t = ref step.Trace;
+            w.WriteLine("  packs " + G(t.PackVolts0) + " / " + G(t.PackVolts1) + " V, " + G(t.PackAmps0) + " / " + G(t.PackAmps1) + " A, charge "
+                + G(s.PackCharge0) + " / " + G(s.PackCharge1));
+            DronePack[] packs = h.Propulsion?.Packs;
+            if (packs == null || packs[0].Cell == null) return;
+            CultureInfo c = CultureInfo.InvariantCulture;
+            var line = new StringBuilder("  packs' cells: ");
+            for (int k = 0; k < 2; k++)
+            {
+                DronePack p = packs[k];
+                var b = new Battery(p.Cell, p.Series, p.Parallel);
+                double temperature = k == 0 ? s.PackTemperature0 : s.PackTemperature1, charge = k == 0 ? s.PackCharge0 : s.PackCharge1;
+                double amps = k == 0 ? t.PackAmps0 : t.PackAmps1, fast = k == 0 ? s.PackPairFast0 : s.PackPairFast1, slow = k == 0 ? s.PackPairSlow0 : s.PackPairSlow1;
+                b.Begin(charge, temperature);
+                double ohmic = p.Series * (amps / p.Parallel) * b.SeriesResistance, lagged = p.Series * (fast + slow);
+                if (k > 0) line.Append("; ");
+                line.Append("pack " + k + " " + temperature.ToString("0.0", c) + " °C, open circuit " + G(p.Series * b.OpenCircuit) + " V, sag ohmic "
+                    + G(ohmic) + " V, lagged " + G(lagged) + " V (fast " + G(p.Series * fast) + ", slow " + G(p.Series * slow) + ")");
+            }
+            w.WriteLine(line.ToString());
+        }
 
         // The flight's air (w26-air-and-battery design 1.8): its settings and the state they make, the density at the aero block's
         // reference (or the standard's 1.225).

@@ -6,6 +6,7 @@ using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
 using Fpv450.Sim.Tether;
 using Fpv450.Sim.Wind;
+using Fpv450.Sim.World;
 using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
@@ -402,6 +403,58 @@ namespace Fpv450.Sim.Tests
             bare.Tether = null;
             new FlightCore(bare).GetPose(out none);
             Assert.That(none.FiberNodeCount, Is.EqualTo(0), "no line, no nodes");
+        }
+
+        // p7d-tether design 27 (design 1's gap; w27-tether-abrasion §1): the launch lays the line clear of every rigid world shape. A
+        // concrete block 0.76 × 0.76 × 1.52 m lies half-buried across the straight lay from behind the start, as the barrier at the
+        // hunter-09 spawn does: the station's bearing turns until the line it lays to the drone clears the block, so no segment of
+        // the line overlaps it. Model 120's launch (the known-wrong) lays it straight through the block, 0.38 m inside.
+        [Test]
+        public void TheLaunchLaysTheLineClearOfTheWorldsShapes()
+        {
+            FiberLine Launched(bool before)
+            {
+                FlightSetup setup = TetherScenarios.Setup(Spec);
+                setup.World = new FlightWorld(new FloorWorld(0, "belt_bare", "steel", "concrete")); // the stub's floor, its stand's steel
+                setup.RuntimeObjects = new[]
+                {
+                    new RuntimeObject("barrier", new[]
+                    {
+                        new ShapeGeometry
+                        {
+                            Kind = ShapeKind.Box, Center = new Double3(0, 0, -1.65), AxisX = new Double3(1, 0, 0), AxisY = new Double3(0, 1, 0),
+                            AxisZ = new Double3(0, 0, 1), HalfExtents = new Double3(0.38, 0.38, 0.76), Material = setup.World.Query.MaterialId("concrete"),
+                        },
+                    }),
+                };
+                setup.TetherBeforeDesign27 = before;
+                return new FlightCore(setup).Tether;
+            }
+            // The deepest overlap of any segment of the line with a world shape, m (0: none).
+            double Deepest(FiberLine f)
+            {
+                var found = new StaticContact[64];
+                double deepest = 0;
+                CableChain ch = f.Chain;
+                for (int j = 0; j + 1 < ch.Count; j++)
+                {
+                    var cap = new Capsule(ch[j].Position, ch[j + 1].Position, f.Diameter / 2);
+                    int n = f.World.StaticContacts(cap, cap, 0, found, QueryFilter.NoWires | QueryFilter.NoGround);
+                    for (int i = 0; i < n && i < found.Length; i++)
+                        if (found[i].Object != WorldIds.Ground && found[i].Distance < deepest) deepest = found[i].Distance;
+                }
+                return deepest;
+            }
+            FiberLine now = Launched(false), old = Launched(true);
+            Print($"the station turned {now.LaunchTurn * 180 / Math.PI:F0}°, the deepest overlap {Deepest(now) * 1e3:F1} mm; "
+                + $"model 120's launch: turned {old.LaunchTurn * 180 / Math.PI:F0}°, the deepest overlap {Deepest(old) * 1e3:F1} mm");
+            Clauses.All(c =>
+            {
+                c.That(double.IsNaN(now.LaunchTurn) || now.LaunchTurn == 0, Is.False, "the station's bearing turned to a clear lay");
+                c.That(Deepest(now), Is.GreaterThanOrEqualTo(0), "no segment of the line overlaps the block");
+                c.That(old.LaunchTurn, Is.EqualTo(0), "model 120's station stands behind the start");
+                c.That(Deepest(old), Is.LessThan(-0.3), "model 120's launch lays the line through the block");
+            });
         }
 
         // "What holds a lying line" (p7d-tether design 20, by hand): its weight, White's drag across it and the wall's lift, the

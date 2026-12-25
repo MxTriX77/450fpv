@@ -37,6 +37,7 @@ namespace Fpv450.FlightBench
     // (w3-farmland-ground 2.4); `--bench farmland-line-step [calm | windy | severe]` flies the line case in that wind.
     // `--bench heavy-step` flies the heavy case twice (r1-measurements 1.09: the slow flights' setup on hunter-09, HeavyStepCase):
     // the same hash, its phase shares against the physics audit's §1.2, and the tools', the player's and the floor phone's lines.
+    // `--bench heavy-step --no-cell` flies it on packs without their cell blocks (w26-air-and-battery 1.2's step cost, with and without).
     // `--tether [seeds]` flies the fiber's acceptance harness, the pilot's four causes on 20 seeds a row by default, and judges
     // design 16's targets and the known-wrong models (p7d-tether 1.11).
     // `--gusts [seeds]` prints the drone's response to gusts on the pilot's flight (w27, P53): gust steps against the hand's sum
@@ -111,6 +112,13 @@ namespace Fpv450.FlightBench
                 }
                 Console.WriteLine("flightbench: " + FarmlandLineCase.Name + " alone; " + Power.Describe());
                 bool ok = FarmlandLineCase.Bench(level);
+                if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
+                return ok ? 0 : 1;
+            }
+            if (args.Length == 3 && args[0] == "--bench" && args[1] == HeavyStepCase.Name && args[2] == "--no-cell")
+            {
+                Console.WriteLine("flightbench: " + HeavyStepCase.Name + " --no-cell alone; " + Power.Describe());
+                bool ok = HeavyStepCase.Run(cells: false);
                 if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
                 return ok ? 0 : 1;
             }
@@ -287,6 +295,19 @@ namespace Fpv450.FlightBench
                     return ok ? 0 : 1;
                 }
             }
+            if (args.Length >= 1 && args.Length <= 3 && args[0] == "--contact-cost")
+            {
+                double seconds = 10;
+                int rounds = 3;
+                if ((args.Length < 2 || double.TryParse(args[1], NumberStyles.Float, CultureInfo.InvariantCulture, out seconds) && seconds > 0)
+                    && (args.Length < 3 || int.TryParse(args[2], out rounds) && rounds > 0))
+                {
+                    Console.WriteLine("flightbench: the contact step's remedy's cost on steps that touch (w26-contact-step 1.15, D-163)");
+                    bool ok = ContactCostCase.Run(seconds, rounds);
+                    if (!Power.OnAc) Console.WriteLine("flightbench: not on AC power, so these numbers are not evidence (PLT-07)");
+                    return ok ? 0 : 1;
+                }
+            }
             if (args.Length == 1 && args[0] == "--contact-modes")
             {
                 Console.WriteLine("flightbench: the contact's modes against the 1 ms step (w26-contact-step 1.1, design §2, D-153)");
@@ -399,7 +420,7 @@ namespace Fpv450.FlightBench
             }
             if (args.Length == 2 && args[0] == "--aero-validation")
                 return AeroValidation.Run(args[1]);
-            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --abrasion [seeds] | --abrasion trace [csv] | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...] | --aero-validation <module> | --list | --data | all");
+            Console.Error.WriteLine("usage: flightbench --golden | --bench [houses-line-step | houses-window-step | heavy-step | farmland-line-step [calm | windy | severe]] | --turns [calm | windy | severe] | --scenarios | --shake [first seed] | --contacts | --slopes | --landing | --factory [seeds] [first seed] | --damage [seeds] | --grind [seeds] [--seconds s] [--csv dir] | --grind-one <surface> <stick> <seed> [seconds] [rain] | --blade-break [seeds] [--seconds s] | --strike-rates [seeds] | --strike-one <target> <speed> <seed> | --floor [seconds] | --legs [seeds] | --probe [--break latch|margin|refresh|spheres|disc] | --wind-harness <level> [...] | --rate-tracking | --liftoff-yaw | --liftoff-log <log>... | --abrasion [seeds] | --abrasion trace [csv] | --loop | --wobble [seeds] | --loopchoice [seeds] | --contact-modes | --contact-cost [seconds] [rounds] | --pitch-back | --tether [seeds] | --cuts [seeds] | --gusts [seeds] | --storm [seeds] | --restarts [N] [--no-leaps] | --rate-log <log>... | --replay-step <log> [--from S] [--to S] [--phases] | --lens | --lens-log <log> [seconds a row] | --sweep <map> <points> <seed> [...] | --aero-validation <module> | --list | --data | all");
             return 2;
         }
     }

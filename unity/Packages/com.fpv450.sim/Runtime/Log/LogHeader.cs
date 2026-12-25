@@ -133,11 +133,14 @@ namespace Fpv450.Sim.Log
             "TetherHoldWithoutPress",
             "TetherEdgeIntact",
             "TetherLiftoffPhysical",
+            "TetherBeforeDesign27",
             "StemAir", "StemWash",
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
+            "ContactsInOnePass", // w26-contact-step 1.15, in its own entry (TagPasses)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
             "Air", // w26-air-and-battery 1.1, in its own entry (TagAir)
+            "StartPackTemperature", // w26-air-and-battery 1.2, in the battery's entry (TagBattery)
         };
 
         /// <summary>The board's gyro's fields the header records (TagGyro), checked against GyroSpec by the suite.</summary>
@@ -299,7 +302,14 @@ namespace Fpv450.Sim.Log
             "EntryRate", "ExitRate", "PeakRate", "EndRate", "EntryInflow", "PeakInflow", "EscapeInPlane", "InflowLag", "FluctuationSigma",
             "FluctuationBound", "FluctuationFrequency", "AirDensity", "FixedInducedVelocity",
         };
-        public static readonly string[] PackFieldsLogged = { "Part", "Series", "Parallel", "CellCapacity", "CellResistance", "Ocv" };
+        public static readonly string[] PackFieldsLogged = { "Part", "Series", "Parallel", "CellCapacity", "CellResistance", "Ocv", "Cell" };
+
+        /// <summary>A pack's cell block's fields the header records (TagBattery, w26-air-and-battery 1.2), checked against CellSpec by the suite.</summary>
+        public static readonly string[] CellFieldsLogged =
+        {
+            "ReferenceTemperature", "Soc", "Ocv", "R0", "R1", "R2", "C1", "C2", "TemperatureLaw", "Entropy", "CellMass", "SpecificHeat", "Surface",
+            "Width", "WashShare", "WashSpeedRatio", "Emissivity", "WrapResistance",
+        };
 
         /// <summary>The blade's and the motors' internals' fields the header records (p7f-damage), checked against the types
         /// by the suite.</summary>
@@ -378,6 +388,10 @@ namespace Fpv450.Sim.Log
         /// as the storm preset's start_in_burst: a storm log without the name flew it (every model before 117).</summary>
         public bool StormWithoutBurstStart;
 
+        /// <summary>Every step's contacts in one pass (FlightSetup.ContactsInOnePass, w26-contact-step 1.15; its own entry, TagPasses):
+        /// a log without the entry flew it (every model before 123).</summary>
+        public bool ContactsInOnePass;
+
         /// <summary>The contacts; null for none.</summary>
         public ContactSpec Contacts;
 
@@ -432,6 +446,7 @@ namespace Fpv450.Sim.Log
         public bool TetherHoldWithoutPress;
         public bool TetherEdgeIntact;
         public bool TetherLiftoffPhysical;
+        public bool TetherBeforeDesign27;
 
         /// <summary>The stems' air (w9-village-physics 2.13, its own entry, TagStemAir): whether the stems read the rotors' wash
         /// with distance (FlightSetup.StemWash with a table to read; no log without the entry did), and tether.json's rows and hash
@@ -460,11 +475,19 @@ namespace Fpv450.Sim.Log
         const ushort TagBearingPull = 46;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
+        // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
+        const ushort TagPasses = 44;
 
         /// <summary>The flight's air (FlightSetup.Air, w26-air-and-battery 1.1, its own entry, TagAir): its temperature, the field's
         /// elevation and the humidity. Null for a log without the entry, which flew its specs' own air (the reference's).</summary>
         public AirSpec Air;
         const ushort TagAir = 47;
+
+        /// <summary>The packs' temperature at the start, °C (FlightSetup.StartPackTemperature; NaN: the air's), with their cell blocks
+        /// (Propulsion.Packs[k].Cell) in the battery's entry (w26-air-and-battery 1.2, its own entry, TagBattery), written only for
+        /// packs with the block. A log without it flew packs without cells.</summary>
+        public double StartPackTemperature = double.NaN;
+        const ushort TagBattery = 48;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -541,6 +564,7 @@ namespace Fpv450.Sim.Log
                 StartVelocity = setup.StartVelocity,
                 StartBodyRate = setup.StartBodyRate,
                 StartPackCharge = setup.StartPackCharge,
+                StartPackTemperature = setup.StartPackTemperature,
                 GyroRange = setup.GyroRange,
                 Gyro = setup.Gyro?.Clone(),
                 Air = setup.Air?.Clone(),
@@ -552,6 +576,7 @@ namespace Fpv450.Sim.Log
                 RainWithoutStorm = setup.RainWithoutStorm,
                 StormParameters = core.Wind.Storm != null ? core.Wind.Storm.Preset.Named() : new NamedValue[0],
                 StormWithoutBurstStart = setup.StormWithoutBurstStart,
+                ContactsInOnePass = setup.ContactsInOnePass,
                 CameraPosition = setup.CameraPosition,
                 Contacts = setup.Contacts?.Clone(),
                 Asymmetry = setup.Asymmetry?.Clone(),
@@ -585,6 +610,7 @@ namespace Fpv450.Sim.Log
                 TetherHoldWithoutPress = setup.TetherHoldWithoutPress,
                 TetherEdgeIntact = setup.TetherEdgeIntact,
                 TetherLiftoffPhysical = setup.TetherLiftoffPhysical,
+                TetherBeforeDesign27 = setup.TetherBeforeDesign27,
                 StemWash = setup.StemWash && (setup.Tether ?? setup.StemAir) != null,
                 StemAir = setup.StemWash && setup.Tether == null ? setup.StemAir : null,
                 RuntimeObjects = (RuntimeObject[])(setup.RuntimeObjects ?? new RuntimeObject[0]).Clone(),
@@ -726,6 +752,7 @@ namespace Fpv450.Sim.Log
                 StartVelocity = StartVelocity,
                 StartBodyRate = StartBodyRate,
                 StartPackCharge = StartPackCharge,
+                StartPackTemperature = StartPackTemperature,
                 GyroRange = GyroRange,
                 Gyro = Gyro?.Clone(),
                 Air = Air?.Clone(),
@@ -734,6 +761,7 @@ namespace Fpv450.Sim.Log
                 Rain = Rain,
                 RainWithoutStorm = RainWithoutStorm,
                 StormWithoutBurstStart = StormWithoutBurstStart,
+                ContactsInOnePass = ContactsInOnePass,
                 CameraPosition = CameraPosition,
                 Contacts = Contacts?.Clone(),
                 Asymmetry = Asymmetry?.Clone(),
@@ -767,6 +795,7 @@ namespace Fpv450.Sim.Log
                 TetherHoldWithoutPress = TetherHoldWithoutPress,
                 TetherEdgeIntact = TetherEdgeIntact,
                 TetherLiftoffPhysical = TetherLiftoffPhysical,
+                TetherBeforeDesign27 = TetherBeforeDesign27,
                 StemAir = StemAir,
                 StemWash = StemWash,
                 RuntimeObjects = (RuntimeObject[])RuntimeObjects.Clone(),
@@ -1366,6 +1395,7 @@ namespace Fpv450.Sim.Log
                 e.Write(TetherHoldWithoutPress); // design 24's C1: after it, so a log without it reads as the slots before it
                 e.Write(TetherEdgeIntact); // design 25: after it, so a log without it reads as the edge before it
                 e.Write(TetherLiftoffPhysical); // design 26: after it, so a log without it reads as the liftoffs before it
+                e.Write(TetherBeforeDesign27); // design 27: after it, so a log without it reads as the launch and the wear before it
             });
             Entry(w, TagRuntimeObjects, e =>
             {
@@ -1718,6 +1748,33 @@ namespace Fpv450.Sim.Log
                     e.Write(state.ViscosityRatio);
                     e.Write((Aero != null ? Aero.AirDensity : Fpv450.Sim.Flight.Air.ReferenceDensity) * state.DensityRatio);
                 });
+            // The packs' cells since w26-air-and-battery 1.2 (format 75), an entry of its own written only for packs with the block (so a
+            // flight on packs without it keeps its header's bytes): the start temperature (°C, NaN for the air's), then each pack's cell
+            // block whole, CellFieldsLogged's order.
+            if (Propulsion != null && Propulsion.Packs[0].Cell != null)
+                Entry(w, TagBattery, e =>
+                {
+                    e.Write(StartPackTemperature);
+                    foreach (DronePack k in Propulsion.Packs)
+                    {
+                        CellSpec c = k.Cell;
+                        e.Write(c.ReferenceTemperature);
+                        foreach (double[] table in new[] { c.Soc, c.Ocv, c.R0, c.R1, c.R2 })
+                            Numbers(e, table);
+                        e.Write(c.C1);
+                        e.Write(c.C2);
+                        Numbers(e, c.TemperatureLaw);
+                        Numbers(e, c.Entropy);
+                        e.Write(c.CellMass);
+                        e.Write(c.SpecificHeat);
+                        e.Write(c.Surface);
+                        e.Write(c.Width);
+                        e.Write(c.WashShare);
+                        e.Write(c.WashSpeedRatio);
+                        e.Write(c.Emissivity);
+                        e.Write(c.WrapResistance);
+                    }
+                });
             // The sockets' seats hold the tubes by friction since w26-contact-step 1.2 (model 120), an entry of its own (no format change):
             // the file's kinetic value and its bounds (each leg's static value is its clamp.friction draw, in the randomness entry). A log
             // without it flew no friction in the play.
@@ -1730,6 +1787,9 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrictionKinetic.Min);
                 e.Write(l.FrictionKinetic.Max);
             });
+            // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 123), an entry of
+            // its own (no format change): the switch that flies one pass. A log without it flew one pass.
+            Entry(w, TagPasses, e => e.Write(ContactsInOnePass));
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1764,9 +1824,10 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format73 && version != LogFormat.Format72 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format73 + ", "
-                    + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
+            if (version != LogFormat.Version && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+                && version != LogFormat.Format69)
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format74 + ", "
+                    + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
             var bytes = new byte[length];
@@ -1788,7 +1849,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -1988,6 +2049,10 @@ namespace Fpv450.Sim.Log
                             }
                         }
                         break;
+                    case TagPasses:
+                        sawPasses = true;
+                        ContactsInOnePass = r.ReadBoolean();
+                        break;
                     case TagLayerFace:
                         sawLayerFace = true;
                         if (r.ReadBoolean())
@@ -1999,6 +2064,24 @@ namespace Fpv450.Sim.Log
                     case TagAir:
                         // The air's three settings; the state written after them (for a reader without this code) is derived again.
                         Air = new AirSpec { Temperature = r.ReadDouble(), Elevation = r.ReadDouble(), Humidity = r.ReadDouble() };
+                        break;
+                    case TagBattery:
+                        StartPackTemperature = r.ReadDouble();
+                        for (int k = 0; k < 2; k++)
+                        {
+                            var c = new CellSpec { ReferenceTemperature = r.ReadDouble(), Soc = Numbers(r), Ocv = Numbers(r), R0 = Numbers(r), R1 = Numbers(r),
+                                R2 = Numbers(r), C1 = r.ReadDouble(), C2 = r.ReadDouble(), TemperatureLaw = Numbers(r), Entropy = Numbers(r) };
+                            c.CellMass = r.ReadDouble();
+                            c.SpecificHeat = r.ReadDouble();
+                            c.Surface = r.ReadDouble();
+                            c.Width = r.ReadDouble();
+                            c.WashShare = r.ReadDouble();
+                            c.WashSpeedRatio = r.ReadDouble();
+                            c.Emissivity = r.ReadDouble();
+                            c.WrapResistance = r.ReadDouble();
+                            if (Propulsion == null) throw new FlightLogException("the header's battery entry comes without its propulsion");
+                            Propulsion.Packs[k].Cell = c;
+                        }
                         break;
                     case TagBearingPull:
                         sawBearingPull = true;
@@ -2366,6 +2449,9 @@ namespace Fpv450.Sim.Log
                         TetherEdgeIntact = r.BaseStream.Position >= end || r.ReadBoolean();
                         // Before design 26 (model 107 and older) a liftoff cut the line by its own mechanics alone.
                         TetherLiftoffPhysical = r.BaseStream.Position >= end || r.ReadBoolean();
+                        // Before design 27 (model 120 and older) the launch laid the line through world shapes and the wear in place
+                        // read the unworn Hertz pressure.
+                        TetherBeforeDesign27 = r.BaseStream.Position >= end || r.ReadBoolean();
                         break;
                     case TagRuntimeObjects:
                         RuntimeObjects = new RuntimeObject[r.ReadUInt16()];
@@ -2484,6 +2570,8 @@ namespace Fpv450.Sim.Log
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
             // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
+            // Before w26-contact-step 1.15 (model 123) a step that touched ran the contacts and the rigid body once.
+            if (!sawPasses) ContactsInOnePass = true;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)
@@ -2850,12 +2938,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-73, 72
-        /// or 69 log, not that format's step record (Format73StepFields), and for a format-69 log not its end block.</summary>
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-74 log not
+        /// its step record (Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
-            LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields : LogFormat.Format73StepFields;
+            LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format74 ? LogFormat.Format74StepFields : LogFormat.Format73StepFields;
             which = Differs(StepFields, step) ? "step" : Differs(EventFields, LogFormat.EventFields) ? "event"
                 : Differs(EndFields, end) ? "end" : null;
             return which != null;

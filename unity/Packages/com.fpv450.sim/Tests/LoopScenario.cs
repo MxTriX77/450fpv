@@ -343,6 +343,15 @@ namespace Fpv450.Sim.Tests
                 S = s;
                 Charge = charge;
                 S.PackCharge0 = S.PackCharge1 = charge;
+                Prop.StartPacks(ref S, Air.ReferenceTemperature);
+            }
+
+            /// <summary>The pack held at the trim's state: its charge, and since w26-air-and-battery 1.2 its cells' pairs at rest and
+            /// their 15 °C (never stepped), so the trim does not hang on how long the rig has run.</summary>
+            public void HoldPack()
+            {
+                S.PackCharge0 = S.PackCharge1 = Charge;
+                S.PackPairFast0 = S.PackPairFast1 = S.PackPairSlow0 = S.PackPairSlow1 = 0;
             }
 
             /// <summary>Steps at a held duty; the total thrust of the last sub-step, N.</summary>
@@ -356,7 +365,7 @@ namespace Fpv450.Sim.Tests
                     {
                         var loads = new RotorLoads();
                         Prop.SubStep(ref S, duty, true, T4, ref loads);
-                        S.PackCharge0 = S.PackCharge1 = Charge;
+                        HoldPack();
                         thrust = loads.Thrust[0] + loads.Thrust[1] + loads.Thrust[2] + loads.Thrust[3];
                     }
                 }
@@ -460,7 +469,7 @@ namespace Fpv450.Sim.Tests
         {
             var loads = new RotorLoads();
             rig.Prop.SubStep(ref rig.S, duty, true, T4, ref loads);
-            rig.S.PackCharge0 = rig.S.PackCharge1 = rig.Charge;
+            rig.HoldPack();
             Double3 m = default;
             for (int i = 0; i < 4; i++)
             {

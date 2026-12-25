@@ -310,6 +310,10 @@ namespace Fpv450.Sim.Tether
         /// FlightSetup.TetherLiftoffPhysical: model 107's), implied by every older line's switch.</summary>
         internal static bool LiftoffPhysical(FlightSetup setup) => setup.TetherLiftoffPhysical || BeforeDesign23(setup);
 
+        /// <summary>Whether a flight's launch lays the line through world shapes and its wear in place reads the unworn Hertz pressure
+        /// (p7d-tether design 27's known-wrong, FlightSetup.TetherBeforeDesign27: model 120's), implied by every older line's switch.</summary>
+        internal static bool BeforeDesign27(FlightSetup setup) => setup.TetherBeforeDesign27 || BeforeDesign23(setup);
+
         /// <summary>Design 24: the members' contact nodes' own room past the spacing law's (assumed: where a contact node was
         /// refused in the pilot's model 103 flights the chain held a mean 6–19 nodes on members, and in five flights none it could
         /// give way, design 24's census; the room bounds the line's cost, PLT-04). Taken only once no free node can give way.</summary>
@@ -450,15 +454,17 @@ namespace Fpv450.Sim.Tether
             }
             else _coilLine = double.PositiveInfinity;
 
-            Launch(setup, start);
-            _exitMaterial0 = _chain[_chain.Count - 1].Material;
+            // The contacts before the launch (design 27: it lays the line clear of the shapes they hold rigid); they draw nothing.
             if (!setup.TetherWithoutContacts)
                 _contacts = new FiberContacts(table, setup, World, parts, _radius, _mass, GroundStiffnessPerMetre, GroundHold, dt);
+            Launch(setup, start);
+            _exitMaterial0 = _chain[_chain.Count - 1].Material;
 
             // The cuts (1.8): the strengths' draws after the spool's; the rotors' discs for the prop check.
             if (!setup.TetherWithoutCuts)
             {
-                _cuts = new FiberCuts(table, random, setup.TetherOneStrength, setup.TetherBeforeDesign18, BeforeDesign21(setup), !EdgeIntact(setup));
+                _cuts = new FiberCuts(table, random, setup.TetherOneStrength, setup.TetherBeforeDesign18, BeforeDesign21(setup), !EdgeIntact(setup),
+                    BeforeDesign27(setup));
                 _link = new FiberLink(table);
                 if (!LiftoffPhysical(setup)) _liftoff = new LiftoffCuts(table, random);
             }
@@ -630,6 +636,20 @@ namespace Fpv450.Sim.Tether
             int points;
             Double3[] path;
             double foot = GroundAt(exit), behind = _table.Number("launch.anchor_behind_start_m");
+            // The line leaves the nozzle along its axis (spool.exit_direction) and lies on the ground where that lead meets it:
+            // beneath the exit for a nozzle level or rising, one whose lead would reach the ground past the anchor, or a laid
+            // line that ends short of where the lead meets the ground (its last point nearer the exit along the lead).
+            Double3 lead = start.Attitude.Rotate(_exitLead);
+            double drop = exit.Y - foot - _radius, reach = -lead.Y > 0 ? drop / -lead.Y : double.PositiveInfinity;
+            double across = DetMath.Sqrt(lead.X * lead.X + lead.Z * lead.Z);
+            Double3 Foot(Double3 last)
+            {
+                double laid = across > 0 ? ((last.X - exit.X) * lead.X + (last.Z - exit.Z) * lead.Z) / across : double.PositiveInfinity;
+                return drop > 0 && reach * across < behind && laid >= reach * across
+                    ? OnGround(new Double3(exit.X + lead.X * reach, 0, exit.Z + lead.Z * reach))
+                    : new Double3(exit.X, foot + _radius, exit.Z);
+            }
+            LaunchTurn = 0;
             if (layout != null && layout.Length > 0)
             {
                 path = new Double3[layout.Length + 2];
@@ -644,19 +664,29 @@ namespace Fpv450.Sim.Tether
                 path = new Double3[3];
                 path[0] = OnGround(new Double3(exit.X + back.X * behind, 0, exit.Z + back.Z * behind));
                 points = 1;
+                // Design 27: the station stands where the line it lays to the drone lies clear of every rigid world shape: behind
+                // the start if that lay is clear, else at the nearest bearing that is, LaunchStep apart, the positive turn (+X
+                // toward +Z) first (a line is laid on open ground, never through a block; the straight lay at the hunter-09 spawn put
+                // 0.76 m of it 50–77 mm inside a concrete barrier, cut by abrasion in 383 of 402 standing flights). None clear
+                // within half a turn: behind, as before (the contacts let its overlap out), LaunchTurn NaN.
+                if (_contacts != null && !BeforeDesign27(setup) && !LaidClear(path[0], Foot(path[0])))
+                {
+                    LaunchTurn = double.NaN;
+                    for (int k = 1; k < 2 * LaunchTurns; k++)
+                    {
+                        double turn = (k % 2 == 1 ? (k + 1) / 2 : -(k / 2)) * LaunchStep;
+                        DetMath.SinCos(turn, out double sin, out double cos);
+                        Double3 b = new Double3(back.X * cos - back.Z * sin, 0, back.Z * cos + back.X * sin);
+                        Double3 anchor = OnGround(new Double3(exit.X + b.X * behind, 0, exit.Z + b.Z * behind));
+                        if (!LaidClear(anchor, Foot(anchor))) continue;
+                        path[0] = anchor;
+                        LaunchTurn = turn;
+                        break;
+                    }
+                }
             }
-            // The line leaves the nozzle along its axis (spool.exit_direction) and lies on the ground where that lead meets it:
-            // beneath the exit for a nozzle level or rising, one whose lead would reach the ground past the anchor, or a laid
-            // line that ends short of where the lead meets the ground (its last point nearer the exit along the lead).
-            Double3 lead = start.Attitude.Rotate(_exitLead);
-            double drop = exit.Y - foot - _radius, reach = -lead.Y > 0 ? drop / -lead.Y : double.PositiveInfinity;
-            double across = DetMath.Sqrt(lead.X * lead.X + lead.Z * lead.Z), laid = double.PositiveInfinity;
-            if (points > 0 && across > 0)
-                laid = ((path[points - 1].X - exit.X) * lead.X + (path[points - 1].Z - exit.Z) * lead.Z) / across;
-            if (drop > 0 && reach * across < behind && laid >= reach * across)
-                path[points++] = OnGround(new Double3(exit.X + lead.X * reach, 0, exit.Z + lead.Z * reach));
-            else
-                path[points++] = new Double3(exit.X, foot + _radius, exit.Z);
+            path[points] = Foot(path[points - 1]);
+            points++;
             path[points++] = exit;
             var along = new double[points];
             for (int i = 1; i < points; i++) along[i] = along[i - 1] + (path[i] - path[i - 1]).Length();
@@ -697,6 +727,32 @@ namespace Fpv450.Sim.Tether
             e.AnchorVelocity = start.Velocity + start.Attitude.Rotate(Double3.Cross(start.BodyRate, _exitBody));
             e.Velocity = e.AnchorVelocity;
             _chain.SetSpacing(_spacing, _nearLength, _growth, total);
+        }
+
+        /// <summary>Design 27: the turn of the station's bearing from behind the start that lays the line clear of every rigid world
+        /// shape, rad (0: behind, or a given layout; NaN: none clear within half a turn, laid behind).</summary>
+        public double LaunchTurn { get; private set; }
+
+        // Design 27's search: bearings LaunchStep apart (numerical: 0.26 m at the station's 3 m), to half a turn either way.
+        const double LaunchStep = 3.141592653589793 / 36;
+        const int LaunchTurns = 36;
+
+        // Design 27: whether the line laid straight from a to b lies clear of every rigid world shape (FiberContacts.Rigid: not
+        // the ground, a soil shape, a layer or a skipped shell): the line's capsule overlaps none. One query at no margin; a lay
+        // past the buffer's shapes counts as not clear.
+        bool LaidClear(Double3 a, Double3 b)
+        {
+            var cap = new Capsule(a, b, _radius);
+            var found = new StaticContact[64];
+            int count = World.StaticContacts(cap, cap, 0, found, QueryFilter.NoWires | QueryFilter.NoGround);
+            if (count > found.Length) return false;
+            for (int i = 0; i < count; i++)
+            {
+                ref StaticContact c = ref found[i];
+                if (c.Object == WorldIds.Ground || c.Surface != WorldIds.NoSurface || !_contacts.Rigid(c.Material)) continue;
+                if (c.Distance < 0) return false;
+            }
+            return true;
         }
 
         static Double3 Along(Double3[] path, double[] along, int points, double s)
