@@ -42,10 +42,15 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
     - **Proof:** `HeatTests` on the hand's times; `fb --grind` before and after.
     - **Outcome** (model 125 on the line's 124, header tag 50; the known-wrong `ContactSpec.HotSpotShort`): the shorts and the failures after them are the hand's; the shorted coil's loop is driven by its own whole flux (model 124's was 16 % low). `fb --grind`'s 36 runs short 40 coils (60 before) and fail 40 motors by heat (44); no flight golden moves.
-  - [ ] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
+  - [x] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
     - A resting blade's pairs on a soil, capped by the table's tip law over the blade's plan, the excess kept as the pair's slack; the soil's cut across the blade's motion.
     - **Files:** `Contact/ContactModel.cs`, `Contact/ContactSpec.cs`, `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs`.
     - **Proof:** `BladeRestSoilTests` on the hand's depths; `fb --grind` and `--damage`'s resting-prop cells before and after; the goldens that rest a blade on soil audited.
+    - **Outcome** (model 129 on the line's 126, no new tag and no format change; the known-wrong `ContactSpec.BladeRestSoil`, the last field of the header's contacts entry):
+      - a tip under 5, 10 and 15 N sinks 4.9, 6.4 and 7.5 mm on dry crust (by hand on the three-blade sheet 5.2, 6.9, 8.1) and 13.9, 18.5 and 21.8 mm on saturated sod (14.9, 19.7, 23.1); all twelve soil rows the hand prints are within 10 %, 3–9 % shallow;
+      - on sod a drone on its side stands on its low props, two tips each, 16–17 N a prop, the bells clear; on dry crust it rolls on to its canister and one prop;
+      - a blade the start sets down inside a soil lies unloaded in its dent; the soil's cut counts the frontal height that is in;
+      - no golden rests a blade on soil: `fb --golden` prints model 126's lines, and with the switch off `--grind`'s 36 runs and `--damage` do too.
   - [ ] **1.6d [physics-engineer] The groove** (design G2). **After 1.3d part 2; before 1.9** (`PropStrikes.cs`). Runs beside 1.6a, 1.6b and 1.6c.
     - A pass carves what the disc's motion brought in since the last one (sink, slide, axial), held to the whole segment; the groove's state a rotor; `soil.cohesion` drawn within ±30 % a groove.
     - **Files:** `Contact/PropStrikes.cs`, `Contact/ContactSpec.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Tests/GrooveTests.cs` (new), `Tests/GrindScenarios.cs`, `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
