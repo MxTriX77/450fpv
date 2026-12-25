@@ -53,21 +53,19 @@ namespace Fpv450.Sim.Tests
             { "Flight/StepTimes.cs", "wall-clock", "the phase timer's marks: how long a phase took, never what it computed" },
             { "Math/DetMath.cs", "system-math", "System.Math is called only inside DetMath" },
             { "Log/LogStore.cs", "process-environment", "the logs' folder under the user's profile (LOG-05), found at a flight's start, never by a step" },
-            { "Flight/HostState.cs", "process-environment", "the host block's LOG-05 guard (the machine's and user's names, never logged) and the logical processors, read when the header is made and the log closes, never by a step" },
+            { "Flight/HostState.cs", "process-environment", "the host block's LOG-05 guard (the machine's and user's names, never logged), read when the header is made and the log closes, never by a step" },
+            { "Flight/HostThreads.cs", "process-environment", "the processor count the default thread policy is for, read once as the type is first touched: how many threads work, the same bits whatever their number; in the log only in the host block" },
             { "Wind/WindBatch.cs", "wall-clock", "the wind worker's 3 ms spin before it sleeps: when the worker sleeps, never what a point's wind is" },
             // The world's folder (r0-safety-net 2.6).
             { "World/FloorWorld.cs", "unordered-collection", "a HashSet refuses a material named twice as the floor is made; never walked, never read by a query" },
             { "World/MapWorld.cs", "thread-id", "the thread's id picks the region cache a query tries first (Take): any cache, or none, tests the same items and inserts them in canonical order, so the same bits" },
-            { "World/MapWorld.cs", "process-environment", "the thread's id (Take) and the processor count that sizes the region caches (RegionCache.PerWorld): which cache and how many, never what a query returns; too few only walk the grid (RegionsShort)" },
-            { "World/MapWorld.cs", "system-math", "an integer Math.Max: how many region caches the world makes, never what a query returns" },
+            { "World/MapWorld.cs", "process-environment", "the thread's id (Take): which region cache a query tries first, never what it returns" },
             { "World/MapWorldLoad.cs", "unordered-collection", "the loader's lookups by name (vendor variants, material ids, metadata by path), done before any query; its one walk, the metadata's paths, is sorted ordinally before the world's hash" },
             { "World/MapWorldMicro.cs", "system-math", "at load only: Math.Floor checks a file's index is whole (exact: the file loads or is refused), and an integer Math.Max sizes the micro detail's scratch marks" },
             { "World/MapWorldSnags.cs", "unordered-collection", "the loader's material ids by name, looked up as a snag record is parsed at load" },
             { "World/MapWorldSnags.cs", "system-math", "an integer Math.Max at load: the snags' scratch marks' words, never what a query returns" },
             { "World/WakeGrid.cs", "unordered-collection", "Parallel.For spreads the first grid's rows over the cores before the flight: each cell from the obstacles and the direction alone, with its thread's own scratch, so the one-thread rebuild's bits" },
             { "World/WakeGridWorker.cs", "wall-clock", "the last rebuild's time (LastBuildSeconds) for the benches: how long it took, never what it built" },
-            { "World/WakeGridWorker.cs", "process-environment", "the processor count sizes the rebuild's helpers (DefaultHelpers): rows on more threads, the same bits whatever the helpers; in the log only in the host block" },
-            { "World/WakeGridWorker.cs", "system-math", "an integer Math.Min caps the helpers (DefaultHelpers): how many threads rebuild, never what" },
         };
 
         [Test]
@@ -248,7 +246,7 @@ namespace Fpv450.Sim.Tests
 
         // The package's Runtime folder, found from this file's own path (the .NET tools compile it in place, and
         // Unity's editor runs from the project folder).
-        static string RuntimeDirectory([CallerFilePath] string here = "")
+        internal static string RuntimeDirectory([CallerFilePath] string here = "")
         {
             var candidates = new List<string>();
             if (!string.IsNullOrEmpty(here))

@@ -1,5 +1,7 @@
+using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Threading;
 using Fpv450.App.Session;
 using Fpv450.Sim.Flight;
 using NUnit.Framework;
@@ -33,6 +35,70 @@ namespace Fpv450.Tests.Session
             // "No precise wait, no Park": a host with no wait flies Spin, whatever is asked.
             Assert.That(HostPacing.Parse("park", null), Is.SameAs(FlightPacing.Spin));
             Assert.That(HostPacing.Parse("park:80", null), Is.SameAs(FlightPacing.Spin));
+        }
+
+        // One place decides the sim's threads (2.02): the host's policy is this machine's unless the variable names another's
+        // processors, and Use puts it in force with the pacing asked for.
+        [Test]
+        public void TheThreadsVariableChoosesTheCounts()
+        {
+            foreach (string text in new[] { null, "", "  ", "0", "-4", "four", "4.5" })
+                Assert.That(HostPacing.ParseThreads(text), Is.SameAs(HostThreads.Default), "'" + text + "'");
+            HostThreads four = HostPacing.ParseThreads(" 4 ");
+            Assert.That((four.Processors, four.BatchWorkers, four.WakeHelpers, four.Pacing), Is.EqualTo((4, 0, 1, FlightPacing.Spin)));
+
+            string threads = Environment.GetEnvironmentVariable(HostPacing.ThreadsVariable), pacing = Environment.GetEnvironmentVariable(HostPacing.Variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(HostPacing.ThreadsVariable, "8");
+                Environment.SetEnvironmentVariable(HostPacing.Variable, null);
+                HostThreads used = HostPacing.Use();
+                Assert.That(HostThreads.Current, Is.SameAs(used));
+                Assert.That((used.Processors, used.BatchWorkers, used.WakeHelpers), Is.EqualTo((8, 1, 2)));
+                Assert.That(HostPacing.Chosen, Is.True);
+                Assert.That(HostPacing.Describe(used), Is.EqualTo("pacing: spin; threads for 8 logical processors: batch workers 1, wake grid helpers 2"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(HostPacing.ThreadsVariable, threads);
+                Environment.SetEnvironmentVariable(HostPacing.Variable, pacing);
+                HostThreads.Current = null;
+            }
+        }
+
+        // The process has one timer (2.01's review): while a thread waits on it another is refused at once, and spins, and the
+        // first's wait runs its length. Unguarded, the second's would move the first's due time to its own.
+        [Test]
+        public void ASecondThreadIsRefusedTheWindowsWait()
+        {
+            WindowsWait wait = WindowsWait.Instance;
+            if (wait == null) return; // off Windows: Park is Spin there
+            const long LongUs = 50000;
+            bool stop = false;
+            long shortest = long.MaxValue, waits = 0;
+            var first = new Thread(() =>
+            {
+                while (!Volatile.Read(ref stop))
+                {
+                    long t0 = Stopwatch.GetTimestamp();
+                    if (!wait.Wait(LongUs)) continue; // the test's own thread has the timer
+                    shortest = Math.Min(shortest, HostClock.TicksToUs(Stopwatch.GetTimestamp() - t0));
+                    Interlocked.Increment(ref waits);
+                }
+            }) { IsBackground = true };
+            first.Start();
+            long refused = 0, until = HostClock.Instance.NowUs() + 20000000;
+            while ((refused == 0 || Interlocked.Read(ref waits) < 5) && HostClock.Instance.NowUs() < until)
+            {
+                if (!wait.Wait(wait.LeastUs)) refused++;
+                Thread.Yield();
+            }
+            Volatile.Write(ref stop, true);
+            Assert.That(first.Join(20000), Is.True);
+            TestContext.WriteLine(waits + " waits of " + LongUs + " us, the shortest " + shortest + " us; the second thread refused " + refused + " times");
+            Assert.That(refused, Is.GreaterThan(0), "refused while the first waits");
+            Assert.That(waits, Is.GreaterThanOrEqualTo(5));
+            Assert.That(shortest, Is.GreaterThanOrEqualTo(LongUs - 2 * WindowsWait.TickUs), "no wait was cut short");
         }
 
         [Test]

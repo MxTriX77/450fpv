@@ -37,14 +37,8 @@ namespace Fpv450.Sim.World
         /// <summary>Steps of the cross-fade from the old grid to the new one (assumed: 2 s, so the wakes move smoothly).</summary>
         public const long FadeSteps = 2000;
 
-        /// <summary>
-        /// The helpers a worker starts for its rebuilds: a quarter of the host's logical processors, at most 3 (assumed: the
-        /// flight thread, the wind batch's worker and the engine's own threads keep theirs; the pilot's laptop's 16 give the
-        /// worker 3 helpers, a 4-thread build).
-        /// </summary>
-        public static readonly int DefaultHelpers = Math.Min(3, Environment.ProcessorCount / 4);
-
         readonly WakeGrid[] _grids = new WakeGrid[2];
+        readonly Action<bool> _started;
         readonly Thread _thread;
         readonly AutoResetEvent _request = new AutoResetEvent(false);
         volatile bool _stop, _built, _workerGone;
@@ -88,16 +82,15 @@ namespace Fpv450.Sim.World
         /// <summary>The last build's time on the worker, s.</summary>
         public double LastBuildSeconds => Interlocked.Read(ref _lastBuildTicks) / (double)Stopwatch.Frequency;
 
-        /// <summary>Builds the first grid (for wind from `fromDeg`, degrees) and starts the worker.</summary>
-        public WakeGridWorker(WakeObstacles obstacles, double fromDeg) : this(WakeGrid.Build(obstacles, fromDeg)) { }
+        /// <summary>The helpers that share a rebuild with the worker (0: it rebuilds alone).</summary>
+        public int Helpers => _helpers.Length;
 
-        /// <summary>Starts the worker with `first` as the active grid (built for its FromDeg) and DefaultHelpers helpers; the
-        /// worker owns it from now.</summary>
-        public WakeGridWorker(WakeGrid first) : this(first, DefaultHelpers) { }
-
-        /// <summary>The same with `helpers` helper threads (0: the worker rebuilds alone).</summary>
-        public WakeGridWorker(WakeGrid first, int helpers)
+        /// <summary>Starts the worker with `first` as the active grid (built for its FromDeg), which it owns from now, and
+        /// `helpers` helper threads (0: it rebuilds alone), all at `priority`: the host's thread policy's numbers
+        /// (HostThreads.WakeWorker). Each thread calls `started` before its first work, with true for a helper.</summary>
+        public WakeGridWorker(WakeGrid first, int helpers, ThreadPriority priority, Action<bool> started)
         {
+            _started = started;
             _grids[0] = first ?? throw new ArgumentNullException(nameof(first));
             _grids[1] = WakeGrid.Spare(first.Obstacles);
             if (helpers < 0) throw new ArgumentOutOfRangeException(nameof(helpers));
@@ -105,20 +98,20 @@ namespace Fpv450.Sim.World
             _go = new AutoResetEvent[helpers];
             _lanes = new WakeObstacles.Lane[helpers + 1];
             for (int i = 0; i <= helpers; i++) _lanes[i] = first.Obstacles.NewLane();
-            // Below normal: the precompute yields to the flight thread whenever they share a core.
             for (int i = 0; i < helpers; i++)
             {
                 int index = i;
                 _go[i] = new AutoResetEvent(false);
-                _helpers[i] = new Thread(() => Help(index)) { IsBackground = true, Name = "wake grid helper", Priority = ThreadPriority.BelowNormal };
+                _helpers[i] = new Thread(() => Help(index)) { IsBackground = true, Name = "wake grid helper", Priority = priority };
                 _helpers[i].Start();
             }
-            _thread = new Thread(Run) { IsBackground = true, Name = "wake grid", Priority = ThreadPriority.BelowNormal };
+            _thread = new Thread(Run) { IsBackground = true, Name = "wake grid", Priority = priority };
             _thread.Start();
         }
 
         void Run()
         {
+            _started?.Invoke(false);
             while (true)
             {
                 _request.WaitOne();
@@ -147,6 +140,7 @@ namespace Fpv450.Sim.World
         // rebuild and then stops on the flag.
         void Help(int index)
         {
+            _started?.Invoke(true);
             int seen = 0;
             while (true)
             {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.Threading;
+using Fpv450.Sim.Flight;
 using Fpv450.Sim.Tests;
 using Fpv450.Sim.World;
 
@@ -205,7 +206,7 @@ namespace Fpv450.WorldBench
         private static Run Fly(WakeObstacles obstacles, Mode mode)
         {
             var run = new Run { Work = new long[Steps], Late = new long[Steps] };
-            using var worker = new WakeGridWorker(obstacles, 0);
+            using var worker = HostThreads.Current.WakeWorker(WakeGrid.Build(obstacles, 0));
             WakeGrid own = WakeGrid.Build(obstacles, 0);
             double checksum = 0;
             var loop = new Thread(() =>

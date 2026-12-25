@@ -214,6 +214,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
+            // w27-pilot-flight 1.6c, last in the contacts entry
+            "BladeRestSoil",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -1202,7 +1204,11 @@ namespace Fpv450.Sim.Log
                     c.AirViscosity, c.AirPrandtl, c.ArmConductance, c.WindingTimeConstant, c.ScrapeWearCoefficient })
                     e.Write(v);
                 e.Write(c.Legs != null);
-                if (c.Legs == null) return;
+                if (c.Legs == null)
+                {
+                    e.Write(c.BladeRestSoil); // the entry's last field, below
+                    return;
+                }
                 LegDamageSpec l = c.Legs;
                 for (int k = 0; k < 4; k++)
                 {
@@ -1236,6 +1242,9 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrameTopShare); // p7g-legs (format 44): the skid's frame in the law
                 e.Write(l.FrameJointShare);
                 e.Write(l.FrameSelfStiffness);
+                // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. The entry's last field, after the legs' block, and no
+                // format change: an entry that ends before it is a log of a blade that bore nothing.
+                e.Write(c.BladeRestSoil);
             });
             Entry(w, TagRain, e =>
             {
@@ -2368,6 +2377,7 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagContacts:
                         Contacts = r.ReadBoolean() ? ReadContacts(r) : null;
+                        if (Contacts != null) Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
                         break;
                     case TagRain:
                         Rain = (RainLevel)r.ReadByte();

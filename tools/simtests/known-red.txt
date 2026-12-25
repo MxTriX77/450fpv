@@ -93,10 +93,13 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # designs propose land; each turns green with the unit that builds it, which edits this list.
 # w27-pilot-flight 1.6a (the ESC flies its firmware's start, limit by speed and stall stop, D-183): off the list,
 # PropDamageTests.AStalledMotorDrawsTheLowRpmLimit (a rotor its bell holds at rest draws the start's 5.1 A at most, 4.9 on average; 103.8 A on
-# the unprotected ESC, the known-wrong it now flies beside). Off it too, but NOT by a law of the soil: PropDamageTests.
-# APropInTheGroundGrindsBeforeItStalls. The low rotors cannot start against their bells' scrape (0.25-0.35 N.m against the start's 0.040), so
-# the free pair rolls the drone over at 0.9 s and the freed rotors turn in the air on its back: 134 turns, none of them a grind. 1.6d
-# rewrites the test on a tip-in pose (docs/reviews/w27-grinding.md section 8), and until then its green says nothing about grinding.
+# the unprotected ESC, the known-wrong it now flies beside).
+# Red again by 1.6c (a blade at rest bears on soil, model 128): PropDamageTests.APropInTheGroundGrindsBeforeItStalls wants 20 turns in 2 s
+# of a rotor started from rest in the ground. 1.6a's green was no grind: the low rotors could not start against their bells' scrape, the free
+# pair rolled the drone over and all four turned in the air on its back, 33-38 turns each. Now the drone stays on its canister and one
+# prop's blades, 48 deg over; that prop's ESC cannot start it off its tips, and no rotor turns in the ground. Owner 1.6d, whose branch
+# rewrites it (ARotorThatEntersTheGroundTurningGrindsBeforeItStalls).
+Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
 # P26 and D-083, the pilot's own words, as D-186 restates them (w27-pilot-flight 1.10): a crash leaves the drone on its back on the dirt
 # track with its rotors turning under the throttle held (begun flying, its lowest part a disc by its rim 3 mm up). No motor fails by

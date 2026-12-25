@@ -16,6 +16,7 @@
 //   two wakes: on the test range's 256 × 256 cells about 17 MB, on the farmland's 500 × 500 about 64 MB), held for the process.
 
 using System;
+using Fpv450.Sim.Flight;
 using Fpv450.Sim.World;
 
 namespace Fpv450.Sim.Wind
@@ -40,7 +41,7 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The wake grid's worker of a flight over `layout` (checked) with wind from `fromDeg` (degrees) at its start:
         /// its first grid a copy of the kept one for the same layout and bearing, else built and kept. Load time: allocates.</summary>
-        public static WakeGridWorker Worker(WakeLayout layout, double fromDeg)
+        public static WakeGridWorker Worker(WakeLayout layout, double fromDeg, HostThreads threads)
         {
             lock (Lock)
             {
@@ -49,7 +50,7 @@ namespace Fpv450.Sim.Wind
                 if (same && Bits(last.Grid.FromDeg) == Bits(fromDeg))
                 {
                     Hits++;
-                    return new WakeGridWorker(last.Grid.Copy());
+                    return threads.WakeWorker(last.Grid.Copy());
                 }
                 Misses++;
                 WakeObstacles obstacles = same ? last.Obstacles : layout.Obstacles();
@@ -65,7 +66,7 @@ namespace Fpv450.Sim.Wind
                     Obstacles = obstacles,
                     Grid = grid.Copy(),
                 };
-                return new WakeGridWorker(grid);
+                return threads.WakeWorker(grid);
             }
         }
 
