@@ -968,8 +968,9 @@ namespace Fpv450.Sim.Contact
         /// frontal height across its own motion; the rim's shares by the face's (Depth's fill). At most the whole segment, the carve
         /// without a groove, which the first pass in a new one pays. moment is ∫r²dV, the fling's. The region is the disc's past the
         /// chord at x, less a thin skin's far side past to, or inside the rim the shape between x and to.
-        /// A groove is new on another face, and where the slide and the axial move alone bring in a whole segment: the disc is out of its
-        /// slot. Its strength is drawn as it opens ("soil.cohesion"). The known limit: the floor is one depth along the whole slide.
+        /// A groove is new on another face (a disc's contact keeps the surface it was made on, so not at a border between two soils), and
+        /// where the slide and the axial move alone bring in a whole segment: the disc is out of its slot. Its strength is drawn as it
+        /// opens ("soil.cohesion"). The known limit: the floor is one depth along the whole slide.
         /// </summary>
         void Carves(int c, int obj, int shape, byte surface, Double3 hub, Double3 axis, in BladeCut.Meeting m, Double3 motion, BladeState blade, double x,
             double to, bool inside, double height, double area, double second, double fill, double fillS, out double volume, out double moment)
