@@ -614,7 +614,10 @@ namespace Fpv450.Tests.Session
         /// bit for bit (3041 steps, 63 events, 72 loose-piece records).</summary>
         const ulong SessionFlightRecords = 0x0C09C0253AE89196;
 
-        // FNV-1a 64 over every record block of a log after its header, its kind and its bytes.
+        // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
+        // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
+        // 1,100 steps fly (the ring's 4 MiB) logs one, with the ms it took. They are the machine's, not the flight's (FlightReplay
+        // leaves them out too).
         static ulong RecordsHash(string path, out LogHeader header, out long steps)
         {
             ulong h = 0xCBF29CE484222325UL;
@@ -625,12 +628,58 @@ namespace Fpv450.Tests.Session
                 while (reader.Next())
                 {
                     if (reader.Kind == LogFormat.StepBlock) steps++;
+                    if (reader.Kind == LogFormat.EventBlock)
+                    {
+                        reader.ReadEvent(out LoggedEvent e);
+                        if (e.Event.Kind == EventKind.Hitch && e.Event.Index == (byte)HitchCause.LogFull) continue;
+                    }
                     h = unchecked((h ^ (byte)reader.Kind) * 0x100000001B3UL);
                     h = unchecked((h ^ (byte)(reader.Kind >> 8)) * 0x100000001B3UL);
                     foreach (byte b in reader.Payload) h = unchecked((h ^ b) * 0x100000001B3UL);
                 }
             }
             return h;
+        }
+
+        // The records' hash is the flight's, not the machine's: 100 steps logged to a disk that takes 20 ms a write, on a ring of
+        // four steps, so the flight waits for room, hash as the same steps logged without a wait.
+        [Test]
+        public void TheRecordsHashLeavesOutTheWaitsForTheDisk()
+        {
+            FlightSetup setup = SessionSetup.Build(Inputs(), 0x450F, out _, out _);
+            var core = new FlightCore(setup);
+            LogHeader header = LogHeader.For(setup, core);
+            string quick = Path.Combine(_dir, "quick.flightlog"), slow = Path.Combine(_dir, "slow.flightlog");
+            var quickLog = FlightRecorder.Create(quick, header);
+            var slowLog = new FlightRecorder(new SlowFile(slow), header, FlightRecorder.MinCapacity);
+            StickSample stick = StickSample.Neutral;
+            for (int k = 0; k < 100; k++)
+            {
+                core.Advance(stick);
+                quickLog.RecordStep(core.State, stick, core.Trace, core.Events);
+                slowLog.RecordStep(core.State, stick, core.Trace, core.Events);
+            }
+            quickLog.Close();
+            slowLog.Close();
+            core.Wind.Dispose();
+            TestContext.WriteLine("waits for room: " + quickLog.Counts.LogWaits + " and " + slowLog.Counts.LogWaits);
+            Assert.That((quickLog.Counts.LogWaits, slowLog.Counts.LogWaits > 0), Is.EqualTo((0L, true)), "only the slow disk's log waited");
+            Assert.That(RecordsHash(slow, out _, out long steps), Is.EqualTo(RecordsHash(quick, out _, out _)), "the same records");
+            Assert.That(steps, Is.EqualTo(100));
+        }
+
+        // A log file on a disk that takes 20 ms a write.
+        sealed class SlowFile : FileStream
+        {
+            public SlowFile(string path) : base(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read)
+            {
+            }
+
+            public override void Write(byte[] array, int offset, int count)
+            {
+                Thread.Sleep(20);
+                base.Write(array, offset, count);
+            }
         }
 
         // ---- Arm and disarm ---------------------------------------------------------------------------------------------
