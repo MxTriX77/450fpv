@@ -24,6 +24,8 @@ The pilot, after flying model 113 (ledger P47): "when you grind props they get d
 
 **In short.** The line's soil stops a rotor whole in one pass, and its ESC then feeds a stalled motor 89 A until a coil shorts at 4 s (§1). The real machine does neither. A turning rotor mills only what its motion feeds it and slows under the load, drawing more current the harder it is fed: that is the pilot's overheating. A rotor fed past the hump, or held from the start, stops and is tried three times at a few amps and then left alone: that is the pilot's "out of order". Which rotor goes first follows its load and three drawn numbers (§7).
 
+**Corrected 2026-12-25 (`docs/reviews/w27-dirt.md`).** This note says the motor's heat ends a grind (§2.3, §5.2) and does not count the gap. As flown on the line (model 128) the gap's dirt ends it first: a disc sinking at 0.1 m/s packs its gap after 69 g of crust, 0.64 s in (1.34 s held 20 mm deep), and the packed gap's 1.85 N·m stops the rotor cold. §5.2's times are the heat law's own; they are what ends a grind once unit 1.10a replaces the dirt law. They are also the two-blade sheet's: on three blades `w27_grinding.py` prints 66–73 s where §5.2 has 77–85 s (milling dry crust at 0.1 m/s: 5,140 rpm, 54.7 A).
+
 ## 1. The line as it is (model 124, measured)
 
 `fb --grind-one <surface> <stick> 1 10`: the pilot's setup at 1.7 kg rolled 90° onto its left side, settled 2 s, armed 0.5 s, the stick held 10 s.
@@ -109,6 +111,8 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 **Files:** `Contact/PropStrikes.cs` (the carve branch of `Pass`, lines 533–658; `Grind`; the groove's state), `Contact/ContactSpec.cs` (a switch, the strength's bounds).
 
 ### 2.3 What a grind is, by hand
+
+(On the line the gap's dirt stops these rotors in 0.64–1.34 s: the correction under "In short".)
 
 With the groove a rotor keeps turning and finds its speed where the motor's torque meets the mill's. The fling's torque is ρ·ω·Σ(…)·ż, so it falls as the rotor slows: the mill limits itself, down to the hump (§3.3).
 
@@ -266,7 +270,7 @@ A load under the peak slows the rotor to a steady speed above it. A load over it
 
 (*derived*: the two nodes at a held current and speed; the magnets' and the copper's feedback on the current left out.)
 
-- **"Pretty soon" is 0.5–9 s at the hump from stick 0.4 up and 2–17 s in a hard mill**, a minute or more in a light one.
+- **"Pretty soon" is 0.5–9 s at the hump from stick 0.4 up and 2–17 s in a hard mill**, a minute or more in a light one. (By the heat. On the line's dirt law the gap packs before any time here over 1.3 s: w27-dirt.md §1 and §7.)
 - **H is more forgiving than the line by 3–5 s at stick 0.4, and by nothing at full command.** It is proposed because the class rating is not a failure by its own standard. With the line's rule a coil shorts 40 s into a static full throttle at 60 A, a current under the peak the makers print for the motor (T-Motor's 3115: "Peak Current 64.37A", its duration not printed). If the orchestrator holds H back, H1 stands as built.
 
 **Files:** `Contact/MotorHealth.cs` (the thresholds, lines 272–287; the draw), `Contact/ContactSpec.cs`, `drone.json` (`motors[].internals`: the two insulation notes, the margin's bounds).

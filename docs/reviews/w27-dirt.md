@@ -75,14 +75,14 @@ A blade section at radius r moves at u = ω·r along the tangent. Soil it strike
 | 0.854 | 10.6° | 88.2 | 16.2, 15.9 | 58.4, 10.7 |
 | 0.651 | 13.7° | 67.3 | 16.0, 15.5 | 44.5, 10.6 |
 
-Every direction in that cone has a part along the tangent and none toward the hub. A grain that leaves radius r with no inward speed only moves away from the axis. So the carve's soil passes the motor no nearer than its own inner radius:
+Every direction in that cone has a part along the tangent and none toward the hub. A grain that leaves radius r with no inward speed only moves away from the axis. So the carve's soil passes the motor no nearer than its own inner radius. To meet the can at all, a grain would have to leave within a few degrees of straight inward; the throw lies 90° from that, less the few degrees a swept edge tilts its face (this blade's tip is swept back, which tilts it outward).
 
-| Depth | The carve's inner radius | Clear of the can by | The line's share there |
-|---|---|---|---|
-| 5 mm | 122.0 mm | 103.4 mm | 0.61 % |
-| 20 mm | 107.0 mm | 88.4 mm | 0.71 % |
-| 40 mm | 87.0 mm | 68.4 mm | 0.88 % |
-| 64.4 mm | 62.6 mm | 44.0 mm | 1.18 % |
+| Depth | The carve's inner radius | Clear of the can by | To meet the can, within | The line's share there |
+|---|---|---|---|---|
+| 5 mm | 122.0 mm | 103.4 mm | 8.8° of straight inward | 0.61 % |
+| 20 mm | 107.0 mm | 88.4 mm | 10.0° | 0.71 % |
+| 40 mm | 87.0 mm | 68.4 mm | 12.3° | 0.88 % |
+| 64.4 mm | 62.6 mm | 44.0 mm | 17.3° | 1.18 % |
 
 **The direct share is 0** at every depth short of 108 mm, where the bell itself is in the ground. This holds upright, on a side and on the back: the throw is the blade's, not gravity's. A rotor sunk flat in its own pit throws the soil to the pit's wall; the motor stands in the eye.
 
@@ -93,7 +93,7 @@ What comes back does so by the air, or by the bell's own contact.
 - **Dry soil.** Of the mass abraded from dry clods, 14–27 % is suspension-size dust, under 0.1 mm (Mirzamostafa et al. 1998, wind-tunnel abrasion of Kansas soils). A blade at 60–100 m/s breaks soil harder than saltating sand does, so 20 % is taken with the published range as its bound, and the soil's own silt and clay (1 − `sand_share`, 0.6–0.8) as its ceiling.
 - **Wet soil.** Water films bind grains past w′ = 0.0014·clay² + 0.17·clay, 4.0 % by mass at 20 % clay (Fécan et al. 1999, Eq. 14). The wet sets hold 15.6–23.8 % and the saturated 24.8–57.5 %, which raises the erosion threshold 2.7–4.4 times (Eq. 15). Their carved soil leaves as crumbs and clots. **No dust is taken from a wet or saturated set** (*assumed* from that threshold).
 
-### 3.3 The air's route (*derived*; three named values *assumed*)
+### 3.3 The air's route (*derived*; its named values *assumed*)
 
 All of a carve's dust is taken to pass once through its own rotor's disc, evenly. That is the bound: upright it must come back round with the wash, and on its back the inflow crosses the carve first. The disc moves 537 l/s at the hover (10.6 m/s through 507 cm²).
 
@@ -133,7 +133,7 @@ Grains that turn with the bell are pressed outward at ω²·r: 462 g at a grind'
 
 - **A layer thinner than the gap rides the magnets and touches nothing.** The line has this right.
 - **It stays where it lands.** A cylinder's face gives a grain no push along the axis; the layer's slope of repose would hold 4.9 mm of it at the middle of the 15 mm face, and the gap allows 0.3.
-- **At rest the fines stay too.** Grains under about 30 µm are held to a surface by more than their weight (Geldart's group C, *recalled*). A grain of magnetite stays for good, but a soil holds 0.1–0.2 % of it (*recalled*), a thousandth of a fill in a flight.
+- **At rest the fines stay too.** Grains under about 30 µm are held to a surface by more than their weight (Geldart's group C, *recalled*). A grain of magnetite stays for good, but a soil holds 0.1–0.2 % of it (*recalled*): micrograms in a flight.
 
 ### 4.3 What a full layer drags
 
@@ -180,7 +180,7 @@ That stress also goes with ω². And the gap is not held full: both its ends are
 
 A plastic soil pressed at its own bearing pressure c·N_c enters a slit of width g only to L = N_c·g/2 = **0.77 mm**, whatever its strength (the push c·N_c·g meets the walls' 2·c·L). That is 5 % of the gap's length from a mouth. Pressing does not pack this gap.
 
-Sheared by turning magnets it is different: a soil already yielding across the gap has no yield left along it, and flows through. So a turning rotor with an opening pressed on soft mud pumps mud through its gap and out of the lip's slit.
+Sheared by turning magnets it is different: a soil already yielding across the gap has no yield left along it, and flows through (a yield-stress fluid sheared one way flows the other with no threshold: Ovarlez et al. 2010, *recalled*). So a turning rotor with an opening pressed on soft mud pumps mud through its gap and out of the lip's slit.
 
 ### 5.2 What the load can push in
 
@@ -203,16 +203,21 @@ Loose dirt holds nothing at rest: its drag is the spin's. A full dry gap under g
 
 A plastic soil that fills the gap holds c·A_face·r_s; under the roof, c·(2π/3)(r_o³ − r_i³). The start gives 0.040 N·m past Kt·I0 on Bluejay 0.21, and 0.258 N·m on BLHeli_S 16.7 and Bluejay 0.20.
 
-| Soil, level | c | The gap holds | The roof | A 22 N bell fails it? | The hub's face sinks at 14 / 47 N | Held against |
+| Soil, level | c | The gap holds | The roof | A bell bearing 22 / 49 N fails it? | The hub's face sinks at 14 / 49 N | Held against |
 |---|---|---|---|---|---|---|
-| dirt track, wet | 18.0 kPa | 0.408 N·m | 0.223 | no | 1.1 / 3.8 mm | every start |
-| dirt track, saturated | 9.0 | 0.204 | 0.111 | no | 2.3 / 7.7 | Bluejay 0.21 |
-| dry crust, saturated | 6.0 | 0.136 | 0.074 | no | 3.1 / 10.3 | Bluejay 0.21 |
-| burnt field, saturated | 3.0 | 0.068 | 0.037 | yes | 4.6 / 15.4 | Bluejay 0.21 |
-| meadow sod, saturated | 1.8 | 0.041 | 0.022 | yes | 6.1 / 20.5 | Bluejay 0.21, by 3 % |
-| tilled, saturated | 0.6 | 0.014 | 0.007 | yes | 22.9 / 77.0 | none: every start turns it |
+| dirt track, wet | 18.0 kPa | 0.408 N·m | 0.223 | no / no | 1.1 / 4.0 mm | every start |
+| dirt track, saturated | 9.0 | 0.204 | 0.111 | no / no | 2.3 / 8.0 | Bluejay 0.21 |
+| dry crust, saturated | 6.0 | 0.136 | 0.074 | no / yes | 3.0 / 10.6 | Bluejay 0.21 |
+| burnt field, saturated | 3.0 | 0.068 | 0.037 | yes / yes | 4.6 / 15.9 | Bluejay 0.21 |
+| meadow sod, saturated | 1.8 | 0.041 | 0.022 | yes / yes | 6.1 / 21.2 | Bluejay 0.21, by 3 % |
+| tilled, saturated | 0.6 | 0.014 | 0.007 | yes / yes | 22.8 / 79.7 | none: every start turns it |
 
-The bell's top reaches the soil only when the hub's face is 9.1 mm in, and a stopped prop's blades bear before that. Under the drone's weight that happens on the soft soils alone, whose hold is the least. **The soils stiff enough to hold a rotor do not let the bell in; a stiff mud gets in only by a crash's own force.** Then it holds Bluejay 0.21's start, the ESC tries three times and stops, and the motor is cold: out of order, not failed (D-186).
+The loads: a quarter of the drone's weight, 13.9 N, and that with a rotor's own full thrust pressing it down, 48.7 N (the most a bell can bear at rest; the hub and the shaft's end carry part).
+
+- The bell's top reaches the soil only when the hub's face is 9.1 mm in, and a stopped prop's blades bear before that. Under the drone's weight that happens on tilled soil alone, whose hold is the least.
+- **With a rotor's full thrust pressing it down, the upturned drone takes mud into its low motors on every saturated set but the track.** Turning, they shear it for at most F × 4.05 mm, 0.197 N·m at 48.7 N, and pump it out.
+- **Stopped with it** on crust, yard litter or the burnt field, a rotor is held against Bluejay 0.21's start: the ESC tries three times and stops, and the motor is cold. Out of order, not failed (D-186).
+- A stiffer mud, the track's, gets in only by a crash's own force.
 
 **A wedged grain** (not built). A sand grain locks between two walls only if its long side is within 1/cos(atan μ) of the gap, 0.30–0.35 mm, lying thinner than the gap to have entered. Such a quartz grain crushes at about 9 N (*recalled*, the order of 100 MPa). A turning rotor holds 26.5 J at the hover and crushes it for 0.27 mJ: the grit a pilot hears. At rest it holds 0.084 N·m: one grain holds Bluejay 0.21's start, and BLHeli_S's crushes three. How often one lies so needs a grain-shape count no source gives.
 
@@ -257,7 +262,7 @@ What a rotor carves and a bell scrapes in a crash is the run's. Per unit of it:
 | A turning bell on the ground | packed in 0.1–3 s | dust, as a carve |
 | Wet or saturated ground | the same shares | none by the air; the load's push as §5 |
 
-The review's 97 packed gaps of 128 become none that rub. A rotor that has stopped holds no loose dirt and starts. A plastic soil rammed in by the crash holds it as §5.3's table says.
+The review counted 97 packed gaps of 128. By the law's values none of them rubs: a crash carves grams, and a fill needs kilograms. A rotor that has stopped holds no loose dirt and starts. A plastic soil rammed in by the crash holds it as §5.3's table says.
 
 ### 7.3 The drone on its back under throttle (the pilot's case)
 
@@ -275,7 +280,8 @@ D-186: rotors turning in the ground from the start, from the hover's temperature
 
 - **The motors fail by heat, sooner with more throttle, each by its own feed.** The pilot flies in saturated ground (the saved setup): no dust at all.
 - A bell that bears on the ground adds its scrape's drag and heat, as flown; the gap under that load at most 36 % more (§5.2).
-- **On the line** each gap packs within a second of its bell or its prop meeting the soil (2.43 N·m packed, dirt track, dry), past every torque above. The rotor stops, the start cannot turn it, and the motor stays cold. That is why the pilot's case is red.
+- Under full throttle on saturated ground the low motors do take mud (§5.3): at most 0.197 N·m while they bear, against 1.807 N·m left at full command. Stopped and armed again, they may be held by it. That is 1.10b.
+- **On the line** each gap packs within a second of its bell or its prop meeting the soil (2.43 N·m packed, dirt track, dry), past every torque above. The rotor stops, the start cannot turn it, and the motor stays cold. That is the case's known-red note.
 
 ## 8. Randomness
 
@@ -301,12 +307,12 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 
 | Unit | Files (its fence) | Waits on | Runs beside | Model, tag, format |
 |---|---|---|---|---|
-| **1.10a The gap's dirt: what enters, what it drags** | `Contact/MotorHealth.cs` (`Scrape`, `Carve`, `Share`, `Enter`, the dirt block of `Step`, the class comment), `Contact/ContactSpec.cs` (three shares, a switch), `Log/LogHeader.cs`, `Tests/HeatTests.cs` (two tests), `Tests/HeatScenarios.cs`, `tools/flightbench/GrindCase.cs` (the dirt's column) | **1.6d** (the groove: it holds `Contact/` now, and its tests pin a grind this unit lengthens) | 1.9a, 1.9c, 1.9d, 1.9e, 1.9f | model +1; header tag 55 (the shares, the switch); no step change (the record's dirt mass and drag stay) |
+| **1.10a The gap's dirt: what enters, what it drags** | `Contact/MotorHealth.cs` (`Scrape`, `Carve`, `Share`, `Enter`, the dirt block of `Step`, the class comment), `Contact/ContactSpec.cs` (three shares, a switch), `Log/LogHeader.cs`, `Tests/HeatTests.cs` (two tests), `Tests/HeatScenarios.cs` (the scenarios' "packed" column reads band 8 as before) | **1.6d** (the groove: it holds `Contact/` now, and its tests pin a grind this unit lengthens) | 1.9a, 1.9c, 1.9d, 1.9e, 1.9f | model +1; header tag 55 (the shares, the switch); no step change (the record's dirt mass and drag stay) |
 | **1.10b A plastic soil pressed in by the bell's load** | `Contact/MotorHealth.cs`, `Contact/ContactModel.cs` (the bell pair passes its load and its opening's reach), `Contact/ContactSpec.cs` (a switch), `Tests/BellMudTests.cs` (new) | 1.10a; 1.9d and 1.9f (`ContactModel.cs`) | 1.9b, 1.9c, 1.9e | model +1; the switch in the header's contact entry; no step change |
 
 - **The order in `Contact/`:** the blade at rest (landed, model 128), the groove (1.6d), then **1.10a at once, beside 1.9a**. They meet only in `ContactSpec.cs`'s field list, the header's pins and `known-red.txt`. 1.10a reads the flight's wetting level from the spec, so it needs no change in `PropStrikes.cs` or `ContactModel.cs`; if the level is not there, one argument on each of the two calls.
 - **1.10a lands before 1.9b's proof.** 1.9b must show field soils milled for 10 s with no break, and 1.6d's own test asks for a rotor still turning after 2 s. On the line's dirt both end at 0.64–1.34 s.
-- **Before a build reaches the pilot: 1.10a.** Without it no grind outlasts a second and the upturned motors stay cold. 1.10b may follow the build: it acts on a rotor at rest in mud, and on soft mud under load by at most 0.09 N·m.
+- **Before a build reaches the pilot: 1.10a.** Without it no grind outlasts a second and the upturned motors stay cold. 1.10b may follow the build: it acts on a rotor at rest in mud, and under load by at most F × 4.05 mm (0.089 N·m at 22 N, 0.197 at 48.7 N). It does not change the pilot's case as D-186 states it, rotors turning from the start; it changes what a second arming finds.
 
 ### 1.10a The gap's dirt
 
@@ -370,7 +376,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 ## 12. Sources and proof
 
 - **Published, read here:** Fécan, Marticorena and Bergametti 1999, Annales Geophysicae 17: 149–157 (Eq. 14 and 15, read in the paper); Mirzamostafa, Hagen, Stone and Skidmore 1998, Soil Sci. Soc. Am. J. 62: 1351–1361 (the 14–27 %, from its abstract); the Bagnold number's regimes, 40 and 450 (an encyclopedia's page); EMAX's brushless motor FAQ ("Check for dirt or debris in between the stator and magnets", under a hot motor).
-- **Published, recalled, not read here:** Bagnold 1954, Proc. R. Soc. A 225: 49–63 (the constants 0.042 and 0.32); Wroth and Wood 1978 (a remoulded soil's 1.7 kPa at its liquid limit, the order of the saturated sets); Geldart 1973 (group C); a cohesive powder's flow function of 2–4 (Jenike; Schulze 2008); Rabinowicz's three-body wear coefficients; a quartz grain's crushing stress (McDowell and Bolton 1998; Nakata et al. 2001); soils' magnetic susceptibility (Dearing 1999); Scott 1960 and Onoda and Liniger 1990 (packings 0.64 and 0.55); granular self-diffusion in shear (Savage and Dai 1993); the Taylor–Couette limit 41.2.
+- **Published, recalled, not read here:** Bagnold 1954, Proc. R. Soc. A 225: 49–63 (the constants 0.042 and 0.32); Wroth and Wood 1978 (a remoulded soil's 1.7 kPa at its liquid limit, the order of the saturated sets); Geldart 1973 (group C); a cohesive powder's flow function of 2–4 (Jenike; Schulze 2008); Rabinowicz's three-body wear coefficients; Ovarlez, Barral and Coussot 2010, Nature Materials 9 (a yield-stress fluid under two shears); a quartz grain's crushing stress (McDowell and Bolton 1998; Nakata et al. 2001); soils' magnetic susceptibility (Dearing 1999); Scott 1960 and Onoda and Liniger 1990 (packings 0.64 and 0.55); granular self-diffusion in shear (Savage and Dai 1993); the Taylor–Couette limit 41.2.
 - **Not found:** a published air gap for a 3115-class motor (`drone.json`'s 0.3 mm stays *assumed*); any measurement of soil in a small outrunner's gap.
 - **As the line cites them:** Prandtl's N_c; Archard; `surfaces.json`'s sources.
 - **Pilot:** D-083's words; P26, P47; the saved setup (1.7 kg, severe rain).
@@ -382,7 +388,7 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
     held 20 mm deep: the share 0.71 %, 62 cm³ = 90 g to pack; at 0.1 m/s of feed 46.2 cm³/s, 1.34 s
     dry_crust       0.453 / 1.850             0.272 / 0.942       0.136 / 0.387
     dry_crust     13 N at the hover's  7768 rpm:   5.74 cm³/s scraped, the gap packs in  0.39 s
-      20.0             107.0                        88.4                0.71
+      20.0             107.0                        88.4                         10.0                                       0.71
     the law    the air over the vents 0.4 × 10.6 m/s; past the roof's spokes 0.31; the vents' share of the disc 8.49e-03; the mouth's share of the stack's top 0.22: carried 2.38e-04
     the least 4.22e-09, the law's 2.38e-04, the bound 1.46e-03
     dry_crust        0.80       5.9e-10 /  4.8e-05 /  1.2e-03                     7.1e-03              13.3 kg /    543 g /   90 g
@@ -391,7 +397,7 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
        20            27.35    0.198      10612                 0.087                     0.014                       8.9
   a plastic soil pressed at its own bearing pressure c·N_c enters a slit of width g only to L = N_c·g/2 = 0.77 mm, whatever its strength (c·N_c·g = 2·c·L): 5 % of the gap's length from a mouth
     wet, c ≤ F/(A_top·N_c):  T ≤ F·A_face·r_s/(N_c·A_top) = F × 4.05 mm
-    dirt_track   saturated     9.0     0.204         0.111          no                       2.3 /   7.7                     Bluejay 0.21
+    dirt_track   saturated     9.0     0.204         0.111          no  / no                         2.3 /   8.0                     Bluejay 0.21
     dry_crust    dry         0.449    5140   54.7   66.9   |  0.453    3250 rpm  76.0 A;  1.850   the rotor stops    |     199 /   8.1   0.0257    5035 rpm  55.9 A, no bind       |   66.2- 72.5   76.6     56.8- 62.0   65.3
     dirt_track   saturated   0.449    4550   61.3   92.1   |  0.204    3810 rpm  69.7 A;  0.518    2610 rpm  83.2 A   |  never: no dust            as it mills, no bind           |   41.9- 45.6   48.2    the same
     the most a grind can ask, command 0.405         79.0   2030        7.3-  8.7                9.8                 0.0042, 0.52 %

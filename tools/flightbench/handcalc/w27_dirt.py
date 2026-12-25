@@ -207,11 +207,13 @@ def throw():
     mu = soil("dry_crust")["friction_kinetic"]
     print(f"  dry crust's μ {mu}: the cone is {math.degrees(math.atan(mu)):.0f}° wide. Every direction in it has a part along the tangent and none "
           "toward the hub, so the soil's distance from the axis only grows from the r it was carved at:")
-    print("    depth mm   the carve's inner radius r_m, mm   clear of the can by, mm   the line's share there, %")
+    print("    depth mm   the carve's inner radius r_m, mm   clear of the can by, mm   to meet the can a grain must leave within, ° of straight inward   "
+          "the line's share there, %")
     for depth in (0.005, 0.020, 0.040, 0.0644, 0.100):
         rm = RADIUS - depth
-        print(f"     {depth * 1e3:5.1f}            {rm * 1e3:6.1f}                      {(rm - RC) * 1e3:6.1f}               "
-              f"{line_share(0.5 * (rm + RADIUS) - RC) * 100:5.2f}")
+        print(f"     {depth * 1e3:5.1f}            {rm * 1e3:6.1f}                      {(rm - RC) * 1e3:6.1f}                         "
+              f"{math.degrees(math.asin(RC / rm)):4.1f}                                      {line_share(0.5 * (rm + RADIUS) - RC) * 100:5.2f}")
+    print("  (the throw lies 90° from straight inward, less the few degrees a swept edge tilts its face; this blade's tip is swept back, outward)")
     print(f"  the direct share of a carve's soil into the bell's openings is 0 at every depth short of {(RADIUS - RC) * 1e3:.0f} mm, where the bell "
           "itself is in the ground. What reaches the motor comes by the air, or by the bell's own contact.")
 
@@ -463,20 +465,24 @@ def wet(starts):
     k_roof = 2 * math.pi / 3 * (R_IN ** 3 - JSON_VENT[0] ** 3)
     hub_a = math.pi * HUB_R ** 2
     reach = HUB_H
-    print("    soil, level              c kPa   the gap N·m   the roof N·m   a 22 N bell fails it?   the hub's face sinks at 14 / 47 N, mm   held against")
+    quarter = G.MASS * A.G / 4
+    pressed = quarter + A.k_t(11912 / RPM, 1.0) * (11912 / RPM) ** 2
+    print(f"  the loads: a quarter of the drone's weight, {quarter:.1f} N, and that with a rotor's own full thrust pressing it down, {pressed:.1f} N")
+    print(f"    soil, level              c kPa   the gap N·m   the roof N·m   a bell bearing 22 / {pressed:.0f} N fails it?   the hub's face sinks at {quarter:.0f} / {pressed:.0f} N, mm   held against")
     for name in ("dirt_track", "dry_crust", "yard_litter", "burnt_field", "meadow_sod", "weeds", "tilled"):
         for level in ("wet", "saturated"):
             s = soil(name, level)
             c = s["cohesion_pa"]
             gap_t, roof_t = c * FACE * RS, c * k_roof
-            fails = 22 / a_top > c * N_C
-            sink = [f / hub_a / s["tip_resistance_pa"] * G.Z_REF for f in (14.0, 47.0)]
+            fails = " / ".join("yes" if f / a_top > c * N_C else "no " for f in (22.0, pressed))
+            sink = [f / hub_a / s["tip_resistance_pa"] * G.Z_REF for f in (quarter, pressed)]
             held = [n for n, t in starts.items() if t < gap_t]
-            print(f"    {name:12s} {level:9s}   {c / 1e3:5.1f}     {gap_t:5.3f}         {roof_t:5.3f}          {'yes' if fails else 'no ':3s}                    "
+            print(f"    {name:12s} {level:9s}   {c / 1e3:5.1f}     {gap_t:5.3f}         {roof_t:5.3f}          {fails}                      "
                   f"{sink[0] * 1e3:5.1f} / {sink[1] * 1e3:5.1f}                     {', '.join(held) if held else 'none: every start turns it'}"
                   + (f" (by {(gap_t / starts['Bluejay 0.21'] - 1) * 100:.0f} %)" if held == ['Bluejay 0.21'] and gap_t < 1.1 * starts['Bluejay 0.21'] else ""))
     print(f"  the bell's top reaches the soil only when the hub's face is {reach * 1e3:.1f} mm in (a stopped prop's blades bear before that): under "
-          "the drone's weight on the soft soils alone, whose hold is the least. A stiff mud gets in only by a crash's own force.")
+          "the drone's weight on tilled soil alone, whose hold is the least; with a rotor's full thrust pressing it down, on every saturated set")
+    print(f"  but the track, where the gap's drag is at most F × {k_wet * 1e3:.2f} mm = {k_wet * pressed:.3f} N·m. A stiffer mud gets in only by a crash's own force.")
     return k_wet, k_dry, k_scrape, k_roof
 
 
