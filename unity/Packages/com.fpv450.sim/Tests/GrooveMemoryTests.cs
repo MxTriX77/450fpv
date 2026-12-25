@@ -1,0 +1,595 @@
+using System;
+using Fpv450.Sim.Contact;
+using Fpv450.Sim.Flight;
+using NUnit.Framework;
+
+namespace Fpv450.Sim.Tests
+{
+    // What the groove remembers (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2), against the voxel soil (GrooveSoil): a
+    // whole blade's solid moved by a script over the ground y = 0, a pass every millisecond, each pose cut out of both.
+    public sealed class GrooveMemoryTests
+    {
+        const double R = 0.127;
+        static readonly Double3 Up = new Double3(0, 1, 0), Down = new Double3(0, -1, 0), Face = new Double3(0, 0, 1), Axis = new Double3(1, 0, 0);
+
+        sealed class Mill
+        {
+            public readonly GrooveMemory Memory;
+            public readonly GrooveSoil Soil;
+            public readonly double[] Height;
+            public readonly double Root, Span;
+            public double Tip;
+            public Double3 Hub, Spin;
+            public double V, M, RefV, RefM; // since the last Read: the memory's soil and moment, the voxels'
+
+            /// <summary>The disc on edge, its axis along x, its rim depth (m) under the ground; the voxels' box about it.</summary>
+            public Mill(double depth, double xHalf = 0.03, double yDepth = 0.05, double zHalf = 0.2)
+            {
+                (Height, Root, Span, Tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+                Memory = new GrooveMemory(Height.Length, Tip);
+                Hub = new Double3(0, R - depth, 0);
+                Spin = Axis;
+                Soil = new GrooveSoil(new Double3(-xHalf, -yDepth, -zHalf), new Double3(xHalf, 0, zHalf));
+            }
+
+            public void Cut()
+            {
+                Memory.Cut(GrooveSoil.Sweep(Hub, Spin, Root, Span, Tip), Height, 1, false, out double v, out double m);
+                V += v;
+                M += m;
+                (double rv, double rm) = Soil.Cut(Hub, Spin, Height, Root, Span, Tip);
+                RefV += rv;
+                RefM += rm;
+            }
+
+            /// <summary>The hub moved by d (m) in steps of 0.1 mm at most.</summary>
+            public Mill Move(Double3 d)
+            {
+                int steps = Math.Max(1, (int)Math.Ceiling(d.Length() / 1e-4));
+                for (int k = 0; k < steps; k++)
+                {
+                    Hub = Hub + d * (1.0 / steps);
+                    Cut();
+                }
+                return this;
+            }
+
+            /// <summary>The disc turned about a world axis through its hub by angle (rad) in steps of 1 mrad, the hub moved by slip (m) over it.</summary>
+            public Mill Turn(Double3 about, double angle, Double3 slip = default)
+            {
+                int steps = Math.Max(1, (int)Math.Round(Math.Abs(angle) * 1000));
+                double s = Math.Sin(angle / steps / 2), c = Math.Cos(angle / steps / 2);
+                var q = new Quat(about.X * s, about.Y * s, about.Z * s, c);
+                for (int k = 0; k < steps; k++)
+                {
+                    Spin = q.Rotate(Spin);
+                    Spin = Spin * (1 / Spin.Length());
+                    Hub = Hub + slip * (1.0 / steps);
+                    Cut();
+                }
+                return this;
+            }
+
+            /// <summary>What was cut since the last Read, cm³ and cm⁵ (×1e6, ×1e10), the memory's then the voxels'.</summary>
+            public (double V, double M, double RefV, double RefM) Read(string what)
+            {
+                var r = (V * 1e6, M * 1e10, RefV * 1e6, RefM * 1e10);
+                TestContext.Out.WriteLine($"{what,-34} memory {r.Item1,8:F3} cm³ {r.Item2,9:F3} cm⁵ | voxels {r.Item3,8:F3} cm³ {r.Item4,9:F3} cm⁵ | "
+                    + $"{(r.Item3 > 1e-3 ? r.Item1 / r.Item3 : double.NaN),6:F3} {(r.Item4 > 1e-3 ? r.Item2 / r.Item4 : double.NaN),6:F3}{(Soil.Clipped ? " CLIPPED" : "")}");
+                V = M = RefV = RefM = 0;
+                return r;
+            }
+        }
+
+        // What a phase's soil can be off by for the cells that come in whole at the rim, cm³ (w27_grinding.py's lump, derived there): each
+        // cell the rim crosses puts the cut's edge within half a cell, Δ²/√12 of area (rms); three times that for the √(arc/Δ) of them
+        // along the rim's arc in the soil, 2·R·acos(1 − depth/R), times the run (m) the phase cuts there.
+        public static double Lump(double depth, double run) =>
+            3 * Math.Sqrt(2 * R * Math.Acos(Math.Max(-1, 1 - depth / R)) / GrooveMemory.Cell) * GrooveMemory.Cell * GrooveMemory.Cell / Math.Sqrt(12) * run * 1e6;
+
+        // The run a phase cuts at the rim, m: a sink's or a slide's is the rim cells' own height, a turn's its arm times the angle.
+        const double Rim = 0.002;
+        static double Rolled(double angle) => R * Math.Tan(Math.Abs(angle));
+        static double Turned(double angle, double depth) => Math.Sqrt(R * R - (R - depth) * (R - depth)) * Math.Tan(Math.Abs(angle));
+
+        // A phase's soil and moment against the voxels': within 2 % (the lattice's quadrature of a cut 20 mm deep, the hand's table, and
+        // the voxels' own half a percent) and the rim's lump over the run cut there.
+        static void Held(Clauses c, (double V, double M, double RefV, double RefM) x, double depth, double run, string what)
+        {
+            double lump = Lump(depth, run);
+            c.That(x.V, Is.EqualTo(x.RefV).Within(0.02 * x.RefV + lump), what + ", cm³");
+            c.That(x.M, Is.EqualTo(x.RefM).Within(0.02 * x.RefM + lump * R * R * 1e4), what + ", its moment, cm⁵");
+        }
+
+        // A phase that cuts nothing: none in the voxels (a few of them at most), none in the memory.
+        static void Free(Clauses c, (double V, double M, double RefV, double RefM) x, string what)
+        {
+            c.That(x.RefV, Is.LessThan(0.01), what + ": the voxels, cm³");
+            c.That(x.V, Is.LessThan(0.01), what + ": the memory, cm³");
+        }
+
+        static Mill Sunk(double mm, double xHalf = 0.03, double yDepth = 0.05, double zHalf = 0.2)
+        {
+            var m = new Mill(-0.001, xHalf, yDepth, zHalf);
+            m.Move(Down * (mm / 1e3 + 0.001)).Read($"sunk to {mm} mm");
+            return m;
+        }
+
+        // The lattice's own error. The hand's section 4b emulates the same rule against the solid's integrals over 200 placements: 20 mm
+        // deep a first cut is off by 0.45 % rms, the cut's area by 0.69 %, its ∫y dA by 0.71 % and its ∫|x| dA by 1.23 %; 5 mm deep, two
+        // rows of cells, by 6.27, 3.38, 3.38 and 5.73 %. Here a disc is set into the ground at 60 placements on the lattice, the frame
+        // opened by a graze 0.15 m off, then moved a little along its axis, rolled over the face and turned about the meeting direction,
+        // each from the same cut: each rms within the hand's and half as much again (60 placements against 200). Cells in plain rows
+        // and not laid like bricks read a 5 mm cut's area 10 % off, a row at a time.
+        [Test]
+        public void TheLatticeReadsTheSolidWithinItsQuadrature()
+        {
+            (double[] height, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+            double Past(double r, double x) => r <= x ? 0 : r * r * Math.Acos(x / r) - x * Math.Sqrt(r * r - x * x);
+            string[] names = { "a first cut", "the cut's area (a move along the axis)", "its ∫y dA (a roll over the face)", "its ∫|x| dA (a turn about the meeting direction)" };
+            Clauses.All(c =>
+            {
+                foreach ((double depth, double[] hand) in new[] { (0.02, new[] { 0.45, 0.69, 0.71, 1.23 }), (0.005, new[] { 6.27, 3.38, 3.38, 5.73 }) })
+                {
+                    var rng = new Random(7);
+                    double[] rms = new double[4];
+                    const int n = 60;
+                    for (int k = 0; k < n; k++)
+                    {
+                        double z = depth + (rng.NextDouble() - 0.5) * 0.005, rm = R - z, graze = rng.NextDouble() * 0.0025, off = rng.NextDouble() * 0.02;
+                        double[] got = new double[4];
+                        for (int j = 1; j < 4; j++)
+                        {
+                            var memory = new GrooveMemory(height.Length, tip);
+                            double Cut(Double3 hub, Double3 axis)
+                            {
+                                memory.Cut(GrooveSoil.Sweep(hub, axis, root, span, tip), height, 1, false, out double v, out _);
+                                return v;
+                            }
+                            Cut(new Double3(0, R - 0.0003 - graze, -0.15 - off), Axis);
+                            var at = new Double3(0, R - z, 0);
+                            got[0] = Cut(at, Axis) / GrooveSoil.Solid(RepositoryDrone.Spec(), z).Volume;
+                            if (j == 1) got[1] = Cut(at + Axis * 0.0005, Axis) / (0.0005 * Past(R, rm));
+                            if (j == 2) got[2] = Cut(at, new Double3(Math.Cos(0.002), -Math.Sin(0.002), 0)) / (Math.Tan(0.002) * 2 / 3 * Math.Pow(R * R - rm * rm, 1.5));
+                            if (j == 3) got[3] = Cut(at, new Double3(Math.Cos(0.002), 0, Math.Sin(0.002))) / (Math.Tan(0.002) * (R * R * z - (R * R * R - rm * rm * rm) / 3));
+                        }
+                        for (int j = 0; j < 4; j++) rms[j] += (got[j] - 1) * (got[j] - 1) / n;
+                    }
+                    for (int j = 0; j < 4; j++)
+                    {
+                        TestContext.Out.WriteLine($"{depth * 1e3} mm deep, {names[j]}: rms {Math.Sqrt(rms[j]) * 100:F2} % (the hand {hand[j]:F2} %)");
+                        c.That(Math.Sqrt(rms[j]) * 100, Is.LessThan(1.5 * hand[j]), $"{depth * 1e3} mm deep, {names[j]}: rms, %");
+                    }
+                }
+            });
+        }
+
+        // In the disc's own plane: a sink and a slide pay the solid's soil, the way back none, past the start again; and a slot cut
+        // shallow along a slide, then deepened, pays its deeper part along the same slide (the floor is the depth cut at each place).
+        [Test]
+        public void ASinkAndASlideCutWhatTheSolidDoes()
+        {
+            Clauses.All(c =>
+            {
+                Mill m = Sunk(20, 0.02, 0.03);
+                Held(c, m.Move(Down * 0.005).Read("sink 5 mm"), 0.025, Rim, "a sink of 5 mm");
+                Held(c, m.Move(Face * 0.05).Read("slide 50 mm"), 0.025, Rim, "a slide of 50 mm");
+                Free(c, m.Move(Face * -0.05).Read("back"), "the way back");
+                Held(c, m.Move(Face * -0.03).Read("30 mm past the start"), 0.025, Rim, "past the start");
+                m.Hub = m.Hub + Up * 0.03;
+                m.Cut();
+                m.Hub = m.Hub + Down * 0.03;
+                m.Cut();
+                Free(c, m.Read("out of the soil and back"), "out and back in its slot");
+                m = Sunk(10, 0.02, 0.03);
+                Held(c, m.Move(Face * 0.05).Read("slide 50 mm at 10 mm"), 0.01, Rim, "a slide at 10 mm");
+                Free(c, m.Move(Face * -0.05).Read("back"), "the way back");
+                Held(c, m.Move(Down * 0.01).Read("sink to 20 mm"), 0.02, Rim, "the sink to 20 mm");
+                Held(c, m.Move(Face * 0.05).Read("slide 50 mm at 20 mm"), 0.02, Rim, "the slide again, 10 mm deeper");
+                Free(c, m.Move(Face * -0.05).Read("back"), "the way back");
+            });
+        }
+
+        // Rocked in its slot (±0.05 rad about its hub, rolled over the face or turned about the meeting direction) it cuts its two wedges
+        // and then nothing; sunk 10 mm more it pays the sink (the wedges have cut its flanks already, so less than a plain sink's
+        // 5.5 cm³), and rocked again the deeper part of the wedges alone.
+        [Test]
+        public void ARockedDiscPaysItsWedgesOnceAndTheDeeperPartWhenItSinks()
+        {
+            Clauses.All(c =>
+            {
+                foreach ((string name, Double3 about) in new[] { ("rolled", Face), ("turned", Up) })
+                {
+                    Func<double, double, double> run = (angle, depth) => about.Z != 0 ? Rolled(angle) : Turned(angle, depth);
+                    Mill m = Sunk(20);
+                    Held(c, m.Turn(about, 0.05).Read(name + " +0.05"), 0.02, run(0.05, 0.02), name + ": the first wedge");
+                    Held(c, m.Turn(about, -0.1).Read(name + " -0.10"), 0.02, run(0.05, 0.02), name + ": the second wedge");
+                    Free(c, m.Turn(about, 0.1).Turn(about, -0.1).Turn(about, 0.05).Read(name + " again, to 0"), name + ": rocked again");
+                    Held(c, m.Move(Down * 0.01).Read("sink 10 mm"), 0.03, Rim, name + ": the sink after the rock");
+                    Held(c, m.Turn(about, 0.05).Read(name + " +0.05"), 0.03, run(0.05, 0.03), name + ": the first wedge's deeper part");
+                    Held(c, m.Turn(about, -0.1).Read(name + " -0.10"), 0.03, run(0.05, 0.03), name + ": the second wedge's deeper part");
+                    Free(c, m.Turn(about, 0.1).Read(name + " +0.10"), name + ": rocked again, deeper");
+                }
+            });
+        }
+
+        // Rocking ±0.05 rad while it sinks from 5 to 25 mm at 2 mm a swing (a rotor milling under a shaking drone): every swing pays the
+        // soil the sink brought into the wedge, and the whole is the voxels' within 2 %.
+        [Test]
+        public void RockingWhileItSinksItPaysEverySwing()
+        {
+            Clauses.All(c =>
+            {
+                foreach ((string name, Double3 about) in new[] { ("rolled", Face), ("turned", Up) })
+                {
+                    Mill m = Sunk(5);
+                    m.Turn(about, 0.05, Down * 0.001).Read(name + " 0 to +0.05");
+                    double sum = 0, reference = 0;
+                    for (int k = 1; k <= 10; k++)
+                    {
+                        double depth = 0.006 + 0.002 * k;
+                        var x = m.Turn(about, k % 2 == 1 ? -0.1 : 0.1, Down * 0.002).Read($"{name} swing {k}");
+                        Held(c, x, depth, about.Z != 0 ? Rolled(0.1) : Turned(0.1, depth), $"{name}: swing {k}");
+                        sum += x.V;
+                        reference += x.RefV;
+                    }
+                    c.That(sum, Is.EqualTo(reference).Within(2).Percent, name + ": the ten swings' soil, cm³");
+                    Held(c, m.Turn(about, -0.1).Read(name + " then in place"), 0.026, about.Z != 0 ? Rolled(0.1) : Turned(0.1, 0.026), name + ": then rocked in place");
+                    Free(c, m.Turn(about, 0.1).Read(name + " and back"), name + ": and back");
+                }
+            });
+        }
+
+        // Slid 50 mm, stepped along its axis and slid back beside its slot: it pays the soil between, a part of its kerf for a step under
+        // the blade's height there, the whole kerf beyond; and the step itself, its flat's area times it.
+        [Test]
+        public void BackBesideItsSlotItPaysTheSoilBetween()
+        {
+            Clauses.All(c =>
+            {
+                foreach (double side in new[] { 0.001, 0.004, 0.02 })
+                {
+                    Mill m = Sunk(20, 0.03, 0.03);
+                    Held(c, m.Move(Face * 0.05).Read("out 50 mm"), 0.02, Rim, "the slide out");
+                    Held(c, m.Move(Axis * side).Read($"{side * 1e3} mm along the axis"), 0.02, side, $"the step of {side * 1e3} mm");
+                    Held(c, m.Move(Face * -0.05).Read("back 50 mm"), 0.02, DetMath.Min(side, 0.004), $"back beside the slot, {side * 1e3} mm off");
+                    Held(c, m.Move(Face * -0.03).Read("30 mm past the start"), 0.02, Rim, "past the start");
+                    Held(c, m.Move(Axis * -side).Read("the step back"), 0.02, side, $"the step back of {side * 1e3} mm");
+                }
+            });
+        }
+
+        // Rolled about its hub until its rim leaves the soil (at 0.28 rad from 5 mm deep, 0.57 from 20 mm) and back the same way: the way
+        // out pays the wedge, the way back and every later cycle nothing.
+        [Test]
+        public void RolledOutOfTheSoilAndBackItPaysOnce()
+        {
+            Clauses.All(c =>
+            {
+                foreach ((double mm, double angle) in new[] { (5.0, 0.35), (20.0, 0.65) })
+                {
+                    Mill m = Sunk(mm, 0.11, 0.04);
+                    Held(c, m.Turn(Face, angle).Read($"{mm} mm deep, rolled {angle} rad"), mm / 1e3, Rolled(0.1), $"{mm} mm deep: the way out");
+                    Free(c, m.Turn(Face, -angle).Read("back"), $"{mm} mm deep: the way back");
+                    Free(c, m.Turn(Face, angle).Turn(Face, -angle).Read("out and back again"), $"{mm} mm deep: the second cycle");
+                }
+            });
+        }
+
+        // A roll over the face and a turn about the meeting direction, in place to half a radian in tenths: each tenth the voxels' (the
+        // rim rises out of the soil as the disc rolls, so a roll's tenths fall from 21 to 5.5 cm³; a turn's stay 4.8), and back for nothing.
+        [Test]
+        public void ARollAndATurnInPlaceToHalfARadian()
+        {
+            Clauses.All(c =>
+            {
+                foreach ((string name, Double3 about) in new[] { ("rolled", Face), ("turned", Up) })
+                {
+                    Mill m = Sunk(20, 0.11, 0.05);
+                    for (int k = 0; k < 5; k++)
+                        Held(c, m.Turn(about, 0.1).Read($"{name} {k * 0.1:F1} to {(k + 1) * 0.1:F1} rad"), 0.02, about.Z != 0 ? Rolled(0.1) : Turned(0.1, 0.02), $"{name}: tenth {k + 1}");
+                    Free(c, m.Turn(about, -0.5).Read("back to 0"), name + ": the way back");
+                }
+            });
+        }
+
+        // Circles of the hub, 5 mm in radius, in the plane of its axis and the face's direction, in the disc's own plane and in the
+        // plane of its axis and the way down: the first lap pays the voxels' soil, the second and third nothing.
+        [Test]
+        public void CirclesOfTheHubAreCutOnce()
+        {
+            Clauses.All(c =>
+            {
+                foreach ((string name, Double3 u, Double3 w, double run) in new[] { ("axis and face", Axis, Face, 0.01), ("the disc's plane", Down, Face, Rim), ("axis and down", Axis, Down, 0.01) })
+                {
+                    Mill m = Sunk(20);
+                    const double r = 0.005;
+                    const int n = 400;
+                    for (int lap = 0; lap < 3; lap++)
+                    {
+                        for (int k = 0; k < n; k++)
+                        {
+                            double a0 = 2 * Math.PI * k / n, a1 = 2 * Math.PI * (k + 1) / n;
+                            m.Hub = m.Hub + u * (r * (Math.Cos(a1) - Math.Cos(a0))) + w * (r * (Math.Sin(a1) - Math.Sin(a0)));
+                            m.Cut();
+                        }
+                        var x = m.Read($"{name}: lap {lap + 1}");
+                        if (lap == 0) Held(c, x, 0.025, run, name + ": the first lap");
+                        else Free(c, x, $"{name}: lap {lap + 1}");
+                    }
+                }
+            });
+        }
+
+        // A creep adds up: the same 2 mm of sink, 5 mm of slide, 1 mm along the axis and 0.02 rad of roll in steps of 1 µm and 10 µrad
+        // cut the soil the 0.1 mm and 1 mrad steps do (a move below the numerical touch, 1e-12 m, is left for the next pass, never dropped).
+        [Test]
+        public void ACreepAddsUp()
+        {
+            double[] Run(int fine)
+            {
+                (double[] height, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+                var memory = new GrooveMemory(height.Length, tip);
+                var hub = new Double3(0, R - 0.02, 0);
+                Double3 axis = Axis;
+                var got = new double[4];
+                double Cut()
+                {
+                    memory.Cut(GrooveSoil.Sweep(hub, axis, root, span, tip), height, 1, false, out double v, out _);
+                    return v * 1e6;
+                }
+                Cut();
+                for (int k = 0; k < 20 * fine; k++) { hub = hub + Down * (1e-4 / fine); got[0] += Cut(); }
+                for (int k = 0; k < 50 * fine; k++) { hub = hub + Face * (1e-4 / fine); got[1] += Cut(); }
+                for (int k = 0; k < 10 * fine; k++) { hub = hub + Axis * (1e-4 / fine); got[2] += Cut(); }
+                for (int k = 1; k <= 20 * fine; k++) { double a = 1e-3 * k / fine; axis = new Double3(Math.Cos(a), -Math.Sin(a), 0); got[3] += Cut(); }
+                return got;
+            }
+            double[] coarse = Run(1), creep = Run(100);
+            string[] names = { "2 mm of sink", "5 mm of slide", "1 mm along the axis", "0.02 rad of roll" };
+            Clauses.All(c =>
+            {
+                for (int j = 0; j < 4; j++)
+                {
+                    TestContext.Out.WriteLine($"{names[j]}: {coarse[j]:F4} cm³ in steps of 0.1 mm or 1 mrad, {creep[j]:F4} a hundredth of that a step");
+                    c.That(creep[j], Is.EqualTo(coarse[j]).Within(0.5).Percent, names[j] + " at a creep, cm³");
+                }
+            });
+        }
+
+        // Seeded sequences of mixed motions from 10 mm deep: twelve moves each, drawn among a sink or a rise, a slide, a move along the
+        // axis, a roll and a turn (kept within 2 to 30 mm of depth, ±60 mm of slide, ±8 mm along the axis and ±0.15 rad), one of them a
+        // lift out of the soil and back. The running sums stay with the voxels' within 2 % and the widest move's lump.
+        [Test]
+        public void SeededMixedMotionsCutTheVoxelsSoil([Values(1, 2, 3, 4)] int seed)
+        {
+            var rng = new Random(seed);
+            var m = new Mill(-0.001, 0.035, 0.045, 0.22);
+            double depth = 0.01, slide = 0, side = 0, roll = 0, turn = 0, sum, reference, sumM, referenceM;
+            (sum, sumM, reference, referenceM) = m.Move(Down * 0.011).Read("sink to 10 mm");
+            int lift = rng.Next(3, 12);
+            Clauses.All(c =>
+            {
+                for (int k = 0; k < 12; k++)
+                {
+                    double x = rng.NextDouble() * 2 - 1, to;
+                    string what;
+                    if (k == lift)
+                    {
+                        m.Move(Up * (depth + 0.002)).Move(Down * (depth + 0.002));
+                        what = "out of the soil and back";
+                    }
+                    else switch (rng.Next(5))
+                    {
+                        case 0:
+                            to = Math.Min(0.03, Math.Max(0.002, depth + x * 0.006));
+                            m.Move(Down * (to - depth));
+                            what = $"sink {(to - depth) * 1e3:F1} mm";
+                            depth = to;
+                            break;
+                        case 1:
+                            to = Math.Min(0.06, Math.Max(-0.06, slide + x * 0.03));
+                            m.Move(Face * (to - slide));
+                            what = $"slide {(to - slide) * 1e3:F1} mm";
+                            slide = to;
+                            break;
+                        case 2:
+                            to = Math.Min(0.008, Math.Max(-0.008, side + x * 0.004));
+                            m.Move(Axis * (to - side));
+                            what = $"{(to - side) * 1e3:F1} mm along the axis";
+                            side = to;
+                            break;
+                        case 3:
+                            to = Math.Min(0.15, Math.Max(-0.15, roll + x * 0.08));
+                            m.Turn(Face, to - roll);
+                            what = $"roll {to - roll:F3} rad";
+                            roll = to;
+                            break;
+                        default:
+                            to = Math.Min(0.15, Math.Max(-0.15, turn + x * 0.08));
+                            m.Turn(Up, to - turn);
+                            what = $"turn {to - turn:F3} rad";
+                            turn = to;
+                            break;
+                    }
+                    var got = m.Read(what);
+                    sum += got.V;
+                    sumM += got.M;
+                    reference += got.RefV;
+                    referenceM += got.RefM;
+                    c.That(sum, Is.EqualTo(reference).Within(0.02 * reference + Lump(0.03, Rolled(0.08))), $"move {k + 1}, {what}: the soil so far, cm³");
+                    c.That(sumM, Is.EqualTo(referenceM).Within(0.02 * referenceM + Lump(0.03, Rolled(0.08)) * R * R * 1e4), $"move {k + 1}, {what}: its moment so far, cm⁵");
+                }
+                c.That(m.Soil.Clipped, Is.False, "the voxels' box held every pose");
+                TestContext.Out.WriteLine($"seed {seed}: {sum:F2} cm³ against the voxels' {reference:F2}; moment {sumM:F1} against {referenceM:F1} cm⁵");
+            });
+        }
+
+        // A disc lying flat, its plane 2 mm under the ground: sunk there, slid 10 mm and tilted 0.03 rad about the slide, it cuts the
+        // voxels' soil (the frame's columns then stand upright, and the face clips every run).
+        [Test]
+        public void ADiscLyingFlatCutsWhatTheSolidDoes()
+        {
+            var m = new Mill(0, 0.14, 0.02, 0.16) { Hub = new Double3(0, 0.012, 0), Spin = Up };
+            Clauses.All(c =>
+            {
+                Held(c, m.Move(Down * 0.014).Read("sunk flat, its plane 2 mm under"), 2 * R, 0.002, "sunk flat");
+                Held(c, m.Move(Face * 0.01).Read("slid 10 mm"), 2 * R, 0.004, "slid flat");
+                Free(c, m.Move(Face * -0.01).Read("back"), "the way back");
+                Held(c, m.Turn(Face, 0.03).Read("tilted 0.03 rad"), 2 * R, 0.004, "tilted");
+                c.That(m.Soil.Clipped, Is.False, "the voxels' box held every pose");
+            });
+        }
+
+        // Rolled 0.8 rad over the face from 30 mm deep, the disc then moves 3 mm either way along the frame's axis, sinks 3 mm, slides
+        // 20 mm and comes back: the voxels' soil each time (a column's run is then h/cos 0.8 long, 1.44 of the blade's height).
+        [Test]
+        public void RolledOverItCutsWhatTheSolidDoes()
+        {
+            Clauses.All(c =>
+            {
+                Mill m = Sunk(30, 0.12, 0.06);
+                Held(c, m.Turn(Face, 0.8).Read("rolled 0.8 rad"), 0.03, Rolled(0.1), "rolled 0.8 rad");
+                Held(c, m.Move(Axis * 0.003).Read("3 mm along the frame's axis"), 0.03, 0.003, "3 mm one way along the axis");
+                Held(c, m.Move(Axis * -0.006).Read("6 mm back along it"), 0.03, 0.003, "6 mm the other way");
+                Held(c, m.Move(Down * 0.003).Read("sunk 3 mm"), 0.03, 0.003, "sunk 3 mm, rolled");
+                Held(c, m.Move(Face * 0.02).Read("slid 20 mm"), 0.03, 0.003, "slid 20 mm, rolled");
+                Free(c, m.Move(Face * -0.02).Read("back"), "the way back, rolled");
+            });
+        }
+
+        // A blade taller than the one that cut cuts its own at the same pose (the passes of one step share a pose); a face's far side
+        // ends the soil (a thin skin: the blade's solid between the two chords), and a shape inside the rim is the circle between its
+        // two sides (by hand its area times the blade's height there, 5.16 mm at 0.1 m).
+        [Test]
+        public void TheBladeAndTheFaceSetWhatAPassCuts()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            (double[] height, double root, double span, double tip) = GrooveSoil.Blade(spec);
+            var thin = new double[height.Length];
+            for (int k = 0; k < thin.Length; k++) thin[k] = 0.5 * height[k];
+            var memory = new GrooveMemory(height.Length, tip);
+            GrooveMemory.Sweep at = GrooveSoil.Sweep(new Double3(0, R - 0.02, 0), Axis, root, span, tip);
+            memory.Cut(at, thin, 1, false, out double half, out _);
+            memory.Cut(at, height, 1, false, out double rest, out _);
+            memory.Cut(at, thin, 1, false, out double none, out _);
+            double whole = GrooveSoil.Solid(spec, 0.02).Volume;
+
+            memory = new GrooveMemory(height.Length, tip);
+            at.Far = R - 0.02 + 0.01;
+            memory.Cut(at, height, 1, false, out double skin, out _);
+            double between = whole - GrooveSoil.Solid(spec, 0.01).Volume;
+
+            memory = new GrooveMemory(height.Length, tip);
+            at.Near = 0.09;
+            at.Far = 0.11;
+            at.Inside = true;
+            memory.Cut(at, height, 1, false, out double inside, out double moment);
+            double circle = Math.PI * 0.01 * 0.01 * height[(int)((0.1 - root) / span)];
+            TestContext.Out.WriteLine($"half the height {half * 1e6:F3} cm³, then the whole blade {rest * 1e6:F3} more of {whole * 1e6:F3}, then {none * 1e6:F3}; a skin 10 mm thick {skin * 1e6:F3} "
+                + $"(by hand {between * 1e6:F3}); a shape inside the rim {inside * 1e6:F3} (by hand {circle * 1e6:F3}), its moment {moment * 1e10:F2} cm⁵");
+            Clauses.All(c =>
+            {
+                c.That(half, Is.EqualTo(0.5 * whole).Within(2).Percent, "half the height, m³");
+                c.That(rest, Is.EqualTo(half).Within(1e-6).Percent, "the whole blade's other half at the same pose, m³");
+                c.That(none, Is.Zero, "the thinner blade again: nothing");
+                c.That(skin, Is.EqualTo(between).Within(4).Percent, "a skin's soil ends at its far side, m³");
+                c.That(inside, Is.EqualTo(circle).Within(8).Percent, "a shape inside the rim, m³");
+                c.That(moment, Is.EqualTo(circle * 0.01).Within(10).Percent, "its moment, at 0.1 m, m⁵");
+            });
+        }
+
+        // What the memory does not keep, each with its number.
+        // - The window: 0.32 m about the disc's cut. Slid 0.25 m and back, the first 50 mm of the way back are still held; the rest of
+        //   its first slot has left the window and is paid again, the slide's own kerf over those millimetres.
+        // - The frame: past 60° from its axis a new one holds only the slot the disc stands in. Rolled 1.15 rad from 80 mm deep (its
+        //   rim still in the soil) and back, the way back pays again what the roll cut before the new frame opened (the voxels' say nothing).
+        // - Two runs a column: set down again 10 mm along its axis and back in its first slot, both are held; a third slot between them
+        //   joins the nearer as its first cells are cut, and the soil between those two then reads as cut: the third slot's own
+        //   widening on that side as it sinks in (it pays 3.3 of its 4.7 cm³ here), and all of the way through to the first.
+        [Test]
+        public void WhatTheMemoryForgetsIsNamed()
+        {
+            Clauses.All(c =>
+            {
+                Mill m = Sunk(20, 0.02, 0.03, 0.35);
+                var slid = m.Move(Face * 0.25).Read("slid 0.25 m");
+                Free(c, m.Move(Face * -0.05).Read("50 mm back"), "the window holds the last 50 mm");
+                var back = m.Move(Face * -0.2).Read("the rest of the way back");
+                c.That(back.RefV, Is.LessThan(0.01), "the voxels: the way back is cut");
+                c.That(back.V, Is.GreaterThan(0.05).And.LessThan(slid.V + 0.1), "the memory pays what left its window again, at most the slide's kerf, cm³");
+
+                m = new Mill(-0.001, 0.14, 0.09, 0.14);
+                var sunk = m.Move(Down * 0.081).Read("sunk to 80 mm");
+                var rolled = m.Turn(Face, 1.15).Read("rolled 1.15 rad");
+                Held(c, rolled, 0.02, Rolled(0.1), "the roll past the frame's lean");
+                var home = m.Turn(Face, -1.15).Read("and back");
+                c.That(home.RefV, Is.LessThan(0.01), "the voxels: the way back is cut");
+                c.That(home.V, Is.GreaterThan(0.5 * rolled.V).And.LessThan(1.02 * (rolled.V + sunk.V)), "the memory pays what it cut before its new frame again, the wedge and the first slot at most, cm³");
+
+                m = Sunk(20, 0.03, 0.03);
+                Double3 lift = Up * 0.03;
+                var second = m.Move(lift).Move(Axis * 0.01).Move(lift * -1).Read("set down 10 mm along the axis");
+                Held(c, second, 0.02, 0.01, "a second slot");
+                Free(c, m.Move(lift).Move(Axis * -0.01).Move(lift * -1).Read("back in the first"), "the first slot is held beside the second");
+                Free(c, m.Move(lift).Move(Axis * 0.01).Move(lift * -1).Read("back in the second"), "and the second");
+                var third = m.Move(lift).Move(Axis * -0.005).Move(lift * -1).Read("a third between them");
+                c.That(third.V, Is.GreaterThan(0.5 * third.RefV).And.LessThan(third.RefV), "a third slot pays its soil less its widening toward the run it joins, cm³");
+                var between = m.Move(Axis * -0.005).Read("through the soil to the first");
+                c.That(between.RefV, Is.GreaterThan(1), "the voxels: the soil between the third and the first, cm³");
+                c.That(between.V, Is.LessThan(between.RefV), "the memory reads the soil between two joined runs as cut");
+            });
+        }
+
+        // A pass that stops short cuts its share: undone, cut to 0.4 of what the solid adds and then in full, the second cut meets the
+        // 0.6 left and a third nothing; and an undone pass leaves the soil as it was.
+        [Test]
+        public void AStoppedPassCutsItsShare()
+        {
+            (double[] height, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+            var memory = new GrooveMemory(height.Length, tip);
+            GrooveMemory.Sweep at(double depth, double side) => GrooveSoil.Sweep(new Double3(side, R - depth, 0), Axis, root, span, tip);
+            memory.Cut(at(0.02, 0), height, 1, false, out double first, out _);
+            memory.Cut(at(0.025, 0.001), height, 1, true, out double whole, out double moment);
+            memory.Undo();
+            memory.Cut(at(0.025, 0.001), height, 1, true, out double again, out _);
+            memory.Undo();
+            memory.Cut(at(0.025, 0.001), height, 0.4, false, out _, out _);
+            memory.Cut(at(0.025, 0.001), height, 1, false, out double rest, out double restMoment);
+            memory.Cut(at(0.025, 0.001), height, 1, false, out double none, out _);
+            TestContext.Out.WriteLine($"the first cut {first * 1e6:F3} cm³; the next {whole * 1e6:F4}, undone and cut again {again * 1e6:F4}; cut to 0.4, the rest {rest * 1e6:F4}, then {none * 1e6:F4}");
+            Clauses.All(c =>
+            {
+                c.That(whole, Is.GreaterThan(1e-6), "the pass has soil, m³");
+                c.That(again, Is.EqualTo(whole), "an undone pass's soil is uncut, bit for bit");
+                c.That(rest, Is.EqualTo(0.6 * whole).Within(1e-9).Percent, "a share cut leaves the rest, m³");
+                c.That(restMoment, Is.EqualTo(0.6 * moment).Within(1e-9).Percent, "and its moment, m⁵");
+                c.That(none, Is.Zero, "then nothing");
+            });
+        }
+
+        // The memory allocates nothing once built, over sinks, slides, tilts, a new frame, a window that moves and undone passes.
+        [Test]
+        public void CuttingAllocatesNothing()
+        {
+            (double[] height, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+            var memory = new GrooveMemory(height.Length, tip);
+            long bytes = 0;
+            double soil = 0;
+            for (int k = 0; k < 6000; k++)
+            {
+                double t = k % 3000 / 1000.0, roll = 1.2 * Math.Sin(2 * t);
+                var hub = new Double3(0.002 * Math.Sin(7 * t), R - 0.02 * Math.Min(1, 5 * t), 0.2 * t);
+                GrooveMemory.Sweep s = GrooveSoil.Sweep(hub, new Double3(Math.Cos(roll), -Math.Sin(roll), 0), root, span, tip);
+                long before = AllocProbe.Before();
+                memory.Cut(s, height, 1, true, out double v, out _);
+                if (k % 7 == 0) memory.Undo();
+                long grew = AllocProbe.After(before);
+                if (k >= 3000) bytes += grew;
+                soil += v;
+            }
+            Assert.That(soil, Is.GreaterThan(1e-4), "it cuts, m³");
+            Assert.That(bytes, Is.Zero, "0 B a pass" + AllocProbe.Report());
+        }
+    }
+}
