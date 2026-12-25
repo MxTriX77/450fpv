@@ -95,13 +95,16 @@ namespace Fpv450.Sim.Flight
         /// A host's text as the log holds it: "unknown" for none; "withheld" for one longer than MaxText or holding a path's
         /// separator, the machine's name or the user's (of three letters or more, any case).
         /// </summary>
-        public static string Clean(string text)
+        public static string Clean(string text) => Clean(text, MachineName(), UserName());
+
+        /// <summary>The same with the machine's name and the user's given (null for none).</summary>
+        public static string Clean(string text, string machine, string user)
         {
             if (string.IsNullOrEmpty(text)) return Unknown;
             if (text == Unknown || text == Spin) return text; // the core's own texts, the same on every machine (the pin's)
             if (text.Length > MaxText || text.IndexOf('/') >= 0 || text.IndexOf('\\') >= 0) return Withheld;
             if (text.StartsWith(Park + ",", StringComparison.Ordinal)) return text; // the core's own too (FlightPacing.Name)
-            if (Holds(text, MachineName()) || Holds(text, UserName())) return Withheld;
+            if (Holds(text, machine) || Holds(text, user)) return Withheld;
             return text;
         }
 

@@ -270,8 +270,8 @@ namespace Fpv450.Sim.Tests
             Assert.That((f.Lags.Count, f.Lags.Overruns), Is.EqualTo(((long)Steps, 0L)));
         }
 
-        // The log holds the policy's name as the core made it, on any machine: a machine or a user named like a word of it
-        // would otherwise have it withheld (HostState.Clean); a path under it still is.
+        // The log holds the policy's name as the core made it, on any machine: a machine or a user named like a word of it would
+        // otherwise have it withheld (HostState.Clean), as a host's own text with that word still is; so is a path under it.
         [Test]
         public void TheLogHoldsThePolicysName()
         {
@@ -279,7 +279,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(name, Is.EqualTo("park, waits from 560 us, spin 80 us"));
             Assert.That(name.Length, Is.LessThanOrEqualTo(HostState.MaxText));
             Assert.That(HostState.Clean(name), Is.EqualTo(name));
-            Assert.That(HostState.Clean(HostState.Spin), Is.EqualTo(HostState.Spin));
+            Assert.That(HostState.Clean(name, "WAITS", "park"), Is.EqualTo(name), "a machine named waits, a user named park");
+            Assert.That(HostState.Clean(HostState.Spin, "spin", "spin"), Is.EqualTo(HostState.Spin));
+            Assert.That(HostState.Clean("it waits", "WAITS", null), Is.EqualTo(HostState.Withheld), "that machine's name in a host's text");
             Assert.That(HostState.Clean("park, C:\\Users\\someone"), Is.EqualTo(HostState.Withheld));
             Assert.That(FlightPacing.Park(new VirtualHost(), -5).SpinUs, Is.Zero, "no spin under none");
         }
