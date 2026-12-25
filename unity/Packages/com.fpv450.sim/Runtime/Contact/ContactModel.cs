@@ -304,6 +304,7 @@ namespace Fpv450.Sim.Contact
         readonly StaticContact[] _gate = new StaticContact[Buffer]; // a disc's bounding sphere's contacts, while the ring queries
 
         // The soil (surfaces.json at the flight's moisture), or null without the table.
+        readonly Moisture _moisture;
         readonly Skid[] _skids;         // by corner
         readonly SoilSet[] _soil;       // world surface id → its set
         readonly Row[] _surfaceRow;     // world surface id → its friction as a rigid ground
@@ -441,6 +442,7 @@ namespace Fpv450.Sim.Contact
             FlightRandom random = null, double dt = FlightCore.Dt)
         {
             _stroke = stroke;
+            _moisture = moisture;
             _dt = _pass = dt;
             _spec = (spec ?? throw new ArgumentNullException(nameof(spec))).Clone();
             _passUnits = SubSteps;
@@ -884,7 +886,7 @@ namespace Fpv450.Sim.Contact
             for (int i = 0; i < _bellOf.Length; i++) _bellOf[i] = -1;
             for (int c = 0; c < 4; c++) _bellOf[_bells.Shape(c)] = c;
             // The motors' heat and dirt (p7f-damage 1.6b): stepped by the bells' Finish, fed by their scrapes and the strikes' carves.
-            if (_spec.MotorHeat) _health = _bells.Health = new MotorHealth(_spec, propulsion, _bells, random);
+            if (_spec.MotorHeat) _health = _bells.Health = new MotorHealth(_spec, propulsion, _bells, random, _moisture);
             // The shafts and bearings (p7f-damage 1.6): the bells' and the resting blades' loads, the strikes' (PropStrikes).
             if (!_spec.MotorShaft || spec.Rotor == null) return;
             _shafts = new MotorShaft(_spec, propulsion, spec, _bells, random);
