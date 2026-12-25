@@ -109,7 +109,7 @@ Checked against the geometry itself (the swept solid's own volume, *derived*):
 | rolled 30–62° | along the face | 12–34 % over |
 | rolled 30–62° | back across the face | 0.4 to 3 times, on under 1.2 cm³ over 2 mm |
 
-A shortened blade's slide and tilt still count as the whole rotor's (named, not built).
+Two limits, named and not built: a shortened blade's slide and tilt still count as the whole rotor's, and a disc sunk past its hub (lying flat in the soil) pays a tilt about the face's direction by its cut's centroid alone, so nothing where it is wholly in, against 26 cm³ for 0.02 rad about the other axis.
 
 **The tests' 10 % on speed and current is a motor's drawn spread,** not a tolerance on the law. Seed 1's front-left motor winds 106–108 mΩ against the table's 96. Over 16 seeds the rotor turns −8.1 to +3.0 % off the hand's speed and draws −2.3 to +7.4 % off its current (*measured* on the sim). The passes' own soil and work are held to 5 % and less.
 
