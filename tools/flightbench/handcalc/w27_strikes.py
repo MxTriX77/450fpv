@@ -1,0 +1,617 @@
+"""Hand numbers for w27-pilot-flight 1.9 and its stones: what breaks a blade (docs/reviews/w27-strikes.md).
+
+It prints every number the note states and every literal the units' tests assert, from drone.json, surfaces.json and
+physics_materials.json as they are, and from Bluejay 0.21.0's timing (the note's section 6 gives each source line):
+
+  1. the blade's sections: strengths, bending diffusivities, its first modes;
+  2. the reach law, M(x) = F * min(x, l(tau)), against a beam flown by hand (explicit finite differences);
+  3. the strength at a strike's rate;
+  4. each strike kind's contact time, reach and regime, and the moment the line's steady law puts on the root;
+  5. the stones: what one does at each station and speed, how often a grind meets one, what the tips lose;
+  6. the wall: the elastic flap's limit, the passes at 10 m/s and the graze, the thrust left;
+  7. a jam against the firmware's zero-cross timeout: the register, the wait, the rotor's turn from rest.
+
+It flies nothing and is no part of the sim. Labels: published (P), measured (M), derived (D), assumed (A).
+
+    python tools/flightbench/handcalc/w27_strikes.py [--beam]     # --beam adds the two long beam runs (about 20 s)
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import air as A          # noqa: E402  drone.json's motor and props
+
+SPEC = A.SPEC
+SURF = json.loads((A.ROOT / "assets-src/surfaces.json").read_text(encoding="utf-8"))
+MATS = json.loads((A.ROOT / "assets-src/physics_materials.json").read_text(encoding="utf-8"))
+RPM = A.RPM
+BL = {k: v["value"] for k, v in SPEC["props"]["blade"].items() if isinstance(v, dict) and "value" in v}
+RADIUS = A.PROPS["diameter_m"] / 2
+BLADES = A.PROPS["blades"]
+XS, CHORD, THICK, FILL = BL["stations_r_over_r"], BL["chord_m"], BL["thickness_m"], BL["fill"]
+N = len(XS)
+SPAN = XS[1] - XS[0]                    # r/R a station
+DX = SPAN * RADIUS                      # m a station
+E, SIGMA_F, SIGMA_C, RHO, GC = (BL["flexural_modulus_pa"], BL["flexural_strength_pa"], BL["crush_strength_pa"],
+                                BL["density_kg_m3"], BL["fracture_energy_j_per_m2"])
+LIMIT = BL["proportional_limit"]
+FORM = 0.7                              # A: ContactSpec.SectionForm
+FLAP_HZ, SOUTHWELL = 150.0, 1.193       # A, P: ContactSpec.FlapFrequency, FlapSouthwell
+POISSON = 0.35                          # A: glass-filled PA66's, inside the makers' 0.35-0.40 (new: ContactSpec.BladePoisson)
+RATE_SLOPE = 0.11                       # P for PA6-GF30 conditioned (Pascu and Stefanoaea 2025), A for this blade: strength a decade
+RATE_REFERENCE = 0.01 / 60              # P: ISO 178's 1 % a minute, the rate of the sheet's 205 MPa
+FOLD_GROWTH = 4.0                       # A: the e-folds of a pulse buckle that fold a blade (new: ContactSpec.FoldGrowth)
+RATE_CAP = 2.0                          # A: the fastest rate read, +97 % at 150 /s (Khapra et al. 2024)
+KT, R_MOTOR, I0 = A.KT, A.R_MOTOR, A.I0
+J_ROTOR = A.MOTOR["rotor_inertia_kg_m2"]["value"]
+POLE_PAIRS = A.MOTOR["magnet_poles"]["value"] // 2
+PARTICLE = SURF["constants"]["particle_density_kg_m3"]["value"]
+MASONRY = MATS["materials"]["masonry"] if "materials" in MATS else MATS["masonry"]
+
+AREA = [FILL[k] * CHORD[k] * THICK[k] for k in range(N)]
+M_EDGE = [FORM * SIGMA_F * THICK[k] * CHORD[k] ** 2 / 6 for k in range(N)]
+M_FLAT = [FORM * SIGMA_F * CHORD[k] * THICK[k] ** 2 / 6 for k in range(N)]
+EI_EDGE = [FORM * E * THICK[k] * CHORD[k] ** 3 / 12 for k in range(N)]
+EI_FLAT = [FORM * E * CHORD[k] * THICK[k] ** 3 / 12 for k in range(N)]
+DIFF_EDGE = [math.sqrt(EI_EDGE[k] / (RHO * AREA[k])) for k in range(N)]     # a = sqrt(EI / rho A), m2/s
+DIFF_FLAT = [math.sqrt(EI_FLAT[k] / (RHO * AREA[k])) for k in range(N)]
+MASS = [RHO * AREA[k] * DX for k in range(N)]
+C_BAR = math.sqrt(E / RHO)
+C_SHEAR = math.sqrt(E / (2 * (1 + POISSON)) / RHO)
+STRAIN = SIGMA_F / E                    # the elastic line's strain at the break
+
+
+def station(r):
+    k = int((r / RADIUS - (XS[0] - SPAN / 2)) / SPAN)
+    return max(0, min(N - 1, k))
+
+
+WAVE_EDGE = [EI_EDGE[k] ** 0.375 * (RHO * AREA[k]) ** 0.125 for k in range(N)]   # a bending wave's moment grows as EI^3/8 (rho A)^1/8
+WAVE_FLAT = [EI_FLAT[k] ** 0.375 * (RHO * AREA[k]) ** 0.125 for k in range(N)]
+
+
+def reach(k, tau, edge, ks=None):
+    """The arm a load of tau seconds at station ks can bend station k over, m: at the struck section sqrt(2 a tau / pi)
+    (under the section's own shear crossing time, its depth over the shear wave's speed, the same impulse spread over that
+    time), and inboard that times the sections' wave ratio (the taper: a bending wave's moment into a stiffer section)."""
+    ks = k if ks is None else ks
+    a = DIFF_EDGE[ks] if edge else DIFF_FLAT[ks]
+    floor = (CHORD[ks] if edge else THICK[ks]) / C_SHEAR
+    wave = WAVE_EDGE if edge else WAVE_FLAT
+    return math.sqrt(2 * a / math.pi) * tau / math.sqrt(max(tau, floor)) * wave[k] / wave[ks]
+
+
+def rate(tau):
+    """The strengths' factor at a load of tau seconds: 1 + 0.11 a decade of strain rate over ISO 178's, 1 to 2."""
+    if not tau < float("inf"):
+        return 1.0
+    return max(1.0, min(RATE_CAP, 1 + RATE_SLOPE * math.log10(STRAIN / tau / RATE_REFERENCE)))
+
+
+def breaks(tip, r_strike, fe, ff, tau, share=None, steady=False):
+    """PropStrikes.Breaks with the reach and the rate: the first station inward of r_strike whose moment passes its
+    strength; (station or -1, the largest share met). steady: the line's law (the whole arm, the static strength)."""
+    phi = 1.0 if steady else rate(tau)
+    worst = 0.0
+    ks = station(r_strike)
+    for k in range(N - 1, -1, -1):
+        x = XS[k] * RADIUS
+        if not x < r_strike or not XS[k] < tip:
+            continue
+        chi = 1.0 if share is None else share[k]
+        arm = r_strike - x
+        arm_e = arm if steady else min(arm, reach(k, tau, True, ks))
+        arm_f = arm if steady else min(arm, reach(k, tau, False, ks))
+        s = max(fe * arm_e / (M_EDGE[k] * phi * chi * chi) if chi > 0 else 0, ff * arm_f / (M_FLAT[k] * phi * chi) if chi > 0 else 0)
+        if s > 1:
+            return k, s
+        worst = max(worst, s)
+    return -1, worst
+
+
+def first_mode(ei, load_at=None):
+    """Rayleigh's quotient on the static shape under a tip force: the cantilever's first frequency, Hz (non-rotating)."""
+    root = (XS[0] - SPAN / 2) * RADIUS
+    xs = [XS[k] * RADIUS for k in range(N)]
+    tip = RADIUS
+    slope, w, ws, prev = 0.0, 0.0, [], root
+    for k in range(N):
+        curv = (tip - xs[k]) / ei[k]
+        step = xs[k] - prev
+        w += slope * step + 0.5 * curv * step * step
+        slope += curv * step
+        ws.append(w)
+        prev = xs[k]
+    w_tip = w + slope * (tip - prev)
+    return math.sqrt(w_tip / sum(MASS[k] * ws[k] ** 2 for k in range(N))) / (2 * math.pi), 1 / w_tip
+
+
+def beam(ei, k_load, force, tau, seconds, dt):
+    """The blade as 40 lumped masses on bending springs, clamped at its root, a force at station k_load for tau seconds:
+    each station's peak bending moment over the run (explicit central differences)."""
+    n = N
+    w = [0.0] * (n + 2)          # w[0] the clamp, w[i + 1] station i
+    v = [0.0] * (n + 2)
+    peak = [0.0] * n
+    inv = [0.0] + [1 / (MASS[k] * (0.5 if k == n - 1 else 1)) for k in range(n)]
+    eis = [ei[0]] + list(ei)     # the clamp's spring is the root station's
+    m = [0.0] * (n + 2)
+    steps = int(seconds / dt)
+    load = int(tau / dt)
+    d2 = DX * DX
+    for s in range(steps):
+        m[0] = eis[0] * 2 * w[1] / d2
+        for i in range(1, n):
+            m[i] = eis[i] * (w[i - 1] - 2 * w[i] + w[i + 1]) / d2
+        m[n] = 0.0
+        m[n + 1] = 0.0
+        for i in range(1, n + 1):
+            f = -(m[i - 1] - 2 * m[i] + m[i + 1]) / DX
+            if i == k_load + 1 and s < load:
+                f += force
+            v[i] += f * inv[i] * dt
+        for i in range(1, n + 1):
+            w[i] += v[i] * dt
+        for k in range(n):
+            a = abs(m[k + 1])
+            if a > peak[k]:
+                peak[k] = a
+    return peak
+
+
+def sections():
+    print("1. The blade's sections (drone.json's props.blade; D unless marked)")
+    print(f"  {BLADES} blades, R {RADIUS * 1e3:.1f} mm, {N} stations of {DX * 1e3:.3f} mm; E {E / 1e9:.1f} GPa, σ_f {SIGMA_F / 1e6:.0f} MPa, "
+          f"σ_c {SIGMA_C / 1e6:.0f} MPa, ρ {RHO:.0f} kg/m³ (P: BASF Ultramid A3WG6, conditioned); the section's form {FORM} (A)")
+    print(f"  the bar wave √(E/ρ) {C_BAR:.0f} m/s; the shear wave √(G/ρ) {C_SHEAR:.0f} m/s at ν {POISSON} (A); the strain at the break σ_f/E {STRAIN * 100:.2f} %")
+    print(f"  {'r/R':>6} {'r mm':>6} {'c mm':>6} {'t mm':>5} {'A mm²':>6} {'M_e N·m':>8} {'M_f N·m':>8} {'a_e m²/s':>9} {'a_f m²/s':>9} {'c/c_s µs':>9}")
+    for k in (0, 5, 12, 17, 22, 26, 30, 32, 34, 35, 36, 37, 38, 39):
+        print(f"  {XS[k]:6.3f} {XS[k] * RADIUS * 1e3:6.1f} {CHORD[k] * 1e3:6.2f} {THICK[k] * 1e3:5.2f} {AREA[k] * 1e6:6.2f} {M_EDGE[k]:8.2f} "
+              f"{M_FLAT[k]:8.3f} {DIFF_EDGE[k]:9.2f} {DIFF_FLAT[k]:9.3f} {CHORD[k] / C_SHEAR * 1e6:9.1f}")
+    fe, ke = first_mode(EI_EDGE)
+    ff, kf = first_mode(EI_FLAT)
+    print(f"  one blade {sum(MASS) * 1e3:.2f} g; first modes at rest (Rayleigh on the tip-load shape): flatwise {ff:.0f} Hz "
+          f"(ContactSpec.FlapFrequency {FLAP_HZ:.0f}, A), edgewise {fe:.0f} Hz; periods {1e3 / ff:.1f} and {1e3 / fe:.2f} ms")
+    print(f"  the tip's static stiffness: flatwise {kf:.0f} N/m, edgewise {ke:.0f} N/m")
+    return fe, ff
+
+
+def reach_law(long_runs):
+    print("\n2. The reach: a load of τ seconds bends a section over the arm min(x, ℓ), ℓ = √(2aτ/π)·Z/Z_s (D: the free end's impulse,")
+    print("   M = P·√(2a/(πt))·sin(x²/4at) on a uniform beam; Z = EI^⅜·(ρA)^⅛, a bending wave's moment into a stiffer section, s the")
+    print("   struck one); under the section's shear crossing time c/c_s, ℓ = √(2a/π)·τ/√(c/c_s)·Z/Z_s")
+    print(f"  {'τ':>9} {'ℓ_e at 0.90 R':>14} {'ℓ_e at 0.50 R':>14} {'ℓ_f at 0.90 R':>14} {'ℓ_f at 0.50 R':>14} {'rate φ':>7}")
+    for tau in (5e-6, 10e-6, 30e-6, 100e-6, 300e-6, 1e-3, 3e-3, 10e-3):
+        print(f"  {tau * 1e6:7.0f} µs {reach(35, tau, True) * 1e3:11.1f} mm {reach(17, tau, True) * 1e3:11.1f} mm "
+              f"{reach(35, tau, False) * 1e3:11.1f} mm {reach(17, tau, False) * 1e3:11.1f} mm {rate(tau):7.2f}")
+    arm = (XS[35] - XS[0]) * RADIUS
+    print(f"  the reach meets the root from 0.90 R ({arm * 1e3:.0f} mm) at τ = πL²/2a: edgewise {math.pi * arm * arm / (2 * DIFF_EDGE[10]) * 1e3:.2f} ms, "
+          f"flatwise {math.pi * arm * arm / (2 * DIFF_FLAT[10]) * 1e3:.1f} ms (a at 0.34 R)")
+    print("  the beam by hand (40 masses, clamped root, 100 N at 0.90 R): each station's peak moment, the beam's over the law's, N·m")
+    runs = [(True, 30e-6, 0.4e-3, 0.05e-6), (True, 100e-6, 0.8e-3, 0.05e-6), (False, 100e-6, 1.5e-3, 0.2e-6)]
+    if long_runs:
+        runs += [(True, 300e-6, 2.0e-3, 0.05e-6), (True, 1e-3, 3.0e-3, 0.05e-6), (False, 1e-3, 8.0e-3, 0.2e-6)]
+    for edge, tau, seconds, dt in runs:
+        peak = beam(EI_EDGE if edge else EI_FLAT, 35, 100.0, tau, seconds, dt)
+        cells = []
+        worst = least = 1.0
+        for k in (33, 31, 28, 24, 17, 10, 0):
+            x = (XS[35] - XS[k]) * RADIUS
+            law = 100.0 * min(x, reach(k, tau, edge, 35))
+            cells.append(f"{x * 1e3:.0f} mm {peak[k]:.2f}/{law:.2f}")
+            worst, least = max(worst, peak[k] / law), min(least, peak[k] / law)
+        print(f"    {'edgewise' if edge else 'flatwise'}, τ {tau * 1e6:5.0f} µs: " + ", ".join(cells) + f"; the beam over the law ×{least:.2f} to ×{worst:.2f}")
+
+
+def kinds(fe1, ff1):
+    print("\n4. Each strike kind's time, reach and regime at the hover's 7,768 rpm (the line's steady law beside it)")
+    w = 7768 / RPM
+    rows = []
+    k = 35
+    u = w * XS[k] * RADIUS
+    # a 3.5 mm stone, crush regime
+    ms = PARTICLE * math.pi * 0.0035 ** 3 / 6
+    f_stone = SIGMA_C * THICK[k] * 0.0035
+    rows.append(("a 3.5 mm stone (0.06 g)", f_stone, ms * u / f_stone, True))
+    ms11 = PARTICLE * math.pi * 0.011 ** 3 / 6
+    f11 = SIGMA_C * THICK[k] * 0.011
+    rows.append(("an 11 mm stone (1.85 g)", f11, ms11 * u / f11, True))
+    rows.append(("a crown twig, 7.5 mm", None, 0.0075 / u, True))
+    rows.append(("a stalk or stem, 4 mm", None, 0.004 / u, True))
+    rows.append(("a rod or wire inside the rim, 6 mm", SIGMA_C * THICK[k] * 0.006, CHORD[k] / u, True))
+    rows.append(("a branch or pole inside the rim, 30 mm", SIGMA_C * THICK[k] * 0.030, CHORD[k] / u, True))
+    alpha = math.acos(120.0 / 127.0)
+    rows.append(("a wall or slab past the tip, 7 mm in", SIGMA_C * AREA[station(0.120)], alpha / w, True))
+    rows.append(("soil carved, 20 mm deep", None, 2 * math.acos(107.0 / 127.0) / w, True))
+    rows.append(("the slap over a pitched face", None, 0.25 / ff1, False))
+    rows.append(("a blade at rest, a held blade's plough", None, float("inf"), True))
+    arm = (XS[k] - XS[0]) * RADIUS
+    print(f"  {'kind':<40} {'τ':>9} {'ℓ mm':>7} {'φ':>5} {'regime':<34} {'the root: steady, with the reach':>32}")
+    for name, force, tau, edge in rows:
+        l = reach(k, tau, edge) if tau < 1 else float("inf")
+        lroot = reach(0, tau, edge, k) if tau < 1 else float("inf")
+        depth = CHORD[k] if edge else THICK[k]
+        regime = "local: a nick or a chip at the edge" if l < depth else "partial: the moment peaks ℓ inboard" if l < arm else "steady: the whole arm"
+        root = "" if force is None else f"{force * arm:6.1f}, {force * min(arm, lroot):6.1f} of {M_EDGE[0] * rate(tau):5.1f} N·m"
+        ts = "held" if tau > 1 else f"{tau * 1e6:6.0f} µs" if tau < 1e-3 else f"{tau * 1e3:6.2f} ms"
+        ls = "all" if l > 1 else f"{l * 1e3:7.1f}"
+        print(f"  {name:<40} {ts:>9} {ls:>7} {rate(tau):5.2f} {regime:<34} {root:>32}")
+
+
+def stone_at(k, w_stone, omega, share=1.0):
+    """A stone of diameter w_stone met by station k's leading edge at omega: force, time, what it does."""
+    u = omega * XS[k] * RADIUS
+    ms = PARTICLE * math.pi * w_stone ** 3 / 6
+    crush0 = SIGMA_C * THICK[k] * w_stone
+    phi = rate(max(ms * u / crush0, CHORD[k] / C_SHEAR))
+    crush = crush0 * phi
+    elastic = u * math.sqrt(E * w_stone * ms)
+    if elastic < crush:
+        force, tau, mode = elastic, math.pi * math.sqrt(ms / (E * w_stone)), "bounce"
+    else:
+        force, tau, mode = crush, ms * u / crush, "notch"
+    notch = 0.5 * ms * u * u / crush if mode == "notch" else 0.0
+    return u, ms, force, tau, mode, notch, phi
+
+
+def stones():
+    print("\n5. The stones (surfaces.json: stone_fraction, stone_diameter_m; quartz 2,650 kg/m³)")
+    speeds = [(3070, "milling at 0.3 m/s"), (5315, "milling at 0.1 m/s"), (7768, "the hover"), (11912, "full throttle")]
+    for w_stone in (0.0035, 0.011):
+        ms = PARTICLE * math.pi * w_stone ** 3 / 6
+        print(f"  a {w_stone * 1e3:.1f} mm stone, {ms * 1e3:.3f} g, met at a station's outer edge (the next station inward the first that can break):")
+        print(f"    {'rpm':>6} {'r/R':>6} {'u m/s':>6} {'F N':>6} {'τ µs':>6} {'ℓ_e mm':>7} {'the line: steady':>22} {'with the reach and rate':>26} {'notch mm':>9}")
+        for rpm, label in speeds:
+            omega = rpm / RPM
+            for k in (39, 38, 37, 36, 34, 30, 22):
+                u, ms, force, tau, mode, notch, phi = stone_at(k, w_stone, omega)
+                r_s = (XS[k] + SPAN / 2) * RADIUS
+                old, old_share = breaks(1.0, r_s, force / phi if mode == "notch" else force, 0, tau, steady=True)
+                new, new_share = breaks(1.0, r_s, force, 0, tau)
+                olds = f"breaks at {XS[old] * RADIUS * 1e3:5.1f} mm" if old >= 0 else f"holds, {old_share:4.2f}"
+                news = f"chips at {XS[new] * RADIUS * 1e3:5.1f} mm" if new >= 0 else f"{mode}, {new_share:4.2f}"
+                print(f"    {rpm:6d} {XS[k]:6.3f} {u:6.1f} {force:6.0f} {tau * 1e6:6.1f} {reach(k, tau, True) * 1e3:7.2f} {olds:>22} {news:>26} {notch * 1e3:9.3f}")
+    # The zone a stone chips, by speed: the innermost station whose own hit breaks a station.
+    print("  the tip a stone can take (the innermost station a hit at its outer edge breaks inward of), and the mass and pull it leaves:")
+    for w_stone in (0.0035, 0.011):
+        for rpm, label in speeds:
+            omega = rpm / RPM
+            inner = None
+            for k in range(N - 1, 0, -1):
+                u, ms, force, tau, mode, notch, phi = stone_at(k, w_stone, omega)
+                new, _ = breaks(1.0, (XS[k] + SPAN / 2) * RADIUS, force, 0, tau)
+                if new < 0:
+                    break
+                inner = new
+            if inner is None:
+                print(f"    {w_stone * 1e3:4.1f} mm at {rpm:5d} rpm ({label}): none, the tip station holds")
+                continue
+            lost = sum(MASS[k] for k in range(inner, N)) - 0.5 * MASS[inner]
+            moment = sum(MASS[k] * XS[k] * RADIUS for k in range(inner, N)) - 0.5 * MASS[inner] * XS[inner] * RADIUS
+            print(f"    {w_stone * 1e3:4.1f} mm at {rpm:5d} rpm ({label}): to {XS[inner] * RADIUS * 1e3:5.1f} mm ({(1 - XS[inner]) * RADIUS * 1e3:4.1f} mm off), "
+                  f"{lost * 1e3:.3f} g, pull {moment * omega * omega:5.1f} N there, {moment * (11912 / RPM) ** 2:5.1f} N at full throttle")
+
+    # How often: the soil the disc's sink brings in a second, grown by a stone, over a stone's volume.
+    depth, sink = 0.020, 0.10
+    rm = RADIUS - depth
+    print(f"  a rotor milling {depth * 1e3:.0f} mm deep, fed at {sink:.2f} and 0.30 m/s (the groove's sink, w27-grinding 2.2):")
+    print(f"    {'soil':<13} {'stones':>14} {'met a second':>13} {'a blade':>8} {'first met':>10} {'what one does at 5,315 rpm':<44} {'the immersed chord half nicked away, or the blades cut out':>58}")
+    for name in ("dry_crust", "meadow_sod", "tilled", "burnt_field", "weeds", "belt_bare", "belt_straw", "dirt_track", "yard_litter", "crater_spoil", "rubble"):
+        row = SURF["surfaces"][name]
+        row = row.get("dry", row)
+        frac, w_stone = row["stone_fraction"]["value"], row["stone_diameter_m"]["value"]
+        swept = 0.0
+        for k in range(N):
+            hi, lo = (XS[k] + SPAN / 2) * RADIUS, (XS[k] - SPAN / 2) * RADIUS
+            if hi <= rm:
+                continue
+            dxk = 2 * (math.sqrt(hi * hi - rm * rm) - math.sqrt(max(lo * lo - rm * rm, 0)))
+            theta = BL["section_angle_rad"][k]
+            swept += (CHORD[k] * math.sin(theta) + THICK[k] * math.cos(theta) + w_stone) * dxk
+        per_s = frac * swept * sink / (math.pi * w_stone ** 3 / 6)
+        omega = 5315 / RPM
+        # A hit's place by the segment's area: the share of the immersed span whose hits chip, and the mean notch.
+        chips, total, notch_sum, notches = 0.0, 0.0, 0.0, 0.0
+        cut_to = []
+        for k in range(station(rm), N):
+            weight = XS[k] * math.acos(min(1.0, rm / (XS[k] * RADIUS))) if XS[k] * RADIUS > rm else 0.0
+            u, ms, force, tau, mode, notch, phi = stone_at(k, w_stone, omega)
+            new, _ = breaks(1.0, (XS[k] + SPAN / 2) * RADIUS, force, 0, tau)
+            total += weight
+            if new >= 0:
+                chips += weight
+                cut_to.append(XS[new] * RADIUS)
+            else:
+                notch_sum += weight * notch / CHORD[k]
+                notches += weight
+        share = chips / total
+        what = (f"chips {share * 100:3.0f} % of hits, else a {1e3 * notch_sum / max(notches, 1e-12) * CHORD[36]:.2f} mm nick" if share < 0.999
+                else "breaks the blade where it hits")
+        if w_stone >= 0.03:
+            life = "the first pass: a hard face"
+        elif share > 0.5:
+            # each hit cuts its blade back to the hit; three blades each need about two hits to be out of the groove
+            life = f"{2 * BLADES / per_s:5.2f} s at 0.10, {2 * BLADES / per_s / 3:5.2f} s at 0.30 m/s"
+        else:
+            # the nicks wear the chord: a station is cut when its chord share falls to where a nick's hit breaks it (about half)
+            per_blade = per_s / BLADES
+            mean_notch = notch_sum / max(notches, 1e-12)
+            wear = per_blade * (w_stone / depth) * mean_notch
+            life = f"{0.5 / wear:5.0f} s at 0.10, {0.5 / wear / 3:5.0f} s at 0.30 m/s"
+        print(f"    {name:<13} {frac * 100:4.1f} % {w_stone * 1e3:4.1f} mm {per_s:13.1f} {per_s / BLADES:8.1f} {1e3 / per_s:7.0f} ms {what:<44} {life:>58}")
+    print("    the motor's limits beside it (w27-grinding 5.2, D): at 0.1 m/s a coil shorts at 77–85 s, at 0.3 m/s at 16–17 s,")
+    print("    at 0.1 m/s under full command at 2.0–2.2 s; the sand wears a tip station off in 36–103 s (its 2.3)")
+
+
+def wall(ff1):
+    print("\n6. The wall (physics_materials.json's masonry, μ_k {:.2f}; a level disc, the face nearly edge-on)".format(MASONRY["friction_kinetic"]))
+    mu = MASONRY["friction_kinetic"]
+    blade_inertia = sum(MASS[k] * (XS[k] * RADIUS) ** 2 for k in range(N))
+    print(f"  one blade's flap inertia {blade_inertia:.3e} kg·m² (drone.json's note: 2.48e-5)")
+    print(f"  {'rpm':>6} {'k_f N/m':>8} {'F at the limit N':>17} {'F at the break N':>17} {'flap at the limit mm':>21} {'at the break mm':>16}")
+    for rpm in (4516, 7300, 7768, 11912):
+        w = rpm / RPM
+        kb = blade_inertia * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * w * w)
+        kf = kb / RADIUS ** 2
+        f_break = min(M_FLAT[k] / (RADIUS - XS[k] * RADIUS) for k in range(N - 1))
+        f_limit = LIMIT * f_break
+        print(f"  {rpm:6d} {kf:8.0f} {f_limit:17.1f} {f_break:17.1f} {f_limit / kf * 1e3:21.1f} {f_break / kf * 1e3:16.1f}")
+    w = 7768 / RPM
+    kf = blade_inertia * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * w * w) / RADIUS ** 2
+    f_break = min(M_FLAT[k] / (RADIUS - XS[k] * RADIUS) for k in range(N - 1))
+    print("  so the blade bends over a face only while k_f·p/sin β stays under the break's force: the deepest bite p it can clear, mm:")
+    print("    sin β " + "  ".join(f"{s:5.2f}" for s in (0.05, 0.07, 0.2, 0.5, 1.0)))
+    print("    p mm  " + "  ".join(f"{f_break / kf * s * 1e3:5.1f}" for s in (0.05, 0.07, 0.2, 0.5, 1.0)))
+
+    def crush_pass(tip, rm, omega, tilt, energy):
+        """One blade's pass at a face rm from the hub: the crush back to it, its friction on the section under crush, the
+        break the face's force makes first; (new tip r/R, work J, mode, the force N)."""
+        rtip = tip * RADIUS
+        alpha = math.acos(rm / rtip)
+        tau = alpha / omega
+        phi = rate(tau)
+        km = station(rm)
+        force = SIGMA_C * phi * AREA[km]
+        # The fold: the face's push along the span, less the blade's own tension past the face, buckles it flatwise within the
+        # pass once its impulse (the force rising from the tip: half) passes FOLD_GROWTH e-folds, P·τ/2 over 2·√(EI·ρA); the
+        # force and the time then stop where the fold comes, at √(FOLD_GROWTH / growth) of the pass.
+        tension = omega * omega * sum(MASS[k] * XS[k] * RADIUS for k in range(km, N) if XS[k] < tip)
+        push = force - tension
+        growth = push * tau / (4 * math.sqrt(EI_FLAT[km] * RHO * AREA[km])) if push > 0 else 0.0
+        part = math.sqrt(FOLD_GROWTH / growth) if growth > FOLD_GROWTH else 1.0
+        k_brk, share = breaks(tip, rm, mu * force * part, force * part * tilt, tau * part)
+        crush = fric = 0.0
+        for k in range(km, N):
+            lo, hi = max((XS[k] - SPAN / 2) * RADIUS, rm), min((XS[k] + SPAN / 2) * RADIUS, rtip)
+            if hi <= lo:
+                continue
+            crush += SIGMA_C * phi * AREA[k] * (hi - lo)
+            fric += mu * SIGMA_C * phi * AREA[k] * 0.5 * (lo + hi) * (math.acos(rm / hi) - math.acos(rm / lo))
+        fric_line = mu * force * rtip * alpha
+        if k_brk >= 0:
+            return XS[k_brk], GC * AREA[k_brk], "break", force * part, tau, fric_line, crush + fric
+        if part < 1:
+            half = math.pi * math.sqrt(2 * EI_FLAT[km] / (push * part))
+            kb = km
+            while XS[kb] * RADIUS >= rm - half and kb > 0:
+                kb -= 1
+            return XS[kb], GC * AREA[kb], "fold", force * part, tau, fric_line, crush + fric
+        work = crush + fric
+        if work > energy:
+            return tip - energy / work * (tip - rm / RADIUS), energy, "jam", force, tau, fric_line, work
+        return rm / RADIUS, work, "crush", force, tau, fric_line, work
+
+    def thrust(tips):
+        whole = sum(CHORD[k] * XS[k] ** 2 for k in range(N))
+        return sum(sum(CHORD[k] * XS[k] ** 2 for k in range(N) if XS[k] < t) for t in tips) / (len(tips) * whole)
+
+    print("  10 m/s into masonry at 7,300 rpm, sin β 0.07, the faces fb --strike-one wall 10 1 logs on the line (M), blade after blade:")
+    omega = 7300 / RPM
+    tips = [1.0] * BLADES
+    energy = 0.5 * J_ROTOR * omega * omega
+    print(f"    the rotor holds {energy:.1f} J; {'pass':>4} {'face mm':>8} {'τ ms':>6} {'F N':>6} {'':>6} {'tip after mm':>13} {'work J':>7} {'the crush alone J':>18} {'thrust left':>12}   the line's tip (M)")
+    line = (125.6, 125.6, 125.6, 122.7, 122.7)
+    for i, rm in enumerate((0.1199, 0.0917, 0.0643, 0.0386, 0.0154)):
+        b = i % BLADES
+        if rm >= tips[b] * RADIUS:
+            continue
+        new, work, mode, force, tau, fric_line, whole = crush_pass(tips[b], max(rm, (XS[0] - SPAN / 2) * RADIUS + 1e-6), omega, 0.07, energy)
+        tips[b] = new
+        energy = max(energy - work, 0.0)
+        print(f"    {'':>20} {i + 1:4d} {rm * 1e3:8.1f} {tau * 1e3:6.2f} {force:6.0f} {mode:>6} {new * RADIUS * 1e3:13.1f} {work:7.2f} {whole:18.1f} {thrust(tips):12.2f}   {line[i]:.1f}")
+    print("  the graze: the rim p into masonry, one blade's pass (the tips 127 mm; the friction on the section under crush, the line's")
+    print("  on the face's whole force beside it):")
+    print(f"    {'rpm':>6} {'p mm':>5} {'rotor J':>8} {'crush J':>8} {'friction J':>11} {'the line J':>11} {'F N':>6} {'':>8} {'tip after mm':>13} {'speed after':>12}")
+    for rpm in (4516, 7768):
+        omega = rpm / RPM
+        for p in (0.003, 0.005, 0.008, 0.013, 0.020):
+            energy = 0.5 * J_ROTOR * omega * omega
+            rm = RADIUS - p
+            new, work, mode, force, tau, fric_line, whole = crush_pass(1.0, rm, omega, 0.05, energy)
+            crush = sum(SIGMA_C * rate(tau) * AREA[k] * (min((XS[k] + SPAN / 2) * RADIUS, RADIUS) - max((XS[k] - SPAN / 2) * RADIUS, rm))
+                        for k in range(station(rm), N) if (XS[k] + SPAN / 2) * RADIUS > rm)
+            after = math.sqrt(max(0.0, 1 - work / energy))
+            print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {after * 100:10.0f} %")
+    print("  after: three blades cut to one length are balanced; the thrust a rotor keeps with all three at r (blade elements, c·r²):")
+    print("    " + ", ".join(f"{r * RADIUS * 1e3:.0f} mm {thrust([r] * 3) * 100:.0f} %" for r in (0.95, 0.9, 0.8, 0.7, 0.6, 0.5)))
+    for label, tipset in (("one blade lost at its root", [XS[0], 1, 1]), ("one blade cut to 0.74 R (94 mm)", [0.74, 1, 1]), ("one tip chip, 7 mm", [0.945, 1, 1])):
+        lost_m = sum(MASS[k] for k in range(N) if XS[k] >= tipset[0])
+        lost_mr = sum(MASS[k] * XS[k] * RADIUS for k in range(N) if XS[k] >= tipset[0])
+        pulls = ", ".join(f"{lost_mr * (rpm / RPM) ** 2:.0f} N at {rpm}" for rpm in (5280, 7768, 8700, 11912))
+        print(f"    {label}: {lost_m * 1e3:.2f} g at {lost_mr / max(lost_m, 1e-12) * 1e3:.0f} mm, elements' thrust {thrust(tipset) * 100:.0f} %; pull {pulls} rpm")
+    print("    (fb --blade-break on the line, M: a root break keeps 0.746–0.761 of the thrust, pulls 219–392 N, loads the arm to 0.39–0.52)")
+
+
+def jam():
+    print("\n7. A jam against Bluejay 0.21.0's zero-cross timeout (Timing.asm, Bluejay.asm; BB2, 48 MHz; commutation timing 4)")
+    tick = 0.5e-6
+    per_rpm = 4 * 60 / (6 * POLE_PAIRS) / tick      # Comm_Period4x's ticks × rpm
+    sector = 2 * math.pi / (6 * POLE_PAIRS)
+    print(f"  Comm_Period4x = {per_rpm:.0f} / rpm ticks of 0.5 µs (four commutations); a sector is {math.degrees(sector):.2f}° of the rotor")
+    print("  from a zero cross: 7.5° to the commutation, 22.5° more, 7.5° more to the scan (37.5° of the register's speed), then the")
+    print("  first wrong read loads the timeout: Comm_Period4x_H × 8 × 256 ticks of 0.25 µs = H × 0.512 ms (16.32 ms at most)")
+    print(f"  {'rpm':>6} {'register':>9} {'H':>3} {'scan after':>11} {'timeout':>9} {'limit by speed':>15} {'update':>22}")
+    for rpm in (2000, 3000, 4516, 5000, 5580, 7768, 11912):
+        p4 = per_rpm / rpm
+        h = int(p4) >> 8
+        upd = "¾ old + new" if h >= 8 else "⅞ old + ½ new" if h >= 4 else "15/16 old + ¼ new"
+        lim = 255 if h == 0 else min(255, 9 * (255 // h))
+        print(f"  {rpm:6d} {p4 * tick * 1e3:6.3f} ms {h:3d} {p4 * tick * 37.5 / 240 * 1e3:8.3f} ms {h * 0.512:6.2f} ms {lim / 255 * 100:13.0f} % {upd:>22}")
+
+    def from_rest(rpm, duty, volts, hold=0.0, inertia=J_ROTOR):
+        """A rotor stopped at sector phase x (0 at a zero cross's place, 1 at the next): the share of x from which the
+        next zero cross comes inside the firmware's wait, and the time to turn a whole sector."""
+        p4 = per_rpm / rpm
+        h = int(p4) >> 8
+        scan = p4 * tick * 37.5 / 240
+        timeout = h * 0.512e-3
+        per = p4 * tick / 4
+        kept, cases, whole = 0, 200, None
+        for n in range(cases):
+            x = (n + 0.5) / cases
+            since = x * per                       # the time since the last zero cross, at the speed before
+            left = (1 - x) * sector
+            wait = max(scan - since, 0.0) + timeout if since < scan else timeout - (since - scan)
+            t, w, th, dt = 0.0, 0.0, 0.0, 5e-6
+            while th < left and t < 0.05:
+                if t >= hold:
+                    i = (duty * volts - KT * w) / R_MOTOR
+                    w += (KT * (i - I0)) / inertia * dt
+                    th += w * dt
+                t += dt
+            if t <= wait:
+                kept += 1
+        t, w, th = 0.0, 0.0, 0.0
+        while th < sector:
+            i = (duty * volts - KT * w) / R_MOTOR
+            w += (KT * (i - I0)) / inertia * 5e-6
+            th += w * 5e-6
+            t += 5e-6
+        return kept / cases, t, h * 0.512e-3, duty * volts / R_MOTOR
+
+    print("  a rotor stopped dead and free at once (drone.json's rotor, 8.0e-5 kg·m², 0.096 Ω; the bus 23 V): the positions it is caught from")
+    print(f"    {'rpm before':>10} {'duty':>5} {'stall A':>8} {'a sector from rest':>19} {'timeout':>8} {'caught from':>12}")
+    for rpm, duty in ((4516, 0.25), (4516, 0.45), (4516, 0.80), (7768, 0.449), (7768, 0.80), (11912, 1.0), (3000, 0.20)):
+        share, t60, timeout, amps = from_rest(rpm, duty, 23.0)
+        print(f"    {rpm:10d} {duty:5.2f} {amps:8.0f} {t60 * 1e3:16.2f} ms {timeout * 1e3:5.2f} ms {share * 100:10.0f} %")
+    print("  held on the face for a time first (the blade against the wall), 4,516 rpm at duty 0.45:")
+    print("    " + ", ".join(f"{hold * 1e3:.0f} ms {from_rest(4516, 0.45, 23.0, hold)[0] * 100:.0f} %" for hold in (0.0, 0.001, 0.002, 0.003, 0.004, 0.005)))
+    print("  the builder's two hands (a sector from rest in 5.6 ms against 4.6 ms, 8.2 ms against 4.1 ms), as the square of the ratio:")
+    print(f"    {(4.6 / 5.6) ** 2 * 100:.0f} % and {(4.1 / 8.2) ** 2 * 100:.0f} % of positions caught")
+    print("  the register after a late zero cross, 4,516 rpm, the sector taken in 4.0 ms: "
+          f"¾ × {per_rpm / 4516:.0f} + {4.0e-3 / tick:.0f} = {0.75 * per_rpm / 4516 + 4.0e-3 / tick:.0f} ticks, H "
+          f"{int(0.75 * per_rpm / 4516 + 4.0e-3 / tick) >> 8}: the limit {9 * (255 // (int(0.75 * per_rpm / 4516 + 4.0e-3 / tick) >> 8)) / 255 * 100:.0f} %, "
+          f"the next timeout {(int(0.75 * per_rpm / 4516 + 4.0e-3 / tick) >> 8) * 0.512:.1f} ms")
+    print("  a rotor only slowed keeps its run: the wait is 37.5° + 16 commutations of the register's speed, so one sector may take")
+    print(f"    {(37.5 / 60 + 16):.1f} times its last; the speed must fall under {100 / (37.5 / 60 + 16):.0f} % within one sector to lose it")
+    lost = 14.0 * 0.19
+    print(f"  lost: 0.1 s off (wait100ms), then a start: about 0.43 s without the corner's 14 N; on a 0.19 m lever that is {lost:.1f} N·m unanswered")
+
+
+def elastica(alpha, load, kt=None):
+    """The blade as a column clamped at its root, its tip (station kt's outer edge) free to sway, a load along the root's line:
+    from the tip (slope alpha, rad) inward; (the root's slope, the span along the line, the worst station's bending share of its
+    strength, that station, the tip's offset)."""
+    kt = N - 1 if kt is None else kt
+    theta, y, x, worst, at = alpha, 0.0, 0.0, 0.0, -1
+    sub = 20
+    ds = DX / sub
+    for k in range(kt, -1, -1):
+        for _ in range(sub):
+            theta -= load * y / EI_FLAT[k] * ds
+            y += math.sin(theta) * ds
+            x += math.cos(theta) * ds
+        share = load * y / M_FLAT[k]
+        if share > worst:
+            worst, at = share, k
+    return theta, x, worst, at, y
+
+
+def column_load(alpha, kt=None):
+    lo, hi = 0.0, 1.0
+    while elastica(alpha, hi, kt)[0] > 0:
+        hi *= 2
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if elastica(alpha, mid, kt)[0] > 0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def column():
+    print("\n8. A stopped blade driven end-on (the column: clamped at the hub, flatwise, the tip free to sway; the elastica on the sheet)")
+    phi = rate(0.03)
+    least = math.pi ** 2 * min(EI_FLAT) / (4 * (N * DX) ** 2)
+    print(f"  MotorShaft.ColumnLoad's least-EI bound for the whole blade: {least:.2f} N; the strength at the fold's 30 ms ×{phi:.2f}")
+    print("  the tip cut back to r: the column's Euler load, and the fold the hub's travel along the blade then makes until a station breaks")
+    print(f"    {'tip at mm':>9} {'Euler N':>8} {'tip slope':>10} {'shortening mm':>14} {'tip offset mm':>14} {'breaks at mm':>13} {'work J':>7} {'σ at the end MPa':>17}")
+    first = None
+    for kt in (39, 38, 37, 36, 35, 34, 32, 30, 26, 22):
+        length = (kt + 1) * DX
+        euler = column_load(math.radians(0.5), kt)
+        lo, hi = math.radians(0.5), math.radians(150)
+        for _ in range(40):
+            mid = 0.5 * (lo + hi)
+            load = column_load(mid, kt)
+            if elastica(mid, load, kt)[2] / phi < 1:
+                lo = mid
+            else:
+                hi = mid
+        a = 0.5 * (lo + hi)
+        load = column_load(a, kt)
+        _, x, worst, at, y = elastica(a, load, kt)
+        short = length - x
+        work = 0.5 * (euler + load) * short
+        if first is None:
+            first = euler
+        print(f"    {(XS[kt] + SPAN / 2) * RADIUS * 1e3:9.1f} {euler:8.1f} {math.degrees(a):9.0f}° {short * 1e3:14.1f} {y * 1e3:14.1f} "
+              f"{XS[at] * RADIUS * 1e3:13.1f} {work:7.3f} {euler / AREA[kt] / 1e6:17.1f}")
+    print("  held at the tip without sway (buried in soil) a uniform column carries 8.2 times more (2.05π² over π²/4; A for the taper)")
+    print("  the soil under a blade's tip pushed in end-on (the table's tip law, q_t·z/z_ref on the sections' plan): the sink and the soil's work")
+    print(f"    {'soil':<11} {'q_t MPa':>8} {'at the whole blade' + chr(39) + 's Euler load':>32} {'at 8.2 times it':>26}")
+    for name in ("dry_crust", "dirt_track", "belt_bare", "meadow_sod", "tilled"):
+        row = SURF["surfaces"][name]
+        qt = row.get("dry", row)["tip_resistance_pa"]["value"]
+        cells = []
+        for target in (first, 8.2 * first):
+            depth, force, work = 0.0, 0.0, 0.0
+            while force < target and depth < 0.114:
+                depth += 0.0005
+                last = force
+                force, prev = 0.0, 0.0
+                for k in range(N - 1, -1, -1):
+                    u = (N - 1 - k + 0.5) * DX
+                    if u >= depth:
+                        break
+                    force += qt / 0.025 * (depth - u) * (AREA[k] - prev)
+                    prev = AREA[k]
+                work += 0.5 * (force + last) * 0.0005
+            cells.append(f"{target:5.0f} N at {depth * 1e3:5.1f} mm, {work:5.2f} J")
+        print(f"    {name:<11} {qt / 1e6:8.2f} {cells[0]:>32} {cells[1]:>26}")
+    print(f"  on a rigid face the apex bears: {first:.0f} N crushes the tip back to a section of {first / SIGMA_C * 1e6:.2f} mm² "
+          f"(the last station's is {AREA[N - 1] * 1e6:.2f} mm²): under {DX * 1e3 / 2:.1f} mm")
+    print(f"  the tumble: 2.5 m/s is {0.5 * 2.5 ** 2:.1f} J a kilogram behind the blade; the rotor on its free shaft turns 60° under {first:.0f} N at a 5 mm offset in "
+          f"{math.sqrt(2 * math.radians(60) / (first * 0.005 / J_ROTOR)) * 1e3:.0f} ms (no brake), the hub then {2.5 * math.sqrt(2 * math.radians(60) / (first * 0.005 / J_ROTOR)) * 1e3:.0f} mm on")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    fe1, ff1 = sections()
+    reach_law("--beam" in sys.argv)
+    print("\n3. The strength at a strike's rate: φ = 1 + 0.11·log10(ε̇ / 1.67e-4 /s), ε̇ = (σ_f/E)/τ, held to 1–2")
+    print("   (P for PA6-GF30, conditioned: 131.1, 144.8, 157.1, 174.3 MPa at 2.1e-4 to 0.21 /s; A for this blade's nylon)")
+    print("   " + ", ".join(f"{t * 1e6:.0f} µs ×{rate(t):.2f}" for t in (5e-6, 30e-6, 300e-6)) + ", "
+          + ", ".join(f"{t * 1e3:.0f} ms ×{rate(t):.2f}" for t in (1e-3, 10e-3, 100e-3)) + ", 1 s ×{:.2f}, held ×1.00".format(rate(1.0)))
+    kinds(fe1, ff1)
+    stones()
+    wall(ff1)
+    jam()
+    column()
+
+
+if __name__ == "__main__":
+    main()
