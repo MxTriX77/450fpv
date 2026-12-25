@@ -201,7 +201,7 @@ Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves
 
 #### Scenario: A grind outlasts its dirt
 - **WHEN** a rotor at the hover's command mills dry crust 20 mm deep at 0.1 m/s of feed for 10 s with its gap full
-- **THEN** it turns within 130 rpm of its clean speed and is never bound: the rub takes about 105 rpm, and 10 s of its heat in the motor the rest. On model 128 the gap packs 0.64 to 1.34 s into the grind and the rotor stops, which is the known-wrong
+- **THEN** it turns within 130 rpm of its clean speed and is never bound: the rub takes about 105 rpm, and 10 s of its heat in the motor the rest (it needs the groove: proved by task 1.11a's open item, once 1.6d lands). On model 128 the gap packs 0.64 to 1.34 s into the grind and the rotor stops, which is the known-wrong
 
 #### Scenario: A plastic soil holds a stopped rotor
 - **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track

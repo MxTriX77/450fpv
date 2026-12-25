@@ -112,11 +112,11 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # no longer packed either (237 mg at most, since 1.6c rests the drone on its payload): none fails, the windings peak at 197 degC at 0.60 on
 # the two rotors that clear the ground (56 A). What is left is D-186's start (1.10) and the groove (1.6d).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
-# Red by 1.11a (model 131), not by its dirt (the gaps take 2-8 mg and drag nothing), owner the ground contact and the sweep's allowance
-# (w26-contact-step 1.12): two of E01's drops, #430 and #436. On 128 packed gaps bound the rotors after the first touch and the drone lay
-# still (17.3 and 10.1 mm past the allowance at worst, 20 allowed). Now the rotors turn on, the drone rises and falls again, and its front
-# right arm, 6 mm thick, goes edge first into the ground at 3.8-4.3 m/s and lies 21.1 and 24.6 mm in as its force falls to zero on
-# the way out, when the check allows its spring no overlap.
+# Red by 1.11a (model 131), not by its dirt (the gaps take 2-8 mg and drag nothing): a premise of the check, not a contact fault. Two of
+# E01's drops, #430 and #436. On 128 packed gaps bound the rotors after the first touch and the drone lay still (17.3 and 10.1 mm past
+# the allowance at worst, 20 allowed). Now the rotors turn on, the drone falls again into E01's floor at about 5 m/s, its front right
+# corner first, and the motor carries that corner inside its own allowance (29.7 mm of 37.2 + 20). The 6 mm arm lies where rigid geometry
+# puts it beside that motor, 21.1 and 24.6 mm in, while the check gives the arm only its own 0-5.8 mm of give (QA's review of #445).
 Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
 # Waiting for 1.9c (a wall cuts the blades back to its face instead of stopping the rotor): the hard hit, StrikeScenarios.HardHit, the graze's script
