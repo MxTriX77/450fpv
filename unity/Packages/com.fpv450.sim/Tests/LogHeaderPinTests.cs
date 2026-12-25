@@ -416,11 +416,13 @@ namespace Fpv450.Sim.Tests
         // Model 130 (w27-pilot-flight 1.10, a flight may begin flying, on 129; no format change), audited case by case: in all nine the
         // flight entry (the model number); in the two that begin flying, golden powered and golden rain, the new flying start entry (55:
         // the throttle stick held and the three I terms, 32 bytes, the same in the two), written after the esc timing's (54), before the
-        // host state. The seven that begin at rest gain no entry; no other entry moved.
+        // host state. The seven that begin at rest gain no entry; no other entry moved. Re-pinned once before 130 landed, when the
+        // rotors' stationary solve was made to return its root: in those two the flying start entry alone (the last bits of the
+        // stick and the I terms; it was 0x09DDDDE602A61EFC).
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 78, 130, 95501, 0x95A22C0AB8965696UL,
+            new Pin("golden powered", 78, 130, 95501, 0xDDDC2AEB612F01A2UL,
                 E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -469,9 +471,9 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(55,     32, 0x09DDDDE602A61EFCUL), // flying start
+                E(55,     32, 0x0B96CDD140449C60UL), // flying start
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state,
-            new Pin("golden rain", 78, 130, 95918, 0x59A22BE326617B52UL,
+            new Pin("golden rain", 78, 130, 95918, 0xA782758A59F1D52EUL,
                 E( 1,     12, 0x85A8D67068E6E01FUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -520,7 +522,7 @@ namespace Fpv450.Sim.Tests
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
-                E(55,     32, 0x09DDDDE602A61EFCUL), // flying start
+                E(55,     32, 0x0B96CDD140449C60UL), // flying start
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state,
             new Pin("golden contact", 78, 130, 104582, 0x9D71EFF2AA9136D4UL,
                 E( 1,     12, 0x85A8D67068E6E01FUL), // flight

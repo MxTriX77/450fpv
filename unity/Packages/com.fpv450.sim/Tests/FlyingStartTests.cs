@@ -353,6 +353,76 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // Spec "A loaded hover finds its trim": 80 hovers with 2.3 to 2.9 kg added to the frame's first part, off the centre, at
+        // charges from 0.1 to 1 and -10 to 35 degrees C (a fixed sequence, no draw), each finds its stick and its I terms, and
+        // the rotors as drawn lift the weight to the solves' own noise: within 1e-7 N, a tenth of the trim's tolerance (5e-9
+        // flown). The rotors' solve returns the root when its bracket lands on it; returning the bracket's older lower end
+        // instead left up to 4e-8 of a thrust of noise, which under these loads is the trim's tolerance itself (9.9e-7 N left
+        // here, and loaded hovers refused with "finds no trim" while the trim had six rounds and no more), the known-wrong.
+        // And one start the trim closes on slowly: 2.43 kg added, descending 5.5 m/s and moving across, its I terms -123, 130
+        // and 17, where each round takes a twentieth off what is left and the sixth leaves 1.2e-6 N; it finds its trim in a
+        // seventh.
+        [Test]
+        public void ALoadedHoverFindsItsTrim()
+        {
+            static double Frac(double x) => x - Math.Floor(x);
+            FlightSetup Loaded(double extra, double charge, double temp, Double3 velocity)
+            {
+                FlightSetup s = Setup(quiet: false);
+                s.StartVelocity = velocity;
+                s.StartPackCharge = charge;
+                s.StartPackTemperature = temp;
+                s.Mass.SetPartMass(0, s.Mass.Part(0).Mass + extra);
+                return s;
+            }
+            int built = 0;
+            double lowest = 1, highest = 0, worst = 0;
+            var refused = new System.Collections.Generic.List<string>();
+            const int hovers = 80;
+            for (int k = 0; k < hovers; k++)
+            {
+                double extra = 2.3 + 0.6 * Frac(k * 0.6180339887498949), charge = 0.1 + 0.9 * Frac(k * 0.7548776662466927), temp = -10 + 45 * Frac(k * 0.5698402909980532);
+                FlightSetup s = Loaded(extra, charge, temp, default);
+                try
+                {
+                    var core = new FlightCore(s);
+                    Loads(s, core, out _, out double lift, out _, out _, out _);
+                    built++;
+                    lowest = Math.Min(lowest, core.StartThrottle);
+                    highest = Math.Max(highest, core.StartThrottle);
+                    worst = Math.Max(worst, Math.Abs(lift - core.Body.Mass * G));
+                }
+                catch (ArgumentException x)
+                {
+                    refused.Add($"+{F(extra, "0.00")} kg, charge {F(charge, "0.00")}, {F(temp, "0")} C: {x.Message}");
+                }
+            }
+            FlightSetup slow = Loaded(2.428126640258416, 0.5236421019414637, 5.726859462785935, new Double3(-1.459048719359119, -5.504669721938981, 6.897858447347705));
+            string slowBuilt;
+            Axes3 slowTerms = default;
+            try
+            {
+                var core = new FlightCore(slow);
+                slowTerms = core.StartTerms;
+                Loads(slow, core, out _, out double lift, out double roll, out double pitch, out double yaw);
+                slowBuilt = $"stick {F(core.StartThrottle, "0.000000")}, I terms {F(slowTerms.Roll, "0.0")} / {F(slowTerms.Pitch, "0.0")} / {F(slowTerms.Yaw, "0.0")}";
+            }
+            catch (ArgumentException x)
+            {
+                slowBuilt = null;
+                refused.Add("the slow one: " + x.Message);
+            }
+            TestContext.Out.WriteLine($"{built} of {hovers} loaded hovers built, sticks {F(lowest, "0.0000")} to {F(highest, "0.0000")}, the lift within {worst:E2} N of the weight; the slow one: {slowBuilt}");
+            foreach (string line in refused) TestContext.Out.WriteLine("refused: " + line);
+            Clauses.All(c =>
+            {
+                c.That(refused, Is.Empty, "every loaded hover finds its trim");
+                c.That(worst, Is.LessThan(1e-7), "and its rotors lift the weight to the solves' noise, N");
+                c.That(highest, Is.LessThan(0.75), "under the stick where the mixer runs out of range");
+                c.That(Math.Abs(slowTerms.Roll), Is.GreaterThan(100), "the slow one is far from linear: its roll I term, PID units");
+            });
+        }
+
         // Spec "A flight begun flying replays": a flight from a flying start, logged and replayed without Unity, every record bit
         // for bit, the step 0 B after the first; the header carries the entry with the stick and the I terms the core found, and
         // the found trim given back builds the same start bit for bit, which is how the replay starts. The core finds the trim

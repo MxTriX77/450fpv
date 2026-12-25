@@ -642,7 +642,9 @@ namespace Fpv450.Sim.Flight
         // by halving between no throttle and full (the thrust only rises with the stick). Then the trim: the I terms at which the
         // rotors' own moments about the centre of mass vanish (each rotor as drawn, so equal duties do not balance them), on each
         // axis the controller integrates, and for the hover the stick with them, by Newton on a difference quotient's Jacobian;
-        // the mixer and the rotors are close to linear over these few percent, so TrimRounds end at the solve's own noise. With
+        // the mixer and the rotors are close to linear over these few percent, so TrimRounds end at the solve's own noise. A
+        // start far from linear (a load hung off the centre that asks I terms over a hundred, descending) closes by a factor of
+        // 20 a round and takes more: the rounds go on while what is left is over the tolerance, to TrimMostRounds. With
         // the I terms given only the hover's stick is found, by the halving with them.
         double Fly(double stick, Axes3? terms)
         {
@@ -692,9 +694,10 @@ namespace Fpv450.Sim.Flight
                 unknown[n] = 3;
                 row[n++] = 3;
             }
-            for (int round = 0; n > 0 && round < TrimRounds; round++)
+            for (int round = 0; n > 0 && round < TrimMostRounds; round++)
             {
                 Trim(x, weight, r);
+                if (round >= TrimRounds && !Left(r, row, n)) break;
                 for (int c = 0; c < n; c++)
                 {
                     int u = unknown[c];
@@ -730,9 +733,7 @@ namespace Fpv450.Sim.Flight
                 if (hover) x[3] = DetMath.Max(0, DetMath.Min(1, x[3]));
             }
             Corners thrust = Trim(x, weight, r, apply: true);
-            bool left = false;
-            for (int k = 0; k < n; k++) left |= DetMath.Abs(r[row[k]]) > TrimTolerance;
-            if (left)
+            if (Left(r, row, n))
                 throw new ArgumentException("setup.StartFlying finds no trim at the throttle stick " + x[3] + ": the rotors' moments are left at " + r[0] + ", " + r[2]
                     + ", " + r[1] + " N·m and their lift " + r[3] + " N off the weight");
             int unheld = _propulsion.StartRunning(_state);
@@ -746,10 +747,18 @@ namespace Fpv450.Sim.Flight
             return x[3];
         }
 
-        // The hover's halvings (the stick to 1e-13), the trim's rounds, its Jacobian's steps (a PID unit, and 1e-4 of the stick)
-        // and what it may leave, N·m and N.
-        const int HoverHalvings = 44, TrimRounds = 6;
+        // The hover's halvings (the stick to 1e-13), the trim's rounds and the most it takes, its Jacobian's steps (a PID unit,
+        // and 1e-4 of the stick) and what it may leave, N·m and N.
+        const int HoverHalvings = 44, TrimRounds = 6, TrimMostRounds = 12;
         const double TrimTermStep = 1, TrimStickStep = 1e-4, TrimTolerance = 1e-6;
+
+        // Whether the trim leaves any of its n residuals (r at row) over the tolerance.
+        static bool Left(double[] r, int[] row, int n)
+        {
+            bool left = false;
+            for (int k = 0; k < n; k++) left |= DetMath.Abs(r[row[k]]) > TrimTolerance;
+            return left;
+        }
 
         // The drone held at x: the I terms (roll, pitch, yaw; PID units) and the throttle stick. The controller's state there and
         // the rotors' stationary state under its duties (Propulsion.Steady), into the flight's own state when it is applied, else

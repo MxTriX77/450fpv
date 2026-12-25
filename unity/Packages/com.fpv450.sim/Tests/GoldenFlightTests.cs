@@ -741,7 +741,8 @@ namespace Fpv450.Sim.Tests
 
         // The same audit's other half, the ESC's clock under a flight begun flying (1.9e met 1.10 at their merge): begun flying on
         // model 127's ESC (GoldenFlights.WithModel127sEsc) each over model 127's record is the run 1.10 had before the clock, every
-        // record (its pins that unit's at 686eaf87), so the clock is the whole move from there. It moves nothing until the script
+        // record (its pins that unit's at 686eaf87, re-pinned by the start's last bits when the rotors' solve was made to return
+        // its root), so the clock is the whole move from there. It moves nothing until the script
         // first takes the rotors under the limit by speed's 4,961 rpm, its chop 6 s in (to 1,065 rpm): the rotors keep their bits
         // to there, so a clock begun mid-revolution at the start neither kicks the limit nor loses a run. After it the limit, read
         // from the register once a revolution, lets the rotors up later: the flights end 0.12, 0.10 and 0.04 m apart at most.

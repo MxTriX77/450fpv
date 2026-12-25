@@ -818,20 +818,24 @@ namespace Fpv450.Sim.Tests
         /// (GoldenFlightTests.OnModel127sEscEachGoldenIsModel127s' print there). GoldenFlightTests.FromRestEachPoweredGoldenIsModel129s;
         /// the current pins stay held for w26-contact-step 1.12's re-record. Audited case by case on model 129, the start the whole
         /// move, each from its first step (from rest in brackets; the first 2 s are the script's before its first manoeuvre):
-        /// - powered (0x4FD4C79E9C0DA5FB): never under its 300 m in the first 2 s and tilted 3.4° at most by the Windy field (290.4 m
+        /// - powered (0x525B96FFD803DEB8): never under its 300 m in the first 2 s and tilted 3.4° at most by the Windy field (290.4 m
         ///   and 25.1°: the fall until the rotors idled, nothing holding the attitude); ends at (51.6, 190.7, 55.9) m ((60.4, 178.6, 60.5)).
-        /// - rain (0xC19B1EB3F9E2476E): never under 300 m, 1.2° at most (289.6 m, 3.8°); ends at (85.2, 190.3, 57.8) m ((89.2, 155.7, 57.8)).
-        /// - storm (0xD2A941DA1001187B): never under 300 m, 4.5° at most (289.0 m, 62.8°); ends at (34.8, 194.6, 96.1) m ((36.2, 107.6, 53.0)).
-        /// Before the ESCs' clocks the same three begun flying were 0x1CE4C437F6D1237A, 0x0E0042E5D0D8F7BB and 0xDD374FA2C0B2165D
-        /// (Model127Flying…, on model 127's ESC over its record): the clock moves them from the script's chop 6 s in, by 0.12, 0.10
-        /// and 0.04 m at most (GoldenFlightTests.BegunFlyingOnModel127sEscEachPoweredGoldenIsTheStartsOwn).
+        /// - rain (0xA647CDB6F76BEBEA): never under 300 m, 1.2° at most (289.6 m, 3.8°); ends at (85.2, 190.3, 57.8) m ((89.2, 155.7, 57.8)).
+        /// - storm (0x69A71493F5A1BDC3): never under 300 m, 4.5° at most (289.0 m, 62.8°); ends at (34.8, 194.6, 96.1) m ((36.2, 107.6, 53.0)).
+        /// On model 127's ESC over its record the same three begun flying are 0x7913C5E4AD349AEB, 0x5628C90D4A5531BB and
+        /// 0xE2D22EF6AB3F1998 (Model127Flying…): the clock moves them from the script's chop 6 s in, by 0.12, 0.10 and 0.04 m at
+        /// most (GoldenFlightTests.BegunFlyingOnModel127sEscEachPoweredGoldenIsTheStartsOwn).
+        /// Re-pinned once before 130 landed, when the rotors' stationary solve was made to return its root (the second review of
+        /// PR #442): the start's last bits. They were 0x4FD4C79E9C0DA5FB, 0xC19B1EB3F9E2476E and 0xD2A941DA1001187B on the clock
+        /// and 0x1CE4C437F6D1237A, 0x0E0042E5D0D8F7BB and 0xDD374FA2C0B2165D on model 127's ESC, and each flight reads the same
+        /// to every printed digit (its first 2 s, its end to the centimetre, where the clock parts it); from rest nothing moved.
         /// Each is armed and uncrashed at its end, both ways. The contact, range and tether goldens begin on the ground and the
         /// tumble flies no rotor: none has a start to move.
         /// </summary>
         public const ulong Model129PoweredHash = 0xB34D8AC0BA709958UL, Model129RainPoweredHash = 0xDDF8851A259FC4BBUL,
             Model129StormPoweredHash = 0xCF43B3A8FA22C007UL;
-        public const ulong Model127FlyingPoweredHash = 0x1CE4C437F6D1237AUL, Model127FlyingRainPoweredHash = 0x0E0042E5D0D8F7BBUL,
-            Model127FlyingStormPoweredHash = 0xDD374FA2C0B2165DUL;
+        public const ulong Model127FlyingPoweredHash = 0x7913C5E4AD349AEBUL, Model127FlyingRainPoweredHash = 0x5628C90D4A5531BBUL,
+            Model127FlyingStormPoweredHash = 0xE2D22EF6AB3F1998UL;
 
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,

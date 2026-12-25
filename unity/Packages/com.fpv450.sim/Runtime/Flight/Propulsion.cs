@@ -1070,9 +1070,10 @@ namespace Fpv450.Sim.Flight
         }
 
         // Steady's most rounds and the share of a rotor's thrust a round may still move it by (from no thrust the rounds close on
-        // the stationary thrusts by a factor of 10 to 300 each: 4 to 8 rounds at 5 to 20 m/s, 2 in a hover; the two solves leave
-        // a few 1e-10 of noise, under it); the most steps of each of the two solves, and where a solve stops: its bracket this
-        // share of its range.
+        // the stationary thrusts by a factor of 10 to 300 each: 4 to 8 rounds at 5 to 20 m/s, 2 in a hover; the two solves end on
+        // their roots and leave under 1e-12 of a thrust, far under it: of 1,200 loaded hovers at any charge, still and moving, none
+        // reaches the cap, the most 7 rounds); the most steps of each of the two solves, and where a solve stops: its bracket
+        // this share of its range.
         const int SteadyRounds = 12, SteadySolves = 60;
         const double SteadyHeld = 1e-8, SteadyRoot = 1e-14;
 
@@ -1084,14 +1085,16 @@ namespace Fpv450.Sim.Flight
             yaw = 0;
             for (int i = 0; i < 4; i++)
             {
-                // Regula falsi with Illinois's halving between rest and the no-load speed: lo keeps the motor's torque ahead.
+                // Regula falsi with Illinois's halving between rest and the no-load speed: lo keeps the motor's torque ahead, or is
+                // the root itself: a balance of exactly nothing ends the solve there (taken for hi it would leave lo, the speed
+                // returned, at an older point, up to 4e-8 of the thrust off).
                 double top = duty[i] * volts / _ke[i], lo = 0, hi = top;
                 double flo = _ke[i] * SteadyAmps(i, duty[i], volts, 0) - _friction[i] - _drag[i], fhi = SteadyBalance(i, duty[i], volts, hi);
                 int side = 0;
                 for (int k = 0; k < SteadySolves && flo > 0 && hi - lo > SteadyRoot * top; k++)
                 {
                     double w = (lo * fhi - hi * flo) / (fhi - flo), f = SteadyBalance(i, duty[i], volts, w);
-                    if (f > 0)
+                    if (f >= 0)
                     {
                         lo = w;
                         flo = f;
