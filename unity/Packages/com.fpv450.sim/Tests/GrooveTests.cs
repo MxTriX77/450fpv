@@ -319,36 +319,83 @@ namespace Fpv450.Sim.Tests
         }
 
         // The operating points (w27-grinding 2.3): fl's disc fed into dry crust at the hover's duty (GrindScenarios.TipIn). The hand's
-        // steady points 20 mm deep are 5,140 rpm and 54.7 A at 0.1 m/s, 2,860 rpm and 80.4 A at 0.3 m/s; the rotor lags them on
-        // its way down (its inertia: J·dω/dt = the motor's torque less the air's and the mill's, the same hand's equations integrated
-        // from the free rotor), so as it passes 20 mm the hand reads 5,416 rpm and 51.6 A, 3,873 rpm and 68.9 A. A metre a second
-        // no speed holds: by the hand the rotor stops 34 to 39 mm deep, with and without the ESC's low-rpm limit. The sim stops it
-        // sooner: at that feed a pass bites 3-5 mm, and its fling is paid at the speed it enters with (design 6), not as the
-        // rotor slows in it. To re-pin when 1.6a's ESC is on this line: it limits the duty under 4,961 rpm.
-        [TestCase(0.1, 5416, 51.6)]
-        [TestCase(0.3, 3873, 68.9)]
+        // steady points 20 mm deep are 5,140 rpm and 54.7 A at 0.1 m/s, 2,860 rpm and 80.4 A at 0.3 m/s; on its way down the rotor lags
+        // them by its inertia (the same equations integrated from the free rotor, J·dω/dt = the motor's torque less the air's and the
+        // mill's): 5,416 rpm and 51.6 A, 3,873 rpm and 68.9 A as it passes 20 mm. Taken pass by pass, each pass's fling paid at the speed
+        // it enters with (p7f-damage design 6, the sim's rule for every carve), they are 5,376 rpm and 52.0 A, 3,756 rpm and 70.2 A, asked
+        // here. A metre a second no speed holds: the hand stops the rotor 34 to 39 mm deep, pass by pass 21 to 27 mm, where a pass
+        // bites 3-5 mm. To re-pin when 1.6a's ESC is on this line: it limits the duty under 4,961 rpm.
+        [TestCase(0.1, 5376, 52.0)]
+        [TestCase(0.3, 3756, 70.2)]
         [TestCase(1.0, 0, 0)]
         public void AMillingRotorTurnsAtTheHandsSpeed(double feed, double rpm, double amps)
         {
-            // A turn's worth of steps about the depth, so a pass's dip averages out.
-            double speed = 0, current = 0, stopped = double.NaN;
-            int n = 0;
-            GrindScenarios.Run run = GrindScenarios.TipIn(RepositoryDrone.Spec(), "dry_crust", GrindScenarios.HoverDuty, feed, 1, 0.21, stones: false, stepped: (core, s, t) =>
-            {
-                if (t > 0 && s.RotorSpeed[fl] < 10 && double.IsNaN(stopped)) stopped = t * feed * 1e3;
-                if (Math.Abs(t - 0.020 / feed) > 0.006) return;
-                speed += s.RotorSpeed[fl] * 30 / Math.PI;
-                current += Math.Sqrt(core.Propulsion.CurrentSquared(fl) / FlightCore.Dt);
-                n++;
-            });
-            TestContext.Out.WriteLine($"{feed} m/s, 20 mm deep: {speed / n:F0} rpm, {current / n:F1} A (the hand {rpm} rpm, {amps} A); "
-                + $"{(double.IsNaN(stopped) ? "still turning" : $"stopped {stopped:F1} mm deep")} after 0.21 s, {run.Jams[fl]} jams");
+            Dig dig = Fed(feed, true, 0, 20);
             if (rpm > 0)
             {
-                Assert.That(speed / n, Is.EqualTo(rpm).Within(10).Percent, "rpm");
-                Assert.That(current / n, Is.EqualTo(amps).Within(10).Percent, "A");
+                Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
+                Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
             }
-            else Assert.That(stopped, Is.InRange(5, 39), "the depth it stops at, mm: not in its first passes, and no deeper than the hand's");
+            else Assert.That(dig.Stopped, Is.InRange(5, 27), "the depth it stops at, mm: not in its first passes, and no deeper than the hand's");
+        }
+
+        // A prop that digs in bogs down (prop-motor-damage's "Props that touch the ground bog down", as flown since the groove:
+        // StrikeTests.PropsThatTouchTheGroundBogDown keeps the older carve's). At the hover's duty, fed at 0.1 m/s, fl turns 7,760 rpm on
+        // 25.2 A free; by the hand it is down to 6,554 rpm on 38.8 A 10 mm deep, 0.1 s in, 5,416 on 51.6 at 20 mm, 0.2 s in, and
+        // 4,414 on 62.9 at 40 mm, 0.4 s in: 57 % of its speed on two and a half times its current, still turning. The known-wrong,
+        // the older carve, has stopped it before 20 mm.
+        [Test]
+        public void APropThatDigsInBogsDown()
+        {
+            double[] rpm = { 7760, 6554, 5416, 4414 }, amps = { 25.2, 38.8, 51.6, 62.9 };
+            Dig dig = Fed(0.1, true, 0, 10, 20, 40), wrong = Fed(0.1, false, 0, 10, 20, 40);
+            Clauses.All(c =>
+            {
+                for (int k = 0; k < rpm.Length; k++)
+                {
+                    c.That(dig.Rpm[k], Is.EqualTo(rpm[k]).Within(10).Percent, $"rpm at the hand's point {k}");
+                    c.That(dig.Amps[k], Is.EqualTo(amps[k]).Within(10).Percent, $"A at the hand's point {k}");
+                    if (k == 0) continue;
+                    c.That(dig.Rpm[k], Is.LessThan(dig.Rpm[k - 1]), "the deeper the slower");
+                    c.That(dig.Amps[k], Is.GreaterThan(dig.Amps[k - 1]), "and the more current");
+                }
+                c.That(double.IsNaN(dig.Stopped), Is.True, "it still turns");
+                c.That(wrong.Stopped, Is.LessThan(20), "the older carve stops it, mm deep");
+            });
+        }
+
+        sealed class Dig
+        {
+            public double[] Rpm, Amps; // at each depth asked, over 13 steps about it (a turn or more, so a pass's dip averages out)
+            public double Stopped = double.NaN; // the depth fl first stops at, mm
+        }
+
+        static Dig Fed(double feed, bool groove, params double[] depths)
+        {
+            var dig = new Dig { Rpm = new double[depths.Length], Amps = new double[depths.Length] };
+            var n = new int[depths.Length];
+            double end = depths[depths.Length - 1] / 1e3 / feed + 0.01;
+            GrindScenarios.Run run = GrindScenarios.TipIn(RepositoryDrone.Spec(), "dry_crust", GrindScenarios.HoverDuty, feed, 1, Math.Max(end, 0.1), stones: false,
+                edit: x => x.Contacts.Groove = groove, stepped: (core, s, t) =>
+                {
+                    if (t > 0 && s.RotorSpeed[fl] < 10 && double.IsNaN(dig.Stopped)) dig.Stopped = t * feed * 1e3;
+                    for (int k = 0; k < depths.Length; k++)
+                    {
+                        // The free rotor over the 13 steps before the ground.
+                        if (Math.Abs(t - (depths[k] > 0 ? depths[k] / 1e3 / feed : -0.007)) > 0.0065) continue;
+                        dig.Rpm[k] += s.RotorSpeed[fl] * 30 / Math.PI;
+                        dig.Amps[k] += Math.Sqrt(core.Propulsion.CurrentSquared(fl) / FlightCore.Dt);
+                        n[k]++;
+                    }
+                });
+            for (int k = 0; k < depths.Length; k++)
+            {
+                dig.Rpm[k] /= n[k];
+                dig.Amps[k] /= n[k];
+                TestContext.Out.WriteLine($"{feed} m/s{(groove ? "" : ", the older carve")}, {depths[k]} mm deep: {dig.Rpm[k]:F0} rpm, {dig.Amps[k]:F1} A");
+            }
+            TestContext.Out.WriteLine($"  {(double.IsNaN(dig.Stopped) ? "still turning" : $"stopped {dig.Stopped:F1} mm deep")}, {run.Jams[fl]} jams");
+            return dig;
         }
     }
 }
