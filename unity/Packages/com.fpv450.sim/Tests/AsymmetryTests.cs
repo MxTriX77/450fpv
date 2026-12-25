@@ -140,9 +140,9 @@ namespace Fpv450.Sim.Tests
             FlightSetup setup = AsymmetryScenario.Setup(spec, 7, true);
             var core = new FlightCore(setup);
             MotorAsymmetry a = setup.Asymmetry;
-            Assert.That(core.Random.Opened, Is.EqualTo(new[] { "motor.kv", "esc.lag", "prop.unbalance", "motor.resistance", "motor.friction", "motor.inertia", "prop.blade_pitch", "imu.noise" }),
+            Assert.That(core.Random.Opened, Is.EqualTo(new[] { "motor.kv", "esc.lag", "prop.unbalance", "motor.resistance", "motor.friction", "motor.inertia", "prop.blade_pitch", "motor.pole_clocking", "imu.noise" }),
                 "still air draws nothing first; the board's gyro opens its noise last (w26-pid-wobble 1.2)");
-            Assert.That(core.Random.Draws.Count, Is.EqualTo(40), "seven draws a motor and its prop's three blades' pitch");
+            Assert.That(core.Random.Draws.Count, Is.EqualTo(44), "eight draws a motor (its magnets' clocking since w27-pilot-flight 1.9e) and its prop's three blades' pitch");
             foreach (ParameterDraw d in core.Random.Draws)
             {
                 Assert.That(d.Value, Is.InRange(d.Lo, d.Hi), d.Parameter);
@@ -151,6 +151,7 @@ namespace Fpv450.Sim.Tests
                 if (d.Stream == "motor.resistance") Assert.That((d.Lo, d.Hi), Is.EqualTo((-a.ResistanceBound, a.ResistanceBound)));
                 if (d.Stream == "motor.friction") Assert.That((d.Lo, d.Hi), Is.EqualTo((-a.FrictionBound, a.FrictionBound)));
                 if (d.Stream == "prop.blade_pitch") Assert.That((d.Lo, d.Hi), Is.EqualTo((-a.BladePitchBound, a.BladePitchBound)));
+                if (d.Stream == "motor.pole_clocking") Assert.That((d.Lo, d.Hi), Is.EqualTo((0.0, a.PoleClockingBound)));
                 if (d.Stream == "motor.inertia") Assert.That((d.Lo, d.Hi), Is.EqualTo((-a.InertiaBound, a.InertiaBound)));
             }
             // Model 121 (D-174): the three-blade prop's 23.3 g; model 119's 16 g gave 1.0695e-7.

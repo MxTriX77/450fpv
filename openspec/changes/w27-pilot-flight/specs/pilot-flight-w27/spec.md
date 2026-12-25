@@ -66,11 +66,11 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A held rotor draws the start's limit and is stopped
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
-- **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until a disarm (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
+- **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until 0.304 s of zero throttle, so a disarm of 0.300 s leaves it stopped (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
 
 #### Scenario: The low-rpm limit by speed
 - **WHEN** a rotor in run mode turns 1,000, 2,000, 3,000 and 4,961 rpm
-- **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 47 ms. Model 124 limits nothing and takes 31 ms, which is the known-wrong
+- **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 55 ms, the limit read from its register once a revolution (47 ms read from the speed itself, model 127's). Model 124 limits nothing and takes 31 ms, which is the known-wrong
 
 #### Scenario: A grind's heat fails a winding at its cut-through
 - **WHEN** a motor draws 79.0 A at 2,030 rpm from the air's 15 °C
@@ -128,16 +128,28 @@ A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/s
 In run mode the ESC SHALL fly its firmware's period register: updated at each commutation by the firmware's averaging, read once a revolution for the limit by speed, and the run lost when a zero cross is later than 37.5° of the register's time plus Comm_Period4x_H × 0.512 ms, or when the register passes the minimum speed. The zero crosses SHALL sit at fixed angles of the rotor, placed by `motor.pole_clocking`, drawn once a motor within one sector (the note's section 5).
 
 #### Scenario: A rotor only slowed keeps its run
-- **WHEN** a strike slows a rotor so that one sector takes 16 times its last, and 17 times
-- **THEN** the run is kept, and is lost
+- **WHEN** a rotor at 4,516, 5,580, 7,768 and 11,912 rpm slows so that one sector takes 15, 16, 14 and 13 times its last, and one time more
+- **THEN** the run is kept, and is lost: the wait is 15.19, 16.62, 14.55 and 13.43 sectors there, by the register's high byte
 
 #### Scenario: A stopped rotor is caught by where it stopped
-- **WHEN** a rotor is stopped dead and freed at once, over the clocking's range, at 4,516 rpm and duty 0.45, at 4,516 rpm and 0.25, and at the hover's 7,768 rpm
-- **THEN** it is caught from 100 %, 55 % and 30 % of positions, the timeout 4.61, 4.61 and 2.56 ms, drawing the commanded stall current until then. On model 127 every stop is lost at once, which is the known-wrong
+- **WHEN** a rotor is stopped dead and freed at once, over the clocking's range, at 4,516 rpm and duty 0.45, at 4,516 rpm and 0.25, at the hover's 7,768 rpm, and at 11,912 rpm and full duty
+- **THEN** it keeps its run from 100 %, 55 %, 28.5 % and 20 % of positions, the timeout 4.61, 4.61, 2.56 and 1.54 ms, drawing the commanded stall current until then. On model 127 every stop is lost at once, which is the known-wrong
 
 #### Scenario: A rotor held on a face is lost
 - **WHEN** a rotor stopped at 4,516 rpm and duty 0.45 is held 5 ms before it is freed
 - **THEN** its run is lost from every position, its power is off for the firmware's pause, and it starts again
+
+#### Scenario: A strike within a step
+- **WHEN** a strike stops a rotor inside a 1 ms step and holds it back at the angle where its blade met what stopped it, once, and again each step
+- **THEN** stopped once it is caught from the same share of positions as above; held back each step it is lost within its wait, and no zero cross it never reached moves its register
+
+#### Scenario: A hard hit on a wall
+- **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, its front-left rotor stopped again and again, on 23 seeds
+- **THEN** at most 10 of the flights crash on the ESC's clock, and a flight whose jam is caught replays bit for bit. On model 128 all 23 crash, which is the known-wrong
+
+#### Scenario: The clocking is drawn once and logged
+- **WHEN** a flight starts
+- **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
 Above the rest speed a blade that stands inside a face's region SHALL take its pass in the step the face comes past it by more than its frontal height (a station's span on a hard face), and a resting pair that begins in overlap SHALL begin with that overlap as its slack (the note's section 7).
