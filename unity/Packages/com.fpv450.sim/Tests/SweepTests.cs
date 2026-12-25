@@ -61,7 +61,7 @@ namespace Fpv450.Sim.Tests
         // touchdown goes (model 92's rotors moved #440's off-reach slide from a 4.93 m runaway to 0.324 m). Over the set, the
         // reach off must fail the lever somewhere and the reach on nowhere. The ends only: on E01's level floor the reach does not
         // act (its levers are the same on and off), and the floor's own lever failure (#420's slide) is not this test's.
-        [Test]
+        [Test, Timeout(1200000)] // 406 s in Unity on a loaded machine
         public void OnE01sSoilShapesTheReachHoldsTheLever()
         {
             var range = new Context(MapWorld.Load(RangeScenarios.Root, "test-range"), SkidsDrone.Spec(), WindLevel.Calm);
