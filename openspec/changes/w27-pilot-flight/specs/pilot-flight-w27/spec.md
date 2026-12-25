@@ -83,9 +83,76 @@ The rotor's unbalance pull SHALL load its motor's bearings through the brinell l
 - **WHEN** a blade breaks at its root in a hover
 - **THEN** a bearing brinells within 1 s. Model 116 pulls 299 N with no motor event, which is the known-wrong
 
+### Requirement: A strike bends a blade only as far as its load reaches
+A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
+
+#### Scenario: A short load bends only its reach
+- **WHEN** 100 N acts edgewise at 0.90 R for 30 µs, and for 1 ms
+- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On model 126 every load is steady, which is the known-wrong
+
+#### Scenario: The strength at the strike's rate
+- **WHEN** a load lasts 5 µs, 30 µs, 1 ms, and is held
+- **THEN** the blade's strengths are 1.83, 1.75, 1.58 and 1.00 times the sheet's
+
+### Requirement: A soil's stones nick, chip or break a blade by their size
+A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swept segment's area, act for its own time m·u/F, and chip or nick the blade through the reach's law. A station nicked or worn through SHALL sever the blade there (the note's section 2).
+
+#### Scenario: A field's stone nicks the edge
+- **WHEN** a 3.5 mm stone is met at 5,315 rpm at 0.989, 0.966, 0.921 and 0.876 R
+- **THEN** it chips the apex at 125.6 mm from the first, and from the others leaves nicks of 0.21, 0.12 and 0.09 mm with the blade whole. On the groove's model the same stones break the blade at 17.0, 34.1 and 39.8 mm, which is the known-wrong
+
+#### Scenario: A track's stone breaks the blade where it hits
+- **WHEN** an 11 mm stone is met at 5,315 rpm at 0.966, 0.944, 0.921 and 0.876 R
+- **THEN** the blade breaks at 122.7, 117.0, 114.1 and 108.4 mm
+
+#### Scenario: A grind outlives a field's stones
+- **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
+- **THEN** it turns 5,416 rpm on 51.6 A, and 5,754 rpm on 47.8 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
+
 ### Requirement: A wall met edge-on cuts the blades back
-A blade's bend past its elastic flap SHALL take the crush branch (design S).
+A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush (the note's section 3).
 
 #### Scenario: A near-level drone into masonry at 10 m/s
 - **WHEN** the edge-on passes of `--strike-one wall 10 1` are flown
-- **THEN** no pass leaves a tip more than 2.86 mm past the face. On model 116, 9 of 9 passes are past, which is the known-wrong
+- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm leave tips at 105.6, 34.1, 31.3 and 17.0 mm for under 1 J a pass. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
+
+#### Scenario: A blade bends over a face only within its flap
+- **WHEN** a face stands 0.05, 0.07, 0.20, 0.50 and 1 of sin β to the disc at 7,768 rpm
+- **THEN** the blade bends over it to 1.0, 1.4, 4.1, 10.2 and 20.4 mm of bite and no further
+
+#### Scenario: A graze folds the tips and the rotor turns on
+- **WHEN** the rim is 3, 5, 8 and 13 mm into masonry at 4,516 rpm
+- **THEN** the pass leaves the tip at 111.3, 108.4, 99.9 and 91.3 mm and the rotor at 97 % of its speed or more. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
+
+### Requirement: A stopped rotor is caught or lost by its ESC's zero-cross wait
+In run mode the ESC SHALL fly its firmware's period register: updated at each commutation by the firmware's averaging, read once a revolution for the limit by speed, and the run lost when a zero cross is later than 37.5° of the register's time plus Comm_Period4x_H × 0.512 ms, or when the register passes the minimum speed. The zero crosses SHALL sit at fixed angles of the rotor, placed by `motor.pole_clocking`, drawn once a motor within one sector (the note's section 5).
+
+#### Scenario: A rotor only slowed keeps its run
+- **WHEN** a strike slows a rotor so that one sector takes 16 times its last, and 17 times
+- **THEN** the run is kept, and is lost
+
+#### Scenario: A stopped rotor is caught by where it stopped
+- **WHEN** a rotor is stopped dead and freed at once, over the clocking's range, at 4,516 rpm and duty 0.45, at 4,516 rpm and 0.25, and at the hover's 7,768 rpm
+- **THEN** it is caught from 100 %, 55 % and 30 % of positions, the timeout 4.61, 4.61 and 2.56 ms, drawing the commanded stall current until then. On model 127 every stop is lost at once, which is the known-wrong
+
+#### Scenario: A rotor held on a face is lost
+- **WHEN** a rotor stopped at 4,516 rpm and duty 0.45 is held 5 ms before it is freed
+- **THEN** its run is lost from every position, its power is off for the firmware's pause, and it starts again
+
+### Requirement: A blade meets a face that comes to it
+Above the rest speed a blade that stands inside a face's region SHALL take its pass in the step the face comes past it by more than its frontal height (a station's span on a hard face), and a resting pair that begins in overlap SHALL begin with that overlap as its slack (the note's section 7).
+
+#### Scenario: A slow blade lowered into the ground
+- **WHEN** a rotor braking from 50 to 7 rad/s is lowered into dry crust at 2 m/s
+- **THEN** no blade is deeper in uncarved soil than its frontal height at any step, and the first step under the rest speed raises no force over the step before's. On the groove's model a blade is carried 34 to 73 mm in unmet, which is the known-wrong
+
+### Requirement: A stopped blade bears along its span as a column
+The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).
+
+#### Scenario: A whole blade pressed end-on on a rigid face
+- **WHEN** a stopped, whole blade is pressed end-on on asphalt
+- **THEN** it carries 31.2 N, loses its apex to 124.1 mm, then carries 60.6 N, and breaks at 122.7 mm once driven 10.9 mm further. On model 126 the span is rigid, which is the known-wrong
+
+#### Scenario: A blade end-on into dry soil
+- **WHEN** a stopped blade is driven end-on into dry crust at 2.5 m/s with 1 kg behind it
+- **THEN** it stops inside 72 mm, whole

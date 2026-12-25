@@ -7,7 +7,7 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 
 ## Goals / Non-Goals
 **Goals:** a turning rotor that mills what it is fed and slows under it; a held or overfed rotor that its ESC tries and stops; a winding that fails at its enamel's limit; each from a named law with its source.
-**Non-Goals:** the ESC board's heat (the note's section 9); a wall's cut of the blades (1.9); the blade sheet's three blades (1.3d part 2).
+**Non-Goals:** the ESC board's heat (the note's section 9); the blade sheet's three blades (1.3d part 2). For 1.9: the overshoot of a suddenly applied load, the ESC's period scatter and demag (`w27-strikes.md` section 11).
 
 ## Decisions
 1. **The model.** All four units act inside the 1 kHz step: E in the propulsion's sub-steps at the controller's 4 kHz, G1 in the contact's passes, G2 in the blades' passes after each Sense, the heat once a step. IEEE basic operations only; no allocation in a step.
@@ -24,6 +24,17 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 8. **Logged.** The ESC's mode a rotor each step and an event for each failed start and for the stop (format 77, header tag 49 for the firmware's constants); the groove's depth and strength a rotor (the next format, header tag 51); the hot-spot margin in the header (tag 50); a winding past its class rating, once, as an event.
 9. **Known-wrongs.** Each unit keeps a switch that flies model 124's law, and its tests fail on it.
 
+10. **Task 1.9 and the stones, designed after the groove and the ESC landed their units** (`docs/reviews/w27-strikes.md`; its hand numbers are `tools/flightbench/handcalc/w27_strikes.py`). One principle for every strike: a load bends the blade only as far as bending travels in the time it acts.
+    - **The reach** (the note's section 1.2, *derived*): `Breaks` takes the load's time τ; a station's arm is min(x, ℓ), ℓ = √(2aτ/π)·Z/Z_s, a = √(EI/ρA), Z = EI^⅜·(ρA)^⅛, held under the section's shear time to the same impulse. Checked against a beam flown by hand.
+    - **The rate** (section 1.3; *published* for PA6-GF30, *assumed* for this blade): the strengths × φ = 1 + 0.11·log₁₀(ε̇/1.67·10⁻⁴ /s), 1 to 2.
+    - **The stones** (section 2): a stone's radius drawn by the swept segment's area; its time m·u/F; a chip or a nick by the reach; a station nicked through severs the blade.
+    - **The wall** (section 3): the bend only within the flap's break force; past it the fold (pulse buckling, growth P·τ/(4·√(EI·ρA)) past `FoldGrowth` 4, *assumed*), the break by the face's force, or the crush with its friction on the section under crush.
+    - **The entry rule** (section 7): a blade standing inside a face's region is met in the step the face comes past it.
+    - **The column** (section 8): a resting blade's force along its span held to its Euler load; the fold breaks a station by its moment.
+11. **The ESC's catch-or-lose** (the note's section 5; every constant *published*, read from Bluejay 0.21.0's and BLHeli_S 16.7's source): the run flies the firmware's period register. It is lost when a zero cross is later than 37.5° of the register's time plus H × 0.512 ms, or by the register's minimum speed. Decision 2's "run mode ends when the rotor stops within a step" is superseded.
+12. **Randomness, 1.9's:** `soil.stones` gives a second draw, the stone's radius; `motor.pole_clocking`, uniform within one sector, once a motor. Nothing about a strike's or a jam's outcome is drawn.
+13. **Logged, 1.9's:** header tag 52 (the reach's and the rate's constants), 53 (the fold's growth), 54 (the ESC's timing and the clocking's bound); one format step, the register's H and the wait a rotor (1.9e).
+
 ## Risks / Trade-offs
 - [E moves every powered flight: the start after arming, and each spin-up below 4,961 rpm] → every powered golden is audited case by case; the cause of each move is one of those two.
 - [The firmware's version is not known from the pilot's kit] → D-183 flies Bluejay 0.21.0's defaults (*derived*, the version *assumed*); both families are built, and Bluejay 0.20's start is printed by the hand.
@@ -32,4 +43,5 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 - [G1 and G2 need the three-blade sheet] → they wait for 1.3d part 2; the hand numbers are re-printed on it.
 
 ## Open Questions
+- The D-entry amending D-183 that `docs/reviews/w27-strikes.md` section 6 recommends: the flown firmware stays Bluejay 0.21.0, and a motor its ESC has stopped until a disarm counts as failed beside one failed by heat. The orchestrator's.
 - Whether 1.6b lands with this change.
