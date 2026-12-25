@@ -8,12 +8,13 @@ physics_materials.json as they are, and from Bluejay 0.21.0's timing (the note's
   3. the strength at a strike's rate;
   4. each strike kind's contact time, reach and regime, and the moment the line's steady law puts on the root;
   5. the stones: what one does at each station and speed, how often a grind meets one, what the tips lose;
-  6. the wall: the elastic flap's limit, the passes at 10 m/s and the graze, the thrust left;
+  6. the wall: the elastic flap's limit, the passes at 10 m/s and the graze, what each takes from the rotor and gives the drone,
+     against a blade flown into the wall by hand (--beam), the thrust left;
   7. a jam against the firmware's zero-cross timeout: the register, the wait, the rotor's turn from rest.
 
 It flies nothing and is no part of the sim. Labels: published (P), measured (M), derived (D), assumed (A).
 
-    python tools/flightbench/handcalc/w27_strikes.py [--beam]     # --beam adds the two long beam runs (about 20 s)
+    python tools/flightbench/handcalc/w27_strikes.py [--beam]     # --beam adds the long beam runs and the flown blade (about 2 min)
 """
 import json
 import math
@@ -159,6 +160,117 @@ def beam(ei, k_load, force, tau, seconds, dt):
             if a > peak[k]:
                 peak[k] = a
     return peak
+
+
+def flown(rm, rpm, tip, tilt, mu, phi=1.65, dt=1e-7):
+    """One blade flown into a wall: its stations as lumped masses in three dimensions on axial and bending springs, each section on
+    its own pitch, clamped to a hub of the rest of the rotor's inertia that turns as the blade's root lets it. The wall (rm from the
+    hub, sin β tilt to the disc) crushes the end's section at σ_c·φ at most, with friction μ; a section whose bending and thrust pass
+    its strength × φ breaks there, and what is left flies on until the blade is past the wall. Returns the tip left (m), the push along
+    the wall's normal and the friction's work (N·s, J), and the hub's speed over what it was."""
+    pitch = BL["section_angle_rad"]
+    n = sum(1 for x in XS if x * RADIUS < tip)
+    m = [1.0, 1.0] + MASS[:n]
+    x0 = [XS[0] * RADIUS - 2 * DX, XS[0] * RADIUS - DX] + [x * RADIUS for x in XS[:n]]
+    hub = J_ROTOR - sum(m[i] * x0[i] ** 2 for i in range(2, n + 2))
+    ea = [E * (AREA[0] if j < 2 else 0.5 * (AREA[j - 2] + AREA[j - 1])) for j in range(n + 1)]
+    cs = [(math.cos(pitch[max(0, i - 2)]), math.sin(pitch[max(0, i - 2)])) for i in range(n + 2)]
+    w0 = w = rpm / RPM
+    half = math.acos(rm / tip)
+    th, last, t, push, rub, crushed = -half, n + 1, 0.0, 0.0, 0.0, 0.0
+    cb = math.sqrt(1 - tilt * tilt)                    # the wall's normal: (-cb, 0, tilt), through (rm, 0, 0); the axis is z
+    p = [[x * math.cos(th), x * math.sin(th), 0.0] for x in x0]
+    v = [[-x * w * math.sin(th), x * w * math.cos(th), 0.0] for x in x0]
+    broke = ""
+    while t < 2 * half / w0:
+        f = [[0.0, 0.0, 0.0] for _ in range(last + 1)]
+        c, s = math.cos(th), math.sin(th)
+        dirs, lens, pull = [], [], []
+        for j in range(last):                          # the segments' pull, lightly damped
+            a, b = p[j], p[j + 1]
+            d = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            ln = math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+            d = (d[0] / ln, d[1] / ln, d[2] / ln)
+            va, vb = v[j], v[j + 1]
+            rate_ = (vb[0] - va[0]) * d[0] + (vb[1] - va[1]) * d[1] + (vb[2] - va[2]) * d[2]
+            g = ea[j] * (ln - DX) / DX + 0.02 * math.sqrt(ea[j] / DX * (m[j + 1] if j else 1e-4)) * rate_
+            for q in range(3):
+                f[j][q] += g * d[q]
+                f[j + 1][q] -= g * d[q]
+            dirs.append(d)
+            lens.append(ln)
+            pull.append(g)
+        bend = [(0.0, 0.0, 0.0)] * (last + 1)
+        worst, at = 0.0, -1
+        for i in range(1, last):                       # each node's moment, on its section's own axes: e its chord, h across it
+            a, b = dirs[i - 1], dirs[i]
+            z = 2 / (1 + a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / DX
+            k = ((a[1] * b[2] - a[2] * b[1]) * z, (a[2] * b[0] - a[0] * b[2]) * z, (a[0] * b[1] - a[1] * b[0]) * z)
+            r = (a[0] + b[0], a[1] + b[1], a[2] + b[2])
+            z = math.sqrt(r[0] * r[0] + r[1] * r[1] + r[2] * r[2])
+            r = (r[0] / z, r[1] / z, r[2] / z)
+            e = (-s * cs[i][0], c * cs[i][0], cs[i][1])
+            z = e[0] * r[0] + e[1] * r[1] + e[2] * r[2]
+            e = (e[0] - z * r[0], e[1] - z * r[1], e[2] - z * r[2])
+            z = math.sqrt(e[0] * e[0] + e[1] * e[1] + e[2] * e[2])
+            e = (e[0] / z, e[1] / z, e[2] / z)
+            h = (r[1] * e[2] - r[2] * e[1], r[2] * e[0] - r[0] * e[2], r[0] * e[1] - r[1] * e[0])
+            q = max(0, i - 2)
+            mf = EI_FLAT[q] * (k[0] * e[0] + k[1] * e[1] + k[2] * e[2])
+            me = EI_EDGE[q] * (k[0] * h[0] + k[1] * h[1] + k[2] * h[2])
+            bend[i] = (e[0] * mf + h[0] * me, e[1] * mf + h[1] * me, e[2] * mf + h[2] * me)
+            if i >= 2:
+                share = max(abs(mf) / M_FLAT[q], abs(me) / M_EDGE[q]) / phi + max(0.0, -pull[i]) / (AREA[q] * SIGMA_F * phi)
+                if share > worst:
+                    worst, at = share, q
+        for j in range(last):                          # a segment's moments are held by a couple of forces at its ends
+            a, b, d = bend[j], bend[j + 1], dirs[j]
+            k = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+            g = ((d[1] * k[2] - d[2] * k[1]) / lens[j], (d[2] * k[0] - d[0] * k[2]) / lens[j], (d[0] * k[1] - d[1] * k[0]) / lens[j])
+            for q in range(3):
+                f[j + 1][q] -= g[q]
+                f[j][q] += g[q]
+        for i in range(2, last + 1):                   # the wall: the end's section, and any station past it, on its side
+            end = i == last
+            x, z = p[i][0] + (dirs[-1][0] * DX / 2 if end else 0), p[i][2] + (dirs[-1][2] * DX / 2 if end else 0)
+            deep = cb * (x - rm) - tilt * z - (crushed if end else 0)
+            if deep <= 0:
+                continue
+            q = i - 2
+            stiff, most = (2 * ea[last - 1] / DX, SIGMA_C * phi * AREA[q]) if end else (2e6, SIGMA_C * phi * CHORD[q] * 0.002)
+            force = stiff * deep
+            if force > most:
+                if end:
+                    crushed += deep - most / stiff
+                force = most
+            u = v[i]
+            un = -cb * u[0] + tilt * u[2]
+            slide = (u[0] + cb * un, u[1], u[2] - tilt * un)
+            z = math.sqrt(slide[0] ** 2 + slide[1] ** 2 + slide[2] ** 2) or 1.0
+            f[i][0] -= cb * force + slide[0] / z * mu * force
+            f[i][1] -= slide[1] / z * mu * force
+            f[i][2] += tilt * force - slide[2] / z * mu * force
+            push += force * dt
+            rub += mu * force * z * dt
+        turn = p[0][0] * f[0][1] - p[0][1] * f[0][0] + p[1][0] * f[1][1] - p[1][1] * f[1][0]
+        for i in range(2, last + 1):
+            for q in range(3):
+                v[i][q] += f[i][q] / m[i] * dt
+                p[i][q] += v[i][q] * dt
+        w += turn / hub * dt
+        th += w * dt
+        for i in range(2):
+            p[i] = [x0[i] * math.cos(th), x0[i] * math.sin(th), 0.0]
+            v[i] = [-x0[i] * w * math.sin(th), x0[i] * w * math.cos(th), 0.0]
+        t += dt
+        if worst > 1:
+            broke += f" {XS[at] * RADIUS * 1e3:.0f} mm at {t * 1e6:.0f} µs"
+            last, crushed = at + 1, 0.0
+            if last < 3:
+                return XS[at] * RADIUS, push, rub, w / w0, broke
+        elif crushed > DX:
+            last, crushed = last - 1, 0.0
+    return x0[last] + DX / 2 - crushed, push, rub, w / w0, broke or " whole"
 
 
 def sections():
@@ -356,7 +468,7 @@ def stones():
     print("    at 0.1 m/s under full command at 2.0–2.2 s; the sand wears a tip station off in 36–103 s (its 2.3)")
 
 
-def wall(ff1):
+def wall(ff1, long_runs):
     print("\n6. The wall (physics_materials.json's masonry, μ_k {:.2f}; a level disc, the face nearly edge-on)".format(MASONRY["friction_kinetic"]))
     mu = MASONRY["friction_kinetic"]
     blade_inertia = sum(MASS[k] * (XS[k] * RADIUS) ** 2 for k in range(N))
@@ -376,9 +488,15 @@ def wall(ff1):
     print("    sin β " + "  ".join(f"{s:5.2f}" for s in (0.05, 0.07, 0.2, 0.5, 1.0)))
     print("    p mm  " + "  ".join(f"{f_break / kf * s * 1e3:5.1f}" for s in (0.05, 0.07, 0.2, 0.5, 1.0)))
 
+    def wound(rm, phi):
+        """The most bending energy a blade holds under a drag at rm: ½·F²·Σ x²·dx/EI edgewise at the F that breaks its first station, J."""
+        inner = [k for k in range(N) if XS[k] * RADIUS < rm]
+        most = min((M_EDGE[k] * phi / (rm - XS[k] * RADIUS) for k in inner), default=0.0)
+        return 0.5 * most ** 2 * sum((rm - XS[k] * RADIUS) ** 2 * DX / EI_EDGE[k] for k in inner)
+
     def crush_pass(tip, rm, omega, tilt, energy):
         """One blade's pass at a face rm from the hub: the crush back to it, its friction on the section under crush, the
-        break the face's force makes first; (new tip r/R, work J, mode, the force N)."""
+        break the face's force makes first; (new tip r/R, work J, mode, the force N, the face's push N·s, ..., the bow's growth G)."""
         rtip = tip * RADIUS
         alpha = math.acos(rm / rtip)
         tau = alpha / omega
@@ -389,7 +507,7 @@ def wall(ff1):
         # pass once its impulse (the force rising from the tip: half) passes FOLD_GROWTH e-folds, P·τ/2 over 2·√(EI·ρA); the
         # force and the time then stop where the fold comes, at √(FOLD_GROWTH / growth) of the pass.
         tension = omega * omega * sum(MASS[k] * XS[k] * RADIUS for k in range(km, N) if XS[k] < tip)
-        push = force - tension
+        push = force * math.sqrt(1 - tilt * tilt) - tension
         growth = push * tau / (4 * math.sqrt(EI_FLAT[km] * RHO * AREA[km])) if push > 0 else 0.0
         part = math.sqrt(FOLD_GROWTH / growth) if growth > FOLD_GROWTH else 1.0
         k_brk, share = breaks(tip, rm, mu * force * part, force * part * tilt, tau * part)
@@ -401,18 +519,26 @@ def wall(ff1):
             crush += SIGMA_C * phi * AREA[k] * (hi - lo)
             fric += mu * SIGMA_C * phi * AREA[k] * 0.5 * (lo + hi) * (math.acos(rm / hi) - math.acos(rm / lo))
         fric_line = mu * force * rtip * alpha
-        if k_brk >= 0:
-            return XS[k_brk], GC * AREA[k_brk], "break", force * part, tau, fric_line, crush + fric
-        if part < 1:
+        turned = sum(SIGMA_C * phi * AREA[k] * (math.acos(rm / min((XS[k] + SPAN / 2) * RADIUS, rtip)) - math.acos(rm / max((XS[k] - SPAN / 2) * RADIUS, rm)))
+                     for k in range(km, N) if min((XS[k] + SPAN / 2) * RADIUS, rtip) > max((XS[k] - SPAN / 2) * RADIUS, rm))
+        kb, mode = k_brk, "break"
+        if k_brk < 0 and part < 1:
             half = math.pi * math.sqrt(2 * EI_FLAT[km] / (push * part))
-            kb = km
+            kb, mode = km, "fold"
             while XS[kb] * RADIUS >= rm - half and kb > 0:
                 kb -= 1
-            return XS[kb], GC * AREA[kb], "fold", force * part, tau, fric_line, crush + fric
-        work = crush + fric
+        if kb < 0:
+            given, work, new, mode = turned / omega, crush + fric, rm / RADIUS, "crush"
+        else:
+            # Until it lets go the blade's end rubs along the face: the push of a force that rises in time (½·F·t; a section that fails
+            # at a share of its force had it that much sooner), its friction paid by the rotor, up to what winds the blade up to its strength.
+            until = part / (share if k_brk >= 0 else 1.0)
+            given = 0.5 * force * until * until * tau
+            given = min(given, wound(rm, rate(tau * part)) / (mu * omega * rm))
+            work, new = GC * AREA[kb] + mu * given * omega * rm, XS[kb]
         if work > energy:
-            return tip - energy / work * (tip - rm / RADIUS), energy, "jam", force, tau, fric_line, work
-        return rm / RADIUS, work, "crush", force, tau, fric_line, work
+            return tip - energy / (crush + fric) * (tip - rm / RADIUS), energy, "jam", force * part, given * energy / work, tau, fric_line, crush + fric, growth
+        return new, work, mode, force * part, given, tau, fric_line, crush + fric, growth
 
     def thrust(tips):
         whole = sum(CHORD[k] * XS[k] ** 2 for k in range(N))
@@ -422,29 +548,45 @@ def wall(ff1):
     omega = 7300 / RPM
     tips = [1.0] * BLADES
     energy = 0.5 * J_ROTOR * omega * omega
-    print(f"    the rotor holds {energy:.1f} J; {'pass':>4} {'face mm':>8} {'τ ms':>6} {'F N':>6} {'':>6} {'tip after mm':>13} {'work J':>7} {'the crush alone J':>18} {'thrust left':>12}   the line's tip (M)")
+    print(f"    the rotor holds {energy:.1f} J; {'pass':>4} {'face mm':>8} {'τ ms':>6} {'G':>6} {'F N':>6} {'':>6} {'tip after mm':>13} {'work J':>7} {'push N·s':>9} {'the crush alone J':>18} {'thrust left':>12}   the line's tip (M)")
     line = (125.6, 125.6, 125.6, 122.7, 122.7)
     for i, rm in enumerate((0.1199, 0.0917, 0.0643, 0.0386, 0.0154)):
         b = i % BLADES
         if rm >= tips[b] * RADIUS:
             continue
-        new, work, mode, force, tau, fric_line, whole = crush_pass(tips[b], max(rm, (XS[0] - SPAN / 2) * RADIUS + 1e-6), omega, 0.07, energy)
+        new, work, mode, force, given, tau, fric_line, whole, growth = crush_pass(tips[b], max(rm, (XS[0] - SPAN / 2) * RADIUS + 1e-6), omega, 0.07, energy)
         tips[b] = new
         energy = max(energy - work, 0.0)
-        print(f"    {'':>20} {i + 1:4d} {rm * 1e3:8.1f} {tau * 1e3:6.2f} {force:6.0f} {mode:>6} {new * RADIUS * 1e3:13.1f} {work:7.2f} {whole:18.1f} {thrust(tips):12.2f}   {line[i]:.1f}")
+        print(f"    {'':>20} {i + 1:4d} {rm * 1e3:8.1f} {tau * 1e3:6.2f} {growth:6.2f} {force:6.0f} {mode:>6} {new * RADIUS * 1e3:13.1f} {work:7.2f} {given:9.3f} {whole:18.1f} {thrust(tips):12.2f}   {line[i]:.1f}")
     print("  the graze: the rim p into masonry, one blade's pass (the tips 127 mm; the friction on the section under crush, the line's")
     print("  on the face's whole force beside it):")
-    print(f"    {'rpm':>6} {'p mm':>5} {'rotor J':>8} {'crush J':>8} {'friction J':>11} {'the line J':>11} {'F N':>6} {'':>8} {'tip after mm':>13} {'speed after':>12}")
+    print(f"    {'rpm':>6} {'p mm':>5} {'rotor J':>8} {'crush J':>8} {'friction J':>11} {'the line J':>11} {'G':>6} {'F N':>6} {'':>8} {'tip after mm':>13} {'work J':>7} {'push N·s':>9} {'speed after':>12}")
     for rpm in (4516, 7768):
         omega = rpm / RPM
         for p in (0.003, 0.005, 0.008, 0.013, 0.020):
             energy = 0.5 * J_ROTOR * omega * omega
             rm = RADIUS - p
-            new, work, mode, force, tau, fric_line, whole = crush_pass(1.0, rm, omega, 0.05, energy)
+            new, work, mode, force, given, tau, fric_line, whole, growth = crush_pass(1.0, rm, omega, 0.05, energy)
             crush = sum(SIGMA_C * rate(tau) * AREA[k] * (min((XS[k] + SPAN / 2) * RADIUS, RADIUS) - max((XS[k] - SPAN / 2) * RADIUS, rm))
                         for k in range(station(rm), N) if (XS[k] + SPAN / 2) * RADIUS > rm)
             after = math.sqrt(max(0.0, 1 - work / energy))
-            print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {after * 100:10.0f} %")
+            print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {growth:6.2f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {work:7.2f} {given:9.3f} {after * 100:10.0f} %")
+    print("  a steeper face, past the flap, at 7,768 rpm: the face's force bends the blade flatwise too, and breaks it sooner:")
+    omega = 7768 / RPM
+    for rm, tilt in ((0.118, 0.3), (0.1, 0.6)):
+        new, work, mode, force, given, *_, growth = crush_pass(1.0, rm, omega, tilt, 0.5 * J_ROTOR * omega * omega)
+        print(f"    {rm * 1e3:.0f} mm from the hub, sin β {tilt:.1f}: G {growth:5.2f}, {mode} to {new * RADIUS * 1e3:.1f} mm, {work:.2f} J, push {given:.4f} N·s")
+    if long_runs:
+        print("  a blade flown by hand into the same faces (each section on its pitch, the hub as free as the rotor), beside the law:")
+        print(f"    {'rpm':>6} {'face mm':>8} {'from mm':>8}   {'tip left mm':>12} {'push N·s':>9} {'the hub speed':>14}   the law's tip, push and speed; where it broke")
+        for rpm, rm, tip, tilt in ((4516, 0.124, 1.0, 0.05), (4516, 0.119, 1.0, 0.05), (4516, 0.114, 1.0, 0.05), (7768, 0.124, 1.0, 0.05), (7768, 0.107, 1.0, 0.05),
+                                   (7300, 0.1199, 1.0, 0.07), (7300, 0.0917, 1.0, 0.07), (7300, 0.0643, 1.0, 0.07), (7300, 0.0386, 0.1056 / RADIUS, 0.07)):
+            left, given, rub, speed, broke = flown(rm, rpm, tip * RADIUS, tilt, mu)
+            omega = rpm / RPM
+            energy = 0.5 * J_ROTOR * omega * omega
+            new, work, mode, force, push, *_ = crush_pass(tip, rm, omega, tilt, energy)
+            print(f"    {rpm:6d} {rm * 1e3:8.1f} {tip * RADIUS * 1e3:8.1f}   {left * 1e3:12.1f} {given:9.3f} {speed * 100:12.0f} %   {new * RADIUS * 1e3:.1f} mm, {push:.3f} N·s, "
+                  f"{100 * math.sqrt(max(0.0, 1 - work / energy)):.0f} %;{broke}")
     print("  after: three blades cut to one length are balanced; the thrust a rotor keeps with all three at r (blade elements, c·r²):")
     print("    " + ", ".join(f"{r * RADIUS * 1e3:.0f} mm {thrust([r] * 3) * 100:.0f} %" for r in (0.95, 0.9, 0.8, 0.7, 0.6, 0.5)))
     for label, tipset in (("one blade lost at its root", [XS[0], 1, 1]), ("one blade cut to 0.74 R (94 mm)", [0.74, 1, 1]), ("one tip chip, 7 mm", [0.945, 1, 1])):
@@ -848,7 +990,7 @@ def main():
           + ", ".join(f"{t * 1e3:.0f} ms ×{rate(t):.2f}" for t in (1e-3, 10e-3, 100e-3)) + ", 1 s ×{:.2f}, held ×1.00".format(rate(1.0)))
     kinds()
     stones()
-    wall(ff1)
+    wall(ff1, "--beam" in sys.argv)
     jam()
     column()
 
