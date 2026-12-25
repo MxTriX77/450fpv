@@ -90,12 +90,31 @@ Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # w27-prop-damage (model 116, docs/reviews/w27-prop-damage.md): the pilot's P47 and P48 stated as tests, red until the laws its
 # designs propose land; each turns green with the unit that builds it, which edits this list.
-# Red: on its side on dry crust at stick 0.4 the grinding rotors jam and pack at 0.03 s and make 0.5 turns in 2 s (at least 20 turns
-# and no pack inside 0.1 s expected): the resting disc settles 106 mm into the soil, so the first pass needs 92-124 J.
-Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
-# Red: a rotor held under 300 rpm at a command over 0.2 draws 94.7 A on average over 392 samples (at most 25 A expected: BLHeli_S's
-# low-rpm floor 25/255, about 22 A).
-Fpv450.Sim.Tests.PropDamageTests.AStalledMotorDrawsTheLowRpmLimit
+# w27-pilot-flight 1.6a (the ESC flies its firmware's start, limit by speed and stall stop, D-183): off the list,
+# PropDamageTests.AStalledMotorDrawsTheLowRpmLimit (a rotor its bell holds at rest draws the start's 5.1 A at most, 4.9 on average; 103.8 A on
+# the unprotected ESC, the known-wrong it now flies beside). Off it too, but NOT by a law of the soil: PropDamageTests.
+# APropInTheGroundGrindsBeforeItStalls. The low rotors cannot start against their bells' scrape (0.25-0.35 N.m against the start's 0.040), so
+# the free pair rolls the drone over at 0.9 s and the freed rotors turn in the air on its back: 134 turns, none of them a grind. 1.6d
+# rewrites the test on a tip-in pose (docs/reviews/w27-grinding.md section 8), and until then its green says nothing about grinding.
+# Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
+# P26 and D-083, the pilot's own words, waiting for 1.6c and 1.6d (a blade that bears on soil, a rotor that mills its groove): upside down on the
+# dirt track with the throttle held, no motor fails in 30 s (at least 2 expected). The drone lies on two bells and its payload (45.5 N;
+# the eight blades bear 0.00 N, the hubs 4 mm up), dirt packs the resting bells' gaps (2.43 N.m of drag against the start's 0.040),
+# and each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the unprotected ESC they stalled at full
+# drive and burnt.
+Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
+# Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
+# The second pass asks 60 J of the front-left rotor's 13.5 J, so it stops dead, and a stopped rotor now costs 0.1 s off and a start (back
+# over 4,961 rpm 0.7 s later at the soonest). The scenario also begins in the air with its rotors at rest, 80 mm off the wall, and falls
+# into it first; with only that start made prompt (a scratch build) the touch is the unprotected ESC's own 0.15 m/s, and the drone is
+# lost on 12 of 12 seeds against 6 of 12.
+Fpv450.Sim.Tests.StrikeTests.TheDroneFliesOnAfterAWallTouch
+# Known-wrongs that lost their teeth on the flown ESC (the law each test proves still holds on it): model 89's twig shells no longer hang the drone
+# in a crown, since their glances jam its rotors and the ESCs drop it to the ground (0.13 m up at the end); model 100's contacts with RollOff
+# alone no longer pull leg_fl through L03's cable at 5.58 m on seed 3, on another path from the later start. Model 124's ESC in the known-wrong
+# arm alone (GoldenFlights.WithModel124sEsc) gives each its teeth back, as model 112's gyro does in the second already.
+Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
+Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("RollOff","ClampedTube",3UL,558,"leg_fl through L03_medium cable")
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.
