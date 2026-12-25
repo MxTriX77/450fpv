@@ -61,6 +61,7 @@
 
 using System;
 using System.Threading;
+using Fpv450.Sim.Flight;
 
 namespace Fpv450.Sim.World
 {
@@ -874,8 +875,8 @@ namespace Fpv450.Sim.World
         /// </summary>
         private sealed class RegionCache
         {
-            /// <summary>Caches a world makes: twice the processors, at least 8, so every thread can query at once.</summary>
-            public static readonly int PerWorld = Math.Max(8, 2 * Environment.ProcessorCount);
+            /// <summary>Caches a world makes as it loads: the host's thread policy's, enough for every thread to query at once.</summary>
+            public static int PerWorld => HostThreads.Current.RegionCaches;
             /// <summary>Its slot in the world's _regions.</summary>
             public readonly int Slot;
             public RegionCache(int slot) => Slot = slot;

@@ -110,8 +110,7 @@ namespace Fpv450.RadioProbe
                 startUs = clock.NowUs() + LatencyTest.PreRollUs;
             }
 
-            FlightPacing pacing = HostPacing.Use();
-            Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
+            Console.WriteLine(HostPacing.Describe(HostPacing.Use()));
             Console.WriteLine("latency test: " + changes + " throttle steps " + LatencyTest.Low.ToString("0.00", C) + " / " + LatencyTest.High.ToString("0.00", C)
                 + " every " + LatencyTest.HoldUs / 1000 + " ms on '" + spec.Name + "', " + (needUs / 1e6).ToString("0.0", C) + " s");
             FcSettings settings = FcSettings.Default;

@@ -137,8 +137,9 @@ namespace Fpv450.App.Session
     ///   (RadioReader.HoldArm); the keyboard only when no radio is connected, and only where it is allowed
     /// - **arms and disarms** by the flight controller's own rules (the switch on with the throttle low)
     /// - **runs** on the flight thread (FlightScheduler) under the 1 ms timer period, which the session holds while it
-    ///   lives, paced by the host's policy (HostPacing.Use as the session is made: Spin, or Park on the host's wait,
-    ///   r2-flight-threads 2.01); Pause stops the stepping and Resume goes on with every later step's host time moved
+    ///   lives, paced by the host's thread policy (HostPacing.Use as the session is made: Spin, or Park on the host's wait,
+    ///   r2-flight-threads 2.01), which each flight takes as it is built and keeps through its pauses (2.02). Pause stops
+    ///   the stepping and Resume goes on with every later step's host time moved
     ///   by the pause, logged as a Pause hitch. A radio lost during the pause is the failsafe in force for the first RC frame after it, even
     ///   when plugged back in before Resume, so the log has it with its stamp and an armed drone disarms; the pilot's end
     ///   of a paused flight runs that frame first
@@ -206,7 +207,7 @@ namespace Fpv450.App.Session
             if (inputs.Threaded)
             {
                 _period = TimerPeriod.Begin();
-                HostPacing.Use(); // before any flight is built: its wind's worker, its log's host block and its thread read it
+                HostPacing.Use(); // before any flight is built: it carries the policy to its threads and its log's host block
             }
             _power = new HostReadings.PowerWatch();
         }

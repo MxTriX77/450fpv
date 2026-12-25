@@ -287,14 +287,16 @@ namespace Fpv450.App
                 _out[l].Create();
             }
 
-            _meanThread = new Thread(MeanLoop) { IsBackground = true, Name = "plants: the wind's mean", Priority = System.Threading.ThreadPriority.BelowNormal };
-            // The wash's helpers at the frame's own priority (the flight's thread is above it): below it, with the machine busy, a
-            // tick of about 15 ms of work was held for up to 0.28 s, and the drawn wash fell 0.4 s behind the drone.
-            _washThreads = new[]
+            // The flight's thread policy says how many helpers and at which priority (HostThreads, r2-flight-threads 2.02).
+            HostThreads helpers = wind.Threads;
+            _meanThread = new Thread(MeanLoop) { IsBackground = true, Name = "plants: the wind's mean", Priority = helpers.PriorityOf(SimThread.PlantMean) };
+            _washThreads = new Thread[HostThreads.PlantHelpers - 1];
+            for (int g = 0; g < _washThreads.Length; g++)
             {
-                new Thread(() => WashLoop(0)) { IsBackground = true, Name = "plants: the fine wash", Priority = System.Threading.ThreadPriority.Normal },
-                new Thread(() => WashLoop(1)) { IsBackground = true, Name = "plants: the coarse wash", Priority = System.Threading.ThreadPriority.Normal },
-            };
+                int grid = g;
+                _washThreads[g] = new Thread(() => WashLoop(grid))
+                    { IsBackground = true, Name = g == 0 ? "plants: the fine wash" : "plants: the coarse wash", Priority = helpers.PriorityOf(SimThread.PlantWash) };
+            }
             if (!threads) return;
             _meanThread.Start();
             if (_fine != null) _washThreads[0].Start();

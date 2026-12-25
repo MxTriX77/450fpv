@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Globalization;
-using System.Threading;
 
 namespace Fpv450.Sim.Flight
 {
@@ -35,7 +34,7 @@ namespace Fpv450.Sim.Flight
 
     /// <summary>
     /// The host's wait (r2-flight-threads 2.01): how the flight thread gives its core up between two steps, on the host
-    /// clock's µs. The host supplies it beside its clock; one thread waits on it at a time.
+    /// clock's µs. The host supplies it beside its clock.
     /// </summary>
     public interface IHostWait
     {
@@ -52,8 +51,8 @@ namespace Fpv450.Sim.Flight
 
     /// <summary>
     /// How the sim's threads wait (r2-flight-threads 2.01; PLT-04, INP-04): the flight thread for its next step's host
-    /// time (FlightScheduler.Run) and the wind's worker for its next batch (WindBatch). The host's policy: it sets Current
-    /// before a flight, and each thread reads it where it is made. Pacing changes when a step runs and never what it
+    /// time (FlightScheduler.Run) and the wind's worker for its next batch (WindBatch). Part of the host's policy
+    /// (HostThreads.Pacing), which each flight carries. Pacing changes when a step runs and never what it
     /// computes: a step's inputs are the state and the stick in force at its host time.
     /// - **Spin**, the default, holds a core for each thread: the flight thread yields until its step is due (it sleeps
     ///   1 ms only while more than 2 ms remain), and the worker spins between batches (it sleeps after 3 ms without one).
@@ -75,16 +74,6 @@ namespace Fpv450.Sim.Flight
         public const long DefaultSpinUs = 50;
 
         public static readonly FlightPacing Spin = new FlightPacing(null, 0, SpinWorkerUs, HostState.Spin);
-
-        static FlightPacing _current = Spin;
-
-        /// <summary>The policy in force: the host sets it before a flight (null for Spin); the flight thread, the wind's
-        /// worker and the log's host block read it as the flight is made.</summary>
-        public static FlightPacing Current
-        {
-            get => Volatile.Read(ref _current);
-            set => Volatile.Write(ref _current, value ?? Spin);
-        }
 
         /// <summary>Park on the host's wait, spinning the last spinUs before a step; Spin when the host has no wait.</summary>
         public static FlightPacing Park(IHostWait wait, long spinUs = DefaultSpinUs)

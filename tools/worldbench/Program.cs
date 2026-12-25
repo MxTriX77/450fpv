@@ -4,7 +4,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using Fpv450.App.Session;
 using Fpv450.Sim;
+using Fpv450.Sim.Flight;
 using Fpv450.Sim.World;
 
 namespace Fpv450.WorldBench
@@ -28,6 +30,9 @@ namespace Fpv450.WorldBench
 
         private static int Main(string[] args)
         {
+            // The host's thread policy (r2-flight-threads 2.02), before any world is loaded or wake grid built.
+            HostThreads threads = HostPacing.Use();
+            if (HostPacing.Chosen) Console.WriteLine(HostPacing.Describe(threads));
             if (args.Length >= 1 && args[0] == "--golden" && (args.Length == 1 || args.Length == 2 && args[1] == "--record"))
                 return Golden(args.Length == 2);
             if (args.Length == 1 && args[0] == "--bench")

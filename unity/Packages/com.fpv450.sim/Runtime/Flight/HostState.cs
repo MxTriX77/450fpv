@@ -1,5 +1,4 @@
 using System;
-using Fpv450.Sim.World;
 
 namespace Fpv450.Sim.Flight
 {
@@ -52,9 +51,9 @@ namespace Fpv450.Sim.Flight
         public string Priority = Unknown;
 
         /// <summary>The machine's logical processors, all of them, the host's (on Windows GetActiveProcessorCount of every group);
-        /// and the logical processors the runtime gives this process as the flight starts, the core's (Environment.ProcessorCount:
-        /// on .NET it follows the process's affinity mask), which sized the wake grid's helpers (WakeGridWorker.DefaultHelpers);
-        /// −1 unknown. A process held to part of the machine shows as the second under the first.</summary>
+        /// and the logical processors the flight's thread policy is for, the core's (HostThreads.Processors: by default those the
+        /// runtime gives this process, which on .NET follow its affinity mask); −1 unknown. A process held to part of the machine,
+        /// or a policy for a smaller one, shows as the second under the first.</summary>
         public int MachineProcessors = -1, UsableProcessors = -1;
 
         /// <summary>The flight thread's own CPU time and its time alive, µs, summed over the flight's threads (one a pause);
@@ -63,7 +62,7 @@ namespace Fpv450.Sim.Flight
         public long FlightThreadCpuUs = -1, FlightThreadWallUs = -1;
 
         /// <summary>How the flight thread waits for its next step (FlightPacing.Name: Spin, or Park with its wait and spin), the
-        /// policy in force as the flight is made, the core's.</summary>
+        /// policy the flight carries (WindField.Threads), the core's.</summary>
         public string Pacing = Unknown;
 
         /// <summary>The threads beside the flight thread: the wind's batch worker and the wake grid's worker with its helpers,
@@ -77,10 +76,10 @@ namespace Fpv450.Sim.Flight
         /// <summary>The core's own values for a flight, every host reading unknown: what LogHeader.For starts from.</summary>
         public static HostState Of(FlightCore core) => new HostState
         {
-            UsableProcessors = Environment.ProcessorCount,
-            Pacing = FlightPacing.Current.Name,
-            WindWorkers = core.WindBatch != null ? 1 : 0,
-            WakeThreads = core.Wind.Wakes != null ? 1 + WakeGridWorker.DefaultHelpers : 0,
+            UsableProcessors = core.Wind.Threads.Processors,
+            Pacing = core.Wind.Threads.Pacing.Name,
+            WindWorkers = core.WindBatch != null ? core.WindBatch.Workers : 0,
+            WakeThreads = core.Wind.Wakes != null ? 1 + core.Wind.Wakes.Helpers : 0,
         };
 
         /// <summary>A new state with this one's core values and every host reading unknown: what the close block starts from.</summary>

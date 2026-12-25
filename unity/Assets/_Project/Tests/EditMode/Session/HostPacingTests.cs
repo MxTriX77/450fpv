@@ -1,3 +1,4 @@
+using System;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Fpv450.App.Session;
@@ -33,6 +34,35 @@ namespace Fpv450.Tests.Session
             // "No precise wait, no Park": a host with no wait flies Spin, whatever is asked.
             Assert.That(HostPacing.Parse("park", null), Is.SameAs(FlightPacing.Spin));
             Assert.That(HostPacing.Parse("park:80", null), Is.SameAs(FlightPacing.Spin));
+        }
+
+        // One place decides the sim's threads (2.02): the host's policy is this machine's unless the variable names another's
+        // processors, and Use puts it in force with the pacing asked for.
+        [Test]
+        public void TheThreadsVariableChoosesTheCounts()
+        {
+            foreach (string text in new[] { null, "", "  ", "0", "-4", "four", "4.5" })
+                Assert.That(HostPacing.ParseThreads(text), Is.SameAs(HostThreads.Default), "'" + text + "'");
+            HostThreads four = HostPacing.ParseThreads(" 4 ");
+            Assert.That((four.Processors, four.BatchWorkers, four.WakeHelpers, four.Pacing), Is.EqualTo((4, 0, 1, FlightPacing.Spin)));
+
+            string threads = Environment.GetEnvironmentVariable(HostPacing.ThreadsVariable), pacing = Environment.GetEnvironmentVariable(HostPacing.Variable);
+            try
+            {
+                Environment.SetEnvironmentVariable(HostPacing.ThreadsVariable, "8");
+                Environment.SetEnvironmentVariable(HostPacing.Variable, null);
+                HostThreads used = HostPacing.Use();
+                Assert.That(HostThreads.Current, Is.SameAs(used));
+                Assert.That((used.Processors, used.BatchWorkers, used.WakeHelpers), Is.EqualTo((8, 1, 2)));
+                Assert.That(HostPacing.Chosen, Is.True);
+                Assert.That(HostPacing.Describe(used), Is.EqualTo("pacing: spin; threads for 8 logical processors: batch workers 1, wake grid helpers 2"));
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable(HostPacing.ThreadsVariable, threads);
+                Environment.SetEnvironmentVariable(HostPacing.Variable, pacing);
+                HostThreads.Current = null;
+            }
         }
 
         [Test]

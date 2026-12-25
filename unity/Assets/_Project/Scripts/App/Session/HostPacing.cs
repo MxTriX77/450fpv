@@ -6,9 +6,9 @@ using Fpv450.Sim.Flight;
 namespace Fpv450.App.Session
 {
     /// <summary>
-    /// The host's choice of pacing (r2-flight-threads 2.01, FlightPacing): Spin unless the environment asks for Park and this
-    /// host can wait. The session and the tools' hosts call Use before they make a flight; it is the one place a host's
-    /// default is set.
+    /// The host's choice of its thread policy (r2-flight-threads, HostThreads): this machine's counts, unless the environment
+    /// asks for another machine's (2.02), under Spin, unless it asks for Park and this host can wait (2.01). The session and the
+    /// tools' hosts call Use before they make a flight; it is the one place a host's default is set.
     /// </summary>
     public static class HostPacing
     {
@@ -16,21 +16,29 @@ namespace Fpv450.App.Session
         /// step (FlightPacing.DefaultSpinUs without). Unset, empty or anything else is the default.</summary>
         public const string Variable = "FPV450_PACING";
 
-        /// <summary>The host's default policy, by its name in the variable. Park becomes it only by measurement (2.18).</summary>
+        /// <summary>The environment variable that asks for the thread counts of a machine of N logical processors (HostThreads.For):
+        /// "4". Unset, empty or anything else is this machine's.</summary>
+        public const string ThreadsVariable = "FPV450_THREADS";
+
+        /// <summary>The host's default pacing, by its name in the variable. Park becomes it only by measurement (2.18).</summary>
         public const string Default = "spin";
 
-        /// <summary>Puts the policy the environment asks for in force (FlightPacing.Current) and returns it. Park asked of a host
+        /// <summary>Puts the policy the environment asks for in force (HostThreads.Current) and returns it. Park asked of a host
         /// with no wait (WindowsWait.Instance null) is Spin, and its name says so. The OS is asked for its timer only when Park
         /// is asked for.</summary>
-        public static FlightPacing Use()
+        public static HostThreads Use()
         {
             string asked = Asked();
             FlightPacing pacing = Parse(asked, asked.StartsWith("park", StringComparison.Ordinal) ? WindowsWait.Instance : null);
-            FlightPacing.Current = pacing;
-            return pacing;
+            return HostThreads.Current = ParseThreads(Environment.GetEnvironmentVariable(ThreadsVariable)).With(pacing);
         }
 
-        /// <summary>The policy text asks for on a host whose wait is wait (null for none).</summary>
+        /// <summary>The thread counts text asks for, under Spin.</summary>
+        public static HostThreads ParseThreads(string text) =>
+            int.TryParse(text, NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out int processors)
+                && processors > 0 ? HostThreads.For(processors) : HostThreads.Default;
+
+        /// <summary>The pacing text asks for on a host whose wait is wait (null for none).</summary>
         public static FlightPacing Parse(string text, IHostWait wait)
         {
             text = Normal(text);
@@ -41,8 +49,13 @@ namespace Fpv450.App.Session
             return FlightPacing.Spin;
         }
 
-        /// <summary>What a host prints of its pacing: the policy in force, and why Park is not when it was asked for.</summary>
-        public static string Describe(FlightPacing pacing)
+        /// <summary>What a host prints of its policy: the pacing in force, why Park is not when it was asked for, and the counts.</summary>
+        public static string Describe(HostThreads threads) => "pacing: " + Describe(threads.Pacing) + "; threads for "
+            + threads.Processors.ToString(CultureInfo.InvariantCulture) + " logical processors: batch workers "
+            + threads.BatchWorkers.ToString(CultureInfo.InvariantCulture) + ", wake grid helpers "
+            + threads.WakeHelpers.ToString(CultureInfo.InvariantCulture);
+
+        static string Describe(FlightPacing pacing)
         {
             if (pacing.Parks || !Asked().StartsWith("park", StringComparison.Ordinal)) return pacing.Name;
             return pacing.Name + (WindowsWait.Instance == null ? " (park was asked: this host has no wait for it)"
@@ -50,7 +63,8 @@ namespace Fpv450.App.Session
         }
 
         /// <summary>Whether the environment asks for a policy at all: a tool then prints the one in force.</summary>
-        public static bool Chosen => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable));
+        public static bool Chosen => !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(Variable))
+            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(ThreadsVariable));
 
         static string Asked() => Normal(Environment.GetEnvironmentVariable(Variable));
 

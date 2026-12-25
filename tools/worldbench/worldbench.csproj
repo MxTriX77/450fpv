@@ -10,6 +10,8 @@
     <ProjectReference Include="../simcore/simcore.csproj" />
     <!-- The wake grid's synthetic layout, shared with the sim tests (it has no NUnit). -->
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/World/WakeGridFixture.cs" />
+    <!-- The host's thread policy (r2-flight-threads 2.02), the app's own source: FPV450_THREADS=N takes the counts for N logical processors. -->
+    <Compile Include="../../unity/Assets/_Project/Scripts/App/Session/HostPacing.cs" Link="HostPacing.cs" />
     <!-- The 0 B measure, shared with the sim tests (it has no NUnit). -->
     <Compile Include="../../unity/Packages/com.fpv450.sim/Tests/AllocProbe.cs" Link="AllocProbe.cs" />
   </ItemGroup>

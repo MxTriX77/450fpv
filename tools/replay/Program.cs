@@ -46,15 +46,16 @@ namespace Fpv450.Replay
             + "drone.json, physics_materials.json and surfaces.json default to the repository's assets-src/drone/drone.json,\n"
             + "assets-src/physics_materials.json and assets-src/surfaces.json, and tether.json, for a log with the line, to its\n"
             + "assets-src/tether.json\n"
-            + "FPV450_PACING=park parks the flight thread and the wind's worker (r2-flight-threads 2.01); spin is the default";
+            + "FPV450_PACING=park parks the flight thread and the wind's worker (r2-flight-threads 2.01); spin is the default\n"
+            + "FPV450_THREADS=N takes the thread counts for N logical processors (2.02); this machine's are the default";
 
         private static int Main(string[] args)
         {
             try
             {
                 // Before any flight is made: its wind's worker, its log's host block and its thread read the policy.
-                FlightPacing pacing = HostPacing.Use();
-                if (HostPacing.Chosen) Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
+                HostThreads threads = HostPacing.Use();
+                if (HostPacing.Chosen) Console.WriteLine(HostPacing.Describe(threads));
                 if (args.Length >= 2 && args[0] == "--summary") return Summary(args[1]);
                 if (args.Length >= 2 && args[0] == "--record") return Record(args);
                 if (args.Length >= 1 && !args[0].StartsWith("--", StringComparison.Ordinal)) return Replay(args);
