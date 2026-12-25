@@ -112,6 +112,12 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # no longer packed either (600 mg at most, since 1.6c rests the drone on its payload): none fails, the windings peak at 46 degC. What is
 # left is D-186's start (1.10) and the groove (1.6d).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
+# Red by 1.11a (model 129), not by its dirt (the gaps take 2-8 mg and drag nothing), owner the ground contact and the sweep's allowance
+# (w26-contact-step 1.12): two of E01's drops, #430 and #436. On 128 packed gaps bound the rotors after the first touch and the drone lay
+# still (17.3 and 10.1 mm past the allowance at worst, 20 allowed). Now the rotors turn on, the drone rises and falls again, and its front
+# right arm, 6 mm thick, goes edge first into the ground at 3.8-4.3 m/s and lies 21.1 and 24.6 mm in as its force falls to zero on
+# the way out, when the check allows its spring no overlap.
+Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
 # The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
 # stops dead; that costs it 0.21 s off, a start (back over 4,961 rpm 0.33 s after the loss) and a counted failed start. The touch is

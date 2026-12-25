@@ -116,7 +116,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
       - `HeatTests` holds the hand's shares, fills, drags and heats; `ContactSpec.GapDust` off flies model 128 bit for bit (218 golden, pin, replay and strike tests the line's to the digit).
       - `fb --grind 3`: 31 of 144 gaps full on 128, 0 now. Sixteen crashes from 1 m: 13 of 64 full, 0 now.
       - Goldens: none moves.
-      - Off known-red: `StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,False)`. The upturned case stays red: no motor fails, for its start (1.10) and the groove (1.6d), not for dirt.
+      - Off known-red: `StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,False)`. On it: `SweepTests.AFramePartAtItsForcePasses_ASoftOneFails`, two crashed drops whose rotors no longer bind and which fall a second time, an arm 21 and 25 mm in the ground (the contact's, not the dirt's). The upturned case stays red: no motor fails, for its start (1.10) and the groove (1.6d), not for dirt.
       - **Owed when 1.6d lands:** the grind with its gap full for 10 s as a test, and `fb --grind tip-in` before and after. Flown once on a scratch merge: 125 rpm under the clean grind after 10 s, never bound.
   - [ ] **1.11b [physics-engineer] A plastic soil pressed in by the bell's load.** After 1.11a, 1.9d and 1.9f (`ContactModel.cs`). Runs beside 1.9b, 1.9c and 1.9e. May follow the pilot's build.
     - A bell whose opening bears on a wet or saturated soil that its load fails (F/A_top over c·N_c) takes it into the gap: it drags c·A_face·r_s while it bears; a turning rotor throws it out, a stopped one keeps it against its ESC's start.

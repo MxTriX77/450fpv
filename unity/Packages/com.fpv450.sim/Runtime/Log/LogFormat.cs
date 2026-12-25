@@ -1305,7 +1305,7 @@ namespace Fpv450.Sim.Log
         ///    DustShare × VentPassage × MouthShare × the openings over the prop's disc), and nothing of a wet or saturated soil; the gap
         ///    keeps at most its loose fill; full, it drags μ·m·ω²·(r_s + g/2)·r_s, which heats the motor and is nothing at rest
         ///    (MotorHealth). Models 70 to 128 took a half-space share of every fling (0.6-1.2 % of a carve, 19.8 % of a scrape), wet or
-        ///    dry, at the undisturbed soil's cohesion, packed it to its solids and bound the motor, so a grind ended inside 1.5 s with
+        ///    dry, at the undisturbed soil's cohesion, packed it to its solids and bound the motor, so a grind ended in seconds with
         ///    its motor cold. Logged as ContactSpec.GapDust with the shares in its own header entry (56); a log without it flew 128's.
         ///    MotorDamaged's band 8 is now the gap first full. A flight whose props and bells meet no soil steps as 128 did.
         /// </summary>
