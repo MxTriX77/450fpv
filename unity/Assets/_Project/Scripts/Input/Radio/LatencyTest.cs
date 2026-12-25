@@ -15,7 +15,7 @@ namespace Fpv450.Input.Radio
     /// - **The path:** the device's reports (a recording, or a live radio's) cross the device boundary through an
     ///   injector that keeps each report's arrival stamp and replaces its values with the pattern; then the input
     ///   thread (RadioReader, the raw map), the flight's StickInbox and the flight thread (FlightScheduler, with the
-    ///   app's 1 ms timer period) on the bench: the repository's drone at its nominal loadout, 300 m up in still air,
+    ///   app's 1 ms timer period, paced by the host's policy in force, FlightPacing.Current) on the bench: the repository's drone at its nominal loadout, 300 m up in still air,
     ///   through the controller's RC link, RC smoothing and mixer and the ESCs.
     /// - **The pattern,** from the flight's start: disarmed, throttle down; the arm switch on at ArmUs; the throttle stick
     ///   at Low from HoldFromUs, so the rotors and the throttle boost settle; then from FirstChangeUs a change every
@@ -24,7 +24,9 @@ namespace Fpv450.Input.Radio
     /// - **Two figures** from each change's first report's arrival stamp (InputLatency): to the host time of the first
     ///   step that uses it, and to the motor command's response, the ESCs' mean duty halfway through the change. The
     ///   breakdown splits the second: the wait for the RC link's next frame (every 4 steps at 250 Hz), the RC smoothing
-    ///   and the mixer to the controller's DShot command halfway, and the ESC's lag from there.
+    ///   and the mixer to the controller's DShot command halfway, and the ESC's lag from there. Both count to a step's
+    ///   host time, the instant its stick is read at, which no pacing moves; how late the steps then started behind
+    ///   their host times is StartLags (r2-flight-threads 2.01).
     /// - **The log** is the test flight's own. Its header is written before the first step, so the figures are spliced
     ///   into it after the flight, with the flight's step-0 host time.
     /// </summary>
@@ -67,6 +69,11 @@ namespace Fpv450.Input.Radio
 
         /// <summary>The flight's steps, hitches and dropped reports, and the report intervals before the flight.</summary>
         public long Steps, Hitches, Dropped;
+
+        /// <summary>The flight's pacing by its name (FlightPacing.Name), each step's advance and how late each step started
+        /// behind its host time, µs on the clock.</summary>
+        public string Pacing = "";
+        public StepTimeSummary StepTimes, StartLags;
         public ReportIntervals Intervals;
         public string DeviceName = "";
         public InputSource Source;
@@ -147,6 +154,9 @@ namespace Fpv450.Input.Radio
                     if (scheduler.Fault != null) throw new InvalidOperationException("the flight thread failed", scheduler.Fault);
                     if (recorder.Fault != null) throw new IOException("the log failed", recorder.Fault);
                     test.Hitches = scheduler.HitchCount;
+                    test.Pacing = scheduler.Pacing.Name;
+                    test.StepTimes = scheduler.Times.Summary();
+                    test.StartLags = scheduler.Lags.Summary();
                     test.Dropped = inbox.Dropped;
                     test.Steps = core.State.Step;
 
