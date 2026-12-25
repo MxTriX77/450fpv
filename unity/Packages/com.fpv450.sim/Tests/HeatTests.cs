@@ -388,7 +388,7 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(recorder.Fault, Is.Null, "the recorder");
-                c.That(filled, Is.GreaterThan(0), "a gap fills");
+                c.That(filled, Is.EqualTo(2), "two gaps fill, each logged once");
                 c.That(rub, Is.GreaterThan(0), "and rubs");
                 c.That(allocated, Is.Zero, AllocProbe.Report());
                 c.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
@@ -454,21 +454,16 @@ namespace Fpv450.Sim.Tests
             Assert.That(wrong.Max() - wrong.Min(), Is.Not.GreaterThan(0.1), "the known-wrong fails them together");
         }
 
-        // The pilot's case at its top throttle recorded and replayed headless: heating, shorting, failing and fouling motors, every step
-        // bit for bit; and its steps through them allocate nothing. 12 s of throttle since the board's gyro (w26-pid-wobble 1.2, model
-        // 113; 7 s before): on it the first short comes at 8.94 s of throttle (8.30 s with the chip's chain but no noise, 5.47 s on
-        // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
-        // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s). On model 124's ESC (w27-pilot-flight
-        // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold. And on model
-        // 128's dirt (ContactSpec.GapDust off): its packed gaps stall the rotors that then burn; with the dust's law (1.11a) none stalls
-        // here and none shorts in 30 s, two windings pass their class. ADustyFlightReplaysBitForBitAndAllocatesNothing flies that law.
+        // The pilot's case at its top throttle recorded and replayed headless on the flown laws, the ESC's firmware (1.6a, 1.9e) and the
+        // gap's dust (1.11a) at its own shares: heating, shorting and failing motors, every step bit for bit; and its steps through them
+        // allocate nothing. 44 s of throttle: the two rotors the ground holds are stopped cold by their ESCs, and the two clear of it draw
+        // about 56 A, short at 41.2 and 41.8 s and fail at 41.5 and 42.5 s, so the window holds 8 events at band 5 or more. To
+        // model 129 it flew 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = HeatScenarios.UpsideSetup(spec);
-            setup.Propulsion.Esc = null;
-            setup.Contacts.GapDust = false;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);
@@ -477,7 +472,7 @@ namespace Fpv450.Sim.Tests
             var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
             long steps = 0, allocated = 0;
             int health = 0;
-            for (int k = 0; k < 14000; k++)
+            for (int k = 0; k < 46000; k++)
             {
                 var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
                 long before = AllocProbe.Before();
@@ -490,7 +485,7 @@ namespace Fpv450.Sim.Tests
             }
             recorder.Close();
             Assert.That(recorder.Fault, Is.Null);
-            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 11.9 s of throttle");
+            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 43.9 s of throttle");
             Assert.That(health, Is.GreaterThan(3), "the motors short and fail");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
