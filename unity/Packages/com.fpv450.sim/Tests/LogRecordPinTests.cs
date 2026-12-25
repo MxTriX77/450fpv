@@ -387,8 +387,8 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 76, ModelVersion 125 ----
-        // Format 76 (w27-pilot-flight 1.6a, model 125), audited: the step record gains each ESC's mode (EscMode, 8 bytes with the pad,
+        // ---- the pins: LogFormat.Version 76, ModelVersion 126 ----
+        // Format 76 (w27-pilot-flight 1.6a, model 126), audited: the step record gains each ESC's mode (EscMode, 8 bytes with the pad,
         // 3660 to 3668), named in the roster, and the new event EscLost its row; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.

@@ -610,7 +610,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.TumbleHash), "tumble without: the pin");
         }
 
-        // w27-pilot-flight 1.6a's audit (model 125, the ESC's firmware): on model 124's ESC (GoldenFlights.WithModel124sEsc: no power rules,
+        // w27-pilot-flight 1.6a's audit (model 126, the ESC's firmware): on model 124's ESC (GoldenFlights.WithModel124sEsc: no power rules,
         // BLHeli_S's disarm) each golden over model 124's record is the line's own run at 83ebe4f4, every record and event, so the
         // firmware is the whole move; on it every powered golden leaves that run (the tumble flies no rotor and keeps it). Prints what
         // the pilot would see move: when the last rotor passes 95 % of the idle's 1,094 rpm, when the drone has risen 0.1 m from its

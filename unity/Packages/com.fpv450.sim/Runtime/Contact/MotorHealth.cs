@@ -29,12 +29,16 @@ namespace Fpv450.Sim.Contact
     ///   cooling (assumed: the load line passes the knee there), ×(1 + α_B·(T_peak − T_max)). The copper's rise raises the
     ///   chain's resistance (Propulsion.SetWinding). Both from the reference air's 15 °C, at which the file's resistance and Kv
     ///   are taken (w26-air-and-battery 1.1): a motor in a colder air starts with less resistance and more flux, ×(1 + α_B·(θ_S
-    ///   + T_air − 15)) and R_W(T_W) − R_W(15 °C). Past the insulation's class rating the enamel fails between turns and one
-    ///   coil shorts (assumed: one of the stator's slots' coils, where the windings are hottest and pressed): the phase loses
-    ///   that coil's EMF and resistance, so Kt and R_W × (1 − 1/slots) (derived, averaged over the six commutation sectors), and
-    ///   the shorted coil is a loop the magnets drive, E_c = Ke·ω/n, R_c = R_W/n, X_c = p·ω·τ_w·R/n (n = 2·slots/3, the coil's
+    ///   + T_air − 15)) and R_W(T_W) − R_W(15 °C). Past the wire's class rating (the temperature of a 20,000-hour life, IEC 60172)
+    ///   the enamel only ages: logged once, nothing changes. A coil shorts where its hot spot passes the enamel's cut-through
+    ///   (w27-pilot-flight 1.6b, D-184; ContactSpec.HotSpotShort): the hottest coil runs a margin over the windings' mean, drawn
+    ///   once a motor at the start (stream "motor.winding_hot_spot", ContactSpec.WindingHotSpotMin to Max), so it shorts at a
+    ///   mean of the cut-through less that margin (assumed: one of the stator's slots' coils): the phase loses that coil's EMF
+    ///   and resistance, so Kt and R_W × (1 − 1/slots) (derived, averaged over the six commutation sectors), and
+    ///   the shorted coil is a loop the magnets drive, E_c = Ke·ω/n with the Ke before the short's share (it links its own whole
+    ///   flux; model 124 took the reduced one), R_c = R_W/n, X_c = p·ω·τ_w·R/n (n = 2·slots/3, the coil's
     ///   share of the line; its inductance the winding's L/R at the drawn R, assumed in proportion), dissipating E_c²·R_c/(R_c² +
-    ///   X_c²) in the windings and braking the rotor by that over ω. Past the enamel's breakdown the turns short throughout, the
+    ///   X_c²) in the windings and braking the rotor by that over ω. The mean past the cut-through, the turns short throughout, the
     ///   phases with them: the motor fails (Propulsion.Fail: no drive, the shorted winding brakes as a three-phase short).
     /// - Dirt: soil enters the gap from a turning bell's scrape on a soil (Scrape: the bell slides at ω·R, Archard's V =
     ///   k·F_n·s/H with H the soil's bearing pressure c·N_c, its bulk density's mass) and from a blade's carve of soil next to
@@ -52,8 +56,9 @@ namespace Fpv450.Sim.Contact
     ///   bind law (MotorBound). What enters stays (assumed). The carve's flung mass is PropStrikes' swept mass, whose groove is
     ///   not stored (1.3): a held carve flings the same soil each pass, so this channel is an upper bound the solids' cap holds.
     /// - Logged: each motor's winding and stator temperatures, its Kt's change by heat, its dirt's mass and drag, and its state
-    ///   (StepTrace); MotorDamaged's bands 5 (the magnets past their maximum), 6 (a coil shorted), 7 (the motor failed) and 8 (the
-    ///   gap packed with dirt).
+    ///   (StepTrace); MotorDamaged's bands 5 (the magnets past their maximum), 6 (a coil shorted: A the windings' mean, B the mean
+    ///   it shorts at, °C), 7 (the motor failed), 8 (the gap packed with dirt) and 11 (the windings past the wire's class, ageing:
+    ///   A their mean, B the class rating, °C).
     /// </summary>
     public sealed class MotorHealth
     {
@@ -85,6 +90,10 @@ namespace Fpv450.Sim.Contact
         readonly double _cold;
         readonly double[] _endArea = new double[4], _endDiameter = new double[4], _line = new double[4], _coil = new double[4], _poles = new double[4];
         readonly double[] _rating = new double[4], _breakdown = new double[4], _tmax = new double[4], _remanence = new double[4];
+        // The windings' mean a coil shorts at (°C): the cut-through less the motor's drawn hot-spot margin; the class rating without
+        // ContactSpec.HotSpotShort (model 124's).
+        readonly bool _hotSpot;
+        readonly double[] _shortAt = new double[4];
         readonly double[] _spinSide = new double[4], _stillSide = new double[4], _top = new double[4], _diameter = new double[4], _radius = new double[4];
         readonly double[] _height = new double[4], _emissivity = new double[4];
         readonly double[] _open = new double[4], _face = new double[4], _statorRadius = new double[4], _gap = new double[4];
@@ -96,7 +105,7 @@ namespace Fpv450.Sim.Contact
         // mass-weighted sums of its soils' cohesion (Pa·kg) and friction (kg).
         readonly double[] _tw = new double[4], _ts = new double[4], _peak = new double[4];
         readonly int[] _state = new int[4];
-        readonly bool[] _packed = new bool[4], _hot = new bool[4];
+        readonly bool[] _packed = new bool[4], _hot = new bool[4], _aged = new bool[4];
         readonly double[] _dirtVolume = new double[4], _dirtMass = new double[4], _dirtCohesion = new double[4], _dirtFriction = new double[4];
 
         // The step's outputs: the Kt factor by heat, the shorted coil's drag (N·m) and heat (W), the dirt's drag (N·m), the
@@ -104,8 +113,9 @@ namespace Fpv450.Sim.Contact
         readonly double[] _kt = { 1, 1, 1, 1 }, _loopDrag = new double[4], _loop = new double[4], _dirtDrag = new double[4];
         readonly double[] _ambient = new double[4], _windingAir = new double[4];
 
-        /// <summary>The motors of spec's internals (ContactSpec.Motors) on propulsion's rotors, beside their bells.</summary>
-        public MotorHealth(ContactSpec spec, Propulsion propulsion, MotorBell bells)
+        /// <summary>The motors of spec's internals (ContactSpec.Motors) on propulsion's rotors, beside their bells; with
+        /// ContactSpec.HotSpotShort each one's hot-spot margin drawn from random ("motor.winding_hot_spot", corner by corner).</summary>
+        public MotorHealth(ContactSpec spec, Propulsion propulsion, MotorBell bells, FlightRandom random)
         {
             _spec = spec ?? throw new ArgumentNullException(nameof(spec));
             _propulsion = propulsion ?? throw new ArgumentNullException(nameof(propulsion));
@@ -158,7 +168,15 @@ namespace Fpv450.Sim.Contact
                 _kt[c] = 1 + _remanence[c] * _cold;
                 propulsion.SetWinding(c, _rwa[c] - _rw15[c]);
                 propulsion.SetMotor(c, bells.KtRatio(c) * _kt[c], 0);
+                _shortAt[c] = m.InsulationRating;
             }
+            _hotSpot = spec.HotSpotShort;
+            if (!_hotSpot) return;
+            if (random == null) throw new ArgumentNullException(nameof(random), "the windings' hot spots are drawn from the flight's randomness");
+            SeedStream spots = random.Open("motor.winding_hot_spot");
+            string[] corners = { "rr", "fr", "rl", "fl" };
+            for (int c = 0; c < 4; c++)
+                _shortAt[c] = _breakdown[c] - random.Draw(ref spots, "motor.winding_hot_spot." + corners[c], spec.WindingHotSpotMin, spec.WindingHotSpotMax);
         }
 
         /// <summary>Each motor's windings' and rest's temperatures and the rest's peak, °C; its state (Sound … Failed).</summary>
@@ -246,6 +264,7 @@ namespace Fpv450.Sim.Contact
             if (_state[c] >= Shorted && _state[c] < Failed && speed > 0)
             {
                 double rw = WindingResistanceAt(c, _tw[c]), e = _propulsion.TorqueConstant(c) * speed;
+                if (_hotSpot) e /= keep; // its own flux is whole: the Kt since the short is without its share
                 double x = _poles[c] * speed * _spec.WindingTimeConstant * _propulsion.DrawnResistance(c);
                 loop = e * e * rw / (_line[c] * (rw * rw + x * x));
             }
@@ -275,9 +294,14 @@ namespace Fpv450.Sim.Contact
                 _hot[c] = true;
                 Become(c, _state[c] < Hot ? Hot : _state[c], 5, _ts[c], _tmax[c], 0, events);
             }
-            if (_state[c] < Shorted && _tw[c] >= _rating[c])
+            if (_hotSpot && !_aged[c] && _tw[c] >= _rating[c])
             {
-                Become(c, Shorted, 6, _tw[c], _rating[c], 0, events);
+                _aged[c] = true;
+                Become(c, _state[c], 11, _tw[c], _rating[c], 0, events);
+            }
+            if (_state[c] < Shorted && _tw[c] >= _shortAt[c])
+            {
+                Become(c, Shorted, 6, _tw[c], _shortAt[c], 0, events);
                 keep = 1 - _coil[c];
             }
             if (_state[c] < Failed && _tw[c] >= _breakdown[c])

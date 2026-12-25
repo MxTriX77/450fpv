@@ -770,7 +770,7 @@ namespace Fpv450.Sim.Tests
         /// <summary>Each golden of the line at 83ebe4f4 (model 124) over its whole 3656-byte record, its own run there (flightbench --golden
         /// on that commit; the storm's by a temporary probe): what model 124's ESC (Model124Esc) must fly on this build, bit for bit
         /// (GoldenFlightTests.OnModel124sEscEachGoldenIsModel124s). The current pins stay held for w26-contact-step 1.12's re-record.
-        /// Audited case by case on model 125, each off its model-124 run from its first armed step by the ESC's start (0.1 s with every
+        /// Audited case by case on model 126, each off its model-124 run (model 125 moved none) from its first armed step by the ESC's start (0.1 s with every
         /// FET off, then 15 electrical revolutions at no more than 2 % of duty) and nothing else, since with the switch each is that run:
         /// - contact, tether (0xC1876A0E93BB5FC3, 0xEA55504CF2105158): the last rotor passes the idle 0.649 s after the arm (0.015 s: the
         ///   script throttles up at once) and the drone has risen 0.1 m at 0.926 s (0.284 s); at most 0.90 m and 1.4° apart; the same rest.

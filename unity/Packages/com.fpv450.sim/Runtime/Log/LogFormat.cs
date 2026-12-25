@@ -332,10 +332,10 @@ namespace Fpv450.Sim.Log
         ///    whole and FlightSetup.StartPackTemperature; written only for packs with the block). The events, the end block, the close
         ///    block and every other header entry are 74's, so this build still reads and replays a format-74 log over its 3608-byte
         ///    record (Format74StepFields, Model123StepSize), and a format-73, 72 or 69 one over its 3536 bytes.
-        /// 76: w27-pilot-flight 1.6a, the ESCs' firmware (model 125, on 75; assigned by the orchestrator): after 75's 3656 bytes each
+        /// 76: w27-pilot-flight 1.6a, the ESCs' firmware (model 126, on 75; assigned by the orchestrator): after 75's 3656 bytes each
         ///    ESC's mode and failed starts, a byte a corner (esc_mode, StepTrace.EscMode; 8 bytes with the pad, 3664 in all; zero
         ///    without a firmware), the header's ESC entry (tag 49: EscFirmware's values, EscFieldsLogged; written only for a
-        ///    propulsion with one, and a log without it flew model 124's unprotected ESC), and the event EscLost (45). The end block,
+        ///    propulsion with one, and a log without it flew the unprotected ESC of models to 125), and the event EscLost (45). The end block,
         ///    the close block and every other header entry are 75's, so this build still reads and replays a format-75 log over its
         ///    3656-byte record (Format75StepFields, Model124StepSize), and the older ones over theirs.
         /// </summary>
@@ -1253,18 +1253,27 @@ namespace Fpv450.Sim.Log
         ///    the air's) starts it. Design 2.4's provisional numbers until task 1.3. The state (6 doubles) is in the record (format
         ///    75) and the cell blocks in the header's battery entry (48); packs without the block fly 123's n_s·OCV behind n_s·R/n_p
         ///    bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123), and every powered golden on drone.json moves.
-        /// 125: the ESC flies its firmware's power rules (w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md section 3,
-        ///    D-183, on 124). With PropulsionSpec.Esc (EscFirmware, by drone.json's esc_disarm: Bluejay 0.21's defaults, was
-        ///    BLHeli_S's disarm alone) each ESC's duty is min(command, its mode's limit): a start of 24 commutations and 12
-        ///    electrical revolutions at no more than 5 of 255 (counted as the rotor turns, or blind on the firmware's timers), then
-        ///    at most 9 x (255 div Comm_Period4x_H) of 255, full from 4961 rpm. A running rotor that stops, or a start that never
-        ///    turns it, has 0.1 s with every FET off and a new start; 3 failed starts stop its ESC until a disarm. Model 124 drove
+        /// 125: a coil shorts at its hot spot's cut-through (w27-pilot-flight 1.6b, w27-grinding 5.2, D-184, on 124).
+        ///    The windings past the wire's class rating (220 °C, the temperature of a 20,000-hour life) log MotorDamaged band 11 once
+        ///    (A their mean, B the rating, °C) and change nothing, where model 124 shorted a coil there. A coil shorts where the
+        ///    windings' mean plus the motor's hot-spot margin passes the enamel's cut-through (300 °C, band 6: B the mean it shorts at),
+        ///    the margin uniform in 5-25 K, drawn once a motor at the start (stream motor.winding_hot_spot); the motor fails where the
+        ///    mean passes the cut-through, as before. The shorted coil's loop is driven by its own whole flux: its EMF is the motor's Ke
+        ///    before the short's share over the line's coils, where model 124 took the Ke less that share (its heat and drag 16 % low).
+        ///    Logged as ContactSpec.HotSpotShort with the margin's bounds in its own header
+        ///    entry (50); a log without it flew 124's short and loop. A flight whose windings stay under 220 °C steps as 124 did.
+        /// 126: the ESC flies its firmware's power rules (w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md section 3,
+        ///    D-183, on 125). With PropulsionSpec.Esc (EscFirmware, by drone.json's esc_disarm: Bluejay 0.21's defaults, was
+        ///    BLHeli_S's disarm alone) each ESC's duty is min(command, its mode's limit): 0.1 s with every FET off after the arm, a
+        ///    start of 24 commutations and 11 electrical revolutions at no more than 5 of 255 (counted as the rotor turns, or blind on
+        ///    the firmware's timers), then at most 9 x (255 div Comm_Period4x_H) of 255, full from 4961 rpm. A running rotor that stops, or a start that never
+        ///    turns it, has 0.1 s with every FET off and a new start; 3 failed starts stop its ESC until a disarm. Models 124 and 125 drove
         ///    any rotor at the controller's duty: 89 A into a stalled motor for good, and full duty from the idle. BLHeli_S 16.7's
         ///    values are the other family's. The mode a rotor is in the record (format 76), EscLost (45) each loss, the firmware's
-        ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies 124's ESC bit for bit, and every powered golden
+        ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit, and every powered golden
         ///    moves from its first armed step.
         /// </summary>
-        public const int ModelVersion = 125;
+        public const int ModelVersion = 126;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1297,7 +1306,7 @@ namespace Fpv450.Sim.Log
         /// (w26-air-and-battery 1.2), then the ESCs' modes (w27-pilot-flight 1.6a).</summary>
         public const int StepSize = 3664, EventSize = 72, EndSize = 96;
 
-        /// <summary>The record before the ESCs' modes (model 124's, format 75: through the packs' temperatures), over which a flight
+        /// <summary>The record before the ESCs' modes (models 124 and 125's, format 75: through the packs' temperatures), over which a flight
         /// without a firmware (PropulsionSpec.Esc null) keeps model 124's bits, and a format-75 log's whole record.</summary>
         public const int Model124StepSize = 3656;
 

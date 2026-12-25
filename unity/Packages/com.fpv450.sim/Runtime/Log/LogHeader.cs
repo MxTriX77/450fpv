@@ -211,6 +211,8 @@ namespace Fpv450.Sim.Log
             "LayerFace",
             // w27-pilot-flight 1.7, in its own entry (TagBearingPull)
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
+            // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
+            "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -481,6 +483,8 @@ namespace Fpv450.Sim.Log
         const ushort TagLayerFace = 42;
         // w27-pilot-flight 1.7: the rotor's own unbalance loads its bearings, and they fatigue (46: 43-45 are the line's other units').
         const ushort TagBearingPull = 46;
+        // w27-pilot-flight 1.6b: a coil shorts at its hot spot's cut-through (50: 49 is 1.6a's).
+        const ushort TagHotSpot = 50;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
         // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
@@ -1801,8 +1805,19 @@ namespace Fpv450.Sim.Log
             // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 123), an entry of
             // its own (no format change): the switch that flies one pass. A log without it flew one pass.
             Entry(w, TagPasses, e => e.Write(ContactsInOnePass));
-            // The ESCs' firmware since w27-pilot-flight 1.6a (model 125, format 76), an entry of its own written only for a propulsion
-            // with one: its values in EscFieldsLogged's order. A log without it flew model 124's unprotected ESC (PropulsionSpec.Esc null).
+            // A coil shorts where its hot spot passes the enamel's cut-through since w27-pilot-flight 1.6b (model 125), an entry of its own
+            // (no format change): the switch and the margin's bounds (its draws, motor.winding_hot_spot, are in the randomness entry). A
+            // log without it flew a coil that shorts at the wire's class rating.
+            Entry(w, TagHotSpot, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.HotSpotShort);
+                e.Write(Contacts.WindingHotSpotMin);
+                e.Write(Contacts.WindingHotSpotMax);
+            });
+            // The ESCs' firmware since w27-pilot-flight 1.6a (model 126, format 76), an entry of its own written only for a propulsion
+            // with one: its values in EscFieldsLogged's order. A log without it flew the unprotected ESC of models to 125 (PropulsionSpec.Esc null).
             if (Propulsion != null && Propulsion.Esc != null)
                 Entry(w, TagEsc, e =>
                 {
@@ -1882,7 +1897,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2138,6 +2153,20 @@ namespace Fpv450.Sim.Log
                                 Contacts.BearingLifeSlope = slope;
                                 Contacts.BearingLifeMinimum = minimum;
                                 Contacts.BearingLifeTail = tail;
+                            }
+                        }
+                        break;
+                    case TagHotSpot:
+                        sawHotSpot = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool hotSpot = r.ReadBoolean();
+                            double least = r.ReadDouble(), most = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.HotSpotShort = hotSpot;
+                                Contacts.WindingHotSpotMin = least;
+                                Contacts.WindingHotSpotMax = most;
                             }
                         }
                         break;
@@ -2615,6 +2644,8 @@ namespace Fpv450.Sim.Log
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
             // Before w26-contact-step 1.15 (model 123) a step that touched ran the contacts and the rigid body once.
             if (!sawPasses) ContactsInOnePass = true;
+            // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
+            if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

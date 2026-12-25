@@ -445,28 +445,49 @@ def end_turns(w):
     return bernstein(v * d / NU_AIR) * K_AIR / d * IN["end_turn_area_m2"]
 
 
-def heat_run(amps, w, seconds, tw=T_AIR, ts=T_AIR, dt=0.005, marks=()):
+SLOTS = IN["stator_slots"]
+LINE = 2 * SLOTS / 3                            # D: the coils in the line, two phases of slots/3
+TAU_W = 3e-4                                    # A: ContactSpec.WindingTimeConstant, the winding's L/R, s
+
+
+def loop_heat(w, tw, ts, peak):
+    """A shorted coil's loop, W: its EMF Ke·w/n (its own whole flux, at the magnets' heat) over its R_W/n and its reactance
+    p·w·L/n, L = TAU_W·R: (Ke·w)²·R_W/(n·(R_W² + X²))."""
+    flux = 1 + IN["magnet_remanence_coefficient_per_k"] * (ts - T_AIR + max(0.0, peak - IN["magnet_max_temperature_c"]))
+    e, rw, x = KT * flux * w, RW20 * (1 + ALPHA * (tw - 20)), POLE_PAIRS * w * TAU_W * R
+    return e * e * rw / (LINE * (rw * rw + x * x))
+
+
+def heat_run(amps, w, seconds, tw=T_AIR, ts=T_AIR, dt=0.005, marks=(), short=None):
     """The two nodes at a held current and speed, backward Euler at 5 ms (the core steps 1 ms; the magnets' and the copper's
-    feedback on the current left out): the temperatures at the end, and the time each mark (°C of the winding, or ("s", °C) of the rest) is passed."""
+    feedback on the current left out): the temperatures at the end, and the time each mark (°C of the winding, or ("s", °C) of the rest) is passed.
+    short: the winding's mean a coil shorts at, °C (None: no coil shorts). From then on the copper is without that coil's share,
+    one slot's of its heat, and the coil's loop heats the winding; hit["loop"] is the loop's heat at the end, W."""
     hit = {}
     t = 0.0
+    keep, peak, loop = 1.0, ts, 0.0
     while t < seconds:
         th_w, th_s = tw - T_AIR, ts - T_AIR
         g, _ = ambient(th_s, w, 0.0)
         air = end_turns(w)
-        q = amps * amps * dt
+        if short is not None and tw >= short:
+            keep = 1 - 1 / SLOTS
+        loop = loop_heat(w, tw, ts, peak) if keep < 1 else 0.0
+        q = keep * amps * amps * dt
         rwa = RW20 * (1 + ALPHA * (T_AIR - 20))
         rise = q * RW20 * ALPHA
-        a11, a12, b1 = CW + dt * (GWS + air) - rise, -dt * GWS, CW * th_w + q * rwa
+        a11, a12, b1 = CW + dt * (GWS + air) - rise, -dt * GWS, CW * th_w + q * rwa + loop * dt
         a21, a22, b2 = -dt * GWS, CS + dt * (GWS + g), CS * th_s + KT * I0 * w * dt
         det = a11 * a22 - a12 * a21
         tw, ts = T_AIR + (b1 * a22 - a12 * b2) / det, T_AIR + (a11 * b2 - a21 * b1) / det
+        peak = max(peak, ts)
         t += dt
         for m in marks:
             if m not in hit and (ts if isinstance(m, tuple) else tw) >= (m[1] if isinstance(m, tuple) else m):
                 hit[m] = t
         if marks and len(hit) == len(marks):
             break
+    hit["loop"] = loop
     return tw, ts, hit
 
 
@@ -491,11 +512,16 @@ def heat(humps, points):
         tw0, ts0 = start if start else (T_AIR, T_AIR)
         _, _, hit = heat_run(a, w, 240, tw0, ts0, marks=marks)
         f = lambda m: f"{hit[m]:6.1f}" if m in hit else "   never"
-        print(f"    {name:44s} {a:6.1f}  {w * RPM:6.0f}   {a * a * RW20:6.0f}   {f(rating)}   {f(cut - 25)} / {f(cut - 15)} / {f(cut - 5)}   {f(cut)}   {f(('s', tmax))}")
+        fails = []
+        for k in (25, 15, 5):
+            _, _, late = heat_run(a, w, 240, tw0, ts0, marks=(cut,), short=cut - k)
+            fails.append(f"{late[cut]:6.1f}" if cut in late else "   never")
+        print(f"    {name:44s} {a:6.1f}  {w * RPM:6.0f}   {a * a * RW20:6.0f}   {f(rating)}   {f(cut - 25)} / {f(cut - 15)} / {f(cut - 5)}   {' / '.join(fails)}   {f(cut)}   {f(('s', tmax))}")
 
-    print("  from the air's 15 °C, s to each limit (\"never\": not in 240 s):")
-    print("    case                                             A     rpm    Cu W    class    hot spot at the cut-through         mean at   magnets")
-    print("                                                                   20 °C    rating   (margin 25 / 15 / 5 K)              it        120 °C")
+    print("  from the air's 15 °C, s to each limit (\"never\": not in 240 s); a motor fails where its mean passes the cut-through, after its")
+    print("  coil shorted at the margin (the copper less that coil's twelfth, its loop's heat back); \"mean at it\": with no coil shorted:")
+    print("    case                                             A     rpm    Cu W    class    hot spot at the cut-through   the motor fails               mean at   magnets")
+    print("                                                                   20 °C    rating   (margin 25 / 15 / 5 K)        (margin 25 / 15 / 5 K)        it        120 °C")
     for name, f in FIRMWARES.items():
         e, r = bus_at_rest()
         row(f"a held start, {name}", f["beg"] / 255 * e / R, 0.0)
@@ -512,6 +538,14 @@ def heat(humps, points):
     for command, (free, af, t, best, a) in humps.items():
         row(f"the grind's most, command {command:.3f}", a, best / RPM, (tw, ts))
     row("full throttle, static (60.1 A, 11912 rpm)", 60.1, 11912 / RPM, (tw, ts))
+    print("  HeatTests' two rows, from the air's 15 °C at 1 ms (margin 25 / 15 / 5 K):")
+    for a, rpm in ((79.0, 2030), (60.1, 11912)):
+        _, _, hit = heat_run(a, rpm / RPM, 240, dt=0.001, marks=marks[:-1])
+        runs = [heat_run(a, rpm / RPM, 240, dt=0.001, marks=(cut,), short=cut - k)[2] for k in (25, 15, 5)]
+        three = lambda values: " / ".join(f"{v:.2f}" for v in values)
+        print(f"    {a} A, {rpm} rpm: the class {hit[rating]:.2f} s; a coil shorts {three(hit[cut - k] for k in (25, 15, 5))} s; the motor fails "
+              f"{three(r[cut] for r in runs)} s, its loop then {three(r['loop'] for r in runs)} W; the mean at the cut-through with no coil "
+              f"shorted {hit[cut]:.2f} s")
     stack = 0.049 * C_FE
     print(f"  the lump's limit: the rest is one node of {CS:.1f} J/K; the stack alone is {stack:.1f} J/K (49 g, drone.json's copper note), so in a "
           f"grind of seconds its iron may heat up to {CS / stack:.1f} times faster than the lump (no published path splits them): the times "
