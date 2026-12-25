@@ -688,7 +688,7 @@ namespace Fpv450.Sim.Wind
                 _eddyAmp[m] = Across(k, Unit(wake, i + 3)) * unit;
                 _eddyPhase[m] = TwoPi * Unit(wake, i + 4);
             }
-            _wakes = WakeGridCache.Worker(layout, _fromDeg[0]);
+            _wakes = WakeGridCache.Worker(layout, _fromDeg[0], Threads);
         }
 
         /// <summary>Stops the wake grid's worker and the batch's, if the flight has them.</summary>
@@ -704,7 +704,11 @@ namespace Fpv450.Sim.Wind
         /// The field's batch worker (WindBatch), started at the first call with its capacity, the same one after: a flight
         /// evaluates its line's nodes' wind on it (p7d-tether 1.13). Dispose stops it.
         /// </summary>
-        public WindBatch Batch(int capacity) => _batch ??= new WindBatch(this, capacity);
+        public WindBatch Batch(int capacity) => _batch ??= new WindBatch(this, capacity, Threads);
+
+        /// <summary>The host's thread policy the flight flies under, read once as the field is made (HostThreads.Current,
+        /// r2-flight-threads 2.02): its workers', its flight thread's and its log's.</summary>
+        public readonly HostThreads Threads = HostThreads.Current;
 
         /// <summary>The wake grid's worker, or null without wakes.</summary>
         public WakeGridWorker Wakes => _wakes;

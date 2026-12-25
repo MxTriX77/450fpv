@@ -13,7 +13,7 @@ The pilot, after flying model 113 (ledger P47): "when you grind props they get d
 
 | # | Item | Verdict | The numbers |
 |---|---|---|---|
-| G1 | A blade at rest on soil | **design G1 holds, on another strength** | It bears on the table's tip law (the legs' own, q_t·z/z_ref), not on c·N_c. A tip sinks 4–7 mm on dry crust and 15–24 mm on saturated sod under 5–15 N. On the line it bears nothing and the disc lies 106 mm in. |
+| G1 | A blade at rest on soil | **design G1 holds, on another strength** | It bears on the table's tip law (the legs' own, q_t·z/z_ref), not on c·N_c. A tip sinks 6–9 mm on dry crust and 15–24 mm on saturated sod under 5–15 N. On the line it bears nothing and the disc lies 106 mm in. |
 | G2 | The groove a turning blade cuts | **design G2 holds, made exact** | A pass pays for the soil the disc's motion brought in since the last pass: 0.41 cm³ a millimetre of sink at 20 mm, against 5.2 cm³ every pass on the line. Without it a rotor at the hover's speed stops in its first pass. |
 | G | What grinds | **the fling, not the crush** | At the hover's speed 99 % of a pass's work is throwing the soil. A rotor milling dry crust at 0.1 m/s settles at 5,300 rpm and 53 A, at 0.3 m/s at 3,100 rpm and 78 A. A metre a second stops it. |
 | E | The ESC on a slow or held rotor | **design E holds; three things move** | The firmware is Bluejay, not stock BLHeli_S (§3.1). A held rotor draws 5.1 A (25.7 A on BLHeli_S's constants) for three (four) starts of 1.54 s, then nothing until a disarm. The limit also acts in every spin-up below 4,961 rpm. |
@@ -60,19 +60,21 @@ The pilot, after flying model 113 (ledger P47): "when you grind props they get d
 - F_max = (q_t / z_ref) · ∫ z dA over the blade's plan in the soil, the plan seen along the face's normal.
 - For a blade lying in a plane normal to the ground at β to it, pressed δ deep at its tip: each span strip of length du at u from the tip is h·cos β·du wide in plan and δ − u·sin β deep, h = c·sin θ + t·cos θ the section's frontal height (`PropStrikes.Section`'s, at no body speed). The tip's end face adds fill·c·t·sin β at δ.
 - For a blade lying flat on the ground the plan width is c·cos θ + t·sin θ and the whole strip is at one depth.
-- The pair's force is min(the spring's, F_max). Capped, the pair's slack grows to depth − F_max / k_n: the dent, kept (the pair's existing `Slack`).
+- The pair's force is min(the spring's, F_max). Capped, the pair's slack grows to depth − F_max / k_n: the dent (the pair's existing `Slack`). It holds while the blade lies in it and shrinks as the blade lifts, so pressing back into its own hole costs the soil's work again.
 - Across the blade's motion the immersed part also meets the soil's cut, c·N_c·h·ℓ (ℓ the immersed length), beside the pair's friction. This is the plough `PropStrikes.Grind` already applies to a blade held in a carve (*assumed* to add).
-- Each edge's pair bears on half the section. The rule for both edges' pairs is the implementer's, checked by the sum.
+- Each edge's pair bears on half the section. As built (1.6c, after its review): a section's plan rises with its chord by H = c·cos θ·cos β, each bit of it at its own depth, so the lower edge's half counts z/H of itself until the section is in, z its lowest point's depth, and the upper edge's half its own depth z − H. The two add up to ∫ z dA exactly.
 
-**With three blades the prop stands on two tips.** A prop on edge turns until two blades share the load, 60° either side of straight down, each 30° to the ground (*derived*: the lowest hub of a three-spoke wheel). The hub stays 63.5 mm up less the sink, and the bell is clear of the ground. A two-blade prop turns level and bears on nothing: the bell rests and the hub is 21 mm up.
+**With three blades the prop stands on two tips.** A prop on edge turns until two blades share the load, 60° either side of straight down, each 30° to the ground (*derived*: the lowest hub of a three-spoke wheel). The hub stays 65.0 mm up less the sink (63.5 mm for the blades' middle line, and the 1.5 mm a tip's lowest corner hangs under it), and the bell is clear of the ground. A two-blade prop turns level and bears on nothing: the bell rests and the hub is 21 mm up.
 
 | Soil | q_t, MPa | Sink at 5 / 10 / 15 N a tip, mm |
 |---|---|---|
-| dry crust: dry / wet / saturated | 3.00 / 0.90 / 0.45 | 3.9, 5.7, 7.1 / 7.5, 10.5, 12.8 / 10.5, 14.6, 17.5 |
-| meadow sod and weeds: dry / wet / saturated | 1.50 / 0.45 / 0.23 | 5.7, 8.2, 10.0 / 10.5, 14.6, 17.5 / 14.6, 19.9, 23.7 |
-| tilled: dry / wet / saturated | 0.40 / 0.12 / 0.06 | 11.1, 15.4, 18.5 / 19.3, 26.0, 30.6 / 26.0, 34.3, 40.0 |
+| dry crust: dry / wet / saturated | 3.00 / 0.90 / 0.45 | 5.8, 7.5, 8.8 / 9.1, 11.9, 13.9 / 11.9, 15.5, 18.2 |
+| meadow sod and weeds: dry / wet / saturated | 1.50 / 0.45 / 0.23 | 7.5, 9.8, 11.4 / 11.9, 15.5, 18.2 / 15.5, 20.3, 23.7 |
+| tilled: dry / wet / saturated | 0.40 / 0.12 / 0.06 | 12.5, 16.3, 19.0 / 19.8, 25.8, 30.0 / 25.8, 33.4, 38.8 |
 
-(*derived*, on this sheet's sections; the known-wrong is the line: no contact, 106 mm.)
+(*derived*, on the three-blade sheet, the depth of the tip's lowest point; the known-wrong is the line: no contact, 106 mm.)
+
+Spreading a section's whole frontal height evenly over its chord's rise is an approximation. On the sheet's real section, the NACA four-digit outline its fill comes from (*assumed* uncambered), the same integral gives 4.8 and 5.9 mm at 5 N on dry crust with the leading and the trailing edge down, and 23.8 and 25.8 mm at 15 N on saturated sod. A prop on two tips has one of each. The table lies within 8 % of their mean, over it on dry crust and under it on saturated sod.
 
 **A prop standing on its tips does not start.** To turn, the drive must lift the prop's share of the drone over a tip: W·R·sin 60° = 1.43 N·m at 13 N a prop (*assumed* share: about a quarter of the side-lying drone's 56 N on each low prop, the legs' tips the rest). The start gives 0.040 N·m (Bluejay 0.21) or 0.258 N·m (BLHeli_S) past Kt·I0 (§3), which turns the prop only under 0.4 N or 2.3 N of share. So a drone armed on its side does not grind. Its low rotors are tried and stopped, and stay cold. The free rotors still spin up and roll it over. This is what a real drone does with a prop in the dirt.
 
@@ -93,7 +95,7 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 
 **The groove's state** (one a rotor, beside `Pending`): the face (object, shape, surface); its frame, fixed when it opens (the meeting direction, the blade's motion there, the axis); the envelope of the hub's travel in that frame (the deepest sink, the slide's two ends, the axial two walls); its drawn strength (§7). A pass reads its motion past the envelope and widens it. A pass on another face, or with the axis tilted more than h_c/R from the frame, opens a new groove. A rotor back in its own slot pays nothing.
 
-**As built (1.6d, model 128, on the three-blade sheet; `PropStrikes.Carves`).** The law above, with three things changed:
+**As built (1.6d, model 129, on the three-blade sheet; `PropStrikes.Carves`).** The law above, with three things changed:
 
 - **A tilt pays as it goes.** The hub's travel does not show a disc that turns out of its slot, and a new groove past h_c/R (1.4° at 20 mm) charged a whole segment at once: rolled or yawed at 1 rad/s in 20 mm of dry crust, a rotor at the hover's speed stopped 6 times in 0.1 rad and paid 34 cm³ either way. The axial move is now read at the centroids of the cut's two halves, either side of the meeting direction, so 0.1 rad pays 21.0 cm³ rolled and 4.7 cm³ yawed, against 21.3 and 4.8 cm³ by geometry (*derived*). A new groove opens on another face, and where the slide and the axial move alone bring in a whole segment. A disc dragged over a border between two soils stays in its groove: a contact keeps the surface it was made on while it holds (`ContactModel`'s pair), and so do the carve's strength and density.
 - **The frame follows the disc,** every pass that is through, and what is cut goes with it: the slot's walls, the slide's ends and the depth, read from where the disc now is. By geometry a disc rocked in its slot, or tilted and set back in it, meets no soil a second time. 20 mm deep at the hover's speed, rolled ±0.05 rad at 1 rad/s, the first cycle cuts 21.0 cm³ and a later swing at most 0.2, which is where the last pass of a swing falls. (As first built the frame moved without the walls, and charged 20 cm³ a swing for good.)
@@ -373,8 +375,8 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 
 - **The law:** §2.1.
 - **Tests** (`BladeRestSoilTests`, literals from the hand's §3):
-  - `ABladeTipSinksToTheTipLaw`: a tip under 5, 10 and 15 N on dry crust and on saturated sod rests at the table's depths within 10 %.
-  - `APropOnEdgeStandsOnTwoTips`: the hub 63.5 mm up less the sink, the bell clear, the two tips' loads within the cap.
+  - `ABladeTipSinksToTheTipLaw`: a tip under 5, 10 and 15 N on dry crust and on saturated sod rests at the table's depths within 3 %.
+  - `APropOnEdgeStandsOnTwoTips`: the hub 65.0 mm up less the sink, the bell clear, the two tips' loads within the cap.
   - `AStartCannotTurnAPropOnItsTips` (after 1.6a): no turn, the ESC stopped, the windings under 20 °C.
   - The known-wrong (the switch off): no load, the disc 106 mm in.
 - **`fb` proof:** `--grind` (the rest poses and what bears) and `--damage`'s resting-prop cells, before and after.

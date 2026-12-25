@@ -17,10 +17,10 @@ namespace Fpv450.Sim.Tests
         // soil its motion brings in. fl's disc is fed into dry crust at 25 mm/s on the stick's 0.4 (GrindScenarios.TipIn), for 2 s and
         // to 50 mm. The hand there (w27_grinding.py section 4b, J·dω/dt from the free rotor): 5,937 rpm and 34.8 A, against 7,140 rpm and
         // 21.2 A free, for 190.4 J of carve, 191.8 J taken pass by pass. The passes' work is the kerf's by the soil's law, ∫(q·Σ h·Δx +
-        // ρ·ω²·Σ h·Δx·r²) dz with the hand's sums over the blade sheet, at the sim's own speeds and the groove's drawn strength. The soil flies without its stones, which are another
-        // law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 127's carve (ContactSpec.Groove off),
-        // cuts the whole segment every pass and stops the rotor. From rest a drone on its side still does not grind: its blades
-        // bear nothing in soil until 1.6c. (The ESC's limit by speed cuts 0.405 of duty only under 2,030 rpm and does not reach this grind.)
+        // ρ·ω²·Σ h·Δx·r²) dz with the hand's sums over the blade sheet, at the sim's own speeds and the groove's drawn strength. The soil
+        // flies without its stones, which are another law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 128's carve (ContactSpec.Groove off),
+        // cuts the whole segment every pass and stops the rotor. From rest a drone on its side does not grind: the blades
+        // that bear on the soil (1.6c) hold its low rotors, and the ESC's start cannot turn them. (The ESC's limit by speed cuts 0.405 of duty only under 2,030 rpm and does not reach this grind.)
         [Test]
         public void ARotorThatEntersTheGroundTurningGrindsBeforeItStalls()
         {
@@ -142,7 +142,7 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The 10 ms samples of a rotor its drag holds at rest under drive (MotorBound), and their current: 2 s at stick 0.4.
+        // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4.
         static (int held, double mean, double most) Held(Action<FlightSetup> edit)
         {
             GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2, edit: edit);
@@ -153,7 +153,7 @@ namespace Fpv450.Sim.Tests
                 if (s.Time < 0) continue;
                 foreach (GrindScenarios.Corner k in s.Corners)
                 {
-                    if (k.Esc != "bound" || k.Rpm > 0) continue;
+                    if (!(k.Amps > 0) || k.Rpm > 0) continue;
                     amps += k.Amps;
                     most = Math.Max(most, k.Amps);
                     held++;

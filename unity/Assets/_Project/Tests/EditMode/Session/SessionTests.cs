@@ -624,9 +624,9 @@ namespace Fpv450.Tests.Session
         /// their start first (0.1 s off, then 2 % of duty) and spin up under the firmware's limit, so the drone leaves the straw later
         /// and softer: the lift-off cut that parted the line at the hole's edge at 0.6 s no longer comes, the line holds, and the
         /// flight ends armed 8.2 m up where 124's fell on its failsafe.
-        /// Model 128 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 78's 3984-byte record, on 127; was
+        /// Model 129 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 78's 3984-byte record, on 128; was
         /// 0x8956751D17936F20): 0x41F0AFC488CC1E20 (the headless twin; Mono's own run is owed), audited on a temporary edit (not kept):
-        /// with each step record hashed over its first 3920 bytes (model 127's record) the records are 0x8956751D17936F20, the line's
+        /// with each step record hashed over its first 3920 bytes (127's and 128's record) the records are 0x8956751D17936F20, the line's
         /// own flight, with the groove (ContactSpec.Groove) on and off, so the record's 64 new bytes, all zero, are the whole move; the
         /// log replays headless bit for bit.</summary>
         const ulong SessionFlightRecords = 0x41F0AFC488CC1E20;

@@ -529,7 +529,7 @@ namespace Fpv450.Sim.Tests
         // the fling's moment the face's share of the full frontal height, FaceShare), the flung mass dominates, the 10 mm dig stops the rotor within its first two passes, the sand wears the leading
         // edges by Archard (V = k·s·W/H_b on every carve, BladeDamaged Wear), and the wetter soil, denser, takes more from the same
         // first pass. The known-wrong, model 40's Glance (the same rig without surfaces.json), takes no work and never stops the
-        // rotor, so it fails. Since model 128 this is the kept audit of model 127's carve, the whole segment every pass
+        // rotor, so it fails. Since model 129 this is the kept audit of model 128's carve, the whole segment every pass
         // (ContactSpec.Groove off); on the groove a prop that digs in bogs down by the hand's points, slowing as its current rises:
         // GrooveTests.APropThatDigsInBogsDown.
         [Test]

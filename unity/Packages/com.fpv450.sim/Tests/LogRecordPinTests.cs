@@ -387,8 +387,8 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 78, ModelVersion 128 ----
-        // Format 78 (w27-pilot-flight 1.6d, model 128), audited: the step record gains each rotor's groove, its floor's depth and its soil's
+        // ---- the pins: LogFormat.Version 78, ModelVersion 129 ----
+        // Format 78 (w27-pilot-flight 1.6d, model 129), audited: the step record gains each rotor's groove, its floor's depth and its soil's
         // strength (GrooveDepth, GrooveStrength, 64 bytes, 3924 to 3988), named in the roster; no other block moved.
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster

@@ -343,10 +343,10 @@ namespace Fpv450.Sim.Log
         ///    propulsion with one, and a log without it flew the unprotected ESC of models to 126), and the event EscLost (45). The end block,
         ///    the close block and every other header entry are 76's, so this build still reads and replays a format-76 log over its
         ///    3912-byte record (Format76StepFields, Model126StepSize), and the older ones over theirs.
-        /// 78: w27-pilot-flight 1.6d, the groove a turning rotor carves in soil (model 128, on 77; assigned by the orchestrator): after 77's
+        /// 78: w27-pilot-flight 1.6d, the groove a turning rotor carves in soil (model 129, on 77; assigned by the orchestrator): after 77's
         ///    3920 bytes each rotor's groove, its floor's depth past the face (m) and its soil's cohesion over the table's (groove_depth,
         ///    groove_strength; 64 bytes, 3984 in all; zero without the groove), and the header's groove entry (tag 51:
-        ///    ContactSpec.Groove and the strength's spread; a log without it flew the carve of models to 127). The events, the end
+        ///    ContactSpec.Groove and the strength's spread; a log without it flew the carve of models to 128). The events, the end
         ///    block, the close block and every other header entry are 77's, so this build still reads and replays a format-77 log
         ///    over its 3920-byte record (Format77StepFields, Model127StepSize), and the older ones over theirs.
         /// </summary>
@@ -1299,17 +1299,27 @@ namespace Fpv450.Sim.Log
         ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit, and every powered golden
         ///    moves from its first armed step. With a firmware the run loop ends at its register's 1,302 eRPM, on a disarm too (42 took the
         ///    comments' 1,220 and 1,330).
-        /// 128: a turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, on 127). A pass carves
+        /// 128: a blade at rest bears on soil (w27-pilot-flight 1.6c, w27-grinding 2.1's design G1, on 127). A resting blade's
+        ///    pairs on a soil of surfaces.json carry at most the table's tip law, q(z) = q_t·z/z_ref (the legs' tips' own), over the
+        ///    blade's plan in the soil, each bit at its own depth, its two edges' pairs half each, and the tip its end face; what
+        ///    passes it is the dent, the pair's slack, which shrinks as the blade lifts; and across the blade's motion the soil's
+        ///    cut c·N_c on the frontal height that is in adds to the friction (ContactModel.Soiled). A blade found inside a soil
+        ///    that no motion pressed it into (set down there at the start, or carried in by a braking prop) lies there unloaded. So
+        ///    a drone on its side stands on its low props' tips, two a prop, and an upturned one on its low blades, where model
+        ///    127's resting blade bore nothing and the disc lay 106 mm in. Logged as ContactSpec.BladeRestSoil, the contacts entry's
+        ///    last field (no new entry, no format change); a log without it flew 127's. A flight whose resting blades meet no soil
+        ///    steps as 127 did.
+        /// 129: a turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, on 128). A pass carves
         ///    only what the disc's motion brought in since the rotor last cut there: a sink d_n·Σ h·Δx, a slide d_t·Σ h·Δr, a move or a
-        ///    tilt out of the slot's width |d_a|·A, at most the whole segment, which models to 127 carved
+        ///    tilt out of the slot's width |d_a|·A, at most the whole segment, which models to 128 carved
         ///    every pass (5.7 cm³ and 79 J 20 mm into dry crust at the hover's speed, against the rotor's 26 J: it stopped in its first
         ///    pass). The crush, the fling, the stones' odds, the sand's wear, the dirt in the gap and the impulses are that soil's; a
         ///    pass that brings in none does no work and logs no strike. The groove's cohesion is the table's × (1 + δ), δ nearly
         ///    normal within ±30 %, drawn as it opens (stream soil.cohesion). Its depth and strength a rotor are in the record (format
         ///    78), the switch and the spread in the header's groove entry (51); ContactSpec.Groove false flies the older carve bit for
-        ///    bit. A flight whose turning discs meet no soil steps as 127 did.
+        ///    bit. A flight whose turning discs meet no soil steps as 128 did.
         /// </summary>
-        public const int ModelVersion = 128;
+        public const int ModelVersion = 129;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1343,8 +1353,8 @@ namespace Fpv450.Sim.Log
         /// the ESCs' modes (w27-pilot-flight 1.6a), then the rotors' grooves (w27-pilot-flight 1.6d).</summary>
         public const int StepSize = 3984, EventSize = 72, EndSize = 96;
 
-        /// <summary>The record before the grooves (model 127's, format 77: through the ESCs' modes), over which a flight without them
-        /// (ContactSpec.Groove off, or no turning disc in soil) keeps model 127's bits, and a format-77 log's whole record.</summary>
+        /// <summary>The record before the grooves (models 127 and 128, format 77: through the ESCs' modes), over which a flight without them
+        /// (ContactSpec.Groove off, or no turning disc in soil) keeps model 128's bits, and a format-77 log's whole record.</summary>
         public const int Model127StepSize = 3920;
 
         /// <summary>The record before the ESCs' modes (model 126's, format 76: through the third blade), over which a flight without a

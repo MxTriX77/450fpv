@@ -718,19 +718,19 @@ namespace Fpv450.Sim.Tests
             };
         }
 
-        // w27-pilot-flight 1.6d's audit (model 128, the groove a turning rotor carves in soil): without it (ContactSpec.Groove off, flown over
-        // every record short of 128's) each golden over model 127's record is the line's own run at c26d1e10, every record and event. With
+        // w27-pilot-flight 1.6d's audit (model 129, the groove a turning rotor carves in soil): without it (ContactSpec.Groove off, flown over
+        // every record short of 129's) each golden over model 128's record is the line's own run at d1455905, every record and event. With
         // it each golden is that same run over the same 3920 bytes: every one lands on its legs or in the straw, or flies clear, and
         // no turning disc meets a soil, so the groove moves none of them; their hashes over the whole record move by its 64 new
         // bytes alone, all zero.
         [Test]
-        public void WithoutTheGrooveEachGoldenIsModel127s()
+        public void WithoutTheGrooveEachGoldenIsModel128s()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            const int at = GoldenFlights.Model127Layout, now = GoldenFlights.Model128Layout;
+            const int at = GoldenFlights.Model127Layout, now = GoldenFlights.Model129Layout;
             (string Name, Func<int, Action<byte[]>, ulong> Fly)[] goldens = PoweredGoldens(spec);
-            ulong[] lines = { GoldenFlights.Model127PoweredHash, GoldenFlights.Model127RainPoweredHash, GoldenFlights.Model127StormPoweredHash, GoldenFlights.Model127ContactHash,
-                GoldenFlights.Model127RangeHash, GoldenFlights.Model127TetherHash };
+            ulong[] lines = { GoldenFlights.Model128PoweredHash, GoldenFlights.Model128RainPoweredHash, GoldenFlights.Model128StormPoweredHash, GoldenFlights.Model128ContactHash,
+                GoldenFlights.Model128RangeHash, GoldenFlights.Model128TetherHash };
             Clauses.All(c =>
             {
                 for (int g = 0; g < goldens.Length; g++)
@@ -745,12 +745,12 @@ namespace Fpv450.Sim.Tests
                         for (int i = 0; i < 4; i++)
                             if (t.GrooveDepth[i] != 0 || t.GrooveStrength[i] != 0) cut++;
                     });
-                    TestContext.Out.WriteLine($"{name}: 0x{without:X16} without the groove, 0x{with:X16} with it; {parted} of {k} records part over model 127's bytes, {cut} hold a groove");
-                    c.That(without, Is.EqualTo(lines[g]), name + " without the groove is model 127's run");
+                    TestContext.Out.WriteLine($"{name}: 0x{without:X16} without the groove, 0x{with:X16} with it; {parted} of {k} records part over model 128's bytes, {cut} hold a groove");
+                    c.That(without, Is.EqualTo(lines[g]), name + " without the groove is model 128's run");
                     c.That((parted, k), Is.EqualTo((0, bits.Count)), name + " with it is the same flight");
                     c.That(cut, Is.EqualTo(0), name + ": no turning disc meets a soil");
                 }
-                c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model127TumbleHash), "the tumble, which has no contacts, is 127's");
+                c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model128TumbleHash), "the tumble, which has no contacts, is 128's");
             });
         }
 

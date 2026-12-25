@@ -54,7 +54,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A turning rotor mills its groove
 - **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
-- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), and the rotor keeps turning: by hand at 5,417 rpm and 51.6 A as it passes 20 mm, within 10 % (5,140 rpm and 54.7 A held there). The 10 % is a motor's drawn spread: over 16 seeds the rotor turns −8.1 to +3.0 % off the hand and draws −2.3 to +7.4 % off it, by its drawn resistance. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 127)
+- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), and the rotor keeps turning: by hand at 5,417 rpm and 51.6 A as it passes 20 mm, within 10 % (5,140 rpm and 54.7 A held there). The 10 % is a motor's drawn spread: over 16 seeds the rotor turns −8.1 to +3.0 % off the hand and draws −2.3 to +7.4 % off it, by its drawn resistance. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 128)
 
 #### Scenario: A disc that tilts pays for its wedge once
 - **WHEN** a rotor held at 7,768 rpm 20 mm deep in dry crust is rolled over the face, or turned about the meeting direction, by 0.1 rad at 1 rad/s, and another is rocked ±0.05 rad in its slot
@@ -66,7 +66,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A blade at rest bears on soil
 - **WHEN** a three-blade prop stands on edge on dry crust, and on saturated meadow sod, under 5 to 15 N a tip
-- **THEN** its tips sink 3.9–7.1 mm, and 14.6–23.7 mm, within 10 %. On model 124 the blades bear nothing and the disc lies 106 mm in, which is the known-wrong
+- **THEN** its tips' lowest points sink 5.8–8.8 mm, and 15.5–23.7 mm, within 3 %. On model 127 the blades bear nothing and the disc lies 106 mm in, which is the known-wrong
 
 #### Scenario: A held rotor draws the start's limit and is stopped
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants

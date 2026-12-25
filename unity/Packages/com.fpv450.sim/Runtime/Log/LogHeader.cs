@@ -213,6 +213,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
+            // w27-pilot-flight 1.6c, last in the contacts entry
+            "BladeRestSoil",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
         };
@@ -1190,7 +1192,11 @@ namespace Fpv450.Sim.Log
                     c.AirViscosity, c.AirPrandtl, c.ArmConductance, c.WindingTimeConstant, c.ScrapeWearCoefficient })
                     e.Write(v);
                 e.Write(c.Legs != null);
-                if (c.Legs == null) return;
+                if (c.Legs == null)
+                {
+                    e.Write(c.BladeRestSoil); // the entry's last field, below
+                    return;
+                }
                 LegDamageSpec l = c.Legs;
                 for (int k = 0; k < 4; k++)
                 {
@@ -1224,6 +1230,9 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrameTopShare); // p7g-legs (format 44): the skid's frame in the law
                 e.Write(l.FrameJointShare);
                 e.Write(l.FrameSelfStiffness);
+                // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. The entry's last field, after the legs' block, and no
+                // format change: an entry that ends before it is a log of a blade that bore nothing.
+                e.Write(c.BladeRestSoil);
             });
             Entry(w, TagRain, e =>
             {
@@ -1842,7 +1851,7 @@ namespace Fpv450.Sim.Log
                     e.Write(f.RestartPause);
                     e.Write(f.ArmPause);
                 });
-            // The groove a turning rotor carves in soil since w27-pilot-flight 1.6d (model 128, format 78), an entry of its own: the
+            // The groove a turning rotor carves in soil since w27-pilot-flight 1.6d (model 129, format 78), an entry of its own: the
             // switch and its strength's spread (soil.cohesion's draws are in the step records). A log without it flew the carve of the
             // whole segment every pass.
             Entry(w, TagGroove, e =>
@@ -2365,6 +2374,7 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagContacts:
                         Contacts = r.ReadBoolean() ? ReadContacts(r) : null;
+                        if (Contacts != null) Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
                         break;
                     case TagRain:
                         Rain = (RainLevel)r.ReadByte();
@@ -2675,7 +2685,7 @@ namespace Fpv450.Sim.Log
             if (!sawPasses) ContactsInOnePass = true;
             // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
-            // Before w27-pilot-flight 1.6d (model 128) a groove was not stored: every pass in soil carved its whole segment.
+            // Before w27-pilot-flight 1.6d (model 129) a groove was not stored: every pass in soil carved its whole segment.
             if (!sawGroove && Contacts != null) Contacts.Groove = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;

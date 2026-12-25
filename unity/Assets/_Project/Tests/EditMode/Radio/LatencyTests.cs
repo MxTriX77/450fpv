@@ -37,14 +37,14 @@ namespace Fpv450.Tests.Radio
         {
             RecordedRadio radio = Tx12Stream.Make(0, StartUs + LatencyTest.DurationUs(Changes) + 100000);
             host = new VirtualHost(radio, StartUs, LatencyTest.DurationUs(Changes), stallUs);
-            FlightPacing.Current = park ? FlightPacing.Park(host) : FlightPacing.Spin;
+            HostThreads.Current = HostThreads.Default.With(park ? FlightPacing.Park(host) : FlightPacing.Spin);
             try
             {
                 return LatencyTest.Run(host, spec, FcSettings.Default, host, StartUs, Changes, log, "inputtests");
             }
             finally
             {
-                FlightPacing.Current = null;
+                HostThreads.Current = null;
             }
         }
 
@@ -185,7 +185,7 @@ namespace Fpv450.Tests.Radio
                     if (a[i][j] != b[i][j])
                         Assert.Fail("step record " + i + " differs at byte " + j);
 
-            Assert.That(FlightPacing.Current, Is.SameAs(FlightPacing.Spin));
+            Assert.That(HostThreads.Current.Pacing, Is.SameAs(FlightPacing.Spin));
             ReplayResult replay = FlightReplay.Run(new MemoryStream(parkLog.ToArray()), id => id == "floor" ? FlightWorld.Floor() : null, spec.ContentHash);
             Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
         }

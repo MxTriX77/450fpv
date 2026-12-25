@@ -29,6 +29,14 @@ The flight scheduler and the wind worker SHALL take how they wait from a policy 
 - **WHEN** `tools/replay --summary` reads a flight flown on the Windows build
 - **THEN** the host block says Spin or Park and gives the spin budget
 
+#### Scenario: A parked worker sleeps, and misses no batch
+- **WHEN** batches are posted to a parked wind worker, one of them after it found nothing to take and before it sleeps
+- **THEN** it sleeps on its event after each batch without spinning first, and it takes the points of the one posted as it fell asleep
+
+#### Scenario: One timer, one waiter
+- **WHEN** two threads of one process wait on the Windows wait at the same time
+- **THEN** the second is refused at once and spins, and the first's wait runs its length
+
 #### Scenario: No precise wait, no Park
 - **WHEN** Park is asked of a host that supplies no precise wait
 - **THEN** the flight runs under Spin and the host block says Spin
@@ -49,11 +57,15 @@ Park SHALL become a platform's default only when measurements on that platform, 
 - **THEN** the default stays Spin and the report names the figure that failed
 
 ### Requirement: One place decides the sim's threads
-One host policy SHALL give every thread count the sim uses: the batch workers (0 to 3), the wake grid's helpers, the plants' helpers and their priorities, and the spin budgets. It SHALL carry one hook that is called at the top of the flight thread, of each batch worker and of the wake grid's threads, with the thread's role, where the host sets the thread's priority or core. The sim core SHALL NOT read the machine's processor count anywhere outside the policy's default. The policy SHALL change no result, and the log's host block SHALL carry its counts.
+One host policy SHALL give every thread count the sim uses: the batch workers (0 to 3 on the batch runner, 0 or 1 before it), the wake grid's helpers, the plants' helpers and their priorities, and the spin budgets. A flight SHALL read the policy once, as it is built, and keep it for its threads, through its pauses, and for its log. It SHALL carry one hook that is called at the top of the flight thread, of each batch worker and of the wake grid's threads, with the thread's role, where the host sets the thread's priority or core. The sim core SHALL NOT read the machine's processor count anywhere outside the policy's default. The policy SHALL change no result, and the log's host block SHALL carry its counts.
 
 #### Scenario: This laptop keeps its threads
 - **WHEN** the Windows host fills the policy on the dev laptop with the batch runner not yet in
 - **THEN** it gives 1 wind worker, 3 wake helpers and three plant helpers, one below normal priority and two at normal, as before the change
+
+#### Scenario: A flight keeps the policy it was built under
+- **WHEN** another policy is set after a flight is built, and the flight then starts, pauses, resumes and closes its log
+- **THEN** its flight threads, its wind worker and its wake grid's threads run under the first policy, the second policy's hook is never called, and the log's host block names the first at the start and at the close
 
 #### Scenario: The same bits under every policy
 - **WHEN** the goldens, the floor run and the sim suite run under the policies for 2, 4, 8 and 16 cores

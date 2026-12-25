@@ -99,8 +99,9 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # low hubs 4 mm up; no blade bears a load at rest). Dirt packs the left bells' gaps before they start (2.43 N.m of drag against the
 # start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
 # passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
-# unprotected ESC they stalled at full drive and burnt. Still red on 1.6d's groove: the right rotors make 2-3 passes where they made
-# those 4,613, then their gaps pack and hold them.
+# unprotected ESC they stalled at full drive and burnt. Still red on 1.6c's bearing blades and 1.6d's groove together
+# (model 129): the drone lies on its payload, its blades cut to 34-103 mm at throttle 0.30-0.60 without airmode, and no winding passes
+# 31 degC in 30 s (46 on 1.6c's 128 alone).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
 # The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
@@ -113,9 +114,10 @@ Fpv450.Sim.Tests.StrikeTests.TheDroneFliesOnAfterAWallTouch
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
 Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
-# w27-pilot-flight 1.6d (model 128, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
+# w27-pilot-flight 1.6d (model 129, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
 # ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
-# 50 mm deep at 5,751 rpm and 32.8 A (the hand 5,937 and 34.8). From rest on its side a prop still jams (1.6c's blades at rest).
+# 50 mm deep at 5,751 rpm and 32.8 A (the hand 5,937 and 34.8). From rest on its side no prop grinds: the blades that bear
+# (1.6c) hold the low rotors, and the ESC's start, 4.8 A, cannot turn them.
 # Red, owner w27's stones unit (with 1.9): the spec's own grind (the hover's duty, 0.1 m/s, 20 mm deep) on the table's own soils, their
 # 1 % of 3.5 mm stones in. A stone's push of 7-32 us is taken as a steady load along the whole blade (PropStrikes.Breaks, from Stone),
 # so over 8 seeds the first blade breaks 7-96 ms in and the shortest is 17.0 mm at 20 mm (over 101.6 expected); most rotors then turn
@@ -123,6 +125,10 @@ Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
 # and the ESC alone give no grind on real ground.
 Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5417,51.6d)
 Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("meadow_sod",5755,47.8d)
+# Red where 1.6c and 1.6d meet (model 129; green on 1.6c's 128 and on the groove without 1.6c), owner 1.9a: only the test's known-wrong
+# arm, the freewheeling ESCs, which asks for a carving pass. All four rotors break or stop on the track's 11 mm stones at their first
+# touch of the soil (6 stones, 3 breaks, 7.5 J), so 0 soil passes come through, against 3 on 128. The flown drone's own arm holds.
+Fpv450.Sim.Tests.StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,True)
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.

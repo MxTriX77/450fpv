@@ -378,7 +378,8 @@ namespace Fpv450.Sim.Contact
         // stations' bending sums for a contact's compliance; which rotors rest now and which a carve holds (PropStrikes);
         // each resting rotor's angle at its blades' placement and its turn rate since the last; the rotors whose turning blades'
         // passes the strikes judged since they last rested, and the blade shapes those placed back this step; the blade shapes
-        // back at rest this step after the flight's start (any rotor's), and whether the blades were placed yet; each blade
+        // back at rest this step after the flight's start (any rotor's), whether the blades were placed yet and whether this is
+        // their first placement; each blade
         // shape's placement when its rotor last took it off (body) and the compressions its pressed pairs had then (object,
         // shape, m; up to PairsPerShape a shape, as _pairs); and the step's loads.
         Propulsion _rotors;
@@ -387,14 +388,19 @@ namespace Fpv450.Sim.Contact
         int _bladesPer;
         int[] _bladeSlot, _bladeSeg, _bladeEdge;
         bool[] _appeared, _returned;
-        bool _placed;
+        bool _placed, _setIn;
         Double3[] _offA, _offB;
         int[] _offCount, _offObject, _offShape;
         double[] _offPress;
         int _passed;
         readonly Double3[] _hub = new Double3[4];
         readonly double[] _spinSign = new double[4], _restAngle = new double[4], _restRate = new double[4];
+        readonly double[] _turned = new double[4]; // each rotor's turn since its blades last rested, rad (InItsDent)
         double[] _flat0, _flat1, _flat2, _edge0, _edge1, _edge2, _axial0;
+        // A soil pair's strips (Soiled), by station: its half of the plan (m²), its edge's depth at the strip's two ends and the section's
+        // lowest point's at its middle (m), the rise it is weighted over (m), and whether its edge is the section's upper one there.
+        double[] _stripPlan, _stripIn, _stripOut, _stripLow, _stripRise;
+        bool[] _stripUpper;
         int _resting, _carveHeld;
         RestLoad[] _restLoads;
         double[] _restWeight, _restStrongest;
@@ -409,12 +415,12 @@ namespace Fpv450.Sim.Contact
         /// <summary>A resting blade's load in the last Forces (p7f-damage 1.3b): the contact force on it (world, N) and its
         /// components across its section at the strongest pair's station (flatwise, edgewise, N), the force-weighted radius of
         /// its pairs (m), the blade's own deflection along the strongest pair's normal (m), and that pair's world identity and
-        /// point.</summary>
+        /// point; on soil, how deep its deepest pair has sunk into it (m, the dent: w27-pilot-flight 1.6c).</summary>
         public struct RestLoad
         {
             public bool Loaded;
             public Double3 Force, Point;
-            public double Flat, Edge, Radius, Deflection, Normal;
+            public double Flat, Edge, Radius, Deflection, Normal, Sink;
             public int Object, Shape;
             public ushort Material;
             public byte Surface;
@@ -856,6 +862,12 @@ namespace Fpv450.Sim.Contact
             _restLoads = new RestLoad[4 * _bladesPer];
             _restWeight = new double[4 * _bladesPer];
             _restStrongest = new double[4 * _bladesPer];
+            _stripPlan = new double[m];
+            _stripIn = new double[m];
+            _stripOut = new double[m];
+            _stripLow = new double[m];
+            _stripRise = new double[m];
+            _stripUpper = new bool[m];
         }
 
         /// <summary>
@@ -964,8 +976,9 @@ namespace Fpv450.Sim.Contact
         // face turned past BladeRestSpeed for single steps, and the overlap met anew loaded its blades' springs with 7.6 J nothing
         // paid for; forgiving the rotor's own turn as well let the rack's motor work a blade into the rail a step at a time
         // (w26-contact-step 1.15's follow-up). At the flight's start the blades stand where the setup sets the drone down, as
-        // every part does. A resting rotor's turn since the last placement is its blades' slip, for their friction and damping
-        // (Forces).
+        // every part does; one set down inside a soil lies unloaded in its dent (w27-pilot-flight 1.6c: pressed by no motion, its
+        // spring threw the upturned drone over at 6 rad/s from the first step). A resting rotor's turn since the last placement is
+        // its blades' slip, for their friction and damping (Forces).
         void PlaceBlades(in FlightState was, in FlightState now, StepEvents events)
         {
             int resting = 0;
@@ -973,6 +986,7 @@ namespace Fpv450.Sim.Contact
                 if (_spec.BladeRest && now.RotorSpeed[c] <= _spec.BladeRestSpeed && (_carveHeld & (1 << c)) == 0) resting |= 1 << c;
             for (int c = 0; c < 4; c++)
             {
+                _turned[c] = ((_resting & (1 << c)) != 0 ? 0 : _turned[c]) + now.RotorSpeed[c] * _dt;
                 if ((resting & (1 << c)) == 0) continue;
                 double turn = now.RotorAngle[c] - _restAngle[c];
                 while (turn > 3.141592653589793) turn -= 6.283185307179586;
@@ -1003,14 +1017,134 @@ namespace Fpv450.Sim.Contact
             }
             _resting = resting;
             _passed &= ~resting;
+            _setIn = !_placed;
             _placed = true;
         }
 
         // A world surface that is a soil (surfaces.json's set, not rigid): it yields to a blade at its bearing pressure, softer than
-        // the blade (the hardness rule), so a blade meets it by the strikes' carve, never as a rigid face; at rest a blade in soil
-        // bears nothing here (assumed: its bearing on the soil is left to a soil law for the blade, open). Without the table the
-        // ground is rigid and a resting blade meets it as any body part does.
+        // the blade (the hardness rule), so a turning blade meets it by the strikes' carve, never as a rigid face, and a blade at rest
+        // bears on it by the soil's own strength (Bears, Soiled). Without the table a resting blade meets no ground (Update).
         bool YieldsToBlade(byte surface) => surface != WorldIds.NoSurface && _soil != null && _surfaceRow[surface].Known && !_soil[surface].Rigid;
+
+        // A soil a blade at rest bears on (w27-pilot-flight 1.6c, design G1): one with a tip resistance.
+        bool Bears(byte surface) => _spec.BladeRestSoil && YieldsToBlade(surface) && _soil[surface].TipResistance > 0;
+
+        /// <summary>
+        /// A resting blade's pair on soil (w27-pilot-flight 1.6c, docs/reviews/w27-grinding.md design G1): the pair's spring kn, the
+        /// blade's and its mount's, in series with the soil at equal force. The soil carries at most the table's tip law over the
+        /// blade's plan in it, F_max = (q_t/z_ref)·∫ z dA, each bit of the plan at its own depth, the plan seen along the pair's normal
+        /// n: per metre of span c·|n·flat| + t·|n·along| at each station's chord, thickness and pitch (on edge at β to the ground
+        /// that is h·cos β, h = c·sin θ + t·cos θ; lying flat, c·cos θ + t·sin θ), and the tip's end face, fill·c·t·|n·radial|, where the
+        /// tip points into the soil. Across a section the plan rises with its chord, by H = c·|n·along| from the lower edge, z deep, to
+        /// the upper, so its ∫ z dA is plan·z²/(2H) until the upper edge is in and plan·(z − H/2) from there. The edges' two pairs take
+        /// it by halves (derived; their sum is exact, and neither jumps as the upper one goes in): the lower half·z, weighted by
+        /// z/H, how far the section is in, until it is; the upper half·(z − H). The spring's compression x solves kn·x = F_max with
+        /// the blade let back by x, by safeguarded Newton from the last pass's; the rest of the depth is the dent, the pair's slack,
+        /// which holds while the blade lies in it and shrinks as it lifts (Update, Redepth: pressed back into its own hole a blade pays for the
+        /// soil again, which only takes energy). Returns x; most is F_max there, the most the pair may carry with its damper.
+        /// cut (N) is the soil's resistance to the blade's own motion through it, the plough PropStrikes.Grind gives a blade held in a
+        /// carve (assumed to add to the friction): c·N_c on the frontal height h over its length in the soil, the lower pair the
+        /// section's lower half and the upper its upper, each as far as that half is in.
+        /// </summary>
+        double Soiled(int i, ref Pair p, in FlightState s, double kn, Double3 radial, Double3 motion, out double most, out double cut)
+        {
+            int slot = _bladeSlot[i], c = slot / _bladesPer, g = _bladeSeg[i];
+            BladeState state = _rotors.Rotor(c).Blade(slot % _bladesPer);
+            SoilSet set = _soil[p.Surface];
+            double q = set.TipResistance / _spec.TipReferenceDepth, half = 0.5 * _blade.Span;
+            double from = g == 0 ? _blade.Stations[0] - half : ContactSpec.BladeSegmentEnds[g - 1], to = DetMath.Min(ContactSpec.BladeSegmentEnds[g], state.TipRadius);
+            Double3 n = s.Attitude.InverseRotate(p.N);
+            double nm = Double3.Dot(n, motion), nr = Double3.Dot(n, radial), hub = -Double3.Dot(p.N, World(s, _hub[c]) - p.P); // the hub's depth
+            int first = BladeStation(from), last = BladeStation(to);
+            for (int k = first; k <= last; k++)
+            {
+                double lo = DetMath.Max(_blade.Stations[k] - half, from), hi = DetMath.Min(_blade.Stations[k] + half, to);
+                _stripPlan[k] = 0;
+                if (!(hi > lo)) continue;
+                Pitch(k, state, out double st, out double ct);
+                double along = nm * ct + n.Y * st, flat = DetMath.Abs(n.Y * ct - nm * st), chord = _blade.Chord[k] * state.ChordShare[k], thick = _blade.Thickness[k];
+                // The section's lowest point under the blade's middle line: the trailing edge at −c/2 of it, the leading one a chip's share on.
+                double trailing = 0.5 * _blade.Chord[k] * along, leading = trailing - chord * along, rise = DetMath.Abs(chord * along);
+                double low = hub - n.Y * state.FlapSet[k] + DetMath.Max(trailing, leading) + 0.5 * thick * flat;
+                bool upper = _bladeEdge[i] == 0 ? trailing < leading : !(trailing < leading);
+                _stripLow[k] = low - nr * _bladeR * 0.5 * (lo + hi);
+                _stripIn[k] = low - nr * _bladeR * lo - (upper ? rise : 0);
+                _stripOut[k] = low - nr * _bladeR * hi - (upper ? rise : 0);
+                _stripRise[k] = upper ? 0 : rise;
+                _stripUpper[k] = upper;
+                _stripPlan[k] = 0.5 * (hi - lo) * _bladeR * (chord * flat + thick * DetMath.Abs(along));
+            }
+            double end = to >= state.TipRadius && nr < 0 ? -0.5 * nr * _blade.Fill[last] * _blade.Chord[last] * state.ChordShare[last] * _blade.Thickness[last] : 0;
+            double tip = hub - n.Y * state.FlapSet[last] - nr * _bladeR * to; // the end face at the middle line's depth
+
+            double x = DetMath.Max(p.Depth - p.Slack, 0);
+            most = q * Plan(first, last, end, tip, x, out double rate);
+            if (kn * x > most)
+            {
+                double lo = 0, hi = x;
+                for (int it = 0; it < NewtonSteps; it++)
+                {
+                    double next = x - (kn * x - most) / (kn + q * rate);
+                    x = next >= lo && next <= hi ? next : 0.5 * (lo + hi);
+                    most = q * Plan(first, last, end, tip, x, out rate);
+                    if (kn * x > most) hi = x;
+                    else lo = x;
+                }
+                p.Slack = DetMath.Max(p.Slack, p.Depth - x);
+            }
+
+            cut = 0;
+            for (int k = first; k <= last; k++)
+            {
+                double length = DetMath.Min(_blade.Stations[k] + half, to) - DetMath.Max(_blade.Stations[k] - half, from);
+                if (!(length > 0)) continue;
+                Pitch(k, state, out double st, out double ct);
+                double chord = _blade.Chord[k] * state.ChordShare[k], thick = _blade.Thickness[k];
+                double height = chord * DetMath.Abs(st) + thick * DetMath.Abs(ct); // across the motion (PropStrikes.Section's at no body speed)
+                double halfway = 0.5 * (chord * DetMath.Abs(nm * ct + n.Y * st) + thick * DetMath.Abs(n.Y * ct - nm * st)); // half the section's extent along n
+                double deep = _stripLow[k] - x - (_stripUpper[k] ? halfway : 0); // this half's lowest point's depth
+                if (deep > 0) cut += 0.5 * height * length * _bladeR * (deep < halfway ? deep / halfway : 1);
+            }
+            cut *= set.Cohesion * PropStrikes.BearingFactor;
+            return x;
+        }
+
+        // A soil pair's ∫ z dA with the blade let back by x (Soiled), m³, and its rate with the sink, m²: each strip's half of the plan at its
+        // mean depth over its part that is in, weighted until its rise is, and the end face.
+        double Plan(int first, int last, double end, double tip, double x, out double rate)
+        {
+            double sum = 0;
+            rate = 0;
+            for (int k = first; k <= last; k++)
+            {
+                double plan = _stripPlan[k];
+                if (!(plan > 0)) continue;
+                double a = _stripIn[k] - x, b = _stripOut[k] - x, top = DetMath.Max(a, b), low = DetMath.Min(a, b);
+                if (!(top > 0)) continue;
+                double wet = low >= 0 ? 1 : top / (top - low), mean = low >= 0 ? 0.5 * (a + b) : 0.5 * top, rise = _stripRise[k];
+                bool whole = !(mean < rise);
+                sum += plan * wet * mean * (whole ? 1 : mean / rise);
+                rate += plan * wet * (whole ? 1 : 2 * mean / rise);
+            }
+            if (tip > x)
+            {
+                sum += end * (tip - x);
+                rate += end;
+            }
+            return sum;
+        }
+
+        // Blade shape i's blade's radial line and direction of motion at its placement (body).
+        void BladeAxes(int i, out Double3 radial, out Double3 motion)
+        {
+            int slot = _bladeSlot[i], c = slot / _bladesPer;
+            DetMath.SinCos(_restAngle[c] + 6.283185307179586 * (slot % _bladesPer) / _bladesPer, out double sp, out double cp);
+            radial = new Double3(cp, 0, _spinSign[c] * sp);
+            motion = new Double3(-sp, 0, _spinSign[c] * cp);
+        }
+
+        // Station k's section's pitch on a blade: its built angle, the factory's and the bend it kept.
+        void Pitch(int k, BladeState state, out double st, out double ct) => DetMath.SinCos(_blade.SectionAngle[k] + state.FactoryPitch + state.PitchSet[k], out st, out ct);
 
         // A blade shape leaves the set: its touching pairs broken, its placement and each pressed pair's compression kept for
         // its return (Returned).
@@ -1039,13 +1173,17 @@ namespace Fpv450.Sim.Contact
         // A blade back at rest before any pass, inside what it lay in (PlaceBlades): its pair's slack leaves pressed the
         // compression it had when its rotor took it off (none on a face it did not press then) and what the rotor's turn since
         // pressed in, the depth at its placement now past the depth at its last, both at the body's pose now. A blade in its slot
-        // takes its overlap, as any slot pair does.
+        // takes its overlap, as any slot pair does. In a soil that holds while it still lies over the dent it left (InItsDent); a blade
+        // whose rotor turned it out of there lies unloaded where it stopped (w27-pilot-flight 1.6c: a tipping drone carried its braking
+        // props' blades 34-73 mm into the ground between two passes, and all of it read as the turn's pressing: 0 to 420 N in a step).
         double Returned(int i, in Pair p, in FlightState now)
         {
             double d = DetMath.Max(p.Depth, 0);
-            if (double.IsPositiveInfinity(p.Slack)) return d;
+            if (double.IsPositiveInfinity(p.Slack) || Bears(p.Surface) && !InItsDent(i)) return d;
             Pair last = p;
-            Depth(ref last, new Capsule(World(now, _offA[i]), World(now, _offB[i]), _shapes[i].Radius));
+            var part = new Capsule(World(now, _offA[i]), World(now, _offB[i]), _shapes[i].Radius);
+            Depth(ref last, part);
+            if (Bears(p.Surface)) AtEnd(ref last, part);
             double press = 0;
             for (int k = i * PairsPerShape, end = k + _offCount[i]; k < end; k++)
                 if (_offObject[k] == p.Object && _offShape[k] == p.Shape)
@@ -1054,6 +1192,16 @@ namespace Fpv450.Sim.Contact
                     break;
                 }
             return DetMath.Min(DetMath.Max(last.Depth - press, 0), d);
+        }
+
+        // Blade shape i, back at rest, lies over the place it last rested: the arc its outer end went since is within its chord there.
+        bool InItsDent(int i)
+        {
+            int slot = _bladeSlot[i], c = slot / _bladesPer;
+            BladeState state = _rotors.Rotor(c).Blade(slot % _bladesPer);
+            double to = DetMath.Min(ContactSpec.BladeSegmentEnds[_bladeSeg[i]], state.TipRadius);
+            int k = BladeStation(to);
+            return _turned[c] * to * _bladeR < _blade.Chord[k] * state.ChordShare[k];
         }
 
         // Blade shape i's core at the rotor's angle (body): its segment's ends at their stations' chord, pitch and flap set, the
@@ -1143,8 +1291,10 @@ namespace Fpv450.Sim.Contact
         // of the blade itself, fn·c_blade, and its identity), and its rotor's moment about the shaft, r·(f·ê_t), with that
         // moment's stiffness against a turn, r²·(kn·(n·ê_t)² + k_t·(1 − (n·ê_t)²)), the stick spring's k_t while it holds
         // (derived: the turn moves the blade's material along ê_t into the face and along it).
+        // On soil cut is the soil's hold on the blade's motion through it (Soiled, world), part of its sliding friction, and the
+        // pair's slack its sink.
         void Rest(int i, in Pair p, in FlightState s, Double3 fw, double fn, double ks, double kn, double cn, in Row row, Double3 v, double share, double r,
-            Double3 motion, Double3 flat, Double3 along)
+            Double3 motion, Double3 flat, Double3 along, Double3 cut)
         {
             int slot = _bladeSlot[i], c = slot / _bladesPer;
             ref RestLoad l = ref _restLoads[slot];
@@ -1155,6 +1305,7 @@ namespace Fpv450.Sim.Contact
             l.Flat += Double3.Dot(fb, flat);
             l.Edge += Double3.Dot(fb, along);
             l.Radius += size * r;
+            if (Bears(p.Surface)) l.Sink = DetMath.Max(l.Sink, p.Slack);
             _restWeight[slot] += size;
             if (size > _restStrongest[slot])
             {
@@ -1173,11 +1324,12 @@ namespace Fpv450.Sim.Contact
             double kt = stuck ? _spec.FrictionStiffnessRatio * kn : 0;
             _shaftStiffness[c] += r * r * (kn * nt * nt + kt * across);
             // The damping against a turn: the normal's, cn·(n·ê_t)², and the friction's: the stick's damper while it holds, else
-            // the kinetic friction's slope along ê_t, μ_k·F_n/|v_t| across its slip (its slip at least SlipFloor).
+            // the kinetic friction's slope along ê_t, μ_k·F_n/|v_t| across its slip (its slip at least SlipFloor); a soil's cut, whose
+            // hold grows with the slip's share along ê_t too, counts twice (derived).
             Double3 n = p.N, vt = v - n * Double3.Dot(n, v), et = s.Attitude.Rotate(motion);
             double slip = vt.Length(), aligned = slip > 0 ? Double3.Dot(vt, et) / slip : 0;
             double friction = stuck ? DetMath.Sqrt(_spec.FrictionStiffnessRatio) * cn * across
-                : row.KineticFriction * fn / DetMath.Max(slip, SlipFloor) * (1 - aligned * aligned);
+                : (row.KineticFriction * fn + 2 * Along(cut, vt, slip)) / DetMath.Max(slip, SlipFloor) * (1 - aligned * aligned);
             _shaftDamping[c] += r * r * (cn * nt * nt + friction);
         }
 
@@ -1345,14 +1497,22 @@ namespace Fpv450.Sim.Contact
                     if (blade)
                     {
                         int c = _shapes[i].Corner;
-                        Double3 v = PointVelocity(s, p.Point) + s.Attitude.Rotate(motion * (_restRate[c] * r));
+                        Double3 v = PointVelocity(s, p.Point) + s.Attitude.Rotate(motion * (_restRate[c] * r)), cut = default;
+                        double most = double.PositiveInfinity;
+                        if (Bears(p.Surface))
+                        {
+                            BladeAxes(i, out Double3 radial, out Double3 turn);
+                            depth = Soiled(i, ref p, s, kn, radial, turn, out most, out double hold);
+                            cut = s.Attitude.Rotate(turn) * hold;
+                        }
                         double fb = kn * depth - cn * Double3.Dot(v, p.N);
+                        if (fb > most) fb = most;
                         if (fb < 0) fb = 0;
                         Double3 fwb = Apply(ref p, i, k, fb, kn, cn, p.Depth, row, s, com, v, ref f, ref m, ref touching, ref strongest, ref strongestPair,
-                            ref strongestForce);
-                        Rest(i, p, s, fwb, fb, ks, kn, cn, row, v, bladeShare, r, motion, flat, along);
+                            ref strongestForce, cut: cut);
+                        Rest(i, p, s, fwb, fb, ks, kn, cn, row, v, bladeShare, r, motion, flat, along, cut);
                         // Its load on the hub (p7f-damage 1.6): through the shaft to the bearings, its own bending capped at the root.
-                        if (_shafts != null && fb > 0)
+                        if (_shafts != null && (fb > 0 || Double3.Dot(cut, cut) > 0))
                             _shafts.Add(c, s.Attitude.InverseRotate(p.Point - s.Position), s.Attitude.InverseRotate(fwb), true, s.RotorSpeed[c], Cause(p));
                         continue;
                     }
@@ -3104,14 +3264,15 @@ namespace Fpv450.Sim.Contact
                 ref strongestPair, ref strongestForce);
 
         // The same with the touching material's velocity v (world): a resting blade's carries its rotor's turn, a turning bell's
-        // its surface's, which slips (slip: no anchor, MotorBell).
+        // its surface's, which slips (slip: no anchor, MotorBell). cut: a resting blade's hold in soil (Soiled; none elsewhere).
         Double3 Apply(ref Pair p, int shape, int pair, double fn, double kn, double cn, double total, in Row row, in FlightState s, Double3 com,
-            Double3 v, ref Double3 f, ref Double3 m, ref int touching, ref int strongest, ref int strongestPair, ref double strongestForce, bool slip = false)
+            Double3 v, ref Double3 f, ref Double3 m, ref int touching, ref int strongest, ref int strongestPair, ref double strongestForce, bool slip = false,
+            Double3 cut = default)
         {
             if (!(p.Depth > 0)) return default;
             double w = p.Depth / total, share = fn * w;
             Double3 ft = slip ? Slip(ref p, share, v, row)
-                : Friction(ref p, share, _spec.FrictionStiffnessRatio * kn * w, DetMath.Sqrt(_spec.FrictionStiffnessRatio) * cn * w, v, row, _pass);
+                : Friction(ref p, share, _spec.FrictionStiffnessRatio * kn * w, DetMath.Sqrt(_spec.FrictionStiffnessRatio) * cn * w, v, row, _pass, cut);
             Double3 fw = p.N * share + ft;
             f = f + fw;
             m = m + Double3.Cross(s.Attitude.InverseRotate(p.Point - s.Position) - com, s.Attitude.InverseRotate(fw));
@@ -4076,10 +4237,11 @@ namespace Fpv450.Sim.Contact
         /// body's material at the contact, its point velocity v on the tangent plane times the step (the velocity that moved
         /// it there, semi-implicit), never the contact point's own move: a part rolling on a curved face (the coil on its
         /// side, a skid's tube) moves its contact point with no slip at all, and reading that move as slip held the coil's
-        /// contact where it first touched, an axle on its axis (1.6c, D-067).</summary>
-        static Double3 Friction(ref Pair p, double fn, double kt, double ct, Double3 v, in Row row, double dt)
+        /// contact where it first touched, an axle on its axis (1.6c, D-067). cut: a resting blade's hold in soil along its motion
+        /// (world N, ContactModel.Soiled), its share along the friction added to both limits; none for every other pair.</summary>
+        static Double3 Friction(ref Pair p, double fn, double kt, double ct, Double3 v, in Row row, double dt, Double3 cut = default)
         {
-            if (!(fn > 0) || !(kt > 0))
+            if (!(fn > 0) && !(Double3.Dot(cut, cut) > 0) || !(kt > 0)) // a blade in soil meets its cut with no load on it too
             {
                 p.Anchored = false;
                 return default;
@@ -4099,10 +4261,10 @@ namespace Fpv450.Sim.Contact
             Double3 d = p.Stretch - n * Double3.Dot(n, p.Stretch);
             p.Stretch = d;
             Double3 ft = d * -kt - vt * ct;
-            double size = ft.Length(), limit = (p.Sliding ? row.KineticFriction : row.StaticFriction) * fn;
+            double size = ft.Length(), hold = Along(cut, ft, size), limit = (p.Sliding ? row.KineticFriction : row.StaticFriction) * fn + hold;
             if (size > limit)
             {
-                ft = ft * (row.KineticFriction * fn / size);
+                ft = ft * ((row.KineticFriction * fn + hold) / size);
                 p.Stretch = ft * (-1 / kt);
                 p.Sliding = true;
             }
@@ -4112,6 +4274,9 @@ namespace Fpv450.Sim.Contact
             }
             return ft;
         }
+
+        // The size of a along direction d (of length size); 0 for no direction.
+        static double Along(Double3 a, Double3 d, double size) => size > 0 ? DetMath.Abs(Double3.Dot(a, d)) / size : 0;
 
         // A surface sliding on the face at v (world; a turning bell's, p7f-damage 1.5): kinetic friction μk·fn against its slip on
         // the tangent plane, no stick anchor (it slips while it moves).
@@ -4370,6 +4535,7 @@ namespace Fpv450.Sim.Contact
                     ref Pair p = ref _pairs[i * PairsPerShape + k];
                     if (p.Suppressed && !p.Carried) continue;
                     Depth(ref p, part);
+                    if (blade && Bears(p.Surface)) AtEnd(ref p, part);
                     Member(ref p, part);
                     CrownRow crown = RowOf(p).Crown;
                     if (crown != null) Yield(ref p, crown.TwigReach);
@@ -4475,10 +4641,11 @@ namespace Fpv450.Sim.Contact
             {
                 StaticContact c = _buf[j];
                 if (groundless && c.Object == WorldIds.Ground) continue; // the supports' ground is SampleGround's
-                // A soil carved by the blade is the strikes' (p7f-damage 1.3b); and without surfaces.json every surface, the ground's and
-                // the soil shapes', whose passes glance through it (no face to them): a blade at rest bears on it no more than a turning
-                // one, so a rotor stopped with its disc in the floor never comes back to rest inside a rigid one (w3-farmland-ground 2.7).
-                if (blade && (YieldsToBlade(c.Surface) || _soil == null && c.Surface != WorldIds.NoSurface)) continue;
+                // Without surfaces.json every surface, the ground's and the soil shapes', whose passes glance through it (no face to them),
+                // bears a blade at rest no more than a turning one, so a rotor stopped with its disc in the floor never comes back to rest
+                // inside a rigid one (w3-farmland-ground 2.7). A soil bears it by its own strength (Bears); on model 126 it bore nothing.
+                bool soil = blade && Bears(c.Surface);
+                if (blade && !soil && (YieldsToBlade(c.Surface) || _soil == null && c.Surface != WorldIds.NoSurface)) continue;
                 int k = 0;
                 while (k < _count[i] && (_pairs[first + k].Object != c.Object || _pairs[first + k].Shape != c.Shape)) k++;
                 Double3 carryAt = default, carryN = default;
@@ -4525,11 +4692,14 @@ namespace Fpv450.Sim.Contact
                         p.Flipped = false;
                     }
                 }
-                else if (c.Distance < -shape.Radius)
+                else if (c.Distance < -shape.Radius && !(soil && Double3.Dot(c.Normal, p.N) > 0.5))
                 {
-                    p.Latched = true; // the core is inside the shape: the plane stays where it was (P1)
+                    // The core is inside the shape: the plane stays where it was (P1). A blade in soil lies there with its core in as a
+                    // rule, millimetres to centimetres deep, so it reads its own face where it is now (within 60°, no box's next one),
+                    // and out of the soil whatever face it is by, below: slid out of a soil shape's side it bears on nothing.
+                    p.Latched = true;
                 }
-                else if (!p.Latched || Double3.Dot(c.Normal, p.N) > 0)
+                else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0)
                 {
                     if (!p.Touching) p.Entry = c.Normal;
                     p.P = c.Point; // refreshed: an ordinary contact
@@ -4548,6 +4718,7 @@ namespace Fpv450.Sim.Contact
             {
                 ref Pair p = ref _pairs[first + k];
                 Depth(ref p, part);
+                if (blade && Bears(p.Surface)) AtEnd(ref p, part);
                 Member(ref p, part);
                 CrownRow crown = RowOf(p).Crown;
                 if (crown != null) Yield(ref p, crown.TwigReach);
@@ -4555,7 +4726,7 @@ namespace Fpv450.Sim.Contact
                 // it lay in since the step's start (no first touch, 0 < Time < 1, in this sweep), what its return leaves unpressed
                 // (Returned); then only less as the blade leaves (never a spring pressed by no motion, PlaceBlades).
                 if (blade)
-                    p.Slack = _appeared[i] ? DetMath.Max(p.Depth, 0) : _returned[i] && !(p.Time > 0 && p.Time < 1) ? Returned(i, p, now)
+                    p.Slack = _appeared[i] || _setIn && Bears(p.Surface) ? DetMath.Max(p.Depth, 0) : _returned[i] && !(p.Time > 0 && p.Time < 1) ? Returned(i, p, now)
                         : DetMath.Min(p.Slack, DetMath.Max(p.Depth, 0));
                 // A capsule's touch a sphere of its part carries (SameSupport): whole while it is no deeper than that sphere (within
                 // the depths' tie), else its overlap past the sphere's is its own (below, after the margin's test of its plane).
@@ -4894,6 +5065,16 @@ namespace Fpv450.Sim.Contact
             double h = Double3.Dot(p.N, core - p.P);
             p.Depth = part.Radius - h;
             p.Point = core - p.N * h;
+        }
+
+        // A blade's pair in soil at its deepest core end (Bears; A on a tie), where its plan in the soil is read from (Soiled): the core
+        // point nearest the plane's own, Depth's, lies up a slanting core from there as soon as the core is in, 0.5 mm shallower for a
+        // tip 5 mm deep.
+        static void AtEnd(ref Pair p, in Capsule part)
+        {
+            double a = Double3.Dot(p.N, part.A - p.P), b = Double3.Dot(p.N, part.B - p.P), h = DetMath.Min(a, b);
+            p.Depth = part.Radius - h;
+            p.Point = (b < a ? part.B : part.A) - p.N * h;
         }
 
         // A latched pair on a round rigid member (w9-village-physics 2.6d, ContactSpec.RollOff): its depth and point are the member's

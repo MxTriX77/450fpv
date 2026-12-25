@@ -258,31 +258,60 @@ def station_height(k):
     return c * math.sin(th) + t * math.cos(th)
 
 
-def tip_bearing(depth, beta, q_per_m):
-    """The load a blade's tip carries pressed depth (m) into a soil whose resistance grows q_per_m (Pa/m) with depth, the blade
-    lying in a plane normal to the ground at beta (rad) to it: its plan, the frontal height along the immersed length
-    depth/sin β, each strip at its own depth, and its end face."""
+def lowest(k, beta):
+    """How far a section's lowest corner hangs under the blade's middle line, the blade at beta (rad) to the ground in a plane
+    normal to it, m: half its height there, (c·cos θ + t·sin θ)·cos β."""
+    c, t, th = BL["chord_m"][k], BL["thickness_m"][k], BL["section_angle_rad"][k]
+    return (c * math.cos(th) + t * math.sin(th)) * math.cos(beta) / 2
+
+
+def plate(k):
+    """A section's underside as the law takes it: (height over its lowest point, width) of 40 strips of its plan, per cos β: the
+    frontal height c·sin θ + t·cos θ, rising evenly with the chord's c·cos θ."""
+    rise = BL["chord_m"][k] * math.cos(BL["section_angle_rad"][k])
+    return [(rise * (i + 0.5) / 40, station_height(k) / 40) for i in range(40)]
+
+
+def outline(k, leading):
+    """The same of the sheet's real section, the NACA four-digit form its fill is integrated from (no camber: assumed), seen from
+    below with its leading or its trailing edge down."""
+    c, t, th = BL["chord_m"][k], BL["thickness_m"][k], BL["section_angle_rad"][k]
+    xs = [(1 - math.cos(math.pi * i / 40)) / 2 for i in range(41)]
+    ys = [5 * t * (0.2969 * math.sqrt(x) - 0.126 * x - 0.3516 * x ** 2 + 0.2843 * x ** 3 - 0.1036 * x ** 4) for x in xs]
+    loop = [((x if leading else 1 - x) * c, y) for x, y in zip(xs, ys)]
+    loop += [(x, -y) for x, y in reversed(loop)]
+    loop = [(x * math.sin(th) + y * math.cos(th), x * math.cos(th) - y * math.sin(th)) for x, y in loop]
+    left, right, bottom = min(p[0] for p in loop), max(p[0] for p in loop), min(p[1] for p in loop)
+    out = []
+    for i in range(80):
+        at = left + (right - left) * (i + 0.5) / 80
+        under = min(a[1] + (b[1] - a[1]) * (at - a[0]) / (b[0] - a[0]) for a, b in zip(loop, loop[1:] + loop[:1]) if a[0] != b[0] and (a[0] - at) * (b[0] - at) <= 0)
+        out.append((under - bottom, (right - left) / 80))
+    return out
+
+
+def tip_bearing(depth, beta, q_per_m, sections):
+    """The load a blade's tip carries with its lowest point depth (m) under the surface of a soil whose resistance grows q_per_m
+    (Pa/m) with depth, the blade lying in a plane normal to the ground at beta (rad) to it: ∫ z dA over the plan of its underside
+    (sections: each station's), every bit at its own depth, and its end face at the middle line's. (Until the review of 1.6c the
+    whole section was taken at the middle line's depth, and the sink read there: 5.2 / 6.9 / 8.1 mm on dry crust.)"""
     stations, span = BL["stations_r_over_r"], BL["stations_r_over_r"][1] - BL["stations_r_over_r"][0]
-    total, sb, cb = 0.0, math.sin(beta), math.cos(beta)
-    n = len(stations)
-    for k in range(n - 1, -1, -1):
-        lo, hi = (stations[k] - span / 2) * RADIUS, (stations[k] + span / 2) * RADIUS
-        u0, u1 = RADIUS - hi, RADIUS - lo                      # along the blade from its tip
-        u1 = min(u1, depth / sb)
-        if u1 <= u0:
-            break
-        z0, z1 = depth - u0 * sb, depth - u1 * sb
-        total += q_per_m * station_height(k) * cb * (u1 - u0) * (z0 + z1) / 2
-    k = n - 1
-    end = BL["fill"][k] * BL["chord_m"][k] * BL["thickness_m"][k] * sb
-    return total + q_per_m * depth * end
+    n, parts, sb, cb = len(stations), 10, math.sin(beta), math.cos(beta)
+    middle, total = depth - lowest(n - 1, beta), 0.0           # the middle line's depth at the tip
+    for k in range(n):
+        for i in range(parts):
+            z = middle - (1 - (stations[k] - span / 2 + span * (i + 0.5) / parts)) * RADIUS * sb + lowest(k, beta)
+            if z > 0:
+                total += span * RADIUS / parts * cb * sum(w * (z - h * cb) for h, w in sections[k] if h * cb < z)
+    end = BL["fill"][-1] * BL["chord_m"][-1] * BL["thickness_m"][-1] * sb
+    return q_per_m * (total + max(middle, 0) * end)
 
 
-def rest_depth(load, beta, q_per_m):
+def rest_depth(load, beta, q_per_m, sections):
     lo, hi = 0.0, 0.2
-    for _ in range(80):
+    for _ in range(40):
         mid = (lo + hi) / 2
-        if tip_bearing(mid, beta, q_per_m) < load:
+        if tip_bearing(mid, beta, q_per_m, sections) < load:
             lo = mid
         else:
             hi = mid
@@ -294,17 +323,26 @@ def rest():
     if BLADES == 3:
         beta = math.radians(30)
         print("  three blades, the disc on edge: the prop rests on two tips 60° either side of straight down, each blade 30° to the "
-              f"ground, the hub {RADIUS * 0.5 * 1000:.1f} mm up less the sink")
+              f"ground; the tip's lowest corner hangs {lowest(len(BL['chord_m']) - 1, beta) * 1000:.1f} mm under the blade's middle line, so the hub is "
+              f"{(RADIUS * 0.5 + lowest(len(BL['chord_m']) - 1, beta)) * 1000:.1f} mm up less the sink of that corner")
     else:
         beta = math.radians(30)
         print(f"  the sheet has {BLADES} blades: a two-blade prop on edge turns level and its blades bear on nothing (the bell rests, the "
               "hub 21 mm up); the three-blade numbers below are what 1.3d part 2's sheet makes of this sheet's sections")
     print("    soil, moisture        q_t MPa    sink at 5 N / 10 N / 15 N a tip, mm      the known-wrong: bears nothing, the disc 106 mm in")
+    count = len(BL["chord_m"])
+    law = [plate(k) for k in range(count)]
     for name in ("dry_crust", "meadow_sod", "weeds", "tilled"):
         for moisture in ("dry", "wet", "saturated"):
             q = soil(name, moisture)["tip_resistance_pa"]
-            sinks = " / ".join(f"{rest_depth(f, beta, q / Z_REF) * 1000:5.1f}" for f in (5, 10, 15))
+            sinks = " / ".join(f"{rest_depth(f, beta, q / Z_REF, law) * 1000:5.1f}" for f in (5, 10, 15))
             print(f"    {name:11s} {moisture:9s}   {q / 1e6:5.2f}      {sinks}")
+    print("    the same on the sheet's real section, the NACA four-digit outline, its leading edge down / its trailing edge down (a prop on two tips has one of each):")
+    for name, moisture in (("dry_crust", "dry"), ("meadow_sod", "saturated")):
+        q = soil(name, moisture)["tip_resistance_pa"]
+        real = [[outline(k, lead) for k in range(count)] for lead in (True, False)]
+        sinks = " / ".join(", ".join(f"{rest_depth(f, beta, q / Z_REF, form) * 1000:.1f}" for form in real) for f in (5, 10, 15))
+        print(f"    {name:11s} {moisture:9s}              {sinks}")
     share, lever = 13.0, RADIUS * math.sin(math.radians(60))
     e, r = bus_at_rest()
     most = " and ".join(f"{KT * (f['beg'] / 255 * e / R - I0) / lever:.1f} N ({n})" for n, f in FIRMWARES.items() if n != "Bluejay 0.20")
