@@ -99,7 +99,7 @@ The heavy corner SHALL lose its thrust margin as the pack sags, a low-voltage si
 
 #### Scenario: The heavy corner at low charge
 - **WHEN** the 6.5 kg loadout flies full throttle from a full pack down through 20 % charge to the cut-off
-- **THEN** its thrust over weight falls with the sag the pack model computes, below the margin its full pack had; the low-voltage signal sets at the pack's knee, below 20 %; and no margin is left at the cut-off
+- **THEN** its thrust over weight falls with the sag the pack model computes, below the margin its full pack had; the low-voltage signal sets under full throttle from about a third of the charge down, and is set at 20 %; and at the cut-off, on a rested pack, it holds its weight with under a tenth to spare (thrust over weight 1.09, D-191)
 
 #### Scenario: The inertia character on the seven loadouts
 - **WHEN** the pitch, roll and yaw inertias are built from `drone.json` on each of the seven loadouts
