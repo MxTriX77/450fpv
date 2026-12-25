@@ -1339,7 +1339,7 @@ namespace Fpv450.Sim.Log
         ///    its whole start, as the firmwares do.
         /// 131: a turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, on 130). A pass carves
         ///    only the soil its blade's swept solid holds that no pass of that rotor has cut (Contact.GrooveMemory), where models to 130 carved
-        ///    the whole segment every pass (5.7 cm³ and 79 J 20 mm into dry crust at the hover's speed, against the rotor's 26 J: it
+        ///    the whole segment every pass (5.7 cm³ and 78 J 20 mm into dry crust at the hover's speed, against the rotor's 26 J: it
         ///    stopped in its first pass). The crush, the fling, the stones' odds, the sand's wear, the dirt in the gap and the impulses
         ///    are that soil's, each bit of it flung from the radius it is cut at; a pass that brings in none does no work and logs no
         ///    strike. The groove's cohesion is the table's × (1 + δ), δ nearly normal within ±30 %, drawn as it opens (stream
