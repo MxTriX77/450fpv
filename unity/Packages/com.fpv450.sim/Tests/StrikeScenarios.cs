@@ -491,12 +491,13 @@ namespace Fpv450.Sim.Tests
             return setup;
         }
 
-        static double _duty = double.NaN;
+        static readonly Dictionary<DroneSpec, double> _duties = new Dictionary<DroneSpec, double>();
 
-        /// <summary>The duty that holds a free rotor at HoverSpeed on the rig's packs (found once, by bisection on 400 steps).</summary>
+        /// <summary>The duty that holds a free rotor of spec's drone at HoverSpeed on the rig's packs (found once a drone, by
+        /// bisection on 400 steps: the drone files' motors, props and packs differ, so one's duty is not another's).</summary>
         public static double HoverDuty(DroneSpec spec)
         {
-            if (!double.IsNaN(_duty)) return _duty;
+            if (_duties.TryGetValue(spec, out double duty)) return duty;
             double lo = 0.2, hi = 0.9;
             for (int k = 0; k < 30; k++)
             {
@@ -506,7 +507,7 @@ namespace Fpv450.Sim.Tests
                 if (rig.Now.RotorSpeed[0] > HoverSpeed) hi = d;
                 else lo = d;
             }
-            return _duty = 0.5 * (lo + hi);
+            return _duties[spec] = 0.5 * (lo + hi);
         }
 
         /// <summary>A box of a material (by name) on the range's world: centre, half extents, its axes the world's.</summary>
