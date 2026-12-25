@@ -103,12 +103,12 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
 # P26 and D-083, the pilot's own words, as D-186 restates them (w27-pilot-flight 1.10): a crash leaves the drone on its back on the dirt
 # track with its rotors turning under the throttle held (begun flying, its lowest part a disc by its rim 3 mm up). No motor fails by
-# heat in 30 s at a stick of 0.3, 0.45 or 0.6 (two or more expected at 0.6, more than 0.1 s apart). Each ESC loses
-# its rotor in the soil, fails three starts and stops it cold: at 0.3 all four after 5.9-6.7 s, their windings at 16-17 degC; at 0.6
-# all four after 7.5-8.2 s at 18-19 degC (32 at most), the blades cut to 66-111 mm; at 0.45 the drone comes to lie on its payload with
-# its rotors in the air (19-24 A, 40 degC at most).
-# Waiting for 1.6c (a blade at rest bears on soil), 1.6d (the groove: a pass carves what came in, so a rotor in the soil grinds on),
-# 1.9e (the ESC catches a rotor freed after a jam) and 1.9b (the stones). The start at rest, the pilot's ESC's own law, is green beside
+# heat in 30 s at a stick of 0.3, 0.45 or 0.6 (two or more expected at 0.6, more than 0.1 s apart). On model 128, its blades bearing:
+# at 0.3 the left rotors grind (2,600-3,000 passes, cut to 77 mm; a run lost and a start failed each) and none is stopped, the windings at
+# 24 degC at most; at 0.45 none is stopped either (16-24 A, 41 degC at most); at 0.6 each ESC loses its rotor in the soil, fails its
+# starts and stops it, after 5.1-13.0 s with its windings at 16-29 degC (57 at most), the blades cut to 71-86 mm.
+# Waiting for 1.6d (the groove: a pass carves what came in, so a rotor in the soil grinds on), 1.9e (the ESC catches a rotor freed
+# after a jam) and 1.9b (the stones); 1.6c (a blade at rest bears on soil) is in, model 128. The start at rest, the pilot's ESC's own law, is green beside
 # it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Off the list by w27-pilot-flight 1.10: StrikeTests.TheDroneFliesOnAfterAWallTouch. Its red was its start's: begun at rest in the air, the

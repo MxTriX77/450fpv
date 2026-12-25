@@ -303,14 +303,14 @@ namespace Fpv450.Sim.Tests
         // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
         // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s). On model 124's ESC (w27-pilot-flight
         // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold.
-        // Since w27-pilot-flight 1.10 it begins as the pilot's case does, its rotors turning under the throttle as a crash leaves
-        // them, for 14 s: from rest, dropped from its lowest disc's rim, model 128's drone lies on its payload and heats nothing.
-        // 4 events at band 5 or more, and a flight begun flying on the ground replays through them.
+        // It keeps the start it was written on (HeatScenarios.UpsideSetup's buried, the low blades set 19 mm into the track), which no
+        // fall leaves: as a fall leaves it (w27-pilot-flight 1.10) the drone lies on its payload and no motor shorts in the window,
+        // from rest or with its rotors turning, and this replay needs the events.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 0.6);
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec, buried: true);
             setup.Propulsion.Esc = null;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
@@ -322,10 +322,10 @@ namespace Fpv450.Sim.Tests
             int health = 0;
             for (int k = 0; k < 14000; k++)
             {
-                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = true, Throttle = 0.6 };
+                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
                 long before = AllocProbe.Before();
                 core.Advance(stick);
-                if (k >= 100) allocated += AllocProbe.After(before);
+                if (k >= 2100) allocated += AllocProbe.After(before);
                 for (int i = 0; i < core.Events.Count; i++)
                     if (core.Events[i].Kind == EventKind.MotorDamaged && core.Events[i].Index >> 4 >= 5) health++;
                 recorder.RecordStep(core.State, stick, core.Trace, core.Events);
@@ -333,7 +333,7 @@ namespace Fpv450.Sim.Tests
             }
             recorder.Close();
             Assert.That(recorder.Fault, Is.Null);
-            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 13.9 s after its first 0.1");
+            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 11.9 s of throttle");
             Assert.That(health, Is.GreaterThan(3), "the motors short and fail");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);

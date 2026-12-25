@@ -459,9 +459,10 @@ namespace Fpv450.Sim.Tests
         /// the dirt track (Sunny, surfaces.json's soil), to fall onto whatever bears it; heat false without the motors' heat and dirt; airmode Betaflight's airmode (on: model 70's controller; null:
         /// FcSettings.Default's, off since model 69, D-086); pitchTip the tip about world x, model 70's start. turning: as a crash
         /// leaves it (D-186, w27-pilot-flight 1.10), its rotors turning under that throttle stick (FlightSetup.StartFlying); NaN: at
-        /// rest.</summary>
+        /// rest. buried: the start to model 127, its height by every shape but the discs with each blade's capsule where the spec
+        /// has it, which sets the low blades 19 mm into the track: a pose no fall leaves, kept for the one replay written on it.</summary>
         public static FlightSetup UpsideSetup(DroneSpec spec, bool heat = true, ulong seed = 0x450F, bool? airmode = null, bool pitchTip = false,
-            double turning = double.NaN)
+            double turning = double.NaN, bool buried = false)
         {
             FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor("dirt_track"), default, seed: seed);
             setup.Contacts.MotorHeat = heat;
@@ -474,7 +475,7 @@ namespace Fpv450.Sim.Tests
             double low = 0, axis = q.Rotate(new Double3(0, 1, 0)).Y;
             foreach (ContactShape s in setup.Contacts.Shapes)
             {
-                if (s.Role == ContactRole.Blade) continue;
+                if (buried ? s.Role == ContactRole.Disc : s.Role == ContactRole.Blade) continue;
                 double y = s.Role == ContactRole.Disc
                     ? q.Rotate(s.A).Y - s.Radius * Math.Sqrt(Math.Max(0, 1 - axis * axis)) - s.HalfThickness * Math.Abs(axis)
                     : Math.Min(q.Rotate(s.A).Y, q.Rotate(s.B).Y) - s.Radius;

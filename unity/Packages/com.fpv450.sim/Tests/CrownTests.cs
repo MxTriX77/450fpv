@@ -233,10 +233,10 @@ namespace Fpv450.Sim.Tests
         // gives 5.79 (1.19), and on the two-blade sheet both give 10.2 for 9.23 (0.90). It holds at this speed, not at every one:
         // the model takes a leaf at its cells' samples, not at the pass's advance, and on three blades it reads 1.10 of the strip
         // at 1 m/s and 0.87 at 4 m/s.
-        // Since w27-pilot-flight 1.10 the flight begins at its hover and passes level: 8.40 J against the strip's 7.73 (1.09), the
-        // tip alone 6.51. The pass is another through the same leaves (126's began at rest, fell and crossed still settling on
-        // the pilot's 0.5: the same start flown there reads 6.88 against 6.95), and the ESC moves nothing: the unprotected one
-        // reads the same from the same start.
+        // Since w27-pilot-flight 1.10 the flight begins at its hover and passes level: 7.75 J against the strip's 7.55 (1.03), the
+        // tip alone 6.32. The pass is another through the same leaves (126's began at rest, fell and crossed still settling on
+        // the pilot's 0.5: the same start flown there reads 6.88 against 6.95), and the ESC moves nothing: its rotors stay far
+        // over the limit's 4,961 rpm, and the unprotected one, flown beside it from the same start, read the same.
         [Test]
         public void ADiscThroughLeavesPaysTheirFlingAtItsRim()
         {
