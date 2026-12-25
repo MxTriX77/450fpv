@@ -632,5 +632,29 @@ namespace Fpv450.Sim.Tests
             }
             Assert.That(pushed, Is.GreaterThan(100), "the stems push the parts");
         }
+
+        // ---- the switch in the log ----------------------------------------------------------------------------------------
+
+        // The header keeps the switch both ways in its own entry (57), and a log without the entry flew model 130's cache.
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TheHeaderKeepsTheSwitch(bool held)
+        {
+            var c = new Case { World = () => new ElementWorld(new MicroElement[0]), At = new Double3(0, 2, 0) };
+            FlightSetup setup = SoilScenarios.Setup(c.Drone, new FlightWorld(c.World()), c.At);
+            setup.Contacts.StemsHeld = held;
+            byte[] header = LogHeader.For(setup, new FlightCore(setup)).Encode();
+            Assert.That(LogHeader.Read(new MemoryStream(header)).Contacts.StemsHeld, Is.EqualTo(held), "the header keeps the switch");
+
+            // The entries less this one, the header's length (the prologue's last four bytes) with them.
+            var without = new List<byte>(header);
+            int at = LogHeader.PrologueSize;
+            while (BitConverter.ToUInt16(header, at) != 57) at += 6 + (int)BitConverter.ToUInt32(header, at + 2);
+            int size = 6 + (int)BitConverter.ToUInt32(header, at + 2);
+            without.RemoveRange(at, size);
+            byte[] length = BitConverter.GetBytes(BitConverter.ToUInt32(header, LogHeader.PrologueSize - 4) - (uint)size);
+            for (int k = 0; k < 4; k++) without[LogHeader.PrologueSize - 4 + k] = length[k];
+            Assert.That(LogHeader.Read(new MemoryStream(without.ToArray())).Contacts.StemsHeld, Is.False, "a log without the entry flew model 130's cache");
+        }
     }
 }
