@@ -260,6 +260,99 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // Spec "A flight begun at its hover holds", "the frame's modes SHALL rest under the thrust". By hand each hub is up its arm
+        // by its thrust over the arm's stiffness, 11.4 N / 12.7 N/mm = 0.89 mm for an arm clamped at its root (the frame's ten
+        // modes give 0.78: within 20 %). At the start's shapes one step
+        // under the start's own loads (each rotor's thrust at its hub, their lift on the body) leaves the modes' rates where they
+        // were, to 1e-6 of what the same step gives modes begun at no deflection. Flown (quiet, the stick held, 0.2 s) the hubs
+        // then move on their arms only as the hover moves them, the props' unbalance once a revolution and the packs' sag (the
+        // thrust falls 0.46 % a second and the shapes follow it, 2e-5 of the ring): under a twentieth of the ring the same modes
+        // make from no deflection under those loads, which is the known-wrong (modes left empty, 1; settled under half the load,
+        // a half).
+        [Test]
+        public void TheFramesModesBeginAtRestUnderTheThrust()
+        {
+            FlightSetup setup = Setup(quiet: true);
+            var core = new FlightCore(setup);
+            AirframeModes modes = core.Modes;
+            FlightState s0 = core.State;
+            Loads(setup, core, out Corners thrust, out double lift, out _, out _, out _);
+            var load = new Double3(0, lift, 0);
+            ModeSet q = s0.ModeShape, rate = s0.ModeRate, q0 = default, rate0 = default;
+            modes.Advance(ref q, ref rate, out _, thrust, load, default, FlightCore.Dt);
+            modes.Advance(ref q0, ref rate0, out _, thrust, load, default, FlightCore.Dt);
+            double held = 0, kicked = 0, ring = 0, flown = 0, bent = 0;
+            for (int m = 0; m < modes.Count; m++)
+            {
+                held = Math.Max(held, Math.Abs(rate[m]));
+                kicked = Math.Max(kicked, Math.Abs(rate0[m]));
+            }
+            for (int i = 0; i < 4; i++) bent = Math.Max(bent, Math.Abs(modes.HubDeflection(s0.ModeShape, i)));
+            for (int k = 0; k < 200; k++)
+            {
+                modes.Advance(ref q0, ref rate0, out _, thrust, load, default, FlightCore.Dt);
+                core.Advance(Held(core, core.StartThrottle));
+                for (int i = 0; i < 4; i++)
+                {
+                    ring = Math.Max(ring, Math.Abs(modes.HubVelocity(rate0, i)));
+                    flown = Math.Max(flown, Math.Abs(modes.HubVelocity(core.State.ModeRate, i)));
+                }
+            }
+            TestContext.Out.WriteLine($"{modes.Count} modes, the hubs {F(bent * 1000, "0.000")} mm up their arms under {F(lift / 4, "0.00")} N each (an arm alone, clamped: {F(lift / 4 / setup.Modes.ArmStiffness * 1000, "0.000")} mm); "
+                + $"a step from the start moves the modes' rates by {held:E2}, from no deflection by {kicked:E2}; "
+                + $"0.2 s: the hubs at {flown * 1000:E2} mm/s flown, {F(ring * 1000, "0.00")} mm/s ringing from no deflection");
+            Clauses.All(c =>
+            {
+                c.That(modes.Count, Is.GreaterThan(0), "the frame has modes");
+                c.That(bent, Is.EqualTo(lift / 4 / setup.Modes.ArmStiffness).Within(20).Percent, "and each hub is up its arm by the thrust over the arm's stiffness, m");
+                c.That(held, Is.LessThan(1e-6 * kicked), "the start's shapes are where a step under the start's loads leaves them");
+                c.That(flown, Is.LessThan(0.05 * ring), "flown, the hubs do not ring on their arms");
+            });
+        }
+
+        // Spec "A flight begun at its hover holds", with sag compensation on (vbat_sag_compensation 100, the cells forced to the
+        // pack's 6): the controller has found the pack at rest, as at power-up, and its sag filter is settled at the bus under the
+        // hover, whose share of the motors' range the duties are found with. So the first loop commands what the start holds and
+        // the first step moves nothing. By hand, after it: Betaflight reads the cell in whole cV, so compensation is a staircase.
+        // It scales the motors' range by (F + W - v)/F at a cell's v (F 4.20 V full, W 3.00 V the warning): a cV down, 0.25 % of
+        // the hover's 3.99 V, raises it by 1/(720 - 399) = 0.31 %, on the 0.36 of the duty's 0.415 over the idle: 0.27 % of
+        // duty, 0.43 % of thrust (the 1.6th power, as the hover test's sink reads). Between steps the stick is open loop and
+        // sinks as the hover test's does, 0.46 % of thrust a second. So the thrust stays within one step of the weight while the
+        // second's 68 mV of sag (1.1 cV a cell) crosses one: the height within g·0.0043·t²/2 = 21 mm either way, where no
+        // compensation sinks 7.4 mm and never rises. Here the start is 0.29 cV over its step: 0.27 s of sinking (0.15 mm), then
+        // 0.31 % over the weight falling to none, 3.9 mm up at the second's end; each rotor within 0.5 % of its speed.
+        [Test]
+        public void ADroneBegunAtItsHoverWithSagCompensationHolds()
+        {
+            FlightSetup setup = Setup(quiet: true);
+            setup.Settings.vbat_sag_compensation = 100;
+            setup.Settings.force_battery_cell_count = 6;
+            var core = new FlightCore(setup);
+            double stick = core.StartThrottle, sagVolts = core.State.Fc.SagVolts;
+            int cells = core.State.Fc.Cells;
+            Corners held = core.State.EscCommand, speed0 = core.State.RotorSpeed;
+            Loads(setup, core, out _, out double lift, out _, out _, out _);
+            var probe = new FlightCore(setup);
+            probe.Advance(Held(probe, stick));
+            double commandOff = 0;
+            for (int i = 0; i < 4; i++) commandOff = Math.Max(commandOff, Math.Abs(probe.Trace.RotorCommand[i] - held[i]));
+            Second r = Fly(core, stick, speed0);
+            TestContext.Out.WriteLine($"sag compensation 100: hover stick {F(stick, "0.0000")}, {cells} cells, the sag filter at {F(sagVolts, "0.0000")} V (the bus {F(r.Volts, "0.0000")} V), "
+                + $"lift {F(lift, "0.0000000")} N of {F(core.Body.Mass * G, "0.0000000")} N, the first step's commands within {commandOff:E2}; first second: " + Line(r));
+            Clauses.All(c =>
+            {
+                c.That(cells, Is.EqualTo(6), "the pack found");
+                c.That(sagVolts, Is.EqualTo(r.Volts).Within(0.005), "the sag filter settled at the bus under the hover, V");
+                c.That(lift, Is.EqualTo(core.Body.Mass * G).Within(1e-6), "the thrust at the found stick is the weight, N");
+                c.That(commandOff, Is.LessThan(1e-6), "the controller's first loops command what the start holds");
+                c.That(Math.Abs(r.FirstAccel), Is.LessThan(1e-6 * G), "no fall and no kick in the first step, m/s²");
+                c.That(Math.Max(r.Sink, r.Rise), Is.LessThan(0.021), "the height within one step of the compensation's staircase, m");
+                c.That(r.SpeedOff, Is.LessThan(0.005), "each rotor keeps its speed within that step");
+                c.That(r.Tilt, Is.LessThan(0.01), "the attitude holds, degrees");
+                c.That(r.Ran && !r.Lost && r.Armed, Is.True, "every ESC in its run, none lost, armed");
+            });
+        }
+
         // Spec "A flight begun flying replays": a flight from a flying start, logged and replayed without Unity, every record bit
         // for bit, the step 0 B after the first; the header carries the entry with the stick and the I terms the core found, and
         // the found trim given back builds the same start bit for bit, which is how the replay starts. The core finds the trim
