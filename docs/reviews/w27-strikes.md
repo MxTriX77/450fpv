@@ -73,7 +73,7 @@ Two corrections make it this blade's:
 - Long-glass PA6-GF30: +74 to +97 % at 150 /s over 10⁻⁴ /s (Khapra et al. 2024, read).
 - PA66-GF30's own high-rate papers (Zhang et al. 2026; Gómez-del Río and Ruiz 2024; Mouhmid et al. 2006) could not be read past their abstracts.
 
-**The law:** φ(τ) = 1 + 0.11·log₁₀(ε̇/ε̇₀), held to 1–2. ε̇ = (σ_f/E)/τ, the elastic line's strain at the break (3.15 %) over the load's time; ε̇₀ = 1.67·10⁻⁴ /s, ISO 178's rate, at which the sheet's 205 MPa was measured. A held load has φ 1. φ multiplies the blade's three strengths as its drawn factor does.
+**The law:** φ(τ) = 1 + 0.11·log₁₀(ε̇/ε̇₀), held to 1–2. ε̇ = (σ_f/E)/τ, the elastic line's strain at the break (3.15 %) over the load's time; ε̇₀ = 1.67·10⁻⁴ /s, ISO 178's rate, at which the sheet's 205 MPa was measured. A held load has φ 1. φ multiplies the blade's flexural strengths, edgewise and flatwise, and its crush strength. A break's fracture energy G_c keeps the sheet's value: no rate was read for it, and the hand's breaks pay it so.
 
 ### 1.4 The regimes, and where the sim's strike kinds sit
 
@@ -90,8 +90,8 @@ Two corrections make it this blade's:
 | a crown twig, 7.5 mm; a stalk, 4 mm | 81 µs; 43 µs | 19; 14 mm | steady | **wrong arm**: fewer breaks far inboard |
 | a rod, wire, branch or pole inside the rim | 117 µs (the chord's crossing) | 23 mm | steady | **wrong arm** |
 | a wall or slab past the tip | 0.4–1.8 ms | 42 mm to all | steady | right arm; **the rate and the fold missing** (§3) |
-| soil carved | 1.4 ms | 78 mm | steady | right |
-| the slap over a pitched face | its own modal law | | its own | right |
+| soil carved | 1.4 ms (the sim holds a pass to its step: 1 ms) | 78 mm (66 mm) | steady | right |
+| the slap over a pitched face | 1.56 ms, a quarter of the tip's flap period | the root from any tip, by the taper | its own modal force, steady | right arm; **the rate missing** |
 | a blade at rest; a held blade's plough | held | all | steady | right in bending; **no column** (§8) |
 
 ## 2. The stones
