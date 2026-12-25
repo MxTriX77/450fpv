@@ -495,8 +495,9 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// A coil shorts where its hot spot passes the enamel's cut-through (w27-pilot-flight 1.6b, D-184, MotorHealth): the windings'
         /// mean plus the motor's hot-spot margin at the internals' InsulationBreakdown; the wire's class rating is logged once as
-        /// ageing and changes nothing. false: model 124's, the known-wrong: a coil shorts where the mean passes the class rating, the
-        /// temperature of a 20,000-hour life. The header records it with the margin's bounds in its own entry (tag 50); a log without
+        /// ageing and changes nothing. The shorted coil's loop is driven by its own whole flux. false: model 124's, the known-wrong: a
+        /// coil shorts where the mean passes the class rating, the temperature of a 20,000-hour life, and its loop's EMF is taken
+        /// from the Ke less its own share, its heat and drag 16 % low. The header records it with the margin's bounds in its own entry (tag 50); a log without
         /// it flew model 124's.
         /// </summary>
         public bool HotSpotShort = true;

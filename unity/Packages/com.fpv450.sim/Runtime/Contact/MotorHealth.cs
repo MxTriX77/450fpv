@@ -35,7 +35,8 @@ namespace Fpv450.Sim.Contact
     ///   once a motor at the start (stream "motor.winding_hot_spot", ContactSpec.WindingHotSpotMin to Max), so it shorts at a
     ///   mean of the cut-through less that margin (assumed: one of the stator's slots' coils): the phase loses that coil's EMF
     ///   and resistance, so Kt and R_W × (1 − 1/slots) (derived, averaged over the six commutation sectors), and
-    ///   the shorted coil is a loop the magnets drive, E_c = Ke·ω/n, R_c = R_W/n, X_c = p·ω·τ_w·R/n (n = 2·slots/3, the coil's
+    ///   the shorted coil is a loop the magnets drive, E_c = Ke·ω/n with the Ke before the short's share (it links its own whole
+    ///   flux; model 124 took the reduced one), R_c = R_W/n, X_c = p·ω·τ_w·R/n (n = 2·slots/3, the coil's
     ///   share of the line; its inductance the winding's L/R at the drawn R, assumed in proportion), dissipating E_c²·R_c/(R_c² +
     ///   X_c²) in the windings and braking the rotor by that over ω. The mean past the cut-through, the turns short throughout, the
     ///   phases with them: the motor fails (Propulsion.Fail: no drive, the shorted winding brakes as a three-phase short).
@@ -263,6 +264,7 @@ namespace Fpv450.Sim.Contact
             if (_state[c] >= Shorted && _state[c] < Failed && speed > 0)
             {
                 double rw = WindingResistanceAt(c, _tw[c]), e = _propulsion.TorqueConstant(c) * speed;
+                if (_hotSpot) e /= keep; // its own flux is whole: the Kt since the short is without its share
                 double x = _poles[c] * speed * _spec.WindingTimeConstant * _propulsion.DrawnResistance(c);
                 loop = e * e * rw / (_line[c] * (rw * rw + x * x));
             }

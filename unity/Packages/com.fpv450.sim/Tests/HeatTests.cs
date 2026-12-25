@@ -57,34 +57,38 @@ namespace Fpv450.Sim.Tests
 
         // w27-pilot-flight 1.6b (w27-grinding 5.2, D-184): a coil shorts where its hot spot, the windings' mean plus the motor's margin,
         // passes the enamel's cut-through (300 °C), not where the mean passes the wire's class (220 °C, a 20,000-hour life). rr held
-        // at a current and a speed (its ESC limited to the current at full duty, its speed put back each step) from the air's 15 °C,
-        // the margin held at 25, 15, 5 and 0 K. The times are the hand's (tools/flightbench/handcalc/w27_grinding.py, section 5: the two
-        // nodes at a held current and speed, printed to 0.1 s): the class rating, the short at each margin, and the mean at the
-        // cut-through, where with no margin the coil and the motor go in one step (a coil shorted before it takes its twelfth of the
-        // copper's heat away, which the hand leaves out, so those motors fail later: printed). The class rating is logged once (band
-        // 11) and shorts nothing. The known-wrong, model 124's rule (ContactSpec.HotSpotShort off), shorts the coil at it.
-        [TestCase(79.0, 2030, 10.2, new[] { 14.3, 15.0, 15.7, 16.1 })]
-        [TestCase(60.1, 11912, 40.1, new[] { 56.7, 60.0, 63.3, 65.0 })]
-        public void ACoilShortsAtItsHotSpotsCutThrough(double amps, double rpm, double rating, double[] cut)
+        // at a current and a speed (its ESC limited to the current at full duty, its speed held step by step) from the air's 15 °C, the
+        // margin held at 25, 15 and 5 K. The times are the hand's (tools/flightbench/handcalc/w27_grinding.py, section 5, "HeatTests'
+        // two rows"): the class rating, the short, and the failure after it, where the mean passes the cut-through: later than the
+        // mean of a motor with no coil shorted (the margin at 0 K, coil and motor in one step), for the copper is without that coil's
+        // twelfth of the heat and the coil's loop gives part of it back. The loop's heat at the failure is the hand's too: its coil links
+        // its own whole flux (model 124's loop, from the Ke less that coil's share, is 16 % under it). The class rating is logged once
+        // (band 11) and shorts nothing. The known-wrong, model 124's rule (ContactSpec.HotSpotShort off), shorts the coil at it.
+        [TestCase(79.0, 2030, 10.23, new[] { 14.34, 15.05, 15.76 }, new[] { 17.23, 16.99, 16.57 }, new[] { 3.48, 3.51, 3.59 }, 16.10)]
+        [TestCase(60.1, 11912, 40.09, new[] { 56.74, 59.99, 63.33 }, new[] { 68.27, 67.80, 67.15 }, new[] { 11.25, 11.25, 11.28 }, 65.03)]
+        public void ACoilShortsAtItsHotSpotsCutThrough(double amps, double rpm, double rating, double[] shorts, double[] fails, double[] loops, double mean)
         {
-            double[] margins = { 25, 15, 5, 0 };
-            var runs = margins.Select(m => Held(amps, rpm, m, true, cut[3] + 15)).ToArray();
-            HeldRun wrong = Held(amps, rpm, 15, false, rating + 1);
+            double[] margins = { 25, 15, 5 };
+            var runs = margins.Select(m => Held(amps, rpm, m, true, fails[0] + 5)).ToArray();
+            HeldRun whole = Held(amps, rpm, 0, true, mean + 5), wrong = Held(amps, rpm, 15, false, rating + 1);
             for (int i = 0; i < runs.Length; i++)
-                TestContext.Out.WriteLine($"{amps:F1} A at {rpm:F0} rpm, margin {margins[i],2:F0} K: the class rating at {runs[i].Aged:F3} s (by hand {rating:F1}), a coil shorts at "
-                    + $"{runs[i].Short:F3} s (by hand {cut[i]:F1}) at a mean of {runs[i].ShortMean:F2} °C, the motor fails at {runs[i].Fail:F3} s (the mean by hand {cut[3]:F1})");
-            TestContext.Out.WriteLine($"the known-wrong (the class rating's rule): a coil shorts at {wrong.Short:F3} s");
+                TestContext.Out.WriteLine($"{amps:F1} A at {rpm:F0} rpm, margin {margins[i],2:F0} K: the class rating at {runs[i].Aged:F3} s (by hand {rating:F2}), a coil shorts at "
+                    + $"{runs[i].Short:F3} s ({shorts[i]:F2}) at a mean of {runs[i].ShortMean:F2} °C, the motor fails at {runs[i].Fail:F3} s ({fails[i]:F2}), its loop {runs[i].Loop:F3} W ({loops[i]:F2})");
+            TestContext.Out.WriteLine($"no margin: the coil and the motor at {whole.Short:F3} and {whole.Fail:F3} s ({mean:F2}); the known-wrong (the class rating's rule): a coil shorts at {wrong.Short:F3} s");
             Clauses.All(c =>
             {
                 for (int i = 0; i < runs.Length; i++)
                 {
-                    c.That(runs[i].Worst, Is.LessThan(1e-9), "the held current");
-                    c.That(runs[i].Aged, Is.EqualTo(rating).Within(0.1), "the class rating is passed at the hand's time");
-                    c.That(runs[i].Agings, Is.EqualTo(1), "and logged once");
-                    c.That(runs[i].Short, Is.EqualTo(cut[i]).Within(0.1), $"a coil shorts at the hand's time, margin {margins[i]} K");
-                    c.That(double.IsNaN(runs[i].Fail) || runs[i].Fail >= cut[3] - 0.1, Is.True, "no motor fails before the mean's cut-through");
+                    string at = $", margin {margins[i]} K";
+                    c.That(runs[i].Worst, Is.LessThan(1e-9), "the held current" + at);
+                    c.That(runs[i].Aged, Is.EqualTo(rating).Within(0.1), "the class rating is passed at the hand's time" + at);
+                    c.That(runs[i].Agings, Is.EqualTo(1), "and logged once" + at);
+                    c.That(runs[i].Short, Is.EqualTo(shorts[i]).Within(0.1), "a coil shorts at the hand's time" + at);
+                    c.That(runs[i].Fail, Is.EqualTo(fails[i]).Within(0.1), "the motor fails at the hand's time" + at);
+                    c.That(runs[i].Loop, Is.EqualTo(loops[i]).Within(2).Percent, "the shorted coil's loop is the hand's" + at);
                 }
-                c.That(runs[3].Fail, Is.EqualTo(cut[3]).Within(0.1), "with no margin the motor fails where the mean passes the cut-through");
+                c.That(whole.Short, Is.EqualTo(mean).Within(0.1), "with no margin the coil shorts where the mean passes the cut-through");
+                c.That(whole.Fail, Is.EqualTo(whole.Short), "and the motor fails with it");
                 c.That(wrong.Short, Is.EqualTo(rating).Within(0.1), "the known-wrong shorts a coil at the class rating");
                 c.That(wrong.Agings, Is.Zero, "and logs no ageing");
             });
@@ -92,7 +96,7 @@ namespace Fpv450.Sim.Tests
 
         struct HeldRun
         {
-            public double Aged, Short, ShortMean, Fail, Worst; // s, °C, and the current's worst miss of the held one (A)
+            public double Aged, Short, ShortMean, Fail, Loop, Worst; // s, °C, the loop's heat at the failure (W), the current's worst miss of the held one (A)
             public int Agings;
         }
 
@@ -109,11 +113,15 @@ namespace Fpv450.Sim.Tests
             duty[rr] = 1;
             var rig = new HeatScenarios.Rig(setup, duty, false);
             var r = new HeldRun { Aged = double.NaN, Short = double.NaN, ShortMean = double.NaN, Fail = double.NaN };
+            // The step's start speed that ends it at the held one: the current's torque turns the free rotor by up to 10 rad/s a step.
+            double held = rpm * 2 * Math.PI / 60, start = held;
             for (int k = 1; k <= (int)(seconds * 1000) && double.IsNaN(r.Fail); k++)
             {
-                rig.Now.RotorSpeed[rr] = rpm * 2 * Math.PI / 60;
+                rig.Now.RotorSpeed[rr] = start;
                 rig.Step();
+                start += held - rig.Now.RotorSpeed[rr];
                 r.Worst = Math.Max(r.Worst, Math.Abs(rig.Amps - amps));
+                r.Loop = rig.Health.LoopHeat(rr);
                 for (int i = 0; i < rig.Events.Count; i++)
                 {
                     FlightEvent e = rig.Events[i];
