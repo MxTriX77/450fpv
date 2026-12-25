@@ -191,8 +191,9 @@ namespace Fpv450.Sim.Tests
         /// and hovers for hover seconds. The strikes push it as they do and cut the blades back; whatever the pilot asked, the
         /// contact is the physics'. The range's ground is surfaces.json's soil (since model 43; a drone that falls to it carves it).
         /// It begins at its hover (w27-pilot-flight 1.10) on the pilot's ESC, the pilot's throttle law about the hover's stick, so
-        /// the approach is level and the touch the loop's own (0.08 m/s along the normal). To model 127 it began at rest, armed in
-        /// the air on the unprotected ESC, and met the wall still settling, at 1.2 m/s.
+        /// the approach is level and the touch the loop's own, on the face (0.08 m/s along the normal). To model 127 it began at
+        /// rest, armed in the air on the unprotected ESC, and passed 13 mm off the face there: it struck 0.57 s later, 1.34 m
+        /// further along, side-on at the next edge (1.15 m/s along that contact's normal, the body closing at 0.05 m/s).
         /// </summary>
         public static GrazeResult Graze(DroneSpec spec, double speed, double depth, double seconds, double hover, ulong seed, bool strikes = true,
             System.Action<FlightSetup> edit = null, System.Action<FlightSetup, FlightCore> started = null, System.Action<FlightCore, StickSample> stepped = null)

@@ -112,9 +112,10 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Off the list by w27-pilot-flight 1.10: StrikeTests.TheDroneFliesOnAfterAWallTouch. Its red was its start's: begun at rest in the air, the
-# drone met the wall still settling, at 1.17 m/s along the normal, and its ESC lost the jammed rotor. Begun at its hover the graze is
-# its loop's own (0.08 m/s, 6 passes, both blades cut to 119.9 mm, no jam), on the ESC its file names, and no ESC rule acts. What an
-# ESC does with a jammed rotor is still 1.9e's.
+# drone passed 13 mm off the face and struck 0.57 s later, side-on at the next edge (1.15 m/s along that contact's normal, five jams), and
+# its ESC lost the jammed rotor. Begun at its hover the touch is the one the scenario asks, on the face (0.08 m/s, 6 passes, both
+# blades cut to 119.9 mm, no jam), on the ESC its file names, and no ESC rule acts. A jam on masonry is its own case, begun at rest,
+# with the ESC's rules (1.9c, 1.9e).
 # Red by w27-pilot-flight 1.10, which begins every flight in the air at its hover on the pilot's ESC:
 # The contacts' (w26-contact-step): on the pilot's ESC the sweep's drop #430 on E01 lays coil_nozzle 34.4 mm past the ground at 2.41 m/s,
 # where its spring's overlap at its force explains 13.3 mm and the check allows 20 more: 1.1 mm over. On model 124's ESC from the same

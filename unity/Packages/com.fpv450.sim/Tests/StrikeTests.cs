@@ -893,9 +893,11 @@ namespace Fpv450.Sim.Tests
         // wall (1.6b's approach): a crash by acceleration named by a body part, the prop's strike and damage logged before it.
         // The known-wrong, model 29's prop crash, ends a strike faster than 3 m/s along the normal.
         // On the ESC its file names, by its firmware. From 1.6a to w27-pilot-flight 1.10 it was red there: begun at rest in the air,
-        // the drone met the wall still settling, at 1.17 m/s along the normal, its rotor jammed and its ESC lost the run. Begun at
-        // its hover the graze is the loop's: 0.08 m/s, 6 passes that cut both blades to 119.9 mm, no jam, so no ESC rule acts.
-        // What an ESC does with a jammed rotor is 1.9e's, on a harder touch than this.
+        // the drone passed 13 mm off the face where the touch was asked and struck 0.57 s later, 1.34 m further along, side-on at
+        // the next edge: 1.15 m/s along that contact's normal with the body closing at 0.05 m/s, five jams, and its ESC lost the
+        // run. Begun at its hover the touch is the one the scenario asks, on the face at 0.08 m/s (at most 0.1 asked): 6 passes
+        // that cut both blades to 119.9 mm, no jam, so no ESC rule acts, on either ESC. A jam on masonry, the hard side-on hit,
+        // is no longer flown here: it is its own case, begun at rest, with the ESC's rules (1.9c, 1.9e).
         [Test]
         public void TheDroneFliesOnAfterAWallTouch()
         {
