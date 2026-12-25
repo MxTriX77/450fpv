@@ -15,12 +15,12 @@ namespace Fpv450.Sim.Tests
 
         // P47, the grind (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2): a rotor that enters the ground turning mills the
         // soil its motion brings in. fl's disc is fed into dry crust at 25 mm/s on the stick's 0.4 (GrindScenarios.TipIn), for 2 s and
-        // to 50 mm. The hand there (w27_grinding.py's equations with the rotor's inertia, J·dω/dt, from its free speed): 5,937 rpm and
-        // 34.9 A, against 7,140 rpm and 21.2 A free. The passes' work is the kerf's by the soil's law, ∫(q·Σ h·Δx + ρ·ω²·Σ h·Δx·r²) dz with
-        // the hand's sums over the blade sheet, at the groove's drawn strength. The soil flies without its stones, which are another
+        // to 50 mm. The hand there (w27_grinding.py section 4b, J·dω/dt from the free rotor): 5,937 rpm and 34.8 A, against 7,140 rpm and
+        // 21.2 A free, for 190.4 J of carve, 191.8 J taken pass by pass. The passes' work is the kerf's by the soil's law, ∫(q·Σ h·Δx +
+        // ρ·ω²·Σ h·Δx·r²) dz with the hand's sums over the blade sheet, at the sim's own speeds and the groove's drawn strength. The soil flies without its stones, which are another
         // law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 127's carve (ContactSpec.Groove off),
         // cuts the whole segment every pass and stops the rotor. From rest a drone on its side still does not grind: its blades
-        // bear nothing in soil until 1.6c. (The low-rpm limit of 1.6a's ESC acts under 4,961 rpm and does not reach this grind.)
+        // bear nothing in soil until 1.6c. (The ESC's limit by speed cuts 0.405 of duty only under 2,030 rpm and does not reach this grind.)
         [Test]
         public void ARotorThatEntersTheGroundTurningGrindsBeforeItStalls()
         {
@@ -58,11 +58,12 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(end.Rpm, Is.EqualTo(5937).Within(10).Percent, "it still turns, at the hand's speed, rpm");
-                c.That(end.Amps, Is.EqualTo(34.9).Within(10).Percent, "and draws the hand's current, A");
+                c.That(end.Amps, Is.EqualTo(34.8).Within(10).Percent, "and draws the hand's current, A");
                 c.That((end.Groove - half.Groove) / (seconds / 2), Is.EqualTo(feed * 1e3).Within(2).Percent, "for the feed its groove logs, mm/s");
                 c.That(r.Jams[fl], Is.EqualTo(0), "no pass stops it");
                 c.That(double.IsNaN(r.PackedAt[fl]) || r.PackedAt[fl] > 0.1, Is.True, "its gap does not pack in the first 0.1 s");
-                c.That(work, Is.EqualTo(law).Within(5).Percent, "its passes' work is the kerf's, J");
+                c.That(work, Is.EqualTo(law).Within(5).Percent, "its passes' work is the kerf's at its own speeds, J");
+                c.That(work, Is.EqualTo(191.8).Within(10).Percent, "and the hand's at the hand's, J");
                 c.That(still, Is.LessThan(seconds), "without the groove it stops, s");
             });
         }
@@ -87,13 +88,13 @@ namespace Fpv450.Sim.Tests
 
         // P47 on real ground: the spec's own grind (pilot-flight-w27, "A turning rotor mills its groove"), the hover's duty fed at 0.1 m/s to
         // 20 mm, on the table's soils as they are, 1 % of 3.5 mm stones in both, over 8 seeds. The hand as fl passes 20 mm, stones aside:
-        // 5,416 rpm and 51.6 A in dry crust, 5,754 rpm and 47.8 A in sod. A stone weighs 0.06 g and pushes the edge for 7-32 µs, in
+        // 5,417 rpm and 51.6 A in dry crust, 5,755 rpm and 47.8 A in sod. A stone weighs 0.06 g and pushes the edge for 7-32 µs, in
         // which its bending runs about 8 mm along the blade (√(t·√(EI/ρA)), derived): it chips the edge where it strikes and cannot
         // reach the root, so every blade still reaches past 0.8 R. Red: the strike's load is taken as steady along the whole blade
         // (PropStrikes.Breaks, from Stone), so the first stones snap blades off at the root and the rotor turns free. Owner: w27's
         // stones unit (with 1.9).
-        [TestCase("dry_crust", 5416, 51.6)]
-        [TestCase("meadow_sod", 5754, 47.8)]
+        [TestCase("dry_crust", 5417, 51.6)]
+        [TestCase("meadow_sod", 5755, 47.8)]
         public void AGrindOutlivesTheSoilsStones(string ground, double rpm, double amps)
         {
             const int fl = GrindScenarios.TipCorner, seeds = 8;

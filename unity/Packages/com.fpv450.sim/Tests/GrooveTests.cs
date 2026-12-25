@@ -11,7 +11,7 @@ namespace Fpv450.Sim.Tests
     // The groove a turning rotor carves in soil (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2): the drone on a test
     // stand (StrikeScenarios.Rig) tipped 90° onto its left side, fl's disc upright over dry crust, moved by a script with its rotor
     // held at the 1.7 kg hover's 7,768 rpm, so each pass's soil and work are read alone. The literals are the hand's
-    // (tools/flightbench/handcalc/w27_grinding.py, section 4, on the three-blade sheet): a millimetre of sink, a millimetre of slide
+    // (tools/flightbench/handcalc/w27_grinding.py, section 4b, on the three-blade sheet): a millimetre of sink, a millimetre of slide
     // and the whole segment 20 mm deep; the works are q = c·N_c (102.8 kPa) and ρ (1,450 kg/m³) on its own sums (groove_sums, segment).
     // Every test here flies the soil without its stones: they are another law (Stone), and at the table's 1 % they snap a blade
     // before the groove can be read. The known-wrong, model 127's carve (ContactSpec.Groove off), takes the whole segment every pass.
@@ -21,7 +21,7 @@ namespace Fpv450.Sim.Tests
         const double Hover = 7768 * 2 * Math.PI / 60;
 
         // Per millimetre at 20 mm: the soil, cm³, its crush and its fling, J; then the whole segment's.
-        const double Sink = 0.462, SinkCrush = 0.0475, SinkFling = 5.61, Slide = 0.058, SlideFling = 0.739;
+        const double Sink = 0.462, SinkCrush = 0.0475, SinkFling = 5.61, Slide = 0.0581, SlideFling = 0.739;
         const double Whole = 5.71, WholeCrush = 0.588, WholeFling = 78.0;
 
         static readonly Double3 Up = new Double3(0, 1, 0), Down = new Double3(0, -1, 0), AlongTheFace = new Double3(0, 0, 1), AlongTheAxis = new Double3(1, 0, 0);
@@ -329,9 +329,9 @@ namespace Fpv450.Sim.Tests
             PropBlade b = RepositoryDrone.Spec().Blade;
             SoilSet soil = Array.Find(SoilScenarios.Table().Surfaces, x => x.Name == "dry_crust").Dry;
             const double R = 0.127;
-            double worst = 0, w = soil.StoneDiameter, share = 0;
+            double worst = 0, w = soil.StoneDiameter, share = 1;
             int read = 0;
-            for (ulong seed = 1; seed <= 6; seed++)
+            for (ulong seed = 1; seed <= 12; seed++)
             {
                 var stand = new Stand(-0.001, seed: seed, stones: true);
                 foreach (PropStrikes.PassRecord r in stand.Move(Down * 0.021))
@@ -343,14 +343,15 @@ namespace Fpv450.Sim.Tests
                     double h = b.Chord[k] * Math.Sin(b.SectionAngle[k]) + b.Thickness[k] * Math.Cos(b.SectionAngle[k]);
                     double odds = soil.StoneFraction * (h + w) * (area + 0.5 * w * rc * 2 * a) / (Math.PI * w * w * w / 6) * r.Volume / (h * area);
                     worst = Math.Max(worst, Math.Abs(r.Stones / odds - 1));
-                    share = Math.Max(share, r.Radius < 0.12 ? r.Volume / (h * area) : 0);
+                    share = Math.Min(share, r.Volume / (h * area));
                     read++;
                 }
             }
-            TestContext.Out.WriteLine($"{read} passes before each seed's first stone, the odds within {worst * 100:F2} %; past 7 mm deep a pass carves at most {share * 100:F0} % of the segment");
+            TestContext.Out.WriteLine($"{read} passes before each seed's first stone, the odds within {worst * 100:F2} %; a pass carves down to {share * 100:F0} % of the segment");
             Clauses.All(c =>
             {
                 c.That(read, Is.GreaterThan(60), "passes read");
+                c.That(share, Is.LessThan(0.2), "some deep enough that the segment is five times what they carve");
                 c.That(worst, Is.LessThan(0.02), "off the soil's own odds");
             });
         }
@@ -494,15 +495,15 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        // The operating points (w27-grinding 2.3): fl's disc fed into dry crust at the hover's duty (GrindScenarios.TipIn). The hand's
-        // steady points 20 mm deep are 5,140 rpm and 54.7 A at 0.1 m/s, 2,860 rpm and 80.4 A at 0.3 m/s; on its way down the rotor lags
-        // them by its inertia (the same equations integrated from the free rotor, J·dω/dt = the motor's torque less the air's and the
-        // mill's): 5,416 rpm and 51.6 A, 3,873 rpm and 68.9 A as it passes 20 mm. Taken pass by pass, each pass's fling paid at the speed
-        // it enters with (p7f-damage design 6, the sim's rule for every carve), they are 5,376 rpm and 52.0 A, 3,756 rpm and 70.2 A, asked
-        // here. A metre a second no speed holds: the hand stops the rotor 34 to 39 mm deep, pass by pass 21 to 27 mm, where a pass
-        // bites 3-5 mm. To re-pin when 1.6a's ESC is on this line: it limits the duty under 4,961 rpm.
+        // The operating points (w27-grinding 2.3): fl's disc fed into dry crust at the hover's duty (GrindScenarios.TipIn), against the hand's
+        // rotor on its way down (w27_grinding.py section 4b: J·dω/dt from the free rotor, its soil taken pass by pass, each pass's fling
+        // paid at the speed it enters with, p7f-damage design 6). Held 20 mm deep it would turn 5,140 rpm on 54.7 A at 0.1 m/s and 2,860 on
+        // 80.4 at 0.3; its inertia keeps it over that. The 10 % is a motor's drawn spread, not the law's error: seed 1's front left winds 106-
+        // 108 mΩ against the table's 96, and 16 seeds lie −8.1 to +3.0 % off the hand in rpm and −2.3 to +7.4 % in current. A metre a second
+        // no speed holds: the hand stops the rotor 34 mm deep with the soil taken evenly, by pass from 20 mm on by the first pass's phase,
+        // here a pass's 2.6 mm bite sooner at most. The ESC's limit by speed cuts the hover's duty only under 2,240 rpm.
         [TestCase(0.1, 5376, 52.0)]
-        [TestCase(0.3, 3756, 70.2)]
+        [TestCase(0.3, 3759, 70.1)]
         [TestCase(1.0, 0, 0)]
         public void AMillingRotorTurnsAtTheHandsSpeed(double feed, double rpm, double amps)
         {
@@ -512,18 +513,18 @@ namespace Fpv450.Sim.Tests
                 Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
                 Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
             }
-            else Assert.That(dig.Stopped, Is.InRange(5, 27), "the depth it stops at, mm: not in its first passes, and no deeper than the hand's");
+            else Assert.That(dig.Stopped, Is.InRange(20 - 2.6, 34), "the depth it stops at, mm: the hand's");
         }
 
         // A prop that digs in bogs down (prop-motor-damage's "Props that touch the ground bog down", as flown since the groove:
         // StrikeTests.PropsThatTouchTheGroundBogDown keeps the older carve's). At the hover's duty, fed at 0.1 m/s, fl turns 7,760 rpm on
-        // 25.2 A free; by the hand it is down to 6,554 rpm on 38.8 A 10 mm deep, 0.1 s in, 5,416 on 51.6 at 20 mm, 0.2 s in, and
-        // 4,414 on 62.9 at 40 mm, 0.4 s in: 57 % of its speed on two and a half times its current, still turning. The known-wrong,
+        // 25.2 A free; by the hand (section 4b, its soil taken evenly) it is down to 6,557 rpm on 38.7 A 10 mm deep, 0.1 s in, 5,417 on
+        // 51.6 at 20 mm, 0.2 s in, and 4,415 on 62.9 at 40 mm, 0.4 s in: 57 % of its speed on two and a half times its current, still turning. The known-wrong,
         // the older carve, has stopped it before 20 mm.
         [Test]
         public void APropThatDigsInBogsDown()
         {
-            double[] rpm = { 7760, 6554, 5416, 4414 }, amps = { 25.2, 38.8, 51.6, 62.9 };
+            double[] rpm = { 7760, 6557, 5417, 4415 }, amps = { 25.2, 38.7, 51.6, 62.9 };
             Dig dig = Fed(0.1, true, 0, 10, 20, 40), wrong = Fed(0.1, false, 0, 10, 20, 40);
             Clauses.All(c =>
             {
