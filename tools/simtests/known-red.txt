@@ -155,6 +155,12 @@ Fpv450.Sim.Tests.StormWindTests.TheStormMovesTheRainGoldenAndReplays
 # the plant on model 119's line, so they too wait for 1.12; its audit is held with them (with the switch each golden is the
 # line's run, not model 119's pin; the tumble, which friction does not move, holds both):
 Fpv450.Sim.Tests.GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s
+# Part 2 (model 126, the three-blade sheet, on 125, whose coil rule moves no golden) moves them again, each audited in GoldenFlightTests.WithTheTwoBladeSheetEachGoldenIsModel124s:
+# with the two-blade sheet over format 75's record each is the line's own model-124 run at 8316370d bit for bit (powered
+# 0x9B2B2991D4ECB1ED, rain 0xAE2DD7FA6D6842AE, storm 0xDE0B2C4E8C6193D0, contact 0x52074444291577DA, range 0x1A4308A4401EA570,
+# tether 0x6E923D3AFD46711C, tumble 0xAF4D3382040338A4); with the three blades 0x81020815E2C710A6, 0x6F08EBDC029F5D94,
+# 0xC616B784338314DD, 0x20539F96941011C9, 0xF2AC90CB310D0AC8 and 0x302E1E5058146B15 over format 76's (the duty the same within 0.03
+# point over 1.5-2.0 s; the tumble flies no blade, its record 256 zero bytes longer).
 # Its own checks hold (no tube pair on a far face; 3.37 mm/s at 12 s, 4.37 on 119), but its known-wrong's speed arm no longer fails:
 # model 115's nearest face, flown with the seats' friction, makes 49 tube pairs on far faces (38 on 119) and now comes to rest at
 # 3.51 mm/s, under the landings' 1 cm/s (16.32 on 119). The seats damp what the wrong face pushes; the far-face pairs still fail the
@@ -166,27 +172,20 @@ Fpv450.Sim.Tests.ContactTests.InTheRangeLandingNoTubePressesAFarFace
 # w27-pilot-flight 1.3d part 1 (model 121 on the line's 120, D-174: the three-blade 10x5 plant, the 23.3 g props, R 0.096 ohm). Each
 # name passed on model 119 (f6d6e0ef, run on that build) and fails by the plant's own move; each reason gives the plant's value (flown on
 # 119's line, before the sockets' friction) against 119's.
-# Part 2 (the blade sheet still the two-blade 16 g prop; damage, strikes and flapping read it): each turns green or is re-derived
-# with part 2's three-blade sheet, which edits this list.
-# Red: the 0.9 R trim's known-wrong (the drone.json table scaled by D^4) reads 5.169 N at 6000 rpm against the two-blade 9x4.5MR's
-# 3.859 (model 119: 3.593): the bracket's published 9-inch row is a two-blade prop's.
-Fpv450.Sim.Tests.DamageTests.TheTrimmedPropIsBracketedByThePublishedDiameters
-# Red: the two-blade sheet's blade elements give 0.908 at J 0.087 against the three-blade table's 0.9606 (+/- 0.03).
+# Part 2 (model 126, the blade sheet on three blades, on the coil's 125; tools/flightbench/handcalc/blade_sheet3.py is its hand).
+# Off the list: DamageTests.TheTrimmedPropIsBracketedByThePublishedDiameters (0.836 of the table at 0.9 R, against a 9-inch's 0.707,
+# derived for three blades from APC's published 9 over 10 inches; the D^4 known-wrong 0.656 fails), DamageTests.TheLoopIsNotFooledTheCameraIs
+# (the same loss with no 1/rev reads 0.363 m/s2 against the sound hover's 0.369), PropDamageTests.ARootBreakLoadsTheBearings (226 N
+# at the cut against the hand's 224, 1.23 and 0.40 um), ShaftTests.ALostBladeShakesTheDroneAndPullsAtItsHub (201 N and 0.750 of the
+# thrust, the hand's 201 and 0.756), FloorTests.ClampedFlatTheBladesMeetTheFaceAtEveryAngle (1150 rad/s at 20 deg, the hand's 1154),
+# FloorTests.FlatOnConcreteTheBladesSlideAndWear (1116-1305 rad/s, the hand's 1121-1295) and
+# FloorTests.FlatUnderTheFloorThePropsMeetItAtEveryAngle(0.0d) (first damaged within 0.5 s again).
+# Red, and by hand it stays so on three blades: fitted to the props' static thrust and torque, the sheet's elements give 0.9180 of the
+# static thrust at J 0.087 against the table's 0.9606 (+/- 0.03; 0.908 on the two-blade sheet), 0.7269 at 0.258 against 0.8030. The
+# table's static point needs a mean lift coefficient of 1.20: the blade is near its stall at rest and its measured curve starts flat,
+# which a linear lift slope with uniform inflow cannot follow (annular inflow with a tip loss: 0.9222 and 0.7386). It turns green with
+# the sections' own polars, w26-aero-validation 1.5 (LA-002).
 Fpv450.Sim.Tests.EdgewiseThrustTests.TheBladeElementsAxialRatioIsThePropsPublishedTable
-# Red: the known-wrong (the same loss with no 1/rev) reads a camera band 0.686 m/s2 against at most 1.1 x the sound hover's 0.603
-# (model 119: 0.597 against 0.586).
-Fpv450.Sim.Tests.DamageTests.TheLoopIsNotFooledTheCameraIs
-# Red: the lost blade pulls m r w^2 = 201 N at the 1 kg hover's 766 rad/s (band 250-350 N; model 119: 932 rad/s); the sheet's blade.
-Fpv450.Sim.Tests.PropDamageTests.ARootBreakLoadsTheBearings
-# Red: the lost blade's pull 179 N at the slower hover (more than 200 expected; the same cause as the root break's).
-Fpv450.Sim.Tests.ShaftTests.ALostBladeShakesTheDroneAndPullsAtItsHub
-# Red: the sheet's blades on the floor at the three-blade torque turn 1176 rad/s at 20 deg (more than 1200) and 1172 at 0 deg
-# (1250-1520 expected; model 119: 1334 at 20 deg).
-Fpv450.Sim.Tests.FloorTests.ClampedFlatTheBladesMeetTheFaceAtEveryAngle
-Fpv450.Sim.Tests.FloorTests.FlatOnConcreteTheBladesSlideAndWear
-# Red on the merge with model 120's friction (green with the plant on 119's line, and on e5b117aa alone): flat under the floor at 0 deg
-# the blades are first damaged at 0.508 s (within 0.5 s expected).
-Fpv450.Sim.Tests.FloorTests.FlatUnderTheFloorThePropsMeetItAtEveryAngle(0.0d)
 # The descent branch and the wake (design 3h; w26-aero-validation A5 and A8): Propulsion extends the inflow table below J 0 with its
 # first segment, and derives the held inflow, the ring's advance and the wake's share from that slope. The three-blade table's first
 # segment (J 0-0.087, slope -0.453) is flatter than model 119's, so the branch peaks at J -0.089, 1.020 (model 119: J -0.350, 1.168)
@@ -262,7 +261,7 @@ Fpv450.Sim.Tests.AeroTests.ClipPsPitchFliesTheCruise
 # without the cell block flies the line bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123: every golden's model-123 run
 # over model 123's 3608-byte record, the line's own at 1d85fded).
 # The powered goldens on the list above move again with the cells: listed there already, re-recorded by this change's 2.1. Listed above and moved by the cells (red both ways): FloorTests.FlatOnConcreteTheBladesSlideAndWear
-# 1198.5 rad/s at 0° (121: 1172.1); FloorTests.PinnedAtFullThrottleAMotorFailsByHeat 41.659 s (121: 34.917 s; 214 A pressed against
+# 1198.5 rad/s at 0° (121: 1172.1; off the list since 126); FloorTests.PinnedAtFullThrottleAMotorFailsByHeat 41.659 s (121: 34.917 s; 214 A pressed against
 # 223); ShakeTests.ShakeOnlyWhenItsCausesMeet's 40 A drop arrested at 1.44 s, the ESC limit to 1.45 s, the shake to 1.82 s (121: 1.43,
 # 1.46, 1.82). Off this block since 121: HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother, green on the cells.
 # Off it at 124: StrikeTests.EachBladeMeetsAShapeOncePerPassAndARodInsideTheRimStaysMet and TheStrengthDrawsCoverTheirBoundsAndSetTheChip,

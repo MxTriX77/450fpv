@@ -60,8 +60,8 @@ namespace Fpv450.Sim.Flight
         /// to G 6.3).</summary>
         public double BalanceGrade = 6.3e-3;
 
-        /// <summary>The prop's mass, kg (drone.json's prop part, 16 g).</summary>
-        public double PropMass = 0.016;
+        /// <summary>The prop's mass, kg (drone.json's prop part, 23.3 g).</summary>
+        public double PropMass = 0.0233;
 
         /// <summary>The service speed the grade is held at, rpm: 9000 (assumed: drone.json's props reference rpm, the loaded
         /// drone's climb).</summary>
@@ -74,7 +74,7 @@ namespace Fpv450.Sim.Flight
         public double BladePitchBound = 0.25 * 3.141592653589793 / 180;
 
         /// <summary>The props' blades, each drawn its own pitch offset (drone.json's props.blades).</summary>
-        public int Blades = 2;
+        public int Blades = 3;
 
         /// <summary>The permissible residual unbalance U_per = m·G/Ω, kg·m.</summary>
         public double PermissibleUnbalance => PropMass * BalanceGrade / (ServiceRpm * (TwoPi / 60));

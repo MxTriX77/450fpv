@@ -294,7 +294,7 @@ namespace Fpv450.Sim.Tests
                 GoldenFlights.Model75TetherHash, GoldenFlights.Model78TetherHash, "the linear step and model 70's exit, lip and peel");
         }
 
-        static void Audit(string name, string model, Func<bool, Action<byte[]>, (ulong hash, FlightCore core)> fly, ulong older, ulong pin, string sw = "airmode",
+        static void Audit(string name, string model, Func<bool, Action<byte[]>, (ulong hash, FlightCore core)> fly, ulong older, ulong? pin, string sw = "airmode",
             bool plant = false)
         {
             var on = new System.Collections.Generic.List<FlightState>();
@@ -351,7 +351,8 @@ namespace Fpv450.Sim.Tests
                 TestContext.Progress.WriteLine($"{name} over 1.5-2.0 s: with {sw} {Plant(on, onAmps)}; without {Plant(off, offAmps)}");
             }
             Assert.That(a, Is.EqualTo(older), name + " with " + sw + ": " + model + "'s");
-            Assert.That(b, Is.EqualTo(pin), name + " without: the pin");
+            if (pin.HasValue) Assert.That(b, Is.EqualTo(pin.Value), name + " without: the pin");
+            else Assert.That(b, Is.Not.EqualTo(older), name + " without: another flight");
         }
 
         // QA's review-base finding 3: a second guard on the gyroscopic term, on the drone's own body.
@@ -610,25 +611,54 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.TumbleHash), "tumble without: the pin");
         }
 
-        // w27-pilot-flight 1.6a's audit (model 126, the ESC's firmware): on model 124's ESC (GoldenFlights.WithModel124sEsc: no power rules,
-        // BLHeli_S's disarm) each golden over model 124's record is the line's own run at 83ebe4f4, every record and event, so the
+        // w27-pilot-flight 1.3d's second part's audit (model 126, D-174: the blade sheet on three blades): with model 124's two-blade
+        // sheet (GoldenFlights.WithTheTwoBladeSheet, flown over every record short of 125's) each golden over model 124's record is the
+        // line's own model-124 run at 8316370d, every record and event, so the sheet is the whole move; with drone.json's three blades
+        // each flies another flight, but the tumble, which flies no rotor and carries the same 23.3 g props: over model 124's record it
+        // is the line's run both ways. The current pins stay held until w26-contact-step 1.12 re-records them. Prints where each pair
+        // parts, how far apart it flies, and the duty, rpm and bus current before and after (the plant's tables are model 121's).
+        [Test]
+        public void WithTheTwoBladeSheetEachGoldenIsModel124s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const string sw = "the two-blade sheet";
+            int At(bool old) => old ? GoldenFlights.Model124Layout : GoldenFlights.Model126Layout; // on model 126's ESC, so the sheet alone moves
+            Audit("powered", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: At(old)), c),
+                GoldenFlights.Model124PoweredHash, null, sw, plant: true);
+            Audit("rain", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
+                layout: At(old)), c), GoldenFlights.Model124RainPoweredHash, null, sw, plant: true);
+            Audit("storm", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
+                onRecord: keep, layout: At(old)), c), GoldenFlights.Model124StormPoweredHash, null, sw, plant: true);
+            Audit("contact", "model 124", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: At(old)), c),
+                GoldenFlights.Model124ContactHash, null, sw, plant: true);
+            Audit("range", "model 124", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: At(old)), c),
+                GoldenFlights.Model124RangeHash, null, sw, plant: true);
+            Audit("tether", "model 124", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, onRecord: keep,
+                layout: At(old)), c), GoldenFlights.Model124TetherHash, null, sw, plant: true);
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: GoldenFlights.Model124Layout), Is.EqualTo(GoldenFlights.Model124TumbleHash),
+                "tumble: model 124's, its body the same props");
+        }
+
+        // w27-pilot-flight 1.6a's audit (model 127, the ESC's firmware): on model 126's ESC (GoldenFlights.WithModel124sEsc: no power rules,
+        // BLHeli_S's disarm) each golden over model 126's record is the three-blade sheet's own run at 457cab5f, every record and event, so the
         // firmware is the whole move; on it every powered golden leaves that run (the tumble flies no rotor and keeps it). Prints what
         // the pilot would see move: when the last rotor passes 95 % of the idle's 1,094 rpm, when the drone has risen 0.1 m from its
         // lowest, and how far apart the two fly.
         [Test]
-        public void OnModel124sEscEachGoldenIsModel124s()
+        public void OnModel126sEscEachGoldenIsModel126s()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
-            const int at = GoldenFlights.Model124Layout, now = LogFormat.StepSize;
+            const int at = GoldenFlights.Model126Layout, now = LogFormat.StepSize;
             var goldens = new (string name, ulong line, Func<int, Action<byte[]>, ulong> fly)[]
             {
-                ("powered", GoldenFlights.Model124PoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep)),
-                ("rain", GoldenFlights.Model124RainPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep)),
-                ("storm", GoldenFlights.Model124StormPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep)),
-                ("contact", GoldenFlights.Model124ContactHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, layout: layout, onRecord: keep)),
-                ("range", GoldenFlights.Model124RangeHash, (layout, keep) => GoldenFlights.FlyRange(spec, out _, layout: layout, onRecord: keep)),
-                ("tether", GoldenFlights.Model124TetherHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: layout, onRecord: keep)),
+                ("powered", GoldenFlights.Model126PoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep)),
+                ("rain", GoldenFlights.Model126RainPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep)),
+                ("storm", GoldenFlights.Model126StormPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep)),
+                ("contact", GoldenFlights.Model126ContactHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, layout: layout, onRecord: keep)),
+                ("range", GoldenFlights.Model126RangeHash, (layout, keep) => GoldenFlights.FlyRange(spec, out _, layout: layout, onRecord: keep)),
+                ("tether", GoldenFlights.Model126TetherHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: layout, onRecord: keep)),
             };
             Clauses.All(c =>
             {
@@ -642,11 +672,11 @@ namespace Fpv450.Sim.Tests
                         into.Add(s);
                     };
                     ulong old = fly(at, Keep(before)), flown = fly(now, Keep(after));
-                    TestContext.Out.WriteLine($"{name}: 0x{old:X16} on model 124's ESC, 0x{flown:X16} on its firmware. {Moved(before, after)}");
-                    c.That(old, Is.EqualTo(line), name + " on model 124's ESC is the line's run");
+                    TestContext.Out.WriteLine($"{name}: 0x{old:X16} on model 126's ESC, 0x{flown:X16} on its firmware. {Moved(before, after)}");
+                    c.That(old, Is.EqualTo(line), name + " on model 126's ESC is 126's run");
                     c.That(flown, Is.Not.EqualTo(old), name + " moves with the firmware");
                 }
-                c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model124TumbleHash), "the tumble (no rotor) is the line's");
+                c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model126TumbleHash), "the tumble (no rotor) is 126's");
             });
         }
 

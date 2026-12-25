@@ -164,7 +164,7 @@ namespace Fpv450.Sim.Contact
         readonly GroundSample[] _hubGround = new GroundSample[4], _pointGround = new GroundSample[1];
         readonly double[] _stemQ = new double[4];
         readonly bool[] _stemNear = new bool[4];
-        readonly double[] _slotCuts = new double[8];
+        readonly double[] _slotCuts = new double[BladeStrikes.Slots];
 
         // The stems' states, shared by every disc: key (0 empty), the steps they were last loaded, advanced and seen, lean, its sine
         // and cosine kept with it (2.13: taken once a lean), length, the jet on it and its lag, its top over its base, the jet's

@@ -62,8 +62,8 @@ namespace Fpv450.FlightBench
                         + $"{on.Sum(r => r.Jams)}, crashes {crashes}, tunnels {tunnels}, untouched {untouched}");
                     for (int n = 0; n < seeds; n++)
                         if (on[n].Crashes + on[n].Tunnels > 0) Console.WriteLine($"    seed {n + 1}: " + on[n].Describe());
-                    Console.WriteLine($"    fl's blades {Median(on, r => r.TipA * 127):F2} / {Median(on, r => r.TipB * 127):F2} mm (spread {Spread(on, r => r.TipA * 127)}), "
-                        + $"their difference {Median(on, r => Math.Abs(r.TipA - r.TipB) * 127):F2} mm (max {on.Max(r => Math.Abs(r.TipA - r.TipB) * 127):F2})");
+                    Console.WriteLine($"    fl's blades {Median(on, r => r.TipA * 127):F2} / {Median(on, r => r.TipB * 127):F2} / {Median(on, r => r.TipC * 127):F2} mm (spread {Spread(on, r => r.TipA * 127)}), "
+                        + $"their longest less their shortest {Median(on, Apart):F2} mm (max {on.Max(Apart):F2})");
                     Console.WriteLine($"    fl's hover command {Median(on, r => r.HoverCommand):F4} against {Median(off, r => r.HoverCommand):F4} undamaged, higher on "
                         + $"{higherCommand} of {seeds}; the current {Median(on, r => r.HoverAmps):F2} A against {Median(off, r => r.HoverAmps):F2}, higher on {higherAmps}");
                     Console.WriteLine($"    the camera's band {Median(on, r => r.Band):F4} m/s² against {Median(off, r => r.Band):F4} (spread {Spread(on, r => r.Band)}), "
@@ -321,6 +321,9 @@ namespace Fpv450.FlightBench
 
         static FlightWorld World(string site, out Double3 at) =>
             site == "the dirt track" ? StrikeScenarios.TrackWorld(out at) : StrikeScenarios.BeltWorld(out at);
+
+        // fl's longest blade less its shortest, mm.
+        static double Apart(StrikeScenarios.GrazeResult r) => 127 * (Math.Max(r.TipA, Math.Max(r.TipB, r.TipC)) - Math.Min(r.TipA, Math.Min(r.TipB, r.TipC)));
 
         static double Median(StrikeScenarios.GrazeResult[] r, Func<StrikeScenarios.GrazeResult, double> f)
         {

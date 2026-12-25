@@ -84,11 +84,13 @@ namespace Fpv450.Sim.Tests
             return (held, held > 0 ? amps / held : 0, most);
         }
 
-        // P48, a broken blade. The lost blade's pull m·r·ω² (6.42 g at 51 mm at 9100 rpm: about 300 N, 290–323 N measured) acts at
-        // the hub 16 mm over the upper bearing, the bearings 12 mm apart (drone.json's internals): by design 9's statics the upper
-        // one carries (1 + l/s)·F ≈ 700 N, the lower l/s·F ≈ 400 N, both past the 685ZZ's C0r of 276 N, so MotorShaft brinells
-        // them within the first turns (w27-pilot-flight 1.7, design B, model 118): δ = 1e-4·D_w·(R/C0r)², 1.0 µm upper and 0.3 µm
-        // lower at the cut, up to 5.3 and 1.7 µm at the 685 N the controller's spin-up reaches. The known-wrong, model 116's and
+        // P48, a broken blade. The lost blade's pull m·r·ω² acts at the hub 16 mm over the upper bearing, the bearings 12 mm apart
+        // (drone.json's internals): by design 9's statics the upper one carries (1 + l/s)·F, the lower l/s·F, and past the 685ZZ's C0r
+        // of 276 N MotorShaft brinells them within the first turns (w27-pilot-flight 1.7, design B, model 118): δ = 1e-4·D_w·(R/C0r)².
+        // By hand on three blades (w27-pilot-flight 1.3d; tools/flightbench/handcalc/blade_sheet3.py section 4): 6.67 g at 55.0 mm,
+        // 0.3667 g·m, at the 1.7 kg hover's 7456 rpm 224 N (the two-blade sheet's 6.42 g at 51 mm at model 119's 9100 rpm: 300 N),
+        // so 522 and 298 N, 0.57 and 0.19 µm at the cut; the controller spins it up, at most to full throttle's 1321 rad/s, where the
+        // pull is 640 N, 1493 and 853 N on the bearings, 4.65 and 1.52 µm. The pull's band keeps its ±17 %. The known-wrong, model 116's and
         // 117's bearings (ContactSpec.BearingPull off), which read strikes and contacts but not the rotor's own unbalance, logs no
         // motor damage in 60 s of a root break.
         [Test]
@@ -100,10 +102,10 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine("the known-wrong: " + wrong.Describe());
             Clauses.All(c =>
             {
-                c.That(r.Pull, Is.InRange(250.0, 350.0), "the lost blade pulls m·r·ω² at the hub");
+                c.That(r.Pull, Is.InRange(187.0, 261.0), "the lost blade pulls m·r·ω² at the hub");
                 c.That(r.MotorEvents, Is.AtLeast(1), "the bearings past their static rating are brinelled");
-                c.That(r.DentUpper, Is.InRange(1.0e-6, 5.3e-6), "the upper bearing's dent, design B's 1.0–5.3 µm");
-                c.That(r.DentLower, Is.InRange(0.3e-6, 1.7e-6), "the lower bearing's dent, design B's 0.3–1.7 µm");
+                c.That(r.DentUpper, Is.InRange(0.57e-6, 4.65e-6), "the upper bearing's dent, from the cut's to full throttle's");
+                c.That(r.DentLower, Is.InRange(0.19e-6, 1.52e-6), "the lower bearing's dent, from the cut's to full throttle's");
                 c.That(wrong.MotorEvents, Is.EqualTo(0), "the known-wrong's bearings feel no pull");
             });
         }

@@ -104,16 +104,42 @@ namespace Fpv450.Sim.Tests
 
         struct Pass
         {
-            public double Measured, Hand, Rear, ShakeIn, ShakeOut, Line, LineAt, Dip;
+            public double Measured, Hand, TipOnly, Rear, ShakeIn, ShakeOut, Line, LineAt, Dip;
             public long Cells;
             public int Lost;
         }
 
+        // The strip a disc moving in its plane meets fresh leaves in: between two passes of its blades it moves v_⊥/(N·f) on, so at
+        // the azimuth φ from its way the next blade meets them over the last v_⊥/(N·f)·cos φ of its radius, and they come in there
+        // as cos φ. The mean of t·r² over it, m³. At 2 m/s it is 6 to 7 mm for three blades: the outer two of the sheet's 2.9 mm
+        // spans and part of the next, where letter T's point grows from 1.0 mm of frontal height to 2.0 and 2.7. An advance of
+        // 0 is the tip alone, the hand to model 124, right for the two-blade sheet's blunt tip (2.2 mm there).
+        static double Strip(PropBlade b, in BladeState blade, double R, double advance, double cell, double along)
+        {
+            const int angles = 40, depths = 20;
+            double sum = 0, weight = 0;
+            for (int i = 0; i < angles; i++)
+            {
+                double inflow = Math.Cos((i + 0.5) / angles * Math.PI / 2);
+                for (int j = 0; j < depths; j++)
+                {
+                    double r = R - (j + 0.5) / depths * advance * inflow;
+                    int st = b.Stations.Length - 1;
+                    while (st > 0 && r / R < 0.5 * (b.Stations[st - 1] + b.Stations[st])) st--;
+                    double theta = b.SectionAngle[st] + blade.FactoryPitch + blade.PitchSet[st];
+                    double hf = b.Chord[st] * blade.ChordShare[st] * Math.Sin(theta) + b.Thickness[st] * Math.Cos(theta);
+                    sum += inflow * (hf + (cell - hf) * along) * r * r;
+                    weight += inflow;
+                }
+            }
+            return sum / weight;
+        }
+
         // The armed drone hovering at the sphere's centre height 6 m short of a 3 m leafy sphere (GreenBush's LAD, 0.976 m²/m³),
         // then flown through it at 2 m/s (the pilot holding that velocity). Per step while a front disc is wholly inside, by
-        // hand: it meets fresh leaves at its rim only, 2R·v_⊥ of plane a second, and flings their fresh mass in the slab its tip
-        // sweeps to the tip's speed, m_A·LAD·t·(ωR)² a square metre (t = h_f + (s − h_f)·|v̂·â|); its tip under the leaves'
-        // critical speed cuts none. Measured: the front rotors' leaf work over the same steps; the rear rotors' (in the front
+        // hand: it meets fresh leaves along its leading edge, 2R·v_⊥ of plane a second, and flings their fresh mass in the slab
+        // the blade sweeps there to its speed, m_A·LAD·t·(ωr)² a square metre (t = h_f + (s − h_f)·|v̂·â|), averaged over the
+        // strip it meets them in (Strip); its tip under the leaves' critical speed cuts none. Measured: the front rotors' leaf work over the same steps; the rear rotors' (in the front
         // ones' track); the body's 4–15 Hz rate in the leaves and before; the strongest line at 200–400 Hz in them; the front
         // rotors' deepest dip under their speed before the crown.
         static Pass Through(double speed)
@@ -133,7 +159,6 @@ namespace Fpv450.Sim.Tests
             CrownRow k = Crown(rows);
             double lad = k.LeafAreaDensityOf("GreenBush"), mass = k.LeafFreshMass, cell = k.LeafCell, R = setup.Propulsion.Props.Diameter / 2;
             PropBlade b = setup.Propulsion.Rotor.Blade;
-            int tip = b.Stations.Length - 1;
             for (int s = 0; s < 16; s++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = s >= 8 });
             var pilot = new SimPilot(core.Controller, start);
             var r = new Pass();
@@ -169,11 +194,11 @@ namespace Fpv450.Sim.Tests
                     r.Measured += core.Strikes.LeafWorkOn(1) + core.Strikes.LeafWorkOn(3) - was1;
                     foreach (int c in new[] { 1, 3 })
                     {
+                        double omega = st.RotorSpeed[c], advance = vp * 2 * Math.PI / (core.Propulsion.Rotor(c).Blades * omega);
                         BladeState blade = core.Propulsion.Rotor(c).Blade(0);
-                        double theta = b.SectionAngle[tip] + blade.FactoryPitch + blade.PitchSet[tip];
-                        double hf = b.Chord[tip] * blade.ChordShare[tip] * Math.Sin(theta) + b.Thickness[tip] * Math.Cos(theta);
-                        double t = hf + (cell - hf) * a, omega = st.RotorSpeed[c];
-                        r.Hand += 2 * R * vp * FlightCore.Dt * mass * lad * t * omega * omega * R * R;
+                        double plane = 2 * R * vp * FlightCore.Dt * mass * lad * omega * omega;
+                        r.Hand += plane * Strip(b, blade, R, advance, cell, a);
+                        r.TipOnly += plane * Strip(b, blade, R, 0, cell, a);
                         r.Dip = Math.Max(r.Dip, (hover - omega) / hover);
                     }
                 }
@@ -201,11 +226,15 @@ namespace Fpv450.Sim.Tests
 
         // The spec's "Leaves in a crown": a disc driven through a crown's leaves at 2 m/s pays their fling at its rim, within 10 %
         // of the hand calculation; the rear discs in the front ones' track meet less; nothing refused in the steps' buffers.
+        // Re-derived for model 126 (w27-pilot-flight 1.3d): 6.88 J against the strip's 6.95 (0.99); the tip alone, the hand before,
+        // gives 5.79 (1.19), and on the two-blade sheet both give 10.2 for 9.23 (0.90). It holds at this speed, not at every one:
+        // the model takes a leaf at its cells' samples, not at the pass's advance, and on three blades it reads 1.10 of the strip
+        // at 1 m/s and 0.87 at 4 m/s.
         [Test]
         public void ADiscThroughLeavesPaysTheirFlingAtItsRim()
         {
             Pass r = Through(2);
-            TestContext.Out.WriteLine($"2 m/s through GreenBush's leaves: front rotors {r.Measured:F2} J while wholly inside (hand {r.Hand:F2} J); "
+            TestContext.Out.WriteLine($"2 m/s through GreenBush's leaves: front rotors {r.Measured:F2} J while wholly inside (hand {r.Hand:F2} J, at the tip alone {r.TipOnly:F2}); "
                 + $"rear rotors {r.Rear:F2} J over the flight; {r.Cells} cells; the front rotors' deepest dip {100 * r.Dip:F1} %; "
                 + $"4–15 Hz body rate {r.ShakeIn:F3} °/s in the leaves against {r.ShakeOut:F3} °/s before; the strongest line at 200–400 Hz "
                 + $"{r.Line:F4} °/s at {r.LineAt:F0} Hz; {r.Lost} events refused");

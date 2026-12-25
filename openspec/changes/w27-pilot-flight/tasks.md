@@ -11,13 +11,17 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - **Proof:** the yaw step (fb `--liftoff-yaw`); the format-3 file test; the screen's rows within Betaflight's ranges; Unity EditMode.
 - [ ] 1.3 [physics-engineer] **The class's plant, on three blades** (D-171, D-174; spec "The drone hovers and lifts off where the heavy class does"). Complex.
   - [x] **The design note** `docs/reviews/w27-propulsion.md` (#401). The motor stays the 3115 900 KV, with R 0.11 → 0.096 Ω (the makers' 50 and 60 % rows). D-069's pack stands. Photo T was then found three-blade (D-174).
-  - [ ] **1.3a [reference-analyst] The drone sheet's props, read again.** Letter T's Props row in `docs/object-sheets/drone.md`: three blades; the diameter from one blade's radius; the planform and the hub; DRN-02's tip-to-tip spans re-derived.
+  - [x] **1.3a [reference-analyst] The drone sheet's props, read again.** Letter T's Props row in `docs/object-sheets/drone.md`: three blades; the diameter from one blade's radius; the planform and the hub; DRN-02's tip-to-tip spans re-derived.
   - [ ] **1.3b [physics-engineer] A measured three-blade 10-inch.** Find and digitise a measured three-blade 10 × 5-class prop: static thrust and torque by rpm with the bench's air density, the advancing runs where they exist, and the geometry and mass. Into `data/prop/` in the README's format, with `w26-aero-validation` 1.3's rules. Downloads are approved by the orchestrator first.
-  - [ ] **1.3c [asset-artist] The drawn props, three blades**, from 1.3a's sheet: the generator's params, the review sheet, and the physics metadata authored with them.
-  - [ ] **1.3d [physics-engineer] The plant built:**
+  - [x] **1.3c [asset-artist] The drawn props, three blades**, from 1.3a's sheet: the generator's params, the review sheet, and the physics metadata authored with them. D01's twist was drawn on `props.pitch_m` 4.5 inches; 1.3d's 5 inches turns a section 1.2° at 0.75 R, so D01 is rebuilt once (the flight draws the sheet itself, `PropView`).
+  - [x] **1.3d [physics-engineer] The plant built:**
     - [x] `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there (part 1, model 121);
-    - [ ] the blade count 3 in the blade sheet, flapping, damage and strikes (part 2);
-    - [x] the prop's mass and inertia (part 1): the prop parts 23.3 g, the rotor 8.0e-5 kg·m²; the two-blade sheet keeps its own 16 g as `props.blade.prop_mass_kg`, which part 2 drops;
+    - [x] the blade count 3 in the blade sheet, flapping, damage and strikes (part 2, model 126, format 76):
+      - `props.blade` on the prop's 5-inch helix, its sections fitted to the tables' static point (`zero_lift_angle_rad` −0.1286, `profile_drag` 0.066: `tools/flightbench/handcalc/blade_sheet3.py`); `BuildFlapping` and `BuildInterference` read its chord;
+      - `BladeStrikes` holds three slots a rotor (two let a prop's third blade write in the next prop's first), and the record each rotor's third blade's strikes and rest load;
+      - the known-wrong `GoldenFlights.WithTheTwoBladeSheet`: with it every golden is the line's model 124 bit for bit;
+      - seven of the eight names parked for it are green on hand-derived values; `EdgewiseThrustTests.TheBladeElementsAxialRatioIsThePropsPublishedTable` stays red for `w26-aero-validation` 1.5's section polars (`known-red.txt`).
+    - [x] the prop's mass and inertia (part 1): the prop parts 23.3 g, the rotor 8.0e-5 kg·m²; the two-blade sheet's own 16 g (`props.blade.prop_mass_kg`) went with part 2;
     - [x] R 0.096 Ω (part 1).
     - **Proof:** the hover and lift-off scenarios; `fb --liftoff-yaw` before and after; every powered golden audited. Part 1: `fb --aero-validation motor-prop` (the hover, 42.11 % at 1.7 kg, inside the band 42.1–43.8) and `fb --liftoff-yaw` (the lift-off at OSD 25 on the default curve, inside 20–35); `GoldenFlightTests.WithModel119sPlantEachGoldenIsModel119s`.
 - [ ] 1.4 [physics-engineer] **Gusts at the height's own mean** (`w27-gusts.md` design 1). **Deferred** (the orchestrator, 2026-12-11).
@@ -32,9 +36,9 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - [x] **1.6a [physics-engineer] The ESC's start, low-rpm limit and stall, from its source** (design E, D-183). Runs beside 1.6b, 1.3d part 2 and 1.9.
     - The firmware's modes a rotor (the arm's 0.1 s off, startup, initial run, run, the pause after a stall, stopped), its duty limits by speed, three or four failed starts, then stopped until a disarm; both families behind `esc_disarm` (`EscFirmware`), Bluejay 0.21 flown.
     - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Log/FlightLogReader.cs`, `drone.json` `motors[].esc_*`, `handcalc/w27_grinding.py`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test), the format, header and golden pins, the session's scripts.
-    - **Outcome** (model 126 on the line's 125, format 76, header tag 49, event 45 `EscLost`; the known-wrong `PropulsionSpec.Esc` null):
+    - **Outcome** (model 127 on the three-blade sheet's 126, format 77, header tag 49, event 45 `EscLost`; the known-wrong `PropulsionSpec.Esc` null):
       - the hand's numbers (`EscProtectionTests`): 5.1 A into a held rotor, three starts of 1.54 s, stopped 4.91 s from the arm; the idle 0.75 s after the arm (0.195 s before); a full command from the idle at the hover's speed in 47 ms (31 ms); 0.90 N·m past the hump stops the rotor;
-      - on the known-wrong every golden is the line's run bit for bit (`GoldenFlightTests.OnModel124sEscEachGoldenIsModel124s`); on the firmware each powered one moves by its start; the steady hover, full throttle and the lift-off stick do not move;
+      - on the known-wrong every golden is model 126's run bit for bit (`GoldenFlightTests.OnModel126sEscEachGoldenIsModel126s`); on the firmware each powered one moves by its start; the steady hover, full throttle and the lift-off stick do not move;
       - two timings the note had missed are in it now, from the source: the 0.1 s before the first start, and 11 more turns in the initial run, not 12;
       - scenarios that begin in the air with their rotors at rest, or on the ground timed from the arm, keep the unprotected ESC by one name (`CrosswindScenario.PromptStartOnTheUnprotectedEsc`), until a flight can start with its rotors turning (its own unit);
       - red by it, with their owners, in `known-red.txt`: the pilot's upside-down motors (1.6c, 1.6d), the wall graze (1.9), two known-wrongs.

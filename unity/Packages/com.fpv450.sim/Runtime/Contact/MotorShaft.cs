@@ -126,7 +126,7 @@ namespace Fpv450.Sim.Contact
                 _bladeMoment += blade.Density * blade.Fill[k] * blade.Chord[k] * t * radius * blade.Span * blade.Stations[k] * radius;
             }
             // The blades' couple across each: blade b along (cos a_b, s·sin a_b) in (p, q) (DamagedRotor's azimuths), q_b = ê_b × ŷ =
-            // (−s·sin a_b, cos a_b); its sign s drops out of the products but the cross one, which is 0 for two blades.
+            // (−s·sin a_b, cos a_b); its sign s drops out of the products but the cross one, which is 0 for evenly spaced blades.
             double ib = blade.BladeInertia(radius);
             for (int b = 0; b < blades; b++)
             {

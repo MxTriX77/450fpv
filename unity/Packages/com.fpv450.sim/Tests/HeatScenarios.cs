@@ -531,7 +531,8 @@ namespace Fpv450.Sim.Tests
             for (int c = 0; c < 4; c++)
             {
                 r.Dirt[c] = core.Contacts.Health != null ? core.Contacts.Health.DirtMass(c) : 0;
-                r.ShortestTip[c] = Math.Min(core.Propulsion.Rotor(c).Blade(0).TipRadius, core.Propulsion.Rotor(c).Blade(1).TipRadius);
+                r.ShortestTip[c] = 1;
+                for (int b = 0; b < core.Propulsion.Rotor(c).Blades; b++) r.ShortestTip[c] = Math.Min(r.ShortestTip[c], core.Propulsion.Rotor(c).Blade(b).TipRadius);
             }
             return r;
         }

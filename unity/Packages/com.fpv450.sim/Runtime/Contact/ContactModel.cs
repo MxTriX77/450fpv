@@ -1193,11 +1193,14 @@ namespace Fpv450.Sim.Contact
                 if (_restWeight[j] > 0) _restLoads[j].Radius /= _restWeight[j];
             for (int c = 0; c < 4; c++)
             {
-                RestLoad b0 = _restLoads[c * _bladesPer], b1 = _bladesPer > 1 ? _restLoads[c * _bladesPer + 1] : default;
+                RestLoad b0 = _restLoads[c * _bladesPer], b1 = _bladesPer > 1 ? _restLoads[c * _bladesPer + 1] : default,
+                    b2 = _bladesPer > 2 ? _restLoads[c * _bladesPer + 2] : default;
                 trace.BladeLoad0[c] = b0.Force.Length();
                 trace.BladeLoad1[c] = b1.Force.Length();
+                trace.BladeLoad2[c] = b2.Force.Length();
                 trace.BladeBend0[c] = b0.Deflection;
                 trace.BladeBend1[c] = b1.Deflection;
+                trace.BladeBend2[c] = b2.Deflection;
                 // The moment at rest: the one found at the blades' slip rate, less its damping's share of that rate. A prop lost in this
                 // step (its shaft broke in MotorShaft.Finish, after these loads were summed) has no blades to load its shaft.
                 if ((_resting & (1 << c)) != 0 && (_rotors.Lost & (1 << c)) == 0)

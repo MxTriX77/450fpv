@@ -108,7 +108,7 @@ namespace Fpv450.Sim.Tests
             public double Scrape;
 
             /// <summary>Each blade's length from the shaft, mm, and mass left, g (at the sample's end).</summary>
-            public double Tip0, Tip1, Mass0, Mass1;
+            public double Tip0, Tip1, Tip2, Mass0, Mass1, Mass2;
 
             /// <summary>The motor's torque Kt·i_rms, N·m; the winding's rms current, A; the rotor's speed, rpm.</summary>
             public double Torque, Amps, Rpm;
@@ -170,8 +170,8 @@ namespace Fpv450.Sim.Tests
                 {
                     Sample last = Samples.Count > 0 ? Samples[Samples.Count - 1] : default;
                     Corner k = last.Corners != null ? last.Corners[c] : default;
-                    s.Append($"\n    {Ids[c]}: {Strikes[c]} strikes ({Work[c]:F0} J), {Jams[c]} jams, {Worn[c]} wear, {Breaks[c]} breaks; blades {k.Tip0:F1} / {k.Tip1:F1} mm, "
-                        + $"{k.Mass0:F2} / {k.Mass1:F2} g; {MeanAmps[c]:F1} A mean; windings {PeakWinding[c]:F0} °C peak, magnets {PeakMagnets[c]:F0} °C; "
+                    s.Append($"\n    {Ids[c]}: {Strikes[c]} strikes ({Work[c]:F0} J), {Jams[c]} jams, {Worn[c]} wear, {Breaks[c]} breaks; blades {k.Tip0:F1} / {k.Tip1:F1} / {k.Tip2:F1} mm, "
+                        + $"{k.Mass0:F2} / {k.Mass1:F2} / {k.Mass2:F2} g; {MeanAmps[c]:F1} A mean; windings {PeakWinding[c]:F0} °C peak, magnets {PeakMagnets[c]:F0} °C; "
                         + $"first damage {At(FirstDamage[c])}, break {At(FirstBreak[c])}, hot {At(HotAt[c])}, bound {At(BoundAt[c])}, packed {At(PackedAt[c])}, "
                         + $"short {At(ShortAt[c])}, FAIL {At(FailAt[c])}");
                 }
@@ -181,14 +181,14 @@ namespace Fpv450.Sim.Tests
             /// <summary>The run's rows every `every` s for one corner, a table.</summary>
             public string Table(int corner, double every)
             {
-                var s = new StringBuilder($"      {Ids[corner]}:     t   force N  power W  scrape Nm   tip0/tip1 mm    mass g   torque Nm    amps     rpm  wind °C  magn °C   Kt   cmd  esc   tilt°\n");
+                var s = new StringBuilder($"      {Ids[corner]}:     t   force N  power W  scrape Nm  tip0/tip1/tip2 mm    mass g   torque Nm    amps     rpm  wind °C  magn °C   Kt   cmd  esc   tilt°\n");
                 double next = 0;
                 foreach (Sample x in Samples)
                 {
                     if (x.Time + 1e-9 < next) continue;
                     next += every;
                     Corner k = x.Corners[corner];
-                    s.Append($"          {x.Time,6:F2} {k.Force,8:F1} {k.Power,8:F1} {k.Scrape,9:F3} {k.Tip0,7:F1}/{k.Tip1,-6:F1} {k.Mass0 + k.Mass1,7:F2} {k.Torque,9:F3} "
+                    s.Append($"          {x.Time,6:F2} {k.Force,8:F1} {k.Power,8:F1} {k.Scrape,9:F3} {k.Tip0,7:F1}/{k.Tip1:F1}/{k.Tip2,-6:F1} {k.Mass0 + k.Mass1 + k.Mass2,7:F2} {k.Torque,9:F3} "
                         + $"{k.Amps,8:F1} {k.Rpm,7:F0} {k.Winding,8:F0} {k.Magnets,8:F0} {k.Kt,5:F3} {k.Command,5:F2}  {k.Esc,-5} {x.Tilt,5:F0}\n");
                 }
                 return s.ToString();
@@ -199,14 +199,14 @@ namespace Fpv450.Sim.Tests
             {
                 var s = new StringBuilder("t,tilt_deg,height_m,speed_m_s");
                 foreach (string id in Ids)
-                    s.Append($",{id}_force_n,{id}_power_w,{id}_scrape_nm,{id}_tip0_mm,{id}_tip1_mm,{id}_mass0_g,{id}_mass1_g,{id}_torque_nm,{id}_amps,{id}_rpm,"
+                    s.Append($",{id}_force_n,{id}_power_w,{id}_scrape_nm,{id}_tip0_mm,{id}_tip1_mm,{id}_tip2_mm,{id}_mass0_g,{id}_mass1_g,{id}_mass2_g,{id}_torque_nm,{id}_amps,{id}_rpm,"
                         + $"{id}_winding_c,{id}_magnets_c,{id}_kt,{id}_command,{id}_esc");
                 s.Append('\n');
                 foreach (Sample x in Samples)
                 {
                     s.Append(FormattableString.Invariant($"{x.Time:F3},{x.Tilt:F2},{x.Height:F4},{x.Speed:F3}"));
                     foreach (Corner k in x.Corners)
-                        s.Append(FormattableString.Invariant($",{k.Force:F3},{k.Power:F3},{k.Scrape:F5},{k.Tip0:F2},{k.Tip1:F2},{k.Mass0:F4},{k.Mass1:F4},{k.Torque:F5},{k.Amps:F3},{k.Rpm:F1},{k.Winding:F2},{k.Magnets:F2},{k.Kt:F5},{k.Command:F4},{k.Esc}"));
+                        s.Append(FormattableString.Invariant($",{k.Force:F3},{k.Power:F3},{k.Scrape:F5},{k.Tip0:F2},{k.Tip1:F2},{k.Tip2:F2},{k.Mass0:F4},{k.Mass1:F4},{k.Mass2:F4},{k.Torque:F5},{k.Amps:F3},{k.Rpm:F1},{k.Winding:F2},{k.Magnets:F2},{k.Kt:F5},{k.Command:F4},{k.Esc}"));
                     s.Append('\n');
                 }
                 return s.ToString();
@@ -266,13 +266,13 @@ namespace Fpv450.Sim.Tests
                 for (int c = 0; c < 4; c++)
                 {
                     double force = 0, energy = 0;
-                    for (int b = 0; b < 2; b++)
+                    for (int b = 0; b < p.Rotor(c).Blades; b++)
                     {
                         BladeStrike st = s.BladeStrikes[BladeStrikes.Slot(c, b)];
                         force += st.Impulse / FlightCore.Dt;
                         energy += st.Energy;
                     }
-                    force += Math.Abs(tr.BladeLoad0[c]) + Math.Abs(tr.BladeLoad1[c]);
+                    force += Math.Abs(tr.BladeLoad0[c]) + Math.Abs(tr.BladeLoad1[c]) + Math.Abs(tr.BladeLoad2[c]);
                     if (energy > 0 || tr.BellScrape[c] != 0) r.Grinding |= 1 << c;
                     double amps = Math.Sqrt(p.CurrentSquared(c) / FlightCore.Dt);
                     acc[c].Force += force;
@@ -304,8 +304,10 @@ namespace Fpv450.Sim.Tests
                     DamagedRotor rotor = p.Rotor(c);
                     x.Tip0 = rotor.Blade(0).TipRadius * radius * 1e3;
                     x.Tip1 = rotor.Blade(1).TipRadius * radius * 1e3;
+                    x.Tip2 = rotor.Blade(2).TipRadius * radius * 1e3;
                     x.Mass0 = BladeMass(blade, rotor.Blade(0), radius) * 1e3;
                     x.Mass1 = BladeMass(blade, rotor.Blade(1), radius) * 1e3;
+                    x.Mass2 = BladeMass(blade, rotor.Blade(2), radius) * 1e3;
                     MotorHealth h = core.Contacts.Health;
                     x.Winding = h != null ? h.WindingTemperature(c) : double.NaN;
                     x.Magnets = h != null ? h.StatorTemperature(c) : double.NaN;

@@ -763,29 +763,38 @@ namespace Fpv450.Sim.Tests
         /// its pin). CellModelTests.APackWithoutTheBlockFliesModel123's.</summary>
         public const int Model123Layout = LogFormat.Model123StepSize;
 
-        /// <summary>Model 124's record (format 75, w27-pilot-flight 1.6a: the record before the ESCs' modes), over which a golden flown on
-        /// model 124's ESC (Model124Esc) keeps model 124's bits: its cells and all before them on.</summary>
-        public const int Model124Layout = LogFormat.Model124StepSize;
-
-        /// <summary>Each golden of the line at 83ebe4f4 (model 124) over its whole 3656-byte record, its own run there (flightbench --golden
-        /// on that commit; the storm's by a temporary probe): what model 124's ESC (Model124Esc) must fly on this build, bit for bit
-        /// (GoldenFlightTests.OnModel124sEscEachGoldenIsModel124s). The current pins stay held for w26-contact-step 1.12's re-record.
-        /// Audited case by case on model 126, each off its model-124 run (model 125 moved none) from its first armed step by the ESC's start (0.1 s with every
-        /// FET off, then 15 electrical revolutions at no more than 2 % of duty) and nothing else, since with the switch each is that run:
-        /// - contact, tether (0xC1876A0E93BB5FC3, 0xEA55504CF2105158): the last rotor passes the idle 0.649 s after the arm (0.015 s: the
-        ///   script throttles up at once) and the drone has risen 0.1 m at 0.926 s (0.284 s); at most 0.90 m and 1.4° apart; the same rest.
-        /// - range (0x74742654F7BB31E0): the same start, 0.1 m at 0.870 s (0.272 s); at most 0.88 m and 1.7° apart; the same rest.
-        /// - powered, rain, storm (0xCE0C271CD886FC35, 0x2DA204C704C958E1, 0x37D943A8B10464F0): armed in free fall 300 m up; the idle 0.697,
-        ///   0.648 and 0.694 s after the arm (0.215, 0.200, 0.211). Until the rotors run nothing holds the attitude, so the wind tips the
-        ///   drone (18° at 0.75 s in Windy, 51° in the storm, under 1.3° before), the rate loop keeps what is left (11° and 25° at 2 s),
-        ///   and the open-loop sticks fly from there: at most 20.4, 3.1 and 51.6 m apart, ending 18.9 m higher, 0.8 m and 39.1 m lower.
-        /// The tumble flies no rotor and keeps its run.</summary>
-        public const ulong Model124PoweredHash = 0x9B2B2991D4ECB1EDUL, Model124RainPoweredHash = 0xAE2DD7FA6D6842AEUL,
-            Model124StormPoweredHash = 0xDE0B2C4E8C6193D0UL, Model124ContactHash = 0x52074444291577DAUL, Model124RangeHash = 0x1A4308A4401EA570UL,
-            Model124TetherHash = 0x6E923D3AFD46711CUL, Model124TumbleHash = 0xAF4D3382040338A4UL;
         public const ulong Model123PoweredHash = 0x83D4FBE08CF91C8BUL, Model123RainPoweredHash = 0x03E063F2C9A2F37BUL,
             Model123StormPoweredHash = 0x251F65EB5E2F2F30UL, Model123ContactHash = 0xCA830198DE266F1BUL, Model123RangeHash = 0x1710359EA6594CF8UL,
             Model123TetherHash = 0x8636735A180A4F15UL, Model123TumbleHash = 0xE6371B241EB68F24UL;
+
+        /// <summary>Model 124's record (format 75, w27-pilot-flight 1.3d's second part: the record before the third blade), over which a
+        /// golden flown on the two-blade sheet (Model124Sheet) keeps model 124's bits, the packs on their cells. Its pins are each golden
+        /// of the line at 8316370d (model 124) over its whole 3656-byte record, its own run there (a temporary probe on the line, whose
+        /// pins stay red until w26-contact-step 1.12 re-records them). GoldenFlightTests.WithTheTwoBladeSheetEachGoldenIsModel124s.</summary>
+        public const int Model124Layout = LogFormat.Model124StepSize;
+        public const ulong Model124PoweredHash = 0x9B2B2991D4ECB1EDUL, Model124RainPoweredHash = 0xAE2DD7FA6D6842AEUL,
+            Model124StormPoweredHash = 0xDE0B2C4E8C6193D0UL, Model124ContactHash = 0x52074444291577DAUL, Model124RangeHash = 0x1A4308A4401EA570UL,
+            Model124TetherHash = 0x6E923D3AFD46711CUL, Model124TumbleHash = 0xAF4D3382040338A4UL;
+
+        /// <summary>Model 126's record (format 76, w27-pilot-flight 1.6a: the record before the ESCs' modes), over which a golden flown on
+        /// model 126's ESC (Model124Esc) keeps model 126's bits: the three-blade sheet and all before it on. Its pins are each golden of
+        /// the three-blade sheet at 457cab5f (model 126) over its whole 3912-byte record, its own run there (a temporary probe on that
+        /// commit). GoldenFlightTests.OnModel126sEscEachGoldenIsModel126s; the current pins stay held for w26-contact-step 1.12's re-record.
+        /// Audited case by case on model 127: with the switch each is 126's run, so the ESC's start (0.1 s with every FET off, then 15
+        /// electrical revolutions at no more than 2 % of duty) is the whole move, each from its first armed step (126's in brackets):
+        /// - contact, tether (0x2D0C399692C49F67, 0x55BD49DE32723A61): the last rotor passes the idle 0.649 s after the arm (0.015 s: the
+        ///   script throttles up at once) and the drone has risen 0.1 m at 0.926 s (0.284 s); at most 0.90 m and 1.3° apart; the same rest.
+        /// - range (0x78DE68D8F22BF714): the same start, 0.1 m at 0.870 s (0.272 s); at most 0.88 m and 1.6° apart; the same rest.
+        /// - powered, rain, storm (0xC8767BE318735761, 0xEDC9F3BB5E359EF0, 0x5E2F03AB78823CD0): armed in free fall 300 m up; the idle 0.696,
+        ///   0.648 and 0.695 s after the arm (0.215, 0.200, 0.210). Until the rotors run nothing holds the attitude, so the wind tips the
+        ///   drone, and the open-loop sticks fly from there: at most 23.0°, 4.1° and 54.2°, and 21.4, 3.0 and 51.2 m, apart, ending
+        ///   20.2 m higher, 0.3 m higher and 39.0 m lower.
+        /// The tumble flies no rotor and keeps its run.</summary>
+        public const int Model126Layout = LogFormat.Model126StepSize;
+        public const ulong Model126PoweredHash = 0x81020815E2C710A6UL, Model126RainPoweredHash = 0x6F08EBDC029F5D94UL,
+            Model126StormPoweredHash = 0xC616B784338314DDUL, Model126ContactHash = 0x20539F96941011C9UL, Model126RangeHash = 0xF2AC90CB310D0AC8UL,
+            Model126TetherHash = 0x302E1E5058146B15UL, Model126TumbleHash = 0x92DCA2C0F7D3E8A4UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -2486,6 +2495,7 @@ namespace Fpv450.Sim.Tests
             Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout));
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
+            Model124Sheet(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2746,6 +2756,7 @@ namespace Fpv450.Sim.Tests
             Scales(setup, heightScaled ?? (olderLine ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
+            Model124Sheet(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2845,6 +2856,7 @@ namespace Fpv450.Sim.Tests
             Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
+            Model124Sheet(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -2931,6 +2943,7 @@ namespace Fpv450.Sim.Tests
             Model123Packs(setup, layout);
             Model124Esc(setup, layout);
             Model119Plant(setup, layout);
+            Model124Sheet(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
@@ -3120,6 +3133,91 @@ namespace Fpv450.Sim.Tests
             return -1;
         }
 
+        /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:
+        /// Model124Layout and every older one) flies two blades a prop, so each kept audit stays bit for bit; the current pins fly
+        /// drone.json's three over the whole record. The audit of model 126 against 124 is
+        /// GoldenFlightTests.WithTheTwoBladeSheetEachGoldenIsModel124s.</summary>
+        public static void Model124Sheet(FlightSetup setup, int layout)
+        {
+            if (layout < Model126Layout) WithTheTwoBladeSheet(setup);
+        }
+
+        /// <summary>Model 124's two-blade sheet in place of drone.json's three blades (the known-wrong of model 126): two blades a prop
+        /// in the damaged rotor, the strikes, the resting blades, the pitch draws and the flapping, model 119's 16 g prop's sections on
+        /// the 4.5-inch helix and APC's fit of α_L0 and c_d0 (RotorFlappingSpec's own). The flapping's and the interference's chords go
+        /// back to the law in code that every model to 124 flew, on any drone's file; an older drone's file keeps its own two
+        /// blades.</summary>
+        public static void WithTheTwoBladeSheet(FlightSetup setup)
+        {
+            if (setup.Flapping != null) TwoBladeChords(setup.Flapping.Stations, setup.Flapping.Chords);
+            if (setup.Interference != null) TwoBladeChords(setup.Interference.Stations, setup.Interference.Chords);
+            PropulsionSpec propulsion = setup.Propulsion;
+            if (propulsion == null || propulsion.Props.Blades != 3) return;
+            propulsion.Props.Blades = 2;
+            propulsion.Props.Pitch = 0.1143;
+            PropBlade three = propulsion.Rotor?.Blade, two = null;
+            if (three != null)
+            {
+                two = new PropBlade
+                {
+                    Stations = three.Stations, Chord = TwoBladeChord, Thickness = TwoBladeThickness, SectionAngle = TwoBladeAngle, Fill = three.Fill,
+                    HubDiameter = 0.019, HubThickness = 0.008, HubBore = 0.005, Conditioned = three.Conditioned, Density = three.Density,
+                    FlexuralModulus = three.FlexuralModulus, FlexuralStrength = three.FlexuralStrength, CrushStrength = three.CrushStrength,
+                    FractureEnergy = three.FractureEnergy, ProportionalLimit = three.ProportionalLimit, Hardness = three.Hardness,
+                };
+                propulsion.Rotor = new DamagedRotorSpec { Blade = two };
+            }
+            if (setup.Asymmetry != null) setup.Asymmetry.Blades = 2;
+            if (setup.Flapping != null)
+            {
+                RotorFlappingSpec f = setup.Flapping, sections = new RotorFlappingSpec();
+                double prop = 0; // the flown prop part's, for a drone without its blade table (BuildFlapping's uniform rod)
+                for (int k = 0; setup.Mass != null && k < setup.Mass.PartCount; k++)
+                    if (setup.Mass.Part(k).Name == "prop_rr") prop = setup.Mass.Part(k).Mass;
+                f.Blades = 2;
+                f.BladeInertia = two != null ? two.BladeInertia(f.Radius) : prop / 2 * f.Radius * f.Radius / 3;
+                f.ZeroLiftAngle = sections.ZeroLiftAngle;
+                f.ProfileDrag = sections.ProfileDrag;
+                for (int k = 0; k < f.Stations.Length; k++) f.Angles[k] = f.HelixAngle(0.1143, f.Stations[k]);
+            }
+            if (setup.Contacts == null || two == null) return;
+            // DroneSpec.AddBlades' shapes of blades 0 and 1, each segment as thick as the two-blade sheet's.
+            var shapes = new System.Collections.Generic.List<ContactShape>();
+            var seen = new int[4];
+            double[] ends = ContactSpec.BladeSegmentEnds;
+            foreach (ContactShape shape in setup.Contacts.Shapes)
+            {
+                ContactShape kept = shape;
+                if (shape.Role == ContactRole.Blade)
+                {
+                    int n = seen[shape.Corner]++, segment = n / 2 % ends.Length;
+                    if (n >= 2 * 2 * ends.Length) continue;
+                    double from = segment == 0 ? two.Stations[0] - two.Span / 2 : ends[segment - 1];
+                    kept.Radius = 0;
+                    for (int k = 0; k < two.Stations.Length; k++)
+                        if (two.Stations[k] + two.Span / 2 > from && two.Stations[k] - two.Span / 2 < ends[segment]) kept.Radius = DetMath.Max(kept.Radius, two.Thickness[k] / 2);
+                    if (segment == ends.Length - 1) setup.Contacts.BladeRestSpeed = kept.Radius / (propulsion.Props.Diameter / 2 * FlightCore.Dt);
+                }
+                shapes.Add(kept);
+            }
+            setup.Contacts.Shapes = shapes.ToArray();
+        }
+
+        // The chord law of the two-blade sheet at a spec's stations: 18 mm at 0.1 R, 26 mm at 0.3 R, 8 mm at the tip.
+        static void TwoBladeChords(double[] stations, double[] chords)
+        {
+            for (int k = 0; k < chords.Length; k++)
+            {
+                double x = stations[k];
+                chords[k] = x < 0.3 ? 0.018 + (x - 0.1) / 0.2 * 0.008 : 0.026 - (x - 0.3) / 0.7 * 0.018;
+            }
+        }
+
+        // Model 124's props.blade: chord_m, thickness_m and section_angle_rad at the 40 stations (its fill and material are drone.json's still).
+        static readonly double[] TwoBladeChord = { 0.01845, 0.01935, 0.02025, 0.02115, 0.02205, 0.02295, 0.02385, 0.02475, 0.02565, 0.0256464, 0.0250679, 0.0244893, 0.0239107, 0.0233321, 0.0227536, 0.022175, 0.0215964, 0.0210179, 0.0204393, 0.0198607, 0.0192821, 0.0187036, 0.018125, 0.0175464, 0.0169679, 0.0163893, 0.0158107, 0.0152321, 0.0146536, 0.014075, 0.0134964, 0.0129179, 0.0123393, 0.0117607, 0.0111821, 0.0106036, 0.010025, 0.0094464, 0.0088679, 0.0082893 };
+        static readonly double[] TwoBladeThickness = { 0.0054041, 0.0053733, 0.0053152, 0.0052296, 0.0051167, 0.0049764, 0.0048087, 0.0046137, 0.0043912, 0.0042162, 0.0040847, 0.003955, 0.0038269, 0.0037005, 0.0035758, 0.0034527, 0.0033313, 0.0032116, 0.0030936, 0.0029773, 0.0028626, 0.0027496, 0.0026383, 0.0025286, 0.0024207, 0.0023144, 0.0022098, 0.0021068, 0.0020056, 0.001906, 0.0018081, 0.0017119, 0.0016173, 0.0015244, 0.0014332, 0.0013437, 0.0012559, 0.0011697, 0.0010852, 0.0010024 };
+        static readonly double[] TwoBladeAngle = { 0.910443, 0.819644, 0.741983, 0.675557, 0.618568, 0.569438, 0.526842, 0.489685, 0.457074, 0.428279, 0.40271, 0.37988, 0.359393, 0.34092, 0.32419, 0.308974, 0.295083, 0.282354, 0.270653, 0.259862, 0.249881, 0.240624, 0.232016, 0.223993, 0.216498, 0.209481, 0.202899, 0.196712, 0.190888, 0.185394, 0.180204, 0.175294, 0.170642, 0.166229, 0.162036, 0.158047, 0.154249, 0.150627, 0.147171, 0.143868 };
+
         /// <summary>drone.json's k_T since model 121, N/(rad/s)²: what marks its plant.</summary>
         public const double Model121ThrustCoefficient = 2.136e-5;
 
@@ -3168,14 +3266,14 @@ namespace Fpv450.Sim.Tests
             if (layout < Model123Layout) setup.Gyro = null;
         }
 
-        /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of LogFormat.StepSize (Model124Layout and
+        /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of LogFormat.StepSize (Model126Layout and
         /// every older one) flies it (WithModel124sEsc), so each kept audit stays bit for bit; the current pins fly the firmware's rules.</summary>
         public static void Model124Esc(FlightSetup setup, int layout)
         {
             if (layout < LogFormat.StepSize) WithModel124sEsc(setup);
         }
 
-        /// <summary>The setup's ESCs as model 124 flew them: no power rules (PropulsionSpec.Esc null), and drone.json's disarm rule then,
+        /// <summary>The setup's ESCs as models 124 to 126 flew them: no power rules (PropulsionSpec.Esc null), and drone.json's disarm rule then,
         /// BLHeli_S's, where D-183 has Bluejay's.</summary>
         public static void WithModel124sEsc(FlightSetup setup)
         {
@@ -3189,8 +3287,8 @@ namespace Fpv450.Sim.Tests
                 if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
         }
 
-        /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of Model124Layout
-        /// (Model123Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
+        /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of model 124's
+        /// (Model124Layout; Model123Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
         /// n_s·R/n_p), so each kept audit stays bit for bit; the current pins fly drone.json's cells over the whole record.</summary>
         public static void Model123Packs(FlightSetup setup, int layout)
         {

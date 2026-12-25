@@ -21,7 +21,7 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 5. **G2, the groove** (the note's section 2.2): a pass carves ΔV = d_n·Σh_k·Δx_k + d_t·Σh_k·Δr_k + |d_a|·A_seg, held to the whole segment's volume, d the hub's motion past the groove's envelope in the frame the groove opened in (*derived*, first order in the motion over R). Its work is design 5's on ΔV.
 6. **The winding's failure** (the note's section 5.2): a coil shorts where the windings' mean plus the motor's hot-spot margin passes the cut-through (300 °C, *published*); the class rating (220 °C, *published*, a 20,000-hour index) shorts nothing.
 7. **Randomness.** Two new named streams, each a bounded draw of a physical parameter, logged: `soil.cohesion`, × (1 + δ) within ±30 % once a groove (*assumed*); `motor.winding_hot_spot`, 5–25 K once a motor (*assumed* about a recalled 15 K). Nothing about a stall or a pass's outcome is drawn.
-8. **Logged.** The ESC's mode a rotor each step and an event for each failed start and for the stop (format 76, header tag 49 for the firmware's constants); the groove's depth and strength a rotor (the next format, header tag 51); the hot-spot margin in the header (tag 50); a winding past its class rating, once, as an event.
+8. **Logged.** The ESC's mode a rotor each step and an event for each failed start and for the stop (format 77, header tag 49 for the firmware's constants); the groove's depth and strength a rotor (the next format, header tag 51); the hot-spot margin in the header (tag 50); a winding past its class rating, once, as an event.
 9. **Known-wrongs.** Each unit keeps a switch that flies model 124's law, and its tests fail on it.
 
 ## Risks / Trade-offs

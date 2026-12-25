@@ -64,7 +64,7 @@ namespace Fpv450.Sim.Tests
             + ", 'body_center_of_pressure_m': " + L("[0, -0.05, 0]") + ", 'drag_coefficient': " + L("0.9") + "}}"
         ).Replace('\'', '"');
 
-        // The repository's file is p5-drone's researched drone (task 1.2): letter T's 2-blade props, the 3115 900 KV
+        // The repository's file is p5-drone's researched drone (task 1.2): letter T's three-blade props, the 3115 900 KV
         // motors, two 6S2P packs of 5 Ah cells in parallel (the pilot's 6S4P, 20 Ah), the legs-off build.
         [Test]
         public void TheRepositoryFileIsTheResearchedDrone()
@@ -72,7 +72,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             Assert.That(spec.Bootstrap, Is.False, "p5-drone's file replaces the bootstrap");
             Assert.That(spec.Name, Is.EqualTo("Svinoriz 10 Opto"));
-            Assert.That(spec.Props.Blades, Is.EqualTo(2), "letter T's props");
+            Assert.That(spec.Props.Blades, Is.EqualTo(3), "letter T's props (D-174)");
             Assert.That(spec.Props.Diameter, Is.EqualTo(0.254));
             double ah = 0;
             foreach (DronePack pack in spec.Packs)
@@ -239,10 +239,10 @@ namespace Fpv450.Sim.Tests
 
         // p7f-damage 1.1b, "The blade's tables are labelled and add up": drone.json's props.blade and motors[].internals
         // read, every value with its label and its note (the loader refuses one without); the blades and the hub weigh the
-        // sheet's own prop, 16 g, within 0.1 g (the prop parts are the three-blade 23.3 g since model 121, D-174; the sheet stays
-        // the two-blade prop's, props.blade.prop_mass_kg, until w27-pilot-flight 1.3d's part 2); scaled to the flown prop's mass
-        // and with the bell they turn inside the rotor inertia's ±30 % band; and a copy without one material value, without a
-        // note, with a blade of the wrong mass or with the sheet's prop not its blades' is refused, naming the field.
+        // flown prop's 23.3 g within 0.1 g (w27-pilot-flight 1.3d; the hand's 23.30 g, blade_sheet3.py section 4), and with the bell
+        // they turn inside the rotor inertia's ±30 % band; its sections carry the fit to the props' static thrust and torque; and a
+        // copy without one material value, without a note, with a blade of the wrong mass, with the two-blade sheet's own mass or
+        // with a fourth blade is refused, naming the field.
         [Test]
         public void TheBladesTablesAreLabelledAndAddUp()
         {
@@ -253,19 +253,19 @@ namespace Fpv450.Sim.Tests
             Assert.That(b.Stations.Length, Is.EqualTo(40));
             Assert.That(b.Conditioned, Is.True, "the in-service blade's material");
 
-            double radius = spec.Props.Diameter / 2, prop = spec.Parts[spec.PartIndex("prop_rr")].Mass, sheet = 0.016;
+            double radius = spec.Props.Diameter / 2, prop = spec.Parts[spec.PartIndex("prop_rr")].Mass;
             Assert.That(prop, Is.EqualTo(0.0233), "the three-blade prop (D-174)");
-            Assert.That(spec.Props.Blades * b.BladeMass(radius) + b.HubMass, Is.EqualTo(sheet).Within(1e-4), "the blades and the hub");
+            Assert.That(spec.Props.Blades * b.BladeMass(radius) + b.HubMass, Is.EqualTo(0.0233).Within(1e-4), "the blades and the hub");
+            Assert.That((spec.ZeroLiftAngle, spec.ProfileDrag), Is.EqualTo(((double?)-0.1286, (double?)0.066)), "the sections' fit (blade_sheet3.py section 1)");
             // The rotor's inertia (8.0e-5 kg·m², ±30 %) is the prop's and the bell's, about 35 g of magnets and can at 17 mm
-            // (rotor_inertia_kg_m2's note): the sheet's blades and hub scaled to the flown prop's mass (m·D², one diameter) with
-            // that bell are inside its band.
+            // (rotor_inertia_kg_m2's note): the sheet's blades and hub (the hand's 7.46e-5) with that bell are inside its band.
             double rotor = spec.Motors[0].RotorInertia, bell = 0.035 * 0.017 * 0.017;
-            Assert.That(b.Inertia(radius, spec.Props.Blades) * prop / sheet + bell, Is.InRange(0.7 * rotor, 1.3 * rotor));
+            Assert.That(b.Inertia(radius, spec.Props.Blades) + bell, Is.InRange(0.7 * rotor, 1.3 * rotor));
             foreach (MotorInternals m in spec.Internals) Assert.That(m, Is.EqualTo(spec.Internals[0]), "the four motors alike");
             Assert.That(spec.Internals[0].BearingStaticRating, Is.EqualTo(276), "the 685ZZ's C0r");
 
             // Each case edits the first line that starts with its key: drops it, drops its note, thickens the root station by
-            // 4 mm (0.4 g on the two blades), or gives the sheet the flown prop's mass.
+            // 4 mm (0.5 g on the three blades), gives the sheet a mass of its own (model 124's field), or a prop a fourth blade.
             string text = RepositoryDrone.Text().Replace("\r\n", "\n");
             foreach ((string key, Func<string, string> edit, string expected) in new (string, Func<string, string>, string)[]
                      {
@@ -273,8 +273,9 @@ namespace Fpv450.Sim.Tests
                          ("        \"gap_m\": ", line => "", "motors[0] (rear right).internals.gap_m: missing"),
                          ("      \"hardness_pa\": ", line => line.Substring(0, line.IndexOf(", \"note\"", StringComparison.Ordinal)) + "},\n",
                              "props.blade.hardness_pa.note: missing"),
-                         ("      \"thickness_m\": ", line => line.Replace("0.0054041", "0.0094041"), "props.blade.thickness_m: the blades and the hub weigh"),
-                         ("      \"prop_mass_kg\": ", line => line.Replace("\"value\": 0.016,", "\"value\": 0.0233,"), "not the sheet's prop_mass_kg 23"),
+                         ("      \"thickness_m\": ", line => line.Replace("0.0055361", "0.0095361"), "props.blade.thickness_m: the blades and the hub weigh"),
+                         ("      \"profile_drag\": ", line => line.Replace("profile_drag", "prop_mass_kg"), "props.blade.prop_mass_kg"),
+                         ("    \"blades\": ", line => line.Replace("\"value\": 3,", "\"value\": 4,"), "props.blades: the step's record has slots for 3 blades a prop"),
                      })
             {
                 int at = text.IndexOf("\n" + key, StringComparison.Ordinal) + 1, end = text.IndexOf('\n', at) + 1;
@@ -286,8 +287,9 @@ namespace Fpv450.Sim.Tests
         }
 
         // p7f-damage 1.1b, "A new blade is whole", the tables' half (the blade's state, each tip at 1 and every chord share at
-        // 1, comes with 1.2's BladeState): the file's blade runs from 0.1 R to the tip, with the sheet's chord at every station
-        // (the law the flapping flies) and the pitch's helix with no set.
+        // 1, comes with 1.2's BladeState): the file's blade runs from 0.1 R to the tip, with letter T's chord at every station and
+        // the pitch's helix with no set; the flapping's 19 stations read that chord (w27-pilot-flight 1.3d; model 124 flew the
+        // two-blade law, 26 mm at 0.3 R, there).
         [Test]
         public void ANewBladeIsWhole()
         {
@@ -299,10 +301,13 @@ namespace Fpv450.Sim.Tests
             RotorFlappingSpec f = spec.BuildFlapping();
             for (int k = 0; k <= last; k++)
             {
-                double x = b.Stations[k], chord = x < 0.3 ? 0.018 + (x - 0.1) / 0.2 * 0.008 : 0.026 - (x - 0.3) / 0.7 * 0.018;
-                Assert.That(b.Chord[k], Is.EqualTo(chord).Within(1e-7), "the sheet's chord at station " + k);
+                double x = b.Stations[k];
+                Assert.That(b.Chord[k], Is.EqualTo(DamageTests.Planform(x)).Within(1e-7), "letter T's chord at station " + k);
                 Assert.That(b.SectionAngle[k], Is.EqualTo(f.HelixAngle(spec.Props.Pitch, x) + f.ZeroLiftAngle).Within(1e-6), "the helix, no set, at station " + k);
             }
+            Assert.That(spec.Props.Pitch, Is.EqualTo(0.127), "the flown prop's 5 inches");
+            for (int k = 0; k < f.Stations.Length - 1; k++)
+                Assert.That(f.Chords[k], Is.EqualTo(DamageTests.Planform(f.Stations[k])).Within(1.5e-4), "the flapping's chord at " + f.Stations[k]);
         }
 
         // ---- w24-flight-fixes 1.2 (D-148, D-086): the canister as photo W hangs it, the balance on the rotors' centre ----

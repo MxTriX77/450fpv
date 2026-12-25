@@ -14,11 +14,13 @@ namespace Fpv450.Sim.Flight
         /// <summary>The sections' lift slope, per rad: 5.7 (assumed, RotorFlappingSpec's).</summary>
         public double LiftSlope = 5.7;
 
-        /// <summary>The sections' zero-lift angle, rad: −6.3° (derived: p7c-wind 1.6's fit, RotorFlappingSpec's).</summary>
+        /// <summary>The sections' zero-lift angle, rad: −6.3° (derived: p7c-wind 1.6's fit, RotorFlappingSpec's), or the drone file's
+        /// own fit (DroneSpec.ZeroLiftAngle).</summary>
         public double ZeroLiftAngle = -0.10995574287564276;
 
         /// <summary>The sections' profile drag coefficient c_d0: 0.049 (derived: p7c-wind 1.6 fitted it with α_L0 so the same
-        /// elements give APC's published static 12.43 N and κ 0.0144 m at 9000 rpm; drone.json's h_force note).</summary>
+        /// elements give APC's published static 12.43 N and κ 0.0144 m at 9000 rpm; drone.json's h_force note), or the drone file's
+        /// own fit (DroneSpec.ProfileDrag).</summary>
         public double ProfileDrag = 0.049;
 
         public DamagedRotorSpec Clone() => (DamagedRotorSpec)MemberwiseClone();
@@ -69,7 +71,7 @@ namespace Fpv450.Sim.Flight
         readonly double[] _etaT, _etaQ, _momentP, _momentQ, _forceP, _forceQ;
         readonly double[] _thrustShare, _thrustArm, _torqueShare, _dragPerTorque;
         readonly double[] _ctb, _ctbx, _cqb, _cqbx;
-        readonly double[] _stationThrust, _stationTorque; // the blades' dC_T and dC_Q per station (both blades) at J's first point
+        readonly double[] _stationThrust, _stationTorque; // the blades' dC_T and dC_Q per station (all of them) at J's first point
         readonly double[] _intactThrust, _intactTorque;   // the intact sheet blade's
 
         /// <summary>A rotor of spec's blades on a prop of this radius and blade count, turning with reaction sign spin

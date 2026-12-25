@@ -88,7 +88,7 @@ namespace Fpv450.Sim.Tests
         static double Bemt(double[] tips, double[][] shares, double[] pitches, double[] x, double[] c, double[] th, double h, double radius,
             double lambdaC, out double cq, double[] bladeCt, double[] bladeCtx)
         {
-            const double a = 5.7, cd0 = 0.049;
+            const double a = 5.7, cd0 = 0.066; // props.blade's profile_drag (blade_sheet3.py's fit)
             int nb = tips.Length;
             double ct = 0;
             cq = 0;
@@ -128,8 +128,9 @@ namespace Fpv450.Sim.Tests
             return ct;
         }
 
-        // The sheet's blade at n stations from 0.1 R to the tip (the middles of equal spans): the chord law (18 mm at 0.1 R,
-        // 26 mm at 0.3 R, 8 mm at the tip) and the 4.5-inch helix over the zero-lift line, from the laws themselves.
+        // The sheet's blade at n stations from 0.1 R to the tip (the middles of equal spans): the chord law (letter T's planform, linear
+        // between its points, then its pointed tip: docs/object-sheets/drone.md, prop.planform) and the 5-inch helix over the zero-lift
+        // line, from the laws themselves.
         static void Sheet(int n, out double[] x, out double[] c, out double[] th, out double h)
         {
             DroneSpec spec = RepositoryDrone.Spec();
@@ -142,9 +143,23 @@ namespace Fpv450.Sim.Tests
             {
                 double r = 0.1 + (k + 0.5) * h;
                 x[k] = r;
-                c[k] = r < 0.3 ? 0.018 + (r - 0.1) / 0.2 * 0.008 : 0.026 - (r - 0.3) / 0.7 * 0.018;
+                c[k] = Planform(r);
                 th[k] = f.HelixAngle(spec.Props.Pitch, r);
             }
+        }
+
+        // Letter T's planform: chord (m) at r/R; past 0.94 R the trailing edge straight into the apex, the leading edge a quarter ellipse.
+        internal static double Planform(double r)
+        {
+            double[] x = { 0.10, 0.35, 0.45, 0.55, 0.72, 0.85, 0.94 }, c = { 0.016, 0.023, 0.023, 0.020, 0.0165, 0.013, 0.009 };
+            if (r > 0.94)
+            {
+                double u = (r - 0.94) / 0.06;
+                return 0.0045 * (Math.Sqrt(1 - u * u) + 1 - u);
+            }
+            int k = 0;
+            while (r > x[k + 1]) k++;
+            return c[k] + (r - x[k]) * (c[k + 1] - c[k]) / (x[k + 1] - x[k]);
         }
 
         // The file's 40 stations, their chord and their angle over the zero-lift line.
@@ -158,9 +173,10 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < x.Length; k++) th[k] = b.SectionAngle[k] - RepositoryDrone.Spec().BuildRotor().ZeroLiftAngle;
         }
 
-        // "A trimmed blade loses thrust from its outer span": one blade trimmed by 5, 12.7 and 25 mm and both by 5 mm, at 9000
+        // "A trimmed blade loses thrust from its outer span": one blade trimmed by 5, 12.7 and 25 mm and all three by 5 mm, at 9000
         // rpm in still air: the rotor's thrust ratio is the BEMT's integral within 1e-9 relative, the loss passes the span's
-        // removed share, a 5 mm one-blade trim costs 2–5 %, and 160 stations agree with the 40-station tables within 0.5 % of
+        // removed share, a 5 mm one-blade trim costs 1.3–3.3 % (one blade of three: two thirds of the two-blade prop's 2–5 %; the
+        // hand's 1.75 %, blade_sheet3.py section 3), and 160 stations agree with the 40-station tables within 0.5 % of
         // the thrust at 6000, 9000 and 13 000 rpm (the BEMT's ratios have no Reynolds number, so the design's 9000 rpm reference
         // holds at every speed; the 160 stations are the sheet's laws themselves, not the table). The known-wrong, a loss in
         // proportion to the span removed, fails "more than the span's share" by construction.
@@ -172,32 +188,32 @@ namespace Fpv450.Sim.Tests
             At(p, Rpm9000, out Corners sound, out _);
             Table(out double[] x40, out double[] c40, out double[] th40, out double h40);
             Sheet(160, out double[] x160, out double[] c160, out double[] th160, out double h160);
-            var ct2 = new double[2];
-            var ctx2 = new double[2];
-            double intact40 = Bemt(new[] { 1.0, 1.0 }, null, new double[2], x40, c40, th40, h40, radius, 0, out double cqIntact, ct2, ctx2);
-            double intact160 = Bemt(new[] { 1.0, 1.0 }, null, new double[2], x160, c160, th160, h160, radius, 0, out _, ct2, ctx2);
+            var ct3 = new double[3];
+            var ctx3 = new double[3];
+            double intact40 = Bemt(new[] { 1.0, 1, 1 }, null, new double[3], x40, c40, th40, h40, radius, 0, out double cqIntact, ct3, ctx3);
+            double intact160 = Bemt(new[] { 1.0, 1, 1 }, null, new double[3], x160, c160, th160, h160, radius, 0, out _, ct3, ctx3);
             double area = Math.PI * radius * radius, tip = Rpm9000 * radius;
-            TestContext.Out.WriteLine($"intact sheet blade at 9000 rpm: {intact40 * 1.225 * area * tip * tip:F3} N (APC 12.43), κ {cqIntact * radius / intact40:F5} m (0.0144); 160 stations {intact160 * 1.225 * area * tip * tip:F3} N");
+            TestContext.Out.WriteLine($"intact sheet blade at 9000 rpm: {intact40 * 1.225 * area * tip * tip:F3} N (the tables' 18.97), κ {cqIntact * radius / intact40:F5} m (0.01787); 160 stations {intact160 * 1.225 * area * tip * tip:F3} N");
             foreach ((double[] cut, string name) in new[]
                      {
-                         (new[] { 0.005, 0 }, "5 mm off one blade"), (new[] { 0.0127, 0 }, "12.7 mm off one blade"),
-                         (new[] { 0.025, 0 }, "25 mm off one blade"), (new[] { 0.005, 0.005 }, "5 mm off both"),
+                         (new[] { 0.005, 0, 0 }, "5 mm off one blade"), (new[] { 0.0127, 0, 0 }, "12.7 mm off one blade"),
+                         (new[] { 0.025, 0, 0 }, "25 mm off one blade"), (new[] { 0.005, 0.005, 0.005 }, "5 mm off all three"),
                      })
             {
                 p = Sound(out _);
                 DamagedRotor r = p.Rotor(0);
-                double[] tips = { 1 - cut[0] / radius, 1 - cut[1] / radius };
-                for (int b = 0; b < 2; b++) r.Blade(b).Trim(tips[b]);
+                double[] tips = { 1 - cut[0] / radius, 1 - cut[1] / radius, 1 - cut[2] / radius };
+                for (int b = 0; b < 3; b++) r.Blade(b).Trim(tips[b]);
                 p.Rebuild(0);
                 At(p, Rpm9000, out Corners trimmed, out _);
                 double ratio = trimmed[0] / sound[0];
-                double bemt = Bemt(tips, null, new double[2], x40, c40, th40, h40, radius, 0, out _, ct2, ctx2) / intact40;
-                double share = (cut[0] + cut[1]) / (2 * 0.9 * radius);
+                double bemt = Bemt(tips, null, new double[3], x40, c40, th40, h40, radius, 0, out _, ct3, ctx3) / intact40;
+                double share = (cut[0] + cut[1] + cut[2]) / (3 * 0.9 * radius);
                 TestContext.Out.WriteLine($"{name}: thrust ratio {ratio:F5} (BEMT {bemt:F5}), loss {1 - ratio:P2} against the span's {share:P2}");
                 Assert.That(ratio, Is.EqualTo(bemt).Within(1e-9 * bemt), name + ": the BEMT's integral");
                 Assert.That(1 - ratio, Is.GreaterThan(share), name + ": more than the span's share");
-                if (name == "5 mm off one blade") Assert.That(1 - ratio, Is.InRange(0.02, 0.05), name);
-                double fine = Bemt(tips, null, new double[2], x160, c160, th160, h160, radius, 0, out _, ct2, ctx2) / intact160;
+                if (name == "5 mm off one blade") Assert.That(1 - ratio, Is.InRange(0.013, 0.033), name);
+                double fine = Bemt(tips, null, new double[3], x160, c160, th160, h160, radius, 0, out _, ct3, ctx3) / intact160;
                 var whole = Sound(out _);
                 foreach (double rpm in new[] { 6000.0, 9000, 13000 })
                 {
@@ -214,8 +230,8 @@ namespace Fpv450.Sim.Tests
         // "The intact blade is the published table": a rotor with its blades as elements, sound and without pitch offsets, is
         // the published table bit for bit at every speed and inflow (it skips the blades' path); the powered golden flown so keeps
         // model 26's bits (GoldenFlightTests.WithThePitchOffAndTheRodsInertiaEachGoldenIsModel26s). The known-wrong, the blade
-        // elements' own thrust in place of the table, misses APC's published 12.43 N at 9000 rpm by about 14 % (the BEMT's tip
-        // loss and annular inflow on p7c-wind 1.6's sections, which were fitted with a uniform inflow).
+        // elements' own thrust in place of the table, misses the tables' 18.97 N at 9000 rpm by 8.8 % (the hand's 17.31 N,
+        // blade_sheet3.py section 3: the BEMT's tip loss and annular inflow on sections fitted with a uniform inflow).
         [Test]
         public void TheIntactBladeIsThePublishedTable()
         {
@@ -242,21 +258,26 @@ namespace Fpv450.Sim.Tests
             Assert.That(Math.Abs(bemt / table[0] - 1), Is.GreaterThan(0.05), "the known-wrong is not the published table");
         }
 
-        // "The trimmed prop is bracketed by the published diameters": both blades trimmed to 0.9 R at 6000, 9000 and 12 000 rpm in
-        // still air thrust between APC's 9x4.5MR (the nearest smaller MR of the same pitch, PER3_9x45MR.dat's static rows,
-        // published) and the 10x4.5MR's table (drone.json's): a 9-inch cut keeps the 10-inch blade's wider tip. The known-wrong, the
-        // trimmed prop as a 10x4.5MR scaled to 9 inches by the affinity law (thrust ∝ D⁴ at the same C_T), falls below the 9x4.5MR.
+        // "The trimmed prop is bracketed by the published diameters": all three blades trimmed to 0.9 R at 6000, 9000 and 12 000 rpm in
+        // still air thrust between a 9-inch prop of the same pitch and the 10-inch's table (drone.json's): a 9-inch cut keeps the
+        // 10-inch blade's wider tip. The 9-inch, derived for three blades: no maker's three-blade 9-inch of the pitch has a static
+        // table, so it is the 10-inch's thrust by the diameter's own effect in one family of one pitch, published: APC's 9x4.5MR over
+        // its 10x4.5MR at the same rpm (PER3_9x45MR.dat's and PER3_10x45MR.dat's static rows, two blades), 3.859/5.473, 8.746/12.431
+        // and 15.706/22.391 N, times 1.0032, the blade count's part in that ratio (the pitch per diameter the smaller prop gains lifts
+        // three blades 8.82 % and two 8.47 %; blade_sheet3.py section 3). The hand's trim is 0.8363 of the whole prop's thrust. The
+        // known-wrong, the trimmed prop scaled to 9 inches by the affinity law (thrust ∝ D⁴ at the same C_T, 0.6561), falls below it.
         [Test]
         public void TheTrimmedPropIsBracketedByThePublishedDiameters()
         {
             Propulsion p = Sound(out _);
-            for (int b = 0; b < 2; b++) p.Rotor(0).Blade(b).Trim(0.9);
+            for (int b = 0; b < 3; b++) p.Rotor(0).Blade(b).Trim(0.9);
             p.Rebuild(0);
-            foreach ((double rpm, double nine) in new[] { (6000.0, 3.859), (9000.0, 8.746), (12000.0, 15.706) })
+            foreach ((double rpm, double apc9, double apc10) in new[] { (6000.0, 3.859, 5.473), (9000.0, 8.746, 12.431), (12000.0, 15.706, 22.391) })
             {
                 At(p, rpm * TwoPi / 60, out Corners t, out _);
-                double ten = t[1], trimmed = t[0], affinity = 0.9 * 0.9 * 0.9 * 0.9 * ten;
-                TestContext.Out.WriteLine($"{rpm:F0} rpm: 0.9 R trim {trimmed:F3} N between the 9x4.5MR's {nine:F3} and the 10x4.5MR's {ten:F3} (η {trimmed / ten:F4}); the known-wrong D⁴ scaling {affinity:F3} N");
+                double ten = t[1], nine = ten * apc9 / apc10 * 1.0032, trimmed = t[0], affinity = 0.9 * 0.9 * 0.9 * 0.9 * ten;
+                TestContext.Out.WriteLine($"{rpm:F0} rpm: 0.9 R trim {trimmed:F3} N between a 9-inch's {nine:F3} and the 10-inch's {ten:F3} (η {trimmed / ten:F4}); the known-wrong D⁴ scaling {affinity:F3} N");
+                Assert.That(trimmed / ten, Is.EqualTo(0.8363).Within(0.001), "the hand's trim at " + rpm + " rpm");
                 Assert.That(trimmed, Is.InRange(nine, ten), rpm + " rpm");
                 Assert.That(affinity, Is.LessThan(nine), "the known-wrong falls out of the bracket at " + rpm + " rpm");
             }
@@ -265,7 +286,7 @@ namespace Fpv450.Sim.Tests
         // "The loads follow their forms": a rotor with 12.7 mm off one blade, on the seed's factory draws (its unbalance and its
         // blades' pitch offsets), at 3000, 9000 and 15 000 rpm on a body held still: the hub's pull over a turn is U·ω² within
         // 1e-9 relative, U the lost material's first moment (from the blade's table, here) plus the factory draw; the hub moment
-        // is the blades' thrust times their centroids, T·R·(Σ dC_T,0·x − Σ dC_T,1·x)/C_T, within 1e-9 relative; every load turns
+        // is the blades' thrust times their centroids 120° apart, T·R·|Σ_b (Σ dC_T,b·x)·ê_b|/C_T, within 1e-9 relative; every load turns
         // with the rotor; on a sound prop with the factory draws off all vanish. The known-wrong, the factory unbalance alone (the
         // pull before 1.2), misses U·ω² by the lost mass's share.
         [Test]
@@ -295,15 +316,17 @@ namespace Fpv450.Sim.Tests
             Assert.That(-r.UnbalanceP, Is.EqualTo(first).Within(1e-12 * first), "the table's lost first moment");
 
             Table(out double[] x40, out double[] c40, out double[] th40, out _);
-            var ct2 = new double[2];
-            var ctx2 = new double[2];
-            double[] pitch = { draws.BladePitch[0], draws.BladePitch[1] };
-            double ct = Bemt(new[] { tipX, 1.0 }, null, pitch, x40, c40, th40, h, radius, 0, out _, ct2, ctx2);
+            var ct3 = new double[3];
+            var ctx3 = new double[3];
+            double[] pitch = { draws.BladePitch[0], draws.BladePitch[1], draws.BladePitch[2] };
+            double ct = Bemt(new[] { tipX, 1.0, 1.0 }, null, pitch, x40, c40, th40, h, radius, 0, out _, ct3, ctx3);
+            // Three vectors 120° apart: |a·ê_0 + b·ê_1 + c·ê_2|² = a² + b² + c² − ab − bc − ca.
+            double arm = Math.Sqrt(ctx3[0] * ctx3[0] + ctx3[1] * ctx3[1] + ctx3[2] * ctx3[2] - ctx3[0] * ctx3[1] - ctx3[1] * ctx3[2] - ctx3[2] * ctx3[0]);
             foreach (double rpm in new[] { 3000.0, 9000, 15000 })
             {
                 double w = rpm * TwoPi / 60;
                 At(p, w, out Corners thrust, out _);
-                double moment = Math.Abs(thrust[0] * radius * (ctx2[0] - ctx2[1]) / ct);
+                double moment = Math.Abs(thrust[0] * radius * arm / ct);
                 p.OneRevLoads(0, 0, w, out Double3 pull0, out Double3 drag0, out Double3 couple0);
                 double lostOnly = Math.Abs(first) * w * w;
                 for (int k = 0; k < 360; k++)
@@ -335,8 +358,8 @@ namespace Fpv450.Sim.Tests
         static Double3 Turned(Double3 v, double psi, double s) =>
             new Double3(v.X * Math.Cos(psi) - s * v.Z * Math.Sin(psi), 0, s * v.X * Math.Sin(psi) + v.Z * Math.Cos(psi));
 
-        // "The pitch draws cover their bounds": 10 000 seeds' eight draws lie within ±0.25° and reach both ends within 0.5 % of
-        // the bound; a flight's header lists its eight with the bound. The known-wrong, props without offsets (before 1.2),
+        // "The pitch draws cover their bounds": 10 000 seeds' twelve draws lie within ±0.25° and reach both ends within 0.5 % of
+        // the bound; a flight's header lists its twelve with the bound. The known-wrong, props without offsets (before 1.2),
         // reaches neither end.
         [Test]
         public void ThePitchDrawsCoverTheirBounds()
@@ -348,7 +371,7 @@ namespace Fpv450.Sim.Tests
             for (ulong seed = 1; seed <= 10000; seed++)
             {
                 double[] d = a.DrawFor(new FlightRandom(seed)).BladePitch;
-                Assert.That(d, Has.Length.EqualTo(8));
+                Assert.That(d, Has.Length.EqualTo(12), "four rotors' three blades");
                 foreach (double x in d)
                 {
                     Assert.That(x, Is.InRange(-bound, bound));
@@ -356,7 +379,7 @@ namespace Fpv450.Sim.Tests
                     hi = Math.Max(hi, x);
                 }
             }
-            TestContext.Out.WriteLine($"80 000 draws from {lo * 180 / Math.PI:F5}° to {hi * 180 / Math.PI:F5}° of ±0.25°");
+            TestContext.Out.WriteLine($"120 000 draws from {lo * 180 / Math.PI:F5}° to {hi * 180 / Math.PI:F5}° of ±0.25°");
             Assert.That(lo, Is.LessThan(-0.995 * bound));
             Assert.That(hi, Is.GreaterThan(0.995 * bound));
             Assert.That(0.0, Is.LessThan(0.995 * bound), "the known-wrong's offsets (all 0) reach no end");
@@ -372,7 +395,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(d.Value, Is.EqualTo(core.Draws.BladePitch[listed]), d.Parameter);
                 listed++;
             }
-            Assert.That(listed, Is.EqualTo(8), "the header's eight pitch draws");
+            Assert.That(listed, Is.EqualTo(12), "the header's twelve pitch draws");
         }
 
         // "A new blade is whole", the state's half (1.1b checked the tables): when a flight arms every blade's tip is at 1,
@@ -387,7 +410,7 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < 40; k++) core.Advance(GoldenFlights.PoweredStick(k));
             Assert.That(core.State.Armed, Is.True);
             for (int i = 0; i < 4; i++)
-                for (int b = 0; b < 2; b++)
+                for (int b = 0; b < 3; b++)
                 {
                     BladeState s = core.Propulsion.Rotor(i).Blade(b);
                     Assert.That(s.Whole, Is.True, "rotor " + i + " blade " + b);
@@ -395,7 +418,7 @@ namespace Fpv450.Sim.Tests
                     Assert.That(s.ChordShare, Is.All.EqualTo(1.0));
                     Assert.That(s.PitchSet, Is.All.EqualTo(0.0));
                     Assert.That(s.FlapSet, Is.All.EqualTo(0.0));
-                    Assert.That(s.FactoryPitch, Is.EqualTo(core.Draws.BladePitch[2 * i + b]), "the factory pitch is the draw");
+                    Assert.That(s.FactoryPitch, Is.EqualTo(core.Draws.BladePitch[3 * i + b]), "the factory pitch is the draw");
                     Assert.That(core.Propulsion.Rotor(i).LostMass, Is.EqualTo(0));
                 }
         }
@@ -429,10 +452,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A symmetric trim speeds its rotor up" (Pose et al. 2024's symmetric and one-tip findings): the drone hovers 10 s in
-        // still air with both blades of the rear right rotor trimmed by 10 mm, and with one: the symmetric trim's rotor spins at
+        // still air with all three blades of the rear right rotor trimmed by 10 mm, and with one: the symmetric trim's rotor spins at
         // least 2 % faster than the others and the camera's 50–200 Hz band stays within twice the sound drone's; the one-blade
         // trim lifts the band above the factory band's 99.5th percentile, its spectrum peaking within 2 % of that rotor's rate.
-        // The known-wrong, the one-blade trim's thrust loss with no 1/rev (both blades' pitch set down until the rotor loses as
+        // The known-wrong, the one-blade trim's thrust loss with no 1/rev (every blade's pitch set down until the rotor loses as
         // much, a rotor that is weaker but even), stays inside the factory band. Since model 72 (the arms in their plane) paired by
         // seed: seed 1's own sound hover sits at the 20 000 seeds' 99.5th percentile, so the known-wrong stays within 10 % of it.
         [Test]
@@ -440,23 +463,23 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = RepositoryDrone.Spec();
             DamageScenario.Result sound = DamageScenario.Hover(DamageScenario.Setup(spec, 1));
-            DamageScenario.Result both = DamageScenario.Hover(DamageScenario.Setup(spec, 1), DamageScenario.Trim(0, 0.010, 0.010));
+            DamageScenario.Result all = DamageScenario.Hover(DamageScenario.Setup(spec, 1), DamageScenario.Trim(0, 0.010, 0.010));
             DamageScenario.Result one = DamageScenario.Hover(DamageScenario.Setup(spec, 1), out FlightCore core, DamageScenario.Trim(0, 0.010), 0, true);
-            double others = (both.Speed[1] + both.Speed[2] + both.Speed[3]) / 3;
+            double others = (all.Speed[1] + all.Speed[2] + all.Speed[3]) / 3;
             double eta = core.Propulsion.Rotor(0).ThrustRatio(0);
             DamageScenario.Result even = DamageScenario.Hover(DamageScenario.Setup(spec, 1), Even(eta));
             TestContext.Out.WriteLine($"sound: band {sound.Band:E3} m/s², rotors {sound.Speed[0]:F1}/{sound.Speed[1]:F1}/{sound.Speed[2]:F1}/{sound.Speed[3]:F1} rad/s");
-            TestContext.Out.WriteLine($"both blades 10 mm: the rotor {both.Speed[0]:F1} rad/s against the others' {others:F1} (+{both.Speed[0] / others - 1:P2}), band {both.Band:E3} ({both.Band / sound.Band:F2} × sound)");
+            TestContext.Out.WriteLine($"all blades 10 mm: the rotor {all.Speed[0]:F1} rad/s against the others' {others:F1} (+{all.Speed[0] / others - 1:P2}), band {all.Band:E3} ({all.Band / sound.Band:F2} × sound)");
             TestContext.Out.WriteLine($"one blade 10 mm (η {eta:F4}): band {one.Band:E3} (the factory's 99.5 % {DamageScenario.FactoryBandHigh:E3}), peak {one.PeakHz:F1} Hz at the rotor's {one.RotorHz:F2} Hz");
             TestContext.Out.WriteLine($"known-wrong, the same loss even (no 1/rev): band {even.Band:E3}");
-            Assert.That(both.Speed[0], Is.GreaterThanOrEqualTo(1.02 * others), "the symmetric trim's rotor spins faster");
-            Assert.That(both.Band, Is.LessThanOrEqualTo(2 * sound.Band), "the symmetric trim adds little 1/rev");
+            Assert.That(all.Speed[0], Is.GreaterThanOrEqualTo(1.02 * others), "the symmetric trim's rotor spins faster");
+            Assert.That(all.Band, Is.LessThanOrEqualTo(2 * sound.Band), "the symmetric trim adds little 1/rev");
             Assert.That(one.Band, Is.GreaterThan(DamageScenario.FactoryBandHigh), "the one-blade trim's shake");
             Assert.That(one.PeakHz, Is.EqualTo(one.RotorHz).Within(0.02 * one.RotorHz), "at the damaged rotor's rate");
             Assert.That(even.Band, Is.LessThanOrEqualTo(1.1 * sound.Band), "the known-wrong stays at the same seed's sound hover");
         }
 
-        // The rear right rotor's two blades pitched down alike until its static thrust ratio is eta: a loss with no 1/rev.
+        // The rear right rotor's blades pitched down alike until its static thrust ratio is eta: a loss with no 1/rev.
         static Action<Propulsion> Even(double eta) => p =>
         {
             DamagedRotor r = p.Rotor(0);
@@ -464,7 +487,7 @@ namespace Fpv450.Sim.Tests
             for (int n = 0; n < 60; n++)
             {
                 double set = (lo + hi) / 2;
-                for (int b = 0; b < 2; b++)
+                for (int b = 0; b < r.Blades; b++)
                     for (int k = 0; k < r.Blade(b).PitchSet.Length; k++) r.Blade(b).PitchSet[k] = set;
                 p.Rebuild(0);
                 if (r.ThrustRatio(0) > eta) hi = set; else lo = set;
@@ -475,7 +498,7 @@ namespace Fpv450.Sim.Tests
         // 12.7 mm, on the builder's filter chain: the attitude's peak to peak over the second 5 s is under 2°, the gyro's 1/rev
         // after the chain (RPM notches, dynamic notches, lowpasses) is at least 10 times weaker than the body rate's before it,
         // and the camera's 50–200 Hz band is above the factory band's 99.5th percentile. The known-wrong, the same thrust loss
-        // with no 1/rev (both blades pitched down alike, a scripted loss), leaves the camera inside the factory band (since model
+        // with no 1/rev (every blade pitched down alike, a scripted loss), leaves the camera inside the factory band (since model
         // 72 paired by seed: within 10 % of the same seed's sound hover, which sits at the 99.5th percentile). The chain
         // without its notches is printed beside: its lowpasses alone take the 1/rev down about 13 times.
         [Test]

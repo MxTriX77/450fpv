@@ -137,7 +137,7 @@ One rotor milling dry crust 20 mm deep, the other three at the hover, the bus's 
 - **Stock BLHeli_S 16.7 has no bidirectional DShot.** On this MCU family it comes from Bluejay (open), or from BLHeli_M or JESC.
 - **So the firmware is Bluejay** (*derived*). Its current release is 0.21.0 (2024-07-19), whose defaults are flown: rpm power slope 9, startup power 1010–1020, temperature protection off.
 
-**Decided (D-183):** the ESC flies Bluejay 0.21.0's defaults, and `drone.json`'s `esc_disarm` is `bluejay` since model 126 (`blheli_s` to 125). The pilot's kit answer stands: the firmware is unknown to them and does not matter. Unit E builds both rule sets behind the one value. Bluejay 0.20's start is BLHeli_S's (9.8 %), and both are printed below.
+**Decided (D-183):** the ESC flies Bluejay 0.21.0's defaults, and `drone.json`'s `esc_disarm` is `bluejay` since model 127 (`blheli_s` to 126). The pilot's kit answer stands: the firmware is unknown to them and does not matter. Unit E builds both rule sets behind the one value. Bluejay 0.20's start is BLHeli_S's (9.8 %), and both are printed below.
 
 ### 3.2 The protections, each from its source
 

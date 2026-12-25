@@ -7,11 +7,11 @@ What a strike does to the props and motors and how the drone flies on afterwards
 ## ADDED Requirements
 
 ### Requirement: The blade's structure and state
-Each of the eight blades SHALL carry its own state along 40 stations from 0.1 R to its tip (the tip radius, the chord share left, the pitch and flap sets, the mass lost and its moments), built from `drone.json`'s `props.blade` block (the sheet's chord and thickness, the section angles, and the glass-filled nylon's density, flexural and crush strength, fracture energy, proportional limit and hardness, each labelled), with the two blades and the hub summing to the prop's published mass; every change SHALL be a logged `BladeDamaged` event naming its mode and its cause's strike.
+Each of the twelve blades (three a prop, D-174; eight until model 124) SHALL carry its own state along 40 stations from 0.1 R to its tip (the tip radius, the chord share left, the pitch and flap sets, the mass lost and its moments), built from `drone.json`'s `props.blade` block (the sheet's chord and thickness, the section angles, and the glass-filled nylon's density, flexural and crush strength, fracture energy, proportional limit and hardness, each labelled), with the three blades and the hub summing to the prop's published mass; every change SHALL be a logged `BladeDamaged` event naming its mode and its cause's strike.
 
 #### Scenario: The blade's tables are labelled and add up
 - **WHEN** `drone.json` is loaded with its `props.blade` block, and a copy without one material value
-- **THEN** every value carries a label and a rationale, the blades and the hub weigh the prop's 16 g within 0.1 g, the blade's inertia about the hub is within drone.json's rotor inertia band, and the copy is refused naming the missing field
+- **THEN** every value carries a label and a rationale, the blades and the hub weigh the prop's 23.3 g within 0.1 g, the blade's inertia about the hub is within drone.json's rotor inertia band, and the copy is refused naming the missing field
 
 #### Scenario: A new blade is whole
 - **WHEN** a flight arms
@@ -21,19 +21,19 @@ Each of the eight blades SHALL carry its own state along 40 stations from 0.1 R 
 A rotor's thrust and torque SHALL follow blade-element momentum theory on what is left of its blades (the chords, the tip radii with Sissingh's tip loss, the pitch sets), as ratios to the intact sheet blade on the published table's advance ratios, recomputed only when its blades change; a sound rotor without the factory pitch SHALL be exactly the published table.
 
 #### Scenario: A trimmed blade loses thrust from its outer span
-- **WHEN** one blade is trimmed by 5, 12.7 and 25 mm, and both blades by 5 mm, at 9000 rpm in still air
-- **THEN** the rotor's thrust ratio equals the BEMT's integral within 1e-9 relative, the loss is larger than the removed share of the span for every trim, a 5 mm one-blade trim costs between 2 and 5 % of the rotor's thrust, and a 160-station run agrees with the 40-station tables within 0.5 % of the thrust at 6000, 9000 and 13 000 rpm
+- **WHEN** one blade is trimmed by 5, 12.7 and 25 mm, and all three blades by 5 mm, at 9000 rpm in still air
+- **THEN** the rotor's thrust ratio equals the BEMT's integral within 1e-9 relative, the loss is larger than the removed share of the span for every trim, a 5 mm one-blade trim costs between 1.3 and 3.3 % of the rotor's thrust (one blade of three; 2 to 5 % on two), and a 160-station run agrees with the 40-station tables within 0.5 % of the thrust at 6000, 9000 and 13 000 rpm
 
 #### Scenario: The intact blade is the published table
 - **WHEN** a sound rotor with the factory pitch off flies the powered golden flight
 - **THEN** its thrust and torque are the published table's bit for bit and the golden keeps its bits
 
 #### Scenario: The trimmed prop is bracketed by the published diameters
-- **WHEN** both blades are trimmed to 0.9 R and run at 6000, 9000 and 12 000 rpm in still air
-- **THEN** the thrust lies between the nearest smaller MR prop's published static thrust and the 10x4.5MR's at each speed
+- **WHEN** all three blades are trimmed to 0.9 R and run at 6000, 9000 and 12 000 rpm in still air
+- **THEN** the thrust lies between a 9-inch prop's of the same pitch and the 10-inch table's at each speed, the 9-inch derived for three blades: the table's thrust times APC's published 9x4.5MR over 10x4.5MR at that speed (0.701–0.705) and the blade count's 1.003 in it (`tools/flightbench/handcalc/blade_sheet3.py`); the affinity law's D⁴, 0.656, is the known-wrong
 
 #### Scenario: A symmetric trim speeds its rotor up
-- **WHEN** the drone hovers 10 s in still air with both blades of one rotor trimmed by 10 mm, and again with one blade of that rotor trimmed by 10 mm
+- **WHEN** the drone hovers 10 s in still air with all three blades of one rotor trimmed by 10 mm, and again with one blade of that rotor trimmed by 10 mm
 - **THEN** with the symmetric trim the damaged rotor's hover speed is higher than the others' by at least 2 % and the camera's 50–200 Hz band stays within twice the sound drone's, while the one-blade trim raises that band above the factory band's 99.5th percentile, its spectrum peaking within 2 % of the damaged rotor's rotation rate (Pose et al. 2024's symmetric and one-tip findings)
 
 ### Requirement: The once-per-revolution loads
@@ -41,7 +41,7 @@ Each rotor SHALL pull its hub with the vector sum of its factory unbalance and i
 
 #### Scenario: The loads follow their forms
 - **WHEN** a rotor with 12.7 mm off one blade spins at 3000, 9000 and 15 000 rpm on a body held fixed
-- **THEN** the hub's in-plane force over a turn is U·ω² within 1e-9 relative, with U the lost mass's first moment plus the factory draw, the aerodynamic moment is the blades' thrust difference times their centroids within 1e-9 relative, both turn at the rotor's rate, and both vanish on a sound prop with the factory draws off
+- **THEN** the hub's in-plane force over a turn is U·ω² within 1e-9 relative, with U the lost mass's first moment plus the factory draw, the aerodynamic moment is the three blades' thrusts times their centroids, summed 120° apart, within 1e-9 relative, both turn at the rotor's rate, and both vanish on a sound prop with the factory draws off
 
 #### Scenario: The loop is not fooled, the camera is
 - **WHEN** the drone hovers 10 s with one blade trimmed by 12.7 mm, with the builder's filter chain
@@ -52,7 +52,7 @@ Each flight SHALL start every prop with its factory mass unbalance (`prop.unbala
 
 #### Scenario: The pitch draws cover their bounds
 - **WHEN** the draws of 10 000 seeds are taken
-- **THEN** every Δθ lies within ±0.25°, both ends are approached within 0.5 % of the bound, and each flight's header lists its eight draws with their bound
+- **THEN** every Δθ lies within ±0.25°, both ends are approached within 0.5 % of the bound, and each flight's header lists its twelve draws with their bound
 
 #### Scenario: The baseline shake is bounded away from imperceptible
 - **WHEN** the drone hovers 10 s in still air on 20 000 seeds' draws, and each seed again with both factory draws off (the same seed, so the rotors' own wake noise is the same)
@@ -168,7 +168,7 @@ Each motor's damage SHALL enter the existing motor and ESC model only as its tor
 - **THEN** the rubbing motor's ESC reaches its limit no later than the sound drone's (in a full punch both meet it in the first steps), from a higher current before the punch, and holds it longer, and the step's total current is its motors' sum within 1e-9 relative
 
 #### Scenario: A trim raises the hover's current
-- **WHEN** the drone hovers with both blades of one prop trimmed by 12.7 mm and sound, on the same seed and pack charge
+- **WHEN** the drone hovers with every blade of one prop trimmed by 12.7 mm and sound, on the same seed and pack charge
 - **THEN** the total current is higher with the trim, and `MotorCurrentTotalA` carries it to the OSD; one blade trimmed moves it by less than that rotor's share of its power change (printed: the long blade still sweeps the disc)
 
 ### Requirement: Breakage
@@ -176,15 +176,15 @@ A blade broken at a station, a blade lost at its root, a prop lost with its shaf
 
 #### Scenario: A lost blade shakes the drone and pulls at its hub
 - **WHEN** a drone at the setup's payloads (0, 1 and 2 kg), hovering or in clip P's cruise, loses one blade of its rear-right rotor at the root, then flies 1 s with the builder's PIDs on the pilot's controller (no airmode, D-086) and the motors' heat and dirt, the sticks centred, and again with the simulated pilot flying, on seeds 1–4; and each again on the clean sensors (the arms stiff in their plane, no gyro range: model 68's, the known-wrong)
-- **THEN** `BladeLost` is logged at a root break; the rotor follows the remaining blade (thrust × 0.60, torque × 0.47 at the same speed); the lost blade's pull at the hub is hundreds of newtons (about 260 N at the loss); the arm twists at 1/rev (12–19°) at 37–56 % of its strength, where the clean sensors' rigid arm does not twist at all; the gyro reads at most 100–214 °/s, far inside its ±2000 (no clip); the ESC's commutation moves at most 0.2 % of a period over one commutation, against the 25 % its 15° timing allows (no desync); the motor's command rises from the hover's 0.48 to 0.44–0.77 and is never at full; and the drone holds its attitude: never 45°, at most 0.37 m lost in the second; with the sticks centred 5.8–7.7° at 1 s in the hover and the cruise's own lean in the cruise, held by the pilot 0.2–1.0° in the hover (printed per cell). The camera's 50–200 Hz band is 96–147 m/s², below the clean sensors' 114–164 (the arm's twist takes part of the 1/rev off the body). The 1/rev, 150–230 Hz, is far above the attitude loop and far below the gyro's 4 kHz Nyquist (no aliasing), and the RPM filter's first harmonic tracks it
+- **THEN** `BladeLost` is logged at a root break; the rotor follows the two remaining blades (thrust × 0.75–0.76, torque × 0.65–0.66 at the same speed; one blade of two left 0.60 and 0.47); the lost blade's pull at the hub is hundreds of newtons (158–262 N at the loss, m·r·ω² of its 6.67 g at 55 mm); the arm twists at 1/rev (12–20°) at 37–59 % of its strength, where the clean sensors' rigid arm does not twist at all; the gyro reads at most 173–280 °/s, far inside its ±2000 (no clip); the ESC's commutation moves at most 0.2 % of a period over one commutation, against the 25 % its 15° timing allows (no desync); the motor's command rises to 0.39–0.55 and is never at full; and the drone holds its attitude: never 45°, at most 0.17 m lost in the second; with the sticks centred 2.3–3.1° at 1 s in the hover and the cruise's own lean in the cruise, held by the pilot 0.0–0.7° in the hover (printed per cell). The camera's 50–200 Hz band is 88–128 m/s², below the clean sensors' 98–144 (the arm's twist takes part of the 1/rev off the body). The 1/rev, 118–152 Hz, is far above the attitude loop and far below the gyro's 4 kHz Nyquist (no aliasing), and the RPM filter's first harmonic tracks it
 
 #### Scenario: A lost blade's chop breaks its arm
 - **WHEN** the same hover at 0, 1 and 2 kg loses the blade, the sticks centred, and the throttle stick is taken to 0.15 for 0.5 s from 0.3 s after the loss (a pilot easing off a shaking drone, or a descent), then back, flown 2 s on seeds 1–4; and again on the clean sensors
-- **THEN** the rotor passes its arm's twist mode (88 Hz, about 550 rad/s), the 1/rev twists the arm past its strength (load 1.003–1.04), `ArmBroken` is logged 0.35–0.50 s after the loss, its prop is lost, and when the throttle returns the drone rolls toward that corner past 45° (0.95–1.40 s); the clean sensors' drone holds (at most 6.1°): the known-wrong fails. The margin is printed: the plate's twist stiffness, damping and strength are assumed (G₁₂ 4.5 GPa, ζ 0.02, 90 MPa), and at G₁₂ 3.5 GPa or ζ 0.05 the arm holds at 58–77 % of its strength
+- **THEN** the rotor passes its arm's twist mode (88 Hz, about 550 rad/s), the 1/rev twists the arm past its strength (load 1.004–1.031), `ArmBroken` is logged 0.37–0.43 s after the loss, its prop is lost, and when the throttle returns the drone rolls toward that corner past 45° (0.87–1.24 s); the clean sensors' drone holds (at most 2.0° at 1 s): the known-wrong fails. The margin is printed: the plate's twist stiffness, damping and strength are assumed (G₁₂ 4.5 GPa, ζ 0.02, 90 MPa), and at G₁₂ 3.5 GPa or ζ 0.05 the arm holds at 58–77 % of its strength
 
 #### Scenario: A lost prop or a stopped motor drops its corner
 - **WHEN** the drone at 1 kg, hovering or in the cruise, loses its rear-right prop (`PropLost`) or its rear-right ESC stops with the prop on (`Propulsion.StopEsc`, a fault or a desync it does not restart from), then flies 1 s with the sticks centred and again with the simulated pilot flying, on seeds 1–4; and again on the clean sensors
-- **THEN** lift and yaw torque go at one corner together, which three rotors cannot balance under Betaflight's mixer: the dead corner's motor runs at full for 76–97 % of the second and its corner still falls (39–291 mm against the body's centre), and the drone falls 2.6–3.5 m in the second (the pilot's "that corner drops completely"); a lost prop rolls past 45° in 0.28–0.33 s and yaws up to 135–317 °/s; a stopped motor's prop windmills in the descent (334–409 rad/s) and lifts a little, so with the sticks centred it passes 45° in 0.49–0.95 s and with the simulated pilot it stays near 21–26° while falling. The clean sensors fly the same: the sensors decide nothing here; a corner that keeps 0.6 of its thrust (the lost blade, above) holds instead
+- **THEN** lift and yaw torque go at one corner together, which three rotors cannot balance under Betaflight's mixer: the dead corner's motor runs at full for 76–97 % of the second and its corner still falls (39–291 mm against the body's centre), and the drone falls 2.6–3.5 m in the second (the pilot's "that corner drops completely"); a lost prop rolls past 45° in 0.28–0.33 s and yaws up to 135–317 °/s; a stopped motor's prop windmills in the descent (334–409 rad/s) and lifts a little, so with the sticks centred it passes 45° in 0.49–0.95 s and with the simulated pilot it stays near 21–26° while falling. The clean sensors fly the same: the sensors decide nothing here; a corner that keeps three quarters of its thrust (the lost blade, above) holds instead
 
 #### Scenario: The clean sensors are model 73's
 - **WHEN** every golden flight is flown with the arms stiff in their plane (`AirframeModesSpec.ArmInPlane` off) and no gyro range (`FlightSetup.GyroRange` 0)
