@@ -39,7 +39,7 @@ namespace Fpv450.Sim.Flight
         /// <summary>Running, at most at the limit by speed (disarmed, its run loop at zero power).</summary>
         Run = 3,
 
-        /// <summary>Its FETs off between a lost motor and the next start.</summary>
+        /// <summary>Its FETs off before a start: after the arm, or after a lost motor.</summary>
         Pause = 4,
 
         /// <summary>Given up after the failed starts its firmware allows: its FETs off until a disarm.</summary>
@@ -218,13 +218,13 @@ namespace Fpv450.Sim.Flight
         const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255;
 
         // Each ESC's state under it: its mode, its commutations since the start began, what the rotor has turned of the next one
-        // (0-1) and the time in it (in the pause, the time in the pause), s, and its failed starts in a row; whether any sub-step
+        // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; whether any sub-step
         // has flown; each motor's current in the last sub-step and as its ESC last lost it, A; and the step's events (bit
         // 1 << corner): the running rotors lost, the starts failed and the ESCs stopped. Like the disarm's, a function of the
         // flight so far.
         readonly EscMode[] _mode = new EscMode[4];
         readonly int[] _commutations = new int[4], _failedStarts = new int[4];
-        readonly double[] _turned = new double[4], _waited = new double[4], _motorAmps = new double[4], _lostAmps = new double[4];
+        readonly double[] _turned = new double[4], _waited = new double[4], _pause = new double[4], _motorAmps = new double[4], _lostAmps = new double[4];
         bool _escFlown;
         int _runsLost, _startsFailed, _escsStopped;
 
@@ -1190,7 +1190,7 @@ namespace Fpv450.Sim.Flight
                 if (_mode[i] == EscMode.Off)
                 {
                     // Armed: a start. A bench's rotor that turns before the first sub-step is one its ESC runs already.
-                    Begin(i);
+                    Rest(i, _esc.ArmPause);
                     if (!_escFlown && w >= _runExitSpeed[i])
                     {
                         _mode[i] = EscMode.Run;
@@ -1200,9 +1200,14 @@ namespace Fpv450.Sim.Flight
                 if (_mode[i] == EscMode.Stopped) continue;
                 if (_mode[i] == EscMode.Pause)
                 {
-                    _waited[i] += h;
-                    if (_waited[i] < _esc.RestartPause) continue;
-                    Begin(i);
+                    if (_waited[i] < _pause[i])
+                    {
+                        _waited[i] += h;
+                        continue;
+                    }
+                    _mode[i] = EscMode.Startup;
+                    _commutations[i] = 0;
+                    _turned[i] = _waited[i] = 0;
                 }
                 if (_mode[i] == EscMode.Run && _commutations[i] >= Ran)
                 {
@@ -1243,11 +1248,12 @@ namespace Fpv450.Sim.Flight
         // stalls there: BLHeli_S 4483, Bluejay's normal_run_checks, 959).
         int Ran => _esc.StartupCommutations + _esc.InitialCommutations + 6;
 
-        void Begin(int i)
+        // Every FET off for pause seconds, then a start.
+        void Rest(int i, double pause)
         {
-            _mode[i] = EscMode.Startup;
-            _commutations[i] = 0;
-            _turned[i] = _waited[i] = 0;
+            _mode[i] = EscMode.Pause;
+            _pause[i] = pause;
+            _waited[i] = 0;
         }
 
         // An ESC's motor lost under drive: its power goes off for the restart's pause, or, past the failed starts its firmware
@@ -1257,9 +1263,10 @@ namespace Fpv450.Sim.Flight
             lost |= 1 << i;
             _lostAmps[i] = _motorAmps[i];
             if (counts) _failedStarts[i]++;
-            _waited[i] = 0;
-            _mode[i] = _failedStarts[i] >= _esc.FailedStarts ? EscMode.Stopped : EscMode.Pause;
-            if (_mode[i] == EscMode.Stopped) _escsStopped |= 1 << i;
+            Rest(i, _esc.RestartPause);
+            if (_failedStarts[i] < _esc.FailedStarts) return;
+            _mode[i] = EscMode.Stopped;
+            _escsStopped |= 1 << i;
         }
 
         // The most duty an ESC's mode allows at the rotor's speed w (rad/s), 0–1. The run's limit is first set in its second

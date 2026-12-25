@@ -79,6 +79,9 @@ namespace Fpv450.Sim.Flight
         /// 100 ms, 4555-4564), Bluejay 0.1 (wait100ms, 1084).</summary>
         public double RestartPause;
 
+        /// <summary>The power off between the arm and the first start, s.</summary>
+        public double ArmPause;
+
         /// <summary>The firmware behind a disarm rule (one value, drone.json's esc_disarm, names both), or null for Freewheel, which
         /// names none: a motor without it is driven at the controller's duty whatever its speed, model 124's.</summary>
         public static EscFirmware Of(EscDisarm rule)

@@ -111,10 +111,10 @@ namespace Fpv450.Sim.Tests
             var b = new Bench(EscFirmware.Of(family));
             b.Prop.SetMotor(Loaded, 1, 10); // N·m: nothing turns it
             b.Duty[Loaded] = 0.405;
-            var began = new List<double> { 0 };
+            var began = new List<double>();
             var failed = new List<double>();
             double most = 0, joules = 0, stop = double.NaN;
-            EscMode was = EscMode.Startup;
+            EscMode was = EscMode.Off;
             // The winding's 0.046 ohm at 20 °C, at the air's 15 °C (0.393 %/K).
             double winding = RepositoryDrone.Spec().Internals[Loaded].WindingResistance * (1 - 5 * 0.00393);
             while (b.Time < 30)
@@ -122,7 +122,7 @@ namespace Fpv450.Sim.Tests
                 b.Loop();
                 most = Math.Max(most, b.Prop.MotorAmps(Loaded));
                 joules += b.Prop.MotorAmps(Loaded) * b.Prop.MotorAmps(Loaded) * winding * H;
-                if (b.Mode == EscMode.Startup && was == EscMode.Pause) began.Add(b.Time);
+                if (b.Mode == EscMode.Startup && was != EscMode.Startup) began.Add(b.Time - H);
                 if ((b.Prop.StartsFailed & 1 << Loaded) != 0) failed.Add(b.Time);
                 if ((b.Prop.EscsStopped & 1 << Loaded) != 0) stop = b.Time;
                 was = b.Mode;
