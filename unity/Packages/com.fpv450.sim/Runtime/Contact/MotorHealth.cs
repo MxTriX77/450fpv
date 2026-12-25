@@ -53,8 +53,9 @@ namespace Fpv450.Sim.Contact
     ///   c·N_c over the face times its packing share s = (V − V_g)/(V − m/ρ_p), 0 loose and 1 solid (assumed: linear between,
     ///   the pressure it resisted a blade with at its solids), its friction μ·c·N_c·s·A_face·r_s (μ the soil's kinetic). The drag
     ///   goes to Propulsion.SetMotor with the bell's, so a packed gap binds a motor its drive cannot turn through it, by the
-    ///   bind law (MotorBound). What enters stays (assumed). The carve's flung mass is PropStrikes' swept mass, whose groove is
-    ///   not stored (1.3): a held carve flings the same soil each pass, so this channel is an upper bound the solids' cap holds.
+    ///   bind law (MotorBound). What enters stays (assumed). The carve's flung mass is PropStrikes' own, in a soil what
+    ///   the disc's motion brought into its groove (w27-pilot-flight 1.6d); without the groove (ContactSpec.Groove off) a held carve
+    ///   flings the same soil each pass, so there this channel is an upper bound the solids' cap holds.
     /// - Logged: each motor's winding and stator temperatures, its Kt's change by heat, its dirt's mass and drag, and its state
     ///   (StepTrace); MotorDamaged's bands 5 (the magnets past their maximum), 6 (a coil shorted: A the windings' mean, B the mean
     ///   it shorts at, °C), 7 (the motor failed), 8 (the gap packed with dirt) and 11 (the windings past the wire's class, ageing:

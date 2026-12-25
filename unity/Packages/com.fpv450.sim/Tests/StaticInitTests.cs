@@ -59,6 +59,7 @@ namespace Fpv450.Sim.Tests
             { "Fpv450.Sim.Log.LogFormat", "Format73StepFields", "the log's readers, for a format-73, 72 or 69 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Format74StepFields", "the log's readers, for a format-74 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Format75StepFields", "the log's readers, for a format-75 log's step layout (replay)" },
+            { "Fpv450.Sim.Log.LogFormat", "Format78StepFields", "the log's readers, for a format-78 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Format77StepFields", "the log's readers, for a format-77 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "Format76StepFields", "the log's readers, for a format-76 log's step layout (replay)" },
             { "Fpv450.Sim.Log.LogFormat", "LooseFields", "FlightReplay's divergence report (replay)" },

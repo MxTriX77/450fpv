@@ -390,7 +390,8 @@ namespace Fpv450.Tests.Session
         // "A landing in straw" and "A flight that cuts nothing": a session's flight on the farmland as the player flies it (its
         // ground, its line, legs on, 1 kg, Calm) from a hover with the hubs 1.9 m over the densest tall straw (StemScenarios.Dense,
         // its tops at 1.77 m), let down under the hover's throttle; on the ground the throttle is cut, and the flight is ended
-        // 1.5 s later. The props cut stems: the log holds each rotor's episodes (StemEpisode, a start and an end each), and the
+        // 2 s later: the last episode ends a few ms past the 1.5 s this waited, since a prop there grinds in its groove (w27-pilot-flight
+        // 1.6d, model 131; 8 ms sooner without it, inside them), and none begins after it for 3 s. The props cut stems: the log holds each rotor's episodes (StemEpisode, a start and an end each), and the
         // summary has a line for each rotor that cut, its stems and work the episodes' ends' own. The flight replays bit for
         // bit. A flight on the floor meets no stem, and its summary has no such line.
         [Test]
@@ -418,7 +419,7 @@ namespace Fpv450.Tests.Session
             for (; ms < 5000 && core.Trace.ContactsTouching == 0; ms += 10) rig.Run(10);
             Assert.That(core.Trace.ContactsTouching, Is.GreaterThan(0), "down on the ground");
             rig.Radio.Throttle = 0;
-            rig.Run(1500);
+            rig.Run(2000);
             TestContext.WriteLine("on the ground " + ms + " ms after the arming, at " + core.State.Position.ToString());
             rig.Session.EndFlight();
 
@@ -629,8 +630,13 @@ namespace Fpv450.Tests.Session
         /// keeps 127's records; was 0x8956751D17936F20): 0x924725F3F29AF95A (the headless twin, tools/inputtests; Mono's own run is owed), audited
         /// on a temporary switch (not kept): with EscFirmware.PeriodRegister off and each step record hashed over its first 3920 bytes the
         /// records are 0x8956751D17936F20, 127's own flight, so the clock is the whole move: the limit by speed, read from the register once
-        /// a revolution, spins the motors up later, and the flight ends armed 7.8 m up where 127's ends 8.2 m up.</summary>
-        const ulong SessionFlightRecords = 0x924725F3F29AF95A;
+        /// a revolution, spins the motors up later, and the flight ends armed 7.8 m up where 127's ends 8.2 m up.
+        /// Model 131 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 79's 4000-byte record, on 1.10's 130, which
+        /// keeps 129's records from rest; was 0x924725F3F29AF95A): 0xDECD3E5CBDF8C05A (the headless twin; Mono's own run is owed), audited
+        /// on a temporary edit (not kept): with each step record hashed over its first 3936 bytes the records are 0x924725F3F29AF95A,
+        /// the line's own flight, and the record's 64 new bytes are all zero (no turning disc meets a soil), so they are the whole
+        /// move.</summary>
+        const ulong SessionFlightRecords = 0xDECD3E5CBDF8C05A;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
