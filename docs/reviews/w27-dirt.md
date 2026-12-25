@@ -18,14 +18,14 @@ The review of the groove (unit 1.6d) found that on the line dirt ends nearly eve
 | A | What does reach the gap from a carve | **missing law: the dust, by the air** | 14–27 % of dry soil broken off clods is dust under 0.1 mm (*published*). The wash carries it over the bell's top; 4.8·10⁻⁵ of the carved soil reaches the gap, 1.2·10⁻³ at the adverse bound. The line: 7.1·10⁻³. |
 | W | Wet and saturated soil | **missing law** | No dust: the wet sets hold 4–14 times the water that binds grains (Fécan et al. 1999). Nothing reaches the gap by the air. |
 | S | The bell's own scrape | **far too strong** | The line sends 19.8 % of the scraped soil into the gap: packed in 0.1–3 s. A scrape frees dust as a carve does. |
-| F | What a loose fill drags | **wrong law** | The line gives it the undisturbed soil's cohesion: 0.453 N·m on dry crust at every speed. Only the bell's spin presses loose grains together, so their drag goes with ω²: at most 0.027 N·m at a grind's 5,140 rpm, 0.061 at the hover's speed, 0 at rest. |
+| F | What a loose fill drags | **wrong law** | The line gives it the undisturbed soil's cohesion: 0.453 N·m on dry crust at every speed. Only the bell's spin presses loose grains together, so their drag goes with ω²: at most 0.027 N·m at 5,140 rpm, a grind's order, 0.061 at the hover's speed, 0 at rest. |
 | P | Packing to the solids | **no agent for it** | The line packs the fill on to 1.85 N·m. Nothing presses soil into a gap 50 times longer than it is wide; a fill past the loose one is thrown out of its open ends in milliseconds. |
 | B | A bind | **does not happen to a turning rotor** | A drag that falls with ω² cannot stop a rotor: 0.5–1.1 % of the torque left at the hump. |
 | L | Soil pressed in by the bell's own load | **bounded, under the scrape's own drag** | At most F × 4.05 mm (wet) or F × 6.25 mm (dry), 36–56 % of the scrape's μ·F·R that the sim already charges, and only while an opening bears on the soil. |
 | R | A stopped rotor against the ESC's start | **loose dirt holds nothing; a plastic fill can** | Loose grains have no hold at rest. A plastic soil filling the gap holds c·A_face·r_s: 0.014–0.408 N·m on the wet and saturated sets, against the start's 0.040 N·m (Bluejay 0.21) or 0.258 (BLHeli_S). It gets in only where the load fails the soil. |
-| H | The dirt's heat | **correct as is** (the path) | Drag times ω into the rest of the motor, as flown. A full gap gives 14 W at 5,140 rpm and 50 W at the hover's speed. At the adverse bound it brings a coil's short 11–21 % sooner. |
+| H | The dirt's heat | **correct as is** (the path) | Drag times ω into the rest of the motor, as flown. A full gap gives 14 W at 5,140 rpm and 50 W at the hover's speed. At the adverse bound it brings a coil's short 8–15 % sooner. |
 | X | The wear on the magnets' face | **nothing in a flight** | 0.005–0.07 µm/s under a full layer; the plating lasts 220–2,800 s of it. |
-| O | What ends a grind | **the motor's heat, on every soil** | A coil shorts at 66–73 s milling dry crust at the hover's command and at 1.9–2.0 s under full command (w27-grinding §5.2, on three blades). The gap does not rub before 199 s by the law's values, and never binds. |
+| O | What ends a grind | **the motor's heat, on every soil** | A coil shorts at 52–56 s milling dry crust at the hover's command and at 1.6–1.8 s under full command (§7.1). The gap does not rub before 199 s by the law's values, and never binds. |
 
 **In short.** Soil that a blade carves is thrown outward; it cannot fly to the hub. What reaches the motor is dust the wash carries, a few hundred-thousandths of the carved soil, and none when the ground is wet. A layer of it rides the magnets, held by the spin alone. Filled, it rubs with a drag that falls with the square of the speed and dies at rest, so it warms the motor and never stops it. The line's dirt was a brake of half the motor's torque from two-thirds of a gram. With the derived law the pilot's ordering comes out of the physics: the props load the motors, the motors overheat, and they fail one after another by their own loads. Dirt gets inside and does little.
 
@@ -144,7 +144,7 @@ The line's cohesion is the strength of undisturbed, bonded crust. Dust that came
 | rpm | A full layer's pressure | Its most drag (dry crust) | Its heat | The line |
 |---|---|---|---|---|
 | 2,030 (the hump at stick 0.4) | 0.31 kPa | 0.0042 N·m | 0.9 W | 0.453 N·m |
-| 5,140 (milling at 0.1 m/s) | 1.97 kPa | 0.0268 N·m | 14.4 W | 0.453 |
+| 5,140 (a grind's order) | 1.97 kPa | 0.0268 N·m | 14.4 W | 0.453 |
 | 7,768 (the hover) | 4.51 kPa | 0.0612 N·m | 49.8 W | 0.453 |
 | 11,912 (full throttle, static) | 10.59 kPa | 0.1439 N·m | 179.5 W | 0.453 |
 
@@ -224,29 +224,29 @@ The loads: a quarter of the drone's weight, 13.9 N, and that with a rotor's own 
 ## 6. The heat and the wear
 
 - **The heat's path is correct as flown:** the dirt's drag times ω goes into the rest of the motor, which carries the magnets and passes heat to the windings (D-083's first law). A motor maker lists dirt between the stator and the magnets as a cause of a hot motor, not of a stopped one (EMAX's FAQ).
-- **Its size:** a full gap gives 14 W at 5,140 rpm and 50 W at the hover's speed, beside 135 W of copper loss in that grind. At the adverse bound, with the gap full from 8 s, a coil shorts at 57–62 s on dry crust where it does at 66–73 s clean.
+- **Its size:** a full gap gives 14 W at 5,140 rpm and 50 W at the hover's speed, beside 153 W of copper loss in a grind of dry crust. At the adverse bound, with the gap full from 8 s, a coil shorts at 46–50 s on dry crust where it does at 52–56 s clean.
 - **The wear** (Archard, three-body, *recalled* coefficient 10⁻³; nickel plating about HV 300 and 15 µm): a full layer bears 2.9–15.5 N on the magnets and wears 0.005–0.067 µm/s. The plating lasts 2,788 s of it at 5,140 rpm and 224 s at 11,912 rpm. A flight's dirt does not reach the magnets' steel. Not built.
 
 ## 7. The outcomes, by hand
 
 ### 7.1 A rotor milling 20 mm deep at 0.1 m/s of feed
 
-The other three at the hover, from the air's 15 °C. "Rubs from" is the gap full. A bind is a load that no speed holds.
+The other three at the hover, from the air's 15 °C. Re-printed since the groove landed (1.6d, model 131): its sheet flings each bit of soil from the radius it is cut at, so a mill asks more and turns 5–7 % slower than this table first said (dry crust 4,830 rpm where it had 5,140). No outcome moved. "Rubs from" is the gap full. A bind is a load that no speed holds.
 
 | Soil, level | Command | As it mills | The line: packs at | The line: bridged, then packed | Derived: rubs from (the law / the bound) | Derived: then | A coil shorts (margin 25–5 K), the motor fails | With the bound's dirt |
 |---|---|---|---|---|---|---|---|---|
-| dry crust, dry | hover's | 5,140 rpm, 54.7 A | 0.64–1.34 s | 0.453 N·m: 3,250 rpm, 76 A; 1.850: **stops** | 199 s / 8.1 s | 0.026 N·m: 5,035 rpm, **no bind** | 66.2–72.5 s, 76.6 s | 56.8–62.0 s, 65.3 s |
-| dry crust, dry | full | 9,945 rpm, 125.0 A | 0.64–1.34 s | 8,320 rpm; **stops** | 199 / 8.1 s | 0.094 N·m: 9,620 rpm, no bind | 1.9–2.0 s, 2.1 s | 1.7–1.9 s, 1.9 s |
-| dry crust, saturated | hover's | 4,650 rpm, 60.2 A | 0.64–1.34 s | 0.136: 4,155 rpm; 0.387: 3,195 rpm | never: no dust | no bind | 45.1–49.1 s, 51.8 s | the same |
-| meadow sod, dry | hover's | 5,495 rpm, 50.7 A | 0.64–1.34 s | 0.136: 4,925 rpm; 0.450: 3,545 rpm | 199 / 10.8 s | 0.019 N·m: 5,420 rpm, no bind | 92.0–102.1 s, 108.6 s | 79.5–87.6 s, 92.7 s |
-| meadow sod, saturated | hover's | 4,825 rpm, 58.2 A | 0.64–1.34 s | 0.041: 4,670 rpm; 0.097: 4,460 rpm | never | no bind | 51.4–56.0 s, 59.1 s | the same |
-| tilled, dry | hover's | 5,720 rpm, 48.2 A | 0.64–1.34 s | 0.045: 5,525 rpm; 0.185: 4,915 rpm | 199 / 10.8 s | 0.023 N·m: 5,620 rpm, no bind | 118.6–133.9 s, 144.7 s | 94.0–104.5 s, 111.1 s |
-| tilled, saturated | hover's | 4,930 rpm, 57.1 A | 0.64–1.34 s | 4,880 rpm; 4,785 rpm | never | no bind | 55.7–60.9 s, 64.2 s | the same |
-| dirt track, dry | hover's | 4,940 rpm, 56.9 A | 0.64–1.34 s | 0.679: **stops**; 2.426: **stops** | 199 / 8.1 s | 0.022 N·m: 4,855 rpm, no bind | 56.2–61.3 s, 64.7 s | 50.1–54.6 s, 57.6 s |
-| dirt track, saturated | hover's | 4,550 rpm, 61.3 A | 0.64–1.34 s | 0.204: 3,810 rpm; 0.518: 2,610 rpm | never | no bind | 41.9–45.6 s, 48.2 s | the same |
-| dirt track, saturated | full | 8,905 rpm, 135.6 A | 0.64–1.34 s | 8,230 rpm; 7,175 rpm | never | no bind | 1.5–1.6 s, 1.6 s | the same |
+| dry crust, dry | hover's | 4,830 rpm, 58.2 A | 0.64–1.34 s | 0.453: 3,035 rpm; 1.850: **stops** | 199 / 8.1 s | 0.023 N·m: 4,745 rpm, no bind | 51.6–56.2 s, 59.3 s | 46.3–50.4 s, 53.1 s |
+| dry crust, dry | full | 9,425 rpm, 130.3 A | 0.64–1.34 s | 0.453: 7,845 rpm; 1.850: **stops** | 199 / 8.1 s | 0.085 N·m: 9,140 rpm, no bind | 1.6–1.8 s, 1.8 s | 1.5–1.7 s, 1.7 s |
+| dry crust, saturated | hover's | 4,320 rpm, 63.9 A | 0.64–1.34 s | 0.136: 3,850 rpm; 0.387: 2,950 rpm | never: no dust | no bind | 35.7–38.8 s, 41.0 s | the same |
+| meadow sod, dry | hover's | 5,205 rpm, 54.0 A | 0.64–1.34 s | 0.136: 4,660 rpm; 0.450: 3,335 rpm | 199 / 10.8 s | 0.017 N·m: 5,140 rpm, no bind | 70.0–76.8 s, 81.1 s | 63.2–69.1 s, 72.9 s |
+| meadow sod, saturated | hover's | 4,500 rpm, 61.9 A | 0.64–1.34 s | 0.041: 4,355 rpm; 0.097: 4,155 rpm | never: no dust | no bind | 40.5–44.0 s, 46.5 s | the same |
+| tilled, dry | hover's | 5,450 rpm, 51.2 A | 0.64–1.34 s | 0.045: 5,260 rpm; 0.185: 4,675 rpm | 199 / 10.8 s | 0.021 N·m: 5,360 rpm, no bind | 87.9–97.3 s, 103.3 s | 74.7–82.2 s, 86.8 s |
+| tilled, saturated | hover's | 4,610 rpm, 60.7 A | 0.64–1.34 s | 0.014: 4,560 rpm; 0.039: 4,470 rpm | never: no dust | no bind | 43.8–47.7 s, 50.3 s | the same |
+| dirt track, dry | hover's | 4,625 rpm, 60.5 A | 0.64–1.34 s | 0.679: **stops**; 2.426: **stops** | 199 / 8.1 s | 0.019 N·m: 4,550 rpm, no bind | 44.3–48.2 s, 50.9 s | 40.7–44.2 s, 46.6 s |
+| dirt track, saturated | hover's | 4,220 rpm, 65.0 A | 0.64–1.34 s | 0.204: 3,520 rpm; 0.518: 2,400 rpm | never: no dust | no bind | 33.3–36.2 s, 38.3 s | the same |
+| dirt track, saturated | full | 8,305 rpm, 141.7 A | 0.64–1.34 s | 0.204: 7,670 rpm; 0.518: 6,670 rpm | never: no dust | no bind | 1.3–1.4 s, 1.4 s | the same |
 
-- **On every soil, dry or wet, heat ends the grind.** By the law's values the gap does not rub before 199 s of this feed, which is 13 kg of soil and 20 m of sink: it does not happen. At the adverse bound it rubs from 8–11 s, costs 70–105 rpm, and brings the coil's short 11–21 % sooner. It never binds.
+- **On every soil, dry or wet, heat ends the grind.** By the law's values the gap does not rub before 199 s of this feed, which is 13 kg of soil and 20 m of sink: it does not happen. At the adverse bound it rubs from 8–11 s, costs 60–95 rpm, and brings the coil's short 8–15 % sooner. It never binds.
 - **Nothing in the derivation is tuned to that order.** The share moves the first rub between 8 s and never; the bind's absence does not depend on the share at all (§4.4).
 - **The line** stops the rotor on dry crust, the dirt track, yard litter and the burnt field, and on crust and the track when wet. On the soft soils its own packed gap only slows the rotor (0.10–0.49 N·m, dry).
 - The script prints all ten soils at both commands.
@@ -273,10 +273,10 @@ D-186: rotors turning in the ground from the start, from the hover's temperature
 | The most a grind can ask at stick 0.4 | 79.0, 2,030 | 7.3–8.7 s | 9.8 s | 0.0042 N·m, 0.52 % of the torque left |
 | At the hover's command | 87.3, 2,240 | 4.2–5.0 s | 5.6 s | 0.0051, 0.57 % |
 | At full command | 178.4, 4,470 | 0.5 s | 0.5 s | 0.0203, 1.12 % |
-| Saturated track, 20 mm at 0.1 m/s, hover's command | 61.3, 4,550 | 27.9–31.6 s | 34.1 s | none: no dust |
-| Saturated track, 0.3 m/s, hover's command | 86.3, 2,335 | 4.5–5.3 s | 6.0 s | none |
-| Dry track, 0.1 m/s, hover's command | 56.9, 4,940 | 39.2–44.4 s | 47.8 s | 0.023 N·m |
-| Dry track, 0.1 m/s, full command | 128.2, 9,630 | 1.1–1.2 s | 1.2 s | 0.087 N·m |
+| Saturated track, 20 mm at 0.1 m/s, hover's command | 65.0, 4,220 | 21.2–24.1 s | 26.2 s | none: no dust |
+| Saturated track, 0.3 m/s, hover's command | no speed holds it: the rotor stops | | | none |
+| Dry track, 0.1 m/s, hover's command | 60.5, 4,625 | 29.7–33.6 s | 36.3 s | 0.020 N·m |
+| Dry track, 0.1 m/s, full command | 133.7, 9,085 | 0.9–1.0 s | 1.1 s | 0.077 N·m |
 
 - **The motors fail by heat, sooner with more throttle, each by its own feed.** The pilot flies in saturated ground (the saved setup): no dust at all.
 - A bell that bears on the ground adds its scrape's drag and heat, as flown; the gap under that load at most 36 % more (§5.2).
@@ -330,7 +330,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
   - `WetGroundPutsNoDustInTheGap`: the same flights on the dirt track, a prop carving it and a bell scraping it, put dust in the gap when it is dry and none in Rain or Severe rain.
   - `ATurningBellOnTheGroundIsRubbedByItsDirtAndNotBound`: a bell under 10 N on the dirt track for 5 s, its gap clean and full: never bound, the drag the hand's at the rotor's own speed. The known-wrong packs and binds it.
   - `TheHeaderKeepsTheGapsDust`: the entry's round trip; a log without it reads the switch off.
-  - **Owed with the groove (1.6d):** a grind with the three shares set to 1 (the gap full within two seconds) still turns after 10 s on dry crust at the hover's command, within 130 rpm of the clean grind's speed (section 13: 125 flown, about 105 of it the rub's and the rest the motor's extra heat). The test pins the two apart: the rub's 105 rpm, the hand's, and the value after 10 s. Without the groove a held carve pays for the same soil at every pass, so no rotor mills at that feed.
+  - `AGrindOutlastsItsDirt`: a rotor milling dry crust for 10 s with its gap full and clean, on 1.6d's groove: the rub takes 86 rpm after 1 s and 96 after 10 s, each within 10 %, and binds nothing. The known-wrong packs the gap and stops.
 - **`known-red.txt`:** `HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother` is re-read. Its note's cause "dirt packs the left bells' gaps before they start" goes; what remains is D-186's restated start, 1.9e's. `HeatTests.TheUpturnedMotorsReplayBitForBitAndAllocateNothing` counts the gaps' packing among its health events: re-pinned on what the run shows.
 - **`fb` proof:** `--grind` before and after (the packed gaps, the bound rotors, the shorts and the failures by their times); `--grind tip-in` on dry crust, meadow sod and the dirt track once the groove is in: a rotor mills 10 s unbound; `--damage`'s crashes: the gaps that rub, against the review's 97 of 128.
 - **Goldens:** those whose props or bells meet a soil, by the audit. A flight that meets none is the line's bit for bit.
@@ -395,35 +395,35 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
     the law    the air over the vents 0.4 × 10.6 m/s; past the roof's spokes 0.31; the vents' share of the disc 8.49e-03; the mouth's share of the stack's top 0.22: carried 2.38e-04
     the least 4.22e-09, the law's 2.38e-04, the bound 1.46e-03
     dry_crust        0.80       5.9e-10 /  4.8e-05 /  1.2e-03                     7.1e-03              13.3 kg /    543 g /   90 g
-      5140      4534 (  462)           1.97                                 0.0268              14.4     0.453   milling 0.1 m/s, hover's command
+      5140      4534 (  462)           1.97                                 0.0268              14.4     0.453   a grind's order, hover's command
     command 0.405: 0.810 N·m at 2030 rpm; the full layer's most drag there 0.0042 N·m, 0.52 %; the line's 0.453 N·m,  56 %
        20            27.35    0.198      10612                 0.087                     0.014                       8.9
   a plastic soil pressed at its own bearing pressure c·N_c enters a slit of width g only to L = N_c·g/2 = 0.77 mm, whatever its strength (c·N_c·g = 2·c·L): 5 % of the gap's length from a mouth
     wet, c ≤ F/(A_top·N_c):  T ≤ F·A_face·r_s/(N_c·A_top) = F × 4.05 mm
     dirt_track   saturated     9.0     0.204         0.111          no  / no                         2.3 /   8.0                     Bluejay 0.21
-    dry_crust    dry         0.449    5140   54.7   66.9   |  0.453    3250 rpm  76.0 A;  1.850   the rotor stops    |     199 /   8.1   0.0257    5035 rpm  55.9 A, no bind       |   66.2- 72.5   76.6     56.8- 62.0   65.3
-    dirt_track   saturated   0.449    4550   61.3   92.1   |  0.204    3810 rpm  69.7 A;  0.518    2610 rpm  83.2 A   |  never: no dust            as it mills, no bind           |   41.9- 45.6   48.2    the same
+    dry_crust    dry         0.449    4830   58.2   66.9   |  0.453    3035 rpm  78.4 A;  1.850   the rotor stops    |     199 /   8.1   0.0228    4745 rpm  59.1 A, no bind       |   51.6- 56.2   59.3     46.3- 50.4   53.1
+    dirt_track   saturated   0.449    4220   65.0   92.1   |  0.204    3520 rpm  72.9 A;  0.518    2400 rpm  85.5 A   |  never: no dust            as it mills, no bind           |   33.3- 36.2   38.3    the same
     the most a grind can ask, command 0.405         79.0   2030        7.3-  8.7                9.8                 0.0042, 0.52 %
   1.11a: the gap 438.3 mm³; the dust's share 0.2; a vent's passage 0.4 × 0.313 = 0.125; the mouth's share 0.224; the openings over the disc 8.486e-03: E = 2.381e-04 (with the pumped fines 2.381e-04); so of dry soil carved or scraped 4.762e-05 enters, of wet or saturated 0
     dry_crust  : the loose fill 635.5 mg, μ 0.6; bridged, its drag N·m at rpm: 0.0012 at 1094, 0.0042 at 2030, 0.0268 at 5140, 0.0612 at 7768, 0.1439 at 11912; the known-wrong (the line) 0.453 at every speed
 ```
 
-## 13. As built (1.11a, model 131)
+## 13. As built (1.11a, model 132)
 
 The law is section 10's, with one argument more (the flight's `Moisture`, from `ContactModel.AttachBells`) and each soil filling the gap at its own bulk density. The tests hold the hand's literals to the last printed digit.
 
-**Milling, flown on the groove.** A scratch merge with 1.6d (not landed), on model 128 before 1.9e's ESC clock, held one rotor 20 mm deep and slid its disc at 0.68 m/s, which by the hand cuts what a sink at 0.1 m/s cuts there (section 7.1). No stones, no wear, the motor's nominal draws, a hot-spot margin of 24.6 K. "Hand" is section 7.1's at 25 K.
+**Milling, flown on the groove and the ESC's clock** (models 131 and 132). One rotor 20 mm deep slides its disc at 0.795 m/s, which by the groove's sums cuts what a sink at 0.1 m/s cuts there. No stones, no wear, the file's own motor and soil strength, a hot-spot margin of 24.6 K. "Hand" is the script's 9.4: section 7.1's mill with the current following the heat and the pack's sag, at 25 K.
 
-| Soil, level, command | At 1 s: flown (hand) | Model 128's dirt | The law: a coil shorts, the motor fails (hand) | The bound: full at (hand); shorts, fails |
+| Soil, level, command | At 1 s: flown (hand) | Model 128's dirt | The law: a coil shorts (hand), then | The bound: full at (hand); shorts, fails |
 |---|---|---|---|---|
-| dry crust, dry, hover's | 5,153 rpm, 51.8 A (5,140, 54.7) | full 1.65 s, stops 1.85 s, 20 °C | 80.3, 84.2 s (66.2, 76.6) | 9.3 s (8.1); 72.1, 75.8 s |
-| dry crust, dry, full | 9,236 rpm, 106.9 A (9,945, 125.0) | full 1.65 s, stops 2.03 s | 4.1, 4.6 s (1.9, 2.1) | not full by then |
-| dry crust, saturated, hover's | 4,617 rpm, 57.1 A (4,650, 60.2) | full 1.65 s, stops 7.68 s | 60.6, 64.0 s (45.1, 51.8) | no dust |
-| meadow sod, dry, hover's | 5,526 rpm, 48.0 A (5,495, 50.7) | full 1.65 s, stops 11.4 s | 102.5, 107.1 s (92.0, 108.6) | 12.6 s (10.8); 92.2, 96.6 s |
-| dirt track, dry, hover's | 4,940 rpm, 53.9 A (4,940, 56.9) | full 1.65 s, stops 1.74 s | 70.9, 74.4 s (56.2, 64.7) | 9.3 s (8.1); 65.5, 69.0 s |
-| dirt track, saturated, hover's | 4,505 rpm, 58.2 A (4,550, 61.3) | full 1.65 s, stops 2.31 s | 57.4, 60.7 s (41.9, 48.2) | no dust |
+| dry crust, dry, hover's | 4,578 rpm, 57.6 A (4,675, 56.7) | full 1.45 s, stops 1.61 s, 20 °C | 59.2 s (61.8), fails 62.5 s | 8.0 s (8.1); 55.8, 59.0 s |
+| dry crust, dry, full | 8,190 rpm, 113.0 A (8,352, 113.7) | full 1.45 s, stops 1.74 s | 2.9 s (3.1), fails 3.3 s | not full by then |
+| dry crust, saturated, hover's | 3,989 rpm, 63.3 A (4,143, 61.8) | full 1.45 s, stops 3.18 s | 45.6 s (49.0), fails 49.4 s | no dust |
+| meadow sod, dry, hover's | 5,005 rpm, 53.3 A (5,066, 52.8) | full 1.45 s, stops 7.65 s | 74.3 s (76.3), fails 78.1 s | 10.9 s (10.8); 70.1, 73.8 s |
+| dirt track, dry, hover's | 4,337 rpm, 59.9 A (4,456, 58.8) | full 1.45 s, stops 1.53 s | 52.5 s (55.5), fails 55.6 s | 8.0 s (8.1); 50.4, 53.4 s |
+| dirt track, saturated, hover's | 3,859 rpm, 64.5 A (4,036, 62.9) | full 1.45 s, stops 1.89 s | 43.3 s (46.8), then the rotor stops at 45.6 s and does not fail | no dust |
 
-- **What the note says holds:** the gap does not fill by the law's values, nothing binds, and heat ends every grind. A full gap takes 108 rpm at 0.023 N·m (hand 105 at 0.026) and brings the short 8–10 % sooner at the bound (hand 11–21 %).
-- **Where the two differ by more than 10 %, the hand's grind is the cruder:**
-  - *The times to a short, 11–37 % later flown (twice, at full command).* The hand holds the cold motor's current for the whole grind. Flown, the pack sags and the copper's resistance rises, so the current falls (dry crust: 51.8 A at 1 s, 50.2 at 10 s; full command 106.9 A against 125). The hand's own two nodes at the flown currents give 82–92 s for dry crust and 3.4 s at full command. The heat is 1.6b's, not the dirt's; the order of the outcomes does not change.
-  - *The bound's gap full 14–17 % later.* The slide carves 40 cm³/s where the hand's sink carves 46. The share itself is exact: 231 mg in the gap for the 84 s flown.
+- **Every row holds but one end.** The gap does not fill by the law's values (it holds 195–206 mg when a dry grind ends), nothing binds, and heat ends every grind, 3 to 8 % sooner than the hand. On the saturated track the rotor whose coil has shorted has too little torque left for the mill: it stops 2.3 s later, its ESC gives up, and its winding has cooled to 176 °C at 110 s: shorted, not failed. Section 7.1 has it failing at 38 s.
+- **Section 7.1's own times to a short are 6–23 % sooner than the flown ones,** 45 % under full command: it holds the cold motor's current for the whole grind. That is why 9.4 was added.
+- **The full gap's part** (`HeatTests.AGrindOutlastsItsDirt`): 85 rpm after 1 s (hand 86) and 92 after 10 s (hand 96), when the rub has warmed the motor too.
+- **Before the groove landed** this table was flown on a scratch merge, against a sheet that flung the soil from each station's middle: 108 and 125 rpm, where the hand then had 105. Those numbers are superseded.
