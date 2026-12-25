@@ -65,16 +65,16 @@ namespace Fpv450.App.Session
     /// What it can do is one clock interrupt, not microseconds. Published: a high-resolution timer's accuracy is limited by
     /// the system clock's maximum rate, and a relative one expires up to about 1 ms late and never early (Microsoft's
     /// driver documentation, "High-Resolution Timers"); that rate is one interrupt per 0.5 ms (Microsoft's Go team gives
-    /// the same timer "~0.5 ms" in Go 1.23). Measured here (Windows 11 26300, a Ryzen 7 7735HS on AC, the 1 ms timer period held or not,
-    /// 3000 to 5000 waits a row, other work on 16 to 50 % of the machine): the timer's finest resolution reads 500 µs; a
-    /// wait asked for 50 to 200 µs took 522 to 543 µs at the median, 547 to 619 at the 90th percentile, 856 to 1242 at the
-    /// 99th and 1205 to 1894 at the 99.9th, counted from the call whatever the clock's phase; asked for 300 to 450 µs it
-    /// took a second interrupt one time in ten (794 to 1053 µs at the 90th percentile); a periodic timer of 1 ms fired every
-    /// 1.5 ms. So a wait here is whole interrupts: TickUs each, the first asked for well inside its interrupt (AskUs).
-    /// Not measured: a hybrid processor's efficiency cores, battery power, a power-saving mode (published: Windows may run
-    /// a process it rates as background at a lower clock and on efficiency cores, and since Windows 11 need not honour the
-    /// timer period of a process whose window is hidden; the session's 1 ms period is unchanged, and this timer does not
-    /// depend on it).
+    /// the same timer "~0.5 ms" in Go 1.23). Measured here (Windows 11 26300, a Ryzen 7 7735HS on AC, the 1 ms timer
+    /// period held or not, 3000 waits a row, other work on 16 to 36 % of the machine): the timer's finest resolution reads
+    /// 500 µs; a wait asked for 50 to 200 µs took 522 to 543 µs at the median, 547 to 619 at the 90th percentile, 856 to
+    /// 1242 at the 99th and 1205 to 1894 at the 99.9th, counted from the call whatever the clock's phase; asked for 300 to
+    /// 450 µs it took a second interrupt one time in ten (794 to 1053 µs at the 90th percentile); a periodic timer of 1 ms
+    /// fired every 1.5 ms. So a wait here is whole interrupts: TickUs each, the first asked for well inside its interrupt
+    /// (AskUs). Not measured: a hybrid processor's efficiency cores, battery power, a power-saving mode (published: Windows
+    /// may run a process it rates as background at a lower clock and on efficiency cores, and since Windows 11 need not
+    /// honour the timer period of a process whose window is hidden; the session's 1 ms period is unchanged, and this timer
+    /// does not depend on it).
     /// </summary>
     public sealed class WindowsWait : IHostWait
     {
