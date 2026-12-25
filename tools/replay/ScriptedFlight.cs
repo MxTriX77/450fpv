@@ -43,6 +43,11 @@ namespace Fpv450.Replay
             public Exception Fault;
             public string Landing = "";
             public string Line;
+
+            /// <summary>A real-time flight's pacing by its name (FlightPacing.Name) and how late each step started behind its
+            /// host time (FlightScheduler.Lags).</summary>
+            public string Pacing = "";
+            public StepTimeSummary Lags;
         }
 
         sealed class VirtualClock : IHostClock
@@ -402,9 +407,10 @@ namespace Fpv450.Replay
             var wall = Stopwatch.StartNew();
             var recorder = new FlightRecorder(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16), header);
             Exception fault;
-            StepTimeSummary times = default;
+            StepTimeSummary times = default, lags = default;
+            string pacing = "";
             if (realtime)
-                fault = RealTime(core, inbox, poses, recorder, steps, pilot, out times);
+                fault = RealTime(core, inbox, poses, recorder, steps, pilot, out times, out lags, out pacing);
             else
                 fault = Virtual(core, inbox, poses, recorder, steps, pilot);
             recorder.Close(inbox.Dropped, times, core.Phases);
@@ -417,6 +423,8 @@ namespace Fpv450.Replay
                 DroneHash = header.DroneHash,
                 WallSeconds = wall.Elapsed.TotalSeconds,
                 Fault = fault ?? recorder.Fault,
+                Pacing = pacing,
+                Lags = lags,
                 Landing = pilot.Landing + $"; ends at {core.State.Position.Y - foot.Y - stand:F4} m over standing, {core.Trace.ContactsTouching} touching pairs, "
                     + $"{core.Contacts.ImpactCount} impacts, armed {core.State.Armed}, crashed {core.State.Crashed}; legs {Legs(core)}",
                 Line = core.Tether == null ? null
@@ -641,7 +649,7 @@ namespace Fpv450.Replay
         }
 
         static Exception RealTime(FlightCore core, StickInbox inbox, PoseBuffer poses, FlightRecorder recorder, long steps, Pilot pilot,
-            out StepTimeSummary times)
+            out StepTimeSummary times, out StepTimeSummary lags, out string pacing)
         {
             using (Host.FineTimer())
             {
@@ -666,6 +674,8 @@ namespace Fpv450.Replay
                 Volatile.Write(ref stop, true);
                 input.Join();
                 times = scheduler.Times.Summary();
+                lags = scheduler.Lags.Summary();
+                pacing = scheduler.Pacing.Name;
                 return scheduler.Fault;
             }
         }
