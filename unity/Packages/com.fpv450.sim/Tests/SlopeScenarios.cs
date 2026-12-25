@@ -301,7 +301,7 @@ namespace Fpv450.Sim.Tests
             Action<FlightCore> observe = null, Action<FlightSetup> edit = null)
         {
             double stand = SoilScenarios.Standing(spec);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain)); // 1 m up
             double yaw = yawDeg / RadToDeg;
             setup.StartAttitude = new Quat(0, Math.Sin(yaw / 2), 0, Math.Cos(yaw / 2));
             edit?.Invoke(setup);
@@ -698,7 +698,7 @@ namespace Fpv450.Sim.Tests
             const double startZ = 28, anchorZ = -30;
             var layout = new Double3[(int)(startZ - anchorZ)];
             for (int i = 0; i < layout.Length; i++) layout[i] = new Double3(0, 0, anchorZ + i);
-            FlightSetup setup = TetherScenarios.Setup(spec, layout: layout, cuts: true);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(TetherScenarios.Setup(spec, layout: layout, cuts: true)); // timed from the arm
             // The claim's crest node is the chain's: on a lightly bonded pack (0.01–2 g, half the flights since p7d-tether design
             // 18) the laid line over the crest rests and freezes into the trail before 10 s (traced: the nearest chain node then
             // 44.8 m off the crest, the line still over it), so the flight keeps models 74–88's 2–10 g.

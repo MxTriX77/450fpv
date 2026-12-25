@@ -111,7 +111,9 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        // The armed drone flown at 8 m/s into each wall where A4's crash met R01_A's (x −3, from z −30): the strikes' passes.
+        // The armed drone flown at 8 m/s into each wall where A4's crash met R01_A's (x −3, from z −30): the strikes' passes. On model
+        // 124's ESC (w27-pilot-flight 1.6a's known-wrong switch), which drives a jammed rotor straight on: the strikes' law is compared
+        // over six passes in a row, and the pilot's ESC gives a rotor the first pass stops 0.1 s off and a new start.
         static List<PropStrikes.PassRecord> Flown((double, double)[] skins, out ContactScenarios.PoleStrike r)
         {
             MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong hash);
@@ -121,7 +123,7 @@ namespace Fpv450.Sim.Tests
             var site = new ContactScenarios.Site(world, new Double3(-3, 0, Face - 25.448), 0);
             var passes = new List<PropStrikes.PassRecord>();
             r = ContactScenarios.Into(spec, m, hash, site, 1.5, 8, core => { core.Strikes.Record = passes; return core.RuntimeIds[0]; },
-                new[] { Wall(world, -3, skins) }, 3000, 0, null);
+                new[] { Wall(world, -3, skins) }, 3000, 0, null, GoldenFlights.WithModel124sEsc);
             return passes;
         }
 
@@ -345,7 +347,7 @@ namespace Fpv450.Sim.Tests
             w.SampleGround(new[] { spot }, gs);
             var at = new Double3(spot.X, gs[0].Height + 1.24, spot.Z);
             var world = new FlightWorld(w);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, at);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at)); // in the crown, 1 m up
             var core = new FlightCore(setup);
             FlightRecorder recorder = null;
             if (log != null)

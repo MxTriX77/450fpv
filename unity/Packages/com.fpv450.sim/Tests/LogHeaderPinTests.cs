@@ -316,12 +316,12 @@ namespace Fpv450.Sim.Tests
             "interference", "rotor wake", "placement", "tether", "drone internals", "stems", "ground", "crown", "hull", "stem air",
             "hanging", "members", "part stems", "tips", "flat", "host state", "storm", "lens", "gyro", "sockets", "layer face",
             "socket friction", "passes", null, "bearing pull", // 45: the line's other units' (none of them on this branch)
-            "air", "battery", null, "hot spot", // 49: 1.6a's
+            "air", "battery", "esc", "hot spot",
         };
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length && TagNames[tag] != null ? TagNames[tag] : "a tag this pin does not name";
 
-        // ---- the pins: LogFormat.Version 76, ModelVersion 126 ----
+        // ---- the pins: LogFormat.Version 77, ModelVersion 127 ----
         // Model 112, audited case by case: the flight entry (the model number) and w24-flight-fixes 1.2's canister data (drone, body, drone
         // internals, aero, contacts, hull, and the line's exit in tether where a line flies); with #339's contact code reverted every header
         // is these bytes, so the contact fixes move none.
@@ -399,20 +399,26 @@ namespace Fpv450.Sim.Tests
         // asymmetry (16: its blade count), flapping (19) and interference (22) by the sheet's chord, the helix and the count, and
         // randomness (7, 656 bytes longer: four prop.blade_pitch and four prop.blade_strength draws, 82 bytes each; the other streams'
         // draws keep theirs). No new entry and no new tag; no other entry moved.
-        // Model 129 (w27-pilot-flight 1.6c, a blade at rest bears on soil, on 126; no format change), audited case by case: in all nine the
+        // Model 127 (w27-pilot-flight 1.6a, on 126: the ESCs' firmware, format 77), audited case by case against the three-blade
+        // sheet's model-126 pins (457cab5f): in all nine the flight entry (the format and model numbers), the layouts (9: the record's
+        // esc_mode a corner and its pad, 3912 to 3920 bytes) and drone (4) and drone internals (26) by drone.json's bytes (esc_disarm
+        // bluejay, was blheli_s, and its notes); in the eight that fly propulsion (every case but the tumble) the propulsion entry
+        // (10, the same length) by the four motors' esc_disarm (3, was 1), and the new esc entry (49: EscFirmware's values, Bluejay
+        // 0.21's, 81 bytes, the same in the eight), written after the hot spot's (50), before the host state. No other entry moved.
+        // Model 128 (w27-pilot-flight 1.6c, a blade at rest bears on soil, on 127; no format change), audited case by case: in all nine the
         // flight entry (the model number); in the eight with contacts the contacts entry (13), one byte longer by ContactSpec.BladeRestSoil
         // written last (on). No new entry and no new tag; no other entry moved.
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 76, 129, 93406, 0x7399615085003812UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden powered", 77, 128, 94170, 0x4343F0B422EA2A66UL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x6D67C48C1F6A12A8UL), // drone
+                E( 4,     43, 0x08A1B27DF0E86633UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0xB8EB66434F6356DCUL), // wind
                 E(13,  21960, 0x3BC673638EF85678UL), // contacts
@@ -431,7 +437,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   7774, 0xF666B01CB843B538UL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0xB1353722509B025DUL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,     18, 0x77E875B1C7B6A32DUL), // input
                 E(27,      5, 0x7804B3B6FE0F5A07UL), // stems
                 E(28,     19, 0x251001414E14E302UL), // ground
@@ -452,15 +458,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 76, 129, 93823, 0xBE6E4C5C459EE8E7UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden rain", 77, 128, 94587, 0x35A4EC4091BBFF3DUL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x6D67C48C1F6A12A8UL), // drone
+                E( 4,     43, 0x08A1B27DF0E86633UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
                 E(13,  21960, 0x3BC673638EF85678UL), // contacts
@@ -479,7 +486,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   7921, 0xF8E1F410B32954EBUL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0xB1353722509B025DUL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,     18, 0x77E875B1C7B6A32DUL), // input
                 E(27,      5, 0x7804B3B6FE0F5A07UL), // stems
                 E(28,     19, 0x251001414E14E302UL), // ground
@@ -500,15 +507,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 76, 129, 102525, 0x235BF51EAF204736UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden contact", 77, 128, 103289, 0x52596DBC3C4E54D6UL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x6D67C48C1F6A12A8UL), // drone
+                E( 4,     43, 0x08A1B27DF0E86633UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
                 E(13,  30385, 0xA04AF9FC21D2DE1CUL), // contacts
@@ -527,7 +535,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   8044, 0xFA35A366FFAB1FDFUL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0x3D25BBFC6D8F84A1UL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,     18, 0x77E875B1C7B6A32DUL), // input
                 E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
                 E(28,     19, 0x251001414E14E302UL), // ground
@@ -548,15 +556,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 76, 129, 108394, 0xDC2B519B1E1E23D9UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden tether", 77, 128, 109158, 0x929A02732BB1928DUL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x6D67C48C1F6A12A8UL), // drone
+                E( 4,     43, 0x08A1B27DF0E86633UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
                 E(13,  30385, 0xA04AF9FC21D2DE1CUL), // contacts
@@ -575,7 +584,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   8253, 0x3FBAD3A6E0FBB717UL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0x3D25BBFC6D8F84A1UL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,     18, 0x77E875B1C7B6A32DUL), // input
                 E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
                 E(28,     19, 0x251001414E14E302UL), // ground
@@ -596,15 +605,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 76, 129, 108345, 0xDE9F2388BB1D6E27UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden range", 77, 128, 109109, 0x72DCD8B1C8C46D8FUL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
-                E( 4,     43, 0x6D67C48C1F6A12A8UL), // drone
+                E( 4,     43, 0x08A1B27DF0E86633UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0x8EBEC84AEAA40060UL), // wind
                 E(13,  21960, 0x3BC673638EF85678UL), // contacts
@@ -623,7 +633,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   7798, 0xD522999B004D1474UL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0xC88E543F54D72485UL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,     18, 0x77E875B1C7B6A32DUL), // input
                 E(27,      5, 0x7804B3B6FE0F5A07UL), // stems
                 E(28,     19, 0x251001414E14E302UL), // ground
@@ -644,15 +654,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 76, 129, 53134, 0x55414AA8B23E0D16UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("golden tumble", 77, 128, 53811, 0x3F360DCCDABD0DC3UL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x6D67C48C1F6A12A8UL), // drone
+                E( 4,     43, 0x08A1B27DF0E86633UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
                 E(10,      1, 0xAF63BD4C8601B7DFUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,      1, 0xAF63BD4C8601B7DFUL), // aero
                 E(12,     44, 0xEDCFE605E5A80964UL), // wind
                 E(13,      1, 0xAF63BD4C8601B7DFUL), // contacts
@@ -671,7 +682,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,      4, 0x4D25767F9DCE13F5UL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0x23AB72D37DFC2500UL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,     18, 0x77E875B1C7B6A32DUL), // input
                 E(27,      2, 0x08328807B4EB6FEDUL), // stems
                 E(28,      1, 0xAF63BD4C8601B7DFUL), // ground
@@ -692,14 +703,14 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,      1, 0xAF63BD4C8601B7DFUL), // hot spot
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 76, 129, 126914, 0xFD649C19BB6BDE0BUL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("pilot test-range", 77, 128, 127678, 0x05D0F9A921FA421DUL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
-                E( 4,     43, 0x4BDEF0EFDAFF4CDEUL), // drone
+                E( 4,     43, 0x33D2C7440C4458C9UL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0xDEB7744D7BE13281UL), // wind
                 E(13,  30385, 0xB158DBD8678FC8BAUL), // contacts
@@ -718,7 +729,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   9487, 0x53DA5E16B05AD69DUL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0xA7F3BC96E7C516EEUL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,   1662, 0x55302F1AB44F95B5UL), // input
                 E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
                 E(28,     19, 0xDE488B7C6C62D8DFUL), // ground
@@ -739,15 +750,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 76, 129, 301298, 0x09BAA07CF0135E05UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("pilot farmland", 77, 128, 302062, 0xB675D0F591897875UL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
-                E( 4,     43, 0x4BDEF0EFDAFF4CDEUL), // drone
+                E( 4,     43, 0x33D2C7440C4458C9UL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12, 190164, 0xE9B7584F03842D8DUL), // wind
                 E(13,  30385, 0xB158DBD8678FC8BAUL), // contacts
@@ -766,7 +778,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   9474, 0x9C607E8DDB78CA1BUL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0xD7B12848EBBD7766UL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,   1662, 0x55302F1AB44F95B5UL), // input
                 E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
                 E(28,     19, 0xDE488B7C6C62D8DFUL), // ground
@@ -787,15 +799,16 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 76, 129, 148875, 0x8D9906BBD8351511UL,
-                E( 1,     12, 0xD519FEB0F6704D1CUL), // flight
+            new Pin("pilot hunter-09", 77, 128, 149639, 0x90C9FB00E9AAB941UL,
+                E( 1,     12, 0xEC790F0150690069UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
-                E( 4,     43, 0x4BDEF0EFDAFF4CDEUL), // drone
+                E( 4,     43, 0x33D2C7440C4458C9UL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
-                E(10,   3437, 0x4499B57F90B44BFAUL), // propulsion
-                E(26,   3014, 0x927AE1D827DF0CCCUL), // drone internals
+                E(10,   3437, 0x84F5815707BCE496UL), // propulsion
+                E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  37740, 0xD680EA073128553CUL), // wind
                 E(13,  30385, 0xB158DBD8678FC8BAUL), // contacts
@@ -814,7 +827,7 @@ namespace Fpv450.Sim.Tests
                 E( 7,   9474, 0x9C607E8DDB78CA1BUL), // randomness
                 E(39,     85, 0x93DCF02239D0F939UL), // lens
                 E( 8,    120, 0xC914FC0A8A097469UL), // start
-                E( 9,  43201, 0x713403C7C4B6AB95UL), // layouts
+                E( 9,  43878, 0x945E1108C7CF475AUL), // layouts
                 E(15,   1662, 0x55302F1AB44F95B5UL), // input
                 E(27,    117, 0xEFA5EC0B0F7F7316UL), // stems
                 E(28,     19, 0xDE488B7C6C62D8DFUL), // ground
@@ -835,6 +848,7 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
         };
     }

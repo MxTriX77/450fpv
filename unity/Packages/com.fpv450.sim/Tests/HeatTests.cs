@@ -18,6 +18,8 @@ namespace Fpv450.Sim.Tests
         // holds the air's conductance at its mean, which over the longer rise to the short is itself 1.06 % off); under the class's ESC (no
         // limit, about 200 A stalled) its magnets pass their maximum, a coil shorts at its hot spot's cut-through (at the class rating
         // before w27-pilot-flight 1.6b) and the motor fails at its breakdown, at printed times; Kt falls with the magnets' heat as 1 + α_B·θ_S. The known-wrong, no heat, never fails.
+        // On model 124's ESC (HeatScenarios.Setup, w27-pilot-flight 1.6a's known-wrong switch): it isolates the heat of a motor driven on
+        // while stalled. The flown firmware stops such a motor (EscProtectionTests).
         [Test]
         public void AStalledMotorHeatsAndFails()
         {
@@ -105,6 +107,8 @@ namespace Fpv450.Sim.Tests
         {
             const int rr = HeatScenarios.Corner;
             DroneSpec spec = RepositoryDrone.Spec();
+            // HeatScenarios.Setup flies the unprotected ESC (PropulsionSpec.Esc null): the current limit holds the motor at amps for the heat's
+            // law alone, where the flown firmware's limit by speed (42 % of duty at 2,030 rpm) would starve it as the winding heats.
             FlightSetup setup = HeatScenarios.Setup(spec, limit: amps);
             setup.Contacts.HotSpotShort = hotSpot;
             setup.Contacts.WindingHotSpotMin = setup.Contacts.WindingHotSpotMax = margin;
@@ -176,6 +180,8 @@ namespace Fpv450.Sim.Tests
         // current), 60 s of each flown and printed: turning, its own air (the bell's spin over its side and top, the end turns in the
         // bell's air) takes the heat away, so it settles far cooler, though turning adds its no-load loss (14 W at hover: in the
         // first minute the turning motor runs warmer, the stalled one's rest taking minutes to heat; printed).
+        // On model 124's ESC (HeatScenarios.Setup): it isolates the cooling at one current, turning and stalled, and the flown firmware
+        // gives a stalled motor no such current.
         [Test]
         public void ASpinningMotorCoolsByItsOwnAir()
         {
@@ -250,12 +256,14 @@ namespace Fpv450.Sim.Tests
         // bit for bit; and its steps through them allocate nothing. 12 s of throttle since the board's gyro (w26-pid-wobble 1.2, model
         // 113; 7 s before): on it the first short comes at 8.94 s of throttle (8.30 s with the chip's chain but no noise, 5.47 s on
         // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
-        // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s).
+        // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s). On model 124's ESC (w27-pilot-flight
+        // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = HeatScenarios.UpsideSetup(spec);
+            setup.Propulsion.Esc = null;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);

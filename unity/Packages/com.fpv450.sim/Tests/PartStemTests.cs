@@ -91,7 +91,7 @@ namespace Fpv450.Sim.Tests
             var world = new FlightWorld(new ElementWorld(new[] { OneStem() }));
             double stand = SoilScenarios.Standing(spec), skid = stand - 0.005; // the skids' cores over the body origin's stand
             var at = new Double3(0, height + skid, 0);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, at);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at)); // in the air
             setup.Contacts.PartStems = parts;
             setup.StartVelocity = new Double3(speed, 0, 0);
             var core = new FlightCore(setup);
@@ -311,7 +311,7 @@ namespace Fpv450.Sim.Tests
             MaterialRow[] rows = ContactScenarios.RepositoryMaterials(out ulong hash);
             var world = new FlightWorld(new FloorWorld(0, "belt_bare", "steel", "timber", "twig", "foliage"));
             var start = new Double3(0, CrownCentre, -6 - 0.5 * speed * speed / 3);
-            FlightSetup setup = ContactScenarios.Setup(spec, rows, hash, true, start);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(ContactScenarios.Setup(spec, rows, hash, true, start)); // 10 m up
             setup.World = world;
             setup.StartVelocity = new Double3(0, 0, speed);
             Loadout legs = spec.Nominal;

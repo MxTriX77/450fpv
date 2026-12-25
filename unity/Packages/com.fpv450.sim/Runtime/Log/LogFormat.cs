@@ -337,8 +337,17 @@ namespace Fpv450.Sim.Log
         ///    and its deflection (blade_load_2, blade_bend_2; 256 bytes, 3912 in all; zero on a two-blade prop). The slots of blades 0
         ///    and 1 stay where 26 put them. The header, the events, the end block and the close block are 75's, so this build still reads
         ///    and replays a format-75 log over its 3656-byte record (Format75StepFields, Model124StepSize), and 74, 73, 72 and 69 as 75 did.
+        /// 77: w27-pilot-flight 1.6a, the ESCs' firmware (model 127, on 76; assigned by the orchestrator): after 76's 3912 bytes each
+        ///    ESC's mode and failed starts, a byte a corner (esc_mode, StepTrace.EscMode; 8 bytes with the pad, 3920 in all; zero
+        ///    without a firmware), the header's ESC entry (tag 49: EscFirmware's values, EscFieldsLogged; written only for a
+        ///    propulsion with one, and a log without it flew the unprotected ESC of models to 126), and the event EscLost (45). The end block,
+        ///    the close block and every other header entry are 76's, so this build still reads and replays a format-76 log over its
+        ///    3912-byte record (Format76StepFields, Model126StepSize), and the older ones over theirs.
         /// </summary>
-        public const int Version = 76;
+        public const int Version = 77;
+
+        /// <summary>The format before the ESCs' firmware, read as well (its record the first Model126StepSize bytes of 77's).</summary>
+        public const int Format76 = 76;
 
         /// <summary>The format before the third blade, read as well (its record the first Model124StepSize bytes of 76's).</summary>
         public const int Format75 = 75;
@@ -1270,17 +1279,28 @@ namespace Fpv450.Sim.Log
         ///    and the interference read the sheet's chord where they flew model 119's two-blade law. Each rotor's third blade has its
         ///    strike slot and its rest load in the record (format 76); the header has no new entry. The props' tables, and so the
         ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 125.
-        /// 129: a blade at rest bears on soil (w27-pilot-flight 1.6c, w27-grinding 2.1's design G1, on 126; provisional until it lands:
-        ///    127 and 128 are 1.6a's and 1.6d's). A resting blade's pairs on a soil of surfaces.json carry at most the table's tip law,
-        ///    q(z) = q_t·z/z_ref (the legs' tips' own), over the blade's plan in the soil, each edge half the section at its own depth and
-        ///    the tip its end face; what passes it is the pair's slack, the dent, kept; and across the blade's motion the soil's cut
-        ///    c·N_c on the frontal height that is in adds to the friction (ContactModel.Soiled). A blade set down inside a soil at the
-        ///    flight's start lies in its dent unloaded. So a drone on its side stands on its low props' tips, two a prop, and an upturned
-        ///    one on its low blades, where model 126's resting blade bore nothing and the disc lay 106 mm in. Logged as
-        ///    ContactSpec.BladeRestSoil, the contacts entry's last field (no new entry, no format change); a log without it flew 126's. A
-        ///    flight whose resting blades meet no soil steps as 126 did.
+        /// 127: the ESC flies its firmware's power rules (w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md section 3,
+        ///    D-183, on 126). With PropulsionSpec.Esc (EscFirmware, by drone.json's esc_disarm: Bluejay 0.21's defaults, was
+        ///    BLHeli_S's disarm alone) each ESC's duty is min(command, its mode's limit): 0.1 s with every FET off after the arm, a
+        ///    start of 24 commutations and 11 electrical revolutions at no more than 5 of 255 (counted as the rotor turns, or blind on
+        ///    the firmware's timers), then at most 9 x (255 div Comm_Period4x_H) of 255, full from 4961 rpm. A running rotor that stops, or a start that never
+        ///    turns it, has 0.1 s with every FET off and a new start; 3 failed starts stop its ESC until a disarm. Models to 126 drove
+        ///    any rotor at the controller's duty: 89 A into a stalled motor for good, and full duty from the idle. BLHeli_S 16.7's
+        ///    values are the other family's. The mode a rotor is in the record (format 77), EscLost (45) each loss, the firmware's
+        ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit, and every powered golden
+        ///    moves from its first armed step. With a firmware the run loop ends at its register's 1,302 eRPM, on a disarm too (42 took the
+        ///    comments' 1,220 and 1,330).
+        /// 128: a blade at rest bears on soil (w27-pilot-flight 1.6c, w27-grinding 2.1's design G1, on 127). A resting blade's
+        ///    pairs on a soil of surfaces.json carry at most the table's tip law, q(z) = q_t·z/z_ref (the legs' tips' own), over the
+        ///    blade's plan in the soil, each edge half the section at its own depth and the tip its end face; what passes it is the
+        ///    pair's slack, the dent, kept; and across the blade's motion the soil's cut c·N_c on the frontal height that is in adds
+        ///    to the friction (ContactModel.Soiled). A blade set down inside a soil at the flight's start lies in its dent unloaded.
+        ///    So a drone on its side stands on its low props' tips, two a prop, and an upturned one on its low blades, where model
+        ///    127's resting blade bore nothing and the disc lay 106 mm in. Logged as ContactSpec.BladeRestSoil, the contacts entry's
+        ///    last field (no new entry, no format change); a log without it flew 127's. A flight whose resting blades meet no soil
+        ///    steps as 127 did.
         /// </summary>
-        public const int ModelVersion = 129;
+        public const int ModelVersion = 128;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1310,8 +1330,13 @@ namespace Fpv450.Sim.Log
         /// deflections (p7f-damage 1.3b), then the motors' bells (1.5), then the shafts and the bearings (1.6), then the motors'
         /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
         /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2), then the packs' pairs and temperatures
-        /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d).</summary>
-        public const int StepSize = 3912, EventSize = 72, EndSize = 96;
+        /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d), then
+        /// the ESCs' modes (w27-pilot-flight 1.6a).</summary>
+        public const int StepSize = 3920, EventSize = 72, EndSize = 96;
+
+        /// <summary>The record before the ESCs' modes (model 126's, format 76: through the third blade), over which a flight without a
+        /// firmware (PropulsionSpec.Esc null) keeps model 126's bits, and a format-76 log's whole record.</summary>
+        public const int Model126StepSize = 3912;
 
         /// <summary>The record before the third blade (model 124's, format 75: through the packs' temperatures), over which a flight on
         /// the two-blade sheet keeps model 124's bits, and a format-75 log's whole record.</summary>
@@ -1397,6 +1422,7 @@ namespace Fpv450.Sim.Log
                 "WindingTemperature", "StatorTemperature", "HeatKtChange", "DirtMass", "DirtDrag", "MotorState",
                 "ArmLoad", "GyroPeak",
                 "PTerm", "DTerm", "FTerm",
+                "EscMode",
                 "Loose", // the side record's (LooseBlock)
             };
         public static readonly string[] TetherTraceFieldsLogged =
@@ -1408,6 +1434,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
+        public static readonly LogField[] Format76StepFields = BuildStepFields(Model126StepSize);
         public static readonly LogField[] Format75StepFields = BuildStepFields(Model124StepSize);
         public static readonly LogField[] Format74StepFields = BuildStepFields(Model123StepSize);
         public static readonly LogField[] Format73StepFields = BuildStepFields(Model112StepSize);
@@ -1428,7 +1455,8 @@ namespace Fpv450.Sim.Log
         }
 
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
-        // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade) or this format's (StepSize).
+        // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade), format 76's
+        // (Model126StepSize, without the ESCs' modes) or this format's (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1616,6 +1644,11 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) StrikeFields(b, c, 2);
             b.Corners("blade_load_2", "N, the contact force on blade 2 of a resting prop this step; 0 for a turning prop");
             b.Corners("blade_bend_2", "m, blade 2's own deflection at its strongest contact, along its normal (its bending's share of the series)");
+            if (size == Model126StepSize) return b.Done(Model126StepSize);
+            // The ESCs' firmware (w27-pilot-flight 1.6a): zero without one.
+            foreach (string c in CornerNames)
+                b.Add("esc_mode." + c, "low 4 bits: 0 off, 1 startup, 2 initial run, 3 run, 4 pause after a stall, 5 stopped until a disarm; high 4: its failed starts in a row", LogFieldType.U8);
+            b.Add("esc.reserved", "zero", LogFieldType.Pad, 4);
             return b.Done(StepSize);
         }
 
@@ -1854,6 +1887,8 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) EncodeStrike(ref w, s.BladeStrikes[BladeStrikes.Slot(c, 2)]);
             w.C4(t.BladeLoad2);
             w.C4(t.BladeBend2);
+            for (int c = 0; c < 4; c++) w.U8((byte)(t.EscMode >> (8 * c)));
+            w.Zero(4);
         }
 
         static void EncodeStrike(ref Writer w, in BladeStrike x)
@@ -1881,11 +1916,11 @@ namespace Fpv450.Sim.Log
             return x;
         }
 
-        /// <summary>A step record of StepSize bytes, a format-75 one of Model124StepSize (its third blade stays zero), a format-74 one of
+        /// <summary>A step record of StepSize bytes, a format-76 one of Model126StepSize (its ESCs' modes stay zero), a format-75 one of Model124StepSize (its third blade stays zero too), a format-74 one of
         /// Model123StepSize (its packs' cells stay zero too), or a format-73, 72 or 69 one of Model112StepSize (its loop's terms too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model124StepSize ? Model124StepSize
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model126StepSize ? Model126StepSize : src.Length >= Model124StepSize ? Model124StepSize
                 : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
@@ -2056,6 +2091,9 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) s.BladeStrikes[BladeStrikes.Slot(c, 2)] = DecodeStrike(ref r);
             t.BladeLoad2 = r.C4();
             t.BladeBend2 = r.C4();
+            if (size == Model126StepSize) return;
+            for (int c = 0; c < 4; c++) t.EscMode |= (uint)r.U8() << (8 * c);
+            r.Skip(4);
         }
 
         /// <summary>The stick sample of a step record, without decoding the rest.</summary>

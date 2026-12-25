@@ -17,6 +17,33 @@ namespace Fpv450.Sim.Flight
         /// 1/rev loads follow its blades' state; null for none (a bench's props, a drone.json without props.blade), whose
         /// rotors are always the published table's.</summary>
         public DamagedRotorSpec Rotor;
+
+        /// <summary>The ESCs' firmware while it drives (EscFirmware, w27-pilot-flight 1.6a): its start, its duty limit by speed, its
+        /// stall restarts and its stop. Null: model 124's unprotected ESC, the controller's duty at any speed and a stalled motor
+        /// driven for good (the known-wrong and the kept audits' switch, and a drone.json whose motors name no firmware).</summary>
+        public EscFirmware Esc;
+    }
+
+    /// <summary>What an ESC is doing with its motor (Propulsion, with PropulsionSpec.Esc), logged each step (StepTrace.EscMode).</summary>
+    public enum EscMode : byte
+    {
+        /// <summary>Its FETs off, its motor not asked for (disarmed, out of its run loop); or no firmware's rules.</summary>
+        Off = 0,
+
+        /// <summary>Starting: the startup's 24 commutations at the start's limit.</summary>
+        Startup = 1,
+
+        /// <summary>Starting: the initial run's 11 electrical revolutions.</summary>
+        InitialRun = 2,
+
+        /// <summary>Running, at most at the limit by speed (disarmed, its run loop at zero power).</summary>
+        Run = 3,
+
+        /// <summary>Its FETs off before a start: after the arm, or after a lost motor.</summary>
+        Pause = 4,
+
+        /// <summary>Given up after the failed starts its firmware allows: its FETs off until a disarm.</summary>
+        Stopped = 5,
     }
 
     /// <summary>What the rotors did over a step's sub-steps, for the rigid body, the log and the feed.</summary>
@@ -66,6 +93,13 @@ namespace Fpv450.Sim.Flight
     ///   minimum speed (or past its stop counter) it turns every FET off and the motor coasts (i = 0); with brake on stop it
     ///   then turns on the three low-side FETs, a three-phase short, i = −1.095·Ke·ω/R. Freewheel coasts at once. The ESC
     ///   starts with its motor stopped, every FET off, and brakes on stop only after a run loop.
+    /// - the ESC's firmware while it drives (EscFirmware, w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md): the duty is
+    ///   min(command, the mode's limit), the limit taken before the command's filter. An armed ESC waits with its FETs off, then starts its motor: 24
+    ///   commutations, then 11 electrical revolutions, each commutation as the rotor turns 60 electrical degrees or, on a rotor that does not, as
+    ///   its zero cross times out; then it runs, its limit rising with the rotor's speed. A running rotor that stops or falls below
+    ///   the run loop's minimum speed, or a start that never turns it, has every FET off for the restart's pause and a new start;
+    ///   the failed starts its firmware allows stop it until a disarm. So a held motor draws the start's few amps and is given up,
+    ///   and a load past the torque's peak under the limit stops its rotor. Null (PropulsionSpec.Esc), model 124's ESC bit for bit.
     /// - the prop: T = k_T(rpm)·f_T(J)·ω² and Q = κ·k_T·q(rpm)·f_Q(J)·ω², drone.json's published tables of the
     ///   static coefficients against rpm (C_T rises with rpm) and against the advance ratio J = V_a/(n·D) of the
     ///   axial inflow through the disc (the forward-flight derate, PHB-03): never a flat factor. A descending rotor
@@ -163,8 +197,7 @@ namespace Fpv450.Sim.Flight
 
         // The firmwares' published rules (BLHeli_S 16.7, bitdump/BLHeli's BLHeli_S SiLabs/BLHeli_S.asm; Bluejay 0.21,
         // bird-sanctuary/bluejay's src/Bluejay.asm, Modules/Isrs.asm and Settings/BluejaySettings.asm):
-        // - the run loop's minimum speed: BLHeli_S's run6_brake_done, "Comm_Period4x more than 32ms (~1220 eRPM)";
-        //   Bluejay's run6_check_speed, "Default minimum speed (~1330 erpm)"
+        // - the run loop's minimum speed (EscFirmware's)
         // - the stop counter: Rcp_Stop_Cnt counts the ticks of timer 2 with a zero throttle, BLHeli_S's every 32 ms (on a
         //   48 MHz MCU it skips every other interrupt), Bluejay's every 16 ms after arming on 48 MHz MCUs; BLHeli_S leaves
         //   its run loop past 250 ticks, or 3 with brake on stop ("About 100ms before stopping when brake is set"); Bluejay
@@ -174,8 +207,25 @@ namespace Fpv450.Sim.Flight
         //   stopped") and turns on AcomFET, BcomFET and CcomFET; Bluejay's exit_run_mode_no_stall_no_beep turns on its
         //   three Com FETs at once. Both default it off (DEFAULT_PGM_BRAKE_ON_STOP 0), and Bluejay's braking strength to
         //   its full 255.
-        const double BlheliSExitErpm = 1220, BluejayExitErpm = 1330, BlheliSTick = 0.032, BluejayTick = 0.016;
+        const double BlheliSTick = 0.032, BluejayTick = 0.016;
         const double BlheliSStopTicks = 250, BrakeStopTicks = 3, TickPhase = 0.5, BlheliSBrakeWait = 0.1;
+
+        // The firmware while it drives (EscFirmware; null: none), and Comm_Period4x's ticks at 1 rad/s: four commutations of 60
+        // electrical degrees on timer 2's 0.5 µs (both firmwares, calc_next_comm_period), held at 0xFFFF.
+        readonly EscFirmware _esc;
+        readonly double[] _periodTicks = new double[4], _minimumSpeed = new double[4]; // and its run's minimum speed, rad/s
+        const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255;
+
+        // Each ESC's state under it: its mode, its commutations since the start began, what the rotor has turned of the next one
+        // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; whether any sub-step
+        // has flown; each motor's current in the last sub-step and as its ESC last lost it, A; and the step's events (bit
+        // 1 << corner): the running rotors lost, the starts failed and the ESCs stopped. Like the disarm's, a function of the
+        // flight so far.
+        readonly EscMode[] _mode = new EscMode[4];
+        readonly int[] _commutations = new int[4], _failedStarts = new int[4];
+        readonly double[] _turned = new double[4], _waited = new double[4], _pause = new double[4], _motorAmps = new double[4], _lostAmps = new double[4];
+        bool _escFlown;
+        int _runsLost, _startsFailed, _escsStopped;
 
         /// <summary>A three-phase short's braking torque over the run loop's two-phase short at zero duty, which the DC model's
         /// Ke and R describe (derived: sinusoidal back-EMF E a phase, no inductance; all three phases shorted dissipate
@@ -317,12 +367,15 @@ namespace Fpv450.Sim.Flight
                 _hub[i] = m.Position;
                 _limit[i] = m.EscCurrentLimit;
                 _limitVolts[i] = m.EscCurrentLimit * resistance;
-                EscRules(m.EscDisarm, _polePairs[i], out _runExitSpeed[i], out _stopCountExit[i], out _brakeAt[i]);
+                EscRules(m.EscDisarm, spec.Esc, _polePairs[i], out _runExitSpeed[i], out _stopCountExit[i], out _brakeAt[i]);
+                if (spec.Esc != null) _minimumSpeed[i] = spec.Esc.MinimumErpm / _polePairs[i] * (TwoPi / 60);
+                _periodTicks[i] = 4 * TwoPi / (6 * _polePairs[i]) / CommutationTick;
                 if (draws == null) continue;
                 _unbalance[i] = draws.Unbalance[i];
                 _unbalanceAngle[i] = draws.UnbalanceAngle[i];
                 _unbalanced |= _unbalance[i] > 0;
             }
+            _esc = spec.Esc;
             DroneProps p = spec.Props;
             if (!(densityRatio > 0)) throw new ArgumentException("the air's density ratio must be positive", nameof(densityRatio));
             _kT = p.ThrustCoefficient * densityRatio;
@@ -602,6 +655,33 @@ namespace Fpv450.Sim.Flight
         public int Bound => _bound;
         public double HeldDrive(int corner) => _heldDrive[corner];
 
+        /// <summary>Each ESC's mode (EscMode, the low 4 bits) and its failed starts in a row (the high 4), a byte a corner, rear right in
+        /// the low byte; 0 without a firmware (PropulsionSpec.Esc null).</summary>
+        public uint EscModes
+        {
+            get
+            {
+                uint modes = 0;
+                for (int i = 0; i < 4; i++) modes |= ((uint)_mode[i] | (uint)_failedStarts[i] << 4) << (8 * i);
+                return modes;
+            }
+        }
+
+        /// <summary>The step's ESC events (bit 1 &lt;&lt; corner): the running rotors lost under drive, the starts that failed and the ESCs
+        /// stopped until a disarm.</summary>
+        public int RunsLost => _runsLost;
+        public int StartsFailed => _startsFailed;
+        public int EscsStopped => _escsStopped;
+
+        /// <summary>An ESC's failed starts in a row; its motor's current in the last sub-step, and as its ESC last lost it, A.</summary>
+        public int FailedStarts(int corner) => _failedStarts[corner];
+        public double MotorAmps(int corner) => _motorAmps[corner];
+        public double LostAmps(int corner) => _lostAmps[corner];
+
+        /// <summary>The most duty the firmware gives a motor in its start, 0–1 (EscFirmware.StartLimit; without a firmware BLHeli_S's,
+        /// 25 of 255, which model 124 logged and never flew).</summary>
+        public double StartDuty => (_esc == null ? 25.0 : _esc.StartLimit) / FullLimit;
+
         /// <summary>The bus voltage at the last sub-step, V (an output: Contact.MotorShaft's stalled drive Kt·V/R).</summary>
         public double BusVolts { get; private set; }
 
@@ -845,6 +925,7 @@ namespace Fpv450.Sim.Flight
                 _torque[i] = q;
                 _amps2[i] = 0;
             }
+            _runsLost = _startsFailed = _escsStopped = 0;
         }
 
         // The packs' step (w26-air-and-battery 1.2, design 2.6): each pack's coefficients from its charge and temperature, and the
@@ -1077,17 +1158,137 @@ namespace Fpv450.Sim.Flight
         }
 
         // An ESC's disarm rules (the constants above): the run loop's minimum mechanical speed (rad/s), the stop counter's
-        // exit and brake on stop's FETs (s after the disarm), +∞ where its firmware has none.
-        static void EscRules(EscDisarm rule, double polePairs, out double exitSpeed, out double countExit, out double brakeAt)
+        // exit and brake on stop's FETs (s after the disarm), +∞ where its firmware has none. Without a firmware's values (models 42 to
+        // 126) the speed is the sources' comments', 1,220 eRPM on BLHeli_S and 1,330 on Bluejay.
+        static void EscRules(EscDisarm rule, EscFirmware esc, double polePairs, out double exitSpeed, out double countExit, out double brakeAt)
         {
             bool blheli = rule == EscDisarm.BlheliS || rule == EscDisarm.BlheliSBrakeOnStop;
             bool brake = rule == EscDisarm.BlheliSBrakeOnStop || rule == EscDisarm.BluejayBrakeOnStop;
             double tick = blheli ? BlheliSTick : BluejayTick;
             exitSpeed = rule == EscDisarm.Freewheel ? double.PositiveInfinity
-                : (blheli ? BlheliSExitErpm : BluejayExitErpm) / polePairs * (TwoPi / 60);
+                : (esc != null ? esc.MinimumErpm : blheli ? 1220 : 1330) / polePairs * (TwoPi / 60);
             countExit = brake ? (BrakeStopTicks - TickPhase) * tick
                 : rule == EscDisarm.BlheliS ? (BlheliSStopTicks - TickPhase) * tick : double.PositiveInfinity;
             brakeAt = !brake ? double.PositiveInfinity : blheli ? countExit + BlheliSBrakeWait : countExit;
+        }
+
+        // The firmware's modes over a sub-step (EscFirmware), from the rotors' speeds at its start.
+        void Modes(in FlightState s, bool driving, double h)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                int bit = 1 << i;
+                double w = s.RotorSpeed[i];
+                if (!driving)
+                {
+                    // Disarmed: a run stays in its loop until the disarm's rule leaves it; a start sees the zero throttle within an
+                    // electrical revolution and leaves at once; a pause and a stop are over.
+                    if (_mode[i] != EscMode.Run) _escOff |= bit;
+                    if ((_escOff & bit) != 0) _mode[i] = EscMode.Off;
+                    _failedStarts[i] = 0;
+                    continue;
+                }
+                if (_mode[i] == EscMode.Off)
+                {
+                    // Armed: a start. A bench's rotor that turns before the first sub-step is one its ESC runs already.
+                    Rest(i, _esc.ArmPause);
+                    if (!_escFlown && w >= _minimumSpeed[i])
+                    {
+                        _mode[i] = EscMode.Run;
+                        _commutations[i] = Ran;
+                    }
+                }
+                if (_mode[i] == EscMode.Stopped) continue;
+                if (_mode[i] == EscMode.Pause)
+                {
+                    if (_waited[i] < _pause[i])
+                    {
+                        _waited[i] += h;
+                        continue;
+                    }
+                    _mode[i] = EscMode.Startup;
+                    _commutations[i] = 0;
+                    _turned[i] = _waited[i] = 0;
+                }
+                if (_mode[i] == EscMode.Run && _commutations[i] >= Ran)
+                {
+                    // Under the minimum speed it is lost: by run6_check_speed while its next zero cross still comes within the run's
+                    // timeout, by that timeout once it does not (it was stopped), which alone may count.
+                    if (w < _minimumSpeed[i]) Lose(i, _esc.CountsLostRuns && w * _esc.RunTimeout * (6 * _polePairs[i] / TwoPi) < 1, ref _runsLost);
+                    continue;
+                }
+
+                // A start, or the run's first electrical revolution: count the commutations.
+                _turned[i] += w * h * (6 * _polePairs[i] / TwoPi);
+                _waited[i] += h;
+                double timeout = _mode[i] == EscMode.Startup ? _esc.StartupTimeout : _mode[i] == EscMode.InitialRun ? _esc.InitialTimeout : _esc.RunTimeout;
+                if (_turned[i] >= 1)
+                {
+                    int n = (int)_turned[i];
+                    _commutations[i] += n;
+                    _turned[i] -= n;
+                    _waited[i] = 0;
+                }
+                else if (_waited[i] >= timeout)
+                {
+                    if (_mode[i] == EscMode.Run)
+                    {
+                        Lose(i, true, ref _startsFailed);
+                        continue;
+                    }
+                    _commutations[i]++; // blind
+                    _turned[i] = 0;
+                    _waited[i] -= timeout;
+                }
+                if (_commutations[i] >= Ran) _failedStarts[i] = 0;
+                _mode[i] = _commutations[i] < _esc.StartupCommutations ? EscMode.Startup
+                    : _commutations[i] < _esc.StartupCommutations + _esc.InitialCommutations ? EscMode.InitialRun : EscMode.Run;
+            }
+            _escFlown = true;
+        }
+
+        // The commutations after which a motor has run: its start's and one electrical revolution (the firmwares reset their count of
+        // stalls there: BLHeli_S 4483, Bluejay's normal_run_checks, 959).
+        int Ran => _esc.StartupCommutations + _esc.InitialCommutations + 6;
+
+        // Every FET off for pause seconds, then a start.
+        void Rest(int i, double pause)
+        {
+            _mode[i] = EscMode.Pause;
+            _pause[i] = pause;
+            _waited[i] = 0;
+        }
+
+        // An ESC's motor lost under drive: its power goes off for the restart's pause, or, past the failed starts its firmware
+        // allows, until a disarm.
+        void Lose(int i, bool counts, ref int lost)
+        {
+            lost |= 1 << i;
+            _lostAmps[i] = _motorAmps[i];
+            if (counts) _failedStarts[i]++;
+            Rest(i, _esc.RestartPause);
+            if (_failedStarts[i] < _esc.FailedStarts) return;
+            _mode[i] = EscMode.Stopped;
+            _escsStopped |= 1 << i;
+        }
+
+        // The most duty an ESC's mode allows at the rotor's speed w (rad/s), 0–1. The run's limit is first set in its second
+        // commutation (both firmwares call set_pwm_limit in run 2, after the zero cross), so the start's holds through its first.
+        double ModeLimit(int i, double w)
+        {
+            if (_mode[i] == EscMode.Off || _mode[i] == EscMode.Pause || _mode[i] == EscMode.Stopped) return 0;
+            if (_mode[i] == EscMode.Startup) return _esc.StartLimit / FullLimit;
+            int initial = _commutations[i] - _esc.StartupCommutations;
+            if (initial > _esc.InitialCommutations) return SpeedLimit(i, w, (int)FullLimit, _esc.RunSlope) / FullLimit;
+            int ramp = _esc.StartLimit + _esc.StartRamp * (initial / 6);
+            return DetMath.Min(ramp, SpeedLimit(i, w, _esc.InitialNumerator, _esc.InitialSlope)) / FullLimit;
+        }
+
+        // The low-rpm power limit, of 255: slope × (numerator div the high byte of Comm_Period4x), held to 255 and to the start's.
+        double SpeedLimit(int i, double w, int numerator, int slope)
+        {
+            int high = (int)(w * LongestPeriod > _periodTicks[i] ? _periodTicks[i] / w : LongestPeriod) >> 8;
+            return high == 0 ? FullLimit : DetMath.Max(_esc.StartLimit, DetMath.Min(FullLimit, slope * (numerator / high)));
         }
 
         /// <summary>
@@ -1097,21 +1298,25 @@ namespace Fpv450.Sim.Flight
         /// </summary>
         public void SubStep(ref FlightState s, in Corners duty, bool driving, double h, ref RotorLoads loads)
         {
-            // The ESCs' command filters.
+            // The firmware's modes, then the ESCs' command filters on the duty each mode allows.
+            if (_esc != null) Modes(s, driving, h);
             for (int i = 0; i < 4; i++)
             {
-                double d = s.EscCommand[i];
-                s.EscCommand[i] = d + ((driving ? duty[i] : 0) - d) * h / (_escTau[i] + h);
+                double d = s.EscCommand[i], to = driving ? duty[i] : 0;
+                if (_esc != null) to = DetMath.Min(to, ModeLimit(i, s.RotorSpeed[i]));
+                s.EscCommand[i] = d + (to - d) * h / (_escTau[i] + h);
             }
 
-            // The ESCs' modes (EscDisarm): armed, each drives; disarmed, each stays in its run loop until its firmware
-            // leaves it (below its minimum speed, or past its stop counter), then lets its motor coast, or with brake on
-            // stop turns on its low-side FETs.
+            // The ESCs' FETs: armed, each drives unless its firmware has them off (its pause, its stop); disarmed (EscDisarm), each
+            // stays in its run loop until its firmware leaves it (below its minimum speed, or past its stop counter), then lets its
+            // motor coast, or with brake on stop turns on its low-side FETs.
             if (driving)
             {
                 _stopLoops = 0;
                 _escOff = 0;
                 _escBrake = 0;
+                for (int i = 0; i < 4; i++)
+                    if (_mode[i] == EscMode.Pause || _mode[i] == EscMode.Stopped) _escOff |= 1 << i;
             }
             else
             {
@@ -1125,7 +1330,7 @@ namespace Fpv450.Sim.Flight
                     if (_brakeAt[i] < double.PositiveInfinity) _escBrake |= bit;
                 }
             }
-            int running = (driving ? 0xF : ~_escOff & 0xF) & ~_failed & ~_escStopped;
+            int running = ~_escOff & 0xF & ~_failed & ~_escStopped;
 
             // The bus: the packs' Thevenin source, loaded by the free ESCs, I = Σ d·(d·V − Ke·ω)/R, and by the limited
             // ones, Σ (I_lim·R + Ke·ω)·I_lim / V. An ESC is limited when its motor's current at the bus's voltage would
@@ -1185,6 +1390,7 @@ namespace Fpv450.Sim.Flight
                 bool brake = !run && ((_escBrake & bit) != 0 && _stopLoops * h >= _brakeAt[i] || (_failed & bit) != 0);
                 double current = held ? _limit[i] : run ? (d * volts - ke * w) * _invR[i] : brake ? -ThreePhaseShort * ke * w * _invR[i] : 0;
                 _amps2[i] += current * current * h;
+                _motorAmps[i] = current;
                 double drive = held ? (_limitVolts[i] + ke * w) / volts : run ? d : 0;
                 double q = _torque[i], added = _drag[i];
                 double loss = w > 0 ? _friction[i] + added : 0;

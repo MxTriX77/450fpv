@@ -96,7 +96,7 @@ namespace Fpv450.Sim.Tests
             {
                 PropulsionSpec p = Spec.BuildPropulsion();
                 _change?.Invoke(p);
-                return p;
+                return CrosswindScenario.PromptStartOnTheUnprotectedEsc(p); // the rigs' rotors from rest for 0.6 s, the flights' in the air
             }
 
             public bool[] Clockwise()

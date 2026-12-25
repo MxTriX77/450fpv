@@ -154,7 +154,7 @@ namespace Fpv450.Sim.Tests
 
         public static FlightSetup Setup(DroneSpec spec, AirSpec air, double packTemperature = double.NaN, double charge = 1, FcSettings? settings = null)
         {
-            return new FlightSetup
+            return CrosswindScenario.PromptStartOnTheUnprotectedEsc(new FlightSetup // in the air
             {
                 Seed = Seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(new Loadout { Payload = Cargo, Legs = true }),
                 Propulsion = spec.BuildPropulsion(), Aero = spec.BuildAero(), Wind = WindSetup.Of(WindLevel.Still),
@@ -162,7 +162,7 @@ namespace Fpv450.Sim.Tests
                 Flapping = spec.BuildFlapping(), Interference = spec.BuildInterference(),
                 StartPosition = new Double3(0, HoverHeight, 0), StartPackCharge = charge, Air = air, StartPackTemperature = packTemperature,
                 Settings = settings ?? FcSettings.Default,
-            };
+            });
         }
 
         public struct Hover

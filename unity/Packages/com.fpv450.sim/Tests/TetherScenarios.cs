@@ -354,7 +354,7 @@ namespace Fpv450.Sim.Tests
             var layout = new Double3[6];
             for (int i = 0; i < 6; i++) layout[i] = new Double3(i % 2 == 0 ? 0 : 6, 0, -50 + 10 * i);
             layout[5] = new Double3(0, 0, -0.1);
-            FlightSetup setup = Setup(spec, layout: layout);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(Setup(spec, layout: layout)); // timed from the arm
             // The claim's pack holds more than the laid line's last corners: G₀ over models 74–88's 2–10 g (p7d-tether design 18).
             // A lightly bonded pack (0.01–2 g, half the flights since design 18) lets line out before the zigzag's last corners
             // lift (traced, FIBER_PULLPROBE: on the new band this seed's hold is 0.016 N against 0.054 N on the old, and the payout begins with 3 points still frozen), which is the
@@ -647,7 +647,7 @@ namespace Fpv450.Sim.Tests
         /// </summary>
         public static Punch Liftoff(DroneSpec spec, bool full, bool design4 = false, ulong seed = 0x7D16, bool throughBody = false, Action<FlightSetup> edit = null)
         {
-            FlightSetup setup = Setup(spec, WindLevel.Still, seed: seed);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(Setup(spec, WindLevel.Still, seed: seed)); // timed from the arm
             setup.TetherDesign4Air = design4; // p7d-tether 1.6b: the known-wrong design 4 field, without the fountain
             setup.TetherFountainThroughBody = throughBody; // model 61's known-wrong: the fountain through the drone's body, ExpectedAir's law
             // The premise, the line laid under the rear (the drone set down on it): since model 64 the launch lays it along the

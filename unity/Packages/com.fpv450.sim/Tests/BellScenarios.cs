@@ -260,10 +260,13 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>A preset dent's rig (no contact): the drone held at Sky, its rotors at hover speed, the duty holding the dented
-        /// rotor's thrust; protection the 40 A variant.</summary>
+        /// rotor's thrust; protection the 40 A variant. On model 124's ESC (PropulsionSpec.Esc null, w27-pilot-flight 1.6a's known-wrong
+        /// switch): it tests the rub's law against the chain's own drive, which the flown firmware holds to its limit by speed.</summary>
         public static Rig Dented(DroneSpec spec, double dent, bool protection = false)
         {
-            var rig = new Rig(Setup(spec, null, protection: protection), StrikeScenarios.HoverDuty(spec));
+            FlightSetup setup = Setup(spec, null, protection: protection);
+            setup.Propulsion.Esc = null;
+            var rig = new Rig(setup, StrikeScenarios.HoverDuty(spec));
             rig.Step(Sky, default);
             rig.TargetThrust = rig.Core.Propulsion.Thrust(Corner);
             rig.Core.Contacts.Bells.PresetDent(Corner, dent);
