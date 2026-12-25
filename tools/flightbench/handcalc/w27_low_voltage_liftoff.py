@@ -233,7 +233,8 @@ def held_rows():
     print(f"  the warning sets at {warn} % and below (D-048: 'about 13 %'; the test's band 10-14); at 20 % the cell holds {low[1]:.3f} V (D-048: over 3.00 V, not set)")
     print(f"  the margin: T/W {full[2] / weight:.3f} full, {low[2] / weight:.3f} at 20 %: {100 * (1 - (low[2] / weight - 1) / (full[2] / weight - 1)):.1f} % of it lost; "
           f"empty {empty[2] / weight:.3f} (D-048: 'no margin is left at the cut-off', 0.94)")
-    print("  (D-048's 19.6 % lost, T/W 1.835 to 1.671, was model 12's plant: a 40 A limit a motor, 3.78 V a cell loaded on a full pack; p7b-airframe 1.5)")
+    print(f"  (D-048's 19.6 % lost, T/W 1.835 to 1.671, was model 12's plant, before D-066's power: 3.78 V a cell loaded on a full pack, "
+          f"about {(4.2 - 3.78) * SERIES / (SERIES * 0.012 / 4) / 4:.0f} A a motor on the same 18 mohm bus; p7b-airframe 1.5)")
 
     section("2. The three-blade plant on the cells: full throttle held 2 s from the pairs at rest at 15 degC (D)")
     rows = sweep(THREE, cells)
