@@ -1418,3 +1418,20 @@ It amends D-162's order, not its gates.
 QA's call, from D-179's plan. It restates PLT-02's flight row.
 - **Why:** the flight view draws the scene once per PAL field, 50 a second, and the frames between fields are cheap. An average frame rate hides a field that was skipped.
 - **The bar:** at least 99 % of the 50 fields a second are drawn, none skipped for longer than one field, and the display's average stays at 60 fps or more.
+
+## D-183 The ESC flies Bluejay's rules, and full throttle is limited by heat, not by the rating · Accepted
+From `w27-pilot-flight` 1.6's design (`docs/reviews/w27-grinding.md`), derived and read from the firmware's source, never asked (D-024; the pilot's answer on the ESC's firmware stands: unknown, and it does not matter to them).
+- **The firmware is Bluejay** (derived): the pilot's quads fly bidirectional DShot with the RPM filter on, which stock BLHeli_S does not have on this ESC's processor family. Release 0.21.0's defaults are flown (assumed: the builder left them). `drone.json`'s `esc_disarm` moves from `blheli_s` to `bluejay`; both rule sets are built behind the one value.
+- **What that changes:** a start on a held rotor draws about 5 A (about 26 A on BLHeli_S's constants), tries three times, 1.62 s each, and then stays stopped until a disarm. Arming to idle takes 0.67 s (0.195 s). The low-rpm power limit acts on every spin-up below about 4,960 rpm.
+- **D-073 restated:** a bound or slow rotor takes the drive the firmware allows at that speed, which is now built from the source. Under that limit the motor's torque has a peak (0.81 N·m at stick 0.4, 1.81 N·m at full command); a load past it stops the rotor. The 40 A protection stays only as the compared variant.
+- **What a grind is:** a prop standing on its tips does not start, and a drone armed on its side does not grind: its low rotors are tried, stopped, and stay cold. Grinding is a rotor that enters the ground turning. It mills, the milling loads the motor to 50–80 A, and the motor fails by heat within seconds to a minute by how hard it is pressed.
+- **Full throttle against the ESC's 60 A:** the published rating is 60 A continuous a channel and 80 A for 10 s. A full pack gives 72 A at once, 68 A at 2 s, 64 A at 5 s and about 61 A from 10 s on, so the burst sits inside the burst figure and the rest at the continuous one. The firmware senses no current and enforces nothing. The first limit is the motor's heat (the magnets pass 120 °C at about 15 s of static full throttle from a warm hover); the board follows at about 41 s (assumed FETs). It is never a fault.
+- **Not built:** the ESC board's own heat (no source names its FETs), and the solder at the motor's leads.
+
+## D-184 A coil shorts where its hot spot passes the enamel's cut-through · Accepted
+From the same design (its section 5.2). The orchestrator's call: the correct limit is flown, although it is the more forgiving one in a light grind.
+- **The wire's class, 220 °C, is a 20,000-hour life, not a failure.** Passing it is logged once as ageing and changes nothing in a flight.
+- **A coil shorts** when the windings' mean temperature plus the motor's hot-spot margin passes the cut-through (300 °C, published). The margin is drawn once a motor within 5–25 K (`motor.winding_hot_spot`), seeded and logged, so the motors go one by one.
+- **The motor fails** when the mean passes the cut-through, as before.
+- **By hand:** at the torque peak from stick 0.4, warm from a hover, a coil shorts at 7–9 s (3.9 s by the old rule); at full command in 0.5 s either way; in a hard mill in 2–17 s; in a light one after a minute or more.
+- **A known limit:** the motor's body is one thermal node, so these times are upper bounds, by up to about 2 times. A second node waits for a measured path between the stator and the bell.
