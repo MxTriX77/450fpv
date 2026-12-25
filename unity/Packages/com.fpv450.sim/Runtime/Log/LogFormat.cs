@@ -1346,7 +1346,7 @@ namespace Fpv450.Sim.Log
         ///    soil.cohesion). Its depth and strength a rotor are in the record (format 79), the switch and the spread in the header's
         ///    groove entry (51); ContactSpec.Groove false flies the older carve bit for bit. A flight whose turning discs meet no soil
         ///    steps as 130 did.
-        /// 133: the parts' stems' cache holds every stem the parts can meet before it is next rebuilt (r2-step-speed 2.56, design 18, on 131).
+        /// 134: the parts' stems' cache holds every stem the parts can meet before it is next rebuilt (r2-step-speed 2.56, design 18, on 131).
         ///    Its reach is the scan's own at each step (a part's farthest corner grown by the scan's reach, a disc's rim), and the
         ///    cache is rebuilt when that has grown, with the travel, by the refresh; its depth takes a stem's half thickness; its slots are 16,384.
         ///    Model 131's could miss a stem whose top came within its half thickness of the lowest part, a lodged one leaning toward a
@@ -1354,7 +1354,7 @@ namespace Fpv450.Sim.Log
         ///    The switch is in the header's entry 57 (no format change); ContactSpec.StemsHeld false flies 131 bit for bit, and so does a flight that
         ///    met no such stem, whatever the switch.
         /// </summary>
-        public const int ModelVersion = 133;
+        public const int ModelVersion = 134;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

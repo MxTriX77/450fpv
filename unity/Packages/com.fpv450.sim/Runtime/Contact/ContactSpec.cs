@@ -398,7 +398,7 @@ namespace Fpv450.Sim.Contact
         public bool PartStems = true;
 
         /// <summary>
-        /// The parts' stems' cache holds every stem its parts can meet before its next rebuild (r2-step-speed 2.56, model 133,
+        /// The parts' stems' cache holds every stem its parts can meet before its next rebuild (r2-step-speed 2.56, model 134,
         /// PropStrikes' PartStems.PartCache): its reach is the scan's own at the step (a part's farthest corner, a disc's rim) and
         /// it is rebuilt when that grows as when the drone travels, its depth takes a stem's half thickness, and its slots hold the
         /// maps' densest cells. false: the models' before it (model 130's here), the known-wrong: a stem whose top came within its half thickness of the lowest

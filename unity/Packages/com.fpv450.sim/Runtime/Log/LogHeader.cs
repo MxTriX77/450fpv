@@ -1895,7 +1895,7 @@ namespace Fpv450.Sim.Log
                     }
                     e.Write(Asymmetry == null ? 0 : Asymmetry.PoleClockingBound);
                 });
-            // The parts' stems' cache holds every stem its parts can meet since r2-step-speed 2.56 (model 133), an entry of its own (no
+            // The parts' stems' cache holds every stem its parts can meet since r2-step-speed 2.56 (model 134), an entry of its own (no
             // format change). A log without it flew model 130's cache.
             Entry(w, TagStemsHeld, e =>
             {
@@ -2769,7 +2769,7 @@ namespace Fpv450.Sim.Log
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
             // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
-            // Before r2-step-speed 2.56 (model 133) the parts' stems' cache could miss a stem its parts met.
+            // Before r2-step-speed 2.56 (model 134) the parts' stems' cache could miss a stem its parts met.
             if (!sawStemsHeld && Contacts != null) Contacts.StemsHeld = false;
             // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
