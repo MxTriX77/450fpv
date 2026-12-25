@@ -1,4 +1,4 @@
-"""Hand numbers for w27-pilot-flight 1.10: the dirt in a motor's gap, re-derived (docs/reviews/w27-dirt.md).
+"""Hand numbers for w27-pilot-flight 1.11: the dirt in a motor's gap, re-derived (docs/reviews/w27-dirt.md).
 
 It prints every number the note states and every literal the units' tests assert, from drone.json and surfaces.json as they
 are, with the blade sheet, the motor, the ESC's start and the two heat nodes of w27_grinding.py (imported, not copied):
@@ -657,7 +657,7 @@ def literals(shares, k):
     duty, mixer, amps, w_h, v = G.hover()
     k_wet, k_dry, k_scrape, k_roof = k
     p_spoke, mouth = shares[1][3][0], shares[1][3][1]
-    print(f"  1.10a: the gap {VG * 1e9:.1f} mm³; the dust's share {DUST_SHARE[1]}; a vent's passage {ROOT_INFLOW[1]} × {p_spoke:.3f} = {ROOT_INFLOW[1] * p_spoke:.3f}; the "
+    print(f"  1.11a: the gap {VG * 1e9:.1f} mm³; the dust's share {DUST_SHARE[1]}; a vent's passage {ROOT_INFLOW[1]} × {p_spoke:.3f} = {ROOT_INFLOW[1] * p_spoke:.3f}; the "
           f"mouth's share {mouth:.3f}; the openings over the disc {AO / A.AREA:.3e}: E = {shares[1][1]:.3e} (with the pumped fines {shares[1][0]:.3e}); so of dry "
           f"soil carved or scraped {DUST_SHARE[1] * shares[1][1]:.3e} enters, of wet or saturated 0")
     for name in ("dry_crust", "meadow_sod", "dirt_track"):
@@ -673,13 +673,13 @@ def literals(shares, k):
           f"{fill * 1e6:.1f} mg after any amount")
     print(f"    the heat: the drag times ω into the rest of the motor, {spin_drag(fill, w_h) * w_h:.1f} W at the hover and "
           f"{spin_drag(fill, 11912 / RPM) * 11912 / RPM:.1f} W at 11912 rpm, bridged")
-    print(f"  1.10b: a plastic soil's reach into the gap {N_C * GAP / 2 * 1e3:.3f} mm; the load's bound F × {k_wet * 1e3:.3f} mm (wet), "
+    print(f"  1.11b: a plastic soil's reach into the gap {N_C * GAP / 2 * 1e3:.3f} mm; the load's bound F × {k_wet * 1e3:.3f} mm (wet), "
           f"F × {k_dry * 1e3:.3f} mm (dry); at rest c × {FACE * RS * 1e6:.3f} cm³ in the gap and c × {k_roof * 1e6:.3f} cm³ under the roof")
 
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")
-    print("w27-pilot-flight 1.10, the dirt in a motor's gap: hand numbers (docs/reviews/w27-dirt.md)")
+    print("w27-pilot-flight 1.11, the dirt in a motor's gap: hand numbers (docs/reviews/w27-dirt.md)")
     line()
     geometry()
     throw()

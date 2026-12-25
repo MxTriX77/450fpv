@@ -7,7 +7,7 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 
 ## Goals / Non-Goals
 **Goals:** a turning rotor that mills what it is fed and slows under it; a held or overfed rotor that its ESC tries and stops; a winding that fails at its enamel's limit; each from a named law with its source.
-**Non-Goals:** the ESC board's heat (the note's section 9); the blade sheet's three blades (1.3d part 2). For 1.9: the overshoot of a suddenly applied load, the ESC's period scatter and demag (`w27-strikes.md` section 11). For 1.10: dry soil under a bell's load, a grain wedged at rest, the wear on the magnets' face (`w27-dirt.md` section 11).
+**Non-Goals:** the ESC board's heat (the note's section 9); the blade sheet's three blades (1.3d part 2). For 1.9: the overshoot of a suddenly applied load, the ESC's period scatter and demag (`w27-strikes.md` section 11). For 1.11: dry soil under a bell's load, a grain wedged at rest, the wear on the magnets' face (`w27-dirt.md` section 11).
 
 ## Decisions
 1. **The model.** All four units act inside the 1 kHz step: E in the propulsion's sub-steps at the controller's 4 kHz, G1 in the contact's passes, G2 in the blades' passes after each Sense, the heat once a step. IEEE basic operations only; no allocation in a step.
@@ -34,12 +34,12 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 11. **The ESC's catch-or-lose** (the note's section 5; every constant *published*, read from Bluejay 0.21.0's and BLHeli_S 16.7's source): the run flies the firmware's period register. It is lost when a zero cross is later than 37.5° of the register's time plus H × 0.512 ms, or by the register's minimum speed. Decision 2's "run mode ends when the rotor stops within a step" is superseded.
 12. **Randomness, 1.9's:** `soil.stones` gives a second draw, the stone's radius; `motor.pole_clocking`, uniform within one sector, once a motor. Nothing about a strike's or a jam's outcome is drawn.
 13. **Logged, 1.9's:** header tag 52 (the reach's and the rate's constants), 53 (the fold's growth), 54 (the ESC's timing and the clocking's bound); one format step, the register's H and the wait a rotor (1.9e).
-14. **Task 1.10, the dirt in a motor's gap, designed after the groove's review found it ending every grind in under a second** (`docs/reviews/w27-dirt.md`; its hand numbers are `tools/flightbench/handcalc/w27_dirt.py`). Loose grains in a turning gap are held by the bell's spin alone.
+16. **Task 1.11, the dirt in a motor's gap, designed after the groove's review found it ending every grind in under a second** (`docs/reviews/w27-dirt.md`; its hand numbers are `tools/flightbench/handcalc/w27_dirt.py`). Loose grains in a turning gap are held by the bell's spin alone.
     - **The throw** (the note's section 3.1, *derived*): a blade's carved soil leaves along its motion and off its face, never toward the hub. `MotorHealth.Share`'s half space goes.
     - **The entry** (sections 3.2 to 3.4): of dry soil a prop carves or a bell scrapes, `DustShare` 0.20 (*published*, 0.14–0.27) × `VentPassage` 0.125 (*assumed* and *derived*) × `MouthShare` 0.224 (*derived*) × A_open over the disc's area: 4.762·10⁻⁵. A wet or saturated set gives none (*published* threshold, Fécan et al. 1999).
     - **The fill and the drag** (section 4): the gap keeps at most its loose fill; filled, it drags μ·m·ω²·r̄·r_s (*derived*, an upper bound), its heat into the rest of the motor. The cohesion's bridge and the packing go. Nothing binds a turning rotor.
-    - **A plastic soil pressed in by the bell's load** (section 5, unit 1.10b): it enters where F/A_top passes c·N_c and drags c·A_face·r_s, at most F × 4.05 mm; a stopped rotor keeps it against its ESC's start.
-    - **Randomness:** none new. **Logged:** header tag 55 (the three shares, the switch); the record's dirt mass and drag stay; no format step.
+    - **A plastic soil pressed in by the bell's load** (section 5, unit 1.11b): it enters where F/A_top passes c·N_c and drags c·A_face·r_s, at most F × 4.05 mm; a stopped rotor keeps it against its ESC's start.
+    - **Randomness:** none new. **Logged:** header tag 56 (the three shares, the switch); the record's dirt mass and drag stay; no format step.
 
 ## Risks / Trade-offs
 - [E moves every powered flight: the start after arming, and each spin-up below 4,961 rpm] → every powered golden is audited case by case; the cause of each move is one of those two.
@@ -47,7 +47,7 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 - [The motor's rest is one thermal node, so a grind's times to failure are upper bounds by up to 2.1 times] → stated in the note; no published path splits the stack from the bell.
 - [1.6b makes a winding last 3–5 s longer at a stick-0.4 grind than the line does] → it is its own unit and can be held back.
 - [G1 and G2 need the three-blade sheet] → they wait for 1.3d part 2; the hand numbers are re-printed on it.
-- [1.10a's share of a carve's dust stands on two assumed numbers, with five orders between its least and its bound] → no outcome depends on it: the gap's drag cannot bind at any share, and the note's section 7.1 gives the first rub at both ends.
+- [1.11a's share of a carve's dust stands on two assumed numbers, with five orders between its least and its bound] → no outcome depends on it: the gap's drag cannot bind at any share, and the note's section 7.1 gives the first rub at both ends.
 
 ## Open Questions
 - The D-entry amending D-183 that `docs/reviews/w27-strikes.md` section 6 recommends: the flown firmware stays Bluejay 0.21.0, and a motor its ESC has stopped until a disarm counts as failed beside one failed by heat. The orchestrator's.

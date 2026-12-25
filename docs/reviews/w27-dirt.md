@@ -1,4 +1,4 @@
-# W27: the dirt in a motor's gap, re-derived (`w27-pilot-flight` 1.10)
+# W27: the dirt in a motor's gap, re-derived (`w27-pilot-flight` 1.11)
 
 The pilot (D-083): a drone on its back "motors end up scraping directly against the ground… they overheat due to the propellers making direct contact with the ground, and dirt or other debris can also get inside. In such a scenario, the motors begin to fail one after another", by "the duration and intensity of the throttle while scraping".
 
@@ -280,7 +280,7 @@ D-186: rotors turning in the ground from the start, from the hover's temperature
 
 - **The motors fail by heat, sooner with more throttle, each by its own feed.** The pilot flies in saturated ground (the saved setup): no dust at all.
 - A bell that bears on the ground adds its scrape's drag and heat, as flown; the gap under that load at most 36 % more (§5.2).
-- Under full throttle on saturated ground the low motors do take mud (§5.3): at most 0.197 N·m while they bear, against 1.807 N·m left at full command. Stopped and armed again, they may be held by it. That is 1.10b.
+- Under full throttle on saturated ground the low motors do take mud (§5.3): at most 0.197 N·m while they bear, against 1.807 N·m left at full command. Stopped and armed again, they may be held by it. That is 1.11b.
 - **On the line** each gap packs within a second of its bell or its prop meeting the soil (2.43 N·m packed, dirt track, dry), past every torque above. The rotor stops, the start cannot turn it, and the motor stays cold. That is the case's known-red note.
 
 ## 8. Randomness
@@ -290,7 +290,7 @@ No new draw.
 - The grain sizes and the moisture are the soil's own: the dust's share is the table's level (dry or not) and a published share of it.
 - The gap's dirt no longer decides an outcome, so no draw of it could be seen in one. The dust's share over its whole published range (14–27 %) moves the first rub by −26 to +43 % and nothing else.
 - What makes the motors fail "one after another" is already drawn or calculated: each rotor's feed and depth, `soil.cohesion` a groove, each winding's resistance and Kv, `motor.winding_hot_spot`.
-- If 1.10b is built, the soft soils' hold against the start sits within 3 % of it on saturated sod. Each motor's drawn Kv and friction decide that, as they should.
+- If 1.11b is built, the soft soils' hold against the start sits within 3 % of it on saturated sod. Each motor's drawn Kv and friction decide that, as they should.
 
 ## 9. A D-entry for the orchestrator
 
@@ -298,7 +298,7 @@ D-083's dirt clause reads: soil in the gap adds "rubbing drag and raise the gap'
 
 1. **Soil reaches the gap as dust, by the air,** from the prop's carve and the motor's scrape, on dry ground only.
 2. **A full gap rubs by the bell's own spin:** its drag goes with the square of the speed, heats the motor, and is nil at rest. It does not bind a turning rotor.
-3. **A plastic soil that the bell's own load or a crash presses in** drags while it bears and can hold a stopped rotor against its ESC's start. Built as 1.10b, which may follow the pilot's build.
+3. **A plastic soil that the bell's own load or a crash presses in** drags while it bears and can hold a stopped rotor against its ESC's start. Built as 1.11b, which may follow the pilot's build.
 4. The upturned drone's motors fail by heat (D-186, unchanged).
 
 ## 10. The build units
@@ -307,14 +307,14 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 
 | Unit | Files (its fence) | Waits on | Runs beside | Model, tag, format |
 |---|---|---|---|---|
-| **1.10a The gap's dirt: what enters, what it drags** | `Contact/MotorHealth.cs` (`Scrape`, `Carve`, `Share`, `Enter`, the dirt block of `Step`, the class comment), `Contact/ContactSpec.cs` (three shares, a switch), `Log/LogHeader.cs`, `Tests/HeatTests.cs` (two tests), `Tests/HeatScenarios.cs` (the scenarios' "packed" column reads band 8 as before) | **1.6d** (the groove: it holds `Contact/` now, and its tests pin a grind this unit lengthens) | 1.9a, 1.9c, 1.9d, 1.9e, 1.9f | model +1; header tag 55 (the shares, the switch); no step change (the record's dirt mass and drag stay) |
-| **1.10b A plastic soil pressed in by the bell's load** | `Contact/MotorHealth.cs`, `Contact/ContactModel.cs` (the bell pair passes its load and its opening's reach), `Contact/ContactSpec.cs` (a switch), `Tests/BellMudTests.cs` (new) | 1.10a; 1.9d and 1.9f (`ContactModel.cs`) | 1.9b, 1.9c, 1.9e | model +1; the switch in the header's contact entry; no step change |
+| **1.11a The gap's dirt: what enters, what it drags** | `Contact/MotorHealth.cs` (`Scrape`, `Carve`, `Share`, `Enter`, the dirt block of `Step`, the class comment), `Contact/ContactSpec.cs` (three shares, a switch), `Log/LogHeader.cs`, `Tests/HeatTests.cs` (two tests), `Tests/HeatScenarios.cs` (the scenarios' "packed" column reads band 8 as before) | **1.6d** (the groove: it holds `Contact/` now, and its tests pin a grind this unit lengthens) | 1.9a, 1.9c, 1.9d, 1.9e, 1.9f | model +1; header tag 56 (the shares, the switch); no step change (the record's dirt mass and drag stay) |
+| **1.11b A plastic soil pressed in by the bell's load** | `Contact/MotorHealth.cs`, `Contact/ContactModel.cs` (the bell pair passes its load and its opening's reach), `Contact/ContactSpec.cs` (a switch), `Tests/BellMudTests.cs` (new) | 1.11a; 1.9d and 1.9f (`ContactModel.cs`) | 1.9b, 1.9c, 1.9e | model +1; the switch in the header's contact entry; no step change |
 
-- **The order in `Contact/`:** the blade at rest (landed, model 128), the groove (1.6d), then **1.10a at once, beside 1.9a**. They meet only in `ContactSpec.cs`'s field list, the header's pins and `known-red.txt`. 1.10a reads the flight's wetting level from the spec, so it needs no change in `PropStrikes.cs` or `ContactModel.cs`; if the level is not there, one argument on each of the two calls.
-- **1.10a lands before 1.9b's proof.** 1.9b must show field soils milled for 10 s with no break, and 1.6d's own test asks for a rotor still turning after 2 s. On the line's dirt both end at 0.64–1.34 s.
-- **Before a build reaches the pilot: 1.10a.** Without it no grind outlasts a second and the upturned motors stay cold. 1.10b may follow the build: it acts on a rotor at rest in mud, and under load by at most F × 4.05 mm (0.089 N·m at 22 N, 0.197 at 48.7 N). It does not change the pilot's case as D-186 states it, rotors turning from the start; it changes what a second arming finds.
+- **The order in `Contact/`:** the blade at rest (landed, model 128), the groove (1.6d), then **1.11a at once, beside 1.9a**. They meet only in `ContactSpec.cs`'s field list, the header's pins and `known-red.txt`. 1.11a reads the flight's wetting level from the spec, so it needs no change in `PropStrikes.cs` or `ContactModel.cs`; if the level is not there, one argument on each of the two calls.
+- **1.11a lands before 1.9b's proof.** 1.9b must show field soils milled for 10 s with no break, and 1.6d's own test asks for a rotor still turning after 2 s. On the line's dirt both end at 0.64–1.34 s.
+- **Before a build reaches the pilot: 1.11a.** Without it no grind outlasts a second and the upturned motors stay cold. 1.11b may follow the build: it acts on a rotor at rest in mud, and under load by at most F × 4.05 mm (0.089 N·m at 22 N, 0.197 at 48.7 N). It does not change the pilot's case as D-186 states it, rotors turning from the start; it changes what a second arming finds.
 
-### 1.10a The gap's dirt
+### 1.11a The gap's dirt
 
 - **The law** (§3.3, §3.4, §4.3, §4.5):
   - **Entry.** Of a carve's swept mass and of a scrape's Archard mass, on a dry set only: Δm = m × `DustShare` × `VentPassage` × `MouthShare` × A_open/(π·R_prop²). With 0.20 (*published* range 0.14–0.27), 0.125 (0.4 × 0.313: the hub wake's air *assumed*, the spokes' passage *derived*) and 0.224 (*derived*), the share is 4.762·10⁻⁵. A wet or saturated set gives 0.
@@ -332,7 +332,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 - **`fb` proof:** `--grind` before and after (the packed gaps, the bound rotors, the shorts and the failures by their times); `--grind tip-in` on dry crust, meadow sod and the dirt track once the groove is in: a rotor mills 10 s unbound; `--damage`'s crashes: the gaps that rub, against the review's 97 of 128.
 - **Goldens:** those whose props or bells meet a soil, by the audit. A flight that meets none is the line's bit for bit.
 
-### 1.10b A plastic soil pressed in
+### 1.11b A plastic soil pressed in
 
 - **The law** (§5):
   - A bell pair on a wet or saturated set whose patch reaches an opening (its half-width √(2·R·δ) at least the line's distance to the lip or the top), bearing F.
@@ -354,7 +354,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 - The loose fill at the soil's bulk density (0.40–0.60 solid; loose packing is 0.55).
 - A full layer's whole centrifugal weight on a sliding face [the bound].
 - `drone.json`'s air gap, 0.3 mm, and its openings, 430 mm² (both *assumed* there).
-- For 1.10b: the remoulded soil's yield taken as the set's cohesion [its upper end]; the load spread over the bell's whole top.
+- For 1.11b: the remoulded soil's yield taken as the set's cohesion [its upper end]; the load spread over the bell's whole top.
 
 **The share's spread.** Between the least and the bound E spans five orders. The law's value stands on two assumed numbers (the hub wake's air, the roots as no filter). No outcome depends on which end is true: §7.1 gives both.
 
@@ -371,7 +371,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 **Two findings for other owners:**
 
 - **The drawn bell and `drone.json` disagree on the openings:** 208 mm² of vents and a 2.0 mm slit drawn, 376 mm² and 0.5 mm in `open_area_m2`'s note. The law reads `drone.json`. The asset artist's and the physics engineer's to settle; either moves the share by under two times.
-- **The motor is one sphere in the contact model.** Its top face, its hub and its lip are not contacts of their own. 1.10b's "an opening bears" is read from the pair's place along the axis, as the line's scrape reads it.
+- **The motor is one sphere in the contact model.** Its top face, its hub and its lip are not contacts of their own. 1.11b's "an opening bears" is read from the pair's place along the axis, as the line's scrape reads it.
 
 ## 12. Sources and proof
 
@@ -401,6 +401,6 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
     dry_crust    dry         0.449    5140   54.7   66.9   |  0.453    3250 rpm  76.0 A;  1.850   the rotor stops    |     199 /   8.1   0.0257    5035 rpm  55.9 A, no bind       |   66.2- 72.5   76.6     56.8- 62.0   65.3
     dirt_track   saturated   0.449    4550   61.3   92.1   |  0.204    3810 rpm  69.7 A;  0.518    2610 rpm  83.2 A   |  never: no dust            as it mills, no bind           |   41.9- 45.6   48.2    the same
     the most a grind can ask, command 0.405         79.0   2030        7.3-  8.7                9.8                 0.0042, 0.52 %
-  1.10a: the gap 438.3 mm³; the dust's share 0.2; a vent's passage 0.4 × 0.313 = 0.125; the mouth's share 0.224; the openings over the disc 8.486e-03: E = 2.381e-04 (with the pumped fines 2.381e-04); so of dry soil carved or scraped 4.762e-05 enters, of wet or saturated 0
+  1.11a: the gap 438.3 mm³; the dust's share 0.2; a vent's passage 0.4 × 0.313 = 0.125; the mouth's share 0.224; the openings over the disc 8.486e-03: E = 2.381e-04 (with the pumped fines 2.381e-04); so of dry soil carved or scraped 4.762e-05 enters, of wet or saturated 0
     dry_crust  : the loose fill 635.5 mg, μ 0.6; bridged, its drag N·m at rpm: 0.0012 at 1094, 0.0042 at 2030, 0.0268 at 5140, 0.0612 at 7768, 0.1439 at 11912; the known-wrong (the line) 0.453 at every speed
 ```

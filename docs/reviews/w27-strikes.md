@@ -18,7 +18,7 @@ Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill so
 | φ | The plastic's strength at a strike's rate | **missing law** | Glass-filled nylon is 11 % stronger a decade of strain rate. A 1 ms strike meets 1.58 times the sheet's 205 MPa, a 10 µs one 1.80 times. |
 | St | A 3.5 mm stone (every field soil, 1 %) | **far too strong on the line** | 0.06 g for 2–12 µs. The line breaks the blade at 17–40 mm from the hub. By hand it chips the pointed apex (1.4 mm) and nicks the edge 0.1–0.5 mm. |
 | St | An 11 mm stone (the track, the yard, crater spoil) | **right in kind, wrong in place** | 1.85 g for 30–130 µs breaks the blade where it hits, from the tip to about 70 mm at grinding speed. The line agrees there, and puts every stone at one radius. |
-| G | A grind on real ground | **follows** | Field soils: nicks and wear, and the motor's heat ends it (2–85 s by the feed, w27-grinding §5.2; as flown the gap's dirt ends it first, in 0.64–1.34 s, until unit 1.10a: w27-dirt.md). The track and the yard: a blade cut every 0.1 s, the props spent in about 0.6 s. Crater spoil: 0.2 s. Rubble: the first pass. |
+| G | A grind on real ground | **follows** | Field soils: nicks and wear, and the motor's heat ends it (2–85 s by the feed, w27-grinding §5.2; as flown the gap's dirt ends it first, in 0.64–1.34 s, until unit 1.11a: w27-dirt.md). The track and the yard: a blade cut every 0.1 s, the props spent in about 0.6 s. Crater spoil: 0.2 s. Rubble: the first pass. |
 | S | A wall met nearly edge-on | **too weak** (design S holds, with one more branch) | On three blades the line still leaves the tips at 122.7–125.6 mm against faces at 15–120 mm. A blade bends over a face only within its flap: 1.4 mm of bite at sin β 0.07. Past that the face's push along the span folds it and it snaps 10–16 mm inside the face for under 1 J. |
 | S | The crush's friction | **too strong** | The line charges the face's final force over the tip's whole arc: 11.6 J for a 3 mm bite at 4,516 rpm, where the section under crush pays 4.9 J. With the bend's slide this is what asked 35.1 J of a rotor holding 6.9 J. |
 | B | A root break on three blades | **correct as is** | Thrust 0.75–0.76, pull 219–392 N (the hand: 244 N at 7,768 rpm), upset 0.7–1.4°, all 24 flights held. That is the true answer for a drone with this headroom. |
@@ -31,7 +31,7 @@ Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill so
 
 **In short.** One principle covers every strike: a load bends the blade only as far as bending travels in the time it acts, against the strength the plastic has at that rate. A stone is a nick. A track's gravel, a branch or a wall still break blades, and a wall now cuts them back to its face instead of chipping them. The rotor that a real strike stops is tried by its ESC against a timeout the source gives; the sim flies that rule from the rotor's own angle.
 
-**Corrected 2026-12-25 (`docs/reviews/w27-dirt.md`).** Where this note says the motor's heat ends a grind on a field soil (the verdict G, §2.4, §2.5, §6), it does not count the gap. As flown on the line (model 128) the gap's dirt packs after 69 g of carved crust, 0.64–1.34 s into a grind at 0.1 m/s, and stops the rotor cold before any heat. Heat ends the grind once unit 1.10a replaces the dirt law. The heat's times quoted here are the two-blade sheet's: on three blades `w27_grinding.py` prints 66–73 s for 77–85 s, 13.5–14.9 s for 16–17 s and 1.9–2.0 s for 2.0–2.2 s.
+**Corrected 2026-12-25 (`docs/reviews/w27-dirt.md`).** Where this note says the motor's heat ends a grind on a field soil (the verdict G, §2.4, §2.5, §6), it does not count the gap. As flown on the line (model 128) the gap's dirt packs after 69 g of carved crust, 0.64–1.34 s into a grind at 0.1 m/s, and stops the rotor cold before any heat. Heat ends the grind once unit 1.11a replaces the dirt law. The heat's times quoted here are the two-blade sheet's: on three blades `w27_grinding.py` prints 66–73 s for 77–85 s, 13.5–14.9 s for 16–17 s and 1.9–2.0 s for 2.0–2.2 s.
 
 ## 1. The principle: how far a load reaches in the time it acts
 
@@ -134,7 +134,7 @@ A rotor milling 20 mm deep. The stones met a second are the stone fraction times
 | crater spoil | 10 % of 11 mm | 28 | the same | **0.2 s** (0.07 s) | the blades |
 | rubble | 60 % of 35 mm | | a hard face | the first pass | the blades |
 
-A feed of 0.1 m/s cannot last 12 s: that is 1.2 m of sink. A grind's real feed comes in bursts of centimetres, so on a field soil the props come out nicked and a little short, and the motor's heat or the ESC's stop decides (with unit 1.10a; on the line the gap's dirt decides first: the correction above). On the track the props are gone before the motor is warm. This is the pilot's "they get damaged … or they break", by the ground.
+A feed of 0.1 m/s cannot last 12 s: that is 1.2 m of sink. A grind's real feed comes in bursts of centimetres, so on a field soil the props come out nicked and a little short, and the motor's heat or the ESC's stop decides (with unit 1.11a; on the line the gap's dirt decides first: the correction above). On the track the props are gone before the motor is warm. This is the pilot's "they get damaged … or they break", by the ground.
 
 ### 2.5 A landing in grass, a tipped landing, the upturned drone
 
