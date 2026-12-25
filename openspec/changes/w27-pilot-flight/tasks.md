@@ -105,10 +105,15 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - A stone's radius drawn by the swept segment's area; its time and impulse; the chip or the nick by the reach; a station nicked through severs the blade.
     - **Files:** `Contact/PropStrikes.cs` (`Stone`, `Notch`, the draw in `Pass`), `Tests/StoneTests.cs` (new), `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
     - **Proof:** `PropDamageTests.AGrindOutlivesTheSoilsStones` (both cases) off known-red; `StoneTests`; `fb --grind tip-in` on dry crust, sod and the dirt track with the stones counted by mode.
-  - [ ] **1.9c [physics-engineer] The wall.** After 1.9a. Runs beside 1.9b, 1.9d and 1.9e.
+  - [x] **1.9c [physics-engineer] The wall.** After 1.9a. Runs beside 1.9b, 1.9d and 1.9e.
     - The bend only within the flap's break force; past it the fold, the break by the face's force, or the crush with its friction on the section under crush.
     - **Files:** `Contact/PropStrikes.cs` (`Pass`'s hard face past the tip), `Contact/ContactSpec.cs`, `Log/LogHeader.cs` (tag 53), `Tests/WallTests.cs` (new), `Tests/PropDamageTests.cs` and `Tests/StrikeTests.cs` (one test each).
     - **Proof:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace` off known-red; `StrikeTests.TheDroneFliesOnAfterAWallTouch` off known-red with whichever of 1.9c and 1.9e lands second, its note corrected by the first; `fb --strike-one wall 10 1` and `--strike-rates` before and after.
+    - **Outcome** (model 136, format 79 unmoved, header tag 53, provisional until it lands; the known-wrongs `ContactSpec.StrikeLever` and `WallFold`, both off the line's bit for bit):
+      - first the lever: a hard face past the tip gives the drone what the pass took from the rotor, over the radius its force acts at. The largest impulse of 100 hard hits is 3.5 N·s (101.9);
+      - the wall by the note's sections 3.2 and 3.3, which the build corrected: the flap's limit is the table's (the sheet's strength) and the blade's length; a fold and a break cost the rotor the rub until they let go, 1.1–4.3 J a pass where the design read under 1 J, checked against a blade flown by hand (`w27_strikes.py --beam`);
+      - `AWallCutsTheLeadingBladesBackToItsFace` is green. `AHardHitOnAWallIsFlownOut` is `AHardHitCutsTheLeadingRotorBackToTheWall`: none of its flights ever flew on, they lay on the ground without a crash event. The two ESCs are compared by the jams that keep their run (26 of 230 against 2 of 226). All three are off `known-red.txt`;
+      - **the tunnels are not the strikes':** 8 flights of the 100 hard hits log one (6 before). A part pressed into a box's face past its own radius keeps that face's plane after it slides off the box's side (`ContactModel.Update`'s latch; `ContactSpec.RollOff` reads round shapes only). It wants a unit of the contacts'.
   - [ ] **1.9d [physics-engineer] A blade meets a face that comes to it.** After 1.6c, 1.6d and 1.9a. Runs beside 1.9b, 1.9c and 1.9e.
     - Above the rest speed a blade standing inside a face's region takes its pass in the step the face comes past it; a resting pair that begins in overlap begins with it as slack.
     - **Files:** `Contact/PropStrikes.cs` (`Apply`'s loop, the groove's state), `Contact/ContactModel.cs`, `Tests/EntryTests.cs` (new).
