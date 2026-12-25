@@ -324,6 +324,7 @@ namespace Fpv450.Sim.Tests
                 now.EscCommand[c] = duty[c];
                 now.RotorSpeed[c] = 7768 * Math.PI / 30;
             }
+            core.Propulsion.StartRunning(now); // the stand's rotors turn under their ESCs: in the run, no start to do
             for (int k = 1 - free; k <= steps - free; k++)
             {
                 double t = k / 1000.0, sunk = k < 0 ? -0.001 : Math.Min(feed * t, TipDepth);

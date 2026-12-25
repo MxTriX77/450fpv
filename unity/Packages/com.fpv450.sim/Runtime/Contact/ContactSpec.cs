@@ -353,9 +353,9 @@ namespace Fpv450.Sim.Contact
         /// A turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, PropStrikes.Carves): a pass
         /// carves only what the disc's motion brought in since the rotor last cut there, the part of its blade's swept solid in the
         /// soil that no pass of that rotor has cut (GrooveMemory), at the groove's own drawn strength. With TipSlide. On for every flight; off only for
-        /// the known-wrong and the kept audits against model 128, where the groove was not stored and every pass carved the whole
+        /// the known-wrong and the kept audits against model 130, where the groove was not stored and every pass carved the whole
         /// segment: a rotor at the hover's speed stopped in its first pass. The header records it with the strength's spread in its own
-        /// entry (tag 51); a log without it flew model 128's.
+        /// entry (tag 51); a log without it flew model 130's.
         /// </summary>
         public bool Groove = true;
 
@@ -441,7 +441,7 @@ namespace Fpv450.Sim.Contact
         /// blade (the pair's slack, the dent), and across the blade's motion the soil's cut c·N_c on its frontal height beside the
         /// friction. On for every flight with surfaces.json; off only for the known-wrong and the kept audits against model 127, whose
         /// resting blade bore nothing on soil, so a prop's disc lay 106 mm in the ground. The header records it last in its contacts
-        /// entry; a log without it flew model 128's.
+        /// entry; a log without it flew model 127's.
         /// </summary>
         public bool BladeRestSoil = true;
 

@@ -25,9 +25,20 @@ namespace Fpv450.Tests.Session
     // (ThrottleCommandOf); a curve's climb for 1 % of stick is its slope at the hover times the climb for a point. The
     // pilot's ask, liftoff at about 35 % with their usual 2 kg, is also flown on the default's own curve, its stick raised
     // slowly. The ramp's rate moves the liftoff by up to half a point (0.25 against 0.5 % of stick a second). Since model 121
-    // (w27-pilot-flight 1.3d, the class's three-blade plant) both are judged by D-171's band, the pilot's 20–35 % of stick, which
-    // supersedes D-066's 30–45 %: on the default 100 / 48 the plant lifts the 0.8–3 kg drone off at 26–35 % of stick (D-174's
-    // expected, about OSD 25 at 1.7 kg), the 2 kg bottle at about 30.5 % (model 119's two-blade plant: about 35 %).
+    // (w27-pilot-flight 1.3d, the class's three-blade plant) both are judged by D-171's band, the pilot's 20–35, which
+    // supersedes D-066's 30–45 %.
+    // w27-pilot-flight 1.12 restates the claim by hand (tools/flightbench/handcalc/w27_low_voltage_liftoff.py section 5,
+    // docs/reviews/w27-low-voltage-liftoff.md section 2):
+    // - The liftoff's mixer throttle at each bottle is the hand's (the static hover on the cells, the ramp's own seconds on
+    //   the pairs, the ground's gain 1.0131 with the discs 269 mm up): 37.50, 38.60, 44.07 and 49.58 % at 0.8, 1, 2 and 3 kg,
+    //   the flight within 0.75 point (it reads 0.3–0.45 over: the rotors' wakes at one another's discs, the windings' heat and
+    //   the build's spread are not in the hand). Model 119's two-blade plant, 44.45, 45.68, 51.64 and 57.43 % by hand (flown
+    //   43.3, 44.6, 50.4 and 56.3 %, fc-profiles §2d), fails it by 6 points.
+    // - The pilot's 20–35 is the OSD's throttle number, as the spec's scenario and D-174 read it ("The lift-off on the pilot's
+    //   curves": Betaflight's calculateThrottlePercent, the stick from min_check, the one throttle number a pilot reads in
+    //   flight and the one FpvPrep records). On the default 100 / 48 the 0.8–3 kg drone lifts off at 22, 23, 27 and 32 on the
+    //   OSD. This test judged the stick's whole travel until 1.12, which reads 5 + 0.95 × the OSD: 26.5, 27.3, 31.3 and 35.6 %,
+    //   the 3 kg bottle 0.6 past "35". The band is not widened: 20–35 on the OSD is 24.0–38.25 % of the travel.
     public sealed class LiftoffTests
     {
         const ulong Seed = 0x450F;
@@ -165,6 +176,17 @@ namespace Fpv450.Tests.Session
 
         static FlightController Controller(FcSettings s) => new FlightController(s, new[] { true, false, false, true });
 
+        // The OSD's throttle number at a stick: Betaflight 4.5's calculateThrottlePercent, the stick's own channel from min_check
+        // in integers (FlightOsd.ThrottlePercent's formula; its assembly is not this one's).
+        static int Osd(double stick, FcSettings settings)
+        {
+            int channel = (int)(1000 + 1000 * stick), min = (int)settings.min_check;
+            return Math.Max(0, Math.Min(100, (channel - min) * 100 / (2000 - min)));
+        }
+
+        // The liftoff's mixer throttle by hand, % (w27_low_voltage_liftoff.py section 5), in Payloads' order.
+        static readonly double[] HandLiftoff = { 37.50, 38.60, 44.07, 49.58 };
+
         static string P(double x) => (100 * x).ToString("0.0", CultureInfo.InvariantCulture);
 
         static string F(double x) => x.ToString("0.000", CultureInfo.InvariantCulture);
@@ -195,17 +217,21 @@ namespace Fpv450.Tests.Session
                 for (int c = 0; c < curves.Length; c++)
                     line.Append($"; {curves[c].name}: liftoff stick {P(StickFor(fc[c], liftoff))} %, hover stick {P(StickFor(fc[c], hover))} %, "
                         + $"slope there {F(Slope(fc[c], hover))}");
+                int osd = Osd(StickFor(fc[2], liftoff), now);
+                line.Append($"; on {curves[2].name} the OSD reads {osd} at liftoff");
                 TestContext.WriteLine(line.ToString());
                 Assert.That(liftoff, Is.LessThan(hover), payload + " kg: the ground's cushion lifts it off below the hover's throttle");
-                Assert.That(100 * StickFor(fc[2], liftoff), Is.InRange(20, 35), payload + " kg: the default lifts off inside the pilot's 20–35 % (D-171)");
+                Assert.That(100 * liftoff, Is.EqualTo(HandLiftoff[i]).Within(0.75), payload + " kg: the liftoff's mixer throttle is the hand's");
+                Assert.That(osd, Is.InRange(20, 35), payload + " kg: the default lifts off inside the pilot's 20–35 on the OSD (D-171)");
             }
 
             // The pilot's ask with their usual bottle, flown on the default's own curve: the stick raised slowly from below
             // the liftoff until the drone leaves the floor.
             int two = Array.IndexOf(Payloads, 2.0);
             double hover2 = hovers[two], own = Liftoff(2, now, hover2).stick;
-            TestContext.WriteLine($"a 2 kg bottle on {curves[2].name}'s own curve, the stick raised {P(RampPerSecond)} % a second: liftoff at {P(own)} % of stick");
-            Assert.That(100 * own, Is.InRange(20, 35), "a 2 kg bottle lifts off inside the pilot's 20–35 % of stick (D-171; D-150's about 35 % on model 119's plant)");
+            TestContext.WriteLine($"a 2 kg bottle on {curves[2].name}'s own curve, the stick raised {P(RampPerSecond)} % a second: liftoff at {P(own)} % of stick, "
+                + $"the OSD's {Osd(own, now)}");
+            Assert.That(Osd(own, now), Is.InRange(20, 35), "a 2 kg bottle lifts off inside the pilot's 20–35 on the OSD (D-171; D-150's about 35 % of stick on model 119's plant)");
 
             double[] up = Climb(2, linear, hover2, 1), still = Climb(2, linear, hover2, 0);
             double at1 = up[0] - still[0], at2 = up[1] - still[1];

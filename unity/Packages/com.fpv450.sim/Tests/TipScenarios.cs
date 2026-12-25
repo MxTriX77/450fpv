@@ -182,8 +182,7 @@ namespace Fpv450.Sim.Tests
         public static Push Pushed(DroneSpec spec, string surface, double down, double tw, double wind, bool tips = true, double payload = double.NaN)
         {
             double h = down * down / (2 * G);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, SoilScenarios.Floor(surface),
-                new Double3(0, SoilScenarios.Standing(spec) + h, 0))); // its pilot's thrust loop timed from the arm
+            FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor(surface), new Double3(0, SoilScenarios.Standing(spec) + h, 0));
             if (!double.IsNaN(payload)) Load(spec, setup, payload);
             if (!tips) setup.Contacts.LegTips = false;
             setup.Wind = WindSetup.SteadyFrom(270, wind);
@@ -191,7 +190,12 @@ namespace Fpv450.Sim.Tests
             var core = new FlightCore(setup);
             var r = new Push();
             for (int k = 0; k < 1000; k++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs });
-            CrosswindScenario.Arm(core);
+            // Armed after its rest by Betaflight's rules (the switch off, then on with the throttle low), and the pilot's thrust loop
+            // begins with the rotors at their idle: the pilot's ESC's 0.75 s from the arm (EscProtectionTests.ArmToIdle) and 0.1 s
+            // more, as the session's scripts wait (w27-pilot-flight 1.10; from 1.6a to it the loop flew the unprotected ESC from the
+            // arm).
+            int idle = 8 + (int)Math.Ceiling(1000 * (EscProtectionTests.ArmToIdle() + 0.1));
+            for (int k = 0; k < idle; k++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
             double throttle = 0;
             Double3 at = default;
             double held = 0;

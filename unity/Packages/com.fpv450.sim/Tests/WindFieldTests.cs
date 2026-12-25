@@ -57,7 +57,7 @@ namespace Fpv450.Sim.Tests
             // Two powered flights on one seed and level, flown alike: the wind at every rotor and at the body bit for bit;
             // a third flown otherwise goes elsewhere and meets other air there (the field is a function of place).
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightCore Fly(ulong seed) => new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(new FlightSetup // in the air
+            FlightCore Fly(ulong seed) => new FlightCore(CrosswindScenario.InTheAir(new FlightSetup // in the air
             {
                 Seed = seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(spec.Nominal), Propulsion = spec.BuildPropulsion(),
                 Aero = spec.BuildAero(), Wind = WindSetup.Of(WindLevel.Windy), StartPosition = new Double3(0, 300, 0),
@@ -66,10 +66,11 @@ namespace Fpv450.Sim.Tests
             FlightCore c = Fly(0x450F);
             for (int k = 0; k < 5000; k++)
             {
-                var stick = new StickSample { HostUs = k * 1000L, Arm = k >= 20, Throttle = k > 40 ? 0.5 : 0 };
+                // Begun flying (w27-pilot-flight 1.10): armed from the first step, the start's stick held for 40.
+                var stick = new StickSample { HostUs = k * 1000L, Arm = true, Throttle = k > 40 ? 0.5 : a.StartThrottle };
                 a.Advance(stick);
                 b.Advance(stick);
-                c.Advance(new StickSample { HostUs = k * 1000L, Arm = k >= 20, Throttle = k > 40 ? 0.6 : 0, Roll = 0.3 });
+                c.Advance(new StickSample { HostUs = k * 1000L, Arm = true, Throttle = k > 40 ? 0.6 : c.StartThrottle, Roll = k > 40 ? 0.3 : 0 });
                 for (int i = 0; i < 4; i++) Assert.That(a.Trace.RotorWind[i], Is.EqualTo(b.Trace.RotorWind[i]), "step " + k + ", rotor " + i);
                 Assert.That(a.Trace.Wind, Is.EqualTo(b.Trace.Wind), "step " + k);
             }

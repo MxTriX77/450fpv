@@ -232,6 +232,7 @@ namespace Fpv450.FlightBench
                 s.EscCommand[i] = duty;
                 s.RotorSpeed[i] = 1000 * duty;
             }
+            p.StartRunning(s); // a bench's rotors set turning: in their ESCs' run
             var loads = new RotorLoads();
             for (int k = 0; k < 3000; k++)
             {

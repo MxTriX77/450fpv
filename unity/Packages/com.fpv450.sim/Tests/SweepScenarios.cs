@@ -313,7 +313,7 @@ namespace Fpv450.Sim.Tests
             public FlightSetup Setup(Double3 start, double headingDeg, ulong seed)
             {
                 double yaw = headingDeg / 57.29577951308232;
-                return CrosswindScenario.PromptStartOnTheUnprotectedEsc(new FlightSetup // a hover begun in the air
+                return CrosswindScenario.InTheAir(new FlightSetup // a hover begun in the air
                 {
                     Seed = seed, World = World, Mass = Spec.BuildMass(Loadout), Propulsion = Spec.BuildPropulsion(), Aero = Spec.BuildAero(),
                     Wind = Wind, Rain = RainLevel.Sunny, CameraPosition = Spec.CameraPosition, Contacts = Contacts(),
@@ -526,7 +526,7 @@ namespace Fpv450.Sim.Tests
                 double t = (k - hover) * FlightCore.Dt;
                 StickSample stick;
                 bool lifting = liftStart >= 0;
-                if (k < 16) stick = new StickSample { HostUs = s.Step * FlightCore.StepUs, Arm = k >= 8 };
+                if (k < 16) stick = CrosswindScenario.ArmStick(core, k);
                 else if (lifting)
                 {
                     stick = lifter.Sticks(core, s.Step * FlightCore.StepUs);

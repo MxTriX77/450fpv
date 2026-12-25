@@ -45,7 +45,7 @@ namespace Fpv450.Sim.Tests
                 StartPosition = new Double3(0, 500, 0), StartAttitude = attitude, StartVelocity = velocity, StartPackCharge = charge,
                 Settings = settings ?? FcSettings.Default, Modes = modes,
             };
-            return new FlightCore(flownEsc ? setup : CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // 500 m up; flownEsc: EscProtectionTests', the start itself
+            return new FlightCore(flownEsc ? setup : CrosswindScenario.InTheAir(setup)); // 500 m up, begun flying; flownEsc: at rest, EscProtectionTests', the start itself
         }
 
         // An ESC with current protection (BLHeli_32's, AM32's), A: p6-flight-core 1.5's policy at the motor's 40 A, model
@@ -71,11 +71,16 @@ namespace Fpv450.Sim.Tests
         static StickSample Stick(double throttle, double roll = 0, double pitch = 0, double yaw = 0, bool arm = true) =>
             new StickSample { Throttle = throttle, Roll = roll, Pitch = pitch, Yaw = yaw, Arm = arm };
 
-        // Betaflight's arming: the switch seen off, then on with the throttle low.
+        // Betaflight's arming: the switch seen off, then on with the throttle low; begun flying (Core), the start held for the
+        // same 16 steps (CrosswindScenario.ArmStick).
         internal static void Arm(FlightCore core)
         {
-            for (int k = 0; k < 8; k++) core.Advance(Stick(0, arm: false));
-            for (int k = 0; k < 8; k++) core.Advance(Stick(0));
+            for (int k = 0; k < 16; k++)
+            {
+                StickSample stick = CrosswindScenario.ArmStick(core, k);
+                stick.HostUs = 0;
+                core.Advance(stick);
+            }
             Assert.That(core.State.Armed, Is.True, "armed");
         }
 
@@ -517,13 +522,16 @@ namespace Fpv450.Sim.Tests
 
         // Every motor settled at the hover's duty on a body held at rest, then disarmed: the rear right rotor's speed after
         // each 1 ms step (rad/s), and the packs' current after each.
-        static (List<double> speed, List<double> amps) Disarm(EscDisarm rule, int steps, Action<Propulsion> damage = null)
+        static (List<double> speed, List<double> amps) Disarm(EscDisarm rule, int steps, Action<Propulsion> damage = null, bool clock = true, List<EscMode> modes = null,
+            int settle = 3000)
         {
-            var prop = new Propulsion(Disarming(rule));
+            PropulsionSpec spec = Disarming(rule);
+            spec.Esc.PeriodRegister = clock;
+            var prop = new Propulsion(spec);
             damage?.Invoke(prop);
             var s = new FlightState { Attitude = Quat.Identity, PackCharge0 = 1, PackCharge1 = 1 };
             var hover = new Corners { RearRight = 0.47, FrontRight = 0.47, RearLeft = 0.47, FrontLeft = 0.47 };
-            for (int k = 0; k < 3000; k++) Step(prop, ref s, hover);
+            for (int k = 0; k < settle; k++) Step(prop, ref s, hover);
             var speed = new List<double> { s.RotorSpeed.RearRight };
             var amps = new List<double> { 0 };
             for (int k = 0; k < steps; k++)
@@ -531,6 +539,7 @@ namespace Fpv450.Sim.Tests
                 Step(prop, ref s, default, false, out RotorLoads loads);
                 speed.Add(s.RotorSpeed.RearRight);
                 amps.Add(loads.Amps0 + loads.Amps1);
+                modes?.Add((EscMode)(prop.EscModes & 0xF));
             }
             return (speed, amps);
         }
@@ -636,6 +645,39 @@ namespace Fpv450.Sim.Tests
             Assert.That(Math.Abs(soundTenth - simTenth), Is.GreaterThan(0.004), "the known-wrong: the sound rotor's J and torque miss it by four tolerances");
         }
 
+        // Both firmwares end a disarm's run loop by their own clock (w27-pilot-flight 1.9e), not at the speed itself: at a revolution's end
+        // with the register past its 0xF0 (1,302 eRPM), or as a zero cross comes later than the run's wait. A braked rotor passes 186 rpm and
+        // slows on under the short before either: by hand the loop ends 23 to 60 ms after it, at 99 rpm to 7, by where the disarm finds the
+        // revolution (w27_strikes.py, its section 7). So over disarms a millisecond apart. Then every FET is off, which 1.6a's ESC
+        // (EscFirmware.PeriodRegister off, below) turns off at 186 rpm.
+        [Test]
+        public void ADisarmsRunLoopEndsByTheEscsClock()
+        {
+            DroneMotor m = Drone.Motors[0];
+            double ke = 60 / (2 * Math.PI * m.Kv), exit = 1302.08 / (m.MagnetPoles / 2) * 2 * Math.PI / 60;
+            foreach (EscDisarm rule in new[] { EscDisarm.BlheliS, EscDisarm.Bluejay })
+            {
+                int soonest = int.MaxValue, latest = 0;
+                for (int start = 0; start < 12; start++)
+                {
+                    var modes = new List<EscMode>();
+                    (List<double> w, _) = Disarm(rule, 600, modes: modes, settle: 3000 + start);
+                    int k = FirstBelow(w, exit), off = modes.FindIndex(x => x == EscMode.Off);
+                    double fall = (w[k + 1] - w[k + 2]) / 1e-3, shorted = ke * m.NoLoadCurrent / m.RotorInertia + ke * ke / m.Resistance * w[k + 1] / m.RotorInertia;
+                    TestContext.Out.WriteLine($"{rule}: under 186 rpm after {k} ms, falling at {F(fall, "0")} rad/s² (shorted {F(shorted, "0")}); its run loop over {off - k} ms later, "
+                        + $"{F(w[off] * 60 / (2 * Math.PI), "0.0")} rpm");
+                    Assert.That(fall, Is.EqualTo(shorted).Within(0.1 * shorted), $"{rule}: it still brakes");
+                    Assert.That(w[600], Is.Zero, $"{rule}: at rest");
+                    soonest = Math.Min(soonest, off - k);
+                    latest = Math.Max(latest, off - k);
+                }
+                // Each reading is in 1 ms steps, of the mode after the step.
+                Assert.That(soonest, Is.InRange(22, 60), $"{rule}: its loop ends by its clock, the soonest, ms after");
+                Assert.That(latest, Is.InRange(soonest, 61), $"{rule}: and the latest");
+            }
+        }
+
+        // On 1.6a's ESC, by the speed itself: the coast a disarm had to model 128.
         [Test]
         public void BelowItsMinimumSpeedTheEscLetsTheMotorCoast()
         {
@@ -647,7 +689,7 @@ namespace Fpv450.Sim.Tests
             foreach (EscDisarm rule in new[] { EscDisarm.BlheliS, EscDisarm.Bluejay })
             {
                 double exit = 1302.08 / (m.MagnetPoles / 2) * 2 * Math.PI / 60;
-                (List<double> w, _) = Disarm(rule, 600);
+                (List<double> w, _) = Disarm(rule, 600, clock: false);
                 int k = FirstBelow(w, exit);
                 Assert.That(k, Is.GreaterThan(0), $"{rule} reaches its minimum speed");
                 // The step after it left the loop: the fall of one step against the friction's and the short's.

@@ -343,16 +343,25 @@ namespace Fpv450.Sim.Log
         ///    propulsion with one, and a log without it flew the unprotected ESC of models to 126), and the event EscLost (45). The end block,
         ///    the close block and every other header entry are 76's, so this build still reads and replays a format-76 log over its
         ///    3912-byte record (Format76StepFields, Model126StepSize), and the older ones over theirs.
-        /// 78: w27-pilot-flight 1.6d, the groove a turning rotor carves in soil (model 129, on 77; assigned by the orchestrator): after 77's
-        ///    3920 bytes each rotor's groove, its floor's depth past the face (m) and its soil's cohesion over the table's (groove_depth,
-        ///    groove_strength; 64 bytes, 3984 in all; zero without the groove), and the header's groove entry (tag 51:
-        ///    ContactSpec.Groove and the strength's spread; a log without it flew the carve of models to 128). The events, the end
-        ///    block, the close block and every other header entry are 77's, so this build still reads and replays a format-77 log
-        ///    over its 3920-byte record (Format77StepFields, Model127StepSize), and the older ones over theirs.
+        /// 78: w27-pilot-flight 1.9e, the ESCs' clocks (model 129, on 77; provisional until it lands): after 77's 3920 bytes each ESC's
+        ///    period register and the time since its last zero cross, u16 a corner in ticks of 0.5 us (esc_period, esc_wait: StepTrace.EscPeriod
+        ///    and EscWait; 16 bytes, 3936 in all; zero without the register's rules), and the header's ESC timing entry (tag 54:
+        ///    the rest of EscFirmware's values and the magnets' clocking's bound; a log without it flew 1.6a's ESC and drew no clocking). The
+        ///    events, the end block, the close block and every other header entry are 77's, so this build still reads and replays a
+        ///    format-77 log over its 3920-byte record (Format77StepFields, Model127StepSize), and the older ones over theirs.
+        /// 79: w27-pilot-flight 1.6d, the groove a turning rotor carves in soil (model 131, on 78): after 78's 3936 bytes each rotor's groove, its
+        ///    floor's depth past the face (m) and its soil's cohesion over the table's (groove_depth, groove_strength; 64 bytes, 4000 in all;
+        ///    zero without the groove), and the header's groove entry (tag 51: ContactSpec.Groove and the strength's spread; a log without
+        ///    it flew the carve of models to 130). The events, the end block, the close block and every other header entry are 78's, so
+        ///    this build still reads and replays a format-78 log over its 3936-byte record (Format78StepFields, Model129StepSize), and the
+        ///    older ones over theirs.
         /// </summary>
-        public const int Version = 78;
+        public const int Version = 79;
 
-        /// <summary>The format before the grooves, read as well (its record the first Model127StepSize bytes of 78's).</summary>
+        /// <summary>The format before the grooves, read as well (its record the first Model129StepSize bytes of 79's).</summary>
+        public const int Format78 = 78;
+
+        /// <summary>The format before the ESCs' clocks, read as well (its record the first Model127StepSize bytes of 78's).</summary>
         public const int Format77 = 77;
 
         /// <summary>The format before the ESCs' firmware, read as well (its record the first Model126StepSize bytes of 77's).</summary>
@@ -1309,17 +1318,36 @@ namespace Fpv450.Sim.Log
         ///    127's resting blade bore nothing and the disc lay 106 mm in. Logged as ContactSpec.BladeRestSoil, the contacts entry's
         ///    last field (no new entry, no format change); a log without it flew 127's. A flight whose resting blades meet no soil
         ///    steps as 127 did.
-        /// 129: a turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, on 128). A pass carves
-        ///    only what the disc's motion brought in since the rotor last cut there: a sink d_n·Σ h·Δx, a slide d_t·Σ h·Δr, a move or a
-        ///    tilt out of the slot's width |d_a|·A, at most the whole segment, which models to 128 carved
-        ///    every pass (5.7 cm³ and 79 J 20 mm into dry crust at the hover's speed, against the rotor's 26 J: it stopped in its first
-        ///    pass). The crush, the fling, the stones' odds, the sand's wear, the dirt in the gap and the impulses are that soil's; a
-        ///    pass that brings in none does no work and logs no strike. The groove's cohesion is the table's × (1 + δ), δ nearly
-        ///    normal within ±30 %, drawn as it opens (stream soil.cohesion). Its depth and strength a rotor are in the record (format
-        ///    78), the switch and the spread in the header's groove entry (51); ContactSpec.Groove false flies the older carve bit for
-        ///    bit. A flight whose turning discs meet no soil steps as 128 did.
+        /// 129: the ESC catches or loses a rotor by its own clock (w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5, D-186, on
+        ///    128; provisional until it lands). Each rotor's zero crosses sit at fixed angles of it, one every 60 electrical degrees, where the
+        ///    magnets' clocking under blade 0 puts them (drawn once a motor, uniform over one sector: stream motor.pole_clocking). From each to
+        ///    the next its ESC averages Comm_Period4x by the firmware's integers. A running rotor is lost when a zero cross is later than 37.5
+        ///    electrical degrees of the register and its high byte times 0.512 ms (16.32 ms at most), or when the register passes 0xF0 at a
+        ///    revolution's end, where 127 lost it the instant it was under 186 rpm: a rotor a strike stops is driven on, and caught or lost by
+        ///    where it stopped, what holds it and its motor's torque. The limit by speed is read from the register once an electrical
+        ///    revolution (127 took the speed itself), the initial run's own through the run's first commutations; an ESC stopped after its
+        ///    failed starts needs 0.304 s of zero throttle to start again (any disarm). The disarm's run loop ends by the same clock. The clocks
+        ///    are in the record (format 78), the values in the header's entry 54; EscFirmware.PeriodRegister off flies 128 bit for bit.
+        /// 130: a flight may begin flying (w27-pilot-flight 1.10, on 129). FlightSetup.StartFlying begins a flight in the stationary
+        ///    state of a drone that has held a throttle stick: each rotor at the speed its ESC's duty holds on the bus under all four
+        ///    (Propulsion.Steady), each ESC in its run with its clock at that speed (StartRunning), the controller armed with its
+        ///    throttle's path settled and its I terms at the trim, the frame's modes at rest under the thrust; with no stick given,
+        ///    the hover's. No law of a flight moves and no record: a flight begun at rest steps as 129 did, bit for bit. The stick
+        ///    and the I terms are in the header's entry 55, written only for a flight begun flying; the number is what makes a
+        ///    build without the entry refuse such a log, which it would otherwise start at rest. Until 129 a rotor already turning
+        ///    at an ESC's first armed sub-step counted as running (a bench's convention): an ESC armed on a turning rotor now does
+        ///    its whole start, as the firmwares do.
+        /// 131: a turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, on 130). A pass carves
+        ///    only the soil its blade's swept solid holds that no pass of that rotor has cut (Contact.GrooveMemory), where models to 130 carved
+        ///    the whole segment every pass (5.7 cm³ and 79 J 20 mm into dry crust at the hover's speed, against the rotor's 26 J: it
+        ///    stopped in its first pass). The crush, the fling, the stones' odds, the sand's wear, the dirt in the gap and the impulses
+        ///    are that soil's, each bit of it flung from the radius it is cut at; a pass that brings in none does no work and logs no
+        ///    strike. The groove's cohesion is the table's × (1 + δ), δ nearly normal within ±30 %, drawn as it opens (stream
+        ///    soil.cohesion). Its depth and strength a rotor are in the record (format 79), the switch and the spread in the header's
+        ///    groove entry (51); ContactSpec.Groove false flies the older carve bit for bit. A flight whose turning discs meet no soil
+        ///    steps as 130 did.
         /// </summary>
-        public const int ModelVersion = 129;
+        public const int ModelVersion = 131;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1350,11 +1378,15 @@ namespace Fpv450.Sim.Log
         /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
         /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2), then the packs' pairs and temperatures
         /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d), then
-        /// the ESCs' modes (w27-pilot-flight 1.6a), then the rotors' grooves (w27-pilot-flight 1.6d).</summary>
-        public const int StepSize = 3984, EventSize = 72, EndSize = 96;
+        /// the ESCs' modes (w27-pilot-flight 1.6a), then their clocks (1.9e), then the rotors' grooves (1.6d).</summary>
+        public const int StepSize = 4000, EventSize = 72, EndSize = 96;
 
-        /// <summary>The record before the grooves (models 127 and 128, format 77: through the ESCs' modes), over which a flight without them
-        /// (ContactSpec.Groove off, or no turning disc in soil) keeps model 128's bits, and a format-77 log's whole record.</summary>
+        /// <summary>The record before the grooves (models 129's and 130's, format 78: through the ESCs' clocks), over which a flight without
+        /// them (ContactSpec.Groove off, or no turning disc in soil) keeps model 130's bits, and a format-78 log's whole record.</summary>
+        public const int Model129StepSize = 3936;
+
+        /// <summary>The record before the ESCs' clocks (model 127's, format 77: through the ESCs' modes), over which a flight on 1.6a's ESC
+        /// (EscFirmware.PeriodRegister off) keeps model 127's bits, and a format-77 log's whole record.</summary>
         public const int Model127StepSize = 3920;
 
         /// <summary>The record before the ESCs' modes (model 126's, format 76: through the third blade), over which a flight without a
@@ -1445,7 +1477,7 @@ namespace Fpv450.Sim.Log
                 "WindingTemperature", "StatorTemperature", "HeatKtChange", "DirtMass", "DirtDrag", "MotorState",
                 "ArmLoad", "GyroPeak",
                 "PTerm", "DTerm", "FTerm",
-                "EscMode",
+                "EscMode", "EscPeriod", "EscWait",
                 "GrooveDepth", "GrooveStrength",
                 "Loose", // the side record's (LooseBlock)
             };
@@ -1458,6 +1490,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
+        public static readonly LogField[] Format78StepFields = BuildStepFields(Model129StepSize);
         public static readonly LogField[] Format77StepFields = BuildStepFields(Model127StepSize);
         public static readonly LogField[] Format76StepFields = BuildStepFields(Model126StepSize);
         public static readonly LogField[] Format75StepFields = BuildStepFields(Model124StepSize);
@@ -1481,7 +1514,8 @@ namespace Fpv450.Sim.Log
 
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
         // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade), format 76's
-        // (Model126StepSize, without the ESCs' modes), format 77's (Model127StepSize, without the grooves) or this format's (StepSize).
+        // (Model126StepSize, without the ESCs' modes), format 77's (Model127StepSize, without their clocks), format 78's
+        // (Model129StepSize, without the grooves) or this format's (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1675,6 +1709,12 @@ namespace Fpv450.Sim.Log
                 b.Add("esc_mode." + c, "low 4 bits: 0 off, 1 startup, 2 initial run, 3 run, 4 pause after a stall, 5 stopped until a disarm; high 4: its failed starts in a row", LogFieldType.U8);
             b.Add("esc.reserved", "zero", LogFieldType.Pad, 4);
             if (size == Model127StepSize) return b.Done(Model127StepSize);
+            // The ESCs' clocks (w27-pilot-flight 1.9e): zero out of a start and a run, and without the register's rules.
+            foreach (string c in CornerNames)
+                b.Add("esc_period." + c, "0.5 us, the ESC's period register (Comm_Period4x): the time of four commutations", LogFieldType.U16);
+            foreach (string c in CornerNames)
+                b.Add("esc_wait." + c, "0.5 us, the time since its last zero cross or blind commutation, held at 65535", LogFieldType.U16);
+            if (size == Model129StepSize) return b.Done(Model129StepSize);
             // The grooves (w27-pilot-flight 1.6d): zero without them.
             b.Corners("groove_depth", "m, the floor of the rotor's groove in soil past the face, along the disc; 0 before its first");
             b.Corners("groove_strength", "the groove's soil's cohesion over the table's (soil.cohesion); 0 before its first");
@@ -1918,6 +1958,8 @@ namespace Fpv450.Sim.Log
             w.C4(t.BladeBend2);
             for (int c = 0; c < 4; c++) w.U8((byte)(t.EscMode >> (8 * c)));
             w.Zero(4);
+            for (int c = 0; c < 4; c++) w.U16((ushort)(t.EscPeriod >> (16 * c)));
+            for (int c = 0; c < 4; c++) w.U16((ushort)(t.EscWait >> (16 * c)));
             w.C4(t.GrooveDepth);
             w.C4(t.GrooveStrength);
         }
@@ -1947,12 +1989,11 @@ namespace Fpv450.Sim.Log
             return x;
         }
 
-        /// <summary>A step record of StepSize bytes, a format-77 one of Model127StepSize (its grooves stay zero), a format-76 one of
-        /// Model126StepSize (its ESCs' modes stay zero too), a format-75 one of Model124StepSize (its third blade stays zero too), a format-74 one of
+        /// <summary>A step record of StepSize bytes, a format-78 one of Model129StepSize (its grooves stay zero), a format-77 one of Model127StepSize (its ESCs' clocks stay zero too), a format-76 one of Model126StepSize (their modes too), a format-75 one of Model124StepSize (its third blade stays zero too), a format-74 one of
         /// Model123StepSize (its packs' cells stay zero too), or a format-73, 72 or 69 one of Model112StepSize (its loop's terms too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model127StepSize ? Model127StepSize : src.Length >= Model126StepSize ? Model126StepSize : src.Length >= Model124StepSize ? Model124StepSize
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model129StepSize ? Model129StepSize : src.Length >= Model127StepSize ? Model127StepSize : src.Length >= Model126StepSize ? Model126StepSize : src.Length >= Model124StepSize ? Model124StepSize
                 : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
@@ -2127,6 +2168,9 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) t.EscMode |= (uint)r.U8() << (8 * c);
             r.Skip(4);
             if (size == Model127StepSize) return;
+            for (int c = 0; c < 4; c++) t.EscPeriod |= (ulong)r.U16() << (16 * c);
+            for (int c = 0; c < 4; c++) t.EscWait |= (ulong)r.U16() << (16 * c);
+            if (size == Model129StepSize) return;
             t.GrooveDepth = r.C4();
             t.GrooveStrength = r.C4();
         }

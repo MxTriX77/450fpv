@@ -19,7 +19,7 @@ namespace Fpv450.Sim.Tests
         // 41.0 A, against 7,140 rpm and 21.2 A free, for 229.1 J of carve (227.0 J taken evenly). The passes' work is the soil's law on
         // each pass's own bite, q·V + ρ·ω²·∫r²dV of the soil between the last pass's depth and its own (the hand's bite, GrooveSoil.Bite:
         // each bit of soil at the radius it is cut at), at the sim's own speeds and the groove's drawn strength. The soil
-        // flies without its stones, which are another law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 128's carve (ContactSpec.Groove off),
+        // flies without its stones, which are another law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 130's carve (ContactSpec.Groove off),
         // cuts the whole segment every pass and stops the rotor. From rest a drone on its side does not grind: the blades
         // that bear on the soil (1.6c) hold its low rotors, and the ESC's start cannot turn them. (The ESC's limit by speed cuts 0.405 of duty only under 2,030 rpm and does not reach this grind.)
         [Test]

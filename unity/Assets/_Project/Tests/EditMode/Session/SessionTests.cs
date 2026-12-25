@@ -113,7 +113,8 @@ namespace Fpv450.Tests.Session
 
         // The airframe's effects: the app's flight sets every FlightSetup field the powered golden flies
         // (GoldenFlights.PoweredSetup), value for value, built alike from drone.json. The fields left out are the flight's own
-        // choices (the air among them: its season and the field's elevation are the setup's rows, D-175; null, the specs' own
+        // choices (the start among them: the golden begins flying 300 m up, w27-pilot-flight 1.10, a pilot's flight at rest; and
+        // the air: its season and the field's elevation are the setup's rows, D-175; null, the specs' own
         // air, in both until the session sets it, w26-air-and-battery 1.6), and the line, which the golden does not fly
         // (TheFlightCarriesTheGroundTheCutsAndTheLine), and the stems' table for their wash with distance (StemAir,
         // w9-village-physics 2.13), a bench's option that neither flies (D-111: StemWash off, compared below). A field
@@ -124,7 +125,7 @@ namespace Fpv450.Tests.Session
         public void TheFlightFliesTheGoldensEffects()
         {
             var choices = new HashSet<string> { "Seed", "Settings", "World", "Mass", "Wind", "Rain", "Contacts", "RuntimeObjects",
-                "StartPosition", "StartAttitude", "StartVelocity", "StartBodyRate", "StartPackCharge",
+                "StartPosition", "StartAttitude", "StartVelocity", "StartBodyRate", "StartPackCharge", "StartFlying", "StartThrottle", "StartTerms",
                 "Tether", "TetherLayout", "TetherCoilPart", "TetherSpoolMass", "TetherTwoWay", "StemAir", "Air" };
             foreach (bool legs in new[] { true, false })
             {
@@ -624,12 +625,17 @@ namespace Fpv450.Tests.Session
         /// their start first (0.1 s off, then 2 % of duty) and spin up under the firmware's limit, so the drone leaves the straw later
         /// and softer: the lift-off cut that parted the line at the hole's edge at 0.6 s no longer comes, the line holds, and the
         /// flight ends armed 8.2 m up where 124's fell on its failsafe.
-        /// Model 129 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 78's 3984-byte record, on 128; was
-        /// 0x8956751D17936F20): 0x41F0AFC488CC1E20 (the headless twin; Mono's own run is owed), audited on a temporary edit (not kept):
-        /// with each step record hashed over its first 3920 bytes (127's and 128's record) the records are 0x8956751D17936F20, the line's
-        /// own flight, with the groove (ContactSpec.Groove) on and off, so the record's 64 new bytes, all zero, are the whole move; the
-        /// log replays headless bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x41F0AFC488CC1E20;
+        /// Model 129 (w27-pilot-flight 1.9e, the ESC's own clock, D-186, format 78's 3936-byte record, on the resting blade's 128, which
+        /// keeps 127's records; was 0x8956751D17936F20): 0x924725F3F29AF95A (the headless twin, tools/inputtests; Mono's own run is owed), audited
+        /// on a temporary switch (not kept): with EscFirmware.PeriodRegister off and each step record hashed over its first 3920 bytes the
+        /// records are 0x8956751D17936F20, 127's own flight, so the clock is the whole move: the limit by speed, read from the register once
+        /// a revolution, spins the motors up later, and the flight ends armed 7.8 m up where 127's ends 8.2 m up.
+        /// Model 131 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 79's 4000-byte record, on 1.10's 130, which
+        /// keeps 129's records from rest; was 0x924725F3F29AF95A): 0xDECD3E5CBDF8C05A (the headless twin; Mono's own run is owed), audited
+        /// on a temporary edit (not kept): with each step record hashed over its first 3936 bytes the records are 0x924725F3F29AF95A,
+        /// the line's own flight, and the record's 64 new bytes are all zero (no turning disc meets a soil), so they are the whole
+        /// move.</summary>
+        const ulong SessionFlightRecords = 0xDECD3E5CBDF8C05A;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
@@ -2071,8 +2077,17 @@ namespace Fpv450.Tests.Session
         // model 99 with the legs drawn (w15-player-physics 1.1) 0.525 meets the bumper with the payload at 103°, 105° and 107°,
         // 7.0–10.4 m/s, while 0.52 and mostly 0.53 meet the sheet metal; at model 111, the build on the rotors' centre (D-148),
         // 0.50 meets the bumper with the payload at 103°, 105° and 107°, 8.4–9.2 m/s, while 0.505 meets the sheet metal, 0.51
-        // the glass or flies past and 0.52 clears the car). The summary names the placed car by MapWorld.ObjectName, through the
-        // log's world id and hash; without the world, or with another, it is "object N".
+        // the glass or flies past and 0.52 clears the car). Since model 127 (w27-pilot-flight 1.6a: the ESC's own start, 0.75 s from
+        // the arm to the idle) those sticks, timed from the arm, lost their lift: its 0.35 s fell inside the start, the drone never
+        // rose (0.05 m at most), slid 17 m on its legs and met the body's sheet metal with its payload; on the ESC that starts at once
+        // (a temporary switch) the same sticks still met the bumper with the canister, 0.31 m up. So the script now waits for the idle
+        // as a pilot does (ArmToIdle) and, after the lift, holds its height by the throttle as a pilot's eye does, so the next plant
+        // does not move it (w27-pilot-flight 1.12, docs/reviews/w27-low-voltage-liftoff.md section 3): turned to 106.5°, the middle
+        // of the 103.5–109° that meet the bumper on model 129; held 0.22 m over the start, of the 0.12–0.32 m that meet it; about a
+        // level throttle of 0.42, of the 0.36–0.46 that meet it (the payload at 9.3 m/s, 3.5 s from the idle). Model 121's sticks
+        // met it only within about 0.005 of 0.42 (0.415 skims the ground into the sheet metal, 0.425 flies into the glass). The
+        // summary names the placed car by MapWorld.ObjectName, through the log's world id and hash; without the world, or with
+        // another, it is "object N".
         [Test]
         public void ACrashIntoTheRangesCarNamesIt()
         {
@@ -2083,19 +2098,21 @@ namespace Fpv450.Tests.Session
                 i.Choices = new FlightChoices { StartPoint = "track", Legs = true, Payload = 1.0 };
                 i.Adjust = s =>
                 {
-                    DetMath.SinCos(103 * Math.PI / 360, out double sin, out double cos);
+                    DetMath.SinCos(106.5 * Math.PI / 360, out double sin, out double cos);
                     s.StartAttitude = new Quat(0, sin, 0, cos);
                 };
             });
             rig.Session.Start();
-            rig.ArmCycle();
+            rig.ArmToIdle();
             FlightCore core = rig.Session.Core;
+            double start = core.State.Position.Y;
             for (int ms = 0; ms < 6000 && !core.State.Crashed; ms += 10)
             {
-                // Lift, then low and level. Since model 121 (the three-blade plant) model 119's 0.62 / 0.43 / 0.50 times 0.85, the new
-                // hover's share of the old (38.6 against 45.5 % of mixer at 1 kg), to two places: at the old sticks it misses the car;
-                // at these a motor meets the bumper at 9.7 m/s at 3.5 s (model 119: the payload, 9.0 m/s, 3.6 s).
-                rig.Radio.Throttle = ms < 350 ? 0.53 : ms < 1000 ? 0.37 : 0.42;
+                // Lift, then low and level: about the level throttle (model 121's 0.42 with 1 kg), the stick holds 0.22 m over the
+                // start by the drone's own height and climb, 0.5 of stick a metre and 0.17 a m/s (assumed: a hold of about 0.7 Hz,
+                // damped 0.7, what a pilot's eye and thumb do low over a track).
+                double height = core.State.Position.Y - start, climb = core.State.Velocity.Y;
+                rig.Radio.Throttle = ms < 350 ? 0.53 : Math.Min(0.7, Math.Max(0.2, 0.42 + 0.5 * (0.22 - height) - 0.17 * climb));
                 rig.Radio.Pitch = ms >= 350 && ms < 1000 ? 0.35 : 0; // forward, then held there (acro)
                 rig.Run(10);
             }

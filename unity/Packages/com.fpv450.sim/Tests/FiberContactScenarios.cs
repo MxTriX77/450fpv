@@ -664,7 +664,7 @@ namespace Fpv450.Sim.Tests
         {
             MapWorld map = RangeScenarios.World;
             var world = new FlightWorld(map);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(TetherScenarios.Setup(spec)); // timed from the arm
+            FlightSetup setup = CrosswindScenario.AtTheIdle(TetherScenarios.Setup(spec)); // timed from the arm
             setup.World = world;
             edit?.Invoke(setup);
             double stand = TetherScenarios.Stand(setup), r = LineRadius;

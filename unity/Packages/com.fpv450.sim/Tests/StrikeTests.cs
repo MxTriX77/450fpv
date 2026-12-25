@@ -529,7 +529,7 @@ namespace Fpv450.Sim.Tests
         // the fling's moment the face's share of the full frontal height, FaceShare), the flung mass dominates, the 10 mm dig stops the rotor within its first two passes, the sand wears the leading
         // edges by Archard (V = k·s·W/H_b on every carve, BladeDamaged Wear), and the wetter soil, denser, takes more from the same
         // first pass. The known-wrong, model 40's Glance (the same rig without surfaces.json), takes no work and never stops the
-        // rotor, so it fails. Since model 129 this is the kept audit of model 128's carve, the whole segment every pass
+        // rotor, so it fails. Since model 131 this is the kept audit of model 130's carve, the whole segment every pass
         // (ContactSpec.Groove off); on the groove a prop that digs in bogs down by the hand's points, slowing as its current rises:
         // GrooveTests.APropThatDigsInBogsDown.
         [Test]
@@ -748,8 +748,11 @@ namespace Fpv450.Sim.Tests
             Assert.That(wrong.Glances, Is.GreaterThan(0), "the known-wrong's props meet the ground");
             Assert.That(r.Stones, Is.GreaterThan(0), "its props meet the soil's stones");
             Assert.That(r.Broken, Is.GreaterThan(0), "and the armed props are chewed up");
-            StrikeScenarios.TipResult slid = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, tipSlide: false);
-            TestContext.Out.WriteLine("  the known-wrong (model 43's carve): " + slid.Describe());
+            // The known-wrong on the ESC it slid on, model 124's: on the pilot's (w27-pilot-flight 1.10 flies the landing itself on it)
+            // the carve's jams stop its rotors, and model 43's drone then comes to rest on belt and in Rain too.
+            StrikeScenarios.TipResult slid = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, tipSlide: false,
+                flownEsc: false);
+            TestContext.Out.WriteLine("  the known-wrong (model 43's carve, on model 124's ESC): " + slid.Describe());
             Assert.That(StrikeScenarios.TipStops(slid), Is.False, "model 43's carve slides on, so it fails");
         }
 
@@ -891,12 +894,17 @@ namespace Fpv450.Sim.Tests
         // 3 mm into it for 0.3 s, then away and hovering: no crash, damaged blades, a hover at the end. And at 10 m/s into the
         // wall (1.6b's approach): a crash by acceleration named by a body part, the prop's strike and damage logged before it.
         // The known-wrong, model 29's prop crash, ends a strike faster than 3 m/s along the normal.
-        // On the ESC its file names, by its firmware (flownEsc): a jam then costs the rotor its restart, and it is red until 1.9.
+        // On the ESC its file names, by its firmware. From 1.6a to w27-pilot-flight 1.10 it was red there: begun at rest in the air,
+        // the drone passed 13 mm off the face where the touch was asked and struck 0.57 s later, 1.34 m further along, side-on at
+        // the next edge: 1.15 m/s along that contact's normal with the body closing at 0.05 m/s, five jams. Begun at its hover the
+        // touch is the one the scenario asks, on the face at 0.08 m/s (at most 0.1 asked): a few passes that cut both blades, no
+        // jam, so no ESC rule acts. A jam on masonry, the hard side-on hit, is the case below, begun at rest, with the ESC's clock
+        // (1.9c, 1.9e).
         [Test]
         public void TheDroneFliesOnAfterAWallTouch()
         {
             DroneSpec spec = Spec;
-            StrikeScenarios.GrazeResult g = StrikeScenarios.Graze(spec, 2, 0.003, 0.3, 3, 0x450F, flownEsc: true);
+            StrikeScenarios.GrazeResult g = StrikeScenarios.Graze(spec, 2, 0.003, 0.3, 3, 0x450F);
             TestContext.Out.WriteLine(g.Describe());
             Assert.That(g.Crashes, Is.EqualTo(0), "a graze ends no flight");
             Assert.That(g.Damaged, Is.GreaterThan(0), "damaged");
@@ -914,6 +922,20 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.Part, Does.Not.StartWith("prop_"), "named by a body part");
             Assert.That(strikeAt, Is.InRange(0, crashAt - 1), "the prop's strike before it");
             Assert.That(damageAt, Is.InRange(0, crashAt - 1), "and its damage");
+        }
+
+        // A hard hit is flown out: H01_D's wall met side-on at about 1.2 m/s along its normal by a drone that fell from its start (StrikeScenarios.
+        // HardHit, its start its own), on 23 seeds of its blades' strengths. A wall should cut the blades back to its face (w27-pilot-flight 1.9c);
+        // instead each pass stops the rotor, again and again, and what its ESC then catches decides the flight. Red until 1.9c: 13 of the 23
+        // fly on. What the ESC's clock alone gives is EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit's.
+        [Test]
+        public void AHardHitOnAWallIsFlownOut()
+        {
+            StrikeScenarios.GrazeResult[] hits = StrikeScenarios.HardHits(Spec, 23, true);
+            for (int k = 0; k < hits.Length; k++) TestContext.Out.WriteLine($"seed 0x{0x450F + k:X}: {hits[k].Describe()}");
+            int flown = Array.FindAll(hits, g => g.Crashes == 0).Length;
+            TestContext.Out.WriteLine($"{flown} of {hits.Length} fly on");
+            Assert.That(flown, Is.EqualTo(hits.Length), "every seed flies on");
         }
 
         // ---- Damage's randomness ----------------------------------------------------------------------------------------------

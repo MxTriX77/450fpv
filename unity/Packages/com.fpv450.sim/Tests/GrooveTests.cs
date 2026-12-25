@@ -17,7 +17,7 @@ namespace Fpv450.Sim.Tests
     // segment (segment); the works are q = c·N_c (102.8 kPa) and ρ (1,450 kg/m³) on them. What the rotor remembers of its cut
     // (GrooveMemory) is held to a voxel soil in GrooveMemoryTests; here the law's passes are, on the rig.
     // Every test here flies the soil without its stones: they are another law (Stone), and at the table's 1 % they snap a blade
-    // before the groove can be read. The known-wrong, model 128's carve (ContactSpec.Groove off), takes the whole segment every pass.
+    // before the groove can be read. The known-wrong, model 130's carve (ContactSpec.Groove off), takes the whole segment every pass.
     public sealed class GrooveTests
     {
         const int fl = 3;
@@ -654,7 +654,7 @@ namespace Fpv450.Sim.Tests
 
         // The same pass on the pilot's ESC: its start's 0.040 N·m cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor
         // stays held and the soil it did not reach stays uncut. Lifted clear and set back turning, its first pass pays that soil: the
-        // blade's whole solid there less the share the jam's energy paid, 0.40 J of the pass's 1.44 J here (and the start's 0.003 J). A
+        // blade's whole solid there less the share the jam's energy paid, 0.27 J of the pass's 1.13 J here (and the start's 0.003 J). A
         // jam that cut all it reached for would meet nothing, one that cut nothing the whole 4.72 cm³.
         [Test]
         public void OnThePilotsEscAJammedPassStaysOwed()
@@ -751,9 +751,9 @@ namespace Fpv450.Sim.Tests
         // rotor on its way down (w27_grinding.py section 4b: J·dω/dt from the free rotor, its soil taken pass by pass, each pass paying its
         // own bite's crush and fling, the fling at the speed it enters with, p7f-damage design 6). The 10 % is a motor's drawn spread, not
         // the law's error: seed 1's front left winds 106-108 mΩ against the table's 96, and it turns slower than the hand's motor by that.
-        // A metre a second no speed holds: taken evenly the hand's rotor stops 31.3 mm deep, by pass at 18.3 to 54.4 mm over 200 phases of
-        // its first pass (5 % of them by 18.6, half by 22.1, 95 % by 33.6), and the sim's stop lies among them. The ESC's limit by speed
-        // cuts the hover's duty only under 2,240 rpm.
+        // A metre a second no speed holds: taken evenly the hand's rotor stops 34.2 mm deep, by pass at 18.3 to 35.2 mm over 200 phases of
+        // its first pass (5 % of them by 18.6, half by 22.1, 95 % by 30.5), and the sim's stop lies among them. The ESC runs on its own clock
+        // in both: its limit by speed, read from its register once an electrical revolution, cuts the hover's duty only under 2,240 rpm.
         [TestCase(0.1, 5116, 55.0)]
         [TestCase(0.3, 3453, 73.6)]
         [TestCase(1.0, 0, 0)]
@@ -765,7 +765,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
                 Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
             }
-            else Assert.That(dig.Stopped, Is.InRange(18.3, 54.4), "the depth it stops at, mm: the hand's over its 200 phases");
+            else Assert.That(dig.Stopped, Is.InRange(18.3, 35.2), "the depth it stops at, mm: the hand's over its 200 phases");
         }
 
         // A prop that digs in bogs down (prop-motor-damage's "Props that touch the ground bog down", as flown since the groove:

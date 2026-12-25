@@ -65,6 +65,9 @@ namespace Fpv450.Sim.Tests
         public static FlightSetup Setup(DroneSpec spec, ulong seed, bool asymmetry)
         {
             FlightSetup setup = CrosswindScenario.Setup(spec, WindSetup.Of(WindLevel.Still), seed);
+            // Begun flying at its hover's stick with the controller's I terms empty (w27-pilot-flight 1.10): the yank the scenario
+            // measures is the rate error they integrate while they find what the drawn rotors ask; the trim's own leave none.
+            if (setup.StartFlying) setup.StartTerms = default(Axes3);
             if (!asymmetry) return setup;
             // Design 1's tolerances (Kv, ESC lag, unbalance): the motors' own dynamics (D-064: resistance, friction, inertia)
             // change each motor's spin-up as well as its trim, which the steady linearisation does not hold; the

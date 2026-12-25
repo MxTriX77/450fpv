@@ -211,10 +211,11 @@ def hover():
     return duty, mixer, amps, w, e - r * 4 * duty * amps
 
 
-def motor(w, command, fw, others_amps, e, r, r_motor=R):
+def motor(w, command, fw, others_amps, e, r, r_motor=R, limit=None):
     """The rotor at w (rad/s) with its ESC commanded command (duty 0-1): the duty the firmware allows, the motor's current,
-    the bus voltage with the other three rotors' supply current, and its torque past Kt·I0 and its prop's air torque."""
-    d = min(command, run_limit(fw, w * RPM) / 255)
+    the bus voltage with the other three rotors' supply current, and its torque past Kt·I0 and its prop's air torque. limit: the
+    limit by speed its register last set, of 255 (None: the speed's own)."""
+    d = min(command, (run_limit(fw, w * RPM) if limit is None else limit) / 255)
     v = e - r * others_amps
     for _ in range(30):
         amps = (d * v - KT * w) / r_motor
@@ -500,8 +501,11 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
     """A rotor fed into a soil at sink (m/s) from its free speed: J·dω/dt = the motor's torque less its prop's and the mill's, the
     other three at the hover. phase None: the mill's power spread evenly, (q·Σstep·Δx + ρ·ω²·Σstep·Δx·r²)·sink/ω (groove_sums). Else a
     pass a third of a turn, the first phase of one in: it cuts what the disc sank since the last (bite), and pays its fling at the
-    speed it enters with (p7f-damage design 6, the sim's rule for every carve). The means over 13 ms about each mark (m), the stop's
-    depth (m) or None, the carve's work (J)."""
+    speed it enters with (p7f-damage design 6, the sim's rule for every carve). Its ESC runs on its own clock (w27_strikes.py section
+    7, the firmware's integers): each zero cross averages the register, the limit by speed is read from it once an electrical
+    revolution, and a zero cross later than the register's wait, or the register past the run's minimum speed, loses the rotor: its
+    power is off from there. The means over 13 ms about each mark (m), the stop's depth (m) or None, the carve's work (J)."""
+    import w27_strikes as S
     duty, _, amps_h, _, _ = hover()
     e, r = bus_at_rest()
     others = 3 * duty * amps_h
@@ -511,10 +515,30 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
     sums = {}
     t = last = work = 0.0
     angle = (phase or 0) * PASS
+    sector = 2 * math.pi / (6 * POLE_PAIRS)       # a third of a turn is 14 of them: one phase places both the pass and the clock
+    register = S.steady(w * RPM)
+    wait, limit, n, lost = S.wait_for(register, register), S.run_limit(register >> 8), 0, False
+    turned = angle / sector % 1
+    since = turned * sector / w                   # since its last zero cross, s
     read = {m: [0.0, 0.0, 0] for m in marks}
     end = seconds or max(marks) / sink + 0.0066
     while t < end:
-        _, a, _, torque = motor(w, command, FLOWN, others, e, r)
+        _, a, _, torque = motor(w, command, FLOWN, others, e, r, limit=limit)
+        if lost:
+            a, torque = 0.0, -KT * I0 - A.k_q(w, 1.0) * w * w
+        turned += w * dt / sector
+        since += dt
+        while turned >= 1:
+            turned -= 1
+            over = turned * sector / w
+            lost |= since - over > wait
+            n += 1
+            if n % 6 == 2:
+                limit = S.run_limit(register >> 8)
+            before, register = register, S.averaged(register, int((since - over) / TICK))
+            wait, since = S.wait_for(before, register), over
+            lost |= n % 6 == 0 and register >> 8 >= EXIT_H
+        lost |= since > wait
         if phase is None:
             z = sink * t
             if z > 1e-5:
@@ -658,7 +682,7 @@ def groove():
     free = next(x for x in range(20000, 100, -10) if motor(x / RPM, duty, FLOWN, others, e, r)[3] >= 0)
     print(f"  fed from its free speed ({free} rpm, {motor(free / RPM, duty, FLOWN, others, e, r)[1]:.1f} A) at the hover's duty, firmware {FLOWN}; rpm / A as it passes each depth:")
     under = lambda command: next(x for x in range(200, 20000, 10) if run_limit(FLOWN, x) / 255 >= command)
-    print(f"    (the limit by speed cuts a duty of {duty:.3f} only under {under(duty)} rpm, and 0.405 under {under(0.405)})")
+    print(f"    (each on its ESC's own clock; the limit by speed cuts a duty of {duty:.3f} only under {under(duty)} rpm, and 0.405 under {under(0.405)})")
     print("    soil        sink       the soil taken   10 mm          20 mm          40 mm          it stops by 40 mm at")
     row = lambda m: "   ".join(f"{x[0]:5.0f} / {x[1]:4.1f}" if x else "      -     " for x in m.values())
     for name, sink in (("dry_crust", 0.10), ("meadow_sod", 0.10), ("dry_crust", 0.30)):

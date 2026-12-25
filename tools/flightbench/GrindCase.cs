@@ -65,7 +65,7 @@ namespace Fpv450.FlightBench
         // stand with its rotor turning (GrindScenarios.TipIn), at the duties of sticks 0.2 and 0.4 and the hover's and at four feeds, on
         // the soil without its stones and, on seeds 1..N (3 by default), with them, for 3 s by default: its speed and current 10, 20 and
         // 40 mm deep, against w27_grinding.py's section 4, when it stops, and what the motor and the blades come to.
-        // --no-groove flies model 128's carve, the known-wrong.
+        // --no-groove flies model 130's carve, the known-wrong.
         public static bool TipIn(int seeds, double seconds, string csv, bool groove)
         {
             const int fl = GrindScenarios.TipCorner;
@@ -73,7 +73,7 @@ namespace Fpv450.FlightBench
             bool ok = true;
             if (csv != null) Directory.CreateDirectory(csv);
             Console.WriteLine($"  the pilot's drone tipped over its front left arm on a stand, fl's disc upright and fed {GrindScenarios.TipDepth * 1e3:F0} mm into the ground"
-                + (groove ? "" : ", its groove not kept (model 128)"));
+                + (groove ? "" : ", its groove not kept (model 130)"));
             foreach (string ground in new[] { "dry_crust", "meadow_sod" })
                 foreach (double command in new[] { GrindScenarios.Command(0.2), GrindScenarios.Command(0.4), GrindScenarios.HoverDuty })
                     foreach (double feed in new[] { 0.025, 0.1, 0.3, 1.0 })

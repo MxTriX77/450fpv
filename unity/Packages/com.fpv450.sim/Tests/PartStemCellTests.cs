@@ -72,16 +72,19 @@ namespace Fpv450.Sim.Tests
             {
                 HoldVelocity = true, TargetVelocity = new Double3(0, 0, speed), ThrottleGain = 0.5, ThrottleDamping = 0.3,
             };
+            if (!double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle; // as PartStemTests' skim
             var flown = new Flown();
+            double trim = 0;
             int steps = 16 + (int)((4 + 0.5 * speed * speed / 3) / speed / FlightCore.Dt);
             for (int k = 0; k < steps; k++)
             {
                 ref readonly FlightState s = ref core.State;
-                StickSample stick = new StickSample { HostUs = s.Step * FlightCore.StepUs, Arm = k >= 8 };
+                StickSample stick = CrosswindScenario.ArmStick(core, k);
                 if (k >= 16)
                 {
-                    double over = s.Position.Y - stand - StemScenarios.Ground(new XZ(s.Position.X, s.Position.Z));
-                    pilot.Target = new Double3(start.X, pilot.Target.Y + 5 * (height - over) * FlightCore.Dt, pilot.Target.Z);
+                    double ground = StemScenarios.Ground(new XZ(s.Position.X, s.Position.Z)), over = s.Position.Y - stand - ground;
+                    trim += 5 * (height - over) * FlightCore.Dt;
+                    pilot.Target = new Double3(start.X, ground + stand + height + trim, pilot.Target.Z);
                     stick = pilot.Sticks(core, s.Step * FlightCore.StepUs);
                 }
                 core.Advance(stick);

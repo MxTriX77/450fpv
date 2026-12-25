@@ -138,6 +138,7 @@ namespace Fpv450.Sim.Log
             "RainWithoutStorm", // w23-storm-and-rain 1.2, in its own entry (TagStorm)
             "StormWithoutBurstStart", // w27-pilot-flight 1.1, as the storm preset's start_in_burst (TagStorm)
             "ContactsInOnePass", // w26-contact-step 1.15, in its own entry (TagPasses)
+            "StartFlying", "StartThrottle", "StartTerms", // w27-pilot-flight 1.10, in their own entry (TagFlying)
             "Gyro", // w26-pid-wobble 1.2, in its own entry (TagGyro)
             "Air", // w26-air-and-battery 1.1, in its own entry (TagAir)
             "StartPackTemperature", // w26-air-and-battery 1.2, in the battery's entry (TagBattery)
@@ -281,6 +282,7 @@ namespace Fpv450.Sim.Log
         {
             "StartLimit", "RunSlope", "InitialNumerator", "InitialSlope", "StartRamp", "StartupCommutations", "InitialCommutations",
             "StartupTimeout", "InitialTimeout", "RunTimeout", "MinimumErpm", "FailedStarts", "CountsLostRuns", "RestartPause", "ArmPause",
+            "PeriodRegister", "ScanShare", "TimeoutStep", "TimeoutLongest", "StartupShift", "StopClear", // in TagEscTiming (1.9e)
         };
 
         /// <summary>The props' blades as elements' fields the header records (format 23, p7f-damage 1.2), checked against
@@ -305,6 +307,7 @@ namespace Fpv450.Sim.Log
         {
             "KvBound", "KvSigma", "EscLagBound", "BalanceGrade", "PropMass", "ServiceRpm", "ResistanceBound", "ResistanceSigma",
             "FrictionBound", "FrictionSigma", "InertiaBound", "InertiaSigma", "BladePitchBound", "Blades",
+            "PoleClockingBound", // in TagEscTiming
         };
         public static readonly string[] PlacementFieldsLogged =
         {
@@ -510,9 +513,21 @@ namespace Fpv450.Sim.Log
         // w27-pilot-flight 1.6a: the ESCs' firmware while it drives (PropulsionSpec.Esc).
         const ushort TagEsc = 49;
 
+        // w27-pilot-flight 1.9e: the ESCs' clock (EscFirmware's PeriodRegister and its values) and the magnets' clocking's bound.
+        const ushort TagEscTiming = 54;
+
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
         public double StartPackCharge = 1;
+
+        /// <summary>The flight began flying (FlightSetup.StartFlying, w27-pilot-flight 1.10, model 130; its own entry, TagFlying, written only
+        /// for such a flight), the throttle stick it had held and the I terms it began with, PID units: the setup's, or the hover's
+        /// and the trim's as the core found them (FlightCore.StartThrottle, StartTerms), so a replay takes them and finds nothing. A
+        /// log without the entry began at rest.</summary>
+        public bool StartFlying;
+        public double StartThrottle = double.NaN;
+        public Axes3 StartTerms;
+        const ushort TagFlying = 55;
 
         /// <summary>The gyro's full scale, °/s (FlightSetup.GyroRange; 0 none).</summary>
         public double GyroRange;
@@ -585,6 +600,9 @@ namespace Fpv450.Sim.Log
                 StartVelocity = setup.StartVelocity,
                 StartBodyRate = setup.StartBodyRate,
                 StartPackCharge = setup.StartPackCharge,
+                StartFlying = setup.StartFlying,
+                StartThrottle = core.StartThrottle,
+                StartTerms = core.StartTerms,
                 StartPackTemperature = setup.StartPackTemperature,
                 GyroRange = setup.GyroRange,
                 Gyro = setup.Gyro?.Clone(),
@@ -773,6 +791,9 @@ namespace Fpv450.Sim.Log
                 StartVelocity = StartVelocity,
                 StartBodyRate = StartBodyRate,
                 StartPackCharge = StartPackCharge,
+                StartFlying = StartFlying,
+                StartThrottle = StartThrottle,
+                StartTerms = StartFlying ? StartTerms : (Axes3?)null,
                 StartPackTemperature = StartPackTemperature,
                 GyroRange = GyroRange,
                 Gyro = Gyro?.Clone(),
@@ -1851,7 +1872,37 @@ namespace Fpv450.Sim.Log
                     e.Write(f.RestartPause);
                     e.Write(f.ArmPause);
                 });
-            // The groove a turning rotor carves in soil since w27-pilot-flight 1.6d (model 129, format 78), an entry of its own: the
+            // The ESCs' clock since w27-pilot-flight 1.9e (model 129, format 78), an entry of its own: the firmware's values for it, for a
+            // propulsion with one, and the magnets' clocking's bound, for motors that draw it (their draws, motor.pole_clocking, are in the
+            // randomness entry). A log without it flew model 127's ESC (EscFirmware.PeriodRegister off) and drew no clocking.
+            if (Propulsion?.Esc != null || Asymmetry != null && Asymmetry.PoleClockingBound > 0)
+                Entry(w, TagEscTiming, e =>
+                {
+                    EscFirmware f = Propulsion?.Esc;
+                    e.Write(f != null);
+                    if (f != null)
+                    {
+                        e.Write(f.PeriodRegister);
+                        e.Write(f.ScanShare);
+                        e.Write(f.TimeoutStep);
+                        e.Write(f.TimeoutLongest);
+                        e.Write(f.StartupShift);
+                        e.Write(f.StopClear);
+                    }
+                    e.Write(Asymmetry == null ? 0 : Asymmetry.PoleClockingBound);
+                });
+            // A flight begun flying since w27-pilot-flight 1.10 (model 130), an entry of its own written only for one (no format
+            // change, and a flight begun at rest keeps its header's bytes but the model number): the throttle stick it had held,
+            // then its I terms (roll, pitch, yaw; PID units). A log without it began at rest.
+            if (StartFlying)
+                Entry(w, TagFlying, e =>
+                {
+                    e.Write(StartThrottle);
+                    e.Write(StartTerms.Roll);
+                    e.Write(StartTerms.Pitch);
+                    e.Write(StartTerms.Yaw);
+                });
+            // The groove a turning rotor carves in soil since w27-pilot-flight 1.6d (model 131, format 79), an entry of its own: the
             // switch and its strength's spread (soil.cohesion's draws are in the step records). A log without it flew the carve of the
             // whole segment every pass.
             Entry(w, TagGroove, e =>
@@ -1896,9 +1947,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format77 && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+            if (version != LogFormat.Version && version != LogFormat.Format78 && version != LogFormat.Format77 && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
                 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format77 + ", " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format78 + ", " + LogFormat.Format77 + ", " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
                     + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
@@ -2125,6 +2176,11 @@ namespace Fpv450.Sim.Log
                         sawPasses = true;
                         ContactsInOnePass = r.ReadBoolean();
                         break;
+                    case TagFlying:
+                        StartFlying = true;
+                        StartThrottle = r.ReadDouble();
+                        StartTerms = new Axes3 { Roll = r.ReadDouble(), Pitch = r.ReadDouble(), Yaw = r.ReadDouble() };
+                        break;
                     case TagEsc:
                         if (Propulsion == null) throw new FlightLogException("the header's ESC entry comes without its propulsion");
                         Propulsion.Esc = new EscFirmware
@@ -2134,6 +2190,20 @@ namespace Fpv450.Sim.Log
                             StartupTimeout = r.ReadDouble(), InitialTimeout = r.ReadDouble(), RunTimeout = r.ReadDouble(),
                             MinimumErpm = r.ReadDouble(), FailedStarts = r.ReadInt32(), CountsLostRuns = r.ReadBoolean(), RestartPause = r.ReadDouble(), ArmPause = r.ReadDouble(),
                         };
+                        break;
+                    case TagEscTiming:
+                        if (r.ReadBoolean())
+                        {
+                            EscFirmware f = Propulsion?.Esc ?? throw new FlightLogException("the header's ESC timing entry comes without its ESC entry");
+                            f.PeriodRegister = r.ReadBoolean();
+                            f.ScanShare = r.ReadDouble();
+                            f.TimeoutStep = r.ReadDouble();
+                            f.TimeoutLongest = r.ReadDouble();
+                            f.StartupShift = r.ReadInt32();
+                            f.StopClear = r.ReadDouble();
+                        }
+                        double clocking = r.ReadDouble();
+                        if (Asymmetry != null) Asymmetry.PoleClockingBound = clocking;
                         break;
                     case TagLayerFace:
                         sawLayerFace = true;
@@ -2685,7 +2755,7 @@ namespace Fpv450.Sim.Log
             if (!sawPasses) ContactsInOnePass = true;
             // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
-            // Before w27-pilot-flight 1.6d (model 129) a groove was not stored: every pass in soil carved its whole segment.
+            // Before w27-pilot-flight 1.6d (model 131) a groove was not stored: every pass in soil carved its whole segment.
             if (!sawGroove && Contacts != null) Contacts.Groove = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
@@ -3053,13 +3123,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-77, 76, 75 or 74 log not
-        /// its step record (Format77StepFields, Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-78, 77, 76, 75 or 74 log not
+        /// its step record (Format78StepFields, Format77StepFields, Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
         /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
             LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format78 ? LogFormat.Format78StepFields
                 : FormatVersion == LogFormat.Format77 ? LogFormat.Format77StepFields
                 : FormatVersion == LogFormat.Format76 ? LogFormat.Format76StepFields
                 : FormatVersion == LogFormat.Format75 ? LogFormat.Format75StepFields
