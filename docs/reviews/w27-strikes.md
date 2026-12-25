@@ -104,7 +104,7 @@ Two corrections make it this blade's:
 
 **Its push on a blade that does not give.** The stone is free: the soil's cohesion holds 0.06 g with millinewtons. The leading edge crushes into it at F = σ_c·φ·t·w until the stone has the blade's speed, τ = m_s·u/F. A slow blade's stone bounces on the edge's stiffness instead, F = u·√(k·m_s) for π·√(m_s/k). The blade gives it m_s·u in the crush and 2·m_s·u in the bounce, and that impulse's work at its own speed. (As built, the crush is rated at the static crush's time, the section's shear crossing at the least, and the flexural strength at τ itself: at most 10 % apart.)
 
-**A blade gives.** An 11 mm stone weighs 1.85 g, and the blade it can move in those microseconds a few tenths of a gram: the section is thrown back long before the stone has its speed. The full force over all of τ, which this section first had, overstates the bending 3 to 4 times. The review of 1.9a met the result far inboard: 9 of 176 breaks 22–56 mm in from the hit, one of them by a bounce at 21.6 m/s that brings 0.43 J. Its cause: near the hit the arm itself limits the moment; past the reach nothing in the law makes it fall, and from there inward the wave's moment and the section's strength keep nearly one ratio. So a stone held near its hit at 0.9-odd of the strength passes 1 anywhere further in, up to the root.
+**A blade gives.** An 11 mm stone weighs 1.85 g, and the blade it can move in those microseconds a few tenths of a gram: the section is thrown back long before the stone has its speed. The full force over all of τ, which this section first had, bends the blade near a grinding hit 2.8 to 4.5 times as hard as a beam flown by hand does (below). The review of 1.9a met the result far inboard: 9 of 176 breaks 22–56 mm in from the hit, one of them by a bounce at 21.6 m/s that brings 0.43 J. Its cause: near the hit the arm itself limits the moment; past the reach nothing in the law makes it fall, and from there inward the wave's moment and the section's strength keep nearly one ratio. So a stone held near its hit at 0.9-odd of the strength passes 1 anywhere further in, up to the root.
 
 **Two bounds hold it, both the stone's own, neither with a new constant. The lesser counts.**
 
@@ -181,7 +181,7 @@ A feed of 0.1 m/s cannot last 10 s: that is a metre of sink. A grind's real feed
 - **A landing in grass.** The discs stay above the soil; the stems are the stems' law. No stone is met.
 - **A tipped landing with the rotors turning** (the idle's 1,094 rpm, tip speed 14.5 m/s). At a fifth of the speed that breaks a blade an 11 mm stone nicks it by microns or bounces, and a 3.5 mm one leaves nothing to see. Only a rotor still near the hover's speed loses a tip.
 - **Braked or stopped rotors** meet no stone: a stone is met by a turning blade's pass. Their case is §8.
-- **The upturned drone with the throttle held** is the grind of §2.4 on whatever it lies on. On the line its gaps pack within a second and its rotors stop cold (w27-dirt.md §7.3).
+- **The upturned drone with the throttle held** is no grind of §2.4's on flat ground: it drops its discs in at once, and a rotor mills some 10 ms before the soil has all it holds (§10, 1.9b as built). The stones leave its blades 114–127 mm long.
 
 ## 3. The wall, on three blades
 
@@ -491,9 +491,20 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
   - `AStationNickedThroughSeversTheBlade`; the header; a flight with stones replayed bit for bit at 0 B a step.
 - **`fb` proof:** `--grind tip-in` on dry crust, sod and the dirt track, with the stones counted by what they did.
 - **Goldens:** those whose discs meet a soil with stones, by the audit.
-- **As built** (the switch `ContactSpec.StoneLaw`, last in the header's contacts entry; no format step and no new tag; with the reach, so `StrikeReach` off still flies model 132):
+- **As built** (model 135; the switch `ContactSpec.StoneLaw`, last in the header's contacts entry; no format step and no new tag; with the reach, so `StrikeReach` off still flies model 132):
   - **Two bounds the design did not have** (§2.1), and with them the restated track: an 11 mm stone nicks a blade at grinding speed. The design's "the track's blades are cut within a second" is gone.
   - **The rates' two times** stay as 1.9a has them (§2.1).
+  - **Flown**, `fb --grind tip-in 3 --seconds 10`, three duties by four feeds on three seeds, before (model 133) and after:
+
+    | Soil, 36 flights | Stones that nicked | took the apex | broke inboard of it | were pushed aside |
+    |---|---|---|---|---|
+    | dry crust | 549, now 772 | 23, now 22 | 0, now 0 | 572, now 343 |
+    | sod | 621, now 840 | 23, now 24 | 0, now 0 | 668, now 414 |
+    | dirt track | 39, now 290 | 23, now 13 | 183, now 7 | 5, now 13 |
+
+    - Fed at 25 mm/s every rotor mills the ten seconds on all three soils. On the track its shortest blade then ends at 117–127 mm (17–80 before) and its windings at 27–68 °C (20–39 before): whole blades keep their load. At 0.1 m/s and faster the soil stops the rotor in 0.03–0.95 s, with stones or without.
+    - The seven breaks left on the track are at 117–123 mm, by the first stones, met near the hover's speed.
+  - **The upturned drone** (`HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother`, still red; three seeds at sticks 0.30, 0.45 and 0.60): the shortest blade is 127, 123–127 and 114–127 mm (94–100, 74–94 and 77–100 before). No motor fails. A rotor mills some 10 ms an entry; then its ESC loses the run and gives it up after three starts at 4–5 A, at 16–34 °C on the test's seed. What is left is the drop into the soil and the start's limit. Once, at 0.60, a winding reached 216 °C, its whole blades turning clear in their slot at full command.
   - **Left as they were:** the stone is crushed across its whole diameter (§11), the first stone of a pass only, and the rotor's price of a crush, m_s·u² (the beam throws the stone at 1.0–1.4 of the blade's speed, for up to 1.4 times that).
 
 ### 1.9c The wall
@@ -592,8 +603,8 @@ python tools/flightbench/handcalc/w27_strikes.py --beam     # exit 0; key lines:
     dry_crust       3.00        31 N at  25.5 mm,  0.26 J   255 N at  72.0 mm,  6.04 J
 
 python tools/flightbench/handcalc/w27_stone_beam.py     # exit 0; key lines:
-   11.0 mm   5315  118.0   65.7 |   1.50   0.83   0.62   1.00   0.72 |   0.064   0.085   1.326 |   1.40
-   11.0 mm   7768  118.0   96.0 |   1.50   1.23   0.91   1.46   0.93 |   0.194   0.255   2.863 |   1.40
+   11.0 mm   5315  118.0   65.7 |   2.70   0.83   0.62   1.00   0.72 |   0.064   0.085   1.326 |   1.40
+   11.0 mm   7768  118.0   96.0 |   2.70   1.23   0.91   1.46   0.93 |   0.194   0.255   2.863 |   1.40
 
 dotnet run --no-build -c Release --project tools/flightbench -- --strike-one wall 10 1     # the line, model 126
       0.001 BladeStrike idx 33 prop_fr A 0.01523 B 0.1199 C 39.43
