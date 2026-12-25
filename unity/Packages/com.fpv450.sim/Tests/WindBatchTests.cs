@@ -1,4 +1,7 @@
 using System;
+using System.Diagnostics;
+using System.Reflection;
+using System.Threading;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
@@ -82,8 +85,88 @@ namespace Fpv450.Sim.Tests
             Assert.That(points, Is.All.EqualTo(points[3]), "the same points through the batch");
         }
 
+        // Park frees the worker's core between two batches (r2-flight-threads 2.01's review): after each one it sleeps on its event,
+        // and at once: the least of 50 times from a batch's end to the sleep is under Spin's 3 ms budget, which a worker that spun
+        // first could never beat, however the machine is loaded.
+        [Test]
+        public void TheParkedWorkerSleepsBetweenBatches()
+        {
+            const int Batches = 50;
+            using WindField field = Field(Parked());
+            WindBatch batch = field.Batch(Points);
+            Assert.That(Until(() => batch.Sleeps == 1), Is.True, "asleep before the first batch");
+            long least = long.MaxValue;
+            for (int k = 1; k <= Batches; k++)
+            {
+                Post(field, batch, k);
+                batch.Join();
+                long t0 = Stopwatch.GetTimestamp();
+                Assert.That(Until(() => batch.Sleeps == k + 1), Is.True, "asleep again after batch " + k);
+                least = Math.Min(least, Stopwatch.GetTimestamp() - t0);
+            }
+            TestContext.WriteLine($"{batch.ByWorker} of {Batches * Points} points on the worker; the soonest sleep {HostClock.TicksToUs(least)} us after its batch");
+            Assert.That(HostClock.TicksToUs(least), Is.LessThan(FlightPacing.SpinWorkerUs));
+        }
+
+        // The lost wake-up (r2-flight-threads 2.01's review): a batch posted after the worker found nothing to take and before it
+        // said it sleeps finds it awake and sets no event, so the worker must look once more before it waits. Held at that point
+        // here, it takes the whole batch; without the second look it would sleep through it.
+        [Test]
+        public void ABatchPostedAsTheWorkerFallsAsleepIsTaken()
+        {
+            using WindField field = Field(Parked());
+            WindBatch batch = field.Batch(Points);
+            using var held = new ManualResetEventSlim(false);
+            using var release = new ManualResetEventSlim(false);
+            int armed = 0;
+            typeof(WindBatch).GetField("_beforeSleep", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(batch, (Action)(() =>
+            {
+                if (Interlocked.CompareExchange(ref armed, 0, 1) != 1) return;
+                held.Set();
+                release.Wait();
+            }));
+            Assert.That(Until(() => batch.Sleeps == 1), Is.True, "asleep before the first batch");
+            Volatile.Write(ref armed, 1);
+            Post(field, batch, 1);
+            batch.Join();
+            Assert.That(held.Wait(Limit), Is.True, "the worker found nothing more to take");
+            long before = batch.ByWorker;
+            Post(field, batch, 2);
+            release.Set();
+            bool taken = Until(() => batch.ByWorker == before + Points);
+            batch.Join();
+            Assert.That(taken, Is.True, "the worker took the batch posted as it fell asleep");
+        }
+
+        const int Points = 8;
+        static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
+
+        static bool Until(Func<bool> done) => SpinWait.SpinUntil(done, Limit);
+
         // One worker, parked: for 16 processors whatever the machine.
         static HostThreads Parked() => HostThreads.For(16).With(FlightPacing.Park(new NoWait()));
+
+        static WindField Field(HostThreads threads)
+        {
+            HostThreads.Current = threads;
+            try
+            {
+                return new WindField(WindSetup.Of(WindLevel.Windy), new FlightRandom(7));
+            }
+            finally
+            {
+                HostThreads.Current = null;
+            }
+        }
+
+        // Points of the step's wind over flat ground, posted.
+        static void Post(WindField field, WindBatch batch, long step)
+        {
+            batch.Clear();
+            field.Begin(step, new Double3(0, 10, 0), 0);
+            for (int i = 0; i < Points; i++) batch.Add(new Double3(i, 10, 0), 0);
+            batch.Post();
+        }
 
         // A host's wait for the policy's sake: it never waits, and counts what it was asked.
         internal sealed class NoWait : IHostWait

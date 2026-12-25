@@ -50,7 +50,8 @@ namespace Fpv450.Sim.Wind
         long _generation;
         int _stamp, _count;
         bool _joined = true;
-        long _byWorker;
+        long _byWorker, _sleeps;
+        Action _beforeSleep = null; // the tests' seam (WindBatchTests, by reflection): the worker's call once it has found nothing to take, before it says it sleeps; null in a flight
 
         /// <summary>The points a batch holds at most.</summary>
         public int Capacity => _points.Length;
@@ -63,6 +64,10 @@ namespace Fpv450.Sim.Wind
 
         /// <summary>The worker threads beside the flight thread.</summary>
         public int Workers => _thread != null ? 1 : 0;
+
+        /// <summary>The times the worker gave its core up on its event: once a batch or so under Park, under Spin only after 3 ms
+        /// without a batch.</summary>
+        public long Sleeps => Interlocked.Read(ref _sleeps);
 
         /// <summary>A batch of the field's points, with the policy's worker.</summary>
         public WindBatch(WindField field, int capacity, HostThreads threads)
@@ -203,9 +208,15 @@ namespace Fpv450.Sim.Wind
                     Thread.SpinWait(20);
                     continue;
                 }
+                _beforeSleep?.Invoke();
                 Volatile.Write(ref _sleeping, 1);
                 Interlocked.MemoryBarrier();
-                if (!Pending() && !_stop) _wake.WaitOne();
+                // Looked at again now that a Post will find it asleep: one since the last look saw it awake and set no event.
+                if (!Pending() && !_stop)
+                {
+                    Interlocked.Increment(ref _sleeps);
+                    _wake.WaitOne();
+                }
                 Volatile.Write(ref _sleeping, 0);
                 idleSince = Stopwatch.GetTimestamp();
             }
