@@ -11,7 +11,7 @@ Task ids are the unit ids of the refactor's plan (D-130, D-179), so they are not
 
 ## 1. The lane
 
-- [ ] 1.19 [qa-engineer] The profile switches: `-Profile S1|W1|W2|W3` in the player bench, the player's copy with its job-worker count, and every result printing what the player saw. Verify: a dry run prints the four profiles' lines; S1 is today's bench.
+- [x] 1.19 [qa-engineer] The profile switches: `-Profile S1|W1|W2|W3` in the player bench, the player's copy with its job-worker count, and every result printing what the player saw. Verify: a dry run prints the four profiles' lines; S1 is today's bench.
   - **Who:** O · S
   - **Files:** `tools/bench_farmland.ps1`, new `tools/bench_profile.ps1`
 - [ ] 1.20 [qa-engineer] The step on model 124: `flightbench --bench heavy-step`, the same with `--no-cell`, `--bench`, `worldbench --bench` and `--wakes`, and one model-124 player log's phases. Re-base the heavy bench's share gate (set on model 109). Verify: two runs agree; the page names each phase's mean, p50, p99 and max by stretch.
