@@ -141,10 +141,10 @@ namespace Fpv450.FlightBench
             double[] throttles = { 0.3, 0.45, 0.6 };
             var runs = throttles.Select(t => HeatScenarios.Upside(spec, t)).ToArray();
             foreach (HeatScenarios.Upturned u in runs) Console.WriteLine("    " + u.Describe());
-            // Since model 73 (no airmode, D-086) rolled onto the left side; model 70's start (pitched), with airmode and without, beside.
+            // Since model 73 (no airmode, D-086) rolled onto the left side; model 70's start (pitched, at rest), with airmode and without, beside.
             foreach (bool air in new[] { true, false })
                 foreach (double t in throttles)
-                    Console.WriteLine("      model 70's start: " + HeatScenarios.Upside(spec, t, airmode: air, pitchTip: true).Describe());
+                    Console.WriteLine("      model 70's start: " + HeatScenarios.Upside(spec, t, airmode: air, pitchTip: true, crashed: false).Describe());
             double First(HeatScenarios.Upturned u) => u.FailAt.Where(x => !double.IsNaN(x)).DefaultIfEmpty(double.PositiveInfinity).Min();
             bool sooner = true;
             for (int i = 1; i < runs.Length; i++) sooner &= First(runs[i]) <= First(runs[i - 1]);

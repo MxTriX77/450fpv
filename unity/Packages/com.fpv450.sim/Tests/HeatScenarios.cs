@@ -21,7 +21,7 @@ namespace Fpv450.Sim.Tests
         /// <summary>A jammed rotor's stop, N·m/rad: a rigid hold (the stalled drive's 2.4 N·m turns it 2.4 mrad; assumed).</summary>
         public const double JamStiffness = 1000;
 
-        static readonly string[] Ids = { "rr", "fr", "rl", "fl" };
+        internal static readonly string[] Ids = { "rr", "fr", "rl", "fl" };
 
         /// <summary>
         /// The rig: FlightCore's propulsion at each corner's duty, then its contacts' forces (the bells and the motors' health into the
@@ -56,6 +56,7 @@ namespace Fpv450.Sim.Tests
                     Now.RotorSpeed[i] = jammed && i == Corner ? 0 : StrikeScenarios.HoverSpeed;
                 }
                 Now.Armed = true;
+                Core.Propulsion.StartRunning(Now); // the rig's turning rotors are in their ESCs' run (the jammed one is its start's)
                 _jamAngle = Now.RotorAngle[Corner];
                 if (jammed) Core.Propulsion.SetShaftLoad(Corner, 0, JamStiffness, 0, _jamAngle);
             }
@@ -422,21 +423,24 @@ namespace Fpv450.Sim.Tests
 
         // ---- Upside down on the ground with throttle, the motors fail one after another --------------------------------------------
 
-        /// <summary>The pilot's case at one throttle (D-083).</summary>
+        /// <summary>The pilot's case at one throttle (D-083, D-186). StoppedAt: when each motor's ESC stopped it for good (EscLost,
+        /// Stopped), s; StopWinding its windings' temperature then, °C; Tries and RunsLost its failed starts and lost runs logged.</summary>
         public struct Upturned
         {
             public double Throttle, Seconds;
-            public double[] FailAt, ShortAt, PackedAt, Amps, PeakWinding, Dirt, ShortestTip;
-            public int[] Passes, InSoil, Bound;
+            public double[] FailAt, ShortAt, PackedAt, Amps, PeakWinding, Dirt, ShortestTip, StoppedAt, StopWinding;
+            public int[] Passes, InSoil, Bound, Tries, RunsLost;
             public string Resting;
             public int Tunnels;
-            public bool Airmode, PitchTip;
+            public bool Airmode, PitchTip, Crashed;
 
             public string Describe()
             {
-                var s = new System.Text.StringBuilder($"throttle {Throttle:F2} for {Seconds:F0} s, airmode {(Airmode ? "on" : "off")}, {(PitchTip ? "pitched (model 70's start)" : "rolled")} {TipDegrees}°, resting on{Resting}:");
+                var s = new System.Text.StringBuilder($"throttle {Throttle:F2} for {Seconds:F0} s, {(Crashed ? "its rotors turning as a crash leaves them" : "armed from rest")}, "
+                    + $"airmode {(Airmode ? "on" : "off")}, {(PitchTip ? "pitched (model 70's start)" : "rolled")} {TipDegrees}°, resting on{Resting}:");
                 for (int c = 0; c < 4; c++)
-                    s.Append($"\n      {Ids[c]}: fails at {At(FailAt[c])} (shorted {At(ShortAt[c])}), {Amps[c]:F1} A mean, the windings' peak {PeakWinding[c]:F0} °C, "
+                    s.Append($"\n      {Ids[c]}: fails at {At(FailAt[c])} (shorted {At(ShortAt[c])}), its ESC stops it at {At(StoppedAt[c])}"
+                        + (double.IsNaN(StoppedAt[c]) ? "" : $" at {StopWinding[c]:F0} °C") + $" ({RunsLost[c]} runs lost, {Tries[c]} starts failed), {Amps[c]:F1} A mean, the windings' peak {PeakWinding[c]:F0} °C, "
                         + $"{Passes[c]} blade passes ({InSoil[c]} in the soil), the shortest blade {ShortestTip[c] * 127:F1} mm, dirt {Dirt[c] * 1e6:F0} mg (packed {At(PackedAt[c])}), {Bound[c]} binds");
                 s.Append($"\n      {Tunnels} tunnels");
                 return s.ToString();
@@ -451,21 +455,35 @@ namespace Fpv450.Sim.Tests
         /// 1.0–1.4 s; without airmode (D-086) it lies flat, its props clear of the soil.</summary>
         public const double TipDegrees = 24;
 
-        /// <summary>The pilot's case's setup: the drone upside down and tipped TipDegrees, 3 mm over the dirt track (Sunny, surfaces.json's
-        /// soil); heat false without the motors' heat and dirt; airmode Betaflight's airmode (on: model 70's controller; null:
-        /// FcSettings.Default's, off since model 69, D-086); pitchTip the tip about world x, model 70's start.</summary>
-        public static FlightSetup UpsideSetup(DroneSpec spec, bool heat = true, ulong seed = 0x450F, bool? airmode = null, bool pitchTip = false)
+        /// <summary>The pilot's case's setup: the drone upside down and tipped TipDegrees, its lowest part (a disc by its rim) 3 mm over
+        /// the dirt track (Sunny, surfaces.json's soil), to fall onto whatever bears it; heat false without the motors' heat and dirt; airmode Betaflight's airmode (on: model 70's controller; null:
+        /// FcSettings.Default's, off since model 69, D-086); pitchTip the tip about world x, model 70's start. turning: as a crash
+        /// leaves it (D-186, w27-pilot-flight 1.10), its rotors turning under that throttle stick (FlightSetup.StartFlying); NaN: at
+        /// rest.</summary>
+        public static FlightSetup UpsideSetup(DroneSpec spec, bool heat = true, ulong seed = 0x450F, bool? airmode = null, bool pitchTip = false,
+            double turning = double.NaN)
         {
             FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor("dirt_track"), default, seed: seed);
             setup.Contacts.MotorHeat = heat;
             if (airmode != null) setup.Settings.airmode = airmode.Value;
             double h = TipDegrees * Math.PI / 360;
             Quat q = (pitchTip ? new Quat(Math.Sin(h), 0, 0, Math.Cos(h)) : new Quat(0, 0, -Math.Sin(h), Math.Cos(h))) * new Quat(0, 0, 1, 0);
-            double low = 0;
+            // The lowest shape, a disc by its rim: its blades lie in it at any angle, turning or at rest, so their own capsules are
+            // left aside (GrindScenarios.PilotSetup's rule; to model 127 the search took each blade's capsule where the spec has it,
+            // which is no rotor's pose, and the start buried the low blades 19 mm).
+            double low = 0, axis = q.Rotate(new Double3(0, 1, 0)).Y;
             foreach (ContactShape s in setup.Contacts.Shapes)
             {
-                if (s.Role == ContactRole.Disc) continue;
-                low = Math.Min(low, Math.Min(q.Rotate(s.A).Y, q.Rotate(s.B).Y) - s.Radius);
+                if (s.Role == ContactRole.Blade) continue;
+                double y = s.Role == ContactRole.Disc
+                    ? q.Rotate(s.A).Y - s.Radius * Math.Sqrt(Math.Max(0, 1 - axis * axis)) - s.HalfThickness * Math.Abs(axis)
+                    : Math.Min(q.Rotate(s.A).Y, q.Rotate(s.B).Y) - s.Radius;
+                low = Math.Min(low, y);
+            }
+            if (!double.IsNaN(turning))
+            {
+                setup.StartFlying = true;
+                setup.StartThrottle = turning;
             }
             setup.StartPosition = new Double3(0, -low + 0.003, 0);
             setup.StartAttitude = q;
@@ -473,34 +491,49 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>
-        /// D-083's case: the drone dropped upside down onto the dirt track (Sunny, surfaces.json's soil; tipped TipDegrees), armed with the
-        /// throttle down for 2 s to settle, then the throttle held at throttle for seconds, the sticks centred (acro, the controller's
-        /// own mixing). Each motor's failure (MotorDamaged band 7) and short (6) time from the throttle's start, its mean current, its
+        /// D-083's case as D-186 restates it (crashed): the drone upside down over the dirt track (Sunny, surfaces.json's soil; tipped
+        /// TipDegrees) as a crash leaves it, its rotors turning under the throttle the pilot holds (UpsideSetup's turning), the lowest
+        /// point of all it sweeps 3 mm up, the throttle held for seconds from the first step, the sticks centred (acro, the
+        /// controller's own mixing). crashed false: at rest, armed with the throttle down for 2 s to settle, then the throttle held (the
+        /// case to model 126, and the pilot's ESC's own: HeatTests' armed from rest). Each motor's failure (MotorDamaged band 7) and short (6) time from the throttle's start, its mean current, its
         /// windings' peak, its blades' passes and the soil's share, its dirt and binds. heat false: no heat nor dirt (the known-wrong
         /// below is in HeatTests: a fixed timer).
         /// </summary>
         public static Upturned Upside(DroneSpec spec, double throttle, bool heat = true, double seconds = 30, ulong seed = 0x450F, bool? airmode = null,
-            bool pitchTip = false)
+            bool pitchTip = false, bool crashed = true, Action<FlightSetup> edit = null)
         {
-            var core = new FlightCore(UpsideSetup(spec, heat, seed, airmode, pitchTip));
+            FlightSetup setup = UpsideSetup(spec, heat, seed, airmode, pitchTip, crashed ? throttle : double.NaN);
+            edit?.Invoke(setup);
+            var core = new FlightCore(setup);
             var r = new Upturned
             {
-                Airmode = core.Settings.airmode, PitchTip = pitchTip,
+                Airmode = core.Settings.airmode, PitchTip = pitchTip, Crashed = crashed,
                 Throttle = throttle, Seconds = seconds, FailAt = Nan(), ShortAt = Nan(), PackedAt = Nan(), Amps = new double[4], PeakWinding = new double[4],
                 Dirt = new double[4], ShortestTip = new double[4], Passes = new int[4], InSoil = new int[4], Bound = new int[4],
+                StoppedAt = Nan(), StopWinding = Nan(), Tries = new int[4], RunsLost = new int[4],
             };
-            const int settle = 2000;
+            int settle = crashed ? 0 : 2000;
             int steps = settle + (int)(seconds * 1000);
             var rest = new bool[256];
             for (int k = 0; k < steps; k++)
             {
-                var stick = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < settle ? 0 : throttle };
+                var stick = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = crashed || k >= 8, Throttle = k < settle ? 0 : throttle };
                 core.Advance(stick);
                 double t = (k + 1 - settle) / 1000.0;
                 for (int i = 0; i < core.Events.Count; i++)
                 {
                     FlightEvent e = core.Events[i];
                     int c = e.Index & 0xF, band = e.Index >> 4;
+                    if (e.Kind == EventKind.EscLost && c < 4)
+                    {
+                        if (band == (int)EscLoss.Run) r.RunsLost[c]++;
+                        if (band == (int)EscLoss.Start) r.Tries[c]++;
+                        if (band == (int)EscLoss.Stopped && double.IsNaN(r.StoppedAt[c]))
+                        {
+                            r.StoppedAt[c] = t;
+                            r.StopWinding[c] = core.Contacts.Health != null ? core.Contacts.Health.WindingTemperature(c) : double.NaN;
+                        }
+                    }
                     if (e.Kind == EventKind.MotorDamaged && c < 4 && band == 7 && double.IsNaN(r.FailAt[c])) r.FailAt[c] = t;
                     if (e.Kind == EventKind.MotorDamaged && c < 4 && band == 6 && double.IsNaN(r.ShortAt[c])) r.ShortAt[c] = t;
                     if (e.Kind == EventKind.MotorDamaged && c < 4 && band == 8 && double.IsNaN(r.PackedAt[c])) r.PackedAt[c] = t;
@@ -520,7 +553,7 @@ namespace Fpv450.Sim.Tests
                     r.Amps[c] += Math.Sqrt(core.Propulsion.CurrentSquared(c) / FlightCore.Dt) / (steps - settle);
                     if (core.Contacts.Health != null) r.PeakWinding[c] = Math.Max(r.PeakWinding[c], core.Contacts.Health.WindingTemperature(c));
                 }
-                if (k == settle)
+                if (k == (crashed ? 2000 : settle)) // what it lies on: at the throttle from rest, 2 s on from a crash
                     for (int i = 0; i < core.Contacts.ShapeCount; i++)
                         if (core.Contacts.Touching(i) && core.Contacts.Shape(i).Role == ContactRole.Body) rest[i] = true;
             }
