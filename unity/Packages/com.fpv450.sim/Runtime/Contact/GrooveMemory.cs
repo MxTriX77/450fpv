@@ -10,11 +10,10 @@ namespace Fpv450.Sim.Contact
     /// - The memory: a frame fixed in the soil where the rotor first cut (the blade's motion at the face, the meeting direction, the
     ///   axis), a lattice of Cell in that frame's plane (twice that for a disc lying Flat), and in each cell the runs along the frame's axis that are cut there, two
     ///   at most. A cell is cut over its whole footprint or not at all. A pass reads its solid cell by cell, in the cells whose
-    ///   middle the blade covers: the solid's run there is about the disc's plane through the cell's column, h̄/cos φ long (φ the
-    ///   disc's tilt from the frame, h̄ the blade's height averaged over the cell's footprint along the radius, so a station's step
-    ///   comes in by degrees), and the soil's part of a run is the face's plane's, spread over the footprint likewise. What is not
-    ///   yet in the cell's runs is the pass's soil there, ΔV, and r²·ΔV its fling's moment, r the cell's own radius: the soil where
-    ///   it is cut.
+    ///   middle the blade covers: the solid's run there is about the disc's plane through the cell's column, h/cos φ long (φ the
+    ///   disc's tilt from the frame, h the height of the station the cell's middle lies in), and the soil's part of a run is the
+    ///   face's plane's, spread over the cell's footprint. What is not yet in the cell's runs is the pass's soil there, ΔV, and
+    ///   r²·ΔV its fling's moment, r the cell's own radius: the soil where it is cut.
     /// - Exact, to the lattice's quadrature, for every motion that leaves one or two runs in a column: any continuous sweep (a sink, a
     ///   slide, a tilt, a rock, a turn, and any of them together, in and out of the soil), and two cuts side by side. A third run in one
     ///   column joins its nearest neighbour: the soil between those two then reads as cut.
@@ -25,8 +24,8 @@ namespace Fpv450.Sim.Contact
     /// </summary>
     public sealed class GrooveMemory
     {
-        /// <summary>The lattice's pitch, m (numerical: a cell is cut whole or not, and the stations' steps are averaged over it; the
-        /// hand's section 4b gives its quadrature's error on a first cut and on what a move, a roll and a turn read).</summary>
+        /// <summary>The lattice's pitch, m (numerical: a cell is cut whole or not, by its middle; the hand's section 4b gives its
+        /// quadrature's error on a first cut and on what a move, a roll and a turn read).</summary>
         public const double Cell = 0.0025;
 
         /// <summary>A frame opened by a disc lying this near the face's own plane (|axis·normal| at least this: within 26° of flat)
@@ -64,7 +63,7 @@ namespace Fpv450.Sim.Contact
         readonly double[] _undo = new double[Side * Side * Runs];
         readonly int[] _undoAt = new int[Side * Side];
         readonly int[] _from = new int[Side], _to = new int[Side]; // a scan's rows: each one's first and last cell
-        readonly double[] _h, _heap, _seen; // the scanned blade's stations: their heights and ∫h dr up to each; the tallest cut at _last
+        readonly double[] _h, _seen; // the scanned blade's stations' heights (none past its tip); the tallest cut at _last
         int _undone;
         bool _dirty, _any, _kept;
         Double3 _origin, _along, _dir, _axis; // the frame
@@ -72,7 +71,7 @@ namespace Fpv450.Sim.Contact
         int _ulo, _uhi, _vlo, _vhi;           // the cells written (within the window), when _any
         Sweep _last;                          // the last pass cut in full, when _kept
         // The scanned solid in the frame (Profile, Place).
-        double _cell = Cell, _root, _span, _perSpan, _tip, _whole, _most;
+        double _cell = Cell, _root, _span, _tip, _most;
         double _hu, _hv, _ha, _gu, _gv, _inv, _g, _w, _cu, _cv, _c0, _edge, _eu, _ev, _ea, _mid, _half, _far;
         bool _inside, _bounded;
         int _va, _vb, _ua, _ub;
@@ -86,7 +85,6 @@ namespace Fpv450.Sim.Contact
         {
             if (2 * radius > (Side - 2) * Cell) throw new ArgumentException("the groove's window is smaller than the disc", nameof(radius));
             _h = new double[stations];
-            _heap = new double[stations];
             _seen = new double[stations];
         }
 
@@ -161,24 +159,18 @@ namespace Fpv450.Sim.Contact
             _axis = s.Axis;
         }
 
-        // The blade's stations: H(r) = ∫h dr from its root up to each station (_heap), so a cell's height is H's difference over its footprint.
+        // The blade's stations: each one's height, none past the tip.
         void Profile(in Sweep s, ReadOnlySpan<double> height)
         {
             _root = s.Root;
             _span = s.Span;
-            _perSpan = 1 / s.Span;
             _tip = s.Tip;
             _most = 0;
-            double sum = 0;
             for (int k = 0; k < _h.Length; k++)
             {
-                double lo = _root + k * _span, h = lo < _tip ? height[k] : 0;
-                _h[k] = h;
-                _heap[k] = sum;
-                if (h > 0) sum += h * (DetMath.Min(lo + _span, _tip) - lo);
-                _most = DetMath.Max(_most, h);
+                _h[k] = _root + k * _span < _tip ? height[k] : 0;
+                _most = DetMath.Max(_most, _h[k]);
             }
-            _whole = sum;
         }
 
         // The solid in the frame: the hub at (hu, hv, ha) along the frame's three directions; the disc's plane through a column at
@@ -302,9 +294,9 @@ namespace Fpv450.Sim.Contact
             }
             Apart = !_any || _ub < _ulo || _ua > _uhi || _vb < _vlo || _va > _vhi;
             double hu = _hu, hv = _hv, ha = _ha, gu = _gu, gv = _gv, inv = _inv, g = _g, w = _w, cu = _cu, cv = _cv, c0 = _c0, tip2 = _tip * _tip, root2 = _root * _root;
-            double steep = DetMath.Abs(g), touch = BladeCut.Touch, cell = _cell, tip = _tip, root = _root, span = _span, perSpan = _perSpan;
+            double steep = DetMath.Abs(g), touch = BladeCut.Touch, cell = _cell, root = _root, perSpan = 1 / _span;
             double eu = _eu, ev = _ev, ea = _ea, mid = _mid, half2 = _half * _half, far = _far;
-            double[] cells = _cells, h = _h, heap = _heap;
+            double[] cells = _cells, h = _h;
             int last = h.Length - 1;
             bool bounded = _bounded, inside = _inside;
             bool wrote = false;
@@ -318,13 +310,8 @@ namespace Fpv450.Sim.Contact
                 {
                     double u = (iu + 0.5) * cell, v = v0 + ((iu * 5) & 7) * 0.125 * cell, du = u - hu, dv = v - hv, da = gu * du + gv * dv, r2 = du * du + dv * dv + da * da;
                     if (!(r2 < tip2) || !(r2 > root2)) continue; // a cell is the blade's when its middle is: all of it or none
-                    // The blade's height over the cell's footprint along the radius, ±p, inside the blade: its stations' steps averaged.
-                    double r = DetMath.Sqrt(r2), p = 0.5 * cell * (DetMath.Abs(du + da * gu) + DetMath.Abs(dv + da * gv)) / r;
-                    double top = r + p < tip ? r + p : tip, low = r - p > root ? r - p : root;
-                    if (!(top > low)) continue;
-                    int kt = (int)((top - root) * perSpan), kl = (int)((low - root) * perSpan);
-                    if (kt > last) kt = last;
-                    double hh = (heap[kt] + (top - (root + kt * span)) * h[kt] - heap[kl] - (low - (root + kl * span)) * h[kl]) / (top - low) * inv;
+                    int k = (int)((DetMath.Sqrt(r2) - root) * perSpan);
+                    double hh = h[k < last ? k : last] * inv;
                     if (!(hh > 0)) continue;
                     if (bounded)
                     {

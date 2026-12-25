@@ -107,7 +107,7 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 - **A lattice of 2.5 mm cells** in that frame's plane, 128 × 128 (0.32 m), laid like bricks: each column is set off along the meeting direction by eighths of a cell, so the rim's lowest arc comes into the cells by eighths of a row. A frame opened by a disc lying within 26° of flat has cells of 5 mm: its cut is the disc's whole face, and a pass reads every cell of it.
 - **In each cell the runs along the frame's axis that are cut there,** two at most.
 
-A pass reads the cells whose middle its blade covers. Its solid's run in a cell is about the disc's plane through the cell's column, h̄/cos φ long (φ the disc's tilt from the frame, h̄ the blade's height averaged over the cell's footprint along the radius). The soil's part of a run is the face's plane's, spread over the footprint the same way. What is not yet in the cell's runs is the pass's soil there, and joins them. A pass that jams cuts the share its rotor's energy paid, and the rest as the motor pays the crush left (design 6).
+A pass reads the cells whose middle its blade covers. Its solid's run in a cell is about the disc's plane through the cell's column, h/cos φ long (φ the disc's tilt from the frame, h the height of the station the cell's middle lies in). The soil's part of a run is the face's plane's, spread over the cell's footprint. What is not yet in the cell's runs is the pass's soil there, and joins them. A pass that jams cuts the share its rotor's energy paid, and the rest as the motor pays the crush left (design 6).
 
 The memory is fixed in size (0.5 MB a rotor, and as much again to undo one pass, built once), uses + − × ÷ √ only, and is not in the log: a replay re-flies it, and the record keeps the groove's depth and strength as before. A pass costs its cells: 16 µs for a cut 20 mm deep (300 cells), 64–97 µs at 60 mm and 106–153 µs for a disc lying flat in the soil (*measured* on the bench laptop with other jobs running, beside the 380–440 µs the contacts and strikes of a milling step take there).
 
@@ -119,9 +119,9 @@ The memory is fixed in size (0.5 MB a rotor, and as much again to undo one pass,
 
 | Depth | A first cut | The cut's area (a move along the axis) | ∫y dA (a roll) | ∫\|x\| dA (a turn) |
 |---|---|---|---|---|
-| 5 mm (two rows of cells) | 6.3 / 21.8 | 3.4 / 13.1 | 3.4 / 13.1 | 5.7 / 23.0 |
-| 20 mm | 0.45 / 0.98 | 0.69 / 1.98 | 0.71 / 2.06 | 1.23 / 3.52 |
-| 40 mm | 0.14 / 0.28 | 0.29 / 0.85 | 0.32 / 0.95 | 0.46 / 1.23 |
+| 5 mm (two rows of cells) | 4.4 / 16.4 | 3.4 / 13.1 | 3.4 / 13.1 | 5.7 / 23.0 |
+| 20 mm | 0.32 / 0.90 | 0.69 / 1.98 | 0.71 / 2.06 | 1.23 / 3.52 |
+| 40 mm | 0.12 / 0.38 | 0.29 / 0.85 | 0.32 / 0.95 | 0.46 / 1.23 |
 
 - **The rim's lump.** A cell is cut over its whole footprint or not at all, so each cell the rim crosses puts the cut's edge within half a cell: Δ²/√12 of area (rms), √(arc/Δ) of that along the rim's arc in the soil (the table's 0.69 % of the area at 20 mm). A phase that cuts a run ℓ at the rim is off by up to three times that over it, 3·√(arc/Δ)·Δ²/√12·ℓ: 0.08 cm³ for a sink or a slide 20 mm deep (the rim cells' 2 mm of height), 0.52 cm³ for a roll of 0.1 rad (ℓ = R·tan 0.1), 0.28 cm³ for a turn of 0.1 rad, 0.21 cm³ for 5 mm along the axis. It weighs most where a phase cuts only a crescent thinner than a cell over a long run: a disc that sank 2 mm in its last swing and is then rocked in place cuts 2.06 cm³ by the voxels and 2.19 by the memory (1.72 on the rig, from another place on the lattice). It has no sign: over a motion's phases it does not add up (ten swings of a disc rocking as it sinks sum to the voxels' within 0.1 %).
 - **Every phase of every motion below is within 2 % and that lump** of the voxels' soil, and so is its ∫r²dV. The tests assert that bound; the figures are what they read.
@@ -152,7 +152,6 @@ On the rig, the law's own passes against the same voxels (`GrooveTests.ItsPasses
 - **What leaves the window.** The window follows the disc's cut by the least shift and keeps 0.32 m. Slid 0.25 m and back, the last 50 mm are still held; the rest of the first slot has left and is paid again, the slide's own kerf at most (0.058 cm³ a millimetre at 20 mm).
 - **What lies behind a frame.** Past 60° from its frame's axis a column would run along the disc's own plane, so a new frame opens holding only the slot the disc stands in. Turned back, the disc pays again what it cut before: the wedge and its first slot at most.
 - **A third run in one column** joins the nearer of the two there, and the soil between those two then reads as cut. A third slot set down between two others 10 mm apart pays 3.3 of its 4.7 cm³ (its own widening toward the run it joined is free), and the way through to that run nothing where the soil asks 36 cm³. It takes three separate set-downs within a blade's reach of each other.
-- **A blade's own tip** is read by the height over the part of a cell it covers, so a shortened blade can cut a little of the whole ones' share ahead of them: 0.0315 cm³ a millimetre against 0.0268 by hand for one cut back to 0.92 R. The rotor's kerf does not move.
 
 **What moved with it:**
 

@@ -324,11 +324,8 @@ namespace Fpv450.Sim.Tests
 
         // A blade cuts only inside its own reach: one cut back to 0.92 R takes none of the soil the two whole ones' tips cut beyond it, and
         // of the slot's widening inside its reach a third, its turn among the three. By the hand, of a millimetre's 0.462 cm³ at 20 mm
-        // 0.0803 lie on the circles inside 0.92 R, so the shortened blade cuts 0.0268 of it and the rotor still the whole kerf. The
-        // lattice reads a cell at a blade's tip by the height over the part of it the blade covers, so the shortened blade can cut a
-        // little of the whole ones' share ahead of them there: at most its tip circle's 93.9 mm of chord times the sheet's 0.13 mm a
-        // millimetre of taper over a cell's 1.8 mm of footprint, 0.022 cm³ a millimetre (derived). A blade read at the rotor's radius
-        // would cut a third of the whole kerf, 0.154.
+        // 0.0803 lie on the circles inside 0.92 R, so the shortened blade cuts 0.0268 of it and the rotor still the whole kerf. A blade
+        // read at the rotor's radius would cut a third of the whole kerf, 0.154.
         [Test]
         public void AShortenedBladeCutsOnlyInsideItsReach()
         {
@@ -340,7 +337,7 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"the shortened blade {shorter / 10:F4} cm³ a millimetre of the rotor's {soil / 10:F4}");
             Clauses.All(c =>
             {
-                c.That(shorter / 10, Is.InRange(0.9 * Inside / 3, Inside / 3 + 0.022), "the shortened blade's soil, cm³ a millimetre");
+                c.That(shorter / 10, Is.EqualTo(Inside / 3).Within(10).Percent, "the shortened blade's soil, cm³ a millimetre");
                 c.That(soil / 10, Is.EqualTo(Sink).Within(5).Percent, "the rotor's, cm³ a millimetre");
             });
         }

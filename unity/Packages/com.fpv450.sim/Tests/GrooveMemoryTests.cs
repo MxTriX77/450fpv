@@ -116,8 +116,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // The lattice's own error. The hand's section 4b emulates the same rule against the solid's integrals over 200 placements: 20 mm
-        // deep a first cut is off by 0.45 % rms, the cut's area by 0.69 %, its ∫y dA by 0.71 % and its ∫|x| dA by 1.23 %; 5 mm deep, two
-        // rows of cells, by 6.27, 3.38, 3.38 and 5.73 %. Here a disc is set into the ground at 60 placements on the lattice, the frame
+        // deep a first cut is off by 0.32 % rms, the cut's area by 0.69 %, its ∫y dA by 0.71 % and its ∫|x| dA by 1.23 %; 5 mm deep, two
+        // rows of cells, by 4.37, 3.38, 3.38 and 5.73 %. Here a disc is set into the ground at 60 placements on the lattice, the frame
         // opened by a graze 0.15 m off, then moved a little along its axis, rolled over the face and turned about the meeting direction,
         // each from the same cut: each rms within the hand's and half as much again (60 placements against 200). Cells in plain rows
         // and not laid like bricks read a 5 mm cut's area 10 % off, a row at a time.
@@ -129,7 +129,7 @@ namespace Fpv450.Sim.Tests
             string[] names = { "a first cut", "the cut's area (a move along the axis)", "its ∫y dA (a roll over the face)", "its ∫|x| dA (a turn about the meeting direction)" };
             Clauses.All(c =>
             {
-                foreach ((double depth, double[] hand) in new[] { (0.02, new[] { 0.45, 0.69, 0.71, 1.23 }), (0.005, new[] { 6.27, 3.38, 3.38, 5.73 }) })
+                foreach ((double depth, double[] hand) in new[] { (0.02, new[] { 0.32, 0.69, 0.71, 1.23 }), (0.005, new[] { 4.37, 3.38, 3.38, 5.73 }) })
                 {
                     var rng = new Random(7);
                     double[] rms = new double[4];

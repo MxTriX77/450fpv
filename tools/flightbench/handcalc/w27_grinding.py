@@ -551,23 +551,11 @@ CELL = 0.0025                                      # D: GrooveMemory.Cell, the l
 
 def lattice(depth, hub_u, face_v):
     """GrooveMemory's quadrature by hand, for a disc on edge depth (m) into the ground: the cells whose middle the blade covers, laid
-    like bricks (column i set off by ((5·i) mod 8)/8 of a cell along the meeting direction), each with the blade's height averaged
-    over its footprint along the radius (±p, inside the blade) and the soil's share of its footprint under the face at face_v.
+    like bricks (column i set off by ((5·i) mod 8)/8 of a cell along the meeting direction), each with the height of the station its
+    middle lies in and the soil's share of its footprint under the face at face_v.
     {cell: (share, height, u − hub, v − hub, r²)}; hub_u and face_v place the disc on the lattice."""
     lo, hi, h = sections()
     root, tip, span = lo[0], hi[-1], lo[1] - lo[0]
-    heap = [0.0]
-    for k in range(len(h)):
-        heap.append(heap[-1] + h[k] * (hi[k] - lo[k]))
-
-    def upto(r):
-        if r <= root:
-            return 0.0
-        if r >= tip:
-            return heap[-1]
-        k = min(len(h) - 1, int((r - root) / span))
-        return heap[k] + (r - lo[k]) * h[k]
-
     hub_v = face_v - (RADIUS - depth)
     cells = {}
     for i in range(int((hub_u - tip) / CELL) - 1, int((hub_u + tip) / CELL) + 2):
@@ -581,9 +569,7 @@ def lattice(depth, hub_u, face_v):
             share = min(1.0, max(0.0, (v - face_v + CELL / 2) / CELL))
             if share <= 0:
                 continue
-            p = 0.5 * CELL * (abs(du) + abs(dv)) / r
-            top, low = min(r + p, tip), max(r - p, root)
-            cells[(i, j)] = (share, (upto(top) - upto(low)) / (top - low), du, dv, r * r)
+            cells[(i, j)] = (share, h[min(len(h) - 1, int((r - root) / span))], du, dv, r * r)
     return cells
 
 
