@@ -36,15 +36,16 @@ namespace Fpv450.Sim.Tests
         }
 
         internal static FlightCore Core(MassModel mass, double charge, Quat attitude = default, Double3 velocity = default, PropulsionSpec propulsion = null,
-            FcSettings? settings = null, AirframeModesSpec modes = null)
+            FcSettings? settings = null, AirframeModesSpec modes = null, bool flownEsc = false)
         {
             if (attitude.W == 0 && attitude.X == 0 && attitude.Y == 0 && attitude.Z == 0) attitude = Quat.Identity;
-            return new FlightCore(new FlightSetup
+            var setup = new FlightSetup
             {
                 Seed = 1, World = FlightWorld.Floor(), Mass = mass, Propulsion = propulsion ?? Drone.BuildPropulsion(),
                 StartPosition = new Double3(0, 500, 0), StartAttitude = attitude, StartVelocity = velocity, StartPackCharge = charge,
                 Settings = settings ?? FcSettings.Default, Modes = modes,
-            });
+            };
+            return new FlightCore(flownEsc ? setup : CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // 500 m up; flownEsc: EscProtectionTests', the start itself
         }
 
         // An ESC with current protection (BLHeli_32's, AM32's), A: p6-flight-core 1.5's policy at the motor's 40 A, model

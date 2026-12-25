@@ -3179,10 +3179,14 @@ namespace Fpv450.Sim.Tests
         /// BLHeli_S's, where D-183 has Bluejay's.</summary>
         public static void WithModel124sEsc(FlightSetup setup)
         {
-            if (setup.Propulsion == null) return;
-            setup.Propulsion.Esc = null;
+            if (setup.Propulsion != null) WithModel124sEsc(setup.Propulsion);
+        }
+
+        public static void WithModel124sEsc(PropulsionSpec propulsion)
+        {
+            propulsion.Esc = null;
             for (int i = 0; i < 4; i++)
-                if (setup.Propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) setup.Propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
+                if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
         }
 
         /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of Model124Layout

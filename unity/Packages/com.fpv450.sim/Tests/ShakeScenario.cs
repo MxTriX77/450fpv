@@ -179,7 +179,7 @@ namespace Fpv450.Sim.Tests
             if (modes) setup.Modes = spec.BuildModes();
             if (protection)
                 for (int i = 0; i < setup.Propulsion.Motors.Length; i++) setup.Propulsion.Motors[i].EscCurrentLimit = Protection;
-            return setup;
+            return CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // 300 m up
         }
 
         /// <summary>Flies one arrested descent: drop s of chop, then a sharp step to stick (gentle false) or the gentle ramp.</summary>

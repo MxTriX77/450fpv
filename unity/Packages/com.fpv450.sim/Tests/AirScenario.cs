@@ -44,7 +44,7 @@ namespace Fpv450.Sim.Tests
                 StartPosition = new Double3(0, HoverHeight, 0), StartPackCharge = 1, Air = air,
             };
             GoldenFlights.WithoutTheCells(setup);
-            return setup;
+            return CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // in the air
         }
 
         /// <summary>The setup's hover, armed in 16 steps and held by SimPilot at the start.</summary>

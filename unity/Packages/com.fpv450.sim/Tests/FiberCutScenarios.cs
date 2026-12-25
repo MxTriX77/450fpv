@@ -498,7 +498,7 @@ namespace Fpv450.Sim.Tests
         public static Turned Turn(DroneSpec spec, WindLevel wind, ulong seed, double speed, double rate, double degrees = 90,
             Action<FlightSetup> edit = null, double seconds = 16, bool heightFirst = false)
         {
-            FlightSetup setup = Setup(spec, wind, seed, edit);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(Setup(spec, wind, seed, edit)); // timed from the arm
             double stand = TetherScenarios.Stand(setup);
             double w = rate * Pi / 180, total = degrees * Pi / 180;
             var r = new Turned();
@@ -1537,8 +1537,8 @@ namespace Fpv450.Sim.Tests
         /// </summary>
         public static FreeLine Flips(DroneSpec spec, ulong seed = 11)
         {
-            FlightSetup setup = TetherScenarios.Setup(spec, WindLevel.Calm, seed: seed, cuts: true,
-                layout: new[] { new Double3(0, 0, -2000), new Double3(0, 0, -1) });
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(TetherScenarios.Setup(spec, WindLevel.Calm, seed: seed, cuts: true,
+                layout: new[] { new Double3(0, 0, -2000), new Double3(0, 0, -1) })); // timed from the arm
             FcSettings fc = setup.Settings;
             fc.roll_srate = fc.pitch_srate = 60;
             setup.Settings = fc;

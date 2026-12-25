@@ -330,7 +330,8 @@ namespace Fpv450.Sim.Tests
             bool tipSlide = true, bool rigidAcross = true, System.Func<ContactSpec, ContactSpec> edit = null, bool? airmode = null)
         {
             double stand = SoilScenarios.Standing(spec);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, table: table, rigid: table == null);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, table: table,
+                rigid: table == null)); // 1 m up
             if (airmode != null) setup.Settings.airmode = airmode.Value; // Betaflight's airmode (model 65's; off since 69, D-086)
             if (rigidAcross) setup.Contacts = LandingScenarios.RigidAcross()(setup.Contacts);
             if (edit != null) setup.Contacts = edit(setup.Contacts); // e.g. the legs without the skid's frame (p7g-legs, model 54)

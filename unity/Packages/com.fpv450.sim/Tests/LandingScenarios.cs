@@ -245,6 +245,7 @@ namespace Fpv450.Sim.Tests
                     setup.RotorWake = _spec.BuildRotorWake();
                     setup.StartPackCharge = 0.9;
                     if (_t.Airmode != null) setup.Settings.airmode = _t.Airmode.Value;
+                    CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // an approach begun in the air
                 }
                 var core = new FlightCore(setup);
                 _t.Prepare?.Invoke(core);

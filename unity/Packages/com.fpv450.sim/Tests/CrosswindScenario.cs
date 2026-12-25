@@ -58,11 +58,31 @@ namespace Fpv450.Sim.Tests
         {
             PropulsionSpec propulsion = spec.BuildPropulsion();
             if (!rotorDrag) propulsion.Props.HForce = 0;
-            return new FlightSetup
+            return PromptStartOnTheUnprotectedEsc(new FlightSetup
             {
                 Seed = seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(spec.Nominal), Propulsion = propulsion,
                 Aero = drag ? spec.BuildAero() : null, Wind = wind, StartPosition = new Double3(0, 300, 0), StartPackCharge = 0.9,
-            };
+            });
+        }
+
+        /// <summary>
+        /// A prompt start, on the ESC of the models before w27-pilot-flight 1.6a and not the pilot's (GoldenFlights.WithModel124sEsc:
+        /// PropulsionSpec.Esc null, the known-wrong switch). Two kinds of scenario need their rotors at speed within 0.1 s of a 16 ms arm:
+        /// one that begins in the air with its rotors at rest, and one that flies from the ground on a script timed from the arm. The
+        /// pilot's ESC takes 0.75 s from the arm to the idle (EscProtectionTests), so the first would fall 2.7 m and tip before it flew,
+        /// which no pilot's flight does, and the second would run behind its own path. Each tests its own law, bit for bit as before
+        /// 1.6a, and NOT the flown ESC. This one name finds them all, for the unit that starts a flight with its rotors turning.
+        /// </summary>
+        public static FlightSetup PromptStartOnTheUnprotectedEsc(FlightSetup setup)
+        {
+            PromptStartOnTheUnprotectedEsc(setup.Propulsion);
+            return setup;
+        }
+
+        public static PropulsionSpec PromptStartOnTheUnprotectedEsc(PropulsionSpec propulsion)
+        {
+            GoldenFlights.WithModel124sEsc(propulsion);
+            return propulsion;
         }
 
         /// <summary>Arms by Betaflight's rules (the switch off, then on with the throttle low), 16 steps.</summary>

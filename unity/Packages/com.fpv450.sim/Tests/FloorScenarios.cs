@@ -114,7 +114,7 @@ namespace Fpv450.Sim.Tests
             StrikeScenarios.Airframe(spec)(setup);
             setup.GroundEffect = spec.BuildGroundEffect();
             setup.Interference = spec.BuildInterference();
-            var core = new FlightCore(setup);
+            var core = new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // in the air
             FlightRecorder recorder = null;
             if (log != null)
             {
