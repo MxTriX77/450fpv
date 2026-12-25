@@ -43,8 +43,9 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>
         /// Gives the core up for at most about us µs and returns true; returns false at once for less than LeastUs, or while
-        /// another thread waits on a host's only timer, and the caller then spins. It may return sooner, so the caller reads its clock again; how much later it may return is
-        /// the host's error, which the policy's spin (FlightPacing.SpinUs) is there to cover.
+        /// another thread waits on a host's only timer, and the caller then spins. It may return sooner, so the caller reads its
+        /// clock again; how much later it may return is the host's error, which the policy's spin (FlightPacing.SpinUs) is
+        /// there to cover.
         /// </summary>
         bool Wait(long us);
     }
