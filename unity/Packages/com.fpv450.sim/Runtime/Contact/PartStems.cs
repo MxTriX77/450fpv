@@ -68,7 +68,7 @@ namespace Fpv450.Sim.Contact
         const int ShortEntries = 5, ActiveMax = 2048, PartGroups = 5, BodyGroup = 4;
 
         /// <summary>The parts' cache's slots, and the drawn stems one rebuild asks for (derived: over what the densest cells of every
-        /// map we ship put within its widest reach, which StemsHeldTests holds each map to, so it never fills); model 130's slots, which
+        /// map we ship put within its widest reach, which StemsHeldTests holds each map to, so it never fills); model 133's slots, which
         /// the densest cells fill (ContactSpec.StemsHeld off).</summary>
         public const int PartCacheSize = 16384, DrawnMax = 4096, PartCacheBefore = 4096;
 
@@ -375,7 +375,7 @@ namespace Fpv450.Sim.Contact
 
         // Whether a cache built about built holds every stem the scan can rule in at here, the pose come at most by from it: the
         // travel and what the scan's reach has grown by (the drone turned, a rotor come to rest, a leg bent) together, and the
-        // drop, on ground where it was built on ground (a field) and off it where it was not. Model 130's rule (StemsHeld off)
+        // drop, on ground where it was built on ground (a field) and off it where it was not. Model 133's rule (StemsHeld off)
         // reads the travel and the drop alone.
         bool Holds(in PartPose built, in PartPose here, double by)
         {
