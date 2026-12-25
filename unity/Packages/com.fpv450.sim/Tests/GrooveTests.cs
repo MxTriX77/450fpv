@@ -1,0 +1,354 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Fpv450.Sim.Contact;
+using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
+using NUnit.Framework;
+
+namespace Fpv450.Sim.Tests
+{
+    // The groove a turning rotor carves in soil (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2): the drone on a test
+    // stand (StrikeScenarios.Rig) tipped 90° onto its left side, fl's disc upright over dry crust, moved by a script with its rotor
+    // held at the 1.7 kg hover's 7,768 rpm, so each pass's soil and work are read alone. The literals are the hand's
+    // (tools/flightbench/handcalc/w27_grinding.py, section 4, on the three-blade sheet): a millimetre of sink, a millimetre of slide
+    // and the whole segment 20 mm deep; the works are q = c·N_c (102.8 kPa) and ρ (1,450 kg/m³) on its own sums (groove_sums, segment).
+    // Every test here flies the soil without its stones: they are another law (Stone), and at the table's 1 % they snap a blade
+    // before the groove can be read. The known-wrong, model 127's carve (ContactSpec.Groove off), takes the whole segment every pass.
+    public sealed class GrooveTests
+    {
+        const int fl = 3;
+        const double Hover = 7768 * 2 * Math.PI / 60;
+
+        // Per millimetre at 20 mm: the soil, cm³, its crush and its fling, J; then the whole segment's.
+        const double Sink = 0.462, SinkCrush = 0.0475, SinkFling = 5.61, Slide = 0.058, SlideFling = 0.739;
+        const double Whole = 5.71, WholeCrush = 0.588, WholeFling = 78.0;
+
+        static readonly Double3 Up = new Double3(0, 1, 0), Down = new Double3(0, -1, 0), AlongTheFace = new Double3(0, 0, 1), AlongTheAxis = new Double3(1, 0, 0);
+        static readonly Quat OnItsSide = new Quat(0, 0, Math.Sqrt(0.5), Math.Sqrt(0.5)); // body up along world −x: the disc upright
+
+        sealed class Stand
+        {
+            public readonly StrikeScenarios.Rig Rig;
+            readonly DroneSpec _spec = RepositoryDrone.Spec();
+            Double3 _at;
+
+            /// <summary>fl's rim depth (m) past the face; the soil's strength the table's own unless drawn.</summary>
+            public Stand(double depth, bool groove = true, bool drawn = false, ulong seed = 1)
+            {
+                SurfaceTable table = SoilScenarios.Table().Clone();
+                for (int i = 0; i < table.Surfaces.Length; i++) table.Surfaces[i].Dry.StoneFraction = 0;
+                _at = StrikeScenarios.RimInto(_spec, OnItsSide, fl, default, Up, depth, 0);
+                FlightSetup setup = StrikeScenarios.Setup(_spec, _at, OnItsSide, null, seed, true, SoilScenarios.Floor("dry_crust"), table);
+                setup.Contacts.Groove = groove;
+                if (!drawn) setup.Contacts.SoilCohesionSigma = 0;
+                Rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(_spec));
+                Rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+            }
+
+            /// <summary>fl's blades' material left, mm³.</summary>
+            public double BladeVolume()
+            {
+                double sum = 0;
+                for (int b = 0; b < _spec.Props.Blades; b++)
+                    sum += GrindScenarios.BladeMass(_spec.Blade, Rig.Core.Propulsion.Rotor(fl).Blade(b), _spec.Props.Diameter / 2);
+                return sum / _spec.Blade.Density * 1e9;
+            }
+
+            /// <summary>fl's passes as the body moves by d (m) at 0.1 m/s.</summary>
+            public List<PropStrikes.PassRecord> Move(Double3 d)
+            {
+                int steps = (int)Math.Round(d.Length() / 1e-4);
+                var passes = new List<PropStrikes.PassRecord>();
+                for (int k = 0; k < steps; k++) passes.AddRange(Step(d * (1.0 / steps), d * (1000.0 / steps)));
+                return passes;
+            }
+
+            /// <summary>The body put d (m) away at once, then held.</summary>
+            public List<PropStrikes.PassRecord> Put(Double3 d, int steps)
+            {
+                _at = _at + d;
+                return Hold(steps);
+            }
+
+            public List<PropStrikes.PassRecord> Hold(int steps)
+            {
+                var passes = new List<PropStrikes.PassRecord>();
+                for (int k = 0; k < steps; k++) passes.AddRange(Step(default, default));
+                return passes;
+            }
+
+            /// <summary>The drone turned about fl's hub by angle (rad) about a world axis at 1 rad/s.</summary>
+            public List<PropStrikes.PassRecord> Turn(Double3 axis, double angle)
+            {
+                var passes = new List<PropStrikes.PassRecord>();
+                int steps = (int)Math.Round(angle * 1000);
+                double s = Math.Sin(angle / steps / 2), c = Math.Cos(angle / steps / 2);
+                for (int k = 0; k < steps; k++)
+                {
+                    Quat was = Rig.Attitude, now = (new Quat(axis.X * s, axis.Y * s, axis.Z * s, c) * was).Normalized();
+                    Double3 hub = _spec.Motors[fl].Position;
+                    Rig.Attitude = now;
+                    passes.AddRange(Step(was.Rotate(hub) - now.Rotate(hub), default));
+                }
+                return passes;
+            }
+
+            List<PropStrikes.PassRecord> Step(Double3 d, Double3 v)
+            {
+                _at = _at + d;
+                Rig.Now.RotorSpeed[fl] = Hover;
+                Rig.Core.Strikes.Record.Clear();
+                Rig.Step(_at, v);
+                return Rig.Core.Strikes.Record.FindAll(r => r.Corner == fl && !r.Grind);
+            }
+        }
+
+        static (double Soil, double Crush, double Fling) Sum(List<PropStrikes.PassRecord> passes)
+        {
+            (double soil, double crush, double fling) = (0, 0, 0);
+            foreach (PropStrikes.PassRecord r in passes)
+            {
+                soil += r.Volume * 1e6;
+                crush += r.Work - r.Fling;
+                fling += r.Fling;
+            }
+            TestContext.Out.WriteLine($"{passes.Count} passes: {soil:F4} cm³, {crush:F4} J of crush, {fling:F3} J of fling");
+            return (soil, crush, fling);
+        }
+
+        // The rotor's own slot: once it has cut to its depth, more passes there, and a trip out of it and back, meet no soil. The
+        // known-wrong cuts the whole segment again every pass and stops the rotor each time.
+        [Test]
+        public void ASecondPassInPlaceTakesNoWork()
+        {
+            var stand = new Stand(-0.001);
+            stand.Move(Down * 0.021);
+            stand.Hold(10); // the last of the sink
+            int held = stand.Hold(200).Count, back = 0;
+            back += stand.Move(Up * 0.01).Count;
+            back += stand.Move(Down * 0.01).Count;
+            back += stand.Hold(10).Count;
+            var wrong = new Stand(0.02, groove: false);
+            List<PropStrikes.PassRecord> every = wrong.Hold(200).FindAll(r => r.Fling > 0);
+            TestContext.Out.WriteLine($"in its slot {held} passes with work in 0.2 s, out 10 mm and back {back}; the known-wrong {every.Count}, "
+                + $"{every.Average(r => r.Work):F1} J each");
+            Clauses.All(c =>
+            {
+                c.That(held, Is.EqualTo(0), "0.2 s in its own slot");
+                c.That(back, Is.EqualTo(0), "out of it and back");
+                c.That(every.Count, Is.GreaterThan(20), "the known-wrong carves on");
+                c.That(every.TrueForAll(r => r.Jammed), Is.True, "and stops the rotor every pass");
+                c.That(every.Average(r => r.Fling), Is.EqualTo(WholeFling).Within(5).Percent, "with the whole segment's fling, J");
+            });
+        }
+
+        // A disc sinking from 15 to 25 mm pays per millimetre what the hand gives at 20 mm (its mean over them is within 0.4 % of it), and
+        // its blades wear by that work: Archard's k·s/H_b = 3e-3 × 0.20 / 165 MPa = 3.64e-3 mm³ a joule, 0.0206 mm³ a millimetre.
+        [Test]
+        public void ASinkingDiscPaysForTheSoilItBringsIn()
+        {
+            var stand = new Stand(-0.001);
+            stand.Move(Down * 0.016);
+            double before = stand.BladeVolume();
+            (double soil, double crush, double fling) = Sum(stand.Move(Down * 0.01));
+            double worn = before - stand.BladeVolume();
+            TestContext.Out.WriteLine($"{worn:F4} mm³ off the blades");
+            Clauses.All(c =>
+            {
+                c.That(worn / 10, Is.EqualTo(0.0206).Within(5).Percent, "the blades' wear, mm³ a millimetre");
+                c.That(soil / 10, Is.EqualTo(Sink).Within(5).Percent, "cm³ a millimetre");
+                c.That(crush / 10, Is.EqualTo(SinkCrush).Within(5).Percent, "its crush, J a millimetre");
+                c.That(fling / 10, Is.EqualTo(SinkFling).Within(5).Percent, "its fling, J a millimetre");
+            });
+        }
+
+        // Sliding along the face at one depth cuts the kerf's depth alone, and the way back is cut already.
+        [Test]
+        public void ASlidingDiscPaysItsKerf()
+        {
+            var stand = new Stand(-0.001);
+            stand.Move(Down * 0.021);
+            stand.Hold(10);
+            (double soil, double crush, double fling) = Sum(stand.Move(AlongTheFace * 0.02));
+            stand.Hold(10);
+            int back = stand.Move(AlongTheFace * -0.02).Count;
+            Clauses.All(c =>
+            {
+                c.That(soil / 20, Is.EqualTo(Slide).Within(5).Percent, "cm³ a millimetre");
+                c.That(fling / 20, Is.EqualTo(SlideFling).Within(5).Percent, "its fling, J a millimetre");
+                c.That(back, Is.EqualTo(0), "the way back");
+            });
+        }
+
+        // A disc put 20 mm deep in uncut soil, out of its slot along its axis, or 0.3 m along the face, meets the whole segment.
+        [Test]
+        public void OutOfItsSlotAPassPaysTheWholeSegment()
+        {
+            var stand = new Stand(0.02);
+            var firsts = new List<PropStrikes.PassRecord>();
+            foreach (Double3 d in new[] { default(Double3), AlongTheAxis * 0.015, AlongTheFace * 0.3 })
+            {
+                PropStrikes.PassRecord first = stand.Put(d, 12)[0];
+                TestContext.Out.WriteLine($"put ({d.X}, {d.Y}, {d.Z}) m away: " + StrikeScenarios.Line(first) + $", {first.Volume * 1e6:F3} cm³");
+                firsts.Add(first);
+            }
+            Clauses.All(c =>
+            {
+                foreach (PropStrikes.PassRecord r in firsts)
+                {
+                    c.That(r.Volume * 1e6, Is.EqualTo(Whole).Within(5).Percent, "cm³, and so " + WholeCrush + " J of crush");
+                    c.That(r.Fling, Is.EqualTo(WholeFling).Within(5).Percent, "its fling, J");
+                    c.That(r.Jammed, Is.True, "the rotor's 26.5 J stop in it");
+                }
+            });
+        }
+
+        // A disc that turns out of its slot, about its hub at 1 rad/s and 20 mm deep, pays for the soil its flat is swept into, a little
+        // every pass: over 0.1 rad, rolled over the face (about the face's direction) 0.1·∫y dA = 0.1·(2/3)·(R² − r_m²)^1.5 = 21.3 cm³,
+        // and turned about the meeting direction 0.1·∫|x| dA = 0.1·(R²(R − r_m) − (R³ − r_m³)/3) = 4.8 cm³ (derived). Design G2 as
+        // written reads the hub's travel alone and opens a new groove past h_c/R (1.4° here) of tilt: 34 cm³ in lumps of a whole segment
+        // that stopped this rotor 6 times, for either turn.
+        [Test]
+        public void ATurningDiscPaysAsItLeavesItsSlot()
+        {
+            double Roll(Double3 axis)
+            {
+                var stand = new Stand(-0.001);
+                stand.Move(Down * 0.021);
+                stand.Hold(10);
+                List<PropStrikes.PassRecord> passes = stand.Turn(axis, 0.1);
+                Assert.That(passes.Exists(r => r.Jammed), Is.False, "no pass stops the rotor");
+                return Sum(passes).Soil;
+            }
+            double rolled = Roll(AlongTheFace), turned = Roll(Up);
+            Clauses.All(c =>
+            {
+                c.That(rolled, Is.EqualTo(21.3).Within(5).Percent, "rolled over the face, cm³");
+                c.That(turned, Is.EqualTo(4.81).Within(5).Percent, "turned about the meeting direction, cm³");
+            });
+        }
+
+        // A pass past the rotor's energy cuts its share of the soil and holds the blade; the crush left is paid by the next steps, and
+        // then the rest is cut too: the next pass meets nothing.
+        [Test]
+        public void AJammedPassLeavesTheRestToBePaid()
+        {
+            var stand = new Stand(0.02);
+            StrikeScenarios.Rig rig = stand.Rig;
+            Double3 at = rig.Core.State.Position;
+            for (int c = 0; c < 4; c++) rig.Now.RotorSpeed[c] = Hover / 16; // slow: the crush alone is more than it holds
+            var passes = new List<PropStrikes.PassRecord>();
+            for (int k = 0; k < 400; k++)
+            {
+                rig.Core.Strikes.Record.Clear();
+                rig.Step(at, default);
+                passes.AddRange(rig.Core.Strikes.Record.FindAll(r => r.Corner == fl));
+            }
+            PropStrikes.PassRecord jam = passes[0];
+            double paid = passes.FindAll(r => r.Grind).Sum(r => r.Used), left = (jam.Work - jam.Fling) * (1 - jam.Used / jam.Work);
+            TestContext.Out.WriteLine(StrikeScenarios.Line(jam) + $"; then {passes.Count - 1} steps pay {paid:F4} J of the {left:F4} J left; fl at {rig.Now.RotorSpeed[fl]:F0} rad/s after 0.4 s");
+            Clauses.All(c =>
+            {
+                c.That(jam.Jammed, Is.True, "the first pass stops the rotor");
+                c.That(passes.Skip(1).All(r => r.Grind), Is.True, "no later pass meets soil");
+                c.That(paid, Is.EqualTo(left).Within(1).Percent, "the crush left is paid, J");
+                c.That(rig.Now.RotorSpeed[fl], Is.GreaterThan(Hover / 2), "and the rotor spins up in its slot, rad/s");
+            });
+        }
+
+        // The soil's strength where a groove opens (w27-grinding section 7): the table's cohesion × (1 + δ), nearly normal within ±30 %,
+        // drawn once a groove from its own stream, the same for the same seed; it scales the crush and not the fling, and the step's
+        // record carries it with the floor's depth.
+        [Test]
+        public void ItsSoilsStrengthIsDrawnOnceAGroove()
+        {
+            (List<double> Strengths, StepTrace Trace) Draw(ulong seed, int grooves)
+            {
+                var stand = new Stand(-0.001, drawn: true, seed: seed);
+                var strengths = new List<double>();
+                for (int g = 0; g < grooves; g++)
+                {
+                    stand.Put(AlongTheFace * 0.3, 0);
+                    List<PropStrikes.PassRecord> passes = stand.Move(Down * 0.003);
+                    foreach (PropStrikes.PassRecord r in passes)
+                    {
+                        Assert.That(r.Strength, Is.EqualTo(passes[0].Strength), "one draw a groove");
+                        Assert.That(r.Work - r.Fling, Is.EqualTo(20000 * PropStrikes.BearingFactor * r.Strength * r.Volume).Within(1e-6).Percent, "the crush at it");
+                    }
+                    strengths.Add(passes[0].Strength);
+                    if (g < grooves - 1) stand.Put(Up * 0.003, 0);
+                }
+                StepTrace trace = default;
+                stand.Rig.Core.Strikes.Trace(ref trace);
+                return (strengths, trace);
+            }
+            (List<double> one, StepTrace last) = Draw(1, 150);
+            List<double> again = Draw(1, 10).Strengths, other = Draw(2, 10).Strengths;
+            double mean = one.Average(), spread = Math.Sqrt(one.Average(x => (x - mean) * (x - mean)));
+            TestContext.Out.WriteLine($"{one.Count} grooves: {one.Min():F3} to {one.Max():F3}, mean {mean:F3}, σ {spread:F3}; the last {last.GrooveDepth[fl] * 1e3:F2} mm deep at {last.GrooveStrength[fl]:F3}");
+            Clauses.All(c =>
+            {
+                c.That(one.Min(), Is.AtLeast(0.7), "never under −30 %");
+                c.That(one.Max(), Is.AtMost(1.3), "never over +30 %");
+                c.That(mean, Is.EqualTo(1).Within(0.05), "about the table's (4 standard errors)");
+                c.That(spread, Is.EqualTo(0.15).Within(0.035), "σ 15 % (4 standard errors)");
+                c.That(again, Is.EqualTo(one.GetRange(0, 10)), "the same seed draws the same soil");
+                c.That(other, Is.Not.EqualTo(again), "another seed another");
+                c.That(last.GrooveStrength[fl], Is.EqualTo(one[149]), "the trace's strength");
+                c.That(last.GrooveDepth[fl], Is.EqualTo(0.002).Within(0.0004), "the trace's depth, m (its last pass a few tenths of a millimetre short of the rim)");
+            });
+        }
+
+        // The header's groove entry carries the switch and the spread; the record its two fields (FlightLogTests' coverage).
+        [Test]
+        public void TheHeaderCarriesTheGroove()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = StrikeScenarios.Setup(spec, StrikeScenarios.Sky, Quat.Identity, null, table: SoilScenarios.Table());
+            var core = new FlightCore(setup);
+            Assert.That(core.Random.Opened, Does.Contain("soil.cohesion"), "its stream");
+            setup.Contacts.SoilCohesionSigma = 0.1;
+            setup.Contacts.SoilCohesionBound = 0.2;
+            foreach (bool on in new[] { true, false })
+            {
+                setup.Contacts.Groove = on;
+                ContactSpec read = LogHeader.Read(new System.IO.MemoryStream(LogHeader.For(setup, core).Encode())).Contacts;
+                Assert.That((read.Groove, read.SoilCohesionSigma, read.SoilCohesionBound), Is.EqualTo((on, 0.1, 0.2)));
+            }
+        }
+
+        // The operating points (w27-grinding 2.3): fl's disc fed into dry crust at the hover's duty (GrindScenarios.TipIn). The hand's
+        // steady points 20 mm deep are 5,140 rpm and 54.7 A at 0.1 m/s, 2,860 rpm and 80.4 A at 0.3 m/s; the rotor lags them on
+        // its way down (its inertia: J·dω/dt = the motor's torque less the air's and the mill's, the same hand's equations integrated
+        // from the free rotor), so as it passes 20 mm the hand reads 5,416 rpm and 51.6 A, 3,873 rpm and 68.9 A. A metre a second
+        // no speed holds: by the hand the rotor stops 34 to 39 mm deep, with and without the ESC's low-rpm limit. The sim stops it
+        // sooner: at that feed a pass bites 3-5 mm, and its fling is paid at the speed it enters with (design 6), not as the
+        // rotor slows in it. To re-pin when 1.6a's ESC is on this line: it limits the duty under 4,961 rpm.
+        [TestCase(0.1, 5416, 51.6)]
+        [TestCase(0.3, 3873, 68.9)]
+        [TestCase(1.0, 0, 0)]
+        public void AMillingRotorTurnsAtTheHandsSpeed(double feed, double rpm, double amps)
+        {
+            // A turn's worth of steps about the depth, so a pass's dip averages out.
+            double speed = 0, current = 0, stopped = double.NaN;
+            int n = 0;
+            GrindScenarios.Run run = GrindScenarios.TipIn(RepositoryDrone.Spec(), "dry_crust", GrindScenarios.HoverDuty, feed, 1, 0.21, stones: false, stepped: (core, s, t) =>
+            {
+                if (t > 0 && s.RotorSpeed[fl] < 10 && double.IsNaN(stopped)) stopped = t * feed * 1e3;
+                if (Math.Abs(t - 0.020 / feed) > 0.006) return;
+                speed += s.RotorSpeed[fl] * 30 / Math.PI;
+                current += Math.Sqrt(core.Propulsion.CurrentSquared(fl) / FlightCore.Dt);
+                n++;
+            });
+            TestContext.Out.WriteLine($"{feed} m/s, 20 mm deep: {speed / n:F0} rpm, {current / n:F1} A (the hand {rpm} rpm, {amps} A); "
+                + $"{(double.IsNaN(stopped) ? "still turning" : $"stopped {stopped:F1} mm deep")} after 0.21 s, {run.Jams[fl]} jams");
+            if (rpm > 0)
+            {
+                Assert.That(speed / n, Is.EqualTo(rpm).Within(10).Percent, "rpm");
+                Assert.That(current / n, Is.EqualTo(amps).Within(10).Percent, "A");
+            }
+            else Assert.That(stopped, Is.InRange(5, 39), "the depth it stops at, mm: not in its first passes, and no deeper than the hand's");
+        }
+    }
+}
