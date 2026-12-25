@@ -106,7 +106,9 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
       - `EscCatchTests` on the hand's numbers: the register, its three averaging rules, the waits; caught from 100, 55, 28.5, 55.5 and 20 % of positions; held 5 ms, from none; a punch from the idle in 55 ms (47);
       - the source corrected the note in five places, listed in its section 5.6;
       - with the switch off every golden is model 127's run bit for bit (`GoldenFlightTests.OnModel127sEscEachGoldenIsModel127s`); on the clock each powered one leaves it where its start ends (0.6 s) and the tumble keeps it; all held for `w26-contact-step` 1.12;
-      - `StrikeTests.TheDroneFliesOnAfterAWallTouch` is green on its own seed and off `known-red.txt`; over 23 seeds the touch still crashes 10 (23 of 23 with the switch off) until 1.9c;
+      - `StrikeTests.TheDroneFliesOnAfterAWallTouch` is green and off `known-red.txt`. The hard hit it flies from its start at rest is its own case now, on 23 seeds: `EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit` holds this law's part (at most 10 crash, 23 with the switch off), and `StrikeTests.AHardHitOnAWallIsFlownOut` is known-red until 1.9c (13 fly on);
+      - a jam caught on the clock replays bit for bit (`EscCatchTests.AJamCaughtOnTheClockReplays`);
+      - not built, with its numbers in the note's section 5.6: a zero cross before the scan opens, which needs the firmware's demag machinery and which only a rotor under the idle or without most of its prop brings;
       - the later spin-up (some 45 ms after a throttled arm) turns two reds that are not the ESC's: the line over battens wedges once (the tether's; it does on half its other seeds either way), and one leg tunnels L03's cable (the contacts'; 1 flight in 1,620, 0 with the switch off); both listed with their owners;
       - owed: the Mono run of the session's records and the header pins.
   - [ ] **1.9f [physics-engineer] A stopped blade is a column.** After 1.6c and 1.9a. Runs beside 1.9b, 1.9c and 1.9e. May follow the pilot's build.

@@ -143,6 +143,10 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **WHEN** a strike stops a rotor inside a 1 ms step and holds it back at the angle where its blade met what stopped it, once, and again each step
 - **THEN** stopped once it is caught from the same share of positions as above; held back each step it is lost within its wait, and no zero cross it never reached moves its register
 
+#### Scenario: A hard hit on a wall
+- **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, its front-left rotor stopped again and again, on 23 seeds
+- **THEN** at most 10 of the flights crash on the ESC's clock, and a flight whose jam is caught replays bit for bit. On model 128 all 23 crash, which is the known-wrong
+
 #### Scenario: The clocking is drawn once and logged
 - **WHEN** a flight starts
 - **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
