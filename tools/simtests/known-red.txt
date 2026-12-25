@@ -131,10 +131,9 @@ Fpv450.Sim.Tests.FiberContactTests.ALineLaidOverBattensLiesOverThem
 # thin round member), a unit of its own.
 Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOtherDraws(4UL)
 # Red by w27-pilot-flight 1.10, which begins every flight in the air at its hover on the pilot's ESC:
-# The contacts' (w26-contact-step): on the pilot's ESC the sweep's drop #430 on E01 lays coil_nozzle 34.4 mm past the ground at 2.41 m/s,
-# where its spring's overlap at its force explains 13.3 mm and the check allows 20 more: 1.1 mm over. On model 124's ESC from the same
-# start every drop passes, as from rest (1.6a's hand-back found the like on its own start: #447, arm_fl_b, 0.2 mm over).
-Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
+# Off the list again at 1.10's merge with 1.9e: SweepTests.AFramePartAtItsForcePasses_ASoftOneFails. On the ESC's clock every drop of the
+# sweep passes. By 1.6a's rules from the same start its drop #430 on E01 laid coil_nozzle 34.4 mm past the ground where 13.3 + 20 mm are
+# allowed, 1.1 mm over (and 1.6a's own start had the like: #447, arm_fl_b, 0.2 mm over): a margin that comes and goes with the start.
 # The stems' wash with distance (w9-village-physics 2.13, a bench's option no flight flies, D-111): its twin vertical landings, the air
 # taken every step and every 8, cut the same fresh stems (246 and 240) but part in their slices by 24 % (7,162 against 8,891; 5 % asked),
 # touching 70 ms apart. From rest they read 7,846 against 7,691. The ESC moves nothing: model 124's reads 7,200 against 8,891 from the same
