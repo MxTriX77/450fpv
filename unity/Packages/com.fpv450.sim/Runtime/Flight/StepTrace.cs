@@ -142,6 +142,12 @@ namespace Fpv450.Sim.Flight
         /// (PropulsionSpec.Esc null).</summary>
         public uint EscMode;
 
+        /// <summary>Each ESC's clock after the step's loops and strikes (w27-pilot-flight 1.9e, Propulsion.EscPeriods and EscWaits), 16 bits a corner, rear
+        /// right lowest, in the firmware's ticks of 0.5 µs: its period register, the time of four commutations (Comm_Period4x), and
+        /// the time since its last zero cross or blind commutation, held at 0xFFFF. 0 for an ESC out of its start and its run, and without
+        /// the register's rules (EscFirmware.PeriodRegister).</summary>
+        public ulong EscPeriod, EscWait;
+
         /// <summary>The flight's loose pieces (p7g-legs 1.3, design 4), or null: logged in the side record at 50 Hz
         /// (LogFormat.LooseBlock), never in the step record.</summary>
         public Contact.LoosePieces Loose;
@@ -459,8 +465,8 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>
         /// An ESC lost its motor under drive (w27-pilot-flight 1.6a, Propulsion with PropulsionSpec.Esc). Index the corner (low 4
-        /// bits) and what (high 4, EscLoss): a running rotor stopped or fell under the run loop's minimum speed, so its power goes
-        /// off and it starts again; a start failed, its rotor never turning a commutation; or the ESC stopped until a disarm, after
+        /// bits) and what (high 4, EscLoss): a running rotor's zero cross came too late for its ESC, or its register passed the run
+        /// loop's minimum speed (1.9e; in 1.6a's law the rotor fell under that speed), so its power goes off and it starts again; a start failed, its rotor never turning a commutation; or the ESC stopped until a disarm, after
         /// the failed starts its firmware allows (its own event, after the last loss's). A: its failed starts in a row; B: its
         /// motor's current as it was lost, A; C: the duty the controller asked for, 0–1.
         /// </summary>

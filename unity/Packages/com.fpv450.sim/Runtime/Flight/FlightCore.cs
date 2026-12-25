@@ -829,6 +829,9 @@ namespace Fpv450.Sim.Flight
             {
                 _phases?.Mark(StepPhase.Passes);
                 _strikes.Apply(angles, ref s, body, _events, _rotorThrust);
+                _propulsion.Retime(s); // the ESCs' clocks in the record are those of the way the rotors went
+                _trace.EscPeriod = _propulsion.EscPeriods;
+                _trace.EscWait = _propulsion.EscWaits;
                 // Each strike's push along its rotor's axis loads its arm at the tip in this step (w9-village-physics 2.2, G8).
                 if (_modes != null && ModesSpec.StrikeLoad) _modes.Strike(ref s.ModeRate, ref _modeAccel, _strikes.TipImpulse, Dt);
                 Guard(default, default, s, "prop strikes");
@@ -1329,6 +1332,8 @@ namespace Fpv450.Sim.Flight
 
             // EscLost as an ESC loses its motor (w27-pilot-flight 1.6a): a running rotor, a failed start, then its stop (EscLoss).
             _trace.EscMode = _propulsion.EscModes;
+            _trace.EscPeriod = _propulsion.EscPeriods;
+            _trace.EscWait = _propulsion.EscWaits;
             LoseEscs(_propulsion.RunsLost, EscLoss.Run, duty);
             LoseEscs(_propulsion.StartsFailed, EscLoss.Start, duty);
             LoseEscs(_propulsion.EscsStopped, EscLoss.Stopped, duty);

@@ -11,7 +11,8 @@ namespace Fpv450.Sim.Tests
     // restarts and stop, as its firmware's source sets them (EscFirmware). Every literal is the hand's (`python
     // tools/flightbench/handcalc/w27_grinding.py`, its sections 1 and 2: the firmwares' registers on this motor, on the cells' bus),
     // on Bluejay 0.21, which drone.json flies (D-183), and on BLHeli_S 16.7, the other family behind esc_disarm. The known-wrong is
-    // model 124's ESC (PropulsionSpec.Esc null): the controller's duty at any speed, a stalled motor driven for good.
+    // model 124's ESC (PropulsionSpec.Esc null): the controller's duty at any speed, a stalled motor driven for good. Since 1.9e the
+    // limit and the loss are read from the ESC's own clock (EscCatchTests); a free rotor's times are that hand's (w27_strikes.py, its section 7).
     public sealed class EscProtectionTests
     {
         const double Rpm = 60 / (2 * Math.PI), H = FlightController.LoopDt;
@@ -26,12 +27,14 @@ namespace Fpv450.Sim.Tests
             public bool Armed = true;
             public double Time;
 
-            public Bench(EscFirmware firmware, bool lag = true)
+            /// <summary>heavy: a loaded rotor no torque speeds up, so Loop's rpm holds through its sub-step.</summary>
+            public Bench(EscFirmware firmware, bool lag = true, bool heavy = false)
             {
                 PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
                 spec.Esc = firmware;
                 if (!lag)
                     for (int i = 0; i < 4; i++) spec.Motors[i].EscTau = 1e-9;
+                if (heavy) spec.Motors[Loaded].RotorInertia = 1e6;
                 Prop = new Propulsion(spec);
                 Prop.StartPacks(ref State, 15);
             }
@@ -88,7 +91,7 @@ namespace Fpv450.Sim.Tests
         // The duty of a full command on a rotor held at rpm, %: at the initial run's end and in the run.
         static (double initial, double run) Limits(EscFirmware firmware, double rpm)
         {
-            var b = new Bench(firmware, false);
+            var b = new Bench(firmware, false, true);
             b.Duty[Loaded] = 1;
             for (int k = 0; k < 4; k++) b.Loop(0); // from rest: a start
             double initial = 0;
@@ -103,7 +106,7 @@ namespace Fpv450.Sim.Tests
 
         // Spec "A held rotor draws the start's limit and is stopped": a rotor no drive turns, armed at the command of 0.4 of stick. The
         // hand: 5.1 A on Bluejay (25.7 A on BLHeli_S) through 3 (4) starts of 1.54 s, 0.10 s (0.21 s) apart, stopped 4.91 s (6.88 s) from
-        // the arm with 5.5 J (183.0 J) in its winding, for good until a disarm. The known-wrong drives it at 0.405 of duty for good, about 100 A.
+        // the arm with 5.5 J (183.0 J) in its winding, for good until a disarm of 0.304 s. The known-wrong drives it at 0.405 of duty for good, about 100 A.
         [TestCase(EscDisarm.Bluejay, 3, 5.1, 0.10, 4.91, 5.5)]
         [TestCase(EscDisarm.BlheliS, 4, 25.7, 0.21, 6.88, 183.0)]
         public void AHeldRotorDrawsItsStartAndIsStopped(EscDisarm family, int starts, double amps, double pause, double stoppedAt, double heat)
@@ -130,7 +133,9 @@ namespace Fpv450.Sim.Tests
             EscMode atEnd = b.Mode;
             double idle = b.Prop.MotorAmps(Loaded);
             b.Armed = false;
-            for (int k = 0; k < 8; k++) b.Loop();
+            while (b.Time < 30.3) b.Loop();
+            EscMode soon = b.Mode; // 0.3 s of zero throttle: under Bluejay's ten ticks of 32 ms less the half, 0.304 s
+            while (b.Time < 30.306) b.Loop();
             EscMode disarmed = b.Mode;
             b.Armed = true;
             b.Prop.SetMotor(Loaded, 1, 0); // let go
@@ -141,7 +146,7 @@ namespace Fpv450.Sim.Tests
             wrong.Duty[Loaded] = 0.405;
             while (wrong.Time < 8) wrong.Loop();
             TestContext.Out.WriteLine($"{family}: {F(most, "0.00")} A at most, {failed.Count} failed starts at {string.Join(", ", failed.ConvertAll(t => F(t)))} s, stopped at {F(stop)} s, "
-                + $"{F(joules, "0.0")} J in the winding; at 30 s {atEnd}, {F(idle)} A; disarmed {disarmed}; armed again and let go {b.Mode} at {F(b.Speed, "0")} rpm. "
+                + $"{F(joules, "0.0")} J in the winding; at 30 s {atEnd}, {F(idle)} A; disarmed 0.300 s {soon}, 0.306 s {disarmed}; armed again and let go {b.Mode} at {F(b.Speed, "0")} rpm. "
                 + $"The known-wrong at 8 s: {F(wrong.Prop.MotorAmps(Loaded), "0.0")} A");
             Clauses.All(c =>
             {
@@ -152,7 +157,8 @@ namespace Fpv450.Sim.Tests
                 c.That(stop, Is.EqualTo(stoppedAt).Within(0.01), "stopped");
                 c.That(joules, Is.EqualTo(heat).Within(5).Percent, "the winding's heat");
                 c.That((atEnd, idle), Is.EqualTo((EscMode.Stopped, 0.0)), "still stopped at 30 s, no current");
-                c.That(disarmed, Is.EqualTo(EscMode.Off), "a disarm clears it");
+                c.That(soon, Is.EqualTo(EscMode.Stopped), "a disarm of 0.300 s does not clear it");
+                c.That(disarmed, Is.EqualTo(EscMode.Off), "one of 0.304 s does");
                 c.That((b.Mode, b.Speed > 4000), Is.EqualTo((EscMode.Run, true)), "armed again, it runs");
                 c.That(wrong.Prop.MotorAmps(Loaded), Is.GreaterThan(80), "the known-wrong's stall current, for good");
             });
@@ -187,15 +193,15 @@ namespace Fpv450.Sim.Tests
             return b;
         }
 
-        // A running rotor is lost two ways, and each family counts them as its source does. Stopped dead, its zero cross never comes:
+        // A running rotor is lost two ways, each by its ESC's clock, and each family counts them as its source does. Stopped dead, its zero cross never comes:
         // BLHeli_S counts a failed start (run_to_wait_for_power_on_fail), Bluejay none, since the motor ran (exit_run_mode_on_timeout).
-        // Slowed under the register's 0xF0, 1,302 eRPM or 186 rpm, but still turning, it leaves by run6_check_speed: Bluejay counts
+        // Slowed under the register's 0xF0, 1,302 eRPM or 186 rpm, but still turning, it leaves by run6_check_speed at a revolution's end: Bluejay counts
         // none, and BLHeli_S clears its count (run_to_wait_for_power_on). So, held from there, Bluejay's ESC stops after 3 failed starts
         // either way, and BLHeli_S's after 3 more or 4.
         [TestCase(EscDisarm.Bluejay, 0.0, 0, 3)]
-        [TestCase(EscDisarm.Bluejay, 185.0, 0, 3)]
+        [TestCase(EscDisarm.Bluejay, 180.0, 0, 3)]
         [TestCase(EscDisarm.BlheliS, 0.0, 1, 3)]
-        [TestCase(EscDisarm.BlheliS, 185.0, 0, 4)]
+        [TestCase(EscDisarm.BlheliS, 180.0, 0, 4)]
         public void ALostRunCountsAsItsFirmwareCountsIt(EscDisarm family, double rpm, int counted, int starts)
         {
             var b = new Bench(EscFirmware.Of(family));
@@ -204,8 +210,13 @@ namespace Fpv450.Sim.Tests
             EscMode running = b.Mode;
             for (int k = 0; k < 8000; k++) b.Loop(187); // over the minimum speed it runs on
             EscMode slow = b.Mode;
-            b.Loop(rpm);
-            bool lost = (b.Prop.RunsLost & 1 << Loaded) != 0;
+            bool lost = false;
+            double slowed = b.Time;
+            while (!lost && b.Time < slowed + 0.1) // the wait at 187 rpm, 21 ms, or a revolution's end, 46 ms
+            {
+                b.Loop(rpm);
+                lost = (b.Prop.RunsLost & 1 << Loaded) != 0;
+            }
             int after = b.Failed, failed = 0;
             double from = b.Time;
             while (b.Mode != EscMode.Stopped && b.Time < from + 20)
@@ -223,9 +234,9 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.747 s on Bluejay, 0.300 s on BLHeli_S and 0.195 s on
+        // The start of a free rotor: from the arm to 95 % of the idle's 1,094 rpm in 0.763 s on Bluejay, 0.300 s on BLHeli_S and 0.195 s on
         // the known-wrong, its start over at 0.568 s and 0.284 s; and a full command from the idle at the hover's 7,768 rpm in
-        // 47 ms, 31 ms on the known-wrong, which the limit by speed does not hold back. The hand has no command lag, so neither has this
+        // 55 ms (54.8 to 56.2 by where the command finds the revolution, whose limit is read once), 31 ms on the known-wrong, which the limit by speed does not hold back. The hand has no command lag, so neither has this
         // bench: the drone's 0.4 ms (esc_tau_s) makes the first 48 ms and the second 1 ms longer.
         [Test]
         public void AFreeRotorStartsInItsPhases()
@@ -236,11 +247,11 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(bluejay.running, Is.EqualTo(0.568).Within(0.005), "Bluejay's start");
-                c.That(bluejay.idling, Is.EqualTo(0.747).Within(0.005), "Bluejay to the idle");
-                c.That(bluejay.punch, Is.EqualTo(0.047).Within(0.001), "Bluejay's punch");
+                c.That(bluejay.idling, Is.EqualTo(0.763).Within(0.005), "Bluejay to the idle");
+                c.That(bluejay.punch, Is.EqualTo(0.0555).Within(0.0017), "Bluejay's punch");
                 c.That(blheli.running, Is.EqualTo(0.284).Within(0.005), "BLHeli_S's start");
                 c.That(blheli.idling, Is.EqualTo(0.300).Within(0.005), "BLHeli_S to the idle");
-                c.That(blheli.punch, Is.EqualTo(0.047).Within(0.001), "BLHeli_S's punch");
+                c.That(blheli.punch, Is.EqualTo(0.0555).Within(0.0017), "BLHeli_S's punch");
                 c.That(wrong.idling, Is.EqualTo(0.195).Within(0.005), "the known-wrong to the idle");
                 c.That(wrong.punch, Is.EqualTo(0.031).Within(0.001), "the known-wrong's punch");
             });

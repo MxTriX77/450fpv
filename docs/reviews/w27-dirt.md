@@ -408,7 +408,7 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
     dry_crust  : the loose fill 635.5 mg, μ 0.6; bridged, its drag N·m at rpm: 0.0012 at 1094, 0.0042 at 2030, 0.0268 at 5140, 0.0612 at 7768, 0.1439 at 11912; the known-wrong (the line) 0.453 at every speed
 ```
 
-## 13. As built (1.11a, model 129)
+## 13. As built (1.11a, model 131)
 
 The law is section 10's, with one argument more (the flight's `Moisture`, from `ContactModel.AttachBells`) and each soil filling the gap at its own bulk density. The tests hold the hand's literals to the last printed digit.
 

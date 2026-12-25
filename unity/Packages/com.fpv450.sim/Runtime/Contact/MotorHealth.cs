@@ -51,7 +51,7 @@ namespace Fpv450.Sim.Contact
     ///   the fill is thrown out. Full, the layer rubs the stator's face with at most its whole centrifugal weight, T =
     ///   μ·m·ω²·(r_s + g/2)·r_s (μ the soil's kinetic; an upper bound on purpose): nothing at rest, so it warms a turning rotor and
     ///   binds none.
-    ///   With ContactSpec.GapDust off (the known-wrong, models 70 to 128's, D-083): each fling enters by the share of the openings in
+    ///   With ContactSpec.GapDust off (the known-wrong, models 70 to 130's, D-083): each fling enters by the share of the openings in
     ///   the half space its source sees, A_open/(2π·d²), d at least the can's radius and the share at most a half, wet or dry; filled,
     ///   it shears at the undisturbed soil's cohesion, c·A_face·r_s, at any speed; more soil packs it toward its solids (its mass at
     ///   surfaces.json's particle density filling V_g), which press the teeth with c·N_c times the packing share s = (V − V_g)/(V −

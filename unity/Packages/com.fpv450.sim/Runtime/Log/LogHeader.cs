@@ -281,6 +281,7 @@ namespace Fpv450.Sim.Log
         {
             "StartLimit", "RunSlope", "InitialNumerator", "InitialSlope", "StartRamp", "StartupCommutations", "InitialCommutations",
             "StartupTimeout", "InitialTimeout", "RunTimeout", "MinimumErpm", "FailedStarts", "CountsLostRuns", "RestartPause", "ArmPause",
+            "PeriodRegister", "ScanShare", "TimeoutStep", "TimeoutLongest", "StartupShift", "StopClear", // in TagEscTiming (1.9e)
         };
 
         /// <summary>The props' blades as elements' fields the header records (format 23, p7f-damage 1.2), checked against
@@ -305,6 +306,7 @@ namespace Fpv450.Sim.Log
         {
             "KvBound", "KvSigma", "EscLagBound", "BalanceGrade", "PropMass", "ServiceRpm", "ResistanceBound", "ResistanceSigma",
             "FrictionBound", "FrictionSigma", "InertiaBound", "InertiaSigma", "BladePitchBound", "Blades",
+            "PoleClockingBound", // in TagEscTiming
         };
         public static readonly string[] PlacementFieldsLogged =
         {
@@ -509,6 +511,9 @@ namespace Fpv450.Sim.Log
         const ushort TagEsc = 49;
         // w27-pilot-flight 1.11a: the dirt in a motor's gap is dry soil's dust (56: 51-55 are the line's other units').
         const ushort TagGapDust = 56;
+
+        // w27-pilot-flight 1.9e: the ESCs' clock (EscFirmware's PeriodRegister and its values) and the magnets' clocking's bound.
+        const ushort TagEscTiming = 54;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1851,7 +1856,26 @@ namespace Fpv450.Sim.Log
                     e.Write(f.RestartPause);
                     e.Write(f.ArmPause);
                 });
-            // The dirt in a motor's gap is dry soil's dust and rubs by the spin since w27-pilot-flight 1.11a (model 129), an entry of its own
+            // The ESCs' clock since w27-pilot-flight 1.9e (model 129, format 78), an entry of its own: the firmware's values for it, for a
+            // propulsion with one, and the magnets' clocking's bound, for motors that draw it (their draws, motor.pole_clocking, are in the
+            // randomness entry). A log without it flew model 127's ESC (EscFirmware.PeriodRegister off) and drew no clocking.
+            if (Propulsion?.Esc != null || Asymmetry != null && Asymmetry.PoleClockingBound > 0)
+                Entry(w, TagEscTiming, e =>
+                {
+                    EscFirmware f = Propulsion?.Esc;
+                    e.Write(f != null);
+                    if (f != null)
+                    {
+                        e.Write(f.PeriodRegister);
+                        e.Write(f.ScanShare);
+                        e.Write(f.TimeoutStep);
+                        e.Write(f.TimeoutLongest);
+                        e.Write(f.StartupShift);
+                        e.Write(f.StopClear);
+                    }
+                    e.Write(Asymmetry == null ? 0 : Asymmetry.PoleClockingBound);
+                });
+            // The dirt in a motor's gap is dry soil's dust and rubs by the spin since w27-pilot-flight 1.11a (model 131), an entry of its own
             // (no format change): the switch and the dust's shares. A log without it flew model 128's dirt.
             Entry(w, TagGapDust, e =>
             {
@@ -1896,9 +1920,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+            if (version != LogFormat.Version && version != LogFormat.Format77 && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
                 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format77 + ", " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
                     + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
@@ -2134,6 +2158,20 @@ namespace Fpv450.Sim.Log
                             StartupTimeout = r.ReadDouble(), InitialTimeout = r.ReadDouble(), RunTimeout = r.ReadDouble(),
                             MinimumErpm = r.ReadDouble(), FailedStarts = r.ReadInt32(), CountsLostRuns = r.ReadBoolean(), RestartPause = r.ReadDouble(), ArmPause = r.ReadDouble(),
                         };
+                        break;
+                    case TagEscTiming:
+                        if (r.ReadBoolean())
+                        {
+                            EscFirmware f = Propulsion?.Esc ?? throw new FlightLogException("the header's ESC timing entry comes without its ESC entry");
+                            f.PeriodRegister = r.ReadBoolean();
+                            f.ScanShare = r.ReadDouble();
+                            f.TimeoutStep = r.ReadDouble();
+                            f.TimeoutLongest = r.ReadDouble();
+                            f.StartupShift = r.ReadInt32();
+                            f.StopClear = r.ReadDouble();
+                        }
+                        double clocking = r.ReadDouble();
+                        if (Asymmetry != null) Asymmetry.PoleClockingBound = clocking;
                         break;
                     case TagLayerFace:
                         sawLayerFace = true;
@@ -2686,7 +2724,7 @@ namespace Fpv450.Sim.Log
             if (!sawPasses) ContactsInOnePass = true;
             // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
-            // Before w27-pilot-flight 1.11a (model 129) every fling's soil packed the motors' gaps and bound them.
+            // Before w27-pilot-flight 1.11a (model 131) every fling's soil packed the motors' gaps and bound them.
             if (!sawGapDust && Contacts != null) Contacts.GapDust = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
@@ -3054,13 +3092,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-76, 75 or 74 log not
-        /// its step record (Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-77, 76, 75 or 74 log not
+        /// its step record (Format77StepFields, Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
         /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
             LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format77 ? LogFormat.Format77StepFields
                 : FormatVersion == LogFormat.Format76 ? LogFormat.Format76StepFields
                 : FormatVersion == LogFormat.Format75 ? LogFormat.Format75StepFields
                 : FormatVersion == LogFormat.Format74 ? LogFormat.Format74StepFields : LogFormat.Format73StepFields;
