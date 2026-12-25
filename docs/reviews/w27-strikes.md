@@ -430,6 +430,12 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - **Likely to move:** every strike that broke a station by a steady arm longer than its reach, and every crush's work (φ). `StrikeTests`' breaks and `fb --strike-rates` are re-read.
 - **`fb` proof:** `--strike-rates`, `--damage` and `--blade-break` before and after.
 - **Goldens:** those with a hard strike, by the audit.
+- **As built** (model 133, header tag 52, no format step; the known-wrong `ContactSpec.StrikeReach` off, the line's bit for bit over 70 strike flights):
+  - **The carve is held to its step as listed**, so at the hover it acts 1 ms and reaches 66 mm, not §1.4's 1.4 ms and 78 mm. Over the 60 flights of `--strike-rates` the whole arc's time would name another first station in 13 of 383 carves, all of them jams that break nothing: no outcome turns on it.
+  - **Only φ acts on the slap.** From any tip a break leaves, a quarter of the flap's period reaches the root (by the taper, 1.24 times the arm at the least at 14,000 rpm). A slap's set is judged at the same strength as its break.
+  - **A stone's φ** is taken at its static crush's time (the section's own at the least), as the hand has it, and its crush force and time follow.
+  - **The hub's load too.** The shaft takes a pass's impulse over the pass's contact time. A groove leaves passes of a microradian of arc and 0.2 mN·s, meganewtons over their own time. The false break at the apex used to bound them; now the hub takes them over the section's shear crossing at the least, §1.2's second correction.
+  - **The goldens hold no hard strike.** None moves.
 
 ### 1.9b The stones
 
