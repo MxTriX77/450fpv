@@ -498,7 +498,7 @@ namespace Fpv450.Sim.Contact
                         changed |= 1 << c;
                         continue;
                     }
-                    int set = Worst(blade, f, rc, ff, Steady, out double mf, out double limit);
+                    int set = Worst(blade, f, rc, ff, out double mf, out double limit);
                     ref double peak = ref _restPeak[c * _blades + b];
                     double from = DetMath.Max(limit, peak);
                     if (set < 0 || !(mf > from)) continue;
@@ -767,7 +767,8 @@ namespace Fpv450.Sim.Contact
                     }
                     else
                     {
-                        set = Worst(blade, f, rtip, peak, rec.LoadTime, out double moment, out double limit);
+                        // By the whole arm, as Breaks has it: a quarter of the flap's period reaches the root from any tip (the taper).
+                        set = Worst(blade, f * Rate(rec.LoadTime), rtip, peak, out double moment, out double limit);
                         if (set >= 0 && moment > limit)
                         {
                             phi = (moment - limit) / (_spec.PlasticShare * _stiff[set] * blade.ChordShare[set]);
@@ -1839,19 +1840,18 @@ namespace Fpv450.Sim.Contact
             return -1;
         }
 
-        // The station whose flatwise moment under a force at rtip for time s (Breaks's reach and rate) is the largest share of its
-        // strength; its moment and its proportional limit's moment.
-        int Worst(BladeState blade, double f, double rtip, double force, double time, out double moment, out double limit)
+        // The station whose flatwise moment under a force at rtip is the largest share of its strength; its moment and its
+        // proportional limit's moment.
+        int Worst(BladeState blade, double f, double rtip, double force, out double moment, out double limit)
         {
             int at = -1;
-            double worst = 0, flat = Reach(Station(rtip / _radius), time, _spreadFlat, _shearFlat);
-            f *= Rate(time);
+            double worst = 0;
             moment = limit = 0;
             for (int k = 0; k < _stations; k++)
             {
                 double x = _b.Stations[k] * _radius;
                 if (!(x < rtip) || !(blade.Inside(_b.Stations[k], _span) > 0)) continue;
-                double mf = _flat[k] * f * blade.ChordShare[k], mk = force * DetMath.Min(rtip - x, flat * _waveFlat[k]);
+                double mf = _flat[k] * f * blade.ChordShare[k], mk = force * (rtip - x);
                 if (!(mf > 0) || !(mk / mf > worst)) continue;
                 worst = mk / mf;
                 at = k;
