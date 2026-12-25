@@ -246,19 +246,20 @@ A load under the peak slows the rotor to a steady speed above it. A load over it
 - **A coil shorts** when T_mean + ΔT_hs ≥ the cut-through. ΔT_hs is the motor's hot-spot margin, drawn once a motor (§7).
 - **The motor fails** when the mean passes the cut-through, as now.
 - **Past the class rating** is logged once, as ageing, and changes nothing.
-- The shorted coil's loop, its drag and the fail's short are unchanged.
+- **After the short** the copper is without that coil's share, a twelfth of its heat, and the coil's loop gives part of it back: (Ke·ω)²·R_W/(n·(R_W² + X²)), n = 8 coils in the line, X = p·ω·L. At the failure that is 3.5 W at 79 A and 2,030 rpm, and 11.3 W at 60.1 A and 11,912 rpm (*derived*). The coil links its own whole flux, so Ke is the motor's before the short took its share. Model 124 used the reduced one, 16 % low in the loop's heat and drag; H corrects it (1.6b).
+- The fail's short is unchanged.
 
-| Case | A, rpm | Line: a coil at 220 °C | H: a coil shorts (margin 25 / 15 / 5 K) | Fails | Magnets 120 °C |
-|---|---|---|---|---|---|
-| The hump at stick 0.4, from 15 °C | 79.0, 2,030 | 10.2 s | 14.3 / 15.0 / 15.7 s | 16.1 s | 13.8 s |
-| The same, from a warm hover | | 3.9 s | 7.3 / 8.0 / 8.7 s | 9.0 s | 6.7 s |
-| The hump at the hover's command, warm | 87.3, 2,240 | 2.5 s | 4.2 / 4.6 / 5.0 s | 5.2 s | 5.5 s |
-| The hump at full command, warm | 178.4, 4,470 | 0.3 s | 0.5 / 0.5 / 0.5 s | 0.5 s | 1.6 s |
-| Milling dry crust at 0.1 m/s, the hover's command, cold | 52.7, 5,315 | 56.8 s | 77 / 81 / 85 s | 87 s | 39.4 s |
-| Milling at 0.3 m/s, the hover's command, cold | 78.0, 3,070 | 11.1 s | 15.6 / 16.3 / 17.1 s | 17.5 s | 14.5 s |
-| Milling at 0.1 m/s, full command, cold | 122.1, 10,235 | 1.6 s | 2.0 / 2.1 / 2.2 s | 2.3 s | 5.3 s |
-| Full throttle, static, cold | 60.1, 11,912 | 40.1 s | 57 / 60 / 63 s | 65 s | 30.4 s |
-| Full throttle, static, warm | | 24.8 s | 41 / 45 / 48 s | 50 s | 15.2 s |
+| Case | A, rpm | Line: a coil at 220 °C | H: a coil shorts (margin 25 / 15 / 5 K) | H: the motor fails (margin 25 / 15 / 5 K) | The mean at 300 °C, no coil shorted | Magnets 120 °C |
+|---|---|---|---|---|---|---|
+| The hump at stick 0.4, from 15 °C | 79.0, 2,030 | 10.2 s | 14.3 / 15.0 / 15.7 s | 17.2 / 16.9 / 16.5 s | 16.1 s | 13.8 s |
+| The same, from a warm hover | | 3.9 s | 7.3 / 8.0 / 8.7 s | 10.1 / 9.8 / 9.4 s | 9.0 s | 6.7 s |
+| The hump at the hover's command, warm | 87.3, 2,240 | 2.5 s | 4.2 / 4.6 / 5.0 s | 5.7 / 5.6 / 5.4 s | 5.2 s | 5.5 s |
+| The hump at full command, warm | 178.4, 4,470 | 0.3 s | 0.5 / 0.5 / 0.5 s | 0.5 / 0.5 / 0.5 s | 0.5 s | 1.6 s |
+| Milling dry crust at 0.1 m/s, the hover's command, cold | 52.7, 5,315 | 56.8 s | 77 / 81 / 85 s | 91 / 90 / 89 s | 87 s | 39.4 s |
+| Milling at 0.3 m/s, the hover's command, cold | 78.0, 3,070 | 11.1 s | 15.6 / 16.3 / 17.1 s | 18.6 / 18.3 / 17.9 s | 17.5 s | 14.5 s |
+| Milling at 0.1 m/s, full command, cold | 122.1, 10,235 | 1.6 s | 2.0 / 2.1 / 2.2 s | 2.3 / 2.3 / 2.3 s | 2.3 s | 5.3 s |
+| Full throttle, static, cold | 60.1, 11,912 | 40.1 s | 57 / 60 / 63 s | 68 / 68 / 67 s | 65 s | 30.4 s |
+| Full throttle, static, warm | | 24.8 s | 41 / 45 / 48 s | 53 / 53 / 52 s | 50 s | 15.2 s |
 
 (*derived*: the two nodes at a held current and speed; the magnets' and the copper's feedback on the current left out.)
 
@@ -286,7 +287,7 @@ A load under the peak slows the rotor to a steady speed above it. A load over it
 **The answer:**
 
 1. **Never a fault.** The first 10 s (72 → 61 A) are inside 80 A for 10 s. After that the current sits at the continuous figure.
-2. **Not sustainable without end: heat limits it.** The first limit is the motor's, not the ESC's. From a warm hover the magnets pass 120 °C at 15 s, a coil shorts at 41–48 s and the motor fails at 50 s (a coil at 25 s by the line's rule; §5.2). The makers print 64.37 A as a 3115's peak and 81 A for 9 s.
+2. **Not sustainable without end: heat limits it.** The first limit is the motor's, not the ESC's. From a warm hover the magnets pass 120 °C at 15 s, a coil shorts at 41–48 s and the motor fails at 52–53 s (a coil at 25 s by the line's rule; §5.2). The makers print 64.37 A as a 3115's peak and 81 A for 9 s.
 3. **The board next** (*assumed* FETs; no part number is published). All four channels at 60 A put 58–76 W into a 23.5 g board that the wash and the leads cool by about 0.38 W/K. It reaches the firmware's 140 °C in 41 s at the middle guess (1.5 mΩ a FET, 0.7 J/(g·K)), and in 15–106 s across 1.0–2.5 mΩ and 0.5–0.9 J/(g·K).
 4. **The pack:** 60 A a cell is the P50B's continuous rating (*published*). It warms 38 K in a minute.
 5. **In the air it is less.** Climbing, the prop unloads and the current falls. No punch of this drone lasts 15 s: at T/W 2.5 it is past 30 m/s in 3 s (*derived*, no drag).
@@ -337,7 +338,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 ### 1.6b H
 
 - **The law:** §5.2. `insulation_rating_c` no longer shorts a coil; the short is at the cut-through less the motor's drawn margin.
-- **Tests** (`HeatTests`, literals from the hand's §5): at 79.0 A and 2,030 rpm from 15 °C a coil shorts at 14.3–15.7 s across the margin's bounds and the motor fails at 16.1 s; nothing fails at the class rating; the draw is logged and bounded. The known-wrong (a switch): the line's short at 220 °C, 10.2 s.
+- **Tests** (`HeatTests`, literals from the hand's §5): at 79.0 A and 2,030 rpm from 15 °C a coil shorts at 14.3–15.7 s across the margin's bounds and the motor fails at 17.2–16.5 s (16.1 s is the mean's time with no coil shorted); nothing fails at the class rating; the draw is logged and bounded. The known-wrong (a switch): the line's short at 220 °C, 10.2 s.
 - **`fb` proof:** `--grind` before and after (the shorts' times).
 - **Goldens:** none expected to move (no golden reaches 220 °C); the header pins do.
 
@@ -405,7 +406,7 @@ python tools/flightbench/handcalc/w27_grinding.py     # exit 0; key lines:
         20      136.8       0.413 / 0.598               0.056 / 0.081           5.16 /    7.5
     20 mm: 0.5 J of crush and 70 J of fling a pass against the rotor's 26.5 J: it stops in the first pass
     dry_crust    20 mm 0.10 m/s  0.449   0.060    5315   52.7    44.9       125        43 % of the hover's
-    the grind's most, command 0.405                79.0    2030      287      3.9      7.3 /    8.0 /    8.7      9.0      6.7
+    the grind's most, command 0.405                79.0    2030      287      3.9      7.3 /    8.0 /    8.7     10.1 /    9.8 /    9.4      9.0      6.7
      0.0      72.1     21.30     15.0     100.0 %
     10.0      61.3     19.22     21.4      96.4 %
 

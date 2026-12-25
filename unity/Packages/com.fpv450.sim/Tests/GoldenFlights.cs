@@ -3111,14 +3111,14 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of LogFormat.StepSize:
         /// Model124Layout and every older one) flies two blades a prop, so each kept audit stays bit for bit; the current pins fly
-        /// drone.json's three over the whole record. The audit of model 125 against 124 is
+        /// drone.json's three over the whole record. The audit of model 126 against 124 is
         /// GoldenFlightTests.WithTheTwoBladeSheetEachGoldenIsModel124s.</summary>
         public static void Model124Sheet(FlightSetup setup, int layout)
         {
             if (layout < LogFormat.StepSize) WithTheTwoBladeSheet(setup);
         }
 
-        /// <summary>Model 124's two-blade sheet in place of drone.json's three blades (the known-wrong of model 125): two blades a prop
+        /// <summary>Model 124's two-blade sheet in place of drone.json's three blades (the known-wrong of model 126): two blades a prop
         /// in the damaged rotor, the strikes, the resting blades, the pitch draws and the flapping, model 119's 16 g prop's sections on
         /// the 4.5-inch helix and APC's fit of α_L0 and c_d0 (RotorFlappingSpec's own). The flapping's and the interference's chords go
         /// back to the law in code that every model to 124 flew, on any drone's file; an older drone's file keeps its own two

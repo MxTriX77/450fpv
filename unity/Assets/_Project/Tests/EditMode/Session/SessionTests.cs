@@ -612,7 +612,7 @@ namespace Fpv450.Tests.Session
         /// first 3608 bytes (model 123's record) the records are 0xED6561BADFBE170A, the line's own flight, so the cells are the whole
         /// move; that log replayed bit for bit (3041 steps, 63 events, 78 loose-piece records). On the cells the log replays headless
         /// bit for bit (3041 steps, 63 events, 72 loose-piece records).
-        /// Model 125 (w27-pilot-flight 1.3d's second part, the blade sheet on three blades, format 76's 3912-byte record, on the
+        /// Model 126 (w27-pilot-flight 1.3d's second part, the blade sheet on three blades, format 76's 3912-byte record, on the
         /// battery's 124; was 0x0C09C0253AE89196): 0x43F4C16E1CC12721 (the headless twin), audited on a temporary switch (not kept):
         /// with model 124's two-blade sheet (GoldenFlights.WithTheTwoBladeSheet) and each step record hashed over its first 3656 bytes
         /// (model 124's record) the records are 0x0C09C0253AE89196, the line's own flight, so the sheet is the whole move; both logs
@@ -1842,7 +1842,7 @@ namespace Fpv450.Tests.Session
         // the summary lists each blade's damage, worded by FlightSummary.Describe. (Pressed 1 mm into the face from rest, the
         // idle's spin-up grinds and jams the rotor instead. From model 64 a 1 mm graze leaves 0.966 R and too little push:
         // the drone drifts 1.4 mm towards the wall in the 400 ms. At 2 mm the push wins from throttle 0.58 to 0.66, 1.4 to
-        // 3.7 mm off; at 1.5 mm only to 0.62. Model 125's three blades end in letter T's point: 2 mm in, the face meets 1.15 mm² of
+        // 3.7 mm off; at 1.5 mm only to 0.62. Model 126's three blades end in letter T's point: 2 mm in, the face meets 1.15 mm² of
         // nylon, 129 N, against the two-blade tip's 637, and the push loses at 0.62; 5 mm in it meets 4.2 mm², 471 N, thrice a turn
         // against twice, and wins from 0.58 to 0.66, 12 to 31 mm off.) The log replays bit for bit with the repository's files
         // (tools/replay's defaults), and R's restart flies whole props on its own draws.

@@ -208,7 +208,7 @@ There is nothing to hold the sheet to: neither HQProp nor anyone else publishes 
 - a scan of the prop (a purchase, the pilot's or the orchestrator's call);
 - the sheet fitted to these tables (a fit, which validates nothing).
 
-**What `w27-pilot-flight` 1.3d's second part flies (model 125):** the third, on the drawn blade. The chord is letter T's planform (measured, ±20 %), the angle the prop's 5-inch helix (published), and α_L0 −7.37° and c_d0 0.066 are fitted to section 7.3's static thrust and torque at 9,000 rpm (`tools/flightbench/handcalc/blade_sheet3.py`). It validates nothing, and it fails section 9's inflow shape:
+**What `w27-pilot-flight` 1.3d's second part flies (model 126):** the third, on the drawn blade. The chord is letter T's planform (measured, ±20 %), the angle the prop's 5-inch helix (published), and α_L0 −7.37° and c_d0 0.066 are fitted to section 7.3's static thrust and torque at 9,000 rpm (`tools/flightbench/handcalc/blade_sheet3.py`). It validates nothing, and it fails section 9's inflow shape:
 
 | J | Table | Elements, uniform inflow (flown) | Elements, annular inflow with a tip loss |
 |---|---|---|---|
@@ -331,7 +331,7 @@ aero-validation prop: 23 asserted, 21 pass, 2 fail; 2 known-wrong, 2 fail as the
 | Row | Proposed resolution | By |
 |---|---|---|
 | LA-001 (the flown table is not the drone's prop) | **built** from a measured three-blade 10 × 5 (model 121). Static C_T **validated to 80 % throttle** by Hobbywing's rows (within 2.7 %); the top two rows, past the flown range, fail by 0.15 and 1.31 points of margin (section 10). κ and the inflow ratios: built, not validated (no data) | 1.3d (done); the top end stays open |
-| LA-002 (the blade sheet) | **built, not validated** (model 125): letter T's planform on three blades, fitted to the static point; its axial ratio misses the table by up to 0.077 (section 8) | 1.3d (done); `w26-aero-validation` 1.5 |
+| LA-002 (the blade sheet) | **built, not validated** (model 126): letter T's planform on three blades, fitted to the static point; its axial ratio misses the table by up to 0.077 (section 8) | 1.3d (done); `w26-aero-validation` 1.5 |
 
 ## 12. What has no data
 

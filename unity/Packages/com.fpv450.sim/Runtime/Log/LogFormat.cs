@@ -332,7 +332,7 @@ namespace Fpv450.Sim.Log
         ///    whole and FlightSetup.StartPackTemperature; written only for packs with the block). The events, the end block, the close
         ///    block and every other header entry are 74's, so this build still reads and replays a format-74 log over its 3608-byte
         ///    record (Format74StepFields, Model123StepSize), and a format-73, 72 or 69 one over its 3536 bytes.
-        /// 76: w27-pilot-flight 1.3d's second part, three blades a prop (model 125, on 75; provisional until it lands): after 75's 3656
+        /// 76: w27-pilot-flight 1.3d's second part, three blades a prop (model 126, on 75; provisional until it lands): after 75's 3656
         ///    bytes each rotor's third blade: its strike slot (blade_strike.<corner>.2, 48 bytes each) and, for a resting prop, its load
         ///    and its deflection (blade_load_2, blade_bend_2; 256 bytes, 3912 in all; zero on a two-blade prop). The slots of blades 0
         ///    and 1 stay where 26 put them. The header, the events, the end block and the close block are 75's, so this build still reads
@@ -1252,7 +1252,16 @@ namespace Fpv450.Sim.Log
         ///    the air's) starts it. Design 2.4's provisional numbers until task 1.3. The state (6 doubles) is in the record (format
         ///    75) and the cell blocks in the header's battery entry (48); packs without the block fly 123's n_s·OCV behind n_s·R/n_p
         ///    bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123), and every powered golden on drone.json moves.
-        /// 125: the blade sheet on three blades (w27-pilot-flight 1.3d's second part, D-174, on 124; provisional until it lands).
+        /// 125: a coil shorts at its hot spot's cut-through (w27-pilot-flight 1.6b, w27-grinding 5.2, D-184, on 124).
+        ///    The windings past the wire's class rating (220 °C, the temperature of a 20,000-hour life) log MotorDamaged band 11 once
+        ///    (A their mean, B the rating, °C) and change nothing, where model 124 shorted a coil there. A coil shorts where the
+        ///    windings' mean plus the motor's hot-spot margin passes the enamel's cut-through (300 °C, band 6: B the mean it shorts at),
+        ///    the margin uniform in 5-25 K, drawn once a motor at the start (stream motor.winding_hot_spot); the motor fails where the
+        ///    mean passes the cut-through, as before. The shorted coil's loop is driven by its own whole flux: its EMF is the motor's Ke
+        ///    before the short's share over the line's coils, where model 124 took the Ke less that share (its heat and drag 16 % low).
+        ///    Logged as ContactSpec.HotSpotShort with the margin's bounds in its own header
+        ///    entry (50); a log without it flew 124's short and loop. A flight whose windings stay under 220 °C steps as 124 did.
+        /// 126: the blade sheet on three blades (w27-pilot-flight 1.3d's second part, D-174, on 125; provisional until it lands).
         ///    drone.json's props.blade is the HQ1050-3's three blades and hub at the flown prop's 23.3 g (letter T's planform, w27 1.3c;
         ///    the two-blade sheet's own 16 g is gone), its helix the prop's 5-inch pitch (4.5 before), its sections' zero-lift angle
         ///    −7.37° and c_d0 0.066 fitted by p7c-wind 1.6's rule to model 121's static thrust and torque (−6.3° and 0.049, APC's
@@ -1260,9 +1269,9 @@ namespace Fpv450.Sim.Log
         ///    sweeps (three passes a turn), the resting blades (32 more shapes), the line's rotor cuts and the lens's shade; the flapping
         ///    and the interference read the sheet's chord where they flew model 119's two-blade law. Each rotor's third blade has its
         ///    strike slot and its rest load in the record (format 76); the header has no new entry. The props' tables, and so the
-        ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 124.
+        ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 125.
         /// </summary>
-        public const int ModelVersion = 125;
+        public const int ModelVersion = 126;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

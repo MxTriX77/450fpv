@@ -74,7 +74,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A grind's heat fails a winding at its cut-through
 - **WHEN** a motor draws 79.0 A at 2,030 rpm from the air's 15 °C
-- **THEN** a coil shorts at 14.3–15.7 s across the hot-spot margin's 25 to 5 K, the motor fails at 16.1 s, and nothing fails at 220 °C. Model 124 shorts a coil there at 10.2 s, which is the known-wrong
+- **THEN** a coil shorts at 14.3–15.7 s across the hot-spot margin's 25 to 5 K, the motor fails at 17.2–16.5 s across the same margins (16.1 s is when the windings' mean passes the cut-through with no coil shorted), and nothing fails at 220 °C. Model 124 shorts a coil there at 10.2 s, which is the known-wrong
 
 ### Requirement: A broken blade loads its bearings
 The rotor's unbalance pull SHALL load its motor's bearings through the brinell law and their fatigue life (design B).

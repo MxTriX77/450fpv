@@ -16,7 +16,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - [x] **1.3c [asset-artist] The drawn props, three blades**, from 1.3a's sheet: the generator's params, the review sheet, and the physics metadata authored with them. D01's twist was drawn on `props.pitch_m` 4.5 inches; 1.3d's 5 inches turns a section 1.2° at 0.75 R, so D01 is rebuilt once (the flight draws the sheet itself, `PropView`).
   - [x] **1.3d [physics-engineer] The plant built:**
     - [x] `w26-aero-validation` 1.1, 1.2, 1.4, 1.7 and 1.8 on 1.3b's rows, ticked there (part 1, model 121);
-    - [x] the blade count 3 in the blade sheet, flapping, damage and strikes (part 2, model 125, format 76):
+    - [x] the blade count 3 in the blade sheet, flapping, damage and strikes (part 2, model 126, format 76):
       - `props.blade` on the prop's 5-inch helix, its sections fitted to the tables' static point (`zero_lift_angle_rad` −0.1286, `profile_drag` 0.066: `tools/flightbench/handcalc/blade_sheet3.py`); `BuildFlapping` and `BuildInterference` read its chord;
       - `BladeStrikes` holds three slots a rotor (two let a prop's third blade write in the next prop's first), and the record each rotor's third blade's strikes and rest load;
       - the known-wrong `GoldenFlights.WithTheTwoBladeSheet`: with it every golden is the line's model 124 bit for bit;
@@ -37,10 +37,11 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - The firmware's modes a rotor (start, run, off, stopped), its duty limits by speed, three or four failed starts, then stopped until a disarm; both families behind `esc_disarm`.
     - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `drone.json` `motors[].esc_*`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test).
     - **Proof:** `PropDamageTests.AStalledMotorDrawsTheLowRpmLimit` off known-red, re-pinned to the start's current by hand; `EscProtectionTests`; `fb --grind-one dry_crust 0.4 1 10`, `--grind-one asphalt 0.4 1 10`, `--aero-validation motor-prop` and `--liftoff-yaw` before and after; every powered golden audited (the start, and each spin-up below 4,961 rpm).
-  - [ ] **1.6b [physics-engineer] A coil shorts at its hot spot's cut-through** (the note's section 5.2). Runs beside 1.6a, 1.3d part 2 and 1.9. Held back if the orchestrator keeps the line's rule.
+  - [x] **1.6b [physics-engineer] A coil shorts at its hot spot's cut-through** (the note's section 5.2). Runs beside 1.6a, 1.3d part 2 and 1.9. Held back if the orchestrator keeps the line's rule.
     - The class rating (220 °C) shorts nothing; a coil shorts where the windings' mean plus the motor's drawn margin (`motor.winding_hot_spot`, 5–25 K) passes the cut-through.
     - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
     - **Proof:** `HeatTests` on the hand's times; `fb --grind` before and after.
+    - **Outcome** (model 125 on the line's 124, header tag 50; the known-wrong `ContactSpec.HotSpotShort`): the shorts and the failures after them are the hand's; the shorted coil's loop is driven by its own whole flux (model 124's was 16 % low). `fb --grind`'s 36 runs short 40 coils (60 before) and fail 40 motors by heat (44); no flight golden moves.
   - [ ] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
     - A resting blade's pairs on a soil, capped by the table's tip law over the blade's plan, the excess kept as the pair's slack; the soil's cut across the blade's motion.
     - **Files:** `Contact/ContactModel.cs`, `Contact/ContactSpec.cs`, `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs`.

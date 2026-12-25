@@ -226,7 +226,7 @@ namespace Fpv450.Sim.Tests
 
         // The spec's "Leaves in a crown": a disc driven through a crown's leaves at 2 m/s pays their fling at its rim, within 10 %
         // of the hand calculation; the rear discs in the front ones' track meet less; nothing refused in the steps' buffers.
-        // Re-derived for model 125 (w27-pilot-flight 1.3d): 6.88 J against the strip's 6.95 (0.99); the tip alone, the hand before,
+        // Re-derived for model 126 (w27-pilot-flight 1.3d): 6.88 J against the strip's 6.95 (0.99); the tip alone, the hand before,
         // gives 5.79 (1.19), and on the two-blade sheet both give 10.2 for 9.23 (0.90). It holds at this speed, not at every one:
         // the model takes a leaf at its cells' samples, not at the pass's advance, and on three blades it reads 1.10 of the strip
         // at 1 m/s and 0.87 at 4 m/s.

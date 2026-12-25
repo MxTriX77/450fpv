@@ -31,8 +31,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.Tunnels, Is.Zero);
         }
 
-        // Held there: the first motor fails by heat (MotorHealth: its windings past the insulation's 220 °C rating short a coil, past
-        // the enamel's 300 °C breakdown it fails) a minute or two after full throttle, with no blade having met the floor before.
+        // Held there: the first motor fails by heat (MotorHealth: a coil shorts where its hot spot passes the enamel's 300 °C
+        // cut-through, and where the windings' mean passes it the motor fails) a minute or two after full throttle, with no blade
+        // having met the floor before.
         [Test]
         public void PinnedAtFullThrottleAMotorFailsByHeat()
         {

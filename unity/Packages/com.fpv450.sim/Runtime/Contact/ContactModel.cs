@@ -872,7 +872,7 @@ namespace Fpv450.Sim.Contact
             for (int i = 0; i < _bellOf.Length; i++) _bellOf[i] = -1;
             for (int c = 0; c < 4; c++) _bellOf[_bells.Shape(c)] = c;
             // The motors' heat and dirt (p7f-damage 1.6b): stepped by the bells' Finish, fed by their scrapes and the strikes' carves.
-            if (_spec.MotorHeat) _health = _bells.Health = new MotorHealth(_spec, propulsion, _bells);
+            if (_spec.MotorHeat) _health = _bells.Health = new MotorHealth(_spec, propulsion, _bells, random);
             // The shafts and bearings (p7f-damage 1.6): the bells' and the resting blades' loads, the strikes' (PropStrikes).
             if (!_spec.MotorShaft || spec.Rotor == null) return;
             _shafts = new MotorShaft(_spec, propulsion, spec, _bells, random);

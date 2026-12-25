@@ -611,7 +611,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.TumbleHash), "tumble without: the pin");
         }
 
-        // w27-pilot-flight 1.3d's second part's audit (model 125, D-174: the blade sheet on three blades): with model 124's two-blade
+        // w27-pilot-flight 1.3d's second part's audit (model 126, D-174: the blade sheet on three blades): with model 124's two-blade
         // sheet (GoldenFlights.WithTheTwoBladeSheet, flown over every record short of 125's) each golden over model 124's record is the
         // line's own model-124 run at 8316370d, every record and event, so the sheet is the whole move; with drone.json's three blades
         // each flies another flight, but the tumble, which flies no rotor and carries the same 23.3 g props: over model 124's record it
