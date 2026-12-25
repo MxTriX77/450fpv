@@ -94,7 +94,7 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # PropDamageTests.AStalledMotorDrawsTheLowRpmLimit (a rotor its bell holds at rest draws the start's 5.1 A at most, 4.9 on average; 103.8 A on
 # the unprotected ESC, the known-wrong it now flies beside).
 # Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
-# P26 and D-083, the pilot's own words, waiting for 1.6c and 1.6d (a blade that bears on soil, a rotor that mills its groove): upside down on the
+# P26 and D-083, the pilot's own words, restated by D-186 and owned by 1.9e (the ESC loses a jammed rotor only when its own timing says so): upside down on the
 # dirt track with the throttle held, no motor fails in 30 s (at least 2 expected). The drone lies on two bells and its payload (45.5 N, the
 # low hubs 4 mm up; no blade bears a load at rest). Dirt packs the left bells' gaps before they start (2.43 N.m of drag against the
 # start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
@@ -123,12 +123,12 @@ Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
 # so over 8 seeds the first blade breaks 7-96 ms in and the shortest is 17.0 mm at 20 mm (over 101.6 expected); most rotors then turn
 # free at about 10,000 rpm and 2 A (dry crust 5,417 rpm and 51.6 A expected, sod 5,755 and 47.8, within 10 %). It proves that the groove
 # and the ESC alone give no grind on real ground.
-Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5417,51.6d)
-Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("meadow_sod",5755,47.8d)
-# Red where 1.6c and 1.6d meet (model 129; green on 1.6c's 128 and on the groove without 1.6c), owner 1.9a: only the test's known-wrong
-# arm, the freewheeling ESCs, which asks for a carving pass. All four rotors break or stop on the track's 11 mm stones at their first
-# touch of the soil (6 stones, 3 breaks, 7.5 J), so 0 soil passes come through, against 3 on 128. The flown drone's own arm holds.
-Fpv450.Sim.Tests.StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,True)
+# 1.6d's second fix round (the fling where the soil is cut): the same red under the corrected hand's names, 5,116 rpm and 55.0 A, 5,497 and 50.7.
+Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5116,55.0d)
+Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("meadow_sod",5497,50.7d)
+# Off the list with 1.6d's second fix round (the memory of what is cut): StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,True), red
+# where 1.6c met the first-built groove (0 soil passes came through its known-wrong arm, the freewheeling ESCs: 6 stones, 3 breaks). With a
+# pass paying its blade's own solid, 2 soil passes come through there (3 stones, 2 breaks, 6.78 J; 3 passes on 128), which is all the arm asks.
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.
