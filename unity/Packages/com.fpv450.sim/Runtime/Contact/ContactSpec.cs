@@ -381,6 +381,16 @@ namespace Fpv450.Sim.Contact
         /// +97 % at 150 /s, long-glass PA6-GF30, Khapra et al. 2024).</summary>
         public double RateSlope = 0.11, RateCap = 2;
 
+        /// <summary>
+        /// A hard face past a blade's tip pushes the drone by what the pass takes from the rotor (w27-pilot-flight 1.9c, PropStrikes.Pass):
+        /// the rotor's lost momentum over the radius the face's force acts at (where it meets a blade it stops, never inside the blade's
+        /// root; the tip of one that slides over it), a push along the face's normal whose friction there is at most that momentum, and
+        /// nothing about the rotor's axis, which its bearing cannot pass. On for every flight; off only for the known-wrong and the kept
+        /// audits against model 133, where a meeting 0.09 mm from the axis took 0.67 J's momentum over that lever: 101.87 N·s into the
+        /// drone. The header records it in the wall's entry (tag 53); a log without it flew model 133's.
+        /// </summary>
+        public bool StrikeLever = true;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>

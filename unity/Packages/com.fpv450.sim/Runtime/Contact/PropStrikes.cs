@@ -67,7 +67,9 @@ namespace Fpv450.Sim.Contact
     /// - The body takes the rotor's lost angular momentum ΔL = J·(ω − ω') as the reaction −s·ΔL about its axis (s Propulsion's
     ///   reaction sign), the face's tangential impulse ΔL/r_c at the meeting point against the blade's motion, and the face's
     ///   push: along n for a hard face (F_n·t_c), along the axis for a carve (the tangential impulse × cot θ: the pitched face's
-    ///   pressure). A broken piece leaves with its own momentum: the rotor's J falls by its share at the next step
+    ///   pressure). At a hard face past the tip (ContactSpec.StrikeLever, w27-pilot-flight 1.9c) r_c is where the face's force is: r_m for a
+    ///   blade it stops, never inside the root, and r_tip for one that slides over it; its push is held to the one whose friction at r_c
+    ///   is ΔL, and the reaction is what leaves the body no moment about the rotor's axis. A broken piece leaves with its own momentum: the rotor's J falls by its share at the next step
     ///   (Propulsion.Rebuild) and its speed does not, so its kinetic energy is not taken twice.
     /// - The step's strikes go to FlightState.BladeStrikes (kind Shape) and the log (BladeStrike, BladeDamaged, RotorJammed);
     ///   the damaged rotors are rebuilt, so their coefficients change from the next step.
@@ -575,6 +577,7 @@ namespace Fpv450.Sim.Contact
             int broke = -1, set = -1;
             double phi = 0, wear = 0;
             bool crushPast = false; // a crush back to a face past the tip: its push acts over α, every other pass's over 2α
+            bool lever = _spec.StrikeLever && hard && !inside; // the face pushes by what the pass takes from the rotor (the impulses, below)
             // A face past the tip (design 11's addendum): the slab's depth past it at the hub along n, d0 (−r_m·sin γ while the hub's
             // slab is clear of it, BladeCut's depth once it is in), and its in-plane slope sin γ along the meeting's direction: the
             // slab is past the face beyond the chord x_m = −d0/sin γ (r_m; −∞ for a face parallel to the disc, clamped at the far rim).
@@ -732,6 +735,7 @@ namespace Fpv450.Sim.Contact
             else if (!inside)
             {
                 // A hard face past the tip: bend over it or crush back to it.
+                if (lever && !(rin < rtip)) return false; // crushed back to its root, the hub has no blade left there to meet it
                 alpha = faces ? Half(rm, d0, slope, rtip) : DetMath.Acos(rm / rtip);
                 DetMath.SinCos(alpha, out double sa, out double ca);
                 double along = slope, tilt = rec.Tilt, depth = faces && !(rm > 0) ? d0 + rtip * along : (rtip - rm) * along;
@@ -752,6 +756,7 @@ namespace Fpv450.Sim.Contact
                 {
                     // Bend: the slap, then the slide and its wear.
                     mode = StrikeMode.Wear;
+                    if (lever) rc = rtip;
                     int kt = Station(DetMath.Max(rin, rtip - 1e-9) / R);
                     // The slap rises over a quarter of the tip's flap period, π/(2·√(k_f/m_tip)).
                     rec.LoadTime = Pi / (2 * DetMath.Sqrt(kf / mtip));
@@ -789,6 +794,7 @@ namespace Fpv450.Sim.Contact
                     // Crush back to the face; the face's force on the blade breaks a section first where it can.
                     mode = StrikeMode.Crush;
                     crushPast = true;
+                    if (lever) rc = rin;
                     double slide = rtip * alpha;
                     work = pressed * Volume(blade, rin, rtip) + mu * fcrush * slide;
                     rec.Friction = mu * fcrush * slide;
@@ -892,12 +898,22 @@ namespace Fpv450.Sim.Contact
                 DetMath.SinCos(alpha, out double sk, out _);
                 kappa = sk / alpha;
             }
-            double lost = J * (omega - after), tangential = rc > 0 ? lost * kappa / rc : 0;
-            Double3 external = motion * -tangential + nrm * (pushN * share)
+            double lost = J * (omega - after), tangential = rc > 0 ? lost * kappa / rc : 0, push = pushN * share;
+            Double3 where = m.Point;
+            if (lever)
+            {
+                // The rotor drives its blade into a hard face: the push along n is one whose friction, μ·push at r_c, the rotor's lost momentum
+                // pays for. A blade sliding over the face has it at its tip, sin α/α of r_tip out along the meeting on the arc's mean.
+                if (mu * push * rc > lost) push = lost / (mu * rc);
+                if (!crushPast) where = where + dir * (rtip * kappa - rm);
+            }
+            Double3 external = motion * -tangential + nrm * push
                 + axis * (double.IsNaN(cot) ? axial * share : tangential * cot);
             Double3 reaction = new Double3(0, -s * lost, 0);
+            // The shaft's bearing passes the body no moment about its axis: whatever the impulse has there turned the rotor.
+            if (lever) reaction = new Double3(0, -Double3.Cross(now.Attitude.InverseRotate(where - hub), now.Attitude.InverseRotate(external)).Y, 0);
             impulse = impulse + external;
-            angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(m.Point - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
+            angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(where - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
             now.RotorSpeed[c] = after;
             if (jam)
                 Hold(ref now, c, b, mode == StrikeMode.Carve ? psi - alpha + alpha * share
@@ -963,7 +979,7 @@ namespace Fpv450.Sim.Contact
             {
                 FlightEvent cause = new FlightEvent { Object = obj, Shape = shape, Material = material, Surface = surface, Point = m.Point };
                 double peak = broke >= 0 && rec.Margin > 1 ? rec.PeakForce / rec.Margin : rec.PeakForce, crossing = _spec.StrikeReach ? _shearEdge[Station(rc / R)] : 0;
-                shafts.Strike(c, now.Attitude.InverseRotate(m.Point - now.Position), now.Attitude.InverseRotate(external),
+                shafts.Strike(c, now.Attitude.InverseRotate(where - now.Position), now.Attitude.InverseRotate(external),
                     DetMath.Max(Contact(crushPast ? alpha : 2 * alpha, omega), crossing), peak, DetMath.Abs(lost), Wrap(psi - TwoPi * b / _blades), omega, events, cause);
             }
             Slot(ref now, c, b, material, used, external.Length(), rin);
