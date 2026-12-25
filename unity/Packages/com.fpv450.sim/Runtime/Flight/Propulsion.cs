@@ -367,7 +367,7 @@ namespace Fpv450.Sim.Flight
                 _hub[i] = m.Position;
                 _limit[i] = m.EscCurrentLimit;
                 _limitVolts[i] = m.EscCurrentLimit * resistance;
-                EscRules(m.EscDisarm, _polePairs[i], out _runExitSpeed[i], out _stopCountExit[i], out _brakeAt[i]);
+                EscRules(m.EscDisarm, spec.Esc, _polePairs[i], out _runExitSpeed[i], out _stopCountExit[i], out _brakeAt[i]);
                 if (spec.Esc != null) _minimumSpeed[i] = spec.Esc.MinimumErpm / _polePairs[i] * (TwoPi / 60);
                 _periodTicks[i] = 4 * TwoPi / (6 * _polePairs[i]) / CommutationTick;
                 if (draws == null) continue;
@@ -1158,13 +1158,15 @@ namespace Fpv450.Sim.Flight
         }
 
         // An ESC's disarm rules (the constants above): the run loop's minimum mechanical speed (rad/s), the stop counter's
-        // exit and brake on stop's FETs (s after the disarm), +∞ where its firmware has none.
-        static void EscRules(EscDisarm rule, double polePairs, out double exitSpeed, out double countExit, out double brakeAt)
+        // exit and brake on stop's FETs (s after the disarm), +∞ where its firmware has none. Without a firmware's values (models 42 to
+        // 126) the speed is the sources' comments', 1,220 eRPM on BLHeli_S and 1,330 on Bluejay.
+        static void EscRules(EscDisarm rule, EscFirmware esc, double polePairs, out double exitSpeed, out double countExit, out double brakeAt)
         {
             bool blheli = rule == EscDisarm.BlheliS || rule == EscDisarm.BlheliSBrakeOnStop;
             bool brake = rule == EscDisarm.BlheliSBrakeOnStop || rule == EscDisarm.BluejayBrakeOnStop;
             double tick = blheli ? BlheliSTick : BluejayTick;
-            exitSpeed = rule == EscDisarm.Freewheel ? double.PositiveInfinity : EscFirmware.RunMinimumErpm / polePairs * (TwoPi / 60);
+            exitSpeed = rule == EscDisarm.Freewheel ? double.PositiveInfinity
+                : (esc != null ? esc.MinimumErpm : blheli ? 1220 : 1330) / polePairs * (TwoPi / 60);
             countExit = brake ? (BrakeStopTicks - TickPhase) * tick
                 : rule == EscDisarm.BlheliS ? (BlheliSStopTicks - TickPhase) * tick : double.PositiveInfinity;
             brakeAt = !brake ? double.PositiveInfinity : blheli ? countExit + BlheliSBrakeWait : countExit;

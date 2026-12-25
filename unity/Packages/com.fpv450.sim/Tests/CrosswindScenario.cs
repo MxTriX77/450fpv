@@ -71,8 +71,7 @@ namespace Fpv450.Sim.Tests
         /// one that begins in the air with its rotors at rest, and one that flies from the ground on a script timed from the arm. The
         /// pilot's ESC takes 0.75 s from the arm to the idle (EscProtectionTests), so the first would fall 2.7 m and tip before it flew,
         /// which no pilot's flight does, and the second would run behind its own path. Each tests its own law as before 1.6a, and NOT the
-        /// flown ESC: bit for bit but for two things, a disarm's run loop, which ends at the register's 1,302 eRPM (EscFirmware.
-        /// RunMinimumErpm; model 126's 1,220), and LandingScenarios' approach throttle, which ContactScenarios.Land finds on the flown ESC.
+        /// flown ESC: bit for bit, but for LandingScenarios' approach throttle, which ContactScenarios.Land finds on the flown ESC.
         /// It gives drone.json's Bluejay model 126's disarm rule, BLHeli_S's: a scenario that names a family of its own names it after.
         /// This one name finds them all, for the unit that starts a flight with its rotors turning.
         /// </summary>
