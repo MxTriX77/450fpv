@@ -32,7 +32,7 @@ D-048's rule stands: the signal is the pilot's FC profile's 3.00 V a cell on the
 | The warning sets, under full throttle | at 13 % and below | 11 % | **33 %** |
 | The empty pack (the cut-off) | 0.94 | 0.95 | **1.09** |
 
-The same hand that gives the new numbers gives D-048's on its own plant (11 % against "about 13", 3.08 V against 3.09, 0.95 against 0.94), so the move is the plant's. The three-blade prop takes 1.5 times the current for 1.1 times the thrust at full throttle, so the bus sags further at every charge, and its thrust at a low voltage is higher.
+The same hand that gives the new numbers gives D-048's on its own plant (11 % against "about 13", 3.08 V against 3.09, 0.95 against 0.94), so the move is the plant's. The three-blade prop takes 1.5 times the current for 1.2 times the thrust at full throttle, so the bus sags further at every charge, and its thrust at a low voltage is higher.
 
 ### 1.2 Full throttle on a held body, the tests' fixture
 
