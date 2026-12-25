@@ -669,7 +669,7 @@ namespace Fpv450.Sim.Contact
             // Each part its link meets moves it out (a few passes, so a stem between two parts settles where it can); the moves
             // summed per part.
             int hits = 0;
-            Link(k, len, bx, bz, out Double3 tip, out Double3 axis);
+            Link(k, len, bx, bz, out Double3 tip, out Double3 axis, out double linkPhi, out double linkX, out double linkZ, out double linkSin, out double linkCos);
             Double3 least = Min(k.Base, tip), most = Max(k.Base, tip);
             bool grid = _gOn && half <= GridGrow, cells = grid && PartCells;
             for (int pass = 0; pass < ProjectionPasses; pass++)
@@ -713,14 +713,14 @@ namespace Fpv450.Sim.Contact
                         double along = Double3.Dot(n, axis);
                         Double3 across = n - axis * along;
                         double w2 = Double3.Dot(across, across);
-                        Turn(bx, bz, s, across * (push / DetMath.Max(w2, LeastAcross * LeastAcross)), out double dbx, out double dbz);
+                        Turn(linkPhi, linkX, linkZ, linkSin, linkCos, s, across * (push / DetMath.Max(w2, LeastAcross * LeastAcross)), out double dbx, out double dbz);
                         double nbx = bx + dbx, nbz = bz + dbz;
                         Clamp(ref nbx, ref nbz);
                         dbx = nbx - bx;
                         dbz = nbz - bz;
                         bx = nbx;
                         bz = nbz;
-                        Link(k, len, bx, bz, out tip, out axis);
+                        Link(k, len, bx, bz, out tip, out axis, out linkPhi, out linkX, out linkZ, out linkSin, out linkCos);
                         least = Min(k.Base, tip);
                         most = Max(k.Base, tip);
                         if (grid) near = Near(least, most) & (ulong.MaxValue << mp << 1); // the masses after this one, at the link now
@@ -816,15 +816,23 @@ namespace Fpv450.Sim.Contact
         }
 
         // A stem's link at the lean (bx, bz): its tip and axis.
-        static void Link(in Stalk k, double len, double bx, double bz, out Double3 tip, out Double3 axis)
+        static void Link(in Stalk k, double len, double bx, double bz, out Double3 tip, out Double3 axis) =>
+            Link(k, len, bx, bz, out tip, out axis, out _, out _, out _, out _, out _);
+
+        // The link, and the lean's frame it was taken in (φ, its way ê, sin φ, cos φ), which a turn at that lean takes as they
+        // are (r2-step-speed 2.50: the same root, quotients and SinCos, once a lean).
+        static void Link(in Stalk k, double len, double bx, double bz, out Double3 tip, out Double3 axis, out double phi, out double ex, out double ez,
+            out double sp, out double cp)
         {
-            double phi = DetMath.Sqrt(bx * bx + bz * bz), ex = k.Lean.X, ez = k.Lean.Z;
+            phi = DetMath.Sqrt(bx * bx + bz * bz);
+            ex = k.Lean.X;
+            ez = k.Lean.Z;
             if (phi > 1e-12)
             {
                 ex = bx / phi;
                 ez = bz / phi;
             }
-            DetMath.SinCos(phi, out double sp, out double cp);
+            DetMath.SinCos(phi, out sp, out cp);
             axis = new Double3(ex * sp, cp, ez * sp);
             tip = k.Base + axis * len;
         }
@@ -833,15 +841,25 @@ namespace Fpv450.Sim.Contact
         // way it moves s·(cos φ·ê, −sin φ) a radian, across it s·(sin φ/φ)·ê⊥ (upright, s·Δb).
         static void Turn(double bx, double bz, double s, Double3 move, out double dbx, out double dbz)
         {
-            double phi = DetMath.Sqrt(bx * bx + bz * bz);
+            double phi = DetMath.Sqrt(bx * bx + bz * bz), ex = 0, ez = 0, sp = 0, cp = 0;
+            if (phi > 1e-9)
+            {
+                ex = bx / phi;
+                ez = bz / phi;
+                DetMath.SinCos(phi, out sp, out cp);
+            }
+            Turn(phi, ex, ez, sp, cp, s, move, out dbx, out dbz);
+        }
+
+        // The turn in the lean's frame as Link took it (past 1e-9 rad its way is the lean over φ, which is Link's own past 1e-12).
+        static void Turn(double phi, double ex, double ez, double sp, double cp, double s, Double3 move, out double dbx, out double dbz)
+        {
             if (!(phi > 1e-9))
             {
                 dbx = move.X / s;
                 dbz = move.Z / s;
                 return;
             }
-            double ex = bx / phi, ez = bz / phi;
-            DetMath.SinCos(phi, out double sp, out double cp);
             double dphi = (move.X * cp * ex - move.Y * sp + move.Z * cp * ez) / s;
             double dpsi = (-move.X * ez + move.Z * ex) / s * (phi / sp);
             dbx = dphi * ex - dpsi * ez;
