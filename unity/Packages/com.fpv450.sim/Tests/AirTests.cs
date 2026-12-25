@@ -423,7 +423,7 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < 3000; k++)
             {
                 long us = core.State.Step * FlightCore.StepUs;
-                StickSample sticks = k < 16 ? new StickSample { HostUs = us, Arm = k >= 8 } : pilot.Sticks(core, us);
+                StickSample sticks = k < 16 ? CrosswindScenario.ArmStick(core, k) : pilot.Sticks(core, us);
                 core.Advance(sticks);
                 recorder.RecordStep(core.State, sticks, core.Trace, core.Events);
             }

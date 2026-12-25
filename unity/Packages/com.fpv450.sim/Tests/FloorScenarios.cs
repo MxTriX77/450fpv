@@ -114,7 +114,13 @@ namespace Fpv450.Sim.Tests
             StrikeScenarios.Airframe(spec)(setup);
             setup.GroundEffect = spec.BuildGroundEffect();
             setup.Interference = spec.BuildInterference();
-            var core = new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // in the air
+            // Begun flying (w27-pilot-flight 1.10), on model 124's ESC: on the pilot's the blades' law on a floor would go unflown.
+            // By its clock (1.9e) a rotor jammed on the timber is caught or lost: flat under the floor the props meet it 23 times
+            // in 8 jams and break nothing, the slowest rotor stopped at the end, where this ESC drives them on through 4,399
+            // passes (the tests ask over 100, and broken blades). Until a hard face cuts the blades back instead of stopping the
+            // rotor (1.9c).
+            CrosswindScenario.UnprotectedEsc(setup.Propulsion);
+            var core = new FlightCore(CrosswindScenario.InTheAir(setup));
             FlightRecorder recorder = null;
             if (log != null)
             {
@@ -125,7 +131,7 @@ namespace Fpv450.Sim.Tests
             }
             for (int k = 0; k < 16; k++) // armed in the air
             {
-                var arm = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 };
+                var arm = CrosswindScenario.ArmStick(core, k);
                 core.Advance(arm);
                 recorder?.RecordStep(core.State, arm, core.Trace, core.Events);
             }

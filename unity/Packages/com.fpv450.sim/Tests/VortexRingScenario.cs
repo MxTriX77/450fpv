@@ -63,7 +63,7 @@ namespace Fpv450.Sim.Tests
                 Seed = seed, World = FlightWorld.Floor(), Mass = mass, Propulsion = spec.BuildPropulsion(), Aero = spec.BuildAero(),
                 Wind = WindSetup.Of(WindLevel.Still), Asymmetry = spec.BuildAsymmetry(), StartPosition = new Double3(0, 300, 0), StartPackCharge = 0.9,
             };
-            CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // 300 m up
+            CrosswindScenario.InTheAir(setup); // 300 m up
             // The ring's wobble is set against the same flight without it: the motors' own spool-down spread (D-064) wobbles
             // both and is graded by GroundMicroMotionProbe, so this flight keeps design 1's tolerances only.
             setup.Asymmetry.ResistanceSigma = setup.Asymmetry.FrictionSigma = setup.Asymmetry.InertiaSigma = 0;
@@ -103,7 +103,7 @@ namespace Fpv450.Sim.Tests
                 ref readonly FlightState s = ref core.State;
                 long us = s.Step * FlightCore.StepUs;
                 StickSample sticks;
-                if (k < arm) sticks = new StickSample { HostUs = us, Arm = k >= 8 };
+                if (k < arm) sticks = CrosswindScenario.ArmStick(core, k);
                 else if (k < down)
                 {
                     if (k >= hover) pilot.Target = new Double3(0, setup.StartPosition.Y - Descent * (k - hover) * FlightCore.Dt, 0);

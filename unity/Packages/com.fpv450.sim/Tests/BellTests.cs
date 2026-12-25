@@ -222,8 +222,8 @@ namespace Fpv450.Sim.Tests
         // Full duty from the hover asks far past 40 A, so both meet the limit in the first steps; the rubbing motor's no later, from a
         // higher current before the punch, and holds it longer, and the total current is the motors' sum (1e-9). The known-wrong, a
         // rub only logged (its drag never in the motor's torque balance), is the sound drone's.
-        // On model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch, by ShakeScenario's prompt start in the air): it isolates the
-        // rub in the torque balance. The flown firmware on a rubbing motor is not tested yet.
+        // On model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch, named in Punched; the flight begins flying as every
+        // ShakeScenario's, 1.10): it isolates the rub in the torque balance. The flown firmware on a rubbing motor is not tested yet.
         [Test]
         public void ADraggingMotorHoldsItsLimitLonger()
         {
@@ -251,6 +251,7 @@ namespace Fpv450.Sim.Tests
         static Punch Punched(DroneSpec spec, double rub, bool applied = true)
         {
             FlightSetup setup = ShakeScenario.Setup(spec, 0, 3, protection: true);
+            CrosswindScenario.UnprotectedEsc(setup.Propulsion); // model 124's ESC: the rub in the torque balance alone
             MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong mh);
             setup.Contacts = spec.BuildContacts(new Loadout { Payload = 0, Legs = true }, m, mh);
             // The bell's rub alone: since model 70 without the motors' heat (p7f-damage 1.6b), which the known-wrong's SetMotor would

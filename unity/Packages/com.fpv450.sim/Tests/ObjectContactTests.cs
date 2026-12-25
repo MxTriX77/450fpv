@@ -206,7 +206,7 @@ namespace Fpv450.Sim.Tests
                 if (timed) r.Allocated += AllocProbe.After(before);
                 recorder?.RecordStep(core.State, stick, core.Trace, core.Events);
             }
-            for (int k = 0; k < 16; k++) Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 }, false); // CrosswindScenario.Arm's
+            for (int k = 0; k < 16; k++) Advance(CrosswindScenario.ArmStick(core, k), false); // CrosswindScenario.Arm's
             var pilot = new SimPilot(core.Controller, site.Foot + new Double3(0, 5, 0)) { Heading = site.Nose() };
             ushort twig = w.MaterialId("twig"), bark = w.MaterialId("bark");
             int steps = speed < 4 ? 30000 : 25000, first = -1;
@@ -347,7 +347,7 @@ namespace Fpv450.Sim.Tests
             w.SampleGround(new[] { spot }, gs);
             var at = new Double3(spot.X, gs[0].Height + 1.24, spot.Z);
             var world = new FlightWorld(w);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at)); // in the crown, 1 m up
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at)); // in the crown, 1 m up
             var core = new FlightCore(setup);
             FlightRecorder recorder = null;
             if (log != null)
@@ -363,7 +363,7 @@ namespace Fpv450.Sim.Tests
             var pilot = new SimPilot(core.Controller, at);
             for (int k = 0; k < 16 + 1000 * seconds; k++)
             {
-                StickSample stick = k < 16 ? new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 } : pilot.Sticks(core, core.State.Step * FlightCore.StepUs);
+                StickSample stick = k < 16 ? CrosswindScenario.ArmStick(core, k) : pilot.Sticks(core, core.State.Step * FlightCore.StepUs);
                 long before = AllocProbe.Before();
                 core.Advance(stick);
                 if (k >= 1016) r.Allocated += AllocProbe.After(before);

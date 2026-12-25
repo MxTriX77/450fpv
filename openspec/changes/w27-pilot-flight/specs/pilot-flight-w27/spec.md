@@ -69,11 +69,27 @@ The wind field's small scales SHALL be intermittent, keeping the field's varianc
 - **THEN** its kurtosis is at least 3.3 (model 116: 2.819, the known-wrong), and the variance is within 5 % of model 116's
 
 ### Requirement: A prop in the ground grinds, and its ESC protects a stall
-A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor SHALL carve only the soil its motion brought in since its last pass (`docs/reviews/w27-grinding.md` designs G1 and G2). The ESC SHALL fly its firmware's start, low-rpm duty limit, stall restarts and stop, as its source sets them (design E). A winding SHALL fail at its enamel's cut-through, not at its class rating (the note's section 5.2). Each literal below is the note's hand number on model 124's blade sheet, re-printed by `tools/flightbench/handcalc/w27_grinding.py` when the sheet takes three blades.
+A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor SHALL carve only the soil its motion brought in since its last pass: the part of its blade's swept solid that lies in the soil and that no pass of that rotor has cut, each bit of it flung from the radius it is cut at (`docs/reviews/w27-grinding.md` designs G1 and G2). What a rotor has cut SHALL be remembered so that no motion cuts soil for free or pays for it twice, but for the limits the note names with their numbers. The ESC SHALL fly its firmware's start, low-rpm duty limit, stall restarts and stop, as its source sets them (design E). A winding SHALL fail at its enamel's cut-through, not at its class rating (the note's section 5.2). Each literal below is the note's hand number on model 124's blade sheet, re-printed by `tools/flightbench/handcalc/w27_grinding.py` when the sheet takes three blades.
 
 #### Scenario: A turning rotor mills its groove
 - **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
-- **THEN** each pass carves 0.413 cm³ a millimetre of sink within 5 %, and the rotor keeps turning: by hand at 5,315 rpm and 52.7 A. Without the groove's memory every pass carves 5.16 cm³ and the rotor stops in its first pass, which is the known-wrong (model 124)
+- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), with 6.61 J of fling a millimetre at the hover's speed, and the rotor keeps turning: by hand at 5,116 rpm and 55.0 A as it passes 20 mm, its soil taken pass by pass, within 10 %. The 10 % is a motor's drawn spread: seed 1's front-left motor winds 106–108 mΩ against the table's 96. A first pass in uncut soil 20 mm deep carves its blade's solid there, 4.72 cm³. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 130)
+
+#### Scenario: A disc that tilts pays for its wedge once
+- **WHEN** a rotor held at 7,768 rpm 20 mm deep in dry crust is rolled over the face, or turned about the meeting direction, by 0.1 rad at 1 rad/s, and another is rocked ±0.05 rad in its slot
+- **THEN** the turn carves 21.4 cm³ rolled and 4.83 cm³ turned, within 5 %, without a jam; the rocked one carves its wedges in the first cycle and at most 0.3 cm³ a swing after it. A groove opened anew past a tilt of h_c/R charges 34 cm³ either way and jams, and a memory that moves on without its slot's walls charges 20 cm³ a swing for good, which are the known-wrongs
+
+#### Scenario: What a rotor has cut stays cut, and nothing else
+- **WHEN** the blade's solid is moved through soil by a script and each pose is also cut out of a voxel soil of 0.4 mm: rocked in place; rocked, sunk and rocked again; rocking ±0.05 rad while it sinks from 5 to 25 mm; slid 50 mm, stepped 1, 4 and 20 mm along its axis and slid back; slid at 10 mm, sunk to 20 mm and slid again; rolled until its rim is out of the soil and back; rolled and turned in place to 0.5 rad; circles of its hub; a creep; four seeded sequences of mixed moves
+- **THEN** every phase's soil and its ∫r²dV are the voxels' within 2 % and the rim's lump, 3·√(arc/Δ)·Δ²/√12 of area (arc the rim's in the soil, Δ the lattice's 2.5 mm) times the run cut at the rim (0.08 cm³ for a sink 20 mm deep, 0.52 cm³ for a roll of 0.1 rad), and a phase the voxels cut nothing in cuts nothing. On the rig the law's passes pay that soil and q·V + ρ·ω²·∫r²dV of work within 3 % and the lump. A slot remembered as one box at one depth paid 17–28 % of the soil while rocking and sinking, nothing back beside its slot, and the whole wedge again each time the rim left the soil, which is the known-wrong
+
+#### Scenario: What the memory forgets is named
+- **WHEN** a disc slides 0.25 m and back; rolls past 60° from where its frame opened, back and out again; is set down a third time between two slots 10 mm apart, or 3 mm from one and 9 mm from the other; and is stood up 55° in a frame it opened 20° from flat
+- **THEN** it pays again only what left its 0.32 m window (the slide's own kerf at most) and, on each swing past 60°, what lay behind its new frame (the wedge and its first slot at most). The third slot joins the nearer of the two and reads the soil toward it as cut (3.3 of its 4.7 cm³ paid half way between them; 15.1 of 17.5 cm³ over the slot and both ways through at 3 and 9 mm). Two slots side by side are both held, and are one once the soil between them is cut or a pass reaches both. In a frame the disc leans 0.8 rad from after a roll, a move of 3 mm along the frame's axis is within 10 % and the lump (7.25 cm³ against the voxels' 7.50), and 1 mm along the disc's own axis pays its leading face's area in the soil within 5 %. A disc stood up on the 5 mm cells its frame was opened with reads a 3 mm sink 21 to 27 % rms off over its placements on the lattice, and its phases' sum within 8 % at each
+
+#### Scenario: A stopped pass's soil stays owed
+- **WHEN** a pass asks more than its rotor holds 20 mm into uncut dry crust
+- **THEN** it cuts the share its energy paid. On an ESC that drives the rotor on, the crush left is paid and then the rest is cut; on the pilot's the start cannot pay it, the rotor stays held, and set back turning after a lift its first pass pays the soil the jam left, between half and 95 % of the 4.72 cm³
 
 #### Scenario: A feed past the hump stops the rotor
 - **WHEN** a held load on one rotor's shaft at a command of 0.405 passes 0.810 N·m
@@ -126,7 +142,7 @@ A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swep
 
 #### Scenario: A grind outlives a field's stones
 - **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
-- **THEN** it turns 5,416 rpm on 51.6 A, and 5,754 rpm on 47.8 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
+- **THEN** it turns 5,116 rpm on 55.0 A, and 5,497 rpm on 50.7 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
 
 ### Requirement: A wall met edge-on cuts the blades back
 A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush (the note's section 3).
@@ -187,6 +203,64 @@ The force along a resting blade's span SHALL be held to its column's load, the E
 #### Scenario: A blade end-on into dry soil
 - **WHEN** a stopped blade is driven end-on into dry crust at 2.5 m/s with 1 kg behind it
 - **THEN** it stops inside 72 mm, whole
+
+### Requirement: A flight may begin with its rotors turning
+A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the stationary state of a drone that has held a throttle stick for long (design 14). The controller SHALL be armed with its throttle's path settled at the stick and its I terms at the trim, each ESC SHALL be in its run at the mixer's duty, each rotor SHALL turn at the speed its duty holds, and the frame's modes SHALL rest under the thrust. With no stick given it SHALL be the hover's, found so that the rotors as drawn carry the weight with no moment about the centre of mass. The start SHALL be a function of the setup alone, never of how it was found, and the header SHALL record it in an entry of its own, so that the flight replays bit for bit whatever its start velocity and body rate; a flight begun at rest SHALL keep its header's bytes and every bit of its run, and the start SHALL take a model number of its own so that a build without it refuses such a log. What the start leaves out SHALL be named with its size (design 14): the wind, the loads of the start's own velocity but the thrusts' moments, a tilt, a surface within 0.6 m, the packs' settling and the motors' heat. An ESC armed on a turning rotor without the start's word SHALL do its whole start.
+
+#### Scenario: A flight begun at its hover holds
+- **WHEN** the repository's drone at its nominal loadout begins flying 300 m up in still air, each rotor as drawn, and the stick the core found is held
+- **THEN** without the hover's own motion (each rotor's wake, the gyro's noise) its first step moves it by under a millionth of g and in its first second it sinks under 15 mm (the packs' sag from rest, as at a take-off: 10 mm by hand), never rises, tilts under 0.01° and keeps every ESC in its run; as flown its first second is no rougher than 1.5 times the roughest of its next four. Begun at rest and armed at once it is 2.7 m lower when its rotors idle, and with its I terms empty it tilts 0.5° in its first second, which are the known-wrongs
+
+#### Scenario: The frame begins at rest under the thrust
+- **WHEN** the same drone begins at its hover and the stick is held for 0.2 s
+- **THEN** each hub stands up its arm by its thrust over the arm's stiffness (0.89 mm, within 20 %), a step under the start's loads leaves the modes' rates within 1e-6 of what it gives modes begun at no deflection, and the hubs move under a twentieth of what those ring. Modes left empty ring in full, which is the known-wrong
+
+#### Scenario: Begun at its hover with sag compensation
+- **WHEN** the same drone begins at its hover with `vbat_sag_compensation` 100 and the pack's six cells forced
+- **THEN** the controller has found the pack, its sag filter is at the bus under the hover within 5 mV, the first loop commands what the start holds, the first step moves it by under a millionth of g, and in its first second the height stays within one step of the compensation's staircase (21 mm)
+
+#### Scenario: The trim is found, not typed
+- **WHEN** the same drone begins at its hover, and then with the found stick and I terms given back, with a stick of 0.6, with empty I terms, and under `min_check` with airmode on
+- **THEN** the rotors as drawn lift the weight and make no moment about the centre of mass on any of the three axes, to 1e-6 N and N·m (with the I terms empty each axis keeps over 1e-4 N·m, which is the known-wrong); the first loop commands the start's duties; the found trim given back is the same start bit for bit; a typed stick is taken and given terms are kept; under `min_check` with airmode not past its start no I term is found; and a start at 5 or 20 m/s forward in still air leaves each rotor within 1e-7 of its speed in the first step, as the hover does (2e-5 and 3.5e-4 when found without the rotors' share of each other's air, which is the known-wrong)
+
+#### Scenario: A loaded hover finds its trim
+- **WHEN** 80 hovers begin flying with 2.3 to 2.9 kg added off the centre, at charges from 0.1 to 1 and −10 to 35 °C, and one with 2.43 kg added descends at 5.5 m/s while moving across
+- **THEN** each finds its stick and its I terms and its rotors lift the weight within 1e-7 N, a tenth of the trim's tolerance; the descending one, whose I terms pass a hundred, finds its trim in a seventh round. A rotor solve that returns its bracket's older end leaves 9.9e-7 N, and a trim of six rounds and no more refuses the descending one, which are the known-wrongs
+
+#### Scenario: A start that cannot be is refused
+- **WHEN** a setup begins flying without the propulsion, with a part of 40 kg, or at a stick of 1.2
+- **THEN** each is refused with its reason
+
+#### Scenario: A flight begun flying replays
+- **WHEN** such a flight in a Windy field flies the powered golden's manoeuvres for 8 s into a log, and four more hold the found stick for 2 s each: begun at 5 m/s forward in still air, at 8 m/s across and 2 m/s down in the Windy field, turning at 60°/s about each axis, and at 3 m/s with the hubs half a metre over the floor
+- **THEN** each headless replay matches every record, a step allocates nothing after the first, the header's entry holds the stick and the I terms the core found, the found trim given back builds the same rotors bit for bit, and a flight begun at rest writes no entry. A stationary state that keeps the thrusts of the evaluation before it diverges at the first step on all four moving starts, which is the known-wrong
+
+#### Scenario: The goldens that armed in free fall begin flying
+- **WHEN** the powered, rain and storm goldens fly from rest over model 129's record, and then begun flying
+- **THEN** from rest each is model 129's run bit for bit; begun flying each stays at its 300 m or above through its first 2 s (290.4, 289.6 and 289.0 m from rest) and tilts 3.4°, 1.2° and 4.5° at most (25.1°, 3.8° and 62.8°)
+
+#### Scenario: The ESC's clock under a flight begun flying
+- **WHEN** the same three goldens begin flying on model 127's ESC over its record, and then on the ESC's clock
+- **THEN** on model 127's ESC each is the run the start had before the clock, bit for bit; on the clock the rotors keep those bits until the script first takes them under the limit by speed, 6 s in, and the flights then part by 0.12, 0.10 and 0.04 m at most
+
+#### Scenario: The clock begun at any angle of the rotor
+- **WHEN** a rotor turns at the stationary speed of a duty of 0.43, and of 0.08 where the limit by speed is under full, at 0, 0.05, 1.0 and 2.5 rad, and its ESC is said to run
+- **THEN** it is in its run 50 ms on, a sub-step moves its speed by under 1e-9 of it and 50 ms by the packs' sag alone
+
+#### Scenario: An ESC armed on a turning rotor
+- **WHEN** a rotor turns at the stationary speed of a duty of 0.43 and its ESC is armed at that duty
+- **THEN** with the start's word it is in its run at the first sub-step, which moves its speed by under 1e-9 of it; without the word the ESC begins its start, every FET off for 0.1 s, and the rotor has coasted under 0.9 of its speed 50 ms on
+
+### Requirement: The upturned drone's motors fail by heat
+A drone that a crash leaves on its back with its rotors turning under throttle SHALL fail its motors by heat, one after another, sooner with more throttle (D-083's account as D-186 restates it, P26). A motor that its ESC has stopped cold SHALL NOT count as failed. A drone armed from rest on its back SHALL NOT start the rotors the ground blocks.
+
+#### Scenario: Upside down with its rotors turning under throttle
+- **WHEN** the drone lies on its back on the dirt track as a crash leaves it, its rotors turning under a throttle of 0.3, 0.45 and 0.6 held for 30 s
+- **THEN** at the highest throttle two or more motors fail at their insulation's breakdown, more than 0.1 s apart, and a higher throttle's first failure comes no later. A fixed timer fails them together, which is the known-wrong
+
+#### Scenario: Armed from rest on its back
+- **WHEN** the same drone lies fallen on its back at rest and is armed with the throttle left down for 30 s
+- **THEN** each rotor the ground holds is tried three times and stopped by its ESC within 4.91 s of the arm, its windings stay within 1 K of the air, no coil shorts and no motor fails. Model 124's ESC stops nothing and drives the held rotors at ten times the current or more, which is the known-wrong
 
 ### Requirement: The dirt in a motor's gap rubs by the bell's spin and does not bind a turning rotor
 Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves or its bell scrapes, by the note's share, and a wet or saturated soil SHALL give none (`docs/reviews/w27-dirt.md` section 3). The gap SHALL keep at most its loose fill. A full gap SHALL drag μ·m·ω²·r̄·r_s, its heat going into the motor, and SHALL NOT bind a turning rotor (section 4). A plastic soil that a bell's own load presses into the gap SHALL drag by its cohesion while the bell bears, and a stopped rotor SHALL keep it against its ESC's start (section 5). Each literal below is printed by `tools/flightbench/handcalc/w27_dirt.py`.

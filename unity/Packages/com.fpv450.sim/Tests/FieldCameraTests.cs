@@ -97,8 +97,8 @@ namespace Fpv450.Sim.Tests
             var rigid = new FlightCore(ShakeScenario.Setup(spec, 1, 1, modes: false));
             for (int k = 0; k < 600; k++)
             {
-                long us = k * FlightCore.StepUs;
-                var stick = new StickSample { HostUs = us, Arm = k >= 8, Throttle = k < 16 ? 0 : 1 };
+                StickSample stick = CrosswindScenario.ArmStick(core, k);
+                if (k >= 16) stick.Throttle = 1;
                 core.Advance(stick);
                 rigid.Advance(stick);
             }
@@ -120,7 +120,11 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             var core = new FlightCore(ShakeScenario.Setup(spec, 1, 1));
             for (int k = 0; k < 600; k++)
-                core.Advance(new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 16 ? 0 : 0.5 });
+            {
+                StickSample stick = CrosswindScenario.ArmStick(core, k);
+                if (k >= 16) stick.Throttle = 0.5;
+                core.Advance(stick);
+            }
             core.GetPose(out PoseFrame pose);
             for (int c = 0; c < 4; c++)
             {
@@ -207,7 +211,7 @@ namespace Fpv450.Sim.Tests
                 for (; k < until; k++)
                 {
                     long us = core.State.Step * FlightCore.StepUs;
-                    StickSample st = k < 16 ? new StickSample { HostUs = us, Arm = k >= 8 } : pilot.Sticks(core, us);
+                    StickSample st = k < 16 ? CrosswindScenario.ArmStick(core, k) : pilot.Sticks(core, us);
                     if (k >= Punch) st.Throttle = 1;
                     core.Advance(st);
                     core.GetPose(out PoseFrame pose);

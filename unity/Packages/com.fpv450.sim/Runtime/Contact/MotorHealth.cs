@@ -42,7 +42,7 @@ namespace Fpv450.Sim.Contact
     ///   phases with them: the motor fails (Propulsion.Fail: no drive, the shorted winding brakes as a three-phase short).
     /// - Dirt (w27-pilot-flight 1.11a, D-189, docs/reviews/w27-dirt.md): what a prop carves is thrown along its blades' motion and what a
     ///   bell scrapes along the ground, neither toward the hub (derived); what reaches the gap is dry soil's dust, by the rotor's own
-    ///   air. Of the mass a pass carves (Carve: PropStrikes' swept mass) and a turning bell scrapes off (Scrape: it slides at ω·R,
+    ///   air. Of the mass a pass carves (Carve: PropStrikes' swept mass, only what the groove lets it cut, 1.6d) and a turning bell scrapes off (Scrape: it slides at ω·R,
     ///   Archard's V = k·F_n·s/H with H the soil's bearing pressure c·N_c) the gap takes ContactSpec.DustShare (what breaks to dust) ×
     ///   VentPassage (through the turning roof's vents) × MouthShare (into the gap's mouth) × A_open/A_disc (the motor's openings over
     ///   its prop's disc, the dust passing the disc evenly), 4.76e-5 on drone.json; a wet or saturated soil's water binds its grains
@@ -51,7 +51,7 @@ namespace Fpv450.Sim.Contact
     ///   the fill is thrown out. Full, the layer rubs the stator's face with at most its whole centrifugal weight, T =
     ///   μ·m·ω²·(r_s + g/2)·r_s (μ the soil's kinetic; an upper bound on purpose): nothing at rest, so it warms a turning rotor and
     ///   binds none.
-    ///   With ContactSpec.GapDust off (the known-wrong, models 70 to 130's, D-083): each fling enters by the share of the openings in
+    ///   With ContactSpec.GapDust off (the known-wrong, models 70 to 131's, D-083): each fling enters by the share of the openings in
     ///   the half space its source sees, A_open/(2π·d²), d at least the can's radius and the share at most a half, wet or dry; filled,
     ///   it shears at the undisturbed soil's cohesion, c·A_face·r_s, at any speed; more soil packs it toward its solids (its mass at
     ///   surfaces.json's particle density filling V_g), which press the teeth with c·N_c times the packing share s = (V − V_g)/(V −

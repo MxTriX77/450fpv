@@ -227,7 +227,10 @@ namespace Fpv450.Sim.Tests
         public void TurningAPropOnItsTipsTakesMoreThanAStartGives(bool upturned)
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            foreach (int c in new[] { 2, Fl })
+            // On its side the left props bear. Upturned the drone lies as it fell (HeatScenarios.UpsideSetup, since w27-pilot-flight 1.10
+            // from its lowest disc's rim 3 mm up): the props that bear are the fall's, so each that does is turned, one or more.
+            int bearing = 0;
+            foreach (int c in upturned ? new[] { 0, 1, 2, Fl } : new[] { 2, Fl })
             {
                 var core = new FlightCore(upturned ? HeatScenarios.UpsideSetup(spec) : GrindScenarios.PilotSetup(spec, "meadow_sod", 1));
                 for (int k = 0; k < 3000; k++) core.Advance(new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs });
@@ -237,6 +240,8 @@ namespace Fpv450.Sim.Tests
                     share += core.Contacts.RestLoadOf(c * Blades + b).Force.Y;
                     if (upturned) cut += CutMoment(spec, core, "dirt_track", c, b);
                 }
+                if (upturned && share <= BladeLoadFloor) continue;
+                bearing++;
                 var rig = new Rig(core);
                 for (int k = 0; k < 10472; k++)
                 {
@@ -259,6 +264,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(most, Is.GreaterThan(0.258), "past what either firmware's start gives");
                 if (upturned) Assert.That(most, Is.InRange(0.6 * cut, 1.1 * cut), "nearly all of it the cut's");
             }
+            Assert.That(bearing, Is.GreaterThan(0), "the premise: a prop bears");
         }
 
         // By hand: the soil's cut's moment about corner c's shaft on blade b where it lies, N·m: c·N_c on each section's frontal height, as

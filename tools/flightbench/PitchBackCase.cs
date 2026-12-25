@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Fpv450.Sim;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Tests;
 
 namespace Fpv450.FlightBench
 {
@@ -193,8 +194,7 @@ namespace Fpv450.FlightBench
             var core = new FlightCore(setup);
             FlightController fc = core.Controller;
             long Us() => core.State.Step * FlightCore.StepUs;
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { HostUs = Us(), Arm = false });
-            for (int k = 0; k < 8; k++) core.Advance(new StickSample { HostUs = Us(), Arm = true });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k)); // begun flying: the start held
             var hands = new Hands(fc) { Pitch = from * Deg, Throttle = 0.5 };
             double y0 = core.State.Position.Y, integral = 0, trim = 0;
             int cruise = (int)(CruiseSeconds * 1000), trimFrom = cruise - (int)(TrimSeconds * 1000), n = 0;

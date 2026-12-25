@@ -154,7 +154,7 @@ namespace Fpv450.Sim.Tests
 
         public static FlightSetup Setup(DroneSpec spec, AirSpec air, double packTemperature = double.NaN, double charge = 1, FcSettings? settings = null)
         {
-            return CrosswindScenario.PromptStartOnTheUnprotectedEsc(new FlightSetup // in the air
+            return CrosswindScenario.InTheAir(new FlightSetup // in the air
             {
                 Seed = Seed, World = FlightWorld.Floor(), Mass = spec.BuildMass(new Loadout { Payload = Cargo, Legs = true }),
                 Propulsion = spec.BuildPropulsion(), Aero = spec.BuildAero(), Wind = WindSetup.Of(WindLevel.Still),
@@ -181,7 +181,7 @@ namespace Fpv450.Sim.Tests
         static StickSample Sticks(FlightCore core, SimPilot pilot, int k)
         {
             long us = core.State.Step * FlightCore.StepUs;
-            return k < Arm ? new StickSample { HostUs = us, Arm = k >= 8 } : pilot.Sticks(core, us);
+            return k < Arm ? CrosswindScenario.ArmStick(core, k) : pilot.Sticks(core, us);
         }
 
         /// <summary>The setup's hover for seconds, armed in 16 steps and held by SimPilot at the start.</summary>

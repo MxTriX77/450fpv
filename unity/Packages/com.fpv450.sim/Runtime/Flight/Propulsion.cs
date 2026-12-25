@@ -222,14 +222,13 @@ namespace Fpv450.Sim.Flight
         const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255;
 
         // Each ESC's state under it: its mode, its commutations since the start began, what the rotor has turned of the next one
-        // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; whether any sub-step
-        // has flown; each motor's current in the last sub-step and as its ESC last lost it, A; and the step's events (bit
-        // 1 << corner): the running rotors lost, the starts failed and the ESCs stopped. Like the disarm's, a function of the
-        // flight so far.
+        // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; each
+        // motor's current in the last sub-step and as its ESC last lost it, A; and the step's events (bit 1 << corner): the running
+        // rotors lost, the starts failed and the ESCs stopped. Like the disarm's, a function of the flight so far (and of a start
+        // in the run, StartRunning).
         readonly EscMode[] _mode = new EscMode[4];
         readonly int[] _commutations = new int[4], _failedStarts = new int[4];
         readonly double[] _turned = new double[4], _waited = new double[4], _pause = new double[4], _motorAmps = new double[4], _lostAmps = new double[4];
-        bool _escFlown;
         int _runsLost, _startsFailed, _escsStopped;
 
         // An ESC's clock on its rotor (EscFirmware.PeriodRegister, w27-pilot-flight 1.9e), in place of _commutations, _turned and _waited's
@@ -998,6 +997,166 @@ namespace Fpv450.Sim.Flight
         }
 
         /// <summary>
+        /// The rotors' stationary state at the duties their ESCs hold (0–1), in the state's own motion through still air (a flight
+        /// begun flying, FlightSetup.StartFlying, w27-pilot-flight 1.10). Each rotor turns where its motor's torque, at the bus's
+        /// voltage and within its ESC's current limit, meets its prop's torque and its own drag: the balance only falls as the rotor
+        /// speeds up, so its root is bracketed between rest and the duty's no-load speed. The bus is where the packs' current is
+        /// what the four motors take, Σ(E − V)·G = P(V)/V: its left only falls and its right only rises with V, so that root is
+        /// bracketed between nothing and the open circuit. The packs are the state's, as a sub-step finds them (Battery.Source: their
+        /// charge, their temperature and their pairs), so a pack taken to its flight at rest sags from the first step as it does at
+        /// any take-off. A sub-step takes each rotor's wash, its share of the others' air and the ground's fade from the thrust it
+        /// made a sub-step before, and stationary is where that thrust is the one it makes: found in rounds from no thrust (a still
+        /// hover far from a surface has none of the three, and takes two), so the state is a function of the duties and the
+        /// motion alone and never of what the rotors made before the call. Sets the state's rotor speeds
+        /// and leaves the rotors' loads at them, as a sub-step does; each rotor's thrust into thrust, N, and the rotors' reaction
+        /// about +y into yaw, N·m; returns the bus's voltage. h is the sub-step the packs' source is taken over, s.
+        /// </summary>
+        public double Steady(ref FlightState s, in Corners duty, double h, out Corners thrust, out double yaw)
+        {
+            double volts = 0;
+            thrust = default;
+            yaw = 0;
+            // From no thrust, whatever the rotors made last: the state is the duties' and the motion's alone, so the flight that
+            // found its trim over many of these and the replay that builds it in one begin on the same bits.
+            for (int i = 0; i < 4; i++) _meanThrust[i] = 0;
+            bool moved = true;
+            for (int round = 0; moved && round < SteadyRounds; round++)
+            {
+                Corners last = thrust;
+                RotorInflow(s, null);
+                double e0, e1, g0, g1;
+                if (_packs == null)
+                {
+                    e0 = OpenCircuitVolts(0, s.PackCharge0);
+                    e1 = OpenCircuitVolts(1, s.PackCharge1);
+                    g0 = _conductance[0];
+                    g1 = _conductance[1];
+                }
+                else
+                {
+                    BeginPacks(s, null);
+                    _packs[0].Source(h, s.PackPairFast0, s.PackPairSlow0, out e0, out g0);
+                    _packs[1].Source(h, s.PackPairFast1, s.PackPairSlow1, out e1, out g1);
+                }
+                // The bus by regula falsi with Illinois's halving: lo keeps the packs giving more than the motors take.
+                double open = (g0 * e0 + g1 * e1) / (g0 + g1), lo = 0, hi = open;
+                double flo = g0 * e0 + g1 * e1, fhi = -SteadyPower(ref s, duty, hi, ref thrust, ref yaw) / hi;
+                int side = 0;
+                volts = hi;
+                for (int k = 0; k < SteadySolves && fhi < 0 && hi - lo > SteadyRoot * open; k++)
+                {
+                    volts = (lo * fhi - hi * flo) / (fhi - flo);
+                    double f = g0 * (e0 - volts) + g1 * (e1 - volts) - SteadyPower(ref s, duty, volts, ref thrust, ref yaw) / volts;
+                    if (f > 0)
+                    {
+                        lo = volts;
+                        flo = f;
+                        if (side > 0) fhi *= 0.5;
+                        side = 1;
+                    }
+                    else
+                    {
+                        hi = volts;
+                        fhi = f;
+                        if (side < 0) flo *= 0.5;
+                        side = -1;
+                    }
+                }
+                SteadyPower(ref s, duty, volts, ref thrust, ref yaw);
+                moved = false;
+                for (int i = 0; i < 4; i++) moved |= DetMath.Abs(thrust[i] - last[i]) > SteadyHeld * DetMath.Abs(thrust[i]);
+            }
+            return volts;
+        }
+
+        // Steady's most rounds and the share of a rotor's thrust a round may still move it by (from no thrust the rounds close on
+        // the stationary thrusts by a factor of 10 to 300 each: 4 to 8 rounds at 5 to 20 m/s, 2 in a hover; the two solves end on
+        // their roots and leave under 1e-12 of a thrust, far under it: of 1,200 loaded hovers at any charge, still and moving, none
+        // reaches the cap, the most 7 rounds); the most steps of each of the two solves, and where a solve stops: its bracket
+        // this share of its range.
+        const int SteadyRounds = 12, SteadySolves = 60;
+        const double SteadyHeld = 1e-8, SteadyRoot = 1e-14;
+
+        // The four rotors' stationary speeds at a bus voltage, into the state, their loads left at them; returns what their
+        // motors' terminals take from the bus, W: (i·R + Ke·ω)·i each, limited or not.
+        double SteadyPower(ref FlightState s, in Corners duty, double volts, ref Corners thrust, ref double yaw)
+        {
+            double power = 0;
+            yaw = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                // Regula falsi with Illinois's halving between rest and the no-load speed: lo keeps the motor's torque ahead, or is
+                // the root itself: a balance of exactly nothing ends the solve there (taken for hi it would leave lo, the speed
+                // returned, at an older point, up to 4e-8 of the thrust off).
+                double top = duty[i] * volts / _ke[i], lo = 0, hi = top;
+                double flo = _ke[i] * SteadyAmps(i, duty[i], volts, 0) - _friction[i] - _drag[i], fhi = SteadyBalance(i, duty[i], volts, hi);
+                int side = 0;
+                for (int k = 0; k < SteadySolves && flo > 0 && hi - lo > SteadyRoot * top; k++)
+                {
+                    double w = (lo * fhi - hi * flo) / (fhi - flo), f = SteadyBalance(i, duty[i], volts, w);
+                    if (f >= 0)
+                    {
+                        lo = w;
+                        flo = f;
+                        if (side > 0) fhi *= 0.5;
+                        side = 1;
+                    }
+                    else
+                    {
+                        hi = w;
+                        fhi = f;
+                        if (side < 0) flo *= 0.5;
+                        side = -1;
+                    }
+                }
+                RotorAero(i, lo, out double t, out double torque);
+                thrust[i] = t;
+                yaw += _reaction[i] * torque;
+                s.RotorSpeed[i] = lo;
+                double amps = SteadyAmps(i, duty[i], volts, lo);
+                power += (amps / _invR[i] + _ke[i] * lo) * amps;
+            }
+            return power;
+        }
+
+        // A rotor's torque balance at a speed: its motor's torque less its own drag and its prop's, N·m.
+        double SteadyBalance(int i, double duty, double volts, double w)
+        {
+            RotorAero(i, w, out _, out double q);
+            return _ke[i] * SteadyAmps(i, duty, volts, w) - _friction[i] - _drag[i] - q;
+        }
+
+        // A motor's current at a duty, a bus voltage and a speed, within its ESC's limit, A.
+        double SteadyAmps(int i, double duty, double volts, double w) => DetMath.Min((duty * volts - _ke[i] * w) * _invR[i], _limit[i]);
+
+        /// <summary>
+        /// Rotors already turning under their ESCs before the first sub-step (a flight begun flying, FlightSetup.StartFlying; a bench's
+        /// rotors set turning): each ESC whose rotor turns faster than its firmware's run minimum is in its run, its start done and none
+        /// failed, its clock where a rotor that has turned so for long has it (RunFrom: its register the speed's, the rotor as far past
+        /// its last zero cross as its angle has it). Without this call an ESC armed on a turning rotor does its whole start, as the
+        /// firmwares do. Returns the rotors their run does not hold at the state's command (bit 1 &lt;&lt; corner): one at or under the
+        /// minimum, left to its start, or one whose power limit, the register's, is under its command. Nothing, and 0, without a
+        /// firmware (PropulsionSpec.Esc null).
+        /// </summary>
+        public int StartRunning(in FlightState s)
+        {
+            int unheld = 0;
+            for (int i = 0; _esc != null && i < 4; i++)
+            {
+                double w = s.RotorSpeed[i];
+                bool runs = w > _minimumSpeed[i];
+                if (runs)
+                {
+                    RunFrom(i, w, s.RotorAngle[i]);
+                    _turned[i] = _waited[i] = 0;
+                    _failedStarts[i] = 0;
+                }
+                if (!runs || ModeLimit(i, w) < s.EscCommand[i]) unheld |= 1 << i;
+            }
+            return unheld;
+        }
+
+        /// <summary>
         /// The per-rotor inflow seam (p7b-airframe design 2, shared with p7c-wind): the one place each rotor's air through
         /// its disc is made, for the step, into Inflow (axial, m/s, positive down through the disc as in a climb) and
         /// InPlane (body m/s). Its input from outside is the wind at each hub, world m/s in Corners order (null for still
@@ -1243,9 +1402,9 @@ namespace Fpv450.Sim.Flight
                 }
                 if (_mode[i] == EscMode.Off)
                 {
-                    // Armed: a start. A bench's rotor that turns before the first sub-step is one its ESC runs already.
+                    // Armed: a start, on a rotor that turns too (the firmwares do their whole start; one already in its run is
+                    // StartRunning's).
                     Rest(i, _esc.ArmPause);
-                    if (!_escFlown) RunFrom(i, w, s.RotorAngle[i]);
                 }
                 if (_mode[i] == EscMode.Stopped)
                 {
@@ -1299,7 +1458,6 @@ namespace Fpv450.Sim.Flight
                 _mode[i] = _commutations[i] < _esc.StartupCommutations ? EscMode.Startup
                     : _commutations[i] < _esc.StartupCommutations + _esc.InitialCommutations ? EscMode.InitialRun : EscMode.Run;
             }
-            _escFlown = true;
         }
 
         // The commutations after which a motor has run: its start's and one electrical revolution (the firmwares reset their count of
@@ -1310,7 +1468,7 @@ namespace Fpv450.Sim.Flight
         /// An ESC already in its run on a rotor turning at speed (rad/s) at angle (rad), as one that has turned so for long leaves it:
         /// its start over, its register the speed's and the limit by speed read from it, the rotor as far past its last zero cross
         /// as its angle has it. It begins at the run loop's run 6's end, a revolution's first commutation next, so it next reads its limit at the
-        /// second zero cross. For a rotor that begins turning, whose first sub-step no start came before; at or under the run's minimum speed no
+        /// second zero cross. For a rotor that begins turning (StartRunning's); at or under the run's minimum speed no
         /// run holds it and nothing is set: the ESC does its start.
         /// </summary>
         void RunFrom(int i, double speed, double angle)

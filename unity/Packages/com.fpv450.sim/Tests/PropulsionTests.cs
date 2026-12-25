@@ -45,7 +45,7 @@ namespace Fpv450.Sim.Tests
                 StartPosition = new Double3(0, 500, 0), StartAttitude = attitude, StartVelocity = velocity, StartPackCharge = charge,
                 Settings = settings ?? FcSettings.Default, Modes = modes,
             };
-            return new FlightCore(flownEsc ? setup : CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // 500 m up; flownEsc: EscProtectionTests', the start itself
+            return new FlightCore(flownEsc ? setup : CrosswindScenario.InTheAir(setup)); // 500 m up, begun flying; flownEsc: at rest, EscProtectionTests', the start itself
         }
 
         // An ESC with current protection (BLHeli_32's, AM32's), A: p6-flight-core 1.5's policy at the motor's 40 A, model
@@ -71,11 +71,16 @@ namespace Fpv450.Sim.Tests
         static StickSample Stick(double throttle, double roll = 0, double pitch = 0, double yaw = 0, bool arm = true) =>
             new StickSample { Throttle = throttle, Roll = roll, Pitch = pitch, Yaw = yaw, Arm = arm };
 
-        // Betaflight's arming: the switch seen off, then on with the throttle low.
+        // Betaflight's arming: the switch seen off, then on with the throttle low; begun flying (Core), the start held for the
+        // same 16 steps (CrosswindScenario.ArmStick).
         internal static void Arm(FlightCore core)
         {
-            for (int k = 0; k < 8; k++) core.Advance(Stick(0, arm: false));
-            for (int k = 0; k < 8; k++) core.Advance(Stick(0));
+            for (int k = 0; k < 16; k++)
+            {
+                StickSample stick = CrosswindScenario.ArmStick(core, k);
+                stick.HostUs = 0;
+                core.Advance(stick);
+            }
             Assert.That(core.State.Armed, Is.True, "armed");
         }
 

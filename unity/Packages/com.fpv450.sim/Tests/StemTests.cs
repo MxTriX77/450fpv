@@ -87,6 +87,9 @@ namespace Fpv450.Sim.Tests
         // The pilot's account, as a creep: a front disc moving through the densest tall cell at a held height cuts the stems its
         // leading edge meets standing, each a discrete hit; the slipstream folds what is under it; the rear discs run in the front
         // ones' track and meet stubs at their own plane.
+        // Since w27-pilot-flight 1.10 the creep begins at its hover and holds its height from the first step: 193 fresh cuts against
+        // the hand's 183.3 and 18.19 J against 16.54 (1.10, inside its 10 % by a hair; from rest, on another path through the same
+        // stems, 189 against 182.3 and 15.69 J against 15.11, 1.04). The ESC moves nothing: the unprotected one reads the same.
         [Test]
         public void ACreepCutsWhatItsLeadingEdgesMeet()
         {

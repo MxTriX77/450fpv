@@ -349,6 +349,20 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public bool TipSlide = true;
 
+        /// <summary>
+        /// A turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, PropStrikes.Carves): a pass
+        /// carves only what the disc's motion brought in since the rotor last cut there, the part of its blade's swept solid in the
+        /// soil that no pass of that rotor has cut (GrooveMemory), at the groove's own drawn strength. With TipSlide. On for every flight; off only for
+        /// the known-wrong and the kept audits against model 130, where the groove was not stored and every pass carved the whole
+        /// segment: a rotor at the hover's speed stopped in its first pass. The header records it with the strength's spread in its own
+        /// entry (tag 51); a log without it flew model 130's.
+        /// </summary>
+        public bool Groove = true;
+
+        /// <summary>A groove's soil's cohesion over the table's (soil.cohesion), × (1 + δ), δ drawn once a groove as it opens, nearly normal: σ 15 %,
+        /// clamped ±30 % (assumed: a field soil's strength from place to place).</summary>
+        public double SoilCohesionSigma = 0.15, SoilCohesionBound = 0.30;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>

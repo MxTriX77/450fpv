@@ -247,6 +247,52 @@ namespace Fpv450.Sim.Control
             _bank.Reset(ref s);
         }
 
+        /// <summary>The state of a controller that has been flying with its sticks centred, its throttle stick held at stick (0–1) and
+        /// its I terms at iterm (PID units): a flight begun flying (FlightSetup.StartFlying, w27-pilot-flight 1.10; the caller sets
+        /// FlightState.Armed). Reset's, with the throttle's whole path settled at the stick: the curve's command, the RC smoothing's
+        /// stages, throttle boost's low-pass and the throttle anti-gravity last saw, so the first loop mixes that throttle with no step
+        /// in it. The filter bank is Reset's (its dynamic low-passes find the throttle at their first update, 5 ms on).</summary>
+        public void Flying(ref FcState s, in Axes3 gyro, double stick, in Axes3 iterm)
+        {
+            Reset(ref s, gyro);
+            s.Flags = FcFlags.None;
+            s.RcDataThrottle = PwmRangeMin + PwmRange * stick;
+            s.RcThrottle = s.Throttle1 = s.Throttle2 = s.Throttle = ThrottleCommandOf(stick);
+            s.ThrottlePrev = s.BoostLpf = Clamp((s.Throttle - PwmRangeMin) / PwmRange, 0, 1);
+            s.ITerm = iterm;
+        }
+
+        /// <summary>The duties, 0–1, the mixer gives the ESCs at the state's settled throttle with its I terms the whole PID sum (a
+        /// drone held still: Mix's own law, armed, with the boost at rest): the sum within its limits over the mixer's scale on each
+        /// motor's mix, scaled into range and the collective moved so that no motor clips, on the range from the idle to the limit
+        /// less sag compensation's share of its top.</summary>
+        public void HeldDuty(in FcState s, ref Corners duty)
+        {
+            double throttle = Clamp((s.Throttle - PwmRangeMin) / PwmRange, 0, 1);
+            double roll = Clamp(s.ITerm.Roll, -_s.pidsum_limit, _s.pidsum_limit) / PidMixerScaling;
+            double pitch = Clamp(s.ITerm.Pitch, -_s.pidsum_limit, _s.pidsum_limit) / PidMixerScaling;
+            double yaw = Clamp(s.ITerm.Yaw, -_s.pidsum_limit_yaw, _s.pidsum_limit_yaw) / PidMixerScaling;
+            double mixMax = 0, mixMin = 0;
+            Corners mix = default;
+            for (int c = 0; c < 4; c++)
+            {
+                double m = roll * _rollMix[c] + pitch * _pitchMix[c] + yaw * _yawMix[c];
+                if (m > mixMax) mixMax = m;
+                else if (m < mixMin) mixMin = m;
+                mix[c] = m;
+            }
+            double range = mixMax - mixMin;
+            double transition = !_s.airmode && throttle < 0.5 ? 0.5 + throttle : 1;
+            double normalisation = range > 1 ? transition / range : transition;
+            throttle = Clamp(throttle, -mixMin * normalisation, 1 - mixMax * normalisation);
+            double rangeMax = _outputHigh - SagAttenuation(s) * (_outputHigh - _outputLow);
+            for (int c = 0; c < 4; c++)
+            {
+                double motor = Clamp(_outputLow + (rangeMax - _outputLow) * (mix[c] * normalisation + throttle), _outputLow, rangeMax);
+                duty[c] = (motor - DshotMinThrottle) / DshotRange;
+            }
+        }
+
         /// <summary>True when loop (counted from the flight's start) takes a new RC frame.</summary>
         public static bool IsFrameLoop(long loop) => loop % LoopsPerRcFrame == 0;
 

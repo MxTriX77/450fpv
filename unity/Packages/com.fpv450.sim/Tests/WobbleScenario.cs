@@ -364,8 +364,7 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        static StickSample ArmStick(FlightCore core, int k) =>
-            new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 };
+        static StickSample ArmStick(FlightCore core, int k) => CrosswindScenario.ArmStick(core, k);
 
         static StickSample Held(FlightCore core, double throttle) =>
             new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = true, Throttle = throttle };

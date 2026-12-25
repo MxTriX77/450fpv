@@ -809,6 +809,43 @@ namespace Fpv450.Sim.Tests
         /// later format adds.</summary>
         public const int EscClockLayout = 3936;
 
+        /// <summary>
+        /// The powered, rain and storm goldens begin flying (w27-pilot-flight 1.10, model 130, on 129: no law of a flight moves and
+        /// no record; the model is what makes a build without the header's entry 55 refuse such a log): PoweredSetup's
+        /// FlightSetup.StartFlying at the stick the script then holds, where models to 129 began at rest 300 m up and armed in free
+        /// fall. From rest (FlyPowered's flying false: Model127Start, PoweredStickFromRest) each over the record with the ESCs'
+        /// clocks is model 129's own run, every record and event: its pins here are the line's at c8f88a91
+        /// (GoldenFlightTests.OnModel127sEscEachGoldenIsModel127s' print there). GoldenFlightTests.FromRestEachPoweredGoldenIsModel129s;
+        /// the current pins stay held for w26-contact-step 1.12's re-record. Audited case by case on model 129, the start the whole
+        /// move, each from its first step (from rest in brackets; the first 2 s are the script's before its first manoeuvre):
+        /// - powered (0x525B96FFD803DEB8): never under its 300 m in the first 2 s and tilted 3.4° at most by the Windy field (290.4 m
+        ///   and 25.1°: the fall until the rotors idled, nothing holding the attitude); ends at (51.6, 190.7, 55.9) m ((60.4, 178.6, 60.5)).
+        /// - rain (0xA647CDB6F76BEBEA): never under 300 m, 1.2° at most (289.6 m, 3.8°); ends at (85.2, 190.3, 57.8) m ((89.2, 155.7, 57.8)).
+        /// - storm (0x69A71493F5A1BDC3): never under 300 m, 4.5° at most (289.0 m, 62.8°); ends at (34.8, 194.6, 96.1) m ((36.2, 107.6, 53.0)).
+        /// On model 127's ESC over its record the same three begun flying are 0x7913C5E4AD349AEB, 0x5628C90D4A5531BB and
+        /// 0xE2D22EF6AB3F1998 (Model127Flying…): the clock moves them from the script's chop 6 s in, by 0.12, 0.10 and 0.04 m at
+        /// most (GoldenFlightTests.BegunFlyingOnModel127sEscEachPoweredGoldenIsTheStartsOwn).
+        /// Re-pinned once before 130 landed, when the rotors' stationary solve was made to return its root (the second review of
+        /// PR #442): the start's last bits. They were 0x4FD4C79E9C0DA5FB, 0xC19B1EB3F9E2476E and 0xD2A941DA1001187B on the clock
+        /// and 0x1CE4C437F6D1237A, 0x0E0042E5D0D8F7BB and 0xDD374FA2C0B2165D on model 127's ESC, and each flight reads the same
+        /// to every printed digit (its first 2 s, its end to the centimetre, where the clock parts it); from rest nothing moved.
+        /// Each is armed and uncrashed at its end, both ways. The contact, range and tether goldens begin on the ground and the
+        /// tumble flies no rotor: none has a start to move.
+        /// </summary>
+        public const ulong Model129PoweredHash = 0xB34D8AC0BA709958UL, Model129RainPoweredHash = 0xDDF8851A259FC4BBUL,
+            Model129StormPoweredHash = 0xCF43B3A8FA22C007UL;
+        public const ulong Model127FlyingPoweredHash = 0x7913C5E4AD349AEBUL, Model127FlyingRainPoweredHash = 0x5628C90D4A5531BBUL,
+            Model127FlyingStormPoweredHash = 0xE2D22EF6AB3F1998UL;
+
+        /// <summary>The record with the rotors' grooves (format 79, w27-pilot-flight 1.6d, model 131): the first a golden flies over with the
+        /// groove, whatever a later format adds. Without it (Model130Carve: ContactSpec.Groove off), over EscClockLayout, each golden keeps
+        /// model 130's bits, every record and event: its pins are the line's own at c98d54f8, from a build of that commit (a temporary
+        /// probe there), the powered three begun flying; from rest they are Model129PoweredHash's three. GoldenFlightTests.
+        /// WithoutTheGrooveEachGoldenIsModel130s; the current pins stay held for w26-contact-step 1.12's re-record.</summary>
+        public const int GrooveLayout = 4000;
+        public const ulong Model130PoweredHash = 0x525B96FFD803DEB8UL, Model130RainPoweredHash = 0xA647CDB6F76BEBEAUL, Model130StormPoweredHash = 0x69A71493F5A1BDC3UL,
+            Model130ContactHash = 0x5E0A5585F6E7E249UL, Model130RangeHash = 0xAE6B5E2350E7DF17UL, Model130TetherHash = 0x44775B65CCD064C3UL, Model130TumbleHash = 0xE7B7D9EF96AE0464UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -2422,6 +2459,12 @@ namespace Fpv450.Sim.Tests
             return DroneSpec.Parse(text.Substring(0, from) + hForce + text.Substring(to));
         }
 
+        /// <summary>The throttle stick the powered golden cruises at, and has held as it begins (PoweredSetup).</summary>
+        public const double PoweredThrottle = 0.47;
+
+        /// <summary>The powered golden's setup: the repository's drone 300 m up over the floor in a Windy field, begun flying
+        /// (FlightSetup.StartFlying, w27-pilot-flight 1.10) at the stick its script then holds, PoweredThrottle. Models to 129
+        /// began it at rest and armed in free fall (Model127Start, PoweredStickFromRest).</summary>
         public static FlightSetup PoweredSetup(DroneSpec spec)
         {
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
@@ -2444,11 +2487,33 @@ namespace Fpv450.Sim.Tests
                 Modes = spec.BuildModes(),
                 StartPosition = new Double3(0, 300, 0),
                 StartPackCharge = 0.9,
+                StartFlying = true,
+                StartThrottle = PoweredThrottle,
             };
         }
 
-        /// <summary>The scripted pilot's sticks at step k.</summary>
+        /// <summary>The scripted pilot's sticks at step k, on a flight begun flying (PoweredSetup): armed from the first step, the
+        /// start's throttle held for 2 s, then the manoeuvres.</summary>
         public static StickSample PoweredStick(int k)
+        {
+            StickSample s = PoweredStickFromRest(k);
+            s.Arm = true;
+            if (k < 1000) s.Throttle = PoweredThrottle;
+            return s;
+        }
+
+        /// <summary>The start of every model to 129 (w27-pilot-flight 1.10; named for the model it was first kept from): the powered
+        /// golden at rest 300 m up, which PoweredStickFromRest arms in free fall. Every golden flown over a record short of
+        /// EscClockLayout begins so, and model 129's own with flying false (GoldenFlightTests.FromRestEachPoweredGoldenIsModel129s).</summary>
+        public static void Model127Start(FlightSetup setup)
+        {
+            setup.StartFlying = false;
+            setup.StartThrottle = double.NaN;
+        }
+
+        /// <summary>The scripted pilot's sticks at step k as models to 127 flew them, from rest: armed at 0.02 s, the throttle
+        /// raised to PoweredThrottle from 0.1 s to 1 s, then the manoeuvres.</summary>
+        public static StickSample PoweredStickFromRest(int k)
         {
             double t = k * FlightCore.Dt;
             var s = new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 20 };
@@ -2475,15 +2540,18 @@ namespace Fpv450.Sim.Tests
         /// layout, for an audit), and with layout it covers each record's first layout bytes only (a parent's shorter record: by
         /// default model 112's, on its gyro, Model112Gyro; LogFormat.StepSize flies the current model over the whole record);
         /// wake false flies it without the rotors' wakes (p7b-airframe 1.3d); onRecord sees each step's record before it is
-        /// hashed (an audit's step-by-step comparison).</summary>
+        /// hashed (an audit's step-by-step comparison). flying: begun flying (PoweredSetup) or from rest (Model127Start); by default
+        /// from EscClockLayout on, the current record, and from rest over every shorter one, so each kept audit keeps its start.</summary>
         public static ulong FlyPowered(DroneSpec spec, out FlightCore core, int skipAt = Model112Layout, int skipBytes = 0, bool contacts = true,
             bool asymmetry = true, bool ring = true, bool ground = true, bool flapping = true, bool modes = true, WindSetup? wind = null,
             Action<byte[]> onRecord = null, RainLevel rain = RainLevel.Sunny, bool interference = true, bool wake = true, bool motors = true,
             int layout = Model112Layout, bool yawI = true, Action<FlightSetup> edit = null, bool? heat = null, bool airmode = false, bool? edgewise = null,
             bool? ownWake = null, bool? wakeLevel = null, bool? descentBranch = null, bool? hull = null, bool? heightScaled = null, bool storm = false,
-            bool? onePass = null)
+            bool? onePass = null, bool? flying = null)
         {
             FlightSetup setup = PoweredSetup(spec);
+            bool fromRest = !(flying ?? layout >= EscClockLayout);
+            if (fromRest) Model127Start(setup);
             if (!interference) setup.Interference = null;
             if (wind != null) setup.Wind = wind.Value;
             setup.Rain = rain;
@@ -2510,6 +2578,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2520,7 +2589,7 @@ namespace Fpv450.Sim.Tests
             ulong hash = 0xCBF29CE484222325UL;
             for (int k = 0; k < PoweredSteps; k++)
             {
-                StickSample stick = PoweredStick(k);
+                StickSample stick = fromRest ? PoweredStickFromRest(k) : PoweredStick(k);
                 core.Advance(stick);
                 LogFormat.EncodeStep(record, core.State, stick, core.Trace);
                 onRecord?.Invoke(record);
@@ -2771,6 +2840,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2871,6 +2941,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -2958,6 +3029,7 @@ namespace Fpv450.Sim.Tests
             Model124Esc(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model130Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
@@ -3145,6 +3217,14 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < mass.PartCount; k++)
                 if (mass.Part(k).Name == name) return k;
             return -1;
+        }
+
+        /// <summary>Model 130's carve (w27-pilot-flight 1.6d): every golden flown over a record short of GrooveLayout (EscClockLayout and every
+        /// older one) keeps no groove in soil (ContactSpec.Groove off), so each kept audit stays bit for bit; the current pins
+        /// keep it.</summary>
+        public static void Model130Carve(FlightSetup setup, int layout)
+        {
+            if (layout < GrooveLayout && setup.Contacts != null) setup.Contacts.Groove = false;
         }
 
         /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:
