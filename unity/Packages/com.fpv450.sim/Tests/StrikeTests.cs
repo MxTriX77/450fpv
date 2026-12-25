@@ -889,8 +889,8 @@ namespace Fpv450.Sim.Tests
         // 3 mm into it for 0.3 s, then away and hovering: no crash, damaged blades, a hover at the end. And at 10 m/s into the
         // wall (1.6b's approach): a crash by acceleration named by a body part, the prop's strike and damage logged before it.
         // The known-wrong, model 29's prop crash, ends a strike faster than 3 m/s along the normal.
-        // On the ESC its file names, by its firmware (flownEsc): it catches the jammed rotor by its own clock (1.9e) on this seed, and loses it on
-        // others, whose touch still ends in a crash until a wall cuts the blades back (1.9c).
+        // On the ESC its file names, by its firmware (flownEsc). Begun at rest it is not the touch it asks for but a hard hit side-on (the case
+        // below), which the ESC's clock (1.9e) catches on this seed.
         [Test]
         public void TheDroneFliesOnAfterAWallTouch()
         {
@@ -913,6 +913,20 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.Part, Does.Not.StartWith("prop_"), "named by a body part");
             Assert.That(strikeAt, Is.InRange(0, crashAt - 1), "the prop's strike before it");
             Assert.That(damageAt, Is.InRange(0, crashAt - 1), "and its damage");
+        }
+
+        // A hard hit is flown out: H01_D's wall met side-on at about 1.2 m/s along its normal by a drone that fell from its start (StrikeScenarios.
+        // HardHit, its start its own), on 23 seeds of its blades' strengths. A wall should cut the blades back to its face (w27-pilot-flight 1.9c);
+        // instead each pass stops the rotor, again and again, and what its ESC then catches decides the flight. Red until 1.9c: 13 of the 23
+        // fly on. What the ESC's clock alone gives is EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit's.
+        [Test]
+        public void AHardHitOnAWallIsFlownOut()
+        {
+            StrikeScenarios.GrazeResult[] hits = StrikeScenarios.HardHits(Spec, 23, true);
+            for (int k = 0; k < hits.Length; k++) TestContext.Out.WriteLine($"seed 0x{0x450F + k:X}: {hits[k].Describe()}");
+            int flown = Array.FindAll(hits, g => g.Crashes == 0).Length;
+            TestContext.Out.WriteLine($"{flown} of {hits.Length} fly on");
+            Assert.That(flown, Is.EqualTo(hits.Length), "every seed flies on");
         }
 
         // ---- Damage's randomness ----------------------------------------------------------------------------------------------

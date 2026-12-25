@@ -21,9 +21,9 @@ namespace Fpv450.Sim.Tests
 
         static readonly double Sector = MotorAsymmetry.Sector(14);
 
-        /// <summary>drone.json's propulsion, its ESCs on Bluejay's clock (register false: 1.6a's), its loaded rotor's magnets clocked at clocking; on
-        /// the cells' full pack at 15 °C, or on the hand's 23 V behind nothing (stiff); no lag on the command, as the hand has none; heavy, a
-        /// rotor no torque speeds up, so a held speed is held through each sub-step.</summary>
+        /// <summary>drone.json's propulsion, its ESCs on family's clock (register false: 1.6a's), its loaded rotor's magnets clocked at clocking; on
+        /// the cells' full pack at 15 °C, or on the hand's 23 V (volts) behind nothing (stiff); no lag on the command, as the hand has none; heavy, a
+        /// rotor no torque speeds up, so a held speed is held through each sub-step; inertia, kg·m², another rotor's.</summary>
         sealed class Bench
         {
             public readonly Propulsion Prop;
@@ -33,21 +33,24 @@ namespace Fpv450.Sim.Tests
             public bool Lost;
             public double Time;
 
-            public Bench(bool register = true, double clocking = 0, bool stiff = true, bool heavy = false)
+            public Bench(bool register = true, double clocking = 0, bool stiff = true, bool heavy = false, EscDisarm family = EscDisarm.Bluejay,
+                double volts = Bus, double inertia = double.NaN)
             {
                 PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
+                spec.Esc = EscFirmware.Of(family);
                 spec.Esc.PeriodRegister = register;
                 for (int i = 0; i < 4; i++)
                 {
                     spec.Motors[i].EscTau = 1e-9;
                     if (heavy) spec.Motors[i].RotorInertia = 1e6;
+                    else if (!double.IsNaN(inertia)) spec.Motors[i].RotorInertia = inertia;
                 }
                 foreach (DronePack p in spec.Packs)
                 {
                     if (!stiff) continue;
                     p.Cell = null;
                     p.CellResistance = 1e-9;
-                    p.Ocv = new[] { Bus / p.Series, Bus / p.Series };
+                    p.Ocv = new[] { volts / p.Series, volts / p.Series };
                 }
                 Prop = new Propulsion(spec, new MotorAsymmetry.Draws
                 {
@@ -62,18 +65,18 @@ namespace Fpv450.Sim.Tests
             public int Register => (int)(Prop.EscPeriods & 0xFFFF);
             public double Waited => (Prop.EscWaits & 0xFFFF) * Tick;
 
-            /// <summary>A step of sub-steps, the loaded rotor held at rpm through each when given.</summary>
-            public void Step(double? rpm = null, int subSteps = 1)
+            /// <summary>A step of sub-steps of h seconds, the loaded rotor held at rpm through each when given.</summary>
+            public void Step(double? rpm = null, int subSteps = 1, double h = H)
             {
                 Prop.BeginStep(State);
                 var loads = new RotorLoads();
                 for (int k = 0; k < subSteps; k++)
                 {
                     if (rpm != null) State.RotorSpeed[Loaded] = rpm.Value / Rpm;
-                    Prop.SubStep(ref State, Duty, Armed, H, ref loads);
+                    Prop.SubStep(ref State, Duty, Armed, h, ref loads);
                 }
                 Lost |= (Prop.RunsLost & 1 << Loaded) != 0;
-                Time += subSteps * H;
+                Time += subSteps * h;
             }
 
             /// <summary>Turned at rpm until its register has long settled there (Bench's first sub-step finds it turning, so in its run).</summary>
@@ -88,7 +91,9 @@ namespace Fpv450.Sim.Tests
         static string F(double x, string format = "0.0") => x.ToString(format, CultureInfo.InvariantCulture);
 
         // The hand's table: at a steady speed the register's high byte, the time from a zero cross the run waits for the next (37.5 degrees and
-        // the timeout), and the limit by speed; then one late sector at a speed in each of the three averaging bands: the register and the limit after it.
+        // the timeout), and the limit by speed; then one late sector at a speed in each of the three averaging bands, and one of 16.8 ms, which the
+        // 15 bits of the MCU's timestamps read as 0.4 ms: the register and the limit after it, and how long the rotor, stopped there, is waited for:
+        // 37.5 degrees of the register before that sector (4,516 rpm: 16.52 ms; of the one after it, 17.09) and the timeout of the one after.
         [Test]
         public void TheRegisterIsTheFirmwares()
         {
@@ -97,7 +102,10 @@ namespace Fpv450.Sim.Tests
                 (2000, 22, 0.446 + 11.26, 39), (3000, 14, 0.298 + 7.17, 64), (4516, 9, 0.198 + 4.61, 99), (5000, 8, 0.179 + 4.10, 100), (5580, 8, 0.160 + 4.10, 100),
                 (7768, 5, 0.115 + 2.56, 100), (11912, 3, 0.075 + 1.54, 100),
             };
-            (double rpm, double lateMs, int register, double limit)[] late = { (4516, 4.0, 9899, 21.2), (7768, 2.0, 3288, 74.1), (11912, 1.0, 1400, 100) }; // the register from its fixed point, up to 4 ticks wide
+            (double rpm, double lateMs, int register, double limit, double waitMs)[] late = // the register from its fixed point, up to 4 ticks wide
+            {
+                (4516, 4.0, 9899, 21.2, 16.52), (7768, 2.0, 3288, 74.1, 6.26), (11912, 1.0, 1400, 100, 2.63), (1000, 16.8, 9406, 24.7, 17.21),
+            };
             Clauses.All(c =>
             {
                 foreach ((double rpm, int high, double waitMs, double limit) in steady)
@@ -116,7 +124,7 @@ namespace Fpv450.Sim.Tests
                     c.That(duty, Is.EqualTo(limit).Within(0.5), $"the limit at {rpm} rpm, %");
                     c.That(waitMs, Is.InRange(last - 0.006, last + H * 1e3 + 0.006), $"the wait at {rpm} rpm, ms");
                 }
-                foreach ((double rpm, double lateMs, int register, double limit) in late)
+                foreach ((double rpm, double lateMs, int register, double limit, double waitMs) in late)
                 {
                     var b = new Bench(heavy: true) { Duty = new Corners { RearRight = 1 } };
                     b.Steady(rpm);
@@ -125,7 +133,145 @@ namespace Fpv450.Sim.Tests
                     TestContext.Out.WriteLine($"{rpm} rpm, then a sector in {lateMs} ms: register {after}, H {after >> 8}, limit {F(100 * Math.Min(255, 9 * (255 / (after >> 8))) / 255.0)} %");
                     c.That(after, Is.EqualTo(register).Within(4), $"the register after a sector of {lateMs} ms from {rpm} rpm");
                     c.That(100 * Math.Min(255, 9 * (255 / (after >> 8))) / 255.0, Is.EqualTo(limit).Within(0.06), "its limit");
+                    double last = 0;
+                    while (!b.Lost && b.Time < 1)
+                    {
+                        last = b.Waited * 1e3;
+                        b.Step(0);
+                    }
+                    TestContext.Out.WriteLine($"  then stopped: lost between {F(last, "0.000")} and {F(last + H * 1e3, "0.000")} ms after that zero cross");
+                    c.That(waitMs, Is.InRange(last - 0.006, last + H * 1e3 + 0.006), $"the wait after a sector of {lateMs} ms from {rpm} rpm, ms");
                 }
+            });
+        }
+
+        // The register through a start, by each family's rule: a rotor held at 1,500 rpm (four sectors are 7,619 ticks) reads 15,277 after
+        // Bluejay's startup (its last two commutations over 3/4 of the register: twice the time of four), then falls to it through the initial run's
+        // 7/8 and a half (11,056, 7,930 and 7,623 after 30, 48 and 90 commutations); BLHeli_S's (over a half) reads 7,617 from its startup on. And a
+        // free rotor's first commutations, 26.10 and 11.81 ms: the second's register is 59,454, the two together in 16 bits (twice the last would
+        // have read 65,535).
+        [TestCase(EscDisarm.Bluejay, 15277, 11056, 7930, 7623)]
+        [TestCase(EscDisarm.BlheliS, 7617, 7617, 7617, 7617)]
+        public void TheRegisterThroughAStart(EscDisarm family, int startup, int after30, int after48, int run)
+        {
+            var b = new Bench(heavy: true, family: family) { Duty = new Corners { RearRight = 0.055 } };
+            var read = new Dictionary<int, int>();
+            for (int k = 0; k < 4; k++) b.Step(0); // from rest: a start
+            for (int n = 0; b.Mode != EscMode.Run && b.Time < 1;)
+            {
+                // The start's first sub-step can meet a zero cross too: less than the sub-step waited.
+                double before = b.Mode == EscMode.Pause ? H - Tick : b.Waited;
+                b.Step(1500);
+                if (b.Mode != EscMode.Pause && b.Waited < before) read[++n] = b.Register;
+            }
+            var free = new Bench(stiff: false) { Duty = new Corners { RearRight = 0.055 } };
+            var first = new List<int>();
+            while (first.Count < 3)
+            {
+                double before = free.Waited;
+                free.Step();
+                if (free.Waited < before) first.Add(free.Register);
+            }
+            TestContext.Out.WriteLine($"{family}, held at 1,500 rpm: {read[24]}, {read[30]}, {read[48]}, {read[90]} after 24, 30, 48 and 90 of {read.Count} commutations; free on Bluejay: {string.Join(", ", first)}");
+            Clauses.All(c =>
+            {
+                c.That(read.Count, Is.EqualTo(90), "the start's commutations");
+                c.That(read[24], Is.EqualTo(startup).Within(12), "after the startup");
+                c.That(read[30], Is.EqualTo(after30).Within(12), "after the initial run's first revolution");
+                c.That(read[48], Is.EqualTo(after48).Within(12), "after 48");
+                c.That(read[90], Is.EqualTo(run).Within(12), "as the run begins");
+                c.That(first[0], Is.EqualTo(65535), "a free rotor's first");
+                c.That(first[1], Is.EqualTo(59454).Within(150), "its second");
+            });
+        }
+
+        // An ESC whose rotor turns before its first sub-step (RunFrom, for a flight begun turning) is in its run as if the rotor had turned for long:
+        // wherever its angle stands in its sector, the first zero cross already reads four sectors. At or under the run's minimum, 186 rpm, no run
+        // holds it: its ESC pauses and does its start.
+        [Test]
+        public void ARotorThatBeginsTurningIsInItsRun()
+        {
+            Clauses.All(c =>
+            {
+                foreach (double rpm in new[] { 1000.0, 4516 })
+                    foreach (double past in new[] { 0.1, 0.5, 0.9 })
+                    {
+                        var b = new Bench(clocking: past * Sector, heavy: true) { Duty = new Corners { RearRight = 0.4 } };
+                        double before;
+                        do
+                        {
+                            before = b.Waited;
+                            b.Step(rpm);
+                        }
+                        while (b.Waited >= before && b.Time < 0.1);
+                        int four = (int)(4 * 60 / (42 * rpm) / Tick);
+                        TestContext.Out.WriteLine($"{rpm} rpm, {past} into its sector: {b.Mode}, register {b.Register} after its first zero cross, four sectors {four}");
+                        c.That(b.Mode, Is.EqualTo(EscMode.Run), $"in its run at {rpm} rpm");
+                        c.That(b.Register, Is.EqualTo(four).Within(4), $"its register at {rpm} rpm, {past} into its sector");
+                    }
+                foreach (double rpm in new[] { 0.0, 100, 186 })
+                {
+                    var b = new Bench(heavy: true) { Duty = new Corners { RearRight = 0.4 } };
+                    b.Step(rpm);
+                    c.That((b.Mode, b.Register, b.Waited), Is.EqualTo((EscMode.Pause, 0, 0.0)), $"{rpm} rpm: left to its start");
+                }
+            });
+        }
+
+        // The scan for a zero cross opens at 37.5 of the register's 60 degrees, 0.625 of its sector. One that comes before it the firmware's run takes for
+        // a demagnetisation, which this model does not have: here it is taken as it comes. So the two part only where a rotor outruns its
+        // register that far. A sound rotor from the idle up never does: caught from a dead stop at 25.2 V and full command its least sector is 0.632 of the
+        // register's (the hand's; from the hover 0.712). One that has lost most of its prop does: at 2e-5 kg·m², 0.557 from the idle.
+        [TestCase(8.0e-5, 1094, 0.632, false)]
+        [TestCase(8.0e-5, 7768, 0.712, false)]
+        [TestCase(2.0e-5, 1094, 0.557, true)]
+        public void OnlyALightRotorOutrunsTheScan(double inertia, double rpm, double least, bool outruns)
+        {
+            const double h = 1e-5;
+            int early = 0, crosses = 0, kept = 0;
+            double low = double.PositiveInfinity;
+            for (int place = 0; place < 6; place++)
+                for (int k = 0; k < 8; k++)
+                {
+                    var b = new Bench(volts: 25.2, inertia: inertia) { Duty = new Corners { RearRight = 1 } };
+                    b.Steady(rpm);
+                    // Over the sector's places and the revolution's: the limit is next read some zero crosses on.
+                    double before, into = (k + 0.5) / 8 * Sector / (rpm / Rpm);
+                    for (int met = 0; met <= place || b.Waited < into;)
+                    {
+                        before = b.Waited;
+                        b.Step(rpm, 1, h);
+                        if (b.Waited < before) met++;
+                    }
+                    int scan = b.Register, register = scan;
+                    double last = b.Time - b.Waited, from = b.Time, lowest = double.PositiveInfinity;
+                    int soon = 0, seen = 0;
+                    b.State.RotorSpeed[Loaded] = 0;
+                    while (!b.Lost && b.Time < from + 0.03)
+                    {
+                        before = b.Waited;
+                        b.Step(null, 1, h);
+                        if (b.Lost || b.Waited >= before) continue;
+                        double at = b.Time - b.Waited, share = (at - last) / (scan * Tick / 4);
+                        lowest = Math.Min(lowest, share);
+                        if (share < 0.625) soon++;
+                        seen++;
+                        last = at;
+                        scan = register;
+                        register = b.Register;
+                    }
+                    if (b.Lost) continue;
+                    kept++;
+                    crosses += seen;
+                    early += soon;
+                    low = Math.Min(low, lowest);
+                }
+            TestContext.Out.WriteLine($"{inertia} kg·m² from {rpm} rpm: {early} of {crosses} zero crosses before the scan, the least {F(low, "0.000")} of the register's sector, on {kept} of 48 caught");
+            Clauses.All(c =>
+            {
+                c.That(kept, Is.GreaterThan(0), "caught");
+                c.That(low, Is.EqualTo(least).Within(0.01), "the least");
+                c.That(early > 0, Is.EqualTo(outruns), "before the scan");
             });
         }
 
@@ -304,7 +450,8 @@ namespace Fpv450.Sim.Tests
 
         // "The punch lags by the register": a full command from the idle at the hover's speed takes 54.8 to 56.2 ms by where it finds the
         // revolution, 55.4 on average; 47.3 on the known-wrong, whose limit follows the speed itself. The drone's start is over at 0.568 s and at the
-        // idle at 0.763 s (EscProtectionTests), its limit the initial run's own, 5 of 255 on this motor, until the run's second zero cross.
+        // idle at 0.763 s (EscProtectionTests), its limit the initial run's own, 5 of 255 on this motor, until the run's second zero cross, and from it
+        // the run's, 9.
         [Test]
         public void APunchFromTheIdleLagsByTheRegister()
         {
@@ -319,9 +466,9 @@ namespace Fpv450.Sim.Tests
             }
             double[] punches = Enumerable.Range(0, 12).Select(k => Punch(true, k)).ToArray();
             double wrong = Punch(false, 0);
-            (double least, double most) = FirstLimits();
+            (double least, double most, double then) = FirstLimits();
             TestContext.Out.WriteLine($"idle to the hover's speed in {F(punches.Average())} ms ({F(punches.Min())} to {F(punches.Max())}), {F(wrong)} by the speed itself; "
-                + $"the run's limit before its second zero cross {F(least)} to {F(most)} of 255");
+                + $"the run's limit before its second zero cross {F(least)} to {F(most)} of 255, then {F(then)}");
             Clauses.All(c =>
             {
                 c.That(punches.Average(), Is.EqualTo(55.4).Within(1), "the punch, ms");
@@ -329,11 +476,12 @@ namespace Fpv450.Sim.Tests
                 c.That(punches.Max(), Is.LessThan(57.2), "the slowest");
                 c.That(wrong, Is.EqualTo(47.3).Within(1), "the known-wrong's");
                 c.That((least, most), Is.EqualTo((5.0, 5.0)), "the run's first limit");
+                c.That(then, Is.EqualTo(9.0).Within(1e-3), "from its second zero cross");
             });
         }
 
-        // The duty of a full command, of 255, over a start's run before its second zero cross.
-        static (double least, double most) FirstLimits()
+        // The duty of a full command, of 255, over a start's run before its second zero cross, and in the sub-step after it.
+        static (double least, double most, double then) FirstLimits()
         {
             var b = new Bench(stiff: false) { Duty = new Corners { RearRight = 1 } };
             while (b.Mode != EscMode.Run && b.Time < 2) b.Step();
@@ -343,11 +491,11 @@ namespace Fpv450.Sim.Tests
                 double before = b.Waited;
                 b.Step();
                 if (b.Waited < before) met++;
-                if (met == 2) break;
                 least = Math.Min(least, Math.Round(b.State.EscCommand[Loaded] * 255, 6));
                 most = Math.Max(most, Math.Round(b.State.EscCommand[Loaded] * 255, 6));
             }
-            return (least, most);
+            b.Step();
+            return (least, most, Math.Round(b.State.EscCommand[Loaded] * 255, 6));
         }
 
         // The magnets' clocking (w27-strikes 9): one draw a motor at the start from its own stream, motor.pole_clocking, uniform over one sector
@@ -388,6 +536,66 @@ namespace Fpv450.Sim.Tests
                 c.That(others.Select(d => (d.Parameter, d.Value)), Is.EqualTo(Core(1, false, out _).Random.Draws.Select(d => (d.Parameter, d.Value))), "the flight's other draws");
                 c.That(read.Asymmetry.PoleClockingBound, Is.EqualTo(Sector), "the header's bound");
                 c.That((read.Propulsion.Esc.PeriodRegister, read.Propulsion.Esc.ScanShare, read.Propulsion.Esc.StopClear), Is.EqualTo((true, 37.5 / 240, 9.5 * 0.032)), "and its clock's values");
+            });
+        }
+
+        // "The clock catches what the speed loses": H01_D's wall hit hard (StrikeScenarios.HardHit: the front-left rotor stopped again and again) on 23
+        // seeds. On 1.6a's rules, the known-wrong, the first jam loses the rotor's run and every flight crashes; on its ESC's clock at most 10
+        // do. What the hit should do is StrikeTests.AHardHitOnAWallIsFlownOut's, red until the wall cuts the blades back (1.9c).
+        [Test]
+        public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
+        {
+            const int seeds = 23;
+            StrikeScenarios.GrazeResult[] on = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, true), off = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, false);
+            int crashedOn = on.Count(g => g.Crashes > 0), crashedOff = off.Count(g => g.Crashes > 0);
+            TestContext.Out.WriteLine($"{seeds} hard hits: {crashedOn} crash on the clock, {crashedOff} on 1.6a's rules; jams {on.Sum(g => g.Jams)} and {off.Sum(g => g.Jams)}, the first seed: {on[0].Describe()}");
+            Clauses.All(c =>
+            {
+                c.That(on.All(g => g.Jams > 0) && off.All(g => g.Jams > 0), Is.True, "each jams a rotor");
+                c.That(crashedOff, Is.EqualTo(seeds), "the known-wrong loses every one");
+                c.That(crashedOn, Is.LessThanOrEqualTo(10), "the clock's");
+            });
+        }
+
+        // A jam caught on the clock replays bit for bit: the hard hit on a flight with its motors drawn (their magnets' clocking among them), logged step
+        // by step and flown again from its header and its sticks, every record and event. Its rotor jams and no run is lost; and every step's record,
+        // the jam's too, holds the clocks as the step's strikes left them (Propulsion.Retime), not as the sub-steps before them did.
+        [Test]
+        public void AJamCaughtOnTheClockReplays()
+        {
+            DroneSpec spec = SkidsDrone.Spec();
+            var log = new MemoryStream();
+            FlightRecorder recorder = null;
+            int jams = 0, lost = 0, stale = 0;
+            StrikeScenarios.GrazeResult g = StrikeScenarios.HardHit(spec, 0x450F, s => s.Asymmetry = spec.BuildAsymmetry(), (setup, core) =>
+            {
+                LogHeader header = LogHeader.For(setup, core);
+                header.WorldId = "test-range";
+                header.SetDrone(spec, spec.Nominal);
+                recorder = new FlightRecorder(log, header, FlightRecorder.DefaultCapacity, ownsStream: false);
+            }, (core, stick) =>
+            {
+                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+                if (core.Trace.EscPeriod != core.Propulsion.EscPeriods || core.Trace.EscWait != core.Propulsion.EscWaits) stale++;
+                for (int i = 0; i < core.Events.Count; i++)
+                {
+                    if (core.Events[i].Kind == EventKind.RotorJammed) jams++;
+                    if (core.Events[i].Kind == EventKind.EscLost) lost++;
+                }
+            });
+            recorder.Close();
+            Assert.That(recorder.Fault, Is.Null);
+            ContactScenarios.RepositoryMaterials(out ulong materials);
+            ReplayResult r = FlightReplay.Run(new MemoryStream(log.ToArray()), id => id == "test-range" ? new FlightWorld(RangeScenarios.World) : null, spec.ContentHash,
+                surfacesHash: SoilScenarios.Table().Hash, materialsHash: materials);
+            TestContext.Out.WriteLine($"{g.Describe()}; {jams} jams, {lost} runs lost; replay: {r.Message}");
+            Clauses.All(c =>
+            {
+                c.That(jams, Is.GreaterThan(0), "jammed");
+                c.That(lost, Is.Zero, "and caught, each");
+                c.That(stale, Is.Zero, "the record's clocks are the step's end's");
+                c.That(g.Crashes, Is.Zero, "it flies on");
+                c.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
             });
         }
 
