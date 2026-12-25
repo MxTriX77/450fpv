@@ -276,6 +276,7 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine(u.Describe());
             TestContext.Out.WriteLine("known-wrong, model 124's ESC: " + wrong.Describe());
             int[] stopped = Enumerable.Range(0, 4).Where(i => !double.IsNaN(u.StoppedAt[i])).ToArray();
+            double heldAmps = stopped.Length == 0 ? 0 : stopped.Max(i => u.Amps[i]);
             Clauses.All(c =>
             {
                 c.That(stopped.Length, Is.GreaterThan(0), "the premise: the ground holds a rotor, and its ESC stops it");
@@ -285,9 +286,10 @@ namespace Fpv450.Sim.Tests
                     c.That(u.Tries[i], Is.EqualTo(3), $"{id}: tried three times");
                     c.That(u.StoppedAt[i] + 2 - 0.008, Is.InRange(3.0, 4.95), $"{id}: stopped no later than a rotor that never moves, s after the arm");
                     c.That(u.PeakWinding[i], Is.LessThan(16), $"{id}: its windings stay cold, °C");
-                    c.That(wrong.Amps[i], Is.GreaterThan(10 * u.Amps[i]), $"{id}: the known-wrong ESC drives it for good, A");
-                    c.That(wrong.PeakWinding[i], Is.GreaterThan(16), $"{id}: and heats it, °C");
                 }
+                // Which rotors the known-wrong ESC holds is its own: its start's 25 of 255 turns a prop the pilot's 5 cannot.
+                c.That(wrong.Amps.Max(), Is.GreaterThan(10 * heldAmps), "the known-wrong ESC drives a rotor it holds for good, A");
+                c.That(wrong.PeakWinding.Max(), Is.GreaterThan(20), "and heats it, °C");
                 c.That(u.FailAt.Count(x => !double.IsNaN(x)), Is.Zero, "no motor fails");
                 c.That(u.ShortAt.Count(x => !double.IsNaN(x)), Is.Zero, "and no coil shorts");
                 c.That(u.Tunnels, Is.Zero, "no tunnel");
@@ -301,11 +303,14 @@ namespace Fpv450.Sim.Tests
         // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
         // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s). On model 124's ESC (w27-pilot-flight
         // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold.
+        // Since w27-pilot-flight 1.10 it begins as the pilot's case does, its rotors turning under the throttle as a crash leaves
+        // them, for 14 s: from rest, dropped from its lowest disc's rim, model 128's drone lies on its payload and heats nothing.
+        // 4 events at band 5 or more, and a flight begun flying on the ground replays through them.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = HeatScenarios.UpsideSetup(spec);
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 0.6);
             setup.Propulsion.Esc = null;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
@@ -317,10 +322,10 @@ namespace Fpv450.Sim.Tests
             int health = 0;
             for (int k = 0; k < 14000; k++)
             {
-                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
+                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = true, Throttle = 0.6 };
                 long before = AllocProbe.Before();
                 core.Advance(stick);
-                if (k >= 2100) allocated += AllocProbe.After(before);
+                if (k >= 100) allocated += AllocProbe.After(before);
                 for (int i = 0; i < core.Events.Count; i++)
                     if (core.Events[i].Kind == EventKind.MotorDamaged && core.Events[i].Index >> 4 >= 5) health++;
                 recorder.RecordStep(core.State, stick, core.Trace, core.Events);
@@ -328,7 +333,7 @@ namespace Fpv450.Sim.Tests
             }
             recorder.Close();
             Assert.That(recorder.Fault, Is.Null);
-            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 11.9 s of throttle");
+            TestContext.Out.WriteLine($"  {health} health events over {steps} steps; {allocated} B allocated in the 13.9 s after its first 0.1");
             Assert.That(health, Is.GreaterThan(3), "the motors short and fail");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
