@@ -1396,3 +1396,25 @@ The pilot's word on 2026-12-25, alongside the physics feedback still open (w27).
 - **Not lost:** physics fidelity (the full physics on every device), the look, and the analog feed.
 - **The method:** measure first, on AC power with the power mode printed. Cut cost where the result is identical (goldens bit for bit, sheets unchanged) or the difference sits below what a pilot could see. Every cut must be proven by its numbers.
 - **It continues** the refactor of D-130, and its audits are its starting point.
+
+## D-180 A weaker PC is three measurable profiles on the dev laptop · Accepted
+From D-179's plan (2026-12-25), researched and derived, never asked (D-024). It restates D-162's bench states S1c and S2.
+- **W1 "four threads":** the player held to 4 logical processors on 4 cores, the RTX. It shows CPU crowding alone: the two sim threads that never sleep, the plant helpers, Unity's main and render threads. It is not a slower core.
+- **W2 "built-in GPU":** the player started on the Radeon 680M by its own start argument, all 16 threads. It shows the GPU alone: a 680M sits just under a GTX 1650 and above every Iris Xe and Vega. D-162's per-app graphics setting, and the pilot's yes it needs, is only the fallback if the argument does not select the adapter.
+- **W3 "weak laptop", the gate profile:** 4 cores and 8 threads, the 680M, and the step read at 0.70 of this laptop's core (an older gaming laptop's published single-core score against this one's): a step of t µs here is t / 0.70 there. Every such figure is a projection and is labelled so.
+- **Not covered by any profile:** 8 GB of RAM, a slow disk, a thin chassis's heat. No profile changes a Windows setting, and no clock cap is used.
+- **The bars on W3:** at least 99 % of the 50 fields a second drawn (D-182); the step's p99 at most 700 µs on this laptop's clock, with no dropped step; private memory at most 5 GB and GPU memory at most 3.5 GB (assumed: an 8 GB machine and a 4 GB card); menu to flyable in at most 30 s. S1 keeps PLT-02, 04, 05 and 06 as written.
+- **Expected, to be measured:** the top look setting as it stands misses W2 by 1.2 to 2.2 times. Cuts that leave the picture identical come first; a weaker tier is built only from drops measured invisible, or named for a look gate the pilot accepts.
+
+## D-181 While the physics work runs, a refactor unit merges on its own before-and-after proof · Accepted
+It amends D-162's order, not its gates.
+- **A bit-identical sim unit** merges when every pinned hash is equal at its base and its head in one session, and the suite's red names are the same.
+- **A claimed gain** merges on a step or frame comparison alternated between base and head, with the power line printed.
+- **A picture unit** merges on the render pin and the stills before and after on one bench state.
+- **The frozen baselines** of D-162 are captured once, on the line after the golden re-record (`w26-contact-step` 1.12), which becomes the restart base.
+- **Fenced until then:** the files the physics work holds (the contact model and spec, the prop strikes, the motor shaft, the propulsion, the damaged rotor, the battery, the flight core, the log's format and header, `drone.json`, the known-red list and the golden pins).
+
+## D-182 The flight view's frame bar is counted in fields drawn · Accepted
+QA's call, from D-179's plan. It restates PLT-02's flight row.
+- **Why:** the flight view draws the scene once per PAL field, 50 a second, and the frames between fields are cheap. An average frame rate hides a field that was skipped.
+- **The bar:** at least 99 % of the 50 fields a second are drawn, none skipped for longer than one field, and the display's average stays at 60 fps or more.
