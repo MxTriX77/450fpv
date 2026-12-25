@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Tether;
 using Fpv450.Sim.World;
@@ -464,10 +465,11 @@ namespace Fpv450.Sim.Contact
                     double hx = k.Base.X - _hubXZ[c].X, hz = k.Base.Z - _hubXZ[c].Z;
                     if (_discOf[c] >= 0 && hx * hx + hz * hz <= R2) around = reach + k.Length;
                 }
-                if (DetMath.Max(k.Base.X, tip.X) < lo.X - around || DetMath.Min(k.Base.X, tip.X) > hi.X + around) continue;
-                if (DetMath.Max(k.Base.Z, tip.Z) < lo.Z - around || DetMath.Min(k.Base.Z, tip.Z) > hi.Z + around) continue;
+                Double3 least = Min(k.Base, tip), most = Max(k.Base, tip);
+                if (most.X < lo.X - around || least.X > hi.X + around) continue;
+                if (most.Z < lo.Z - around || least.Z > hi.Z + around) continue;
                 bool any = false;
-                for (int mp = 0; mp < _masses && !any; mp++) any = _mOn[mp] && Overlaps(k.Base, tip, _mLo[mp], _mHi[mp], around);
+                for (int mp = 0; mp < _masses && !any; mp++) any = _mOn[mp] && Reaches(least, most, _mLo[mp], _mHi[mp], around);
                 if (!any) continue;
                 // Its lean now: its state's if it has one (the jet's, or as the parts left it), else its natural one.
                 int s = Find(k.Id);
@@ -546,13 +548,14 @@ namespace Fpv450.Sim.Contact
         // Whether a link base–tip of half thickness half meets any part now.
         bool Meets(Double3 basePoint, Double3 tip, double half)
         {
+            Double3 least = Min(basePoint, tip), most = Max(basePoint, tip);
             for (int mp = 0; mp < _masses; mp++)
             {
-                if (!_mOn[mp] || !Overlaps(basePoint, tip, _mLo[mp], _mHi[mp], half)) continue;
+                if (!_mOn[mp] || !Reaches(least, most, _mLo[mp], _mHi[mp], half)) continue;
                 for (int at = _massStart[mp]; at < _massStart[mp + 1]; at++)
                 {
                     int i = _massShapes[at];
-                    if (!_pOn[i] || !Overlaps(basePoint, tip, _pLo[i], _pHi[i], half)) continue;
+                    if (!_pOn[i] || !Reaches(least, most, _pLo[i], _pHi[i], half)) continue;
                     double re = _pR[i] + half;
                     if (FiberContacts.SegmentSegment(basePoint, tip, _pA[i], _pB[i], out _, out _) < re * re) return true;
                 }
@@ -630,16 +633,17 @@ namespace Fpv450.Sim.Contact
             // summed per part.
             int hits = 0;
             Link(k, len, bx, bz, out Double3 tip, out Double3 axis);
+            Double3 least = Min(k.Base, tip), most = Max(k.Base, tip);
             for (int pass = 0; pass < ProjectionPasses; pass++)
             {
                 bool moved = false;
                 for (int mp = 0; mp < _masses; mp++)
                 {
-                    if (!_mOn[mp] || !Overlaps(k.Base, tip, _mLo[mp], _mHi[mp], half)) continue;
+                    if (!_mOn[mp] || !Reaches(least, most, _mLo[mp], _mHi[mp], half)) continue;
                     for (int at = _massStart[mp]; at < _massStart[mp + 1]; at++)
                     {
                         int i = _massShapes[at];
-                        if (!_pOn[i] || !Overlaps(k.Base, tip, _pLo[i], _pHi[i], half)) continue;
+                        if (!_pOn[i] || !Reaches(least, most, _pLo[i], _pHi[i], half)) continue;
                         double re = _pR[i] + half;
                         double d2 = FiberContacts.SegmentSegment(k.Base, tip, _pA[i], _pB[i], out double u, out double w);
                         if (!(d2 < re * re)) continue;
@@ -676,6 +680,8 @@ namespace Fpv450.Sim.Contact
                         bx = nbx;
                         bz = nbz;
                         Link(k, len, bx, bz, out tip, out axis);
+                        least = Min(k.Base, tip);
+                        most = Max(k.Base, tip);
                         moved = true;
                         int h = 0;
                         while (h < hits && _hPart[h] != i) h++;
@@ -801,9 +807,14 @@ namespace Fpv450.Sim.Contact
         }
 
         // A link's bounds grown by grow against a box.
-        static bool Overlaps(Double3 a, Double3 b, Double3 lo, Double3 hi, double grow) =>
-            !(DetMath.Max(a.X, b.X) < lo.X - grow || DetMath.Min(a.X, b.X) > hi.X + grow || DetMath.Max(a.Y, b.Y) < lo.Y - grow
-              || DetMath.Min(a.Y, b.Y) > hi.Y + grow || DetMath.Max(a.Z, b.Z) < lo.Z - grow || DetMath.Min(a.Z, b.Z) > hi.Z + grow);
+        static bool Overlaps(Double3 a, Double3 b, Double3 lo, Double3 hi, double grow) => Reaches(Min(a, b), Max(a, b), lo, hi, grow);
+
+        // Overlaps on a link's own bounds, taken once a link (least and most: Min and Max of its base and its tip, in that
+        // order): the same comparisons of the same values, with no end and no box copied (r2-step-speed 2.50).
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static bool Reaches(in Double3 least, in Double3 most, in Double3 lo, in Double3 hi, double grow) =>
+            !(most.X < lo.X - grow || least.X > hi.X + grow || most.Y < lo.Y - grow || least.Y > hi.Y + grow || most.Z < lo.Z - grow
+              || least.Z > hi.Z + grow);
 
         // A stem's point on a part's core with no side to keep: pushed away from the body origin across.
         static Double3 Away(Double3 p, Double3 origin)
