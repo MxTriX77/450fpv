@@ -214,8 +214,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
-            // w27-pilot-flight 1.6c, last in the contacts entry
-            "BladeRestSoil",
+            // w27-pilot-flight 1.6c and 1.9b, last in the contacts entry
+            "BladeRestSoil", "StoneLaw",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.9a, in its own entry (TagStrikeReach)
@@ -1219,7 +1219,8 @@ namespace Fpv450.Sim.Log
                 e.Write(c.Legs != null);
                 if (c.Legs == null)
                 {
-                    e.Write(c.BladeRestSoil); // the entry's last field, below
+                    e.Write(c.BladeRestSoil); // the entry's last fields, below
+                    e.Write(c.StoneLaw);
                     return;
                 }
                 LegDamageSpec l = c.Legs;
@@ -1255,9 +1256,12 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrameTopShare); // p7g-legs (format 44): the skid's frame in the law
                 e.Write(l.FrameJointShare);
                 e.Write(l.FrameSelfStiffness);
-                // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. The entry's last field, after the legs' block, and no
-                // format change: an entry that ends before it is a log of a blade that bore nothing.
+                // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. After the legs' block, and no format change: an entry
+                // that ends before it is a log of a blade that bore nothing.
                 e.Write(c.BladeRestSoil);
+                // w27-pilot-flight 1.9b: a soil's stones' own law. The entry's last field, and no format change: an
+                // entry that ends before it is a log whose stones sat at the carve's centroid.
+                e.Write(c.StoneLaw);
             });
             Entry(w, TagRain, e =>
             {
@@ -2475,7 +2479,11 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagContacts:
                         Contacts = r.ReadBoolean() ? ReadContacts(r) : null;
-                        if (Contacts != null) Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
+                        if (Contacts != null)
+                        {
+                            Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.StoneLaw = r.BaseStream.Position < end && r.ReadBoolean();
+                        }
                         break;
                     case TagRain:
                         Rain = (RainLevel)r.ReadByte();

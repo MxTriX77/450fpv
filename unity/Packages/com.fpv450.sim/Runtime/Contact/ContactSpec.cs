@@ -381,6 +381,16 @@ namespace Fpv450.Sim.Contact
         /// +97 % at 150 /s, long-glass PA6-GF30, Khapra et al. 2024).</summary>
         public double RateSlope = 0.11, RateCap = 2;
 
+        /// <summary>
+        /// A soil's stones' own law (w27-pilot-flight 1.9b, docs/reviews/w27-strikes.md section 2, PropStrikes.Meet, Place, Sever): a stone sits
+        /// where it is drawn along the blade by the area the blade sweeps in the soil; it bends the blade no harder than its speed imposes
+        /// and its energy pays, and nicks it only until the edge gives way; one that bounces takes twice its momentum; and a station nicked
+        /// or worn through severs the blade. With StrikeReach. On for every flight; off only for the known-wrong and the kept audits against
+        /// model 133, where every stone sat at the carve's centroid and struck a blade that did not give. The header records it last in its
+        /// contacts entry; a log without it flew model 133's.
+        /// </summary>
+        public bool StoneLaw = true;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>
