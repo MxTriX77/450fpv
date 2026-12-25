@@ -1465,3 +1465,12 @@ The groove's review found dirt ending nearly every grind in under a second (97 o
 - **A stopped rotor can be held:** a wet, plastic soil pressed into an opening by the bell's own load holds a rotor at rest against the ESC's start.
 - **Built as** `w27-pilot-flight` 1.11a (what enters and what it drags, before the pilot's build) and 1.11b (the pressed-in soil, after it).
 - **Assumed, named in the note:** the dust's share of dry soil 0.20 (published 0.14–0.27), the air over the vents at 0.4 of the disc's mean, `drone.json`'s 0.3 mm gap and its openings. D-187 and D-188 stay reserved for the weak-PC plan.
+
+## D-190 The ESC's times are its period register's; a stopped rotor is caught or lost by where it stopped · Accepted
+Built in `w27-pilot-flight` 1.9e (model 129) from the source of Bluejay 0.21.0 and BLHeli_S 16.7, and reviewed against it line by line. D-186's rule stands; this corrects its figures.
+- **Arming to idle takes 0.763 s** (D-186 said 0.75 s): the start is over at 0.568 s and the rotor reaches 95 % of the idle at 0.763 s. This is the figure the build's notes name at the gate (D-186: named, not asked).
+- **A rotor stopped dead and freed at once is caught** from every position at 4,516 rpm and 0.45 of duty, from 55 % of positions at 0.25, from **28.5 % at the hover's speed** (55.5 % at 0.80 of duty) and from 20 % at full throttle. D-186 said "a third to a half" at the hover's speed. Where the sectors lie on a rotor is drawn once a motor (`motor.pole_clocking`) and logged.
+- **A rotor held for 5 ms is always lost.**
+- **The limit by speed is read from the register once a revolution,** so a punch from the idle reaches the hover's speed in 55 ms, 8 ms later than by the speed itself.
+- **A hard side-on hit on a wall** is flown out on 13 of 23 seeds with the register and on none without it. The rest wait for the wall's own law (1.9c).
+- **Named, not built:** a zero cross that comes before the firmware's scan opens. The firmware sends it down its demag path (a late commutation on a stale register, in the end the power cut). A sound rotor from the idle up never brings one, by a margin of 1 %; a rotor that has lost most of its prop does, so the sim is optimistic for that rotor.
