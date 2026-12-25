@@ -39,7 +39,7 @@ namespace Fpv450.Sim.Flight
     /// section 3.2; Propulsion flies them): its start, its duty limit by speed, and its stall restarts and stop. Published, read
     /// from each source: BLHeli_S 16.7 (bitdump/BLHeli, BLHeli_S SiLabs/BLHeli_S.asm) and Bluejay 0.21.0 (bird-sanctuary/bluejay at
     /// v0.21.0, src/Bluejay.asm and src/Modules/), with that file's line numbers. The limits are the firmware's own registers, of
-    /// 255. drone.json's esc_disarm names the family (Of), and the header's tag 49 records every value.
+    /// 255. drone.json's esc_disarm names the family (Of), and the header's tags 49 and 54 record every value.
     /// </summary>
     public sealed class EscFirmware
     {
@@ -74,7 +74,8 @@ namespace Fpv450.Sim.Flight
         /// commutations, 1,302 eRPM. Their comments round it to 1,220 and 1,330, which the sim flew to model 126. It ends the disarm's
         /// run loop too (Propulsion.EscRules).</summary>
         public double MinimumErpm;
-        public const double RunMinimumErpm = 60 / (0xF000 * 0.5e-6 * 6 / 4);
+        public const int SlowestHigh = 0xF0;
+        public const double RunMinimumErpm = 60 / ((SlowestHigh << 8) * 0.5e-6 * 6 / 4);
 
         /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107).</summary>
         public int FailedStarts;
@@ -95,6 +96,35 @@ namespace Fpv450.Sim.Flight
         /// RestartPause has it.</summary>
         public double ArmPause;
 
+        /// <summary>
+        /// Whether the ESC flies by its own clock (w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5.2; Propulsion's EscTiming):
+        /// Comm_Period4x as the firmware averages it from each zero cross to the next, its run lost when a zero cross comes later than
+        /// its own wait or the register passes the minimum speed at a revolution's end, and its limit by speed read from the register once a
+        /// revolution. Off, 1.6a's ESC (the known-wrong, and a log without the header's tag 54): a run is lost the instant its rotor
+        /// is under the minimum speed, and the limit follows the speed itself.
+        /// </summary>
+        public bool PeriodRegister;
+
+        /// <summary>From a zero cross to the scan for the next, a share of the register's time (four commutations, 240 electrical degrees):
+        /// 37.5 degrees at either family's default timing (Bluejay 7.5 to the commutation, 22.5 and 7.5 after it, Timing.asm 389-461;
+        /// BLHeli_S 15, 15 and 7.5).</summary>
+        public double ScanShare;
+
+        /// <summary>The scan's timeout, s: TimeoutStep times the register's high byte, at most TimeoutLongest (timer 3's high byte, eight
+        /// times it and held to 0xFF, of 64 µs on the 48 MHz MCU: comp_read_wrong_low_rpm, Timing.asm 708-734, BLHeli_S 2621-2646).
+        /// Past it a running rotor is lost.</summary>
+        public double TimeoutStep, TimeoutLongest;
+
+        /// <summary>The startup's averaging: the register less its 1/2^StartupShift, plus its last two commutations (Bluejay 2, by
+        /// calc_next_comm_startup's jump to calc_next_comm_div_4_1, Timing.asm 120-139; BLHeli_S 1, 1995-2012).</summary>
+        public int StartupShift;
+
+        /// <summary>The zero throttle an ESC that has given up needs before it starts again, s (a disarm shorter than it leaves it
+        /// stopped): Bluejay's arming_wait, ten ticks of 32 ms (Rcp_Stop_Cnt, Bluejay.asm 647-651; the ticks of an ESC not armed, Isrs.asm)
+        /// less the half tick the throttle falls in (assumed). BLHeli_S goes back to its signal's detection (4579) and its arming
+        /// (3905-3924), a poll every 100 ms and 200 ms more, about as long (assumed the same).</summary>
+        public double StopClear;
+
         /// <summary>The firmware behind a disarm rule (one value, drone.json's esc_disarm, names both), or null for Freewheel, which
         /// names none: a motor without it is driven at the controller's duty whatever its speed, model 124's.</summary>
         public static EscFirmware Of(EscDisarm rule)
@@ -107,6 +137,8 @@ namespace Fpv450.Sim.Flight
                 StartRamp = blheli ? 16 : 0, StartupCommutations = 24, InitialCommutations = 66,
                 StartupTimeout = 0.02653, InitialTimeout = 0.01331, RunTimeout = 0.02144,
                 MinimumErpm = RunMinimumErpm, FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1, ArmPause = blheli ? 0.105 : 0.1,
+                PeriodRegister = true, ScanShare = 37.5 / 240, TimeoutStep = 0.512e-3, TimeoutLongest = 0xFF * 64e-6,
+                StartupShift = blheli ? 1 : 2, StopClear = (10 - 0.5) * 0.032,
             };
         }
     }
@@ -777,11 +809,13 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>The motors' asymmetry at its researched tolerances (MotorAsymmetry), the props' mass from the parts
         /// (the rear right prop's, "prop_rr"; the four are alike), the service speed at the props' reference rpm, and the
-        /// blades' pitch offsets for the props' blades, none for a file without props.blade (no elements to fly them).</summary>
+        /// blades' pitch offsets for the props' blades, none for a file without props.blade (no elements to fly them); and the
+        /// magnets' clocking within one sector, 60 electrical degrees, none for motors that name no firmware (nothing times them).</summary>
         public MotorAsymmetry BuildAsymmetry()
         {
             var a = new MotorAsymmetry { ServiceRpm = Props.ReferenceRpm, Blades = Props.Blades };
             if (Blade == null) a.BladePitchBound = 0;
+            if (EscFirmware.Of(Motors[0].EscDisarm) != null) a.PoleClockingBound = MotorAsymmetry.Sector(Motors[0].MagnetPoles);
             foreach (DronePart p in Parts)
                 if (p.Name == "prop_rr") a.PropMass = p.Mass;
             return a;

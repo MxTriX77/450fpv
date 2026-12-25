@@ -98,10 +98,19 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - Above the rest speed a blade standing inside a face's region takes its pass in the step the face comes past it; a resting pair that begins in overlap begins with it as slack.
     - **Files:** `Contact/PropStrikes.cs` (`Apply`'s loop, the groove's state), `Contact/ContactModel.cs`, `Tests/EntryTests.cs` (new).
     - **Proof:** `EntryTests`; a hover-speed rotor's flight the line's bit for bit; the tumble's goldens audited.
-  - [ ] **1.9e [physics-engineer] The ESC catches or loses a rotor.** After 1.6a. Runs beside every other unit.
+  - [x] **1.9e [physics-engineer] The ESC catches or loses a rotor.** After 1.6a. Runs beside every other unit.
     - The firmware's period register a rotor: its averaging, the limit read from it once a revolution, the zero-cross wait and the minimum speed by it; `motor.pole_clocking` drawn; the initial run's own limit, the stop's 0.3 s of zero throttle, BLHeli_S's two counts.
     - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightRandom` and `MotorAsymmetry`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs` (tag 54), `Tests/EscProtectionTests.cs`, `Tests/EscCatchTests.cs` (new).
     - **Proof:** `EscCatchTests` on the hand's shares and times; `fb --grind tip-in`, `--strike-rates` and `--liftoff-yaw` before and after; `--aero-validation motor-prop` unmoved; every powered golden that slows a rotor under 4,961 rpm audited.
+    - **Outcome** (model 129, format 78, header tag 54, all provisional until it lands; the known-wrong `EscFirmware.PeriodRegister` off):
+      - `EscCatchTests` on the hand's numbers: the register, its three averaging rules, the waits; caught from 100, 55, 28.5, 55.5 and 20 % of positions; held 5 ms, from none; a punch from the idle in 55 ms (47);
+      - the source corrected the note in five places, listed in its section 5.6;
+      - with the switch off every golden is model 127's run bit for bit (`GoldenFlightTests.OnModel127sEscEachGoldenIsModel127s`); on the clock each powered one leaves it where its start ends (0.6 s) and the tumble keeps it; all held for `w26-contact-step` 1.12;
+      - `StrikeTests.TheDroneFliesOnAfterAWallTouch` is green and off `known-red.txt`. The hard hit it flies from its start at rest is its own case now, on 23 seeds: `EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit` holds this law's part (at most 10 crash, 23 with the switch off), and `StrikeTests.AHardHitOnAWallIsFlownOut` is known-red until 1.9c (13 fly on);
+      - a jam caught on the clock replays bit for bit (`EscCatchTests.AJamCaughtOnTheClockReplays`);
+      - not built, with its numbers in the note's section 5.6: a zero cross before the scan opens, which needs the firmware's demag machinery and which only a rotor under the idle or without most of its prop brings;
+      - the later spin-up (some 45 ms after a throttled arm) turns two reds that are not the ESC's: the line over battens wedges once (the tether's; it does on half its other seeds either way), and one leg tunnels L03's cable (the contacts'; 1 flight in 1,620, 0 with the switch off); both listed with their owners;
+      - owed: the Mono run of the session's records and the header pins.
   - [ ] **1.9f [physics-engineer] A stopped blade is a column.** After 1.6c and 1.9a. Runs beside 1.9b, 1.9c and 1.9e. May follow the pilot's build.
     - A resting blade's force along its span held to its Euler load; the fold breaks a station by its moment; a soil holds the buried tip.
     - **Files:** `Contact/ContactModel.cs` (the blade pair), `Contact/PropStrikes.cs` (`RestDamage`), `Contact/ContactSpec.cs`, `Tests/ColumnTests.cs` (new).
