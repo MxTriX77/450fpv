@@ -14,20 +14,21 @@ namespace Fpv450.Sim.Tests
     public class HeatTests
     {
         // "A stalled motor heats and fails": rr jammed at full throttle. Under a 40 A ESC limit (the compared variant, a current source)
-        // the windings follow the two-node model's closed form within 1 % of their rise up to the short; under the class's ESC (no
-        // limit, about 200 A stalled) its magnets pass their maximum, a coil shorts at the insulation's rating and the motor fails at
-        // its breakdown, at printed times; Kt falls with the magnets' heat as 1 + α_B·θ_S. The known-wrong, no heat, never fails.
+        // the windings follow the two-node model's closed form within 1 % of their rise up to the class rating (90 s: the closed form
+        // holds the air's conductance at its mean, which over the longer rise to the short is itself 1.06 % off); under the class's ESC (no
+        // limit, about 200 A stalled) its magnets pass their maximum, a coil shorts at its hot spot's cut-through (at the class rating
+        // before w27-pilot-flight 1.6b) and the motor fails at its breakdown, at printed times; Kt falls with the magnets' heat as 1 + α_B·θ_S. The known-wrong, no heat, never fails.
         [Test]
         public void AStalledMotorHeatsAndFails()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             MotorInternals m = spec.Internals[HeatScenarios.Corner];
-            HeatScenarios.Stall limited = HeatScenarios.Jammed(spec, 40, seconds: 300);
+            HeatScenarios.Stall limited = HeatScenarios.Jammed(spec, 40, seconds: 300), rated = HeatScenarios.Jammed(spec, 40, seconds: 90);
             HeatScenarios.Stall free = HeatScenarios.Jammed(spec, double.PositiveInfinity, seconds: 5);
             HeatScenarios.Stall wrong = HeatScenarios.Jammed(spec, double.PositiveInfinity, heat: false, seconds: 5);
-            foreach (HeatScenarios.Stall s in new[] { limited, free, wrong }) TestContext.Out.WriteLine(s.Describe());
+            foreach (HeatScenarios.Stall s in new[] { limited, rated, free, wrong }) TestContext.Out.WriteLine(s.Describe());
             Assert.That(limited.Amps, Is.EqualTo(40).Within(1e-9), "the limited stall is a current source");
-            Assert.That(limited.ClosedFormError, Is.LessThan(0.01), "the windings follow the closed form within 1 % of their rise");
+            Assert.That(rated.ClosedFormError, Is.LessThan(0.01), "the windings follow the closed form within 1 % of their rise");
             foreach (HeatScenarios.Stall s in new[] { limited, free })
             {
                 Assert.That(s.ShortAt, Is.Not.NaN, "a coil shorts");
@@ -52,6 +53,115 @@ namespace Fpv450.Sim.Tests
                     + $"(the rating {m.InsulationRating:F0} °C)");
                 if (amps > 80) Assert.That(tw, Is.EqualTo(m.InsulationRating).Within(2), "the published peak reaches the rating, no more");
             }
+        }
+
+        // w27-pilot-flight 1.6b (w27-grinding 5.2, D-184): a coil shorts where its hot spot, the windings' mean plus the motor's margin,
+        // passes the enamel's cut-through (300 °C), not where the mean passes the wire's class (220 °C, a 20,000-hour life). rr held
+        // at a current and a speed (its ESC limited to the current at full duty, its speed put back each step) from the air's 15 °C,
+        // the margin held at 25, 15, 5 and 0 K. The times are the hand's (tools/flightbench/handcalc/w27_grinding.py, section 5: the two
+        // nodes at a held current and speed, printed to 0.1 s): the class rating, the short at each margin, and the mean at the
+        // cut-through, where with no margin the coil and the motor go in one step (a coil shorted before it takes its twelfth of the
+        // copper's heat away, which the hand leaves out, so those motors fail later: printed). The class rating is logged once (band
+        // 11) and shorts nothing. The known-wrong, model 124's rule (ContactSpec.HotSpotShort off), shorts the coil at it.
+        [TestCase(79.0, 2030, 10.2, new[] { 14.3, 15.0, 15.7, 16.1 })]
+        [TestCase(60.1, 11912, 40.1, new[] { 56.7, 60.0, 63.3, 65.0 })]
+        public void ACoilShortsAtItsHotSpotsCutThrough(double amps, double rpm, double rating, double[] cut)
+        {
+            double[] margins = { 25, 15, 5, 0 };
+            var runs = margins.Select(m => Held(amps, rpm, m, true, cut[3] + 15)).ToArray();
+            HeldRun wrong = Held(amps, rpm, 15, false, rating + 1);
+            for (int i = 0; i < runs.Length; i++)
+                TestContext.Out.WriteLine($"{amps:F1} A at {rpm:F0} rpm, margin {margins[i],2:F0} K: the class rating at {runs[i].Aged:F3} s (by hand {rating:F1}), a coil shorts at "
+                    + $"{runs[i].Short:F3} s (by hand {cut[i]:F1}) at a mean of {runs[i].ShortMean:F2} °C, the motor fails at {runs[i].Fail:F3} s (the mean by hand {cut[3]:F1})");
+            TestContext.Out.WriteLine($"the known-wrong (the class rating's rule): a coil shorts at {wrong.Short:F3} s");
+            Clauses.All(c =>
+            {
+                for (int i = 0; i < runs.Length; i++)
+                {
+                    c.That(runs[i].Worst, Is.LessThan(1e-9), "the held current");
+                    c.That(runs[i].Aged, Is.EqualTo(rating).Within(0.1), "the class rating is passed at the hand's time");
+                    c.That(runs[i].Agings, Is.EqualTo(1), "and logged once");
+                    c.That(runs[i].Short, Is.EqualTo(cut[i]).Within(0.1), $"a coil shorts at the hand's time, margin {margins[i]} K");
+                    c.That(double.IsNaN(runs[i].Fail) || runs[i].Fail >= cut[3] - 0.1, Is.True, "no motor fails before the mean's cut-through");
+                }
+                c.That(runs[3].Fail, Is.EqualTo(cut[3]).Within(0.1), "with no margin the motor fails where the mean passes the cut-through");
+                c.That(wrong.Short, Is.EqualTo(rating).Within(0.1), "the known-wrong shorts a coil at the class rating");
+                c.That(wrong.Agings, Is.Zero, "and logs no ageing");
+            });
+        }
+
+        struct HeldRun
+        {
+            public double Aged, Short, ShortMean, Fail, Worst; // s, °C, and the current's worst miss of the held one (A)
+            public int Agings;
+        }
+
+        // rr at a held current (A) and speed (rpm) for seconds, or to its failure.
+        static HeldRun Held(double amps, double rpm, double margin, bool hotSpot, double seconds)
+        {
+            const int rr = HeatScenarios.Corner;
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = HeatScenarios.Setup(spec, limit: amps);
+            setup.Contacts.HotSpotShort = hotSpot;
+            setup.Contacts.WindingHotSpotMin = setup.Contacts.WindingHotSpotMax = margin;
+            double hover = StrikeScenarios.HoverDuty(spec);
+            var duty = new Corners { FrontRight = hover, RearLeft = hover, FrontLeft = hover };
+            duty[rr] = 1;
+            var rig = new HeatScenarios.Rig(setup, duty, false);
+            var r = new HeldRun { Aged = double.NaN, Short = double.NaN, ShortMean = double.NaN, Fail = double.NaN };
+            for (int k = 1; k <= (int)(seconds * 1000) && double.IsNaN(r.Fail); k++)
+            {
+                rig.Now.RotorSpeed[rr] = rpm * 2 * Math.PI / 60;
+                rig.Step();
+                r.Worst = Math.Max(r.Worst, Math.Abs(rig.Amps - amps));
+                for (int i = 0; i < rig.Events.Count; i++)
+                {
+                    FlightEvent e = rig.Events[i];
+                    if (e.Kind != EventKind.MotorDamaged || (e.Index & 0xF) != rr) continue;
+                    if (e.Index >> 4 == 11 && r.Agings++ == 0) r.Aged = k / 1000.0;
+                    if (e.Index >> 4 == 6) { r.Short = k / 1000.0; r.ShortMean = e.A; }
+                    if (e.Index >> 4 == 7) r.Fail = k / 1000.0;
+                }
+            }
+            return r;
+        }
+
+        // The hot spot's margin (w27-grinding 7): one draw a motor at the start from its own stream, motor.winding_hot_spot, inside its
+        // bounds (5-25 K, assumed), recorded in the header with the switch, which a decoded header gives back; other seeds draw
+        // others; every other draw of the flight is the same with or without it.
+        [Test]
+        public void TheHotSpotsMarginIsDrawnOnceAMotor()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightCore Core(ulong seed, bool on, out FlightSetup setup)
+            {
+                setup = StrikeScenarios.Setup(spec, StrikeScenarios.Sky, Quat.Identity, null, seed);
+                setup.Contacts.HotSpotShort = on;
+                return new FlightCore(setup);
+            }
+            ParameterDraw[] Margins(FlightCore core) => core.Random.Draws.Where(d => d.Stream == "motor.winding_hot_spot").ToArray();
+            FlightCore flight = Core(1, true, out FlightSetup flown);
+            ParameterDraw[] drawn = Margins(flight), others = flight.Random.Draws.Where(d => d.Stream != "motor.winding_hot_spot").ToArray();
+            ParameterDraw[] without = Core(1, false, out _).Random.Draws.ToArray();
+            double[] all = Enumerable.Range(1, 200).SelectMany(s => Margins(Core((ulong)s, true, out _))).Select(d => d.Value).ToArray();
+            foreach (ParameterDraw d in drawn) TestContext.Out.WriteLine($"{d.Parameter} = {d.Value:F3} K in [{d.Lo}, {d.Hi}], draw {d.Index}");
+            TestContext.Out.WriteLine($"200 seeds: {all.Min():F2} to {all.Max():F2} K, mean {all.Average():F2} K");
+            flown.Contacts.WindingHotSpotMin = 7;
+            LogHeader read = LogHeader.Read(new System.IO.MemoryStream(LogHeader.For(flown, flight).Encode()));
+            string[] corners = { "rr", "fr", "rl", "fl" };
+            Clauses.All(c =>
+            {
+                c.That(drawn.Length, Is.EqualTo(4), "a margin a motor");
+                for (int k = 0; k < drawn.Length; k++)
+                {
+                    c.That(drawn[k].Parameter, Is.EqualTo("motor.winding_hot_spot." + corners[k]), "its name");
+                    c.That((drawn[k].Lo, drawn[k].Hi, drawn[k].Index), Is.EqualTo((5.0, 25.0, (ulong)k)), drawn[k].Parameter + "'s bounds and index");
+                }
+                c.That(all.Min(), Is.InRange(5.0, 5.5), "200 seeds reach the least margin");
+                c.That(all.Max(), Is.InRange(24.5, 25.0), "and the greatest, and pass neither");
+                c.That(others.Select(d => (d.Parameter, d.Value)), Is.EqualTo(without.Select(d => (d.Parameter, d.Value))), "the flight's other draws");
+                c.That((read.Contacts.HotSpotShort, read.Contacts.WindingHotSpotMin, read.Contacts.WindingHotSpotMax), Is.EqualTo((true, 7.0, 25.0)), "the header's entry");
+            });
         }
 
         // "A spinning motor cools by its own air": the same current through rr turning at hover and stalled (its ESC limited to that

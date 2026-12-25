@@ -485,12 +485,25 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The motors' heat and dirt (p7f-damage 1.6b, design 17, D-083, MotorHealth): each motor's windings and its stator and bell
         /// as two thermal nodes, I²R from its real current, cooled by its own spin's air and by conduction; Kt falls with the
-        /// magnets' heat, the insulation fails at its rating (a coil shorts) and breaks down (the motor fails); soil the bell scrapes
+        /// magnets' heat, the insulation is cut through at its hot spot (a coil shorts) and throughout (the motor fails); soil the bell scrapes
         /// or the prop carves next to it enters the gap, drags and, packed, binds. On for every flight with Motors and the bells;
         /// off only for an audit and the known-wrong (a motor that never heats nor fouls, model 68's), which a flight with it off
         /// steps as.
         /// </summary>
         public bool MotorHeat = true;
+
+        /// <summary>
+        /// A coil shorts where its hot spot passes the enamel's cut-through (w27-pilot-flight 1.6b, D-184, MotorHealth): the windings'
+        /// mean plus the motor's hot-spot margin at the internals' InsulationBreakdown; the wire's class rating is logged once as
+        /// ageing and changes nothing. false: model 124's, the known-wrong: a coil shorts where the mean passes the class rating, the
+        /// temperature of a 20,000-hour life. The header records it with the margin's bounds in its own entry (tag 50); a log without
+        /// it flew model 124's.
+        /// </summary>
+        public bool HotSpotShort = true;
+
+        /// <summary>The hottest coil over the windings' mean, K (motor.winding_hot_spot): uniform in [5, 25], once a motor at the start
+        /// (assumed: 15 K, the hot-spot allowance recalled of IEC 60034-1's class H, ± 10 K).</summary>
+        public double WindingHotSpotMin = 5, WindingHotSpotMax = 25;
 
         /// <summary>The air's temperature, °C: 15 (published: ISA sea level, as drone.json's air density); the motors start at it.</summary>
         public double AirTemperature = 15;
