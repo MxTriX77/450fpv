@@ -1244,8 +1244,15 @@ namespace Fpv450.Sim.Log
         ///    the air's) starts it. Design 2.4's provisional numbers until task 1.3. The state (6 doubles) is in the record (format
         ///    75) and the cell blocks in the header's battery entry (48); packs without the block fly 123's n_s·OCV behind n_s·R/n_p
         ///    bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123), and every powered golden on drone.json moves.
+        /// 126: a coil shorts at its hot spot's cut-through (w27-pilot-flight 1.6b, w27-grinding 5.2, D-184, on 124; 125 is 1.6a's).
+        ///    The windings past the wire's class rating (220 °C, the temperature of a 20,000-hour life) log MotorDamaged band 11 once
+        ///    (A their mean, B the rating, °C) and change nothing, where model 124 shorted a coil there. A coil shorts where the
+        ///    windings' mean plus the motor's hot-spot margin passes the enamel's cut-through (300 °C, band 6: B the mean it shorts at),
+        ///    the margin uniform in 5-25 K, drawn once a motor at the start (stream motor.winding_hot_spot); the motor fails where the
+        ///    mean passes the cut-through, as before. Logged as ContactSpec.HotSpotShort with the margin's bounds in its own header
+        ///    entry (50); a log without it flew 124's short. A flight whose windings stay under 220 °C steps as 124 did.
         /// </summary>
-        public const int ModelVersion = 124;
+        public const int ModelVersion = 126;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
