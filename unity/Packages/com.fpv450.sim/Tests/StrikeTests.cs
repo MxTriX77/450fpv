@@ -296,7 +296,7 @@ namespace Fpv450.Sim.Tests
             RuntimeObject[] steel = StrikeScenarios.One(StrikeScenarios.Box("steel", face + new Double3(0, 0, 0.5), new Double3(0.5, 0.5, 0.5)));
             Quat att = StrikeScenarios.Heading(StrikeScenarios.LeadHeading);
             Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.004, face.Y), start = at + south * 0.01;
-            var rig = new StrikeScenarios.Rig(StrikeScenarios.Setup(spec, start, att, steel), 0.45 /* near the hover's; HoverDuty would cache this drone's duty for the class */);
+            var rig = new StrikeScenarios.Rig(StrikeScenarios.Setup(spec, start, att, steel), StrikeScenarios.HoverDuty(spec));
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             var struck = new int[12];
             var record = new byte[Log.LogFormat.StepSize];
