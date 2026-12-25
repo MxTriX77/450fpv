@@ -828,7 +828,7 @@ The design to start from is [legacy/flight-model/](legacy/flight-model/), conden
 - **The pilot: it "doesn't happen much".** Its occurrence comes out of the physics, and is never tuned to a pilot number. It is the rigid body's: mainly the rotors re-ingesting their wash through the arrest (about three fifths of the punches that shake past the kick; D-069, D-108), then the motors' own spreads (about a sixth; D-064, D-070). The forward centre of mass and the frame's flexing carry none of it; the frame's modes add the camera's vibration band above it. No ESC current limit trims it.
 - It publishes the camera-vibration signal.
 
-**PHY-11 Battery.** State of charge and sag over the flight. The heavy corner's margin falls with the sag and is gone at the cut-off. Low-voltage warnings go to the OSD (D-048).
+**PHY-11 Battery.** State of charge and sag over the flight. The margin falls with the sag at every load; at the cut-off the heaviest drone (the 3 kg bottle) cannot hold its hover, and the lighter ones keep a margin. Low-voltage warnings go to the OSD (D-048, D-191).
 
 **PHY-12 Inertia character.** The pitch, roll and yaw inertias follow the reference layout as computed from `drone.json` (D-043, D-048). **Yaw saturates first**, so the mixer desaturates honestly. *Source:* V§2.4, K§5.3.
 
