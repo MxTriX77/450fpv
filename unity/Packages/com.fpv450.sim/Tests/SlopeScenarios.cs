@@ -301,7 +301,7 @@ namespace Fpv450.Sim.Tests
             Action<FlightCore> observe = null, Action<FlightSetup> edit = null)
         {
             double stand = SoilScenarios.Standing(spec);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain)); // 1 m up
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain)); // 1 m up
             double yaw = yawDeg / RadToDeg;
             setup.StartAttitude = new Quat(0, Math.Sin(yaw / 2), 0, Math.Cos(yaw / 2));
             edit?.Invoke(setup);
@@ -482,9 +482,11 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>StrikeScenarios.TippedLanding (the skid catches drifting at 2.5 m/s and the drone rolls onto its lower props
         /// near the hover's speed, the throttle cut) on the slope, dry, with surfaces.json; at 0° on the stub floor of the same
-        /// surface (a plane), or on the package's terrain.</summary>
+        /// surface (a plane), or on the package's terrain. On model 124's ESC (flownEsc false): the blades' meeting with a terrain is
+        /// read off their passes in its soil, and the pilot's ESC stops a rotor after 5 of them (w27-pilot-flight 1.6d, 1.9e).</summary>
         public static StrikeScenarios.TipResult Strike(DroneSpec spec, double deg, bool terrainAtZero = false) =>
-            StrikeScenarios.TippedLanding(spec, Site(deg, out Double3 at, out _, terrainAtZero: terrainAtZero), at, RainLevel.Sunny, SoilScenarios.Table(), false);
+            StrikeScenarios.TippedLanding(spec, Site(deg, out Double3 at, out _, terrainAtZero: terrainAtZero), at, RainLevel.Sunny, SoilScenarios.Table(), false,
+                flownEsc: false);
 
         // ---- The ledge ------------------------------------------------------------------------------------------------------
 
@@ -698,7 +700,7 @@ namespace Fpv450.Sim.Tests
             const double startZ = 28, anchorZ = -30;
             var layout = new Double3[(int)(startZ - anchorZ)];
             for (int i = 0; i < layout.Length; i++) layout[i] = new Double3(0, 0, anchorZ + i);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(TetherScenarios.Setup(spec, layout: layout, cuts: true)); // timed from the arm
+            FlightSetup setup = CrosswindScenario.AtTheIdle(TetherScenarios.Setup(spec, layout: layout, cuts: true)); // timed from the arm
             // The claim's crest node is the chain's: on a lightly bonded pack (0.01–2 g, half the flights since p7d-tether design
             // 18) the laid line over the crest rests and freezes into the trail before 10 s (traced: the nearest chain node then
             // 44.8 m off the crest, the line still over it), so the flight keeps models 74–88's 2–10 g.
@@ -722,7 +724,7 @@ namespace Fpv450.Sim.Tests
             {
                 StickSample stick;
                 double t = k * FlightCore.Dt;
-                if (k < 20) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 10 };
+                if (k < 20) stick = new StickSample { HostUs = k * FlightCore.StepUs, Arm = true }; // begun armed, at the idle
                 else
                 {
                     pilot.HoldVelocity = false;

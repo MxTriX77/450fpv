@@ -179,7 +179,7 @@ namespace Fpv450.Sim.Tests
             if (modes) setup.Modes = spec.BuildModes();
             if (protection)
                 for (int i = 0; i < setup.Propulsion.Motors.Length; i++) setup.Propulsion.Motors[i].EscCurrentLimit = Protection;
-            return CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup); // 300 m up
+            return CrosswindScenario.InTheAir(setup); // 300 m up
         }
 
         /// <summary>Flies one arrested descent: drop s of chop, then a sharp step to stick (gentle false) or the gentle ramp.</summary>
@@ -213,7 +213,7 @@ namespace Fpv450.Sim.Tests
                 ref readonly FlightState s = ref core.State;
                 long us = s.Step * FlightCore.StepUs;
                 StickSample sticks;
-                if (k < arm) sticks = new StickSample { HostUs = us, Arm = k >= 8 };
+                if (k < arm) sticks = CrosswindScenario.ArmStick(core, k);
                 else if (k < hover)
                 {
                     sticks = pilot.Sticks(core, us);

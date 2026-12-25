@@ -54,6 +54,7 @@ namespace Fpv450.Sim.Tests
                     Now.RotorSpeed[i] = StrikeScenarios.HoverSpeed;
                 }
                 Now.Armed = true;
+                Core.Propulsion.StartRunning(Now); // the rig's rotors turn under their ESCs: in the run, no start to do
                 Now.Velocity = setup.StartVelocity;
             }
 

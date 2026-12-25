@@ -114,7 +114,11 @@ namespace Fpv450.Sim.Tests
             StrikeScenarios.Airframe(spec)(setup);
             setup.GroundEffect = spec.BuildGroundEffect();
             setup.Interference = spec.BuildInterference();
-            var core = new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // in the air
+            // Begun flying (w27-pilot-flight 1.10), on the unprotected ESC until 1.9e's catch-or-lose rule: on the pilot's ESC a blade's
+            // jam on the floor loses the run at once and the props meet it a dozen times, not hundreds, so the blades' law on a
+            // floor would go unflown.
+            CrosswindScenario.UnprotectedEsc(setup.Propulsion);
+            var core = new FlightCore(CrosswindScenario.InTheAir(setup));
             FlightRecorder recorder = null;
             if (log != null)
             {
@@ -125,7 +129,7 @@ namespace Fpv450.Sim.Tests
             }
             for (int k = 0; k < 16; k++) // armed in the air
             {
-                var arm = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 };
+                var arm = CrosswindScenario.ArmStick(core, k);
                 core.Advance(arm);
                 recorder?.RecordStep(core.State, arm, core.Trace, core.Events);
             }

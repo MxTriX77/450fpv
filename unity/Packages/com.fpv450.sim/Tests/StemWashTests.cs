@@ -78,7 +78,7 @@ namespace Fpv450.Sim.Tests
             MapWorld village = SlopeScenarios.Farmland();
             double y = StemScenarios.Ground(StemScenarios.Dense) + 2.0 - StemScenarios.HubOverOrigin;
             var at = new Double3(StemScenarios.Dense.X, y, StemScenarios.Dense.Z);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, new FlightWorld(village), at)); // 2 m up
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, new FlightWorld(village), at)); // 2 m up
             setup.Wind = WindSetup.ForMap(village, WindLevel.Calm);
             setup.Tether = GoldenFlights.TetherFor(spec, TetherScenarios.Table());
             setup.TetherCoilPart = spec.Coil.Part;
@@ -89,7 +89,7 @@ namespace Fpv450.Sim.Tests
             setup.Contacts.PartStems = false;
             var core = new FlightCore(setup);
             var pilot = new SimPilot(core.Controller, at);
-            for (int k = 0; k < 16; k++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8 });
+            for (int k = 0; k < 16; k++) core.Advance(CrosswindScenario.ArmStick(core, k));
             int compared = 0;
             for (int k = 0; k < 1500; k++)
             {

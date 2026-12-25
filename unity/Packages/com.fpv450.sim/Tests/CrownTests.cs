@@ -149,7 +149,7 @@ namespace Fpv450.Sim.Tests
             FlightWorld world = Floor();
             const double radius = 3;
             var start = new Double3(0, Centre, -6);
-            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(ContactScenarios.Setup(spec, rows, hash, true, start)); // in the air
+            FlightSetup setup = CrosswindScenario.InTheAir(ContactScenarios.Setup(spec, rows, hash, true, start)); // in the air
             setup.World = world;
             Loadout legs = spec.Nominal;
             legs.Legs = true;
@@ -159,8 +159,11 @@ namespace Fpv450.Sim.Tests
             CrownRow k = Crown(rows);
             double lad = k.LeafAreaDensityOf("GreenBush"), mass = k.LeafFreshMass, cell = k.LeafCell, R = setup.Propulsion.Props.Diameter / 2;
             PropBlade b = setup.Propulsion.Rotor.Blade;
-            for (int s = 0; s < 16; s++) core.Advance(new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = s >= 8 });
+            for (int s = 0; s < 16; s++) core.Advance(CrosswindScenario.ArmStick(core, s));
             var pilot = new SimPilot(core.Controller, start);
+            // Begun at its hover (w27-pilot-flight 1.10), the pilot's throttle law about that stick: the pass is level through the
+            // crown's centre (about the pilot's own 0.5 it climbs first and crosses rising).
+            if (!double.IsNaN(core.StartThrottle)) pilot.ThrottleBase = core.StartThrottle;
             var r = new Pass();
             double[] roll = new double[20000], pitch = new double[20000];
             int inFrom = -1, inTo = -1, n = 0;
@@ -230,6 +233,10 @@ namespace Fpv450.Sim.Tests
         // gives 5.79 (1.19), and on the two-blade sheet both give 10.2 for 9.23 (0.90). It holds at this speed, not at every one:
         // the model takes a leaf at its cells' samples, not at the pass's advance, and on three blades it reads 1.10 of the strip
         // at 1 m/s and 0.87 at 4 m/s.
+        // Since w27-pilot-flight 1.10 the flight begins at its hover and passes level: 8.40 J against the strip's 7.73 (1.09), the
+        // tip alone 6.51. The pass is another through the same leaves (126's began at rest, fell and crossed still settling on
+        // the pilot's 0.5: the same start flown there reads 6.88 against 6.95), and the ESC moves nothing: the unprotected one
+        // reads the same from the same start.
         [Test]
         public void ADiscThroughLeavesPaysTheirFlingAtItsRim()
         {

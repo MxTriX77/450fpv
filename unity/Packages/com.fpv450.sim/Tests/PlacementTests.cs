@@ -78,7 +78,7 @@ namespace Fpv450.Sim.Tests
                 Seed = 7, World = FlightWorld.Floor(), Mass = spec.BuildMass(loadout), Propulsion = spec.BuildPropulsion(), Aero = spec.BuildAero(),
                 Placement = spec.BuildPlacement(), StartPosition = new Double3(0, 50, 0), StartAttitude = Quat.Identity, StartPackCharge = 0.9,
             };
-            var core = new FlightCore(CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // in the air
+            var core = new FlightCore(CrosswindScenario.InTheAir(setup)); // in the air
             Assert.That(core.Random.Opened[0], Is.EqualTo("build.placement"));
             Assert.That(core.State.Position.Y, Is.EqualTo(50), "the pose is the setup's");
             Assert.That(core.Body.CenterOfMass.X, Is.Not.EqualTo(0), "the flight's own centre of mass");
@@ -91,7 +91,8 @@ namespace Fpv450.Sim.Tests
             var recorder = new FlightRecorder(log, h, FlightRecorder.DefaultCapacity, ownsStream: false);
             for (int k = 0; k < 3000; k++)
             {
-                var stick = new StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 16 ? 0 : 0.5 };
+                StickSample stick = CrosswindScenario.ArmStick(core, k);
+                if (k >= 16) stick.Throttle = 0.5;
                 core.Advance(stick);
                 recorder.RecordStep(core.State, stick, core.Trace, core.Events);
             }

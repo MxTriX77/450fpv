@@ -39,11 +39,13 @@ namespace Fpv450.Sim.Tests
         public const double HopSeconds = 0.2;
 
         const double G = 9.80665;
-        const int ArmStep = 8, ThrottleStep = 16, ApproachRounds = 8;
+        // The step the approach's times count from: its first 16 steps hold the start, as every scenario's (CrosswindScenario.ArmStick;
+        // to model 127 the drone was armed in them and the throttle stepped here).
+        const int ThrottleStep = 16, ApproachRounds = 8;
         const double LowestStart = 0.005, ApproachWindow = 3;
 
-        // The approach's steady part starts this long after the throttle's step, s (the rotors at 99 % of their thrust
-        // after 0.25 s, N4).
+        // The approach's steady part starts this long after ThrottleStep, s (from rest the rotors were at 99 % of their thrust
+        // after 0.25 s, N4; begun flying they hold it from the first step, and the body settles into the approach's sink and drift).
         const double SpinUpSeconds = 0.3;
 
         public struct Touch
@@ -143,8 +145,8 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>
         /// One touchdown. A free body starts 1 mm over the ground at the touch's speeds. A powered one flies a steady approach
-        /// (N4): armed at step 8, the approach's throttle from step 16, the attitude held by acro's rate loop, and the touch
-        /// ApproachSeconds later at the asked lateral speed and a steady descent (at least PoweredMinDescent), its rotors
+        /// (N4): begun flying at the approach's throttle (FlightSetup.StartFlying), the attitude held by acro's rate loop, and the touch
+        /// ApproachSeconds after ThrottleStep at the asked lateral speed and a steady descent (at least PoweredMinDescent), its rotors
         /// at the approach's thrust and anti-gravity settled. The approach's throttle holds the sink steady at the tilt (the
         /// tilted thrust balancing the weight, so it drifts at g·tan φ); the start's height, sink, drift (backed off by that
         /// drift over the approach: a braking flare) and attitude and the throttle are found by flying the approach
@@ -234,10 +236,16 @@ namespace Fpv450.Sim.Tests
                 };
                 if (powered)
                 {
-                    // An approach begun in the air. The switch first: it gives drone.json's Bluejay model 126's rule, never a rule the touch names.
-                    setup.Propulsion = CrosswindScenario.PromptStartOnTheUnprotectedEsc(_spec.BuildPropulsion());
+                    // An approach begun in the air begins flying, at its throttle (w27-pilot-flight 1.10), on the pilot's ESC or on
+                    // the family the touch names: its disarm rule and its firmware's power rules together.
+                    setup.Propulsion = _spec.BuildPropulsion();
+                    setup.StartFlying = true;
+                    setup.StartThrottle = hold;
                     if (_t.Esc != null)
+                    {
                         for (int i = 0; i < 4; i++) setup.Propulsion.Motors[i].EscDisarm = _t.Esc.Value;
+                        setup.Propulsion.Esc = EscFirmware.Of(_t.Esc.Value);
+                    }
                     setup.Aero = _spec.BuildAero();
                     // D-064's micro-motion, as a pilot's flight has it: the motors' spreads, the re-ingested wash (with the
                     // ground's gain) and each rotor's own wake.
@@ -265,8 +273,8 @@ namespace Fpv450.Sim.Tests
                     var stick = new StickSample { HostUs = k * FlightCore.StepUs };
                     if (powered)
                     {
-                        stick.Arm = k >= ArmStep && !(touched && _t.Power == Power.Disarmed);
-                        stick.Throttle = k < ThrottleStep || touched && _t.Power != Power.Held ? 0 : hold;
+                        stick.Arm = !(touched && _t.Power == Power.Disarmed);
+                        stick.Throttle = touched && _t.Power != Power.Held ? 0 : hold;
                     }
                     core.Advance(stick);
                     ref readonly FlightState s = ref core.State;
