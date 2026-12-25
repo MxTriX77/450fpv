@@ -48,7 +48,7 @@ namespace Fpv450.Sim.Tests
 
         // ---- A normal landing leaves every leg intact ---------------------------------------------------------------------
 
-        [Test]
+        [Test, Timeout(900000)] // 256 s in Unity on a loaded machine
         public void ANormalLandingLeavesEveryLegIntact()
         {
             // Level within 2° at 0.5 m/s down, the throttle cut, on the rigid floor and on the range's straw and bare soil,
