@@ -7,11 +7,11 @@ What a strike does to the props and motors and how the drone flies on afterwards
 ## ADDED Requirements
 
 ### Requirement: The blade's structure and state
-Each of the eight blades SHALL carry its own state along 40 stations from 0.1 R to its tip (the tip radius, the chord share left, the pitch and flap sets, the mass lost and its moments), built from `drone.json`'s `props.blade` block (the sheet's chord and thickness, the section angles, and the glass-filled nylon's density, flexural and crush strength, fracture energy, proportional limit and hardness, each labelled), with the two blades and the hub summing to the prop's published mass; every change SHALL be a logged `BladeDamaged` event naming its mode and its cause's strike.
+Each of the twelve blades (three a prop, D-174; eight until model 124) SHALL carry its own state along 40 stations from 0.1 R to its tip (the tip radius, the chord share left, the pitch and flap sets, the mass lost and its moments), built from `drone.json`'s `props.blade` block (the sheet's chord and thickness, the section angles, and the glass-filled nylon's density, flexural and crush strength, fracture energy, proportional limit and hardness, each labelled), with the three blades and the hub summing to the prop's published mass; every change SHALL be a logged `BladeDamaged` event naming its mode and its cause's strike.
 
 #### Scenario: The blade's tables are labelled and add up
 - **WHEN** `drone.json` is loaded with its `props.blade` block, and a copy without one material value
-- **THEN** every value carries a label and a rationale, the blades and the hub weigh the prop's 16 g within 0.1 g, the blade's inertia about the hub is within drone.json's rotor inertia band, and the copy is refused naming the missing field
+- **THEN** every value carries a label and a rationale, the blades and the hub weigh the prop's 23.3 g within 0.1 g, the blade's inertia about the hub is within drone.json's rotor inertia band, and the copy is refused naming the missing field
 
 #### Scenario: A new blade is whole
 - **WHEN** a flight arms
@@ -21,19 +21,19 @@ Each of the eight blades SHALL carry its own state along 40 stations from 0.1 R 
 A rotor's thrust and torque SHALL follow blade-element momentum theory on what is left of its blades (the chords, the tip radii with Sissingh's tip loss, the pitch sets), as ratios to the intact sheet blade on the published table's advance ratios, recomputed only when its blades change; a sound rotor without the factory pitch SHALL be exactly the published table.
 
 #### Scenario: A trimmed blade loses thrust from its outer span
-- **WHEN** one blade is trimmed by 5, 12.7 and 25 mm, and both blades by 5 mm, at 9000 rpm in still air
-- **THEN** the rotor's thrust ratio equals the BEMT's integral within 1e-9 relative, the loss is larger than the removed share of the span for every trim, a 5 mm one-blade trim costs between 2 and 5 % of the rotor's thrust, and a 160-station run agrees with the 40-station tables within 0.5 % of the thrust at 6000, 9000 and 13 000 rpm
+- **WHEN** one blade is trimmed by 5, 12.7 and 25 mm, and all three blades by 5 mm, at 9000 rpm in still air
+- **THEN** the rotor's thrust ratio equals the BEMT's integral within 1e-9 relative, the loss is larger than the removed share of the span for every trim, a 5 mm one-blade trim costs between 1.3 and 3.3 % of the rotor's thrust (one blade of three; 2 to 5 % on two), and a 160-station run agrees with the 40-station tables within 0.5 % of the thrust at 6000, 9000 and 13 000 rpm
 
 #### Scenario: The intact blade is the published table
 - **WHEN** a sound rotor with the factory pitch off flies the powered golden flight
 - **THEN** its thrust and torque are the published table's bit for bit and the golden keeps its bits
 
 #### Scenario: The trimmed prop is bracketed by the published diameters
-- **WHEN** both blades are trimmed to 0.9 R and run at 6000, 9000 and 12 000 rpm in still air
-- **THEN** the thrust lies between the nearest smaller MR prop's published static thrust and the 10x4.5MR's at each speed
+- **WHEN** all three blades are trimmed to 0.9 R and run at 6000, 9000 and 12 000 rpm in still air
+- **THEN** the thrust lies between a 9-inch prop's of the same pitch and the 10-inch table's at each speed, the 9-inch derived for three blades: the table's thrust times APC's published 9x4.5MR over 10x4.5MR at that speed (0.701–0.705) and the blade count's 1.003 in it (`tools/flightbench/handcalc/blade_sheet3.py`); the affinity law's D⁴, 0.656, is the known-wrong
 
 #### Scenario: A symmetric trim speeds its rotor up
-- **WHEN** the drone hovers 10 s in still air with both blades of one rotor trimmed by 10 mm, and again with one blade of that rotor trimmed by 10 mm
+- **WHEN** the drone hovers 10 s in still air with all three blades of one rotor trimmed by 10 mm, and again with one blade of that rotor trimmed by 10 mm
 - **THEN** with the symmetric trim the damaged rotor's hover speed is higher than the others' by at least 2 % and the camera's 50–200 Hz band stays within twice the sound drone's, while the one-blade trim raises that band above the factory band's 99.5th percentile, its spectrum peaking within 2 % of the damaged rotor's rotation rate (Pose et al. 2024's symmetric and one-tip findings)
 
 ### Requirement: The once-per-revolution loads
@@ -41,7 +41,7 @@ Each rotor SHALL pull its hub with the vector sum of its factory unbalance and i
 
 #### Scenario: The loads follow their forms
 - **WHEN** a rotor with 12.7 mm off one blade spins at 3000, 9000 and 15 000 rpm on a body held fixed
-- **THEN** the hub's in-plane force over a turn is U·ω² within 1e-9 relative, with U the lost mass's first moment plus the factory draw, the aerodynamic moment is the blades' thrust difference times their centroids within 1e-9 relative, both turn at the rotor's rate, and both vanish on a sound prop with the factory draws off
+- **THEN** the hub's in-plane force over a turn is U·ω² within 1e-9 relative, with U the lost mass's first moment plus the factory draw, the aerodynamic moment is the three blades' thrusts times their centroids, summed 120° apart, within 1e-9 relative, both turn at the rotor's rate, and both vanish on a sound prop with the factory draws off
 
 #### Scenario: The loop is not fooled, the camera is
 - **WHEN** the drone hovers 10 s with one blade trimmed by 12.7 mm, with the builder's filter chain
@@ -52,7 +52,7 @@ Each flight SHALL start every prop with its factory mass unbalance (`prop.unbala
 
 #### Scenario: The pitch draws cover their bounds
 - **WHEN** the draws of 10 000 seeds are taken
-- **THEN** every Δθ lies within ±0.25°, both ends are approached within 0.5 % of the bound, and each flight's header lists its eight draws with their bound
+- **THEN** every Δθ lies within ±0.25°, both ends are approached within 0.5 % of the bound, and each flight's header lists its twelve draws with their bound
 
 #### Scenario: The baseline shake is bounded away from imperceptible
 - **WHEN** the drone hovers 10 s in still air on 20 000 seeds' draws, and each seed again with both factory draws off (the same seed, so the rotors' own wake noise is the same)
@@ -168,7 +168,7 @@ Each motor's damage SHALL enter the existing motor and ESC model only as its tor
 - **THEN** the rubbing motor's ESC reaches its limit no later than the sound drone's (in a full punch both meet it in the first steps), from a higher current before the punch, and holds it longer, and the step's total current is its motors' sum within 1e-9 relative
 
 #### Scenario: A trim raises the hover's current
-- **WHEN** the drone hovers with both blades of one prop trimmed by 12.7 mm and sound, on the same seed and pack charge
+- **WHEN** the drone hovers with every blade of one prop trimmed by 12.7 mm and sound, on the same seed and pack charge
 - **THEN** the total current is higher with the trim, and `MotorCurrentTotalA` carries it to the OSD; one blade trimmed moves it by less than that rotor's share of its power change (printed: the long blade still sweeps the disc)
 
 ### Requirement: Breakage
