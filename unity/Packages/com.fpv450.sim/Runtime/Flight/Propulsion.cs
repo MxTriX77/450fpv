@@ -217,9 +217,10 @@ namespace Fpv450.Sim.Flight
         const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255;
 
         // Each ESC's state under it: its mode, its commutations since the start began, what the rotor has turned of the next one
-        // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; each motor's current in the last sub-step and as its ESC last lost it, A; and the step's events (bit
-        // 1 << corner): the running rotors lost, the starts failed and the ESCs stopped. Like the disarm's, a function of the
-        // flight so far.
+        // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; each
+        // motor's current in the last sub-step and as its ESC last lost it, A; and the step's events (bit 1 << corner): the running
+        // rotors lost, the starts failed and the ESCs stopped. Like the disarm's, a function of the flight so far (and of a start
+        // in the run, StartRunning).
         readonly EscMode[] _mode = new EscMode[4];
         readonly int[] _commutations = new int[4], _failedStarts = new int[4];
         readonly double[] _turned = new double[4], _waited = new double[4], _pause = new double[4], _motorAmps = new double[4], _lostAmps = new double[4];
@@ -945,14 +946,16 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>
         /// The rotors' stationary state at the duties their ESCs hold (0–1), in the state's own motion through still air (a flight
-        /// begun flying, FlightSetup.StartFlying, w27-pilot-flight 1.10): each rotor at the speed where its motor's torque, at the
-        /// bus's voltage under all four and within its ESC's current limit, meets its prop's torque and its own drag, found by
-        /// halving between rest and the duty's no-load speed (the balance only falls as the rotor speeds up); the packs' pairs, with
-        /// their cells, at their current's own drop (Battery.Settled), as after minutes at this load. The rounds settle the bus, the
-        /// pairs and the rotors' share of each other's air together (each moves the next by a few percent of its own move). Sets the
-        /// state's rotor speeds and pairs and leaves the rotors' loads at them, as a sub-step does; each rotor's thrust into thrust,
-        /// N, and the rotors' reaction about +y into yaw, N·m; returns the bus's voltage. h is the sub-step the packs' source is taken
-        /// over, s.
+        /// begun flying, FlightSetup.StartFlying, w27-pilot-flight 1.10). Each rotor turns where its motor's torque, at the bus's
+        /// voltage and within its ESC's current limit, meets its prop's torque and its own drag: the balance only falls as the rotor
+        /// speeds up, so its root is bracketed between rest and the duty's no-load speed. The bus is where the packs' current is
+        /// what the four motors take, Σ(E − V)·G = P(V)/V: its left only falls and its right only rises with V, so that root is
+        /// bracketed between nothing and the open circuit. The packs' fast pairs, with their cells, are at their current's own drop,
+        /// as after seconds at the load (Battery.SteadySource); their slow pairs, minutes long, their charge and their temperature are
+        /// the state's, the start of a flight. Three rounds settle the rotors' share of each other's air (none in a hover). Sets the
+        /// state's rotor speeds and fast pairs and leaves the rotors' loads at them, as a sub-step does; each rotor's thrust into
+        /// thrust, N, and the rotors' reaction about +y into yaw, N·m; returns the bus's voltage. h is the sub-step the packs' source
+        /// is taken over, s.
         /// </summary>
         public double Steady(ref FlightState s, in Corners duty, double h, out Corners thrust, out double yaw)
         {
@@ -962,53 +965,102 @@ namespace Fpv450.Sim.Flight
             for (int round = 0; round < SteadyRounds; round++)
             {
                 RotorInflow(s, null);
-                double voc0, voc1, g0, g1;
+                double e0, e1, g0, g1;
                 if (_packs == null)
                 {
-                    voc0 = OpenCircuitVolts(0, s.PackCharge0);
-                    voc1 = OpenCircuitVolts(1, s.PackCharge1);
+                    e0 = OpenCircuitVolts(0, s.PackCharge0);
+                    e1 = OpenCircuitVolts(1, s.PackCharge1);
                     g0 = _conductance[0];
                     g1 = _conductance[1];
                 }
                 else
                 {
                     BeginPacks(s, null);
-                    _packs[0].Source(h, s.PackPairFast0, s.PackPairSlow0, out voc0, out g0);
-                    _packs[1].Source(h, s.PackPairFast1, s.PackPairSlow1, out voc1, out g1);
+                    _packs[0].SteadySource(h, s.PackPairSlow0, out e0, out g0);
+                    _packs[1].SteadySource(h, s.PackPairSlow1, out e1, out g1);
                 }
-                double g = g0 + g1, vth = (g0 * voc0 + g1 * voc1) / g;
-                if (round == 0) volts = vth;
-                double power = 0;
-                yaw = 0;
-                for (int i = 0; i < 4; i++)
+                // The bus by regula falsi with Illinois's halving: lo keeps the packs giving more than the motors take.
+                double open = (g0 * e0 + g1 * e1) / (g0 + g1), lo = 0, hi = open;
+                double flo = g0 * e0 + g1 * e1, fhi = -SteadyPower(ref s, duty, hi, ref thrust, ref yaw) / hi;
+                int side = 0;
+                volts = hi;
+                for (int k = 0; k < SteadySolves && fhi < 0 && hi - lo > SteadyRoot * open; k++)
                 {
-                    double lo = 0, hi = duty[i] * volts / _ke[i];
-                    for (int k = 0; k < SteadyHalvings; k++)
+                    volts = (lo * fhi - hi * flo) / (fhi - flo);
+                    double f = g0 * (e0 - volts) + g1 * (e1 - volts) - SteadyPower(ref s, duty, volts, ref thrust, ref yaw) / volts;
+                    if (f > 0)
                     {
-                        double mid = 0.5 * (lo + hi);
-                        RotorAero(i, mid, out _, out double q);
-                        if (_ke[i] * SteadyAmps(i, duty[i], volts, mid) - _friction[i] - _drag[i] - q > 0) lo = mid;
-                        else hi = mid;
+                        lo = volts;
+                        flo = f;
+                        if (side > 0) fhi *= 0.5;
+                        side = 1;
                     }
-                    RotorAero(i, lo, out double t, out double torque);
-                    thrust[i] = t;
-                    yaw += _reaction[i] * torque;
-                    s.RotorSpeed[i] = lo;
-                    // The motor's terminals take (i·R + Ke·ω)·i from the bus, limited or not.
-                    double amps = SteadyAmps(i, duty[i], volts, lo);
-                    power += (amps / _invR[i] + _ke[i] * lo) * amps;
+                    else
+                    {
+                        hi = volts;
+                        fhi = f;
+                        if (side < 0) flo *= 0.5;
+                        side = -1;
+                    }
                 }
-                volts = Bus(vth, 1 / g, 0, 0, power);
+                SteadyPower(ref s, duty, volts, ref thrust, ref yaw);
                 if (_packs == null) continue;
-                _packs[0].Settled((voc0 - volts) * g0, out s.PackPairFast0, out s.PackPairSlow0);
-                _packs[1].Settled((voc1 - volts) * g1, out s.PackPairFast1, out s.PackPairSlow1);
+                s.PackPairFast0 = _packs[0].SettledFast((e0 - volts) * g0);
+                s.PackPairFast1 = _packs[1].SettledFast((e1 - volts) * g1);
             }
             return volts;
         }
 
-        // Steady's rounds and each rotor's halvings (the speed to 1e-12 of the no-load speed; a round moves the next by under a
-        // tenth of its own move).
-        const int SteadyRounds = 14, SteadyHalvings = 40;
+        // Steady's rounds, the most steps of each of its two solves, and where a solve stops: its bracket this share of its range.
+        const int SteadyRounds = 3, SteadySolves = 60;
+        const double SteadyRoot = 1e-14;
+
+        // The four rotors' stationary speeds at a bus voltage, into the state, their loads left at them; returns what their
+        // motors' terminals take from the bus, W: (i·R + Ke·ω)·i each, limited or not.
+        double SteadyPower(ref FlightState s, in Corners duty, double volts, ref Corners thrust, ref double yaw)
+        {
+            double power = 0;
+            yaw = 0;
+            for (int i = 0; i < 4; i++)
+            {
+                // Regula falsi with Illinois's halving between rest and the no-load speed: lo keeps the motor's torque ahead.
+                double top = duty[i] * volts / _ke[i], lo = 0, hi = top;
+                double flo = _ke[i] * SteadyAmps(i, duty[i], volts, 0) - _friction[i] - _drag[i], fhi = SteadyBalance(i, duty[i], volts, hi);
+                int side = 0;
+                for (int k = 0; k < SteadySolves && flo > 0 && hi - lo > SteadyRoot * top; k++)
+                {
+                    double w = (lo * fhi - hi * flo) / (fhi - flo), f = SteadyBalance(i, duty[i], volts, w);
+                    if (f > 0)
+                    {
+                        lo = w;
+                        flo = f;
+                        if (side > 0) fhi *= 0.5;
+                        side = 1;
+                    }
+                    else
+                    {
+                        hi = w;
+                        fhi = f;
+                        if (side < 0) flo *= 0.5;
+                        side = -1;
+                    }
+                }
+                RotorAero(i, lo, out double t, out double torque);
+                thrust[i] = t;
+                yaw += _reaction[i] * torque;
+                s.RotorSpeed[i] = lo;
+                double amps = SteadyAmps(i, duty[i], volts, lo);
+                power += (amps / _invR[i] + _ke[i] * lo) * amps;
+            }
+            return power;
+        }
+
+        // A rotor's torque balance at a speed: its motor's torque less its own drag and its prop's, N·m.
+        double SteadyBalance(int i, double duty, double volts, double w)
+        {
+            RotorAero(i, w, out _, out double q);
+            return _ke[i] * SteadyAmps(i, duty, volts, w) - _friction[i] - _drag[i] - q;
+        }
 
         // A motor's current at a duty, a bus voltage and a speed, within its ESC's limit, A.
         double SteadyAmps(int i, double duty, double volts, double w) => DetMath.Min((duty * volts - _ke[i] * w) * _invR[i], _limit[i]);
