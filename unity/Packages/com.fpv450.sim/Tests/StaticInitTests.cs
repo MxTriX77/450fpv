@@ -42,6 +42,8 @@ namespace Fpv450.Sim.Tests
             { "Fpv450.Sim.Flight.DroneSpec", "DisarmWords", "drone.json's reader (load)" },
             { "Fpv450.Sim.Flight.DroneSpec", "Labels", "the drone, materials and tether readers' label check (load)" },
             { "Fpv450.Sim.Flight.DroneSpec", "Materials", "drone.json's reader (load)" },
+            { "Fpv450.Sim.Flight.FlightPacing", "Spin", "the default pacing (r2-flight-threads 2.01): FlightPacing's type init, run by a FlightScheduler's or a WindBatch's construction or the header's host block (setup), never by a step" },
+            { "Fpv450.Sim.Flight.FlightPacing", "_current", "the pacing in force, set by the host before a flight and read by FlightScheduler.Start, the WindBatch constructor and HostState.Of (setup), never by a step" },
             { "Fpv450.Sim.Flight.HostClock", "Instance", "the host clock, read by the session's build and the radio's device open, never by a step (StepPurityTests' host-clock rule)" },
             { "Fpv450.Sim.Flight.RotorInterferenceSpec", "BuildLock", "RotorInterferenceSpec.Table, from the Propulsion constructor (setup)" },
             { "Fpv450.Sim.Flight.RotorInterferenceSpec", "Built", "RotorInterferenceSpec.Table, from the Propulsion constructor (setup)" },
