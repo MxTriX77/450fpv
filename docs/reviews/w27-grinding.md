@@ -1,0 +1,418 @@
+# W27: grinding props wear, load and heat their motors, designed (`w27-pilot-flight` 1.6)
+
+The pilot, after flying model 113 (ledger P47): "when you grind props they get damanged, as well as motors overheat because it requires more power for rotating against what the props are grinding at, and eventually pretty soon the get our of order, or one buy one - semi random semi calculated realistically as always. or they break".
+
+`docs/reviews/w27-prop-damage.md` diagnosed this at model 116 and proposed designs G (the soil) and E (the ESC), on a two-blade plant with a 0.11 Ω chain. This note re-derives both on the line as it is, adds the heat's limits and the ESC as built, and cuts the work into build units. **Design and hand arithmetic only: no sim code and no `drone.json` value changed.**
+
+- **Branch:** `unity/physics/physics-integration-2--w27-grind-design`, off the line at 8316370d (model 124, log format 75, header tags to 48).
+- **The hand numbers:** `python tools/flightbench/handcalc/w27_grinding.py` prints every number here (§10 holds its key lines). It reads `drone.json`, `surfaces.json` and the cells' model as they are, so it is re-run when the blade sheet takes three blades.
+- **Measured on the line** (model 124, `fb --grind-one`, `fb --aero-validation motor-prop`): §1.
+- **Labels:** *pilot*, *measured* (a bench or the sim's bench), *published*, *derived* (worked here), *assumed*.
+
+## Verdicts
+
+| # | Item | Verdict | The numbers |
+|---|---|---|---|
+| G1 | A blade at rest on soil | **design G1 holds, on another strength** | It bears on the table's tip law (the legs' own, q_t·z/z_ref), not on c·N_c. A tip sinks 4–7 mm on dry crust and 15–24 mm on saturated sod under 5–15 N. On the line it bears nothing and the disc lies 106 mm in. |
+| G2 | The groove a turning blade cuts | **design G2 holds, made exact** | A pass pays for the soil the disc's motion brought in since the last pass: 0.41 cm³ a millimetre of sink at 20 mm, against 5.2 cm³ every pass on the line. Without it a rotor at the hover's speed stops in its first pass. |
+| G | What grinds | **the fling, not the crush** | At the hover's speed 99 % of a pass's work is throwing the soil. A rotor milling dry crust at 0.1 m/s settles at 5,300 rpm and 53 A, at 0.3 m/s at 3,100 rpm and 78 A. A metre a second stops it. |
+| E | The ESC on a slow or held rotor | **design E holds; three things move** | The firmware is Bluejay, not stock BLHeli_S (§3.1). A held rotor draws 5.1 A (25.7 A on BLHeli_S's constants) for three (four) starts of 1.62 s, then nothing until a disarm. The limit also acts in every spin-up below 4,961 rpm. |
+| E | The torque a grind can ask | **new: the hump** | Under the low-rpm limit the motor's torque peaks: 0.81 N·m at 2,030 rpm and 79 A at stick 0.4, 1.81 N·m at 4,470 rpm and 178 A at full command. A load past it collapses the rotor to a stop. |
+| H | The motor's heat | **the law correct as is; its first limit is misread** | 220 °C is the wire's 20,000-hour class, not a failure. A coil shorts where its hot spot passes the cut-through (300 °C). From a warm hover the stick-0.4 hump shorts a coil at 7–9 s where the line does at 3.9 s; at full command both are under a second. |
+| A1 | Asphalt | **moves with E** | Each jam now drops the ESC out of run for 0.1 s and into a start at 2 % duty. The "jam the motor drives through" at stall current is gone. Re-flown by the units, not designed here. |
+| 67 A | Full throttle against the ESC's 60 A | **limited by heat over time, never a fault** | On model 124 the current is 72 A at once, 64 A at 5 s and 60–61 A from 10 s (§6). That is inside the rating's 80 A for 10 s and then at its 60 A. The motor's heat is the first limit: its magnets pass 120 °C after 15 s from a warm hover. |
+
+**In short.** The line's soil stops a rotor whole in one pass, and its ESC then feeds a stalled motor 89 A until a coil shorts at 4 s (§1). The real machine does neither. A turning rotor mills only what its motion feeds it and slows under the load, drawing more current the harder it is fed: that is the pilot's overheating. A rotor fed past the hump, or held from the start, stops and is tried three times at a few amps and then left alone: that is the pilot's "out of order". Which rotor goes first follows its load and three drawn numbers (§7).
+
+## 1. The line as it is (model 124, measured)
+
+`fb --grind-one <surface> <stick> 1 10`: the pilot's setup at 1.7 kg rolled 90° onto its left side, settled 2 s, armed 0.5 s, the stick held 10 s.
+
+| Ground, stick | What happens | Motors |
+|---|---|---|
+| dry crust 0.4 | rl and fl jam at 0.028 s and 0.033 s (the pass's work 107 J and 81 J against the rotor's 2.0 J and 1.5 J), the gap packs at 0.029 s, bound at 0.030 s | 89.0 A and 86.7 A mean; a coil shorts at 3.97 s and 5.37 s; windings 281 °C and 263 °C at 10 s |
+| meadow sod 0.2 | rl and fl jam at 0.041 s and 0.047 s (35 J and 28 J against 0.8 J and 0.6 J), packed and bound at once | 51.1 A and 48.9 A mean; windings 82 °C and 76 °C at 10 s |
+| asphalt 0.4 | 242 and 287 jams on rl and fl, each driven through; the drone rolls to 180° | rl 42.2 A mean, a coil shorts at 4.27 s, the motor fails at 5.20 s |
+
+`fb --aero-validation motor-prop` (the same build): the 1.7 kg hover at 46.00 % duty, 42.85 % mixer, 7,768 rpm, bus 24.00 V and 46.2 A. Full throttle run to rest: 14.16 kgf at 11,912 rpm, **60.1 A a motor at 19.01 V**. The 67.1 A in `drone.json`'s note is model 121's, before the cells (§6).
+
+**What changed under the model-116 designs:**
+
+| Since 116 | What it moves |
+|---|---|
+| The three-blade tables, R 0.096 Ω (model 121) | The hover is 25.1 A at 7,768 rpm (was 20.2 A at 9,453). Every stall current is 15 % higher at one voltage. |
+| The cells (model 124) | The bus sags 3.9 V at once and 6.0 V after 10 s at full throttle. Hand currents use the cells. |
+| The legs' tip law (`tip_resistance_pa`, w17-four-legs) | A second soil strength is in `surfaces.json`: a tip's penetration resistance, 0.06–5 MPa. Design G1 predates its use for anything but the legs. |
+| Four contact passes (model 123) | A resting blade's pairs are judged four times a step. G1's cap sits inside that loop. |
+| The bearings (model 118) | A resting blade's load already reaches the shaft and the bearings. G1's soil pairs feed the same path. |
+| The blade sheet | Still two blades (`props.blades` 2). Part 2 of 1.3d makes it three. §4 says what waits for it. |
+
+## 2. Design G on the line
+
+### 2.1 G1: a blade at rest bears on soil
+
+**Still holds:** a blade at rest in soil takes a contact whose force is capped by the soil's strength, and it sinks while the load passes the cap.
+
+**What moves: the strength.** Model 116 took Prandtl's surface strip, c·N_c (103 kPa on dry crust). The line's table now carries a measured kind of number for exactly this case, a small tool pushed into the ground: the tip law, q(z) = q_t·z/z_ref with z_ref 25 mm (*assumed* values inside *published* penetrometer ranges, `surfaces.json`, w17-four-legs design 1). The legs' tips stand on it. A blade's tip in the same soil must meet the same soil, so G1 takes it.
+
+**The law** (per blade, over its immersed part):
+
+- F_max = (q_t / z_ref) · ∫ z dA over the blade's plan in the soil, the plan seen along the face's normal.
+- For a blade lying in a plane normal to the ground at β to it, pressed δ deep at its tip: each span strip of length du at u from the tip is h·cos β·du wide in plan and δ − u·sin β deep, h = c·sin θ + t·cos θ the section's frontal height (`PropStrikes.Section`'s, at no body speed). The tip's end face adds fill·c·t·sin β at δ.
+- For a blade lying flat on the ground the plan width is c·cos θ + t·sin θ and the whole strip is at one depth.
+- The pair's force is min(the spring's, F_max). Capped, the pair's slack grows to depth − F_max / k_n: the dent, kept (the pair's existing `Slack`).
+- Across the blade's motion the immersed part also meets the soil's cut, c·N_c·h·ℓ (ℓ the immersed length), beside the pair's friction. This is the plough `PropStrikes.Grind` already applies to a blade held in a carve (*assumed* to add).
+- Each edge's pair bears on half the section. The rule for both edges' pairs is the implementer's, checked by the sum.
+
+**With three blades the prop stands on two tips.** A prop on edge turns until two blades share the load, 60° either side of straight down, each 30° to the ground (*derived*: the lowest hub of a three-spoke wheel). The hub stays 63.5 mm up less the sink, and the bell is clear of the ground. A two-blade prop turns level and bears on nothing: the bell rests and the hub is 21 mm up.
+
+| Soil | q_t, MPa | Sink at 5 / 10 / 15 N a tip, mm |
+|---|---|---|
+| dry crust: dry / wet / saturated | 3.00 / 0.90 / 0.45 | 3.9, 5.7, 7.1 / 7.5, 10.5, 12.8 / 10.5, 14.6, 17.5 |
+| meadow sod and weeds: dry / wet / saturated | 1.50 / 0.45 / 0.23 | 5.7, 8.2, 10.0 / 10.5, 14.6, 17.5 / 14.6, 19.9, 23.7 |
+| tilled: dry / wet / saturated | 0.40 / 0.12 / 0.06 | 11.1, 15.4, 18.5 / 19.3, 26.0, 30.6 / 26.0, 34.3, 40.0 |
+
+(*derived*, on this sheet's sections; the known-wrong is the line: no contact, 106 mm.)
+
+**A prop standing on its tips does not start.** To turn, the drive must lift the prop's share of the drone over a tip: W·R·sin 60° = 1.43 N·m at 13 N a prop (*assumed* share: a third of the side-lying drone's weight on its two low props). The start gives 0.040 N·m (Bluejay 0.21) or 0.258 N·m (BLHeli_S) past Kt·I0 (§3). So a drone armed on its side does not grind. Its low rotors are tried and stopped, and stay cold. The free rotors still spin up and roll it over. This is what a real drone does with a prop in the dirt.
+
+**Files:** `Contact/ContactModel.cs` (Sense's skip of soil for blades, line 4478; Forces' blade branch, lines 1342–1354; `YieldsToBlade`'s comment), `Contact/ContactSpec.cs` (a switch for the known-wrong).
+
+### 2.2 G2: the groove
+
+**Still holds:** the soil a pass removed is gone, and a later pass meets only soil outside it.
+
+**Made exact: a pass pays for what the disc's motion brought in.** Between two passes the disc moves a little. The new soil is what its blades' sections sweep by that motion (*derived*, to first order in the motion over R):
+
+- a **sink** d_n along the meeting direction: ΔV = d_n · Σ h_k·Δx_k, with Δx_k the chord length station k cuts at the face, 2·(√(r_hi² − r_m²) − √(r_lo² − r_m²));
+- a **slide** d_t along the face in the disc's plane: ΔV = d_t · Σ h_k·Δr_k;
+- an **axial** move d_a out of the slot's width: ΔV = |d_a| · A_seg, the blades' flat faces against the slot's wall;
+- each sum over the stations between the face's chord r_m and the tip, h_k as G1's; the total held to the whole segment's volume h_c·A_seg, which is the line's pass.
+
+The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·Σ(ΔV_k·r_k²) of fling (design 5's m_f·v², each station's soil at its own radius), the stone draw, the wear, the dirt into the gap and the impulses all scaled with it. The tip slide's speed ratio no longer scales the volume, since the motion is the volume now; it still sets the fling's speed and the attack. A pass that jams widens the envelope by the share it carved, and by the rest as its pending work is paid. Nothing else in `Pass` changes.
+
+**The groove's state** (one a rotor, beside `Pending`): the face (object, shape, surface); its frame, fixed when it opens (the meeting direction, the blade's motion there, the axis); the envelope of the hub's travel in that frame (the deepest sink, the slide's two ends, the axial two walls); its drawn strength (§7). A pass reads its motion past the envelope and widens it. A pass on another face, or with the axis tilted more than h_c/R from the frame, opens a new groove. A rotor back in its own slot pays nothing.
+
+**The known limit:** the floor is one depth along the whole slide. A slot cut shallow along a slide and then deepened at one end reads as deep everywhere. It undercharges the way back by at most the shallow part's kerf. Named, not built.
+
+| Depth | Chord | A millimetre of sink | A millimetre of slide | Every pass on the line |
+|---|---|---|---|---|
+| 5 mm | 70.6 mm | 0.163 cm³ (0.24 g of dry crust) | 0.011 cm³ | 0.51 cm³ |
+| 20 mm | 136.8 mm | 0.413 cm³ (0.60 g) | 0.056 cm³ | 5.16 cm³ (7.5 g) |
+| 40 mm | 185.0 mm | 0.765 cm³ (1.11 g) | 0.146 cm³ | 17.6 cm³ |
+| 106 mm | 250.5 mm | 2.357 cm³ (3.42 g) | 0.885 cm³ | 142.7 cm³ (207 g) |
+
+**The known-wrong** (the line): at the hover's 7,768 rpm a pass 20 mm into dry crust asks 0.5 J of crush and 70 J of fling against the rotor's 26.5 J, and at 106 mm 15 J and 1,199 J. It stops in the first pass. §1's 107 J against 2.0 J is the same law at the arming idle.
+
+**Files:** `Contact/PropStrikes.cs` (the carve branch of `Pass`, lines 533–658; `Grind`; the groove's state), `Contact/ContactSpec.cs` (a switch, the strength's bounds).
+
+### 2.3 What a grind is, by hand
+
+With the groove a rotor keeps turning and finds its speed where the motor's torque meets the mill's. The fling's torque is ρ·ω·Σ(…)·ż, so it falls as the rotor slows: the mill limits itself, down to the hump (§3.3).
+
+One rotor milling dry crust 20 mm deep, the other three at the hover, the bus's first second (*derived*):
+
+| Sink | Command | Soil thrown | rpm | Motor A | Copper, W at 20 °C | Thrust left |
+|---|---|---|---|---|---|---|
+| 0.02 m/s | hover's 0.449 | 12 g/s | 7,140 | 32.2 | 47 | 83 % |
+| 0.05 m/s | 0.449 | 30 g/s | 6,345 | 41.1 | 76 | 64 % |
+| 0.10 m/s | 0.449 | 60 g/s | 5,315 | 52.7 | 125 | 43 % |
+| 0.30 m/s | 0.449 | 179 g/s | 3,070 | 78.0 | 274 | 12 % |
+| 0.10 m/s | full | 60 g/s | 10,235 | 122.1 | 672 | 180 % |
+| 0.30 m/s | full | 179 g/s | 6,305 | 162.0 | 1,183 | 63 % |
+| 1.00 m/s | any | 598 g/s | none holds it: the rotor collapses and stops | | | |
+
+- **The corner sags, so the controller raises its command.** A milling rotor loses thrust (43 % left at 0.1 m/s). The rate loop answers with more duty on it, toward the full-command rows: 122–162 A. This is the pilot's "requires more power".
+- **Meadow sod** reads 4–7 % less current at the same feed (its bulk density 1,200 against 1,450 kg/m³): 48.9 A at 0.1 m/s, 72.8 A at 0.3 m/s.
+- **The crush is under 1 % of the work at the hover's speed** and about 4 % at 3,000 rpm. The soil's cohesion matters at the start and near the hump. Above it the bulk density and the feed decide.
+
+**The wear** (Archard on the carve's work, the existing law): 0.3–0.9 mm³/s a rotor on dry crust at the hover's command and 1.1–3.7 mm³/s at full command. A tip station (2.86 mm of span, 16.3 mm³, on each of this sheet's two blades) is gone in 36–103 s and 9–31 s. Sod, with twice the sand, wears twice as fast: 4–61 s. Breaks come from the cut's force on the stations (`Breaks`) and from stones (`soil.stones`), as before.
+
+## 3. Design E on the line: the ESC as built
+
+### 3.1 The firmware the class flies: Bluejay
+
+- **The hardware** is the SpeedyBee BLS 60A 4-in-1 (D-069, *published*): "Firmware BLHeli_S J-H-40" on the maker's page (J-H-50 on resellers'), "Continuous Current 60A * 4", "Burst Current 80A(10 sec)", 23.5 g, 45.6 × 44 × 8 mm, an aluminium heat sink, and the maker's configurator link is esc-configurator.com, the tool that flashes Bluejay.
+- **The pilot's quads fly DShot300 bidirectional with the RPM filter on** (`fc-profiles.md` §1, *measured* from their configurations). The sim's controller flies the same filter.
+- **Stock BLHeli_S 16.7 has no bidirectional DShot.** On this MCU family it comes from Bluejay (open), or from BLHeli_M or JESC.
+- **So the firmware is Bluejay** (*derived*). Its current release is 0.21.0, whose defaults are flown: rpm power slope 9, startup power 1010–1020, temperature protection off.
+
+`drone.json` flies `esc_disarm: blheli_s` today, and its note leaves the choice to the pilot's kit question G7, which is still open. Moving it to `bluejay` is a decision (a D-entry) for the orchestrator. Unit E builds both rule sets behind the one value either way, and the kit question may add the version. Bluejay 0.20's start is BLHeli_S's (9.8 %), and both are printed below.
+
+### 3.2 The protections, each from its source
+
+BLHeli_S 16.7: `bitdump/BLHeli`, `BLHeli_S SiLabs/BLHeli_S.asm`. Bluejay 0.21.0: `bird-sanctuary/bluejay` at tag v0.21.0, `src/Bluejay.asm` and `src/Modules/`. Line numbers are those files'.
+
+| Protection | BLHeli_S 16.7 | Bluejay 0.21.0 | In the DC model |
+|---|---|---|---|
+| **Low-rpm power limit** (run mode) | `set_pwm_limit_low_rpm` (1681–1714): 9 × (255 div Comm_Period4x_H), held to 255 and to Pwm_Limit_Beg; on by default (328) | `set_pwm_limit` (`Power.asm`): the same, slope 9 (156) | the duty is min(command, L(ω)); H = floor(44,642.9 / rpm) on 7 pole pairs |
+| **The start's limit** | Pwm_Limit_Beg 25 of 255 (`set_startup_pwm`, 1889; startup power 9, line 314) | Pgm_Startup_Power_Max, 5 of 255 (173; 25 in 0.20.0, its line 174) | the duty is at most 9.8 % or 2.0 % in the start |
+| **The start's length** | 24 commutations, then 12 electrical revolutions (4421–4437); there slope 5 (1697–1698) and Pwm_Limit up 16 a revolution (1858–1867) | 24 (the `subb A, #24` under `run6`), then 12 (808); there 9 × (127 div H), and Pwm_Limit held at the start's until the end ("Lift startup power restrictions", 942–954) | 2.29 turns of the rotor |
+| **Zero-cross timeout** | `comp_check_timeout` (2556–2570), `evaluate_comparator_integrity` (2712–2715); not in the start phases | `Timing.asm` 636–652, 771–788; the wait is extended to about 4 × Comm_Period4x, at most 16.3 ms (693–734) | run mode ends when the rotor stops within a step, or turns under 186 rpm (`run6_check_speed`, H ≥ 0xF0) |
+| **A stall's count** | `run_to_wait_for_power_on_fail` (4546–4547); reset by a full normal revolution (4483) | `exit_run_mode_on_timeout` (1033–1035), only if the motor never ran; reset in `normal_run_checks` (959) | a start that ends on a timeout counts one. BLHeli_S also counts the jam of a running rotor, so three failed starts follow it, not four |
+| **The restart** | power off, 100 ms (4555–4564), then `wait_for_power_on`'s 10 ms and 100 ms | `wait100ms`, then `motor_start` (1084–1085) | 0.21 s or 0.10 s with every FET off |
+| **The stop** | at the 4th stall, `init_no_signal` (4576–4579); it arms again only below the stop value (`arming_start`) | past 3, `beep_motor_stalled` and `arming_begin` (1073–1107), which waits for "zero for ~300ms" (647–651) | stopped until a disarm. Betaflight never sends zero while armed |
+| **Temperature** | on at 140 °C by default (327): Pwm_Limit 192, 128, 64, 0 of 255 in half steps (1832–1854) | **off by default** (163); set, 200, 150, 100, 50 of 255 (`Scheduler.asm` 133–151) | not flown: it is off in the firmware flown, and the board's temperature is not modelled (§6) |
+| **Current** | none: no current is sensed | none | none (D-069 stands) |
+| **Demag** | power cut after many demag events in a row (2759–2761) | the same (`wait_for_comm`) | not modelled: it needs the phases' currents (*assumed* small in the mean) |
+
+**The low-rpm limit by speed** (*derived*; the run's, then the initial run's):
+
+| rpm | H | Run mode, % | Initial run: BLHeli_S / Bluejay, % |
+|---|---|---|---|
+| 500 | 89 | 9.8 (Bluejay 0.21: 7.1) | 9.8 / 3.5 |
+| 1,000 | 44 | 17.6 | 9.8 / 7.1 |
+| 1,500 | 29 | 28.2 | 15.7 / 14.1 |
+| 2,000 | 22 | 38.8 | 21.6 / 17.6 |
+| 3,000 | 14 | 63.5 | 35.3 / 31.8 |
+| 4,000 | 11 | 81.2 | 45.1 / 38.8 |
+| 4,961 and up | ≤ 8 | 100 | 60.8 / 52.9 at 5,000 |
+
+**A held rotor** (*derived* from the timers in Bluejay's `Timing.asm`, lines 540–557 and 693–734; BLHeli_S's `wait_before_zc_scan` and `comp_check_timeout` set the same waits. Every zero cross times out, so the start runs blind: 24 commutations at 26.6 ms, 72 at 13.3 ms, then one normal wait of 21 ms):
+
+| Firmware | Start duty | A held rotor draws | Torque past Kt·I0 | Failed starts | Stopped at | Heat in the winding |
+|---|---|---|---|---|---|---|
+| BLHeli_S 16.7 | 9.8 % | 25.7 A | 0.258 N·m | 4, 0.21 s apart | 7.10 s | 193 J |
+| Bluejay 0.20 | 9.8 % | 25.7 A | 0.258 N·m | 3, 0.10 s apart | 5.05 s | 144 J |
+| **Bluejay 0.21** | **2.0 %** | **5.1 A** | **0.040 N·m** | **3, 0.10 s apart** | **5.05 s** | **6 J** |
+
+- An attempt lasts **1.62 s** on any of them. No stall fails a motor: 25.7 A held for good would take 165 s to bring the magnets to 120 °C, and the ESC stops it at 7 s.
+- The start's torque is the DC model's Kt·I. A rotor the soil holds does not creep, since a plastic hold has no rate, so the blind steps' torque ripple is left out (*assumed*).
+
+**A free rotor** (*derived*):
+
+| | Arm to 95 % of the idle's 1,094 rpm | A full command from the idle to the hover's speed |
+|---|---|---|
+| Model 124 (no limit) | 0.195 s | 31 ms |
+| BLHeli_S 16.7, Bluejay 0.20 | 0.195 s | 47 ms |
+| Bluejay 0.21 | 0.670 s | 47 ms |
+
+So unit E moves **every powered flight**: the start after arming, and every spin-up of a rotor that was below 4,961 rpm. `drone.json`'s "acts only in the spin-up from idle and is left out" is superseded. The yaw kick's first 50 ms and the shake cases that start from the idle are re-read by the unit.
+
+### 3.3 The hump
+
+Below 4,961 rpm the duty allowed rises with speed, so the motor's torque has a peak. One rotor loaded, the others at the hover (*derived*):
+
+| Command | Free speed, A | The most torque left for a load | At | Current there |
+|---|---|---|---|---|
+| 0.25 | 4,750 rpm, 9.4 A | 0.503 N·m | 1,210 rpm | 49.2 A |
+| 0.405 (stick 0.4) | 7,140 rpm, 21.2 A | 0.810 N·m | 2,030 rpm | 79.0 A |
+| 0.449 (the hover) | 7,760 rpm, 25.2 A | 0.895 N·m | 2,240 rpm | 87.3 A |
+| 0.60 | 9,750 rpm, 39.8 A | 1.193 N·m | 2,800 rpm | 116.3 A |
+| 0.80 | 12,020 rpm, 61.5 A | 1.525 N·m | 3,730 rpm | 149.5 A |
+| 1.00 | 13,980 rpm, 84.1 A | 1.807 N·m | 4,470 rpm | 178.4 A |
+
+A load under the peak slows the rotor to a steady speed above it. A load over it has no balance: the rotor falls through the limit to a stop, the ESC leaves run mode, and the start cannot turn it. Nothing limits the current on the way: 79–178 A at the hump is what heats the motor (§5).
+
+**Files:** `Flight/Propulsion.cs` (`SubStep`'s modes, lines 1107–1128, and the drive, 1182–1188; the constants beside `BlheliSExitErpm`), `Flight/DroneSpec.cs` (the firmware's values), `Flight/FlightCore.cs` (the events and the trace; `BlheliSLowRpmFloor`, line 358, which the law replaces), `assets-src/drone/drone.json` (`motors[].esc_*`).
+
+**Not changed:** the run exit's speed stays the line's (1,220 and 1,330 eRPM, the sources' comments). The register reads 1,302 eRPM on both; that is a suggestion (§9).
+
+## 4. Three blades
+
+- **The laws are written for any blade count.** G1 is per blade and G2 per pass. Nothing in E or H knows the count.
+- **G1's rest state is the count's.** Two blades lie level and bear on nothing; three stand on two tips. Its scenarios and literals are three-blade ones.
+- **So G1 and G2 wait for 1.3d part 2** (the same files too: `ContactModel.cs`, `PropStrikes.cs`). E and H do not.
+- **The hand numbers here use the sheet's sections with the count named.** Part 2's blade weighs 6.67 g against this sheet's 6.56 g (*derived*: 23.3 g less a 3.3 g hub, over three), so its sections move by 2–4 %. `w27_grinding.py` reads the sheet: each unit re-runs it and pins what it prints.
+
+## 5. The motor's heat
+
+### 5.1 The law, as the line flies it (`Contact/MotorHealth.cs`)
+
+- **Two nodes:** the windings, 4.62 J/K (12 g of copper, *derived*), and the rest of the motor, 45.5 J/K, 3.2 W/K between them (*derived* from Hobbywing's 81 A for 9 s).
+- **Copper loss:** ∫i²dt over the sub-steps times the winding's 0.046 Ω (*published*) at its own temperature, 0.393 %/K (*published*). Only the winding's share of the 0.096 Ω chain heats.
+- **Iron and bearings:** Kt·I0·ω into the rest, with the bell's drags.
+- **To the air:** the bell's own spin (Kays and Bjorklund's rotating cylinder, Cobb and Saunders' disc), the airspeed across it, natural convection, radiation, the arm.
+- **Heat's effects:** the copper's resistance; the magnets' flux, −0.12 %/K, with a kept loss past 120 °C.
+
+**Checked here:**
+
+- **The wash.** The bell's side at the hover takes 145 W/(m²·K) from its own spin. The wash along it at v_h 10.6 m/s would add 5.1 % by the law's cubic blend (*derived*, a plate 26 mm long). It is left out: the path is the prop's through its speed already.
+- **The hover.** 25.1 A and 7,768 rpm held 30 min: windings 80 °C, the rest 73 °C in 15 °C air. The analyst's estimate was 55–90 °C on a 25 °C day.
+- **With E the current is the turning grind's**, 32–178 A (§2.3, §3.3), never a stall's.
+- **The lump.** The rest is one node. Its iron stack alone is 22.1 J/K (49 g), so in a grind of seconds the stack may heat up to 2.1 times faster than the node does. No published path splits the stack from the bell (the one measured study gives no K/W), so the lump stays. **The times below are upper bounds.**
+
+### 5.2 What fails at what temperature
+
+| Limit | Temperature | Source | What it does |
+|---|---|---|---|
+| The magnets' working maximum | 120 °C (N52H) | *published*, grade tables | The flux's loss doubles past it and part stays. Flown. |
+| The wire's class | 220 °C | *published*: Hobbywing's "220 ℃" wire. A class is the temperature of a 20,000-hour life (IEC 60172; Elektrisola's table lists its types' indices so) | **Nothing in a flight.** Life halves about every 10 K, so hours remain at 300 °C. |
+| Solder at the leads | 217–220 °C | *published* for SAC305 (Indium, AIM) | Not flown: no maker of the class publishes its joints' alloy. A known gap. |
+| The enamel's cut-through | 300 °C | *published* (`drone.json`: NEMA MW 35-C's test) | The turns press through and short. This is the failure. |
+
+**H's one change: the first limit.** The line shorts a coil when the windings' mean passes the class rating. By the table that is not a failure. The coil that shorts first is the hottest one, when its hot spot passes the cut-through:
+
+- **A coil shorts** when T_mean + ΔT_hs ≥ the cut-through. ΔT_hs is the motor's hot-spot margin, drawn once a motor (§7).
+- **The motor fails** when the mean passes the cut-through, as now.
+- **Past the class rating** is logged once, as ageing, and changes nothing.
+- The shorted coil's loop, its drag and the fail's short are unchanged.
+
+| Case | A, rpm | Line: a coil at 220 °C | H: a coil shorts (margin 25 / 15 / 5 K) | Fails | Magnets 120 °C |
+|---|---|---|---|---|---|
+| The hump at stick 0.4, from 15 °C | 79.0, 2,030 | 10.2 s | 14.3 / 15.0 / 15.7 s | 16.1 s | 13.8 s |
+| The same, from a warm hover | | 3.9 s | 7.3 / 8.0 / 8.7 s | 9.0 s | 6.7 s |
+| The hump at the hover's command, warm | 87.3, 2,240 | 2.5 s | 4.2 / 4.6 / 5.0 s | 5.2 s | 5.5 s |
+| The hump at full command, warm | 178.4, 4,470 | 0.3 s | 0.5 / 0.5 / 0.5 s | 0.5 s | 1.6 s |
+| Milling dry crust at 0.1 m/s, the hover's command, cold | 52.7, 5,315 | 56.8 s | 77 / 81 / 85 s | 87 s | 39.4 s |
+| Milling at 0.3 m/s, the hover's command, cold | 78.0, 3,070 | 11.1 s | 15.6 / 16.3 / 17.1 s | 17.5 s | 14.5 s |
+| Milling at 0.1 m/s, full command, cold | 122.1, 10,235 | 1.6 s | 2.0 / 2.1 / 2.2 s | 2.3 s | 5.3 s |
+| Full throttle, static, cold | 60.1, 11,912 | 40.1 s | 57 / 60 / 63 s | 65 s | 30.4 s |
+| Full throttle, static, warm | | 24.8 s | 41 / 45 / 48 s | 50 s | 15.2 s |
+
+(*derived*: the two nodes at a held current and speed; the magnets' and the copper's feedback on the current left out.)
+
+- **"Pretty soon" is 0.5–9 s at the hump from stick 0.4 up and 2–17 s in a hard mill**, a minute or more in a light one.
+- **H is more forgiving than the line by 3–5 s at stick 0.4, and by nothing at full command.** It is proposed because the class rating is not a failure by its own standard. With the line's rule a coil shorts 40 s into a static full throttle at 60 A, a current under the peak the makers print for the motor (T-Motor's 3115: "Peak Current 64.37A", its duration not printed). If the orchestrator holds H back, H1 stands as built.
+
+**Files:** `Contact/MotorHealth.cs` (the thresholds, lines 272–287; the draw), `Contact/ContactSpec.cs`, `drone.json` (`motors[].internals`: the two insulation notes, the margin's bounds).
+
+## 6. Full throttle against the ESC's 60 A
+
+**The current on model 124** (*derived*, static, a full pack at 15 °C, the cells' pairs from rest):
+
+| Time at full throttle | A a motor | Bus | Pack |
+|---|---|---|---|
+| 0 s | 72.1 | 21.30 V | 15.0 °C |
+| 2 s | 67.9 | 20.52 V | 16.2 °C |
+| 5 s | 64.1 | 19.78 V | 18.0 °C |
+| 10 s | 61.3 | 19.22 V | 21.4 °C |
+| 20–60 s | 60.5–61.1 | 19.1–19.2 V | 28.7–53.1 °C |
+
+`fb`'s run to rest reads 60.1 A at 19.01 V. Model 121's 67.1 A had the pack as one fixed resistance.
+
+**What the rating means** (*published*, SpeedyBee): 60 A continuous a channel, 80 A for 10 s. It is a figure for the FETs and the board, not a limit the ESC enforces: the firmware senses no current. No maker states the test: the airflow, the duration, or how many channels at once.
+
+**The answer:**
+
+1. **Never a fault.** The first 10 s (72 → 61 A) are inside 80 A for 10 s. After that the current sits at the continuous figure.
+2. **Not sustainable without end: heat limits it.** The first limit is the motor's, not the ESC's. From a warm hover the magnets pass 120 °C at 15 s, a coil shorts at 41–48 s and the motor fails at 50 s (a coil at 25 s by the line's rule; §5.2). The makers print 64.37 A as a 3115's peak and 81 A for 9 s.
+3. **The board next** (*assumed* FETs; no part number is published). All four channels at 60 A put 58–76 W into a 23.5 g board that the wash and the leads cool by about 0.38 W/K. It reaches the firmware's 140 °C in 41 s at the middle guess (1.5 mΩ a FET, 0.7 J/(g·K)), and in 15–106 s across 1.0–2.5 mΩ and 0.5–0.9 J/(g·K).
+4. **The pack:** 60 A a cell is the P50B's continuous rating (*published*). It warms 38 K in a minute.
+5. **In the air it is less.** Climbing, the prop unloads and the current falls. No punch of this drone lasts 15 s: at T/W 2.5 it is past 30 m/s in 3 s (*derived*, no drag).
+
+So full throttle is a punch's worth: seconds are inside every rating, tens of seconds are not. The sim already flies the first limit (the motor's heat) and the pack's. It does not fly the board's (§9).
+
+## 7. Randomness: three named draws
+
+"One by one, semi random, semi calculated." What is calculated: each rotor's feed and depth, its command, its motor's temperature. What is drawn:
+
+| Stream | The parameter | The draw | Bound | When |
+|---|---|---|---|---|
+| `soil.cohesion` | the soil's strength where a groove opens: its cohesion in the carve | × (1 + δ), nearly normal | ±30 % (*assumed*; σ 15 %) | once a groove, logged in its first strike |
+| `motor.winding_hot_spot` | ΔT_hs, the hottest coil over the windings' mean | 15 K + δ | 5–25 K (*assumed*: the 15 K recalled from IEC 60034-1's allowance for class H, not read here; ±10 K) | once a motor at the start, logged |
+| existing | each winding's resistance and each motor's Kv and friction (`MotorAsymmetry`), each blade's strength (`prop.blade_strength`), the stones (`soil.stones`), the bearings' life (`motor.bearing_life`) | as built | | |
+
+No draw touches the pose or a timer. A stall's outcome is the firmware's, and firmware is exact.
+
+## 8. The build units
+
+Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py` and pins its tests to what it prints, re-records the goldens it moves and audits them case by case (TST-02), and edits only its own lines of `known-red.txt`.
+
+| Unit | Files (its fence) | Waits on | Runs beside | Model, tag, format |
+|---|---|---|---|---|
+| **1.6a E: the ESC's start, limit and stall** | `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightCore.cs`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `drone.json` `motors[].esc_*`, `Tests/EscProtectionTests.cs` (new), `Tests/PropDamageTests.cs` (one test) | nothing | 1.6b, 1.3d part 2, 1.9 | model +1; header tag 49 (the firmware's constants); format 76 (the ESC's state a rotor; one event kind) |
+| **1.6b H: a coil shorts at its hot spot's cut-through** | `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs` (two fields), `drone.json` `motors[].internals`, `Log/LogHeader.cs` (the margin's bounds), `Tests/HeatTests.cs` | nothing | 1.6a, 1.3d part 2, 1.9 (`ContactSpec.cs`: a line each) | model +1; header tag 50; no step change |
+| **1.6c G1: a blade at rest bears on soil** | `Contact/ContactModel.cs`, `Contact/ContactSpec.cs` (a switch), `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs` literals | **1.3d part 2** | 1.6a, 1.6b, 1.6d | model +1; the switch in the header's contact entry; no step change |
+| **1.6d G2: the groove** | `Contact/PropStrikes.cs`, `Contact/ContactSpec.cs` (a switch, the draw's bounds), `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Tests/GrooveTests.cs` (new), `Tests/GrindScenarios.cs`, `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs` | **1.3d part 2**; before **1.9** (one file, another branch of `Pass`) | 1.6a, 1.6b, 1.6c | model +1; header tag 51 (the strength's bounds); format +1 (the groove's depth and strength a rotor) |
+
+- Parallel units meet in `LogFormat.cs`'s model and format lines, in the header pins, and (1.6a and 1.6d) in one test each of `PropDamageTests.cs`. That is the line's usual merge. The bench's esc column (`GrindScenarios`, `GrindCase`) is 1.6d's.
+- E and G must both be on the line before a build goes to the pilot. E alone leaves the line's soil with rotors that stop and stay cold.
+
+### 1.6a E
+
+- **The law:** §3.2's table as a mode a rotor: *start* (the startup's 24 commutations, then the initial run's 12 electrical revolutions, counted on the rotor's angle or on the blind timers, whichever comes first), *run*, *off* (the restart's pause), *stopped*. The duty is min(command, the mode's limit). A start that reaches the normal run and loses the rotor before one electrical revolution counts a stall. The constants are the firmware's, selected by `esc_disarm`'s family, each with its source line in its note.
+- **Logged:** the mode a rotor each step; an event for each failed start and for the stop.
+- **The known-wrong:** a switch that flies model 124's unprotected ESC.
+- **Tests** (`EscProtectionTests`, literals from the hand's §1 and §2):
+  - `TheLowRpmLimitIsTheFirmwaresStaircase`: the duty at §3.2's speeds, both phases, both families.
+  - `AHeldRotorDrawsItsStartAndIsStopped`: 5.1 A (25.7 A), attempts of 1.62 s, stopped at 5.05 s (7.10 s), still stopped at 30 s, running again after a disarm.
+  - `ALoadPastTheHumpStopsTheRotor`: at command 0.405 a held load of 0.70 N·m settles above 2,030 rpm; 0.90 N·m stops it and the ESC stops.
+  - `AFreeRotorStartsInItsPhases`: 0.670 s to 95 % of the idle's speed (0.195 s); a full command from the idle reaches the hover's speed in 47 ms (31 ms on the known-wrong).
+- **Off `known-red.txt`:** `PropDamageTests.AStalledMotorDrawsTheLowRpmLimit`, its bound re-pinned to the start's current by hand (the line: 89.0 A and 86.7 A).
+- **Likely to move, to be listed with their hand values:** the arming-on-the-rack cells of `RestTests`, the bind tests (D-073's bound motor now takes the start's drive: a D-entry), `HeatTests`' stall cases, the shake and yaw-kick cases that start from the idle.
+- **`fb` proof:** `--grind-one dry_crust 0.4 1 10` and `--grind-one asphalt 0.4 1 10` before and after; `--aero-validation motor-prop` (the steady hover and full throttle unmoved); `--liftoff-yaw`.
+- **Goldens:** every powered one, from its first armed step. The cause of each: the start, or a spin-up below 4,961 rpm.
+
+### 1.6b H
+
+- **The law:** §5.2. `insulation_rating_c` no longer shorts a coil; the short is at the cut-through less the motor's drawn margin.
+- **Tests** (`HeatTests`, literals from the hand's §5): at 79.0 A and 2,030 rpm from 15 °C a coil shorts at 14.3–15.7 s across the margin's bounds and the motor fails at 16.1 s; nothing fails at the class rating; the draw is logged and bounded. The known-wrong (a switch): the line's short at 220 °C, 10.2 s.
+- **`fb` proof:** `--grind` before and after (the shorts' times).
+- **Goldens:** none expected to move (no golden reaches 220 °C); the header pins do.
+
+### 1.6c G1
+
+- **The law:** §2.1.
+- **Tests** (`BladeRestSoilTests`, literals from the hand's §3):
+  - `ABladeTipSinksToTheTipLaw`: a tip under 5, 10 and 15 N on dry crust and on saturated sod rests at the table's depths within 10 %.
+  - `APropOnEdgeStandsOnTwoTips`: the hub 63.5 mm up less the sink, the bell clear, the two tips' loads within the cap.
+  - `AStartCannotTurnAPropOnItsTips` (after 1.6a): no turn, the ESC stopped, the windings under 20 °C.
+  - The known-wrong (the switch off): no load, the disc 106 mm in.
+- **`fb` proof:** `--grind` (the rest poses and what bears) and `--damage`'s resting-prop cells, before and after.
+- **Goldens:** those that rest a blade on soil, by the audit.
+
+### 1.6d G2
+
+- **The law:** §2.2, with §7's `soil.cohesion`.
+- **Tests** (`GrooveTests`, literals from the hand's §4):
+  - `ASecondPassInPlaceTakesNoWork`.
+  - `ASinkingDiscPaysForTheSoilItBringsIn`: 0.413 cm³ a millimetre at 20 mm, its crush and its fling.
+  - `ASlidingDiscPaysItsKerf`: 0.056 cm³ a millimetre.
+  - `OutOfItsSlotAPassPaysTheWholeSegment`.
+  - The known-wrong (the switch off): 5.16 cm³ every pass.
+- **Off `known-red.txt`:** `PropDamageTests.APropInTheGroundGrindsBeforeItStalls`, rewritten as `ARotorThatEntersTheGroundTurningGrindsBeforeItStalls` on a tip-in pose of `GrindScenarios` (a low hover rolled until a disc's rim meets the ground). It asserts that the rotor still turns after 2 s of milling, that its speed and current lie in the hand's band for the feed the run itself logs, that the gap does not pack within 0.1 s, and that the passes' work equals the kerf's volume times the soil's law within 5 %. The old test's "20 turns from rest" is not what a prop on its tips does (§2.1).
+- **`fb` proof:** `--grind` and a new `--grind tip-in`, before and after: the rpm, the current, the windings and the blades against §2.3's rows.
+- **Goldens:** those whose discs meet soil, by the audit.
+
+## 9. Assumptions, and what is not built
+
+**Assumed** (each a named value, tunable):
+
+- The firmware's version (Bluejay 0.21.0's defaults) and that the builder left them. The family itself is derived (§3.1).
+- A start's torque is the DC model's while the rotor is held; the blind steps' ripple is left out.
+- `soil.cohesion`'s ±30 % and the hot-spot margin's 5–25 K.
+- The soil's cut adds to a resting pair's friction across the blade (G1).
+- The share of the drone on a low prop, 13 N, in the 1.43 N·m; the sim's own statics replace it.
+- The surfaces' values themselves (`tip_resistance_pa`, the cohesion, the bulk density: all *assumed* inside published ranges, as the table labels them).
+- The board's FETs (§6).
+
+**Not read:** IEC 60034-1 and IEC 60317-13 themselves (the margin's 15 K and a 320 °C cut-through are recalled; the cut-through flown stays `drone.json`'s published 300 °C). Elektrisola's table was read through a search result.
+
+**Suggestions, outside 1.6:**
+
+- **The board's heat.** One node for the 4-in-1, its FETs' loss and the wash, with the firmware's temperature steps. It is the limit after the motor in a long full throttle (§6). It needs the FETs' part, which no source gives.
+- **The run exit's speed** reads 1,302 eRPM in both sources' registers; the sim flies the comments' 1,220 and 1,330.
+- **`motor-prop`'s identity rows** fail on model 124 (10 of 27: its hand literals are model 121's, before the cells).
+- **The solder at the leads** (217–220 °C for SAC305), once a maker's alloy is known.
+- **The stator and the bell as two nodes**, once a measured path between them exists (§5.1).
+- **G7's kit question** can ask the firmware's name and version.
+
+## 10. Sources and proof
+
+- **Published:** BLHeli_S 16.7 (github.com/bitdump/BLHeli, `BLHeli_S SiLabs/BLHeli_S.asm`); Bluejay v0.21.0 and v0.20.0 (github.com/bird-sanctuary/bluejay, `src/Bluejay.asm`, `src/Modules/Power.asm`, `Timing.asm`, `Scheduler.asm`); SpeedyBee's BLS 60A page (speedybee.com/speedybee-f405-v4-bls-60a-30x30-fc-esc-stack); T-Motor's 3115 KV900 page (heavy-quad-propulsion.md [S6]: 42.71 mΩ, "Peak Current 64.37A", an 18 AWG lead of 250 mm); Indium's and AIM's SAC305 sheets (217 °C solidus, 220 °C liquidus); Elektrisola's enamelled-wire table (the 20,000 h index, IEC 60172); the heat law's correlations as `MotorHealth.cs` cites them; Prandtl's N_c.
+- **Measured:** §1's runs on the line at 8316370d; `fc-profiles.md` §1.
+- **Pilot:** P47; the saved setup (1.7 kg).
+
+```
+python tools/flightbench/handcalc/w27_grinding.py     # exit 0; key lines:
+  7 pole pairs: Comm_Period4x_H = floor(44642.9 / rpm); run mode ends under 186 rpm (Comm_Period4x_H >= 0xF0)
+  full duty from 4961 rpm (H <= 8)
+  a start on a held rotor: startup 0.637 s (24 blind commutations), initial run 0.958 s (72), the first normal wait 0.021 s: 1.62 s an attempt
+    Bluejay 0.21: start duty 2.0 %, a held rotor draws 5.1 A (0.055 N·m, 0.040 past Kt·I0); 3 failed starts, 0.10 s apart: stopped at 5.05 s, 6 J in the winding
+  the hover at 1.7 kg (5.687 kg): duty 44.91 %, mixer 41.71 %, 7768 rpm, 25.1 A a motor, bus 24.59 V
+     0.405     7140 /  21.2         0.810               2030      79.0      40.5 %
+        20      136.8       0.413 / 0.598               0.056 / 0.081           5.16 /    7.5
+    20 mm: 0.5 J of crush and 70 J of fling a pass against the rotor's 26.5 J: it stops in the first pass
+    dry_crust    20 mm 0.10 m/s  0.449   0.060    5315   52.7    44.9       125        43 % of the hover's
+    the grind's most, command 0.405                79.0    2030      287      3.9      7.3 /    8.0 /    8.7      9.0      6.7
+     0.0      72.1     21.30     15.0     100.0 %
+    10.0      61.3     19.22     21.4      96.4 %
+
+dotnet run --no-build -c Release --project tools/flightbench -- --grind-one dry_crust 0.4 1 10     # the line, model 124
+    rl: 2 strikes (2 J), 1 jams ... 89.0 A mean; windings 281 °C peak ... bound 0.03 s, packed 0.03 s, short 3.97 s
+      0.028 s  rl jammed: the pass's work 107.14 J against the rotor's 2.02 J
+
+dotnet run --no-build -c Release --project tools/flightbench -- --aero-validation motor-prop
+Full throttle (duty 1, a full pack): 14.16 kgf at 11912 rpm, 60.1 A a motor from the bus at 19.01 V; the punch margin at 3 kg 1.03 g. The 1.7 kg hover: mixer 42.85 %.
+```
