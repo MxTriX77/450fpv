@@ -308,6 +308,23 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // The record's depth is the floor's, the deepest the rotor has cut past the face: sunk to 20 mm and raised 10 mm in its slot, a
+        // slide of 50 mm there cuts at 10 mm and the floor stays 20 mm down.
+        [Test]
+        public void TheFloorsDepthIsTheDeepestItCut()
+        {
+            var stand = new Stand(-0.001);
+            stand.Move(Down * 0.021);
+            stand.Hold(10);
+            stand.Move(Up * 0.01);
+            double soil = Soil(stand.Move(AlongTheFace * 0.05));
+            StepTrace trace = default;
+            stand.Rig.Core.Strikes.Trace(ref trace);
+            TestContext.Out.WriteLine($"a slide 10 mm up in a 20 mm slot cuts {soil:F3} cm³; the floor {trace.GrooveDepth[fl] * 1e3:F2} mm down");
+            Assert.That(soil, Is.GreaterThan(0.1), "the slide cuts, cm³");
+            Assert.That(trace.GrooveDepth[fl], Is.EqualTo(0.02).Within(0.0005), "the floor's depth, m");
+        }
+
         // What is cut stays cut through a tilt: 50 mm along the face, a tilt of 0.02 rad and back, and the way back is free.
         [Test]
         public void ATiltKeepsTheSlideItCut()
@@ -575,8 +592,8 @@ namespace Fpv450.Sim.Tests
 
         // The same pass on the pilot's ESC: its start's 0.040 N·m cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor
         // stays held and the soil it did not reach stays uncut. Lifted clear and set back turning, its first pass pays that soil: the
-        // blade's whole solid there less the share the jam and the start cut. A jam that cut all it reached for would meet nothing, one
-        // that cut nothing the whole 4.72 cm³.
+        // blade's whole solid there less the share the jam's energy paid, 0.40 J of the pass's 1.44 J here (and the start's 0.003 J). A
+        // jam that cut all it reached for would meet nothing, one that cut nothing the whole 4.72 cm³.
         [Test]
         public void OnThePilotsEscAJammedPassStaysOwed()
         {
@@ -603,7 +620,7 @@ namespace Fpv450.Sim.Tests
                 c.That(jam.Volume * 1e6, Is.EqualTo(First).Within(5).Percent, "reaching for the blade's whole solid, cm³");
                 c.That(paid, Is.LessThan(0.2 * left), "the start cannot pay the crush left, J");
                 c.That(held, Is.LessThan(1), "the rotor stays held, rad/s");
-                c.That(back.Volume * 1e6, Is.GreaterThan(0.5 * First).And.LessThan(0.95 * First), "set back turning it pays the soil the jam left, cm³");
+                c.That(back.Volume, Is.EqualTo((1 - jam.Used / jam.Work) * jam.Volume).Within(3).Percent, "set back turning it pays the soil the jam left, the share of it its energy did not pay, m³");
             });
         }
 

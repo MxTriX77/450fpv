@@ -94,11 +94,11 @@ namespace Fpv450.Sim.Tests
 
         // A phase's soil and moment against the voxels': within 2 % (the lattice's quadrature of a cut 20 mm deep, the hand's table, and
         // the voxels' own half a percent) and the rim's lump over the run cut there.
-        static void Held(Clauses c, (double V, double M, double RefV, double RefM) x, double depth, double run, string what)
+        static void Held(Clauses c, (double V, double M, double RefV, double RefM) x, double depth, double run, string what, double share = 0.02)
         {
             double lump = Lump(depth, run);
-            c.That(x.V, Is.EqualTo(x.RefV).Within(0.02 * x.RefV + lump), what + ", cm³");
-            c.That(x.M, Is.EqualTo(x.RefM).Within(0.02 * x.RefM + lump * R * R * 1e4), what + ", its moment, cm⁵");
+            c.That(x.V, Is.EqualTo(x.RefV).Within(share * x.RefV + lump), what + ", cm³");
+            c.That(x.M, Is.EqualTo(x.RefM).Within(share * x.RefM + lump * R * R * 1e4), what + ", its moment, cm⁵");
         }
 
         // A phase that cuts nothing: none in the voxels (a few of them at most), none in the memory.
@@ -442,19 +442,25 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // Rolled 0.8 rad over the face from 30 mm deep, the disc then moves 3 mm either way along the frame's axis, sinks 3 mm, slides
-        // 20 mm and comes back: the voxels' soil each time (a column's run is then h/cos 0.8 long, 1.44 of the blade's height).
+        // Rolled 0.8 rad over the face from 60 mm deep (its rim then 21 mm under the ground), the disc moves 3 mm along the frame's
+        // axis into uncut soil, back through its own cut and the roll's wedge for nothing, and slides 20 mm and back. In a frame the
+        // disc leans φ from, a column crosses the blade's slab askew, over h·tan φ of radius, and its run is read by the station at its
+        // middle: each end is off by the stations' change over half of that, up to 0.33 mm a millimetre of taper × 1 mm × tan 0.8 /
+        // (2·cos 0.8) = 0.24 mm at the tip, 8 % of a 3 mm move (derived). So these phases are held to 10 % and the lump.
         [Test]
         public void RolledOverItCutsWhatTheSolidDoes()
         {
             Clauses.All(c =>
             {
-                Mill m = Sunk(30, 0.12, 0.06);
-                Held(c, m.Turn(Face, 0.8).Read("rolled 0.8 rad"), 0.03, Rolled(0.1), "rolled 0.8 rad");
-                Held(c, m.Move(Axis * 0.003).Read("3 mm along the frame's axis"), 0.03, 0.003, "3 mm one way along the axis");
-                Held(c, m.Move(Axis * -0.006).Read("6 mm back along it"), 0.03, 0.003, "6 mm the other way");
-                Held(c, m.Move(Down * 0.003).Read("sunk 3 mm"), 0.03, 0.003, "sunk 3 mm, rolled");
-                Held(c, m.Move(Face * 0.02).Read("slid 20 mm"), 0.03, 0.003, "slid 20 mm, rolled");
+                Mill m = Sunk(60, 0.13, 0.07);
+                Held(c, m.Turn(Face, 0.8).Read("rolled 0.8 rad"), 0.06, Rolled(0.1), "rolled 0.8 rad");
+                var along = m.Move(Axis * 0.003).Read("3 mm along the frame's axis");
+                c.That(along.RefV, Is.GreaterThan(5), "3 mm along the frame's axis: the voxels cut, cm³");
+                Held(c, along, 0.031, 0.003, "3 mm along the frame's axis, rolled", 0.10);
+                Free(c, m.Move(Axis * -0.006).Read("6 mm back along it"), "back through its cut and the roll's wedge");
+                var slid = m.Move(Face * 0.02).Read("slid 20 mm");
+                c.That(slid.RefV, Is.GreaterThan(0.5), "slid 20 mm, rolled: the voxels cut, cm³");
+                Held(c, slid, 0.031, 0.003, "slid 20 mm, rolled", 0.10);
                 Free(c, m.Move(Face * -0.02).Read("back"), "the way back, rolled");
             });
         }
@@ -497,6 +503,51 @@ namespace Fpv450.Sim.Tests
                 c.That(skin, Is.EqualTo(between).Within(4).Percent, "a skin's soil ends at its far side, m³");
                 c.That(inside, Is.EqualTo(circle).Within(8).Percent, "a shape inside the rim, m³");
                 c.That(moment, Is.EqualTo(circle * 0.01).Within(10).Percent, "its moment, at 0.1 m, m⁵");
+            });
+        }
+
+        // Two slots side by side are two runs in a column; cut through the soil between them they are one, 5 mm past the first is paid
+        // in full, and a slot set down past them is a second run again, the soil between still to pay (two runs left overlapping would
+        // make it a third, joined to them with that soil read as cut).
+        [Test]
+        public void TwoSlotsJoinWhenTheSoilBetweenIsCut()
+        {
+            Clauses.All(c =>
+            {
+                Mill m = Sunk(20, 0.03, 0.03);
+                Double3 lift = Up * 0.03;
+                Held(c, m.Move(lift).Move(Axis * 0.01).Move(lift * -1).Read("set down 10 mm along the axis"), 0.02, 0.01, "the second slot");
+                Held(c, m.Move(Axis * -0.01).Read("through the soil to the first"), 0.02, 0.01, "the soil between the two");
+                Held(c, m.Move(Axis * -0.005).Read("5 mm past the first"), 0.02, 0.005, "past the first slot");
+                Free(c, m.Move(Axis * 0.015).Read("back to the second"), "the way back through both");
+                // One run now, so a slot set down 12 mm past it is a second, and the soil between them is still there to pay.
+                Held(c, m.Move(lift).Move(Axis * -0.027).Move(lift * -1).Read("set down 12 mm past the joined slots"), 0.02, 0.012, "a slot past the joined two");
+                var between = m.Move(Axis * 0.012).Read("through the soil back to them");
+                c.That(between.RefV, Is.GreaterThan(5), "the soil between, the voxels, cm³");
+                Held(c, between, 0.02, 0.012, "the soil between the joined slots and the new one");
+            });
+        }
+
+        // A disc read in a frame it leans from: set 30 mm into uncut soil rolled 0.8 rad, in a frame its own and in one opened upright
+        // by a graze 0.15 m off, it is the same solid, so the same soil within the lattice's 3 % (a column's run is h/cos 0.8 long in the
+        // upright frame, and its cells 1/cos 0.8 as far apart across the disc).
+        [Test]
+        public void ALeaningDiscIsTheSameSolidInAnUprightFrame()
+        {
+            (double[] height, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+            var leaning = new Double3(Math.Cos(0.8), -Math.Sin(0.8), 0);
+            var hub = new Double3(0, (R - 0.03) * Math.Cos(0.8), 0);
+            var own = new GrooveMemory(height.Length, tip);
+            own.Cut(GrooveSoil.Sweep(hub, leaning, root, span, tip), height, 1, false, out double direct, out double directMoment);
+            var upright = new GrooveMemory(height.Length, tip);
+            upright.Cut(GrooveSoil.Sweep(new Double3(0, R - 0.0005, -0.15), Axis, root, span, tip), height, 1, false, out _, out _);
+            upright.Cut(GrooveSoil.Sweep(hub, leaning, root, span, tip), height, 1, false, out double leant, out double leantMoment);
+            TestContext.Out.WriteLine($"in its own frame {direct * 1e6:F3} cm³ and {directMoment * 1e10:F1} cm⁵, in the upright one {leant * 1e6:F3} and {leantMoment * 1e10:F1}");
+            Clauses.All(c =>
+            {
+                c.That(direct, Is.GreaterThan(5e-6), "it cuts, m³");
+                c.That(leant, Is.EqualTo(direct).Within(3).Percent, "the same soil, m³");
+                c.That(leantMoment, Is.EqualTo(directMoment).Within(3).Percent, "and moment, m⁵");
             });
         }
 
