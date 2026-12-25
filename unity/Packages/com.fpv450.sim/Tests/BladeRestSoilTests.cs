@@ -280,6 +280,104 @@ namespace Fpv450.Sim.Tests
             return soil.Cohesion * PropStrikes.BearingFactor * sum;
         }
 
+        // The grinding note's section 8, now that the ESC flies its firmware's start (1.6a): a drone lying on its side on its low props' tips
+        // is armed, the throttle down. Its low rotors cannot lift it over a tip: tried 3 times, their ESCs stop, the props not a degree
+        // on, the windings cold. It is the blades that hold them, the bells clear of the ground: their moment is all the start drives, by hand
+        // 0.040 N·m past the motor's friction. The two in the air run.
+        [Test]
+        public void AStartCannotTurnAPropOnItsTips()
+        {
+            var core = new FlightCore(GrindScenarios.PilotSetup(RepositoryDrone.Spec(), "meadow_sod", 1));
+            double[] turned = new double[4], rest = new double[4], held = new double[4];
+            for (int k = 0; k < 9000; k++)
+            {
+                Corners was = core.State.RotorAngle;
+                core.Advance(new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 2000 });
+                for (int c = 0; c < 4; c++)
+                {
+                    if (k == 1999) rest[c] = core.Propulsion.ShaftTorque(c);
+                    if (k < 2000) continue;
+                    turned[c] += Math.Abs(Math.IEEERemainder(core.State.RotorAngle[c] - was[c], 2 * Math.PI)) * 57.29577951308232;
+                    held[c] = Math.Max(held[c], rest[c] - core.Propulsion.ShaftTorque(c));
+                }
+            }
+            var mode = new EscMode[4];
+            for (int c = 0; c < 4; c++) mode[c] = (EscMode)(core.Propulsion.EscModes >> (8 * c) & 0xF);
+            TestContext.Out.WriteLine("armed 7 s: " + string.Join("; ", new[] { 0, 1, 2, 3 }.Select(c =>
+                $"{GrindScenarios.Ids[c]} {mode[c]}, turned {turned[c]:F2}°, held by {held[c]:F3} N·m, windings {core.Contacts.Health.WindingTemperature(c):F1} °C")));
+            Clauses.All(t =>
+            {
+                foreach (int c in new[] { 2, Fl })
+                {
+                    t.That(turned[c], Is.LessThan(1), "no turn");
+                    t.That(mode[c], Is.EqualTo(EscMode.Stopped), "given up");
+                    t.That(held[c], Is.EqualTo(0.040).Within(25).Percent, "its blades hold what the start drives");
+                    t.That(core.Contacts.Health.WindingTemperature(c), Is.LessThan(20), "cold");
+                }
+                t.That(mode[0] == EscMode.Run && mode[1] == EscMode.Run, Is.True, "the two in the air run");
+            });
+        }
+
+        // A blade pointing straight down shows the soil no plan but its tip's end: pressed 20 mm in dry crust it carries q_t·z/z_ref on
+        // the end face, fill·c·t of the last section, 2.8 N by hand.
+        [Test]
+        public void ABladeStraightDownBearsOnItsEnd()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            PropBlade b = spec.Blade;
+            int tip = b.Stations.Length - 1;
+            Rig rig = Pressed("dry_crust", RainLevel.Sunny, true, double.NaN, null, Math.PI, clear: spec.Props.Diameter / 4 + 0.004);
+            for (int k = 0; k < 2400; k++) rig.Move(new Double3(0, -0.00001, 0));
+            double deep = spec.Props.Diameter / 2 - rig.Hub, hand = 3e6 * deep / 0.025 * b.Fill[tip] * b.Chord[tip] * b.Thickness[tip], load = rig.Contacts.RestLoadOf(Fl * Blades).Force.Y;
+            TestContext.Out.WriteLine($"{deep * 1e3:F1} mm in: {load:F2} N, by hand {hand:F2} N");
+            Assert.That(hand, Is.GreaterThan(2.5));
+            Assert.That(load, Is.EqualTo(hand).Within(3).Percent, "the end face alone");
+        }
+
+        // The soil's strength is all a sinking blade meets: pressed on at 5 m/s it carries what it does pressed on slowly at the same depth, no
+        // more by its damper.
+        [Test]
+        public void AFastBladeMeetsNoMoreThanTheSoilsStrength()
+        {
+            var load = new double[2];
+            for (int fast = 0; fast < 2; fast++)
+            {
+                Rig rig = Pressed("dry_crust", RainLevel.Sunny, true, 12, (r, depth) => true);
+                rig.Fall = fast * 5;
+                rig.Move(new Double3(0, -0.0005, 0));
+                load[fast] = rig.Contacts.RestLoadOf(Fl * Blades + 1).Force.Y;
+            }
+            TestContext.Out.WriteLine($"{load[0]:F4} N slowly, {load[1]:F4} N at 5 m/s");
+            Assert.That(load[0], Is.GreaterThan(10));
+            Assert.That(load[1], Is.EqualTo(load[0]).Within(1e-6), "the cap holds the damper too");
+        }
+
+        // A sunk blade reads the ground where it is: slid at one height over a ridge's crest (SlopeScenarios.Ridge, 16.7° either side), 20 mm past it
+        // its tip lies as deep as the far side has it there, and further on it comes out of the ground as that falls away. The near side's
+        // plane, kept as a rigid face's is, rises on past the crest and has it 11 mm deeper.
+        [Test]
+        public void ABladeSlidOverACrestReadsTheFarSide()
+        {
+            const double z = SlopeScenarios.RidgeZ;
+            MapWorld ridge = SlopeScenarios.Ridge();
+            Rig rig = Pressed("meadow_sod", RainLevel.Sunny, true, double.NaN, null, 0, new FlightWorld(ridge), clear: 5);
+            int blade = rig.Tip(1).Z < rig.Tip(2).Z ? 1 : 2; // the tip in front as it slides toward −z
+            ContactModel.RestLoad Load() => rig.Contacts.RestLoadOf(Fl * Blades + blade);
+            double Under() => SlopeScenarios.Ground(ridge, 0, rig.Tip(blade).Z).Height - rig.Tip(blade).Y; // the tip's middle line's, straight down
+            rig.Move(new Double3(0, 0, z + 0.04 - rig.Tip(blade).Z));
+            rig.Move(new Double3(0, 0.003 + Under(), 0));
+            for (int k = 0; k < 1000; k++) rig.Move(new Double3(0, -0.00001, 0));
+            double before = Load().Force.Y;
+            for (int k = 0; k < 120; k++) rig.Move(new Double3(0, 0, -0.0005));
+            double sink = Load().Sink, hand = Under() * Math.Cos(Math.Atan(0.3)) + 0.0015; // square to the face, the tip's lowest corner's
+            for (int k = 0; k < 140; k++) rig.Move(new Double3(0, 0, -0.0005));
+            TestContext.Out.WriteLine($"{before:F1} N before the crest; {sink * 1e3:F1} mm in 20 mm past it, by hand {hand * 1e3:F1}; {-Under() * 1e3:F0} mm over the ground 90 mm past it, {Load().Force.Length():F1} N");
+            Assert.That(before, Is.GreaterThan(1), "it bears on the near side");
+            Assert.That(sink, Is.EqualTo(hand).Within(0.0015), "the far side's depth (the blade and its mount give under 1.5 mm)");
+            Assert.That(Under(), Is.LessThan(-0.005), "clear of the far side");
+            Assert.That(Load().Force.Length(), Is.Zero, "so it carries nothing there");
+        }
+
         // A blade slid out of the side of a soil shape is free of it at once, no Tunnel (a physics bug's event): a box of dry sod 5 m up, the low
         // tips 10 mm in its top, so 17 mm of each along it, slid 300 mm along it and out: 40 mm past the side all of the blade is out. Kept on
         // the top's plane it bore on nothing for the 0.1 m the query still finds the box in, and then would have logged a tunnel.
@@ -311,6 +409,66 @@ namespace Fpv450.Sim.Tests
             Assert.That(rig.Tip(blade).Z, Is.LessThan(-0.31), "it went out past the query's reach");
             Assert.That(beside, Is.Zero, "beside the soil it bears on nothing");
             Assert.That(rig.Tunnels, Is.Zero);
+        }
+
+        // The torque a resting prop hands its rotor is its moment with no turn, the moment it feels less its damping's share of the turn
+        // (Propulsion.SetShaftLoad, for the rotor's implicit step). So with the damping right, the soil's cut's with the friction's, it hands over
+        // the same torque whatever the rate, while the moment itself changes: a disc lying level 4 mm in a dirt track, dragged across it at
+        // 0.5 m/s, turning at 0.1 and at 0.5 rad/s, settled at each.
+        [Test]
+        public void TheShaftsDampingCountsTheSoilsCut()
+        {
+            var moment = new double[2];
+            var handed = new double[2];
+            for (int k = 0; k < 2; k++)
+            {
+                double turn = (0.1 + 0.4 * k) * FlightCore.Dt;
+                Rig rig = Pressed("dirt_track", RainLevel.Sunny, true, double.NaN, null, -60 * turn, clear: 0.01, roll: 180);
+                rig.Move(new Double3(0, -0.004 - rig.Hub, 0));
+                for (int j = 0; j < 60; j++) rig.Move(new Double3(0.0005, 0, 0), 1, turn);
+                moment[k] = rig.Moment(Fl);
+                handed[k] = rig.ShaftTorque(Fl);
+            }
+            TestContext.Out.WriteLine($"at 0.1 and 0.5 rad/s: the moment {moment[0]:F4} and {moment[1]:F4} N·m, the torque handed over {handed[0]:F4} and {handed[1]:F4}");
+            Assert.That(moment[0] - moment[1], Is.GreaterThan(0.1), "the turn is damped");
+            Assert.That(Math.Abs(handed[1] - handed[0]), Is.LessThan(0.15 * (moment[0] - moment[1])), "and the damping takes all of it back out");
+        }
+
+        // Soil only takes energy: over closed cycles, back where they began clear of the ground, the blades' contacts do negative work on the drone,
+        // and lifting never gives back what pressing put in: pressed and lifted; five times over the same dent (each pays again: the dent
+        // shrinks as the blade lifts); with a step past the rest speed; slid along; stopped, turned 60° in the air of its rotor and pressed again.
+        [TestCase("dry_crust")]
+        [TestCase("meadow_sod")]
+        [TestCase("tilled")]
+        public void SoilOnlyTakesEnergy(string surface)
+        {
+            var cycles = new (string Name, Action<Rig, Action<double>> Between)[]
+            {
+                ("pressed and lifted", (r, y) => { }),
+                ("five times over its dent", (r, y) => { for (int k = 0; k < 4; k++) { y(5); y(-5); } }),
+                ("a step past the rest speed", (r, y) => { r.Move(default, 1.1 * r.RestSpeed, 1.1 * r.RestSpeed * FlightCore.Dt); r.Move(default); }),
+                ("slid 30 mm", (r, y) => { for (int k = 0; k < 300; k++) r.Move(new Double3(0, 0, 0.0001)); }),
+                ("its rotor turned 60° and a millimetre more", (r, y) => { r.Move(default, 9 * r.RestSpeed, Math.PI / 3); r.Move(default); y(-1); }),
+            };
+            Clauses.All(c =>
+            {
+                foreach ((string name, Action<Rig, Action<double>> between) in cycles)
+                {
+                    Rig rig = Pressed(surface, RainLevel.Sunny, true, -2, (r, depth) => true); // the tips 2 mm clear
+                    rig.Work = 0;
+                    void Y(double mm) { for (int k = 0; k < Math.Abs(mm) * 20; k++) rig.Move(new Double3(0, Math.Sign(mm) * 0.00005, 0)); }
+                    Y(-14);
+                    double pressed = rig.Work;
+                    between(rig, Y);
+                    double low = rig.Work;
+                    Y(30);
+                    TestContext.Out.WriteLine($"{surface}, {name}: {pressed * 1e3:F1} mJ pressing, {(low - pressed) * 1e3:F1} between, {(rig.Work - low) * 1e3:F1} lifting; the cycle {rig.Work * 1e3:F1} mJ");
+                    c.That(pressed, Is.LessThan(0), name + ": pressing takes work");
+                    c.That(low, Is.LessThanOrEqualTo(pressed), name + ": what comes between gives none");
+                    c.That(rig.Work - low, Is.InRange(0, -0.25 * low), name + ": lifting gives back the blade's own bend at most");
+                    c.That(rig.Contacts.RestLoadOf(Fl * Blades + 1).Force.Length(), Is.Zero, name + ": clear again");
+                }
+            });
         }
 
         const double BladeLoadFloor = 1; // N: over fifteen times a blade's own weight
