@@ -409,7 +409,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 77, 127, 94169, 0x639CB8B03E40CDC2UL,
+            new Pin("golden powered", 77, 127, 94169, 0x308160B7E3D0C048UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -456,9 +456,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 77, 127, 94586, 0x5D1948429FD1EAE1UL,
+            new Pin("golden rain", 77, 127, 94586, 0x7647AB751E01AA7FUL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -505,9 +505,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 77, 127, 103288, 0x1B079EABCA4297B2UL,
+            new Pin("golden contact", 77, 127, 103288, 0x2A5568C5A21DE038UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -554,9 +554,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 77, 127, 109157, 0xEA760BA6E0A05AC3UL,
+            new Pin("golden tether", 77, 127, 109157, 0x06FB96DE9240D849UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -603,9 +603,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 77, 127, 109108, 0x0FBF2E892A7DC5EBUL,
+            new Pin("golden range", 77, 127, 109108, 0x37D3507AC348E565UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
@@ -652,7 +652,7 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
             new Pin("golden tumble", 77, 127, 53811, 0x78286867E9731302UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
@@ -701,7 +701,7 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,      1, 0xAF63BD4C8601B7DFUL), // hot spot
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 77, 127, 127677, 0xA83E26686F9C5A3BUL,
+            new Pin("pilot test-range", 77, 127, 127677, 0x2FF3886639FDF519UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
@@ -748,9 +748,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 77, 127, 302061, 0x5F34E75AF09AAB11UL,
+            new Pin("pilot farmland", 77, 127, 302061, 0xE6C73B5F35B08FA3UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
@@ -797,9 +797,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 77, 127, 149638, 0x7573413C5993D1D1UL,
+            new Pin("pilot hunter-09", 77, 127, 149638, 0x02083FC8F8CAA0E3UL,
                 E( 1,     12, 0x5140C197A4FDD98EUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
@@ -846,7 +846,7 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0xCD15A025A0D0400DUL), // esc
+                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
         };
     }

@@ -1164,8 +1164,7 @@ namespace Fpv450.Sim.Flight
             bool blheli = rule == EscDisarm.BlheliS || rule == EscDisarm.BlheliSBrakeOnStop;
             bool brake = rule == EscDisarm.BlheliSBrakeOnStop || rule == EscDisarm.BluejayBrakeOnStop;
             double tick = blheli ? BlheliSTick : BluejayTick;
-            exitSpeed = rule == EscDisarm.Freewheel ? double.PositiveInfinity
-                : (blheli ? EscFirmware.BlheliSMinimumErpm : EscFirmware.BluejayMinimumErpm) / polePairs * (TwoPi / 60);
+            exitSpeed = rule == EscDisarm.Freewheel ? double.PositiveInfinity : EscFirmware.RunMinimumErpm / polePairs * (TwoPi / 60);
             countExit = brake ? (BrakeStopTicks - TickPhase) * tick
                 : rule == EscDisarm.BlheliS ? (BlheliSStopTicks - TickPhase) * tick : double.PositiveInfinity;
             brakeAt = !brake ? double.PositiveInfinity : blheli ? countExit + BlheliSBrakeWait : countExit;

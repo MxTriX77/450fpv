@@ -207,7 +207,7 @@ A load under the peak slows the rotor to a steady speed above it. A load over it
 
 **Files:** `Flight/Propulsion.cs` (`SubStep`'s modes, lines 1107–1128, and the drive, 1182–1188; the constants beside `BlheliSExitErpm`), `Flight/DroneSpec.cs` (the firmware's values), `Flight/FlightCore.cs` (the events and the trace; `BlheliSLowRpmFloor`, which the law replaced), `assets-src/drone/drone.json` (`motors[].esc_*`).
 
-**Not changed:** the run exit's speed stays the line's (1,220 and 1,330 eRPM, the sources' comments). The register reads 1,302 eRPM on both; that is a suggestion (§9).
+**The run exit's speed** is the register's on both families, 1,302 eRPM (`Comm_Period4x_H` ≥ 0xF0; 186 rpm). To model 126 the sim flew the sources' comments, 1,220 and 1,330.
 
 ## 4. Three blades
 
@@ -384,7 +384,6 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 **Suggestions, outside 1.6:**
 
 - **The board's heat.** One node for the 4-in-1, its FETs' loss and the wash, with the firmware's temperature steps. It is the limit after the motor in a long full throttle (§6). It needs the FETs' part, which no source gives.
-- **The run exit's speed** reads 1,302 eRPM in both sources' registers; the sim flies the comments' 1,220 and 1,330.
 - **`motor-prop`'s identity rows** fail on model 124 (10 of 27: its hand literals are model 121's, before the cells).
 - **The solder at the leads** (217–220 °C for SAC305), once a maker's alloy is known.
 - **The stator and the bell as two nodes**, once a measured path between them exists (§5.1).
