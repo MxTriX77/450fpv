@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using Fpv450.App;
 using Fpv450.App.Session;
@@ -41,16 +42,19 @@ namespace Fpv450.Tests.App
             return core;
         }
 
+        // Every case is flown and read, and the failure lists each one that does not show its leg.
         [Test]
         public void EachFlightShowsItsLeg()
         {
+            var not = new List<string>();
             foreach (LegShots.Case c in LegShots.Cases)
             {
                 FlightCore core = Fly(c, (int)(c.ShotS * 1000));
                 core.GetPose(out PoseFrame pose);
                 TestContext.Out.WriteLine(c.Name + ": " + LegShots.Describe(pose));
-                Assert.That(LegShots.Shows(c, pose), c.Name + ": " + LegShots.Describe(pose));
+                if (!LegShots.Shows(c, pose)) not.Add(c.Name + " (" + c.Flags + " / " + c.Corner + "): " + LegShots.Describe(pose));
             }
+            Assert.That(not, Is.Empty, "the flights that do not show their leg");
         }
     }
 }

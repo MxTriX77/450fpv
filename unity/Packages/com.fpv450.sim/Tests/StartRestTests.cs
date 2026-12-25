@@ -188,7 +188,7 @@ namespace Fpv450.Sim.Tests
 
         // ---- The population ---------------------------------------------------------------------------------------------------
 
-        [Test]
+        [Test, Timeout(3600000)] // 1,298 s in Unity on a loaded machine
         public void EveryStartBalancesOnWhatItStandsOn()
         {
             // 200 seeds × 13 surfaces × Sunny/Rain/Severe thunderstorm × 0, 1, 1.7, 2, 2.5, 3 kg: the start itself (its first step).

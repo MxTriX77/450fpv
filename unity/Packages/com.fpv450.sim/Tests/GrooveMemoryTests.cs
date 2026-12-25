@@ -581,7 +581,7 @@ namespace Fpv450.Sim.Tests
         //   joins the nearer as its first cells are cut, and the soil between those two then reads as cut: the third slot's own
         //   widening on that side as it sinks in (it pays 3.3 of its 4.7 cm³ here), and the 4.6 cm³ between it and that run; the
         //   soil toward the other run is still paid.
-        [Test]
+        [Test, Timeout(600000)] // 181 s in Unity on a loaded machine
         public void WhatTheMemoryForgetsIsNamed()
         {
             Clauses.All(c =>
