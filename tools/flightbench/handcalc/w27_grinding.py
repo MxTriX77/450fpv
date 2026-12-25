@@ -1,0 +1,594 @@
+"""Hand numbers for w27-pilot-flight 1.6: grinding props wear, load and heat their motors (docs/reviews/w27-grinding.md).
+
+It prints every number the note states and every literal the units' tests assert, from drone.json and surfaces.json as they
+are (so it is re-run when 1.3d part 2 puts three blades in the blade sheet: BLADES below reads props.blades) and from the
+ESC firmwares' published constants, read from their source (the note's section 3 gives each line):
+
+  1. the firmwares' power limits against the rotor's speed, the start and what a held rotor draws until its ESC stops;
+  2. the motor's torque against speed under those limits (the hump), on the cells' bus;
+  3. a blade at rest on soil: the depth it sinks to under a load, and the torque a start needs to turn the prop on its tips;
+  4. a turning rotor milling its groove: the volume a sink or a slide brings in, its work, the speed and current it settles
+     at or the collapse, beside a pass without the groove's memory (the known-wrong);
+  5. the motor's heat, MotorHealth's two nodes by hand: the hover, full throttle, the start and the grind's points, the time
+     to each limit;
+  6. full throttle against the ESC's 60 A: the current as the cells polarise, and the board's heat (its FETs assumed);
+  7. the sand's wear at the grind's points.
+
+It flies nothing and is no part of the sim. Labels: published (P), measured (M), derived (D), assumed (A).
+
+    python tools/flightbench/handcalc/w27_grinding.py
+"""
+import json
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import air as A          # noqa: E402  drone.json's motor and props, the tables' readers
+import cell_model as CM  # noqa: E402  the cells' circuit (w26-air-and-battery 1.2)
+
+SPEC = A.SPEC
+SURF = json.loads((A.ROOT / "assets-src/surfaces.json").read_text(encoding="utf-8"))
+RPM = A.RPM
+KT, R, I0, RW20 = A.KT, A.R_MOTOR, A.I0, A.R_WINDING
+ALPHA = A.COPPER
+MOTOR, INSIDE = A.MOTOR, A.INSIDE
+POLE_PAIRS = MOTOR["magnet_poles"]["value"] // 2
+J_ROTOR = MOTOR["rotor_inertia_kg_m2"]["value"]
+RADIUS = A.PROPS["diameter_m"] / 2
+BLADES = A.PROPS["blades"]
+BL = {k: v["value"] for k, v in SPEC["props"]["blade"].items() if isinstance(v, dict) and "value" in v}
+PAYLOAD = 1.7                                      # pilot: the saved setup's cargo, kg
+MASS = A.DRY + PAYLOAD
+T_AIR = 15.0                                       # P: the reference air (ContactSpec.AirTemperature)
+
+
+def section(title):
+    print("\n" + title)
+    print("-" * len(title))
+
+
+# --- 1. the firmwares (BLHeli_S 16.7, bitdump/BLHeli; Bluejay 0.20 and 0.21, bird-sanctuary/bluejay) -------------------------
+TICK = 0.5e-6          # P: Comm_Period4x counts timer 2 in 0.5 µs (halved on the 48 MHz MCU: calc_next_comm_period)
+T3_HI = 64e-6          # P: timer 3's high byte on the 48 MHz MCU, 256 × 0.25 µs ("TMR3H, #-(8 SHL IS_MCU_48MHZ): ~1 ms")
+STARTUP_COMMS = 24     # P: "subb A, #24": the startup phase's commutations
+INITIAL_REVS = 12      # P: Initial_Run_Rot_Cntd, electrical revolutions (one run loop each)
+EXIT_H = 0xF0          # P: run6_check_speed, "Default minimum speed"
+
+FIRMWARES = {
+    # beg: Pwm_Limit_Beg of 255; slope: Low_Rpm_Pwr_Slope; init: the initial run's (numerator, slope); stalls: the failed
+    # starts that stop the ESC; pause: power off between a stall and the next start, s; ramp: Pwm_Limit's steps of 16 an
+    # electrical revolution in the initial run (BLHeli_S's check_voltage_start; Bluejay holds Pwm_Limit at beg until the end)
+    "BLHeli_S 16.7": dict(beg=25, slope=9, init=(255, 5), stalls=4, pause=0.100 + 0.010 + 0.100, ramp=True),
+    "Bluejay 0.20": dict(beg=25, slope=9, init=(127, 9), stalls=3, pause=0.100, ramp=False),
+    "Bluejay 0.21": dict(beg=5, slope=9, init=(127, 9), stalls=3, pause=0.100, ramp=False),
+}
+FLOWN = "Bluejay 0.21"   # the note's verdict (section 3.1); the orchestrator's D-entry decides
+
+
+def period4x(rpm):
+    """Comm_Period4x, ticks: four commutations of 6·p a revolution, held at 0xFFFF."""
+    if rpm <= 0:
+        return 0xFFFF
+    return min(0xFFFF, 4 / (6 * POLE_PAIRS * rpm / 60) / TICK)
+
+
+def high(rpm):
+    return int(period4x(rpm)) >> 8
+
+
+def run_limit(fw, rpm, initial=False):
+    """Pwm_Limit_By_Rpm of 255 (set_pwm_limit_low_rpm): slope × (255 div Comm_Period4x_H), held to 255 and to Pwm_Limit_Beg."""
+    f = FIRMWARES[fw]
+    h = high(rpm)
+    if h == 0:
+        return 255
+    num, slope = f["init"] if initial else (255, f["slope"])
+    return max(f["beg"], min(255, slope * (num // h)))
+
+
+def exit_rpm():
+    return 4 / (6 * POLE_PAIRS / 60) / TICK / (EXIT_H << 8)
+
+
+def held_attempt():
+    """A start on a held rotor, s: every zero cross times out (Timing.asm: wait_before_zc_scan, comp_check_timeout)."""
+    p0 = 0xF000 * TICK                 # initialize_timing
+    p = 0xFFFF * TICK                  # two blind commutations pass 0xFFFF: calc_next_comm_startup's extended byte
+    blind = lambda q: 2 * (q / 4 + 0x40 * T3_HI) + q / 16     # the startup's timeout, extended once, after the 15° advance
+    startup = 2 * blind(p0) + (STARTUP_COMMS - 2) * blind(p)
+    one = p / 4 + p / 16 + p / 32 + p / 16                     # timeout, advance, scan delay, commutation wait
+    initial = INITIAL_REVS * 6 * one
+    normal = p / 16 + p / 32 + p / 16 + 0xFF * T3_HI           # the first normal wait: 15° then the extension's cap
+    return startup, initial, normal
+
+
+def firmware():
+    section("1. The ESC's power limits and its start (P: the firmwares' source; D: the numbers on this motor)")
+    print(f"  {POLE_PAIRS} pole pairs: Comm_Period4x_H = floor({4 / (6 * POLE_PAIRS / 60) / TICK / 256:.1f} / rpm); "
+          f"run mode ends under {exit_rpm():.0f} rpm (Comm_Period4x_H >= 0x{EXIT_H:X})")
+    names = list(FIRMWARES)
+    print("  the duty the low-rpm protection allows, % (run / the initial run's 12 electrical revolutions):")
+    print("    rpm      H   " + "   ".join(f"{n:>20s}" for n in names))
+    for rpm in (200, 300, 500, 750, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 4960, 5000, 6000):
+        cells = "   ".join(f"{run_limit(n, rpm) / 2.55:9.1f} /{run_limit(n, rpm, True) / 2.55:8.1f}" for n in names)
+        print(f"   {rpm:5d}  {high(rpm):4d}   {cells}")
+    full = next(r for r in range(100, 9000) if run_limit("BLHeli_S 16.7", r) == 255)
+    print(f"  full duty from {full} rpm (H <= 8)")
+    s, i, n = held_attempt()
+    print(f"  a start on a held rotor: startup {s:.3f} s (24 blind commutations), initial run {i:.3f} s (72), the first normal "
+          f"wait {n:.3f} s: {s + i + n:.2f} s an attempt")
+    e, r = bus_at_rest()
+    for name, f in FIRMWARES.items():
+        d = f["beg"] / 255
+        amps = d * e / (R + 0 * r)
+        v = e - r * d * amps
+        amps = d * v / R
+        t = f["stalls"] * (s + i + n) + (f["stalls"] - 1) * f["pause"]
+        heat = amps * amps * RW20 * (1 + ALPHA * (T_AIR - 20)) * f["stalls"] * (s + i + n)
+        print(f"    {name}: start duty {d * 100:.1f} %, a held rotor draws {amps:.1f} A ({KT * amps:.3f} N·m, {KT * (amps - I0):.3f} past Kt·I0); "
+              f"{f['stalls']} failed starts, {f['pause']:.2f} s apart: stopped at {t:.2f} s, {heat:.0f} J in the winding "
+              f"(+{heat / CW:.1f} K with no path out)")
+    starts()
+
+
+def free_start(fw, command, to_rpm, e, r, w0=0.0):
+    """A free rotor from w0 (rad/s) on a command: the time its start phases take (0 from a turning rotor), and the time to
+    to_rpm, by the firmware's limits (explicit Euler at 0.1 ms; the prop's air torque, Kt·I0 and the bus's first second)."""
+    f = FIRMWARES[fw]
+    w, angle, t, dt = w0, 0.0, 0.0, 1e-4
+    rev = 2 * math.pi
+    startup, initial = STARTUP_COMMS / (6 * POLE_PAIRS) * rev, INITIAL_REVS / POLE_PAIRS * rev
+    done = None if w0 == 0 else 0.0
+    while t < 5 and w * RPM < to_rpm:
+        if done is None and angle < startup:
+            limit = f["beg"]
+        elif done is None and angle < startup + initial:
+            ramp = f["beg"] + 16 * int((angle - startup) / (rev / POLE_PAIRS)) if f["ramp"] else f["beg"]
+            limit = min(ramp, run_limit(fw, w * RPM, True))
+        else:
+            if done is None:
+                done = t
+            limit = run_limit(fw, w * RPM)
+        d = min(command, limit / 255)
+        amps = (d * e - KT * w) / R
+        amps = (d * (e - r * d * max(amps, 0)) - KT * w) / R
+        torque = KT * amps - (KT * I0 if w > 0 or KT * amps > KT * I0 else KT * amps) - A.k_q(w, 1.0) * w * w
+        w = max(0.0, w + dt * torque / J_ROTOR)
+        angle += w * dt
+        t += dt
+    return done, t if w * RPM >= to_rpm else None
+
+
+def starts():
+    e, r = bus_at_rest()
+    duty, mixer, amps, w_h, v = hover()
+    idle = A.IDLE
+    w_idle = next(x for x in range(20000, 0, -1) if (idle * e - KT * x / RPM) / R >= A.k_q(x / RPM, 1.0) * (x / RPM) ** 2 / KT + I0) / RPM
+    print(f"  a free rotor (the idle {idle * 100:.1f} % turns it {w_idle * RPM:.0f} rpm; no limit: model 124):")
+    print("    firmware           arm to the idle: start phases over / 95 % of the idle's speed, s     a full command from the idle to the hover's speed, s")
+    for name in list(FIRMWARES) + [None]:
+        if name is None:
+            FIRMWARES["none"] = dict(beg=255, slope=255, init=(255, 255), stalls=0, pause=0, ramp=False)
+            name = "none"
+        done, at = free_start(name, idle, 0.95 * w_idle * RPM, e, r)
+        _, punch = free_start(name, 1.0, w_h * RPM, e, r, w_idle)
+        print(f"    {name:16s}       {done if done is not None else float('nan'):5.3f} / {at if at else float('nan'):5.3f}"
+              f"                                                    {punch if punch else float('nan'):5.3f}")
+    del FIRMWARES["none"]
+
+
+# --- the bus (the cells, a full pack at the air's temperature, their pairs at rest: the first second) ---------------------
+def cells():
+    p = SPEC["packs"][0]
+    c = CM.Cell(p["cell"], p["series"]["value"], p["parallel"]["value"])
+    return c, p
+
+
+def bus_at_rest(t=T_AIR):
+    c, p = cells()
+    k = CM.Packs(c, p["series"]["value"], p["parallel"]["value"], p["cell_capacity_ah"]["value"], t, t, 1.0)
+    return k.bus()
+
+
+def hover():
+    e, r = bus_at_rest()
+    duty, mixer, amps, thrust = CM.hover_duty(MASS, 1.0, e, r)
+    w = math.sqrt(thrust / A.k_t(1000, 1.0))
+    for _ in range(60):
+        w = math.sqrt(thrust / A.k_t(w, 1.0))
+    return duty, mixer, amps, w, e - r * 4 * duty * amps
+
+
+def motor(w, command, fw, others_amps, e, r, r_motor=R):
+    """The rotor at w (rad/s) with its ESC commanded command (duty 0-1): the duty the firmware allows, the motor's current,
+    the bus voltage with the other three rotors' supply current, and its torque past Kt·I0 and its prop's air torque."""
+    d = min(command, run_limit(fw, w * RPM) / 255)
+    v = e - r * others_amps
+    for _ in range(30):
+        amps = (d * v - KT * w) / r_motor
+        v = e - r * (others_amps + d * max(amps, 0))
+    return d, amps, v, KT * (amps - I0) - A.k_q(w, 1.0) * w * w
+
+
+def hump():
+    section("2. The motor under the low-rpm limit: the torque left for a grind (D)")
+    duty, mixer, amps, w, v = hover()
+    print(f"  the hover at {PAYLOAD} kg ({MASS:.3f} kg): duty {duty * 100:.2f} %, mixer {mixer * 100:.2f} %, {w * RPM:.0f} rpm, "
+          f"{amps:.1f} A a motor, bus {v:.2f} V (fb --aero-validation motor-prop: 46.00 %, 42.85 %, 7768 rpm, 24.00 V)")
+    e, r = bus_at_rest()
+    others = 3 * duty * amps
+    print(f"  one rotor loaded, the other three at the hover ({others:.1f} A from the bus); firmware {FLOWN} "
+          "(BLHeli_S's run limit is the same above its 9.8 % floor):")
+    print("    command   free rpm / A     the most torque left, N·m   at rpm    A there   duty there   lost below")
+    out = {}
+    for command in (0.25, 0.405, duty, 0.60, 0.80, 1.00):
+        free = next(x for x in range(20000, 100, -10) if motor(x / RPM, command, FLOWN, others, e, r)[3] >= 0)
+        best = max(range(200, free, 10), key=lambda x: motor(x / RPM, command, FLOWN, others, e, r)[3])
+        d, a, vb, t = motor(best / RPM, command, FLOWN, others, e, r)
+        _, af, _, _ = motor(free / RPM, command, FLOWN, others, e, r)
+        out[command] = (free, af, t, best, a)
+        print(f"     {command:5.3f}   {free:6d} / {af:5.1f}        {t:6.3f}              {best:5d}    {a:6.1f}     {d * 100:5.1f} %     {best:5d} rpm")
+    return out
+
+
+# --- 3. a blade at rest on soil (design G1) ---------------------------------------------------------------------------------
+Z_REF = 0.025           # D: ContactSpec.TipReferenceDepth (w17-four-legs design 1)
+
+
+def soil(name, moisture="dry"):
+    d = SURF["surfaces"][name][moisture]
+    return {k: v["value"] for k, v in d.items() if isinstance(v, dict) and "value" in v}
+
+
+def station_height(k):
+    """A section's frontal height across its own motion in the disc: c·sin θ + t·cos θ (PropStrikes.Section at no body speed)."""
+    c, t, th = BL["chord_m"][k], BL["thickness_m"][k], BL["section_angle_rad"][k]
+    return c * math.sin(th) + t * math.cos(th)
+
+
+def tip_bearing(depth, beta, q_per_m):
+    """The load a blade's tip carries pressed depth (m) into a soil whose resistance grows q_per_m (Pa/m) with depth, the blade
+    lying in a plane normal to the ground at beta (rad) to it: its plan, the frontal height along the immersed length
+    depth/sin β, each strip at its own depth, and its end face."""
+    stations, span = BL["stations_r_over_r"], BL["stations_r_over_r"][1] - BL["stations_r_over_r"][0]
+    total, sb, cb = 0.0, math.sin(beta), math.cos(beta)
+    n = len(stations)
+    for k in range(n - 1, -1, -1):
+        lo, hi = (stations[k] - span / 2) * RADIUS, (stations[k] + span / 2) * RADIUS
+        u0, u1 = RADIUS - hi, RADIUS - lo                      # along the blade from its tip
+        u1 = min(u1, depth / sb)
+        if u1 <= u0:
+            break
+        z0, z1 = depth - u0 * sb, depth - u1 * sb
+        total += q_per_m * station_height(k) * cb * (u1 - u0) * (z0 + z1) / 2
+    k = n - 1
+    end = BL["fill"][k] * BL["chord_m"][k] * BL["thickness_m"][k] * sb
+    return total + q_per_m * depth * end
+
+
+def rest_depth(load, beta, q_per_m):
+    lo, hi = 0.0, 0.2
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        if tip_bearing(mid, beta, q_per_m) < load:
+            lo = mid
+        else:
+            hi = mid
+    return hi
+
+
+def rest():
+    section("3. A blade at rest on soil: the table's tip law q(z) = q_t·z/z_ref on its plan (D; q_t A, surfaces.json)")
+    if BLADES == 3:
+        beta = math.radians(30)
+        print("  three blades, the disc on edge: the prop rests on two tips 60° either side of straight down, each blade 30° to the "
+              f"ground, the hub {RADIUS * 0.5 * 1000:.1f} mm up less the sink")
+    else:
+        beta = math.radians(30)
+        print(f"  the sheet has {BLADES} blades: a two-blade prop on edge turns level and its blades bear on nothing (the bell rests, the "
+              "hub 21 mm up); the three-blade numbers below are what 1.3d part 2's sheet makes of this sheet's sections")
+    print("    soil, moisture        q_t MPa    sink at 5 N / 10 N / 15 N a tip, mm      the known-wrong: bears nothing, the disc 106 mm in")
+    for name in ("dry_crust", "meadow_sod", "weeds", "tilled"):
+        for moisture in ("dry", "wet", "saturated"):
+            q = soil(name, moisture)["tip_resistance_pa"]
+            sinks = " / ".join(f"{rest_depth(f, beta, q / Z_REF) * 1000:5.1f}" for f in (5, 10, 15))
+            print(f"    {name:11s} {moisture:9s}   {q / 1e6:5.2f}      {sinks}")
+    share = 13.0
+    print(f"  to turn a three-blade prop standing on two tips the drive lifts its share of the drone over a tip: W·R·sin 60° = "
+          f"{share * RADIUS * math.sin(math.radians(60)):.2f} N·m at {share:.0f} N a prop (A: a third of the side-lying drone's "
+          f"{MASS * A.G:.0f} N on its two low props)")
+
+
+# --- 4. a turning rotor mills its groove (design G2) -------------------------------------------------------------------------
+N_C = 2 + math.pi
+
+
+def groove_sums(depth):
+    """The kerf a disc depth (m) into a face cuts as it moves: per metre of sink Σ h·Δx (m²) and Σ h·Δx·r² (m⁴), per metre of
+    slide Σ h·Δr (m²) and Σ h·Δr·r² (m⁴), over the stations between the face's chord at r_m = R − depth and the tip."""
+    stations, span = BL["stations_r_over_r"], BL["stations_r_over_r"][1] - BL["stations_r_over_r"][0]
+    rm = RADIUS - depth
+    sx = sxr = sr = srr = 0.0
+    for k, x in enumerate(stations):
+        lo, hi = max((x - span / 2) * RADIUS, rm), (x + span / 2) * RADIUS
+        if hi <= lo:
+            continue
+        h, rr = station_height(k), ((lo + hi) / 2) ** 2
+        dx = 2 * (math.sqrt(hi * hi - rm * rm) - math.sqrt(max(lo * lo - rm * rm, 0)))
+        sx += h * dx
+        sxr += h * dx * rr
+        sr += h * (hi - lo)
+        srr += h * (hi - lo) * rr
+    return sx, sxr, sr, srr
+
+
+def segment(depth):
+    """The disc's segment past the chord: its area and ∫r² dA (PropStrikes' area and second), and the centroid station's height."""
+    rm = RADIUS - depth
+    a = math.acos(rm / RADIUS)
+    sa, ca = math.sin(a), math.cos(a)
+    ta = sa / ca
+    area = RADIUS ** 2 * (a - sa * ca)
+    second = RADIUS ** 4 * a / 2 - rm ** 4 * (ta + ta ** 3 / 3) / 2
+    stations, span = BL["stations_r_over_r"], BL["stations_r_over_r"][1] - BL["stations_r_over_r"][0]
+    rc = (rm + RADIUS) / 2
+    k = min(len(stations) - 1, max(0, int((rc / RADIUS - (stations[0] - span / 2)) / span)))
+    return area, second, station_height(k), a
+
+
+def grind():
+    section("4. A turning rotor mills its groove: only the soil its motion brings in (D)")
+    duty, mixer, amps, w_h, v = hover()
+    e, r = bus_at_rest()
+    others = 3 * duty * amps
+    print("  the kerf, per millimetre of sink and of slide along the face (the blade sheet's sections):")
+    print("    depth mm   chord mm   sink: cm³ / g of dry crust   slide: cm³ / g   the whole segment a pass (no memory): cm³ / g")
+    rho_c = soil("dry_crust")["bulk_density_kg_m3"]
+    for z in (0.005, 0.010, 0.020, 0.040, 0.106):
+        sx, sxr, sr, srr = groove_sums(z)
+        area, second, hc, a = segment(z)
+        print(f"     {z * 1000:5.0f}     {2 * RADIUS * math.sin(a) * 1000:6.1f}      {sx * 1e3:6.3f} / {sx * rho_c:5.3f}              "
+              f"{sr * 1e3:6.3f} / {sr * rho_c:5.3f}        {hc * area * 1e6:7.2f} / {hc * area * rho_c * 1e3:6.1f}")
+    print("  the known-wrong (the line: the groove is not stored), every pass at 20 mm and 106 mm in dry crust, at the hover's speed:")
+    q = soil("dry_crust")["cohesion_pa"] * N_C
+    for z in (0.020, 0.106):
+        area, second, hc, a = segment(z)
+        work = q * hc * area + rho_c * hc * w_h ** 2 * second
+        print(f"    {z * 1000:.0f} mm: {q * hc * area:.1f} J of crush and {rho_c * hc * w_h ** 2 * second:.0f} J of fling a pass against the rotor's "
+              f"{0.5 * J_ROTOR * w_h ** 2:.1f} J: it stops in the first pass ({work / (0.5 * J_ROTOR * w_h ** 2):.0f} times its energy)")
+    print(f"  with the groove, the rotor's speed and current where its drive meets the mill (firmware {FLOWN}; the bus's first second):")
+    print("    soil        depth  sink     command   kg/s    rpm     A     duty %  winding W  thrust left  or")
+    points = []
+    for name in ("dry_crust", "meadow_sod"):
+        s = soil(name)
+        qq, rho = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"]
+        for z in (0.010, 0.020, 0.040):
+            sx, sxr, sr, srr = groove_sums(z)
+            for sink in (0.02, 0.05, 0.10, 0.30, 1.00):
+                for command in (duty, 1.0):
+                    load = lambda w: qq * sx * sink / w + rho * w * sxr * sink
+                    free = next(x for x in range(20000, 100, -10) if motor(x / RPM, command, FLOWN, others, e, r)[3] >= 0)
+                    at = None
+                    for x in range(free, 180, -5):
+                        d, a, vb, t = motor(x / RPM, command, FLOWN, others, e, r)
+                        if t >= load(x / RPM):
+                            at = (x, d, a)
+                            break
+                    tag = f"{name:11s} {z * 1000:3.0f} mm {sink:4.2f} m/s  {command:5.3f}   {rho * sx * sink:5.3f}"
+                    if at is None:
+                        print(f"    {tag}   no speed holds it: the rotor collapses under the limit and stops")
+                        continue
+                    x, d, a = at
+                    heat = a * a * RW20 * (1 + ALPHA * (T_AIR - 20))
+                    left = A.k_t(x / RPM, 1.0) * (x / RPM) ** 2 / (A.k_t(w_h, 1.0) * w_h ** 2)
+                    print(f"    {tag}   {x:5d}  {a:5.1f}   {d * 100:5.1f}    {heat:6.0f}     {left * 100:5.0f} % of the hover's")
+                    points.append((name, z, sink, command, x, a))
+    return points
+
+
+# --- 5. the motor's heat (Contact.MotorHealth's two nodes, by hand) ----------------------------------------------------------
+C_CU, C_FE = 385.0, 450.0                       # P: ContactSpec.CopperSpecificHeat, IronSpecificHeat
+K_AIR, NU_AIR, PR_AIR = 0.0253, 1.48e-5, 0.71   # P: ContactSpec's air at 15 °C
+ARM_G = 0.022                                   # D: ContactSpec.ArmConductance, W/K
+MOTOR_MASS = next(p["mass_kg"]["value"] for p in SPEC["parts"] if p["name"] == "motor_rr")
+MOTOR_D = next(p["diameter_m"]["value"] for p in SPEC["parts"] if p["name"] == "motor_rr")
+IN = {k: v["value"] for k, v in INSIDE.items()}
+CW = IN["winding_copper_mass_kg"] * C_CU
+CS = (MOTOR_MASS - IN["winding_copper_mass_kg"]) * C_FE
+GWS = IN["winding_to_stator_w_per_k"]
+SIGMA_SB = 5.670374419e-8
+
+
+def bernstein(re):
+    if re <= 0:
+        return 0.3
+    return 0.3 + 0.62 * math.sqrt(re) * PR_AIR ** (1 / 3) / (1 + (0.4 / PR_AIR) ** (2 / 3)) ** 0.25 * (1 + (re / 282000) ** 0.625) ** 0.8
+
+
+def ambient(th_s, w, airspeed):
+    """MotorHealth.Ambient: the rest's conductance to the air and the arm, W/K."""
+    d, rad, length = MOTOR_D, MOTOR_D / 2, IN["bell_band_m"][1]
+    band = IN["bell_band_m"][1] - IN["bell_band_m"][0]
+    spin, still, top = math.pi * d * band, math.pi * d * IN["bell_band_m"][0], math.pi * rad * rad
+    ta = T_AIR + 273.15
+    ts = ta + th_s
+    ra = 9.80665 / (ta + 0.5 * th_s) * th_s * length ** 3 * PR_AIR / NU_AIR ** 2 if th_s > 0 else 0.0
+    chu = (1 + (0.492 / PR_AIR) ** (9 / 16)) ** (8 / 27)
+    nn = 0.825 + 0.387 * ra ** (1 / 6) / chu
+    hn = nn * nn * K_AIR / length
+    hc = 0.133 * (w * d * d / NU_AIR) ** (2 / 3) * PR_AIR ** (1 / 3) * K_AIR / d
+    hd = 0.36 * math.sqrt(w * rad * rad / NU_AIR) * K_AIR / rad
+    hx = bernstein(airspeed * d / NU_AIR) * K_AIR / d if airspeed > 0 else 0.0
+    side = (hc ** 3 + hx ** 3 + hn ** 3) ** (1 / 3)
+    stl = (hx ** 3 + hn ** 3) ** (1 / 3)
+    tp = (hd ** 3 + hn ** 3) ** (1 / 3)
+    hr = IN["bell_emissivity"] * SIGMA_SB * (ts * ts + ta * ta) * (ts + ta)
+    return spin * side + still * stl + top * tp + (spin + still + top) * hr + ARM_G, (hc, hd, hn, hr)
+
+
+def end_turns(w):
+    v = w * IN["stator_diameter_m"] / 2 / 2
+    d = IN["end_turn_diameter_m"]
+    return bernstein(v * d / NU_AIR) * K_AIR / d * IN["end_turn_area_m2"]
+
+
+def heat_run(amps, w, seconds, tw=T_AIR, ts=T_AIR, dt=0.005, marks=()):
+    """The two nodes at a held current and speed, backward Euler at 5 ms (the core steps 1 ms; the magnets' and the copper's
+    feedback on the current left out): the temperatures at the end, and the time each mark (°C of the winding, or ("s", °C) of the rest) is passed."""
+    hit = {}
+    t = 0.0
+    while t < seconds:
+        th_w, th_s = tw - T_AIR, ts - T_AIR
+        g, _ = ambient(th_s, w, 0.0)
+        air = end_turns(w)
+        q = amps * amps * dt
+        rwa = RW20 * (1 + ALPHA * (T_AIR - 20))
+        rise = q * RW20 * ALPHA
+        a11, a12, b1 = CW + dt * (GWS + air) - rise, -dt * GWS, CW * th_w + q * rwa
+        a21, a22, b2 = -dt * GWS, CS + dt * (GWS + g), CS * th_s + KT * I0 * w * dt
+        det = a11 * a22 - a12 * a21
+        tw, ts = T_AIR + (b1 * a22 - a12 * b2) / det, T_AIR + (a11 * b2 - a21 * b1) / det
+        t += dt
+        for m in marks:
+            if m not in hit and (ts if isinstance(m, tuple) else tw) >= (m[1] if isinstance(m, tuple) else m):
+                hit[m] = t
+        if marks and len(hit) == len(marks):
+            break
+    return tw, ts, hit
+
+
+def heat(humps, points):
+    section("5. The motor's heat: MotorHealth's two nodes at a held current and speed (D; the limits P)")
+    rating, cut, tmax = IN["insulation_rating_c"], IN["insulation_breakdown_c"], IN["magnet_max_temperature_c"]
+    print(f"  the nodes: windings {CW:.2f} J/K, the rest {CS:.1f} J/K, {GWS} W/K between them; the limits: the wire's class {rating:.0f} °C "
+          f"(a 20,000 h index), its cut-through {cut:.0f} °C, the magnets' {tmax:.0f} °C, SAC305 solder 217-220 °C")
+    duty, mixer, amps, w_h, v = hover()
+    g, (hc, hd, hn, hr) = ambient(60, w_h, 0)
+    wash = math.sqrt(MASS * A.G / 4 / (2 * 1.225 * A.AREA))
+    plate = 0.664 * math.sqrt(wash * 0.026 / NU_AIR) * PR_AIR ** (1 / 3) * K_AIR / 0.026
+    print(f"  the bell's side at the hover: its own spin gives {hc:.0f} W/(m²·K) (Kays and Bjorklund), its top {hd:.0f}; the wash along it at "
+          f"v_h {wash:.1f} m/s would give {plate:.0f} (a plate 26 mm long), {((hc ** 3 + plate ** 3) ** (1 / 3) / hc - 1) * 100:.1f} % more by the cubic "
+          f"blend; the rest to the air {g:.2f} W/K at a 60 K rise")
+    tw, ts, _ = heat_run(amps, w_h, 1800, dt=0.05)
+    print(f"  the hover held 30 min: windings {tw:.0f} °C, the rest {ts:.0f} °C ({amps:.1f} A, {amps * amps * RW20:.0f} W of copper at 20 °C, "
+          f"{KT * I0 * w_h:.0f} W of no-load loss)")
+    marks = (rating, cut - 25, cut - 15, cut - 5, cut, ("s", tmax))
+
+    def row(name, a, w, start=None):
+        tw0, ts0 = start if start else (T_AIR, T_AIR)
+        _, _, hit = heat_run(a, w, 240, tw0, ts0, marks=marks)
+        f = lambda m: f"{hit[m]:6.1f}" if m in hit else "   never"
+        print(f"    {name:44s} {a:6.1f}  {w * RPM:6.0f}   {a * a * RW20:6.0f}   {f(rating)}   {f(cut - 25)} / {f(cut - 15)} / {f(cut - 5)}   {f(cut)}   {f(('s', tmax))}")
+
+    print("  from the air's 15 °C, s to each limit (\"never\": not in 240 s):")
+    print("    case                                             A     rpm    Cu W    class    hot spot at the cut-through         mean at   magnets")
+    print("                                                                   20 °C    rating   (margin 25 / 15 / 5 K)              it        120 °C")
+    for name, f in FIRMWARES.items():
+        e, r = bus_at_rest()
+        row(f"a held start, {name}", f["beg"] / 255 * e / R, 0.0)
+    for command, (free, af, t, best, a) in humps.items():
+        row(f"the grind's most, command {command:.3f}", a, best / RPM)
+    seen = set()
+    for name, z, sink, command, x, a in points:
+        if z != 0.020:
+            continue
+        row(f"milling {name} {z * 1000:.0f} mm at {sink} m/s, cmd {command:.2f}", a, x / RPM)
+    row("full throttle, static (60.1 A, 11912 rpm)", 60.1, 11912 / RPM)
+    tw, ts, _ = heat_run(amps, w_h, 1800, dt=0.05)
+    print(f"  from the hover's temperatures ({tw:.0f} / {ts:.0f} °C):")
+    for command, (free, af, t, best, a) in humps.items():
+        row(f"the grind's most, command {command:.3f}", a, best / RPM, (tw, ts))
+    row("full throttle, static (60.1 A, 11912 rpm)", 60.1, 11912 / RPM, (tw, ts))
+    stack = 0.049 * C_FE
+    print(f"  the lump's limit: the rest is one node of {CS:.1f} J/K; the stack alone is {stack:.1f} J/K (49 g, drone.json's copper note), so in a "
+          f"grind of seconds its iron may heat up to {CS / stack:.1f} times faster than the lump (no published path splits them): the times "
+          "above are upper bounds")
+
+
+# --- 6. full throttle against the ESC's 60 A ---------------------------------------------------------------------------------
+def throttle():
+    section("6. Full throttle, static, on a full pack: the current as the cells polarise (D), against the ESC's 60 A (P)")
+    c, p = cells()
+    k = CM.Packs(c, p["series"]["value"], p["parallel"]["value"], p["cell_capacity_ah"]["value"], T_AIR, T_AIR, 1.0)
+    t, dt, out = 0.0, 0.01, {}
+    for want in (0.0, 0.5, 1, 2, 5, 10, 20, 30, 60):
+        while t < want - 1e-9:
+            e, r = k.bus()
+            _, amps, thrust = CM.full_duty(1.0, e, r)
+            k.step(4 * amps, thrust, dt)
+            t += dt
+        e, r = k.bus()
+        _, amps, thrust = CM.full_duty(1.0, e, r)
+        out[want] = (amps, e - 4 * r * amps, k.t, k.s)
+    print("    s      A a motor   bus V    pack °C   charge")
+    for want, (amps, v, tp, s) in out.items():
+        print(f"   {want:5.1f}    {amps:6.1f}     {v:5.2f}    {tp:5.1f}     {s * 100:5.1f} %")
+    print("  (the winding's own heat, which raises R and lowers the current further, is left out; fb's run to rest reads 60.1 A at 19.01 V)")
+
+    print("  the board's heat at 60 A on all four channels (A: its FETs are not published; a 30-40 V power FET's class):")
+    mass, area = 0.0235, 2 * 0.0456 * 0.044                      # P: SpeedyBee BLS 60A, 23.5 g, 45.6 x 44 mm
+    wash = math.sqrt(MASS * 2.49 * A.G / 4 / (2 * 1.225 * A.AREA))
+    h = 0.664 * math.sqrt(wash * 0.0456 / NU_AIR) * PR_AIR ** (1 / 3) * K_AIR / 0.0456
+    leads = 0.08                                                   # A: W/K down the motor and battery leads
+    print(f"    {mass * 1000:.1f} g, {area * 1e4:.0f} cm² of faces; in the full-throttle wash ({wash:.0f} m/s, a plate: {h:.0f} W/(m²·K)) "
+          f"{h * area:.2f} W/K, the leads {leads} W/K (A)")
+    print("    R_ds(on) mΩ   c J/(g·K)   W a channel at 25 / 125 °C   s from 40 °C to 140 °C (the firmware's default limit) and to 150 °C (T_j)")
+    for rds in (0.001, 0.0015, 0.0025):
+        for cp in (0.5, 0.7, 0.9):
+            cap = mass * 1000 * cp
+            g = h * area + leads
+
+            def loss(temp, amps=60.0):
+                cond = amps * amps * 2 * rds * (1 + 0.004 * (temp - 25))
+                switch = 24 * amps * 50e-9 * 24000 + amps * 0.7 * 2 * 1e-6 * 24000
+                return cond + switch
+
+            temp, t, hit = 40.0, 0.0, {}
+            while t < 600 and len(hit) < 2:
+                temp += 0.01 * (4 * loss(temp) - g * (temp - T_AIR)) / cap
+                t += 0.01
+                for m in (140, 150):
+                    if m not in hit and temp >= m:
+                        hit[m] = t
+            f = lambda m: f"{hit[m]:5.0f}" if m in hit else "never"
+            print(f"       {rds * 1000:4.1f}         {cp:3.1f}        {loss(25):5.1f} / {loss(125):5.1f}             {f(140)}  /  {f(150)}")
+
+
+# --- 7. the sand's wear -----------------------------------------------------------------------------------------------------
+def wear(points):
+    section("7. The sand's wear at the grind's points (Archard, k·s/H_b a joule of the carve's work: P the law, A the coefficient)")
+    k_wear, hb = 3e-3, BL["hardness_pa"]                # D: ContactSpec.WearCoefficient; P
+    n = len(BL["stations_r_over_r"]) - 1
+    span = (BL["stations_r_over_r"][1] - BL["stations_r_over_r"][0]) * RADIUS
+    tip = BL["fill"][n] * BL["chord_m"][n] * BL["thickness_m"][n] * span
+    print(f"    the tip station is {tip * 1e9:.1f} mm³ ({span * 1000:.2f} mm of span)")
+    print("    soil        depth  sink     command    W of carve   mm³/s    mg/s    s a tip station, each of the blades")
+    for name, z, sink, command, x, a in points:
+        if z != 0.020:
+            continue
+        s = soil(name)
+        q, rho = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"]
+        sx, sxr, _, _ = groove_sums(z)
+        w = x / RPM
+        power = q * sx * sink + rho * w * w * sxr * sink
+        rate = k_wear * s["sand_share"] / hb * power
+        print(f"    {name:11s} {z * 1000:3.0f} mm {sink:4.2f} m/s  {command:5.3f}     {power:7.0f}     {rate * 1e9:6.2f}   {rate * BL['density_kg_m3'] * 1e6:5.2f}   "
+              f"{tip * BLADES / rate:6.1f}")
+
+
+def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    print(f"w27 grinding by hand: drone.json ({BLADES} blades in the blade sheet, R {R} Ω, the winding {RW20} Ω, Kt {KT:.5f} N·m/A, "
+          f"J {J_ROTOR} kg·m²), surfaces.json, the firmwares' source")
+    firmware()
+    humps = hump()
+    rest()
+    points = grind()
+    heat(humps, points)
+    throttle()
+    wear(points)
+
+
+if __name__ == "__main__":
+    main()
