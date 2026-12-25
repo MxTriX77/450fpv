@@ -305,9 +305,11 @@ namespace Fpv450.Sim.Tests
         static void MissedBefore(string name, Case c)
         {
             Flown built = MovedAsBuilt(name, c.Fly), before = c.Fly(Before);
-            int first = Differ(built, before);
+            int first = Differ(built, before), fewer = 0;
+            for (int k = 0; k < built.Active.Count; k++)
+                if (before.Active[k] < built.Active[k]) fewer++;
             TestContext.Out.WriteLine($"{name}, model 130's cache: at most {before.Cached}{(before.Full ? " (full)" : "")}; the first step to differ {first}"
-                + (first > 0 ? $": {built.Active[first - 1]} stems on the parts, {before.Active[first - 1]} with model 130's cache" : ""));
+                + (first > 0 ? $": {built.Active[first - 1]} stems on the parts, {before.Active[first - 1]} with model 130's cache, fewer in {fewer} of the {built.Active.Count} steps" : ""));
             Assert.That(first, Is.GreaterThan(0), name + ": model 130's cache must miss a stem here (the known-wrong)");
         }
 
