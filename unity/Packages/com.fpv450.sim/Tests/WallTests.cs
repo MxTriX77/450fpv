@@ -66,18 +66,190 @@ namespace Fpv450.Sim.Tests
             Assert.That(worst, Is.GreaterThan(50), "the known-wrong takes the meeting's own lever");
         }
 
+        // "A blade bends over a face only within its flap": at 7,768 rpm it flaps over a face of sin β 0.05, 0.07, 0.20, 0.50 and 1 with its tip up to
+        // 1.0, 1.4, 4.1, 10.2 and 20.4 mm past it, where the flap's force is the one that breaks a station (31.9 N); 7 % past each the
+        // face stops it. The known-wrong, model 133's (ContactSpec.WallFold off), bends over three times the bite.
+        [TestCase(0.05, 1.0)]
+        [TestCase(0.07, 1.4)]
+        [TestCase(0.20, 4.1)]
+        [TestCase(0.50, 10.2)]
+        [TestCase(1.00, 20.4)]
+        public void ABladeBendsOverAFaceOnlyWithinItsFlap(double tilt, double bite)
+        {
+            PropStrikes.PassRecord Pass(double p, bool wall) =>
+                First(tilt, R * Math.Sqrt(1 - tilt * tilt) + Disc.HalfThickness * tilt - p * 1e-3, 7768, c => c.WallFold = wall).Item1;
+            PropStrikes.PassRecord under = Pass(0.93 * bite, true), over = Pass(1.07 * bite, true), wrong = Pass(3 * bite, false);
+            TestContext.Out.WriteLine($"{0.93 * bite:F2} mm: {StrikeScenarios.Line(under)}");
+            TestContext.Out.WriteLine($"{1.07 * bite:F2} mm: {StrikeScenarios.Line(over)}");
+            TestContext.Out.WriteLine($"the known-wrong, {3 * bite:F2} mm: {StrikeScenarios.Line(wrong)}");
+            Clauses.All(c =>
+            {
+                c.That(Slid(under), Is.True, "it bends over the face inside its flap");
+                c.That(Slid(over), Is.False, "the face stops it past that");
+                c.That(over.BendForce / under.BendForce, Is.EqualTo(1.07 / 0.93).Within(0.5).Percent, "the flap's force is as the bite, N");
+                c.That(Slid(wrong), Is.True, "the known-wrong bends over any bite");
+            });
+        }
+
+        // A blade swings no farther than it is long: a stub cut at 22.7 mm, 10 mm of blade, met 20 mm from the hub at sin β 0.07 would have to swing
+        // 38 mm to clear the face. Its short arm would hold the 60 N that asks; the face stops it.
+        [Test]
+        public void AStubDoesNotFlapPastItsLength()
+        {
+            PropStrikes.PassRecord p = Meet(0.020, 0.07, 7768, Spec.Blade.Stations[3]);
+            Assert.That(p.TipBefore * R * 1e3, Is.EqualTo(22.7).Within(0.06), "the stub, mm");
+            Assert.That(p.BendForce, Is.EqualTo(60).Within(3), "its flap's force, N");
+            Assert.That(Slid(p), Is.False, "the face stops it");
+        }
+
+        // A steeper face past the flap bends the blade flatwise too, and breaks it sooner: at 7,768 rpm 118 mm from the hub at sin β 0.3, and
+        // 100 mm at 0.6.
+        [TestCase(118, 0.3, 16.14, 111.3, 3.80, 0.0685)]
+        [TestCase(100, 0.6, 14.48, 97.0, 4.15, 0.0854)]
+        public void ASteeperFaceBreaksTheBladeFlatwiseToo(double face, double tilt, double growth, double tip, double work, double push)
+        {
+            PropStrikes.PassRecord p = Meet(face * 1e-3, tilt, 7768);
+            Clauses.All(c =>
+            {
+                c.That(p.Margin, Is.GreaterThan(1), "a section fails");
+                Hand(c, p, growth, tip, work, push);
+            });
+        }
+
+        // "A graze folds the tips and the rotor turns on": the rim 3, 5, 8 and 13 mm into masonry at 4,516 rpm. The face's push along the blade
+        // folds it, and it snaps half a wave inside the face; the rotor pays the fracture and the rub until then and keeps 72 % of its speed
+        // at least. The known-wrong chips one station off, wherever the face is.
+        [TestCase(3, 25.67, 111.3, 1.07, 0.027, 94)]
+        [TestCase(5, 32.93, 108.4, 1.09, 0.027, 94)]
+        [TestCase(8, 30.92, 99.9, 2.31, 0.065, 86)]
+        [TestCase(13, 30.83, 91.3, 4.27, 0.131, 72)]
+        public void AGrazeFoldsTheTipsAndTheRotorTurnsOn(double bite, double growth, double tip, double work, double push, double speed)
+        {
+            PropStrikes.PassRecord p = Meet(R - bite * 1e-3, 0.05, 4516), wrong = Meet(R - bite * 1e-3, 0.05, 4516, edit: c => c.WallFold = false);
+            Clauses.All(c =>
+            {
+                c.That(p.Mode, Is.EqualTo(StrikeMode.Break), "logged as a break");
+                c.That(p.Margin, Is.LessThan(1), "no section fails first");
+                Hand(c, p, growth, tip, work, push);
+                c.That(p.SpeedAfter / p.SpeedBefore * 100, Is.EqualTo(speed).Within(1), "the speed left, %");
+                c.That(wrong.TipAfter * R * 1e3, Is.GreaterThan(125), "the known-wrong's tip, mm");
+            });
+        }
+
+        // "A wall at speed leaves stubs": at 7,300 rpm the faces of a drone driven into masonry at 10 m/s, 119.9, 91.7, 64.3 and 38.6 mm from the
+        // hub, meet a whole blade, two more and the first again: the first folds, the others break by the face's drag, for 2.3 to 4.3 J each.
+        [TestCase(119.9, 127.0, 18.25, 105.6, 3.53, 0.065, true)]
+        [TestCase(91.7, 127.0, 18.98, 34.1, 4.26, 0.089, false)]
+        [TestCase(64.3, 127.0, 18.34, 31.3, 3.24, 0.089, false)]
+        [TestCase(38.6, 105.6, 18.45, 17.0, 2.27, 0.089, false)]
+        public void AWallAtSpeedLeavesStubs(double face, double from, double growth, double tip, double work, double push, bool folds)
+        {
+            // A blade cut at a station holds half that station: the hand's 105.6 mm.
+            double cut = from < 127 ? Spec.Blade.Stations.OrderBy(x => Math.Abs(x * 127 - from)).First() : 1;
+            PropStrikes.PassRecord p = Meet(face * 1e-3, 0.07, 7300, cut), wrong = Meet(face * 1e-3, 0.07, 7300, cut, c => c.WallFold = false);
+            Clauses.All(c =>
+            {
+                c.That(p.Mode, Is.EqualTo(StrikeMode.Break), "it breaks");
+                c.That(p.Margin, folds ? Is.LessThan(1) : Is.GreaterThan(1), "by the fold, or by the face's force");
+                Hand(c, p, growth, tip, work, push);
+                c.That(wrong.TipAfter, Is.GreaterThan(cut - 1.5 * Spec.Blade.Span), "the known-wrong takes a station off");
+            });
+        }
+
+        // "The crush pays its friction on the section under it": with no fold a 3 mm bite at 4,516 rpm is crushed back to the face for 0.71 J
+        // of crush and 4.94 J of friction. The known-wrong pays the face's whole force over the tip's whole arc, 11.6 J; it is met by the
+        // same crush, its blade too stiff to flap over the face (150 Hz to 15 kHz).
+        [Test]
+        public void TheCrushPaysItsFrictionOnTheSectionUnderIt()
+        {
+            PropStrikes.PassRecord p = Meet(R - 0.003, 0.05, 4516, edit: c => c.FoldGrowth = 1e9);
+            PropStrikes.PassRecord wrong = Meet(R - 0.003, 0.05, 4516, edit: c => (c.WallFold, c.FlapFrequency) = (false, 15000));
+            Clauses.All(c =>
+            {
+                c.That(p.Mode, Is.EqualTo(StrikeMode.Crush), "crushed back");
+                c.That(p.TipAfter * R * 1e3, Is.EqualTo(124.0).Within(0.06), "to the face, mm");
+                c.That(p.Friction, Is.EqualTo(4.94).Within(1).Percent, "its friction, J");
+                c.That(p.Work - p.Friction, Is.EqualTo(0.71).Within(1).Percent, "its crush, J");
+                c.That(wrong.Friction, Is.EqualTo(11.6).Within(1).Percent, "the known-wrong's friction, J");
+            });
+        }
+
+        // A rotor too slow to pay for the fold stops on the wall with its blade whole but for what its energy crushes: at 600 rpm it holds 0.17 J of
+        // the 0.31 J a 3 mm bite asks, 3 % of the 5.4 J that would crush it back.
+        [Test]
+        public void ASlowRotorStopsOnTheWallWithItsBladeWhole()
+        {
+            PropStrikes.PassRecord p = Meet(R - 0.003, 0.05, 600);
+            Clauses.All(c =>
+            {
+                c.That(p.Jammed, Is.True, "it stops");
+                c.That(p.SpeedAfter, Is.Zero, "dead");
+                c.That(p.Growth, Is.GreaterThan(4), "short of its fold");
+                c.That(p.TipAfter * R * 1e3, Is.InRange(126.8, 126.999), "crushed back by its energy alone, mm");
+            });
+        }
+
+        // The drone into the wall at 10 m/s: no pass at a hard face past a blade's tip gives it more than the rotor lost: by the drag's
+        // moment and the push's friction's, at the radius the face's force acts at. On model 133 the first passes push it 10 times that.
+        [Test]
+        public void AFlownWallGivesNoMoreThanItsRotorsHad()
+        {
+            foreach (bool on in new[] { true, false })
+            {
+                List<PropStrikes.PassRecord> passes = null;
+                BreakScenarios.Strike(Spec, BreakScenarios.Target.Wall, 10, 1, 0.5, (core, since) =>
+                {
+                    if (passes != null) return;
+                    core.Strikes.Record = passes = new List<PropStrikes.PassRecord>();
+                    core.Contacts.Spec.StrikeLever = core.Contacts.Spec.WallFold = on;
+                });
+                double drag = 0, push = 0;
+                int met = 0;
+                foreach (PropStrikes.PassRecord p in passes)
+                {
+                    if (p.Mode == StrikeMode.Glance || !(p.BendForce > 0) || !(p.SpeedBefore > p.SpeedAfter)) continue;
+                    met++;
+                    double lost = p.Inertia * (p.SpeedBefore - p.SpeedAfter), at = Slid(p) ? p.TipBefore * R : p.Radius, along = Double3.Dot(p.Impulse, p.Normal);
+                    drag = Math.Max(drag, (p.Impulse - p.Normal * along).Length() * at / lost);
+                    push = Math.Max(push, Friction * along * at / lost);
+                }
+                TestContext.Out.WriteLine($"{(on ? "" : "the known-wrong: ")}{met} passes; over the rotor's lost momentum, the drag's moment at most {drag:F3}, the push's friction's {push:F3}");
+                Assert.That(met, Is.GreaterThan(5));
+                if (on) Assert.That(Math.Max(drag, push), Is.LessThanOrEqualTo(1 + 1e-9));
+                else Assert.That(push, Is.GreaterThan(10), "the known-wrong's push");
+            }
+        }
+
+        // A pass against the hand's: the growth of the blade's bow, the tip left (mm), the work (J) and the push along the face's normal (N·s).
+        static void Hand(Clauses c, in PropStrikes.PassRecord p, double growth, double tip, double work, double push)
+        {
+            c.That(p.Growth, Is.EqualTo(growth).Within(0.2).Percent, "its bow's growth over the pass");
+            c.That(p.TipAfter * R * 1e3, Is.EqualTo(tip).Within(0.06), "the tip left, mm");
+            c.That(p.Work, Is.EqualTo(work).Within(3).Percent, "the work, J");
+            c.That(Double3.Dot(p.Impulse, p.Normal), Is.EqualTo(push).Within(3).Percent, "the push along the face's normal, N·s");
+        }
+
         // The header's entry 53 carries the wall's switches and value.
         [Test]
         public void TheHeaderCarriesTheWall()
         {
             FlightSetup setup = StrikeScenarios.Setup(Spec, StrikeScenarios.Sky, Quat.Identity, null);
             var core = new FlightCore(setup);
-            foreach (bool on in new[] { true, false })
+            setup.Contacts.FoldGrowth = 6;
+            foreach ((bool lever, bool wall) in new[] { (true, true), (true, false), (false, true) })
             {
-                setup.Contacts.StrikeLever = on;
+                (setup.Contacts.StrikeLever, setup.Contacts.WallFold) = (lever, wall);
                 ContactSpec read = LogHeader.Read(new System.IO.MemoryStream(LogHeader.For(setup, core).Encode())).Contacts;
-                Assert.That(read.StrikeLever, Is.EqualTo(on));
+                Assert.That((read.StrikeLever, read.WallFold, read.FoldGrowth), Is.EqualTo((lever, wall, 6.0)));
             }
+        }
+
+        // The first pass at a face that meets the blade at rm (m) from the hub, the blade cut to tip (r/R).
+        static PropStrikes.PassRecord Meet(double rm, double tilt, double rpm, double tip = 1, Action<ContactSpec> edit = null)
+        {
+            PropStrikes.PassRecord p = First(tilt, rm * Math.Sqrt(1 - tilt * tilt) + Disc.HalfThickness * tilt, rpm, edit ?? (c => { }), tip).Item1;
+            TestContext.Out.WriteLine($"{StrikeScenarios.Line(p)}, growth {p.Growth:F1}, push {Double3.Dot(p.Impulse, p.Normal):F4} N·s, {p.SpeedAfter / p.SpeedBefore * 100:F1} % of the speed left");
+            return p;
         }
 
         // Whether a pass slid over its face: its load is then a slap's, a quarter of the tip's flap period long.
@@ -91,23 +263,28 @@ namespace Fpv450.Sim.Tests
             Double3 n = Up * tilt - Out * Math.Sqrt(1 - tilt * tilt), along = Double3.Cross(n, Double3.Cross(Up, Out)), hub = StrikeScenarios.Sky + Disc.A;
             var face = new ShapeGeometry
             {
-                Kind = ShapeKind.Box, Center = hub - n * (off + 0.1), AxisX = Double3.Cross(Up, Out), AxisY = along, AxisZ = n, HalfExtents = new Double3(0.15, 0.15, 0.1),
+                Kind = ShapeKind.Box, Center = hub - n * (off + 0.1), AxisX = Double3.Cross(Up, Out), AxisY = along, AxisZ = n, HalfExtents = new Double3(0.128, 0.128, 0.1), // clear of the other discs
                 Material = RangeScenarios.World.MaterialId("masonry"),
             };
             FlightSetup setup = StrikeScenarios.Setup(Spec, StrikeScenarios.Sky + Up, Quat.Identity, StrikeScenarios.One(face));
             setup.Contacts.StrengthSigma = 0;
             edit(setup.Contacts);
-            var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(Spec));
-            rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
-            for (int b = 0; b < 3; b++)
-                if (tip < 1) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(tip);
-            for (int k = 0; k < 200; k++)
+            double speed = rpm * 2 * Math.PI / 60, set = speed;
+            StrikeScenarios.Rig rig = null;
+            for (int round = 0; round < 3; round++) // the step's drive turns the rotor on before the pass: set so that it meets the face at rpm
             {
-                rig.Now.RotorSpeed[fl] = rpm * 2 * Math.PI / 60;
-                rig.Step(StrikeScenarios.Sky, default);
-                if (rig.Core.Strikes.Record.Count > 0) break;
+                rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(Spec));
+                rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+                for (int b = 0; b < 3; b++)
+                    if (tip < 1) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(tip);
+                for (int k = 0; k < 200 && !rig.Core.Strikes.Record.Exists(r => r.Corner == fl); k++)
+                {
+                    rig.Now.RotorSpeed[fl] = set;
+                    rig.Step(StrikeScenarios.Sky, default);
+                }
+                set += speed - rig.Core.Strikes.Record.First(r => r.Corner == fl).SpeedBefore;
             }
-            return (rig.Core.Strikes.Record.First(), rig);
+            return (rig.Core.Strikes.Record.First(r => r.Corner == fl), rig);
         }
     }
 }

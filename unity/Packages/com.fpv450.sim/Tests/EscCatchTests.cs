@@ -546,41 +546,80 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // "The clock catches what the speed loses": H01_D's wall hit hard (StrikeScenarios.HardHit: the front-left rotor stopped again and again) on 23
-        // seeds. On 1.6a's rules, the known-wrong, the first jam loses the rotor's run and every flight crashes; on its ESC's clock at most 10
-        // do. What the hit should do is StrikeTests.AHardHitOnAWallIsFlownOut's, red until the wall cuts the blades back (1.9c). Flown on model 131's
-        // strikes (ContactSpec.StrikeReach off), whose jams this comparison of the two ESCs was measured on: with the reach (1.9a) a wall's
-        // blow no longer breaks a blade far inboard, the longer blades meet the masonry again and again until 1.9c folds them, and
-        // 13 crash on the clock and 6 on 1.6a's rules, by the blades and not by the ESC. 1.9c re-reads it.
+        // "The clock catches what the speed loses": H01_D's wall hit hard (StrikeScenarios.HardHit) on 100 seeds, its motors drawn. The wall cuts the
+        // leading rotor's blades back until the drone falls (w27-pilot-flight 1.9c, StrikeTests.AHardHitCutsTheLeadingRotorBackToTheWall), and its
+        // rotors jam on their stubs and on what they fall on, mostly held there: a held rotor is lost by any rule, and what the ESC
+        // decides is the jam that lets go. On its clock one jam of a running motor in seven keeps its run 20 ms on. On 1.6a's rules,
+        // the known-wrong, a stop is a lost run: one in forty, a rotor stopped and driven on inside its step. (To model 133 the wall
+        // stopped whole blades again and again, and this counted the crashes.)
         [Test]
         public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
         {
-            const int seeds = 23;
-            StrikeScenarios.GrazeResult[] on = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, true, reach: false),
-                off = StrikeScenarios.HardHits(SkidsDrone.Spec(), seeds, false, reach: false);
-            int crashedOn = on.Count(g => g.Crashes > 0), crashedOff = off.Count(g => g.Crashes > 0);
-            TestContext.Out.WriteLine($"{seeds} hard hits: {crashedOn} crash on the clock, {crashedOff} on 1.6a's rules; jams {on.Sum(g => g.Jams)} and {off.Sum(g => g.Jams)}, the first seed: {on[0].Describe()}");
+            (int jams, int kept) Fly(bool clock)
+            {
+                int jams = 0, kept = 0;
+                System.Threading.Tasks.Parallel.For(0, 100, k =>
+                {
+                    DroneSpec spec = SkidsDrone.Spec();
+                    var watch = new JamWatch();
+                    StrikeScenarios.HardHit(spec, 0x450F + (ulong)k, s => (s.Propulsion.Esc.PeriodRegister, s.Asymmetry) = (clock, spec.BuildAsymmetry()), stepped: (core, stick) => watch.Step(core));
+                    System.Threading.Interlocked.Add(ref jams, watch.Jams);
+                    System.Threading.Interlocked.Add(ref kept, watch.Kept);
+                });
+                return (jams, kept);
+            }
+            (int jams, int kept) on = Fly(true), off = Fly(false);
+            double share = on.kept / (double)on.jams, wrong = off.kept / (double)off.jams;
+            TestContext.Out.WriteLine($"100 hard hits: {on.kept} of {on.jams} jams keep their run on the clock ({share:P1}), {off.kept} of {off.jams} on 1.6a's rules ({wrong:P1})");
             Clauses.All(c =>
             {
-                c.That(on.All(g => g.Jams > 0) && off.All(g => g.Jams > 0), Is.True, "each jams a rotor");
-                c.That(crashedOff, Is.EqualTo(seeds), "the known-wrong loses every one");
-                c.That(crashedOn, Is.LessThanOrEqualTo(10), "the clock's");
+                c.That(Math.Min(on.jams, off.jams), Is.GreaterThan(100), "running motors jam");
+                c.That(share, Is.GreaterThan(0.08), "the clock's share");
+                c.That(wrong, Is.LessThan(0.04), "the known-wrong's");
             });
         }
 
+        // The jams of a flight's running motors (Jams) and those whose run is still on 20 steps later (Kept).
+        sealed class JamWatch
+        {
+            public int Jams, Kept;
+            readonly int[] _due = new int[4];
+            uint _modes;
+
+            public void Step(FlightCore core)
+            {
+                for (int i = 0; i < core.Events.Count; i++)
+                    if (core.Events[i].Kind == EventKind.EscLost) _due[core.Events[i].Index & 3] = 0;
+                for (int c = 0; c < 4; c++)
+                    if (_due[c] > 0 && --_due[c] == 0) Kept++;
+                for (int i = 0; i < core.Events.Count; i++)
+                {
+                    if (core.Events[i].Kind != EventKind.RotorJammed) continue;
+                    int c = core.Events[i].Index & 3;
+                    if (Mode(_modes, c) != EscMode.Run || _due[c] > 0) continue; // out of its run, or the same jam's
+                    Jams++;
+                    if (Mode(core.Trace.EscMode, c) == EscMode.Run) _due[c] = 20;
+                }
+                _modes = core.Trace.EscMode;
+            }
+
+            static EscMode Mode(uint modes, int c) => (EscMode)(modes >> (8 * c) & 15);
+        }
+
         // A jam caught on the clock replays bit for bit: the hard hit on a flight with its motors drawn (their magnets' clocking among them), logged step
-        // by step and flown again from its header and its sticks, every record and event. It is the first seed on which a rotor jams and no run is
-        // lost. Every step's record, the jam's too, holds the clocks as the step's strikes left them (Propulsion.Retime), not as the sub-steps
+        // by step and flown again from its header and its sticks, every record and event. It is the first seed on which a jammed rotor keeps its
+        // run (JamWatch). Every step's record, the jam's too, holds the clocks as the step's strikes left them (Propulsion.Retime), not as the sub-steps
         // before them did.
         [Test]
         public void AJamCaughtOnTheClockReplays()
         {
             DroneSpec spec = SkidsDrone.Spec();
-            (byte[] log, int jams, int lost, int stale, string flown) Fly(ulong seed)
+            (byte[] log, int jams, int kept, int stale, string flown) Fly(ulong seed)
             {
                 var log = new MemoryStream();
                 FlightRecorder recorder = null;
-                int jams = 0, lost = 0, stale = 0;
+                int stale = 0;
+                var watch = new JamWatch();
                 StrikeScenarios.GrazeResult g = StrikeScenarios.HardHit(spec, seed, s => s.Asymmetry = spec.BuildAsymmetry(), (setup, core) =>
                 {
                     LogHeader header = LogHeader.For(setup, core);
@@ -592,26 +631,21 @@ namespace Fpv450.Sim.Tests
                     recorder.RecordStep(core.State, stick, core.Trace, core.Events);
                     core.Propulsion.Retime(core.State); // changes nothing where the step has done it
                     if (core.Trace.EscPeriod != core.Propulsion.EscPeriods || core.Trace.EscWait != core.Propulsion.EscWaits) stale++;
-                    for (int i = 0; i < core.Events.Count; i++)
-                    {
-                        if (core.Events[i].Kind == EventKind.RotorJammed) jams++;
-                        if (core.Events[i].Kind == EventKind.EscLost) lost++;
-                    }
+                    watch.Step(core);
                 });
                 recorder.Close();
                 Assert.That(recorder.Fault, Is.Null);
-                return (log.ToArray(), jams, lost, stale, g.Describe());
+                return (log.ToArray(), watch.Jams, watch.Kept, stale, g.Describe());
             }
-            (byte[] log, int jams, int lost, int stale, string flown) f = default;
-            for (ulong seed = 0x450F; seed < 0x450F + 12 && !(f.jams > 0 && f.lost == 0); seed++) f = Fly(seed);
+            (byte[] log, int jams, int kept, int stale, string flown) f = default;
+            for (ulong seed = 0x450F; seed < 0x450F + 24 && !(f.kept > 0); seed++) f = Fly(seed);
             ContactScenarios.RepositoryMaterials(out ulong materials);
             ReplayResult r = FlightReplay.Run(new MemoryStream(f.log), id => id == "test-range" ? new FlightWorld(RangeScenarios.World) : null, spec.ContentHash,
                 surfacesHash: SoilScenarios.Table().Hash, materialsHash: materials);
-            TestContext.Out.WriteLine($"{f.flown}; {f.jams} jams, {f.lost} runs lost; replay: {r.Message}");
+            TestContext.Out.WriteLine($"{f.flown}; {f.jams} jams of a running motor, {f.kept} kept its run; replay: {r.Message}");
             Clauses.All(c =>
             {
-                c.That(f.jams, Is.GreaterThan(0), "the premise: jammed");
-                c.That(f.lost, Is.Zero, "and caught, each");
+                c.That(f.kept, Is.GreaterThan(0), "the premise: jammed and caught");
                 c.That(f.stale, Is.Zero, "the record's clocks are the step's end's");
                 c.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
             });

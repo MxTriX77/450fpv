@@ -106,7 +106,7 @@ namespace Fpv450.Sim.Tests
                     {
                         c.That(p.LoadTime, Is.EqualTo(l.Time).Within(1e-9).Percent, kind + ": the load's time, s");
                         c.That(p.Margin, Is.EqualTo(share).Within(1e-9).Percent, kind + ": the share of the strength");
-                        if (!p.Jammed) c.That(p.Mode == StrikeMode.Break ? p.Station : -1, Is.EqualTo(at), kind + ": the station that breaks");
+                        if (!p.Jammed && !(at < 0 && p.Growth > 4)) c.That(p.Mode == StrikeMode.Break ? p.Station : -1, Is.EqualTo(at), kind + ": the station that breaks"); // a fold snaps one that holds
                         if (l.Force > 0) c.That(p.PeakForce, Is.EqualTo(l.Force).Within(1e-9).Percent, kind + ": the crush at the rate's strength, N");
                     });
                 }
@@ -456,8 +456,10 @@ namespace Fpv450.Sim.Tests
             {
                 case "crush":
                 {
-                    // α/ω; the face's force σ_c·φ·A at the meeting radius, its friction edgewise (the disc is level: nothing flatwise).
-                    double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius));
+                    // α/ω; the face's force σ_c·φ·A at the meeting radius, its friction edgewise (the disc is level: nothing flatwise); both to
+                    // the share √(4/G) of the pass where that push has folded the blade (WallTests, from the pass's own growth G).
+                    double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius)), share = p.Growth > 4 ? Math.Sqrt(4 / p.Growth) : 1;
+                    (t, f) = (t * share, f * share);
                     double mu = Array.Find(ContactScenarios.RepositoryMaterials(out _), m => m.Name == "steel").KineticFriction;
                     return new Load { Edge = mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f };
                 }

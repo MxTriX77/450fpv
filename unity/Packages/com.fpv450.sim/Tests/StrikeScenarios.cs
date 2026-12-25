@@ -110,11 +110,12 @@ namespace Fpv450.Sim.Tests
         /// </summary>
         public static Rig Into(DroneSpec spec, RuntimeObject[] objects, Double3 p, Double3 n, Quat attitude, double depth, double y, double speed = 0.3,
             int hold = 300, ulong seed = 0x450F, bool strikes = true, bool free = false, FlightWorld world = null, SurfaceTable table = null,
-            RainLevel rain = RainLevel.Sunny, bool groove = true)
+            RainLevel rain = RainLevel.Sunny, bool groove = true, System.Action<ContactSpec> edit = null)
         {
             Double3 at = RimInto(spec, attitude, 3, p, n, depth, y), start = at + n * 0.01;
             FlightSetup setup = Setup(spec, start, attitude, objects, seed, strikes, world, table, rain);
             setup.Contacts.Groove = groove;
+            edit?.Invoke(setup.Contacts);
             var rig = new Rig(setup, HoverDuty(spec)) { Free = free };
             if (rig.Core.Strikes != null) rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             int steps = (int)System.Math.Ceiling(0.01 / speed * 1000);

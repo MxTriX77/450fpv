@@ -391,6 +391,18 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public bool StrikeLever = true;
 
+        /// <summary>
+        /// A wall stops a blade that cannot flap over it, and folds, breaks or crushes it back (w27-pilot-flight 1.9c, docs/reviews/
+        /// w27-strikes.md sections 3.2 and 3.3, PropStrikes.Pass). On for every flight; off only for the known-wrong and the kept audits
+        /// against model 133, where a blade flapped over a face however far that swung it, so a wall met edge-on chipped a station off
+        /// its tip a pass, and a blade crushed back paid the face's whole friction over the tip's whole arc. In the header's wall entry.
+        /// </summary>
+        public bool WallFold = true;
+
+        /// <summary>The growth G past which a blade pushed end-on folds, its first bow e^G times larger (pulse buckling: Lindberg and Florence
+        /// 1987): 4, 55 times (assumed; a blade flown by hand into the wall loses as much momentum as this gives, w27-strikes 3.3).</summary>
+        public double FoldGrowth = 4;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>

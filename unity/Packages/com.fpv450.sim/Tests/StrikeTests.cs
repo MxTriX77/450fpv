@@ -219,14 +219,14 @@ namespace Fpv450.Sim.Tests
         // ---- Who yields, and the hard target's modes --------------------------------------------------------------------------
 
         // "Grazing a wall trims the tip and pushes the drone off": the lead disc drifts at 0.3 m/s into a hard face until its rim
-        // is 1 mm in, the disc level, then holds. On steel (μ 0.28) the blades are crushed back to the face pass by pass, each to
-        // within 1 µm of it. On H01_D's south wall (masonry, μ 0.55) the friction's edgewise moment, μ·σ_c·A at the tip, passes
-        // the tip's edgewise strength 6–10 mm in before the crush is done: each blade chips there on its first touch (design 5's
-        // break check; the design's trim did not take the masonry's friction in). The rotor dips by √(ω² − 2E/J) and the face
-        // pushes the drone off on both. The known-wrong, model 29's strike that carries no force, pushes nothing.
-        [TestCase("steel")]
-        [TestCase("H01_D")]
-        public void GrazingAWallTrimsTheTipAndPushesTheDroneOff(string wall)
+        // is 1 mm in, the disc level, then holds. On steel (μ 0.28) and on H01_D's south wall (masonry, μ 0.55) the face's push along each
+        // blade folds it on its first touch, and it snaps inside the face (w27-pilot-flight 1.9c, WallTests). A blade too stiff to fold
+        // (ContactSpec.FoldGrowth out of reach) is crushed back to a steel face pass by pass, each to within 1 µm of it. The rotor dips by
+        // √(ω² − 2E/J) and the face pushes the drone off in each. The known-wrong, model 29's strike that carries no force, pushes nothing.
+        [TestCase("steel", true)]
+        [TestCase("H01_D", true)]
+        [TestCase("steel", false)]
+        public void GrazingAWallTrimsTheTipAndPushesTheDroneOff(string wall, bool folds)
         {
             DroneSpec spec = Spec;
             Double3 face, n = South;
@@ -243,7 +243,7 @@ namespace Fpv450.Sim.Tests
                 y = face.Y;
             }
             Quat att = StrikeScenarios.Heading(StrikeScenarios.LeadHeading);
-            StrikeScenarios.Rig rig = StrikeScenarios.Into(spec, objects, face, n, att, 0.001, y, 0.3, 300);
+            StrikeScenarios.Rig rig = StrikeScenarios.Into(spec, objects, face, n, att, 0.001, y, 0.3, 300, edit: c => { if (!folds) c.FoldGrowth = 1e9; });
             double worstDip = 0, worstLength = 0, push = 0;
             int crush = 0, breaks = 0;
             foreach (PropStrikes.PassRecord r in Passes(rig))
@@ -261,13 +261,13 @@ namespace Fpv450.Sim.Tests
             }
             TestContext.Out.WriteLine($"{wall}: {crush} crushes, {breaks} breaks; the face's push along its normal {push:F5} m/s in all; the dip's worst error "
                 + $"{worstDip:E2}, a crush's length {worstLength * 1e6:F4} µm off the face; blades now {Tips(rig)} mm");
-            if (wall == "steel")
+            if (!folds)
             {
                 Assert.That(crush, Is.GreaterThan(0), "crushed back to the face");
                 Assert.That(breaks, Is.EqualTo(0));
                 Assert.That(worstLength, Is.LessThan(1e-6), "a crush leaves the tip at the face");
             }
-            else Assert.That(breaks, Is.GreaterThan(0), "masonry's friction chips the tips");
+            else Assert.That((crush, breaks), Is.EqualTo((wall == "steel" ? 1 : 0, spec.Props.Blades)), "each blade folds once and clears the face (on steel the first touch is too short to)");
             Assert.That(worstDip, Is.LessThan(1e-9), "ω' = √(ω² − 2E/J)");
             Assert.That(push, Is.GreaterThan(0), "the face's push moves the drone away from the wall");
         }
@@ -296,7 +296,9 @@ namespace Fpv450.Sim.Tests
             RuntimeObject[] steel = StrikeScenarios.One(StrikeScenarios.Box("steel", face + new Double3(0, 0, 0.5), new Double3(0.5, 0.5, 0.5)));
             Quat att = StrikeScenarios.Heading(StrikeScenarios.LeadHeading);
             Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.004, face.Y), start = at + south * 0.01;
-            var rig = new StrikeScenarios.Rig(StrikeScenarios.Setup(spec, start, att, steel), StrikeScenarios.HoverDuty(spec));
+            FlightSetup setup = StrikeScenarios.Setup(spec, start, att, steel);
+            setup.Contacts.FoldGrowth = 1e9; // blades crushed back to the face and not folded inside it, so they meet it turn after turn
+            var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             var struck = new int[12];
             var record = new byte[Log.LogFormat.StepSize];
@@ -831,9 +833,11 @@ namespace Fpv450.Sim.Tests
         // ---- The strike in its step, and no crash by a prop ---------------------------------------------------------------------
 
         // "The strike's impulses balance": on a body held free in space (the rig without its clamp, no gravity, no thrust on the
-        // body), a crush on steel and a carve in timber. The body's angular momentum about its centre of mass plus the rotors'
+        // body), a blade steel stops and a carve in timber. The body's angular momentum about its centre of mass plus the rotors'
         // spin changes by the face's impulse's moment within 1e-9, its momentum by the face's impulse, the rotor's energy lost is
-        // the pass's work; the strike's step flies the coefficients it began with.
+        // the pass's work; the strike's step flies the coefficients it began with. The steel's drag turns with the blade round its arc,
+        // so its moment about the rotor's axis is all the rotor lost, a little more than that of its mean force at one point (sin α/α of
+        // it): the body, on a bearing, gets nothing about that axis but the mean force's at the hub (w27-pilot-flight 1.9c).
         [TestCase("steel")]
         [TestCase("timber")]
         public void TheStrikesImpulsesBalance(string material)
@@ -863,6 +867,13 @@ namespace Fpv450.Sim.Tests
                 double spin = spec.Motors[3].Clockwise ? -1 : 1;
                 Double3 rotor = new Double3(0, spin * r.Inertia * (r.SpeedBefore - r.SpeedAfter), 0); // the spin's change, s·J·(ω − ω')
                 Double3 lhs = body.Inertia * rig.DeltaRate + rotor;
+                if (material == "steel")
+                {
+                    Double3 hub = Array.Find(rig.Core.Contacts.Spec.Shapes, s => s.Role == ContactRole.Disc && s.Corner == 3).A;
+                    Double3 about = Double3.Cross(rig.Now.Attitude.InverseRotate(r.Point - rig.Now.Position) - hub, rig.Now.Attitude.InverseRotate(r.Impulse));
+                    Assert.That(about.Y / rotor.Y, Is.InRange(0.99, 1), "the mean force's share of the rotor's moment, sin α/α");
+                    moment = moment + new Double3(0, rotor.Y - about.Y, 0);
+                }
                 worstL = Math.Max(worstL, (lhs - moment).Length() / moment.Length());
                 double lostE = 0.5 * r.Inertia * (r.SpeedBefore * r.SpeedBefore - r.SpeedAfter * r.SpeedAfter);
                 worstE = Math.Max(worstE, Math.Abs(lostE - r.Used) / r.Used);
@@ -939,19 +950,56 @@ namespace Fpv450.Sim.Tests
             Assert.That(damageAt, Is.InRange(0, crashAt - 1), "and its damage");
         }
 
-        // A hard hit is flown out: H01_D's wall met side-on at about 1.2 m/s along its normal by a drone that fell from its start (StrikeScenarios.
-        // HardHit, its start its own), on 23 seeds of its blades' strengths. A wall should cut the blades back to its face (w27-pilot-flight 1.9c);
-        // instead each pass stops the rotor, again and again, and what its ESC then catches decides the flight. Red until 1.9c: 10 of the 23
-        // fly on (13 to model 131, whose steady loads snapped the blades far inboard, out of the wall's reach). What the ESC's clock alone
-        // gives is EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit's.
+        // "A hard hit cuts the leading rotor back to the wall": H01_D's wall met side-on at about 1.2 m/s along its normal by a drone that fell
+        // from its start (StrikeScenarios.HardHit, its start its own), on 23 seeds of its blades' strengths. By hand (w27-strikes 3.4) the
+        // drone closes 4 mm between two passes, each folds or breaks its blade inside the face, 1 to 6 J of the 24 J the rotor holds, and the
+        // motor gives most of it back: nothing stops the rotor until its blades are stubs at the hub, a corner without thrust, and the
+        // drone goes down. That is what flies (none of the 23 flew on before either: the test asked it to until 1.9c). The known-wrong, model
+        // 133's wall, stops the rotor on its second pass, 4 ms in, its blades whole.
         [Test]
-        public void AHardHitOnAWallIsFlownOut()
+        public void AHardHitCutsTheLeadingRotorBackToTheWall()
         {
-            StrikeScenarios.GrazeResult[] hits = StrikeScenarios.HardHits(Spec, 23, true);
-            for (int k = 0; k < hits.Length; k++) TestContext.Out.WriteLine($"seed 0x{0x450F + k:X}: {hits[k].Describe()}");
-            int flown = Array.FindAll(hits, g => g.Crashes == 0).Length;
-            TestContext.Out.WriteLine($"{flown} of {hits.Length} fly on");
-            Assert.That(flown, Is.EqualTo(hits.Length), "every seed flies on");
+            DroneSpec spec = Spec;
+            double station = spec.Blade.Span * R;
+            foreach (bool law in new[] { true, false })
+            {
+                var seeds = new (int Passes, int Past, double Work, double Jam)[23];
+                System.Threading.Tasks.Parallel.For(0, seeds.Length, k =>
+                {
+                    (int passes, int past, double work, double jam) = (0, 0, 0, 0); // jam: the longest blade when the wall first stops the rotor, m
+                    StrikeScenarios.HardHit(spec, 0x450F + (ulong)k, s => s.Contacts.StrikeLever = s.Contacts.WallFold = law, (setup, core) => core.Strikes.Record = new List<PropStrikes.PassRecord>(), (core, stick) =>
+                    {
+                        foreach (PropStrikes.PassRecord p in core.Strikes.Record)
+                        {
+                            if (p.Corner != 3 || !(p.BendForce > 0) || jam > 0) continue; // a hard face past the tip, to the first jam
+                            passes++;
+                            if (p.Jammed)
+                            {
+                                jam = p.TipBefore * R;
+                                for (int b = 0; b < spec.Props.Blades; b++) jam = Math.Max(jam, core.Propulsion.Rotor(3).Blade(b).TipRadius * R);
+                                continue;
+                            }
+                            if (p.TipAfter * R > p.Radius + station) past++;
+                            if (p.TipBefore * R > 0.025) work = Math.Max(work, p.Work); // a stub's passes aside
+                        }
+                        core.Strikes.Record.Clear();
+                    });
+                    seeds[k] = (passes, past, work, jam);
+                });
+                TestContext.Out.WriteLine((law ? "" : "the known-wrong: ") + string.Join("; ", Array.ConvertAll(seeds, s => $"{s.Passes} passes, {s.Work:F1} J at most, {(s.Jam > 0 ? $"stopped at {s.Jam * 1e3:F0} mm" : "never stopped")}")));
+                Clauses.All(c =>
+                {
+                    if (!law)
+                    {
+                        c.That(Array.TrueForAll(seeds, s => s.Passes <= 3 && s.Jam > 0.12), Is.True, "the known-wrong stops it in 3 passes, its blades whole");
+                        return;
+                    }
+                    c.That(Array.TrueForAll(seeds, s => s.Passes >= 8), Is.True, "the blades meet the wall again and again");
+                    c.That(Array.TrueForAll(seeds, s => s.Past == 0), Is.True, "no pass leaves a blade past the face by more than a station");
+                    c.That(Array.TrueForAll(seeds, s => s.Work <= 7), Is.True, "no pass takes more than 7 J");
+                    c.That(Array.TrueForAll(seeds, s => s.Jam < 0.025), Is.True, "the wall never stops the rotor but on its stubs");
+                });
+            }
         }
 
         // ---- Damage's randomness ----------------------------------------------------------------------------------------------
