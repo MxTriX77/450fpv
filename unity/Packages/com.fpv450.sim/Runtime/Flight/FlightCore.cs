@@ -273,12 +273,12 @@ namespace Fpv450.Sim.Flight
         /// StartThrottle for long with its sticks centred, in the start's own motion through still air. The controller is armed, its
         /// throttle's path settled at that stick and its I terms at StartTerms (FlightController.Flying); each ESC is in its run at
         /// the mixer's duty for them (Propulsion.StartRunning); each rotor turns at the speed its duty holds, the bus under all four
-        /// and the packs' pairs at their current's drop (Propulsion.Steady); the frame's modes rest under the rotors' thrust
-        /// (AirframeModes.Settle). What only the flight so far would set starts as at any start: the ring's, the wash's and the
-        /// wake's processes at their means, the motors and the packs at the start's temperature, the arms unloaded in their plane,
-        /// the rotors' angles zero. The sticks come armed from step 0: a sample with the switch off disarms, as in any flight. A
-        /// scenario's start and a bench's, never the app's: a pilot's flight begins at rest. The header records it in its own entry
-        /// (a log without the entry began at rest).
+        /// and the packs' fast pairs at their current's drop (Propulsion.Steady); the frame's modes rest under the rotors' thrust
+        /// (AirframeModes.Settle). The rest starts as at any start: the packs' charge, their temperature and their slow pairs
+        /// (minutes long: at rest), the ring's, the wash's and the wake's processes at their means, the motors at the start's
+        /// temperature, the arms unloaded in their plane, the rotors' angles zero. The sticks come armed from step 0: a sample
+        /// with the switch off disarms, as in any flight. A scenario's start and a bench's, never the app's: a pilot's flight
+        /// begins at rest. The header records it in its own entry (a log without the entry began at rest).
         /// </summary>
         public bool StartFlying;
 
@@ -288,8 +288,9 @@ namespace Fpv450.Sim.Flight
         public double StartThrottle = double.NaN;
 
         /// <summary>The I terms a flight begun flying holds, PID units (StartFlying; FcState.ITerm). Null: the trim's, at which the
-        /// rotors' own moments about the centre of mass vanish, each rotor as drawn, which the core finds (FlightCore.StartTerms).
-        /// Given, with its StartThrottle, the start is built from them and nothing is found: a replay's, from the header.</summary>
+        /// rotors' own moments about the centre of mass vanish, each rotor as drawn, on each axis the controller integrates, which
+        /// the core finds (FlightCore.StartTerms). Given, the start is built from them: with their StartThrottle nothing is found
+        /// (a replay's, from the header); given empty they are a controller's that has not yet found its rotors.</summary>
         public Axes3? StartTerms;
 
         /// <summary>Both packs' state of charge at the start, 0–1.</summary>
@@ -639,18 +640,18 @@ namespace Fpv450.Sim.Flight
         // A flight begun flying (FlightSetup.StartFlying): the state of a drone that has held the throttle stick for long, and that
         // stick. First the hover's stick when none is given (NaN): the one whose rotors' thrust is the weight with the I terms empty,
         // by halving between no throttle and full (the thrust only rises with the stick). Then the trim: the I terms at which the
-        // rotors' own moments about the centre of mass vanish (each rotor as drawn, so equal duties do not balance them), and for
-        // the hover the stick with them, by Newton on a difference quotient's Jacobian; the mixer and the rotors are close to
-        // linear over these few percent, so TrimRounds end at the solve's own noise. With the I terms given nothing is found.
+        // rotors' own moments about the centre of mass vanish (each rotor as drawn, so equal duties do not balance them), on each
+        // axis the controller integrates, and for the hover the stick with them, by Newton on a difference quotient's Jacobian;
+        // the mixer and the rotors are close to linear over these few percent, so TrimRounds end at the solve's own noise. With
+        // the I terms given only the hover's stick is found, by the halving with them.
         double Fly(double stick, Axes3? terms)
         {
             bool hover = double.IsNaN(stick);
             double weight = -Gravity.Y * _mass.Properties.Mass;
-            double[] x = new double[4], r = new double[4], moved = new double[4];
+            double[] x = new double[4], r = new double[4], moved = new double[4], rhs = new double[4];
             double[,] jacobian = new double[4, 4];
             if (terms != null)
             {
-                if (hover) throw new ArgumentException("setup.StartTerms come with their setup.StartThrottle");
                 x[0] = terms.Value.Roll;
                 x[1] = terms.Value.Pitch;
                 x[2] = terms.Value.Yaw;
@@ -672,44 +673,65 @@ namespace Fpv450.Sim.Flight
             }
             else if (!(stick >= 0 && stick <= 1)) throw new ArgumentException("setup.StartThrottle is not a stick position, 0 to 1: " + stick);
             x[3] = stick;
-            int n = hover ? 4 : 3;
-            for (int round = 0; terms == null && round < TrimRounds; round++)
+            // The unknowns: each axis's I term the controller integrates (a gain of none holds none, and Betaflight holds them
+            // all at zero with the throttle under min_check and no airmode), then the hover's stick; and the residual each answers
+            // for: roll the moment about the body's z, pitch about x, yaw about y, the stick the lift.
+            int[] unknown = new int[4], row = new int[4];
+            int n = 0;
+            bool integrates = _settings.airmode || 1000 + 1000 * stick >= _settings.min_check;
+            for (int axis = 0; terms == null && integrates && axis < 3; axis++)
+            {
+                _fc.Gains(axis, out _, out double ki, out _, out _);
+                if (!(ki > 0)) continue;
+                unknown[n] = axis;
+                row[n++] = axis == 0 ? 1 : axis == 1 ? 0 : 2;
+            }
+            if (hover && terms == null)
+            {
+                unknown[n] = 3;
+                row[n++] = 3;
+            }
+            for (int round = 0; n > 0 && round < TrimRounds; round++)
             {
                 Trim(x, weight, r);
                 for (int c = 0; c < n; c++)
                 {
-                    double step = c < 3 ? TrimTermStep : TrimStickStep, keep = x[c];
-                    x[c] = keep + step;
+                    int u = unknown[c];
+                    double step = u < 3 ? TrimTermStep : TrimStickStep, keep = x[u];
+                    x[u] = keep + step;
                     Trim(x, weight, moved);
-                    x[c] = keep;
-                    for (int row = 0; row < n; row++) jacobian[row, c] = (moved[row] - r[row]) / step;
+                    x[u] = keep;
+                    for (int k = 0; k < n; k++) jacobian[k, c] = (moved[row[k]] - r[row[k]]) / step;
                 }
+                for (int k = 0; k < n; k++) rhs[k] = r[row[k]];
                 // Gauss with the largest pivot, then back: J·dx = r, x ← x − dx.
                 for (int c = 0; c < n; c++)
                 {
                     int pivot = c;
-                    for (int row = c + 1; row < n; row++)
-                        if (DetMath.Abs(jacobian[row, c]) > DetMath.Abs(jacobian[pivot, c])) pivot = row;
+                    for (int k = c + 1; k < n; k++)
+                        if (DetMath.Abs(jacobian[k, c]) > DetMath.Abs(jacobian[pivot, c])) pivot = k;
                     if (jacobian[pivot, c] == 0) throw new ArgumentException("setup.StartFlying finds no trim: the mixer does not move the rotors' moments");
                     for (int k = 0; k < n; k++) (jacobian[c, k], jacobian[pivot, k]) = (jacobian[pivot, k], jacobian[c, k]);
-                    (r[c], r[pivot]) = (r[pivot], r[c]);
-                    for (int row = c + 1; row < n; row++)
+                    (rhs[c], rhs[pivot]) = (rhs[pivot], rhs[c]);
+                    for (int k = c + 1; k < n; k++)
                     {
-                        double f = jacobian[row, c] / jacobian[c, c];
-                        for (int k = c; k < n; k++) jacobian[row, k] -= f * jacobian[c, k];
-                        r[row] -= f * r[c];
+                        double f = jacobian[k, c] / jacobian[c, c];
+                        for (int j = c; j < n; j++) jacobian[k, j] -= f * jacobian[c, j];
+                        rhs[k] -= f * rhs[c];
                     }
                 }
                 for (int c = n - 1; c >= 0; c--)
                 {
-                    for (int k = c + 1; k < n; k++) r[c] -= jacobian[c, k] * r[k];
-                    r[c] /= jacobian[c, c];
-                    x[c] -= r[c];
+                    for (int k = c + 1; k < n; k++) rhs[c] -= jacobian[c, k] * rhs[k];
+                    rhs[c] /= jacobian[c, c];
+                    x[unknown[c]] -= rhs[c];
                 }
                 if (hover) x[3] = DetMath.Max(0, DetMath.Min(1, x[3]));
             }
             Corners thrust = Trim(x, weight, r, apply: true);
-            if (terms == null && (DetMath.Abs(r[0]) > TrimTolerance || DetMath.Abs(r[1]) > TrimTolerance || DetMath.Abs(r[2]) > TrimTolerance || (hover && DetMath.Abs(r[3]) > TrimTolerance)))
+            bool left = false;
+            for (int k = 0; k < n; k++) left |= DetMath.Abs(r[row[k]]) > TrimTolerance;
+            if (left)
                 throw new ArgumentException("setup.StartFlying finds no trim at the throttle stick " + x[3] + ": the rotors' moments are left at " + r[0] + ", " + r[2]
                     + ", " + r[1] + " N·m and their lift " + r[3] + " N off the weight");
             int unheld = _propulsion.StartRunning(_state);

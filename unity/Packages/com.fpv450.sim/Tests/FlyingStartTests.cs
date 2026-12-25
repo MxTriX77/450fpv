@@ -86,11 +86,13 @@ namespace Fpv450.Sim.Tests
         // Spec "A flight begun at its hover holds", the stick held as the core found it, on the rotors as drawn (their speeds a
         // percent apart).
         // Quiet, by hand: the trim leaves under 1e-6 N of the 45.5 N weight and 1e-6 N·m, so the first step moves the drone by
-        // under a millionth of g. After it an open-loop stick sinks only as the packs drain: 35 A from their 20 Ah takes 4.9e-4
-        // of the charge a second, on a cell's open-circuit curve of 1.0 V a unit of charge at 4.05 V that is 1.2e-4 of the voltage a
-        // second, and the thrust goes with the voltage squared: 2.4e-4 g a second, g·2.4e-4·t³/6 = 0.4 mm lower after one (less by
-        // the rotors' lag), and never higher. Nothing turns it: under 0.01 degrees and, with the props' factory unbalance shaking it once a revolution, under
-        // half a degree a second; each rotor stays within 0.05 % of its speed, every ESC in its run and none lost.
+        // under a millionth of g. After it an open-loop stick sinks only as the packs sag: 35 A from their 20 Ah takes 4.8e-4 of
+        // the charge a second, 0.48 mV a cell on its open-circuit curve's 1.0 V a unit of charge, and the slow pairs, at rest as the
+        // flight begins, fill at i/C₂ = 8.65 A / 16,700 F = 0.52 mV a second: 2.5e-4 of a cell's 3.92 V a second, and the thrust
+        // goes with the voltage squared: 5e-4 g a second, g·5e-4·t³/6 = 0.8 mm lower after one (less by the rotors' lag), and
+        // never higher. Nothing turns it: under 0.01 degrees and, with the props' factory unbalance shaking it once a revolution, under
+        // half a degree a second; each rotor stays within 0.05 % of its speed (0.025 % by that sag), every ESC in its run and none
+        // lost.
         // As flown, with each rotor's own wake and the gyro's noise, a hover moves by itself: the first second is no rougher
         // (tilt, body rate, the rotors' speeds) than 1.5 times the roughest of the next four.
         // Two known-wrong starts: at rest and armed at once, the pilot's ESC is 0.75 s from its idle and the drone 2.7 m lower
@@ -160,7 +162,8 @@ namespace Fpv450.Sim.Tests
         // same draws) lift the weight and make no moment about the centre of mass, to the solve's 1e-6 (N, N·m); the controller's
         // own first loops then command the duties the start holds (Mix against HeldDuty, to 1e-6 of the range in the quiet
         // flight). The found stick and terms given back build the same start bit for bit, which is how a replay starts; a typed
-        // stick is taken as it is, its terms found for it; a start at rest has none.
+        // stick is taken as it is, its terms found for it; given terms are kept, the hover's stick found with them; a start at rest
+        // has none.
         [Test]
         public void TheTrimIsFoundAndAGivenOneIsTaken()
         {
@@ -189,7 +192,8 @@ namespace Fpv450.Sim.Tests
             setup.StartTerms = null;
             var more = new FlightCore(setup);
             setup.StartThrottle = double.NaN;
-            setup.StartTerms = core.StartTerms;
+            setup.StartTerms = default(Axes3);
+            var empty = new FlightCore(setup);
             TestContext.Out.WriteLine($"hover stick {F(core.StartThrottle, "0.000000")}: lift {F(lift, "0.0000000")} N of {F(weight, "0.0000000")} N, moments {roll:E2} and {pitch:E2} N·m; "
                 + $"the first step's commands within {commandOff:E2} of the start's; at stick 0.6: {F(more.State.RotorSpeed.RearRight * Rpm, "0")} rpm against {F(s.RotorSpeed.RearRight * Rpm, "0")}");
             Clauses.All(c =>
@@ -203,8 +207,9 @@ namespace Fpv450.Sim.Tests
                 c.That(again.State.Fc.ITerm, Is.EqualTo(s.Fc.ITerm), "and the same I terms");
                 c.That(more.StartThrottle, Is.EqualTo(0.6), "a typed stick is taken");
                 c.That(more.State.RotorSpeed.RearRight, Is.GreaterThan(1.1 * s.RotorSpeed.RearRight), "and turns the rotors faster");
+                c.That(empty.State.Fc.ITerm, Is.EqualTo(default(Axes3)), "given empty terms are kept");
+                c.That(empty.StartThrottle, Is.EqualTo(core.StartThrottle).Within(1e-3), "and the hover's stick is found with them");
                 c.That(new FlightCore(Setup(quiet: false, flying: false)).StartThrottle, Is.NaN, "a start at rest has none");
-                c.That((TestDelegate)(() => new FlightCore(setup)), Throws.ArgumentException.With.Message.Contains("come with their"), "terms without their stick");
             });
         }
 
@@ -252,8 +257,8 @@ namespace Fpv450.Sim.Tests
 
         // Spec "An ESC armed on a turning rotor": the rotors at the stationary speed of a duty (Propulsion.Steady) under that
         // duty. With the start's word (Propulsion.StartRunning) each ESC is in its run at the first sub-step and its rotor stays
-        // where it is: stationary means a sub-step does not move the speed, to 1e-9 of it, and 50 ms move it only as the pack
-        // drains (1.2e-4 of the voltage a second by the hover test's hand, under 1e-5 in 50 ms). Without the word an ESC armed on a
+        // where it is: stationary means a sub-step does not move the speed, to 1e-9 of it, and 50 ms move it only as the packs
+        // sag (2.5e-4 of the voltage a second by the hover test's hand, 1.3e-5 in 50 ms). Without the word an ESC armed on a
         // turning rotor does its whole start, as the firmwares do (BLHeli_S 16.7 and Bluejay 0.21 enter the start from the arm
         // whatever the rotor does): every FET off for 0.1 s, so the rotor coasts down. A rotor under the run's minimum speed is left
         // to its start either way, and named.
@@ -293,7 +298,7 @@ namespace Fpv450.Sim.Tests
                 c.That(said.mode, Is.EqualTo(EscMode.Run), "said to run, it runs");
                 c.That(said.unheld, Is.Zero, "and every rotor is held");
                 c.That(said.first / said.from, Is.EqualTo(1).Within(1e-9), "at the speed its duty holds: a sub-step does not move it");
-                c.That(said.to / said.from, Is.EqualTo(1).Within(1e-5), "nor 50 ms, but for the pack's drain");
+                c.That(said.to / said.from, Is.EqualTo(1).Within(2e-5), "nor 50 ms, but for the packs' sag");
                 c.That(unsaid.mode, Is.EqualTo(EscMode.Pause), "armed on a turning rotor, the ESC begins its start: every FET off for 0.1 s");
                 c.That(unsaid.to, Is.LessThan(0.9 * unsaid.from), "and the rotor coasts down");
                 c.That(slow.mode, Is.EqualTo(EscMode.Pause), "a rotor under the run's minimum is left to its start");
