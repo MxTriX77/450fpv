@@ -351,15 +351,15 @@ namespace Fpv450.Sim.Tests
         }
 
         // The dust's law recorded and replayed headless (1.11a) on the flown ESC and the groove: the upturned drone on the dry track, its
-        // rotors turning as a crash leaves them, at stick 0.6 for 8 s, the three shares raised until its gaps fill inside the flight. Every
-        // step replays bit for bit, the filling and the rub in it, and allocates nothing.
+        // rotors turning as a crash leaves them, at stick 0.6 for 8 s, the three shares raised until its gaps fill inside the flight (the
+        // mouth's 40 since 1.9a's reach, model 133; at 20 the rear right gap is then 39 % full at the end). Every step replays bit for bit, the filling and the rub in it, and allocates nothing.
         [Test]
         public void ADustyFlightReplaysBitForBitAndAllocatesNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 0.6);
             setup.Contacts.DustShare = setup.Contacts.VentPassage = 1;
-            setup.Contacts.MouthShare = 20;
+            setup.Contacts.MouthShare = 40;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);
