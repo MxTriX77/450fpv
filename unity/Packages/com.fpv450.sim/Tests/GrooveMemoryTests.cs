@@ -426,17 +426,18 @@ namespace Fpv450.Sim.Tests
         }
 
         // A disc lying flat, its plane 2 mm under the ground: sunk there, slid 10 mm and tilted 0.03 rad about the slide, it cuts the
-        // voxels' soil (the frame's columns then stand upright, and the face clips every run).
+        // voxels' soil (the frame's columns then stand upright, and the face clips every run). Its frame's cells are twice the pitch
+        // (GrooveMemory.Flat), so the rim's lump is 2·√2 times a fine cell's over its whole rim.
         [Test]
         public void ADiscLyingFlatCutsWhatTheSolidDoes()
         {
             var m = new Mill(0, 0.14, 0.02, 0.16) { Hub = new Double3(0, 0.012, 0), Spin = Up };
             Clauses.All(c =>
             {
-                Held(c, m.Move(Down * 0.014).Read("sunk flat, its plane 2 mm under"), 2 * R, 0.002, "sunk flat");
-                Held(c, m.Move(Face * 0.01).Read("slid 10 mm"), 2 * R, 0.004, "slid flat");
+                Held(c, m.Move(Down * 0.014).Read("sunk flat, its plane 2 mm under"), 2 * R, 2 * Math.Sqrt(2) * 0.002, "sunk flat");
+                Held(c, m.Move(Face * 0.01).Read("slid 10 mm"), 2 * R, 2 * Math.Sqrt(2) * 0.004, "slid flat");
                 Free(c, m.Move(Face * -0.01).Read("back"), "the way back");
-                Held(c, m.Turn(Face, 0.03).Read("tilted 0.03 rad"), 2 * R, 0.004, "tilted");
+                Held(c, m.Turn(Face, 0.03).Read("tilted 0.03 rad"), 2 * R, 2 * Math.Sqrt(2) * 0.004, "tilted");
                 c.That(m.Soil.Clipped, Is.False, "the voxels' box held every pose");
             });
         }

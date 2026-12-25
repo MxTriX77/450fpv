@@ -104,12 +104,12 @@ The work is the existing carve's on that volume: q·ΔV of crush and ρ·ω²·�
 **What the rotor remembers** (*derived*; `GrooveMemory`, one a rotor):
 
 - **A frame fixed in the soil** where the rotor first cut: the blade's motion at the face, the meeting direction, the axis.
-- **A lattice of 2.5 mm cells** in that frame's plane, 128 × 128 (0.32 m), laid like bricks: each column is set off along the meeting direction by eighths of a cell, so the rim's lowest arc comes into the cells by eighths of a row.
+- **A lattice of 2.5 mm cells** in that frame's plane, 128 × 128 (0.32 m), laid like bricks: each column is set off along the meeting direction by eighths of a cell, so the rim's lowest arc comes into the cells by eighths of a row. A frame opened by a disc lying within 26° of flat has cells of 5 mm: its cut is the disc's whole face, and a pass reads every cell of it.
 - **In each cell the runs along the frame's axis that are cut there,** two at most.
 
 A pass reads the cells whose middle its blade covers. Its solid's run in a cell is about the disc's plane through the cell's column, h̄/cos φ long (φ the disc's tilt from the frame, h̄ the blade's height averaged over the cell's footprint along the radius). The soil's part of a run is the face's plane's, spread over the footprint the same way. What is not yet in the cell's runs is the pass's soil there, and joins them. A pass that jams cuts the share its rotor's energy paid, and the rest as the motor pays the crush left (design 6).
 
-The memory is fixed in size (0.5 MB a rotor, and as much again to undo one pass, built once), uses + − × ÷ √ only, and is not in the log: a replay re-flies it, and the record keeps the groove's depth and strength as before.
+The memory is fixed in size (0.5 MB a rotor, and as much again to undo one pass, built once), uses + − × ÷ √ only, and is not in the log: a replay re-flies it, and the record keeps the groove's depth and strength as before. A pass costs its cells: 16 µs for a cut 20 mm deep (300 cells), 64–97 µs at 60 mm and 106–153 µs for a disc lying flat in the soil (*measured* on the bench laptop with other jobs running, beside the 380–440 µs the contacts and strikes of a milling step take there).
 
 **Exact for** every motion that leaves one or two runs in a column, to the lattice's quadrature. That is any continuous sweep (a sink, a slide, a move along the axis, a roll, a turn, any of them together, out of the soil and back), and two cuts side by side.
 
