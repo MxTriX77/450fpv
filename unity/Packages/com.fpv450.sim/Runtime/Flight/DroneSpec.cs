@@ -130,6 +130,14 @@ namespace Fpv450.Sim.Flight
         /// <summary>A span's width, r/R.</summary>
         public double Span => Stations[1] - Stations[0];
 
+        /// <summary>The chord at x = r/R, m: linear between the stations, and along the first and the last segment past them.</summary>
+        public double ChordAt(double x)
+        {
+            int k = 0;
+            while (k < Stations.Length - 2 && x >= Stations[k + 1]) k++;
+            return Chord[k] + (x - Stations[k]) * (Chord[k + 1] - Chord[k]) / (Stations[k + 1] - Stations[k]);
+        }
+
         /// <summary>One blade's mass, kg, on a prop of this radius: density × fill × chord × thickness over the spans.</summary>
         public double BladeMass(double radius)
         {
@@ -573,6 +581,11 @@ namespace Fpv450.Sim.Flight
         /// <summary>One blade of the props as a structure (props.blade, p7f-damage design 1); null for a file without one.</summary>
         public PropBlade Blade;
 
+        /// <summary>The sections' zero-lift angle, rad, and profile drag c_d0, fitted so the flapping's elements make this file's static
+        /// thrust and torque at the reference rpm (props.blade's zero_lift_angle_rad and profile_drag, w27-pilot-flight 1.3d); null for a
+        /// file without them: RotorFlappingSpec's, p7c-wind 1.6's fit to APC's two-blade 10x4.5MR.</summary>
+        public double? ZeroLiftAngle, ProfileDrag;
+
         /// <summary>The motors' internals (motors[].internals, p7f-damage design 8 and 9), in Motors' order; null for a file
         /// without them.</summary>
         public MotorInternals[] Internals;
@@ -667,13 +680,16 @@ namespace Fpv450.Sim.Flight
         }
 
         /// <summary>The props' blades as elements (DamagedRotorSpec, p7f-damage 1.2): props.blade with the flapping's sections
-        /// (RotorFlappingSpec's lift slope and zero-lift angle), so the drone has one blade; null for a file without
+        /// (RotorFlappingSpec's lift slope, the file's zero-lift angle and profile drag), so the drone has one blade; null for a file without
         /// props.blade.</summary>
         public DamagedRotorSpec BuildRotor()
         {
             if (Blade == null) return null;
             var sections = new RotorFlappingSpec();
-            return new DamagedRotorSpec { Blade = Blade, LiftSlope = sections.LiftSlope, ZeroLiftAngle = sections.ZeroLiftAngle };
+            return new DamagedRotorSpec
+            {
+                Blade = Blade, LiftSlope = sections.LiftSlope, ZeroLiftAngle = ZeroLiftAngle ?? sections.ZeroLiftAngle, ProfileDrag = ProfileDrag ?? sections.ProfileDrag,
+            };
         }
 
         /// <summary>The flight's airframe drag: a copy of the aero block.</summary>
@@ -744,9 +760,10 @@ namespace Fpv450.Sim.Flight
         /// The rotors' flapping (RotorFlappingSpec) on the props' sheet, in the aero block's air: the radius and blades from
         /// the props; a blade's flap inertia from props.blade's table (PropBlade.BladeInertia, p7f-damage 1.2: the drone has
         /// one blade), or, for a file without the table, from the prop's part ("prop_rr") as a uniform rod, m/N_b·R²/3
-        /// (derived, as the mass build's rod); the chord at 19 stations from 0.1 R to the tip, linear through the sheet's
-        /// 18 mm at 0.1 R (assumed), 26 mm at 0.3 R and 8 mm at the tip (the sheet, docs/object-sheets/drone.md); the angle
-        /// there the props' helix less the zero-lift angle.
+        /// (derived, as the mass build's rod); the chord at 19 stations from 0.1 R to the tip, props.blade's (linear between its
+        /// stations and past its last ones, w27-pilot-flight 1.3d), or, for a file without the table, linear through 18 mm at
+        /// 0.1 R, 26 mm at 0.3 R and 8 mm at the tip (model 124's two-blade law); the angle there the props' helix less the
+        /// zero-lift angle, the file's fit where it has one (ZeroLiftAngle, with ProfileDrag).
         /// </summary>
         public RotorFlappingSpec BuildFlapping()
         {
@@ -759,11 +776,13 @@ namespace Fpv450.Sim.Flight
                 BladeInertia = Blade != null ? Blade.BladeInertia(radius) : mass / Props.Blades * radius * radius / 3,
                 Stations = new double[19], Chords = new double[19], Angles = new double[19],
             };
+            f.ZeroLiftAngle = ZeroLiftAngle ?? f.ZeroLiftAngle;
+            f.ProfileDrag = ProfileDrag ?? f.ProfileDrag;
             for (int k = 0; k < 19; k++)
             {
                 double x = 0.1 + 0.05 * k;
                 f.Stations[k] = x;
-                f.Chords[k] = x < 0.3 ? 0.018 + (x - 0.1) / 0.2 * 0.008 : 0.026 - (x - 0.3) / 0.7 * 0.018;
+                f.Chords[k] = Blade != null ? Blade.ChordAt(x) : x < 0.3 ? 0.018 + (x - 0.1) / 0.2 * 0.008 : 0.026 - (x - 0.3) / 0.7 * 0.018;
                 f.Angles[k] = f.HelixAngle(Props.Pitch, x);
             }
             return f;
@@ -1403,6 +1422,7 @@ namespace Fpv450.Sim.Flight
                     "inflow_advance_ratio", "inflow_thrust_ratio", "inflow_torque_ratio", "h_force_n_per_m_s", "blade");
                 props.Diameter = Positive(p, "diameter_m", "props");
                 props.Blades = Count(p, "blades", "props", 2);
+                if (props.Blades > BladeStrikes.PerRotor) Fail("props.blades", "the step's record has slots for " + BladeStrikes.PerRotor + " blades a prop (BladeStrikes)");
                 props.Pitch = Positive(p, "pitch_m", "props");
                 props.ThrustCoefficient = Positive(p, "k_t_n_per_rad2_s2", "props");
                 props.TorqueRatio = Positive(p, "kappa_m", "props");
@@ -1434,9 +1454,7 @@ namespace Fpv450.Sim.Flight
             }
 
             // One blade as a structure (p7f-damage design 1), every value with its note: equal spans whose last ends at the
-            // tip, sections thinner than their chords, and the blades and the hub weighing the prop part ("prop_rr") within 0.1 g,
-            // or the sheet's own prop_mass_kg while its blades are not the flown prop's (model 121: the 16 g two-blade sheet under
-            // the 23.3 g three-blade part, until w27-pilot-flight 1.3d's second part).
+            // tip, sections thinner than their chords, and the blades and the hub weighing the prop part ("prop_rr") within 0.1 g.
             PropBlade ReadBlade(JsonNode n, in DroneProps props, DroneSpec spec)
             {
                 const string at = "props.blade";
@@ -1446,7 +1464,7 @@ namespace Fpv450.Sim.Flight
                 int before = Problems.Count;
                 Members(n, at, "stations_r_over_r", "chord_m", "thickness_m", "section_angle_rad", "fill", "hub_diameter_m", "hub_thickness_m",
                     "hub_bore_m", "moisture", "density_kg_m3", "flexural_modulus_pa", "flexural_strength_pa", "crush_strength_pa",
-                    "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa", "prop_mass_kg");
+                    "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa", "zero_lift_angle_rad", "profile_drag");
                 b.Stations = Numbers(n, "stations_r_over_r", at, 2);
                 b.Chord = Numbers(n, "chord_m", at, 2);
                 b.Thickness = Numbers(n, "thickness_m", at, 2);
@@ -1487,15 +1505,14 @@ namespace Fpv450.Sim.Flight
                 b.ProportionalLimit = Positive(n, "proportional_limit", at);
                 if (b.ProportionalLimit > 1) Fail(at + ".proportional_limit", "is a share of the flexural strength, at most 1");
                 b.Hardness = Positive(n, "hardness_pa", at);
+                if (n.Member("zero_lift_angle_rad") != null) spec.ZeroLiftAngle = Number(n, "zero_lift_angle_rad", at);
+                if (n.Member("profile_drag") != null) spec.ProfileDrag = Positive(n, "profile_drag", at);
                 _noted = false;
                 int prop = spec.PartIndex("prop_rr");
                 if (Problems.Count > before || prop < 0 || double.IsNaN(props.Diameter) || props.Blades < 1) return b;
-                bool own = n.Member("prop_mass_kg") != null;
-                double mass = props.Blades * b.BladeMass(props.Diameter / 2) + b.HubMass;
-                double part = own ? Positive(n, "prop_mass_kg", at) : spec.Parts[prop].Mass;
+                double mass = props.Blades * b.BladeMass(props.Diameter / 2) + b.HubMass, part = spec.Parts[prop].Mass;
                 if (!(DetMath.Abs(mass - part) <= 1e-4))
-                    Fail(at + ".thickness_m", "the blades and the hub weigh " + mass * 1000 + " g, not " + (own ? "the sheet's prop_mass_kg " : "the prop part's ")
-                        + part * 1000 + " g (within 0.1 g)");
+                    Fail(at + ".thickness_m", "the blades and the hub weigh " + mass * 1000 + " g, not the prop part's " + part * 1000 + " g (within 0.1 g)");
                 return b;
             }
 
