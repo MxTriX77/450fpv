@@ -222,6 +222,7 @@ namespace Fpv450.Sim.Tests
             }
         }
 
+        [Timeout(1200000)] // Unity's own limit is 180 s
         [TestCase("plough at 2 m/s")]
         [TestCase("plough at 5 m/s")]
         [TestCase("skim at 5 m/s")]
@@ -516,7 +517,7 @@ namespace Fpv450.Sim.Tests
             };
         }
 
-        [Test]
+        [Test, Timeout(1200000)]
         public void ALodgedFieldIsMetTheSameWhereverItWasRebuilt()
         {
             for (int n = 0; n < 6; n++) MovedAsBuilt("thrown into the lodged field " + n, Thrown(n).Fly);
@@ -524,7 +525,7 @@ namespace Fpv450.Sim.Tests
 
         // The farmland's densest cell holds more stems within the parts' reach than model 130's 4,096 slots: a drone let go over it met
         // only the first of them, from the south, and which those were hung on where its cache was rebuilt.
-        [Test]
+        [Test, Timeout(1200000)]
         public void TheDensestCellIsHeldWhole()
         {
             var c = new Case { World = SlopeScenarios.Farmland, At = new Double3(Densest.X, StemScenarios.Ground(Densest) + 0.5, Densest.Z - 0.3), Velocity = new Double3(0, 0, 1.5), Steps = 500 };
@@ -636,6 +637,7 @@ namespace Fpv450.Sim.Tests
         // What the cache's slots are sized by: the widest the parts can reach, a resting prop's blades at any angle and the drone at any
         // attitude, and there the most stems of each layer that any cell the reach touches holds, over every map we ship. The held stems are
         // that many on the mean at most, and chance (a place's hash) spreads them by the root of their number: the slots keep six of those.
+        [Timeout(1200000)] // Unity's own limit is 180 s
         [TestCase("farmland")]
         [TestCase("hunter-09")]
         public void TheSlotsHoldTheDensestCells(string name)
@@ -712,8 +714,32 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // The drawn stems one rebuild can ask for, over the range's patches of them (S04, all along it), from the widest reach
+        // TheSlotsHoldTheDensestCells finds (0.4973 m) and the refresh; and none longer than the sphere allows a stem, 2.2 m.
+        [Test, Timeout(1200000)]
+        public void TheDrawnListHoldsTheRangesStems()
+        {
+            var found = new MicroElement[PropStrikes.DrawnMax];
+            int most = 0;
+            double longest = 0;
+            for (double x = -140; x <= 160; x += 0.5)
+                for (double z = -20; z <= 20; z += 0.5)
+                {
+                    int n = RangeScenarios.World.MicroDetailNear(new Double3(x, 0.3, z), Math.Sqrt(2) * (0.4973 + PropStrikes.StemCacheRefresh) + 2.2, MicroKind.Stem, found);
+                    most = Math.Max(most, n);
+                    for (int k = 0; k < n && k < found.Length; k++)
+                        longest = Math.Max(longest, (found[k].P1 - found[k].P0).Length() + (found[k].P2 - found[k].P1).Length());
+                }
+            TestContext.Out.WriteLine($"at most {most} drawn stems in a rebuild's sphere, of {PropStrikes.DrawnMax}; the longest {longest:F3} m");
+            Clauses.All(k =>
+            {
+                k.That(most, Is.InRange(1, PropStrikes.DrawnMax), "the list holds them");
+                k.That(longest, Is.LessThanOrEqualTo(2.2), "the sphere reaches every stem's base");
+            });
+        }
+
         // The range's drawn stems (S04, up to 1.2 m long, some leaning by their own length): thrown into them.
-        [Test]
+        [Test, Timeout(1200000)]
         public void TheDrawnStemsAreMetTheSameWhereverItWasRebuilt()
         {
             int pushed = 0;
