@@ -74,7 +74,7 @@ The pilot, after flying model 113 (ledger P47): "when you grind props they get d
 
 (*derived*, on this sheet's sections; the known-wrong is the line: no contact, 106 mm.)
 
-**A prop standing on its tips does not start.** To turn, the drive must lift the prop's share of the drone over a tip: W·R·sin 60° = 1.43 N·m at 13 N a prop (*assumed* share: a third of the side-lying drone's weight on its two low props). The start gives 0.040 N·m (Bluejay 0.21) or 0.258 N·m (BLHeli_S) past Kt·I0 (§3). So a drone armed on its side does not grind. Its low rotors are tried and stopped, and stay cold. The free rotors still spin up and roll it over. This is what a real drone does with a prop in the dirt.
+**A prop standing on its tips does not start.** To turn, the drive must lift the prop's share of the drone over a tip: W·R·sin 60° = 1.43 N·m at 13 N a prop (*assumed* share: about a quarter of the side-lying drone's 56 N on each low prop, the legs' tips the rest). The start gives 0.040 N·m (Bluejay 0.21) or 0.258 N·m (BLHeli_S) past Kt·I0 (§3), which turns the prop only under 0.4 N or 2.3 N of share. So a drone armed on its side does not grind. Its low rotors are tried and stopped, and stay cold. The free rotors still spin up and roll it over. This is what a real drone does with a prop in the dirt.
 
 **Files:** `Contact/ContactModel.cs` (Sense's skip of soil for blades, line 4478; Forces' blade branch, lines 1342–1354; `YieldsToBlade`'s comment), `Contact/ContactSpec.cs` (a switch for the known-wrong).
 
@@ -135,7 +135,7 @@ One rotor milling dry crust 20 mm deep, the other three at the hover, the bus's 
 - **The hardware** is the SpeedyBee BLS 60A 4-in-1 (D-069, *published*): "Firmware BLHeli_S J-H-40" on the maker's page (J-H-50 on resellers'), "Continuous Current 60A * 4", "Burst Current 80A(10 sec)", 23.5 g, 45.6 × 44 × 8 mm, an aluminium heat sink, and the maker's configurator link is esc-configurator.com, the tool that flashes Bluejay.
 - **The pilot's quads fly DShot300 bidirectional with the RPM filter on** (`fc-profiles.md` §1, *measured* from their configurations). The sim's controller flies the same filter.
 - **Stock BLHeli_S 16.7 has no bidirectional DShot.** On this MCU family it comes from Bluejay (open), or from BLHeli_M or JESC.
-- **So the firmware is Bluejay** (*derived*). Its current release is 0.21.0, whose defaults are flown: rpm power slope 9, startup power 1010–1020, temperature protection off.
+- **So the firmware is Bluejay** (*derived*). Its current release is 0.21.0 (2024-07-19), whose defaults are flown: rpm power slope 9, startup power 1010–1020, temperature protection off.
 
 `drone.json` flies `esc_disarm: blheli_s` today, and its note leaves the choice to the pilot's kit question G7, which is still open. Moving it to `bluejay` is a decision (a D-entry) for the orchestrator. Unit E builds both rule sets behind the one value either way, and the kit question may add the version. Bluejay 0.20's start is BLHeli_S's (9.8 %), and both are printed below.
 
@@ -147,7 +147,7 @@ BLHeli_S 16.7: `bitdump/BLHeli`, `BLHeli_S SiLabs/BLHeli_S.asm`. Bluejay 0.21.0:
 |---|---|---|---|
 | **Low-rpm power limit** (run mode) | `set_pwm_limit_low_rpm` (1681–1714): 9 × (255 div Comm_Period4x_H), held to 255 and to Pwm_Limit_Beg; on by default (328) | `set_pwm_limit` (`Power.asm`): the same, slope 9 (156) | the duty is min(command, L(ω)); H = floor(44,642.9 / rpm) on 7 pole pairs |
 | **The start's limit** | Pwm_Limit_Beg 25 of 255 (`set_startup_pwm`, 1889; startup power 9, line 314) | Pgm_Startup_Power_Max, 5 of 255 (173; 25 in 0.20.0, its line 174) | the duty is at most 9.8 % or 2.0 % in the start |
-| **The start's length** | 24 commutations, then 12 electrical revolutions (4421–4437); there slope 5 (1697–1698) and Pwm_Limit up 16 a revolution (1858–1867) | 24 (the `subb A, #24` under `run6`), then 12 (808); there 9 × (127 div H), and Pwm_Limit held at the start's until the end ("Lift startup power restrictions", 942–954) | 2.29 turns of the rotor |
+| **The start's length** | 24 commutations, then 12 electrical revolutions (4421–4437); there slope 5 (1697–1698) and Pwm_Limit up 16 a revolution (1858–1867) | 24 (the `subb A, #24` under `run6`), then 12 (808); Pwm_Limit held at the start's until the end ("Lift startup power restrictions", 942–954) | 2.29 turns of the rotor |
 | **Zero-cross timeout** | `comp_check_timeout` (2556–2570), `evaluate_comparator_integrity` (2712–2715); not in the start phases | `Timing.asm` 636–652, 771–788; the wait is extended to about 4 × Comm_Period4x, at most 16.3 ms (693–734) | run mode ends when the rotor stops within a step, or turns under 186 rpm (`run6_check_speed`, H ≥ 0xF0) |
 | **A stall's count** | `run_to_wait_for_power_on_fail` (4546–4547); reset by a full normal revolution (4483) | `exit_run_mode_on_timeout` (1033–1035), only if the motor never ran; reset in `normal_run_checks` (959) | a start that ends on a timeout counts one. BLHeli_S also counts the jam of a running rotor, so three failed starts follow it, not four |
 | **The restart** | power off, 100 ms (4555–4564), then `wait_for_power_on`'s 10 ms and 100 ms | `wait100ms`, then `motor_start` (1084–1085) | 0.21 s or 0.10 s with every FET off |
@@ -156,17 +156,17 @@ BLHeli_S 16.7: `bitdump/BLHeli`, `BLHeli_S SiLabs/BLHeli_S.asm`. Bluejay 0.21.0:
 | **Current** | none: no current is sensed | none | none (D-069 stands) |
 | **Demag** | power cut after many demag events in a row (2759–2761) | the same (`wait_for_comm`) | not modelled: it needs the phases' currents (*assumed* small in the mean) |
 
-**The low-rpm limit by speed** (*derived*; the run's, then the initial run's):
+**The low-rpm limit by speed** (*derived*; Pwm_Limit_By_Rpm in run mode, and in BLHeli_S's initial run, where its Pwm_Limit also climbs from the start's 9.8 % by 16 of 255 a revolution; Bluejay's Pwm_Limit holds its whole start at the start's 2.0 %):
 
-| rpm | H | Run mode, % | Initial run: BLHeli_S / Bluejay, % |
+| rpm | H | Run mode, % | BLHeli_S's initial run, % |
 |---|---|---|---|
-| 500 | 89 | 9.8 (Bluejay 0.21: 7.1) | 9.8 / 3.5 |
-| 1,000 | 44 | 17.6 | 9.8 / 7.1 |
-| 1,500 | 29 | 28.2 | 15.7 / 14.1 |
-| 2,000 | 22 | 38.8 | 21.6 / 17.6 |
-| 3,000 | 14 | 63.5 | 35.3 / 31.8 |
-| 4,000 | 11 | 81.2 | 45.1 / 38.8 |
-| 4,961 and up | ≤ 8 | 100 | 60.8 / 52.9 at 5,000 |
+| 500 | 89 | 9.8 (Bluejay 0.21: 7.1) | 9.8 |
+| 1,000 | 44 | 17.6 | 9.8 |
+| 1,500 | 29 | 28.2 | 15.7 |
+| 2,000 | 22 | 38.8 | 21.6 |
+| 3,000 | 14 | 63.5 | 35.3 |
+| 4,000 | 11 | 81.2 | 45.1 |
+| 4,961 and up | ≤ 8 | 100 | 60.8 at 5,000 |
 
 **A held rotor** (*derived* from the timers in Bluejay's `Timing.asm`, lines 540–557 and 693–734; BLHeli_S's `wait_before_zc_scan` and `comp_check_timeout` set the same waits. Every zero cross times out, so the start runs blind: 24 commutations at 26.6 ms, 72 at 13.3 ms, then one normal wait of 21 ms):
 
@@ -373,7 +373,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 - A start's torque is the DC model's while the rotor is held; the blind steps' ripple is left out.
 - `soil.cohesion`'s ±30 % and the hot-spot margin's 5–25 K.
 - The soil's cut adds to a resting pair's friction across the blade (G1).
-- The share of the drone on a low prop, 13 N, in the 1.43 N·m; the sim's own statics replace it.
+- The share of the drone on a low prop, 13 N, in the 1.43 N·m; the sim's own statics replace it, and the verdict holds down to 2.3 N.
 - The surfaces' values themselves (`tip_resistance_pa`, the cohesion, the bulk density: all *assumed* inside published ranges, as the table labels them).
 - The board's FETs (§6).
 

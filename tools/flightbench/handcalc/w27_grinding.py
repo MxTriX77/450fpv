@@ -108,7 +108,8 @@ def firmware():
     print(f"  {POLE_PAIRS} pole pairs: Comm_Period4x_H = floor({4 / (6 * POLE_PAIRS / 60) / TICK / 256:.1f} / rpm); "
           f"run mode ends under {exit_rpm():.0f} rpm (Comm_Period4x_H >= 0x{EXIT_H:X})")
     names = list(FIRMWARES)
-    print("  the duty the low-rpm protection allows, % (run / the initial run's 12 electrical revolutions):")
+    print("  Pwm_Limit_By_Rpm, % of duty (run / the initial run's 12 electrical revolutions; Bluejay's Pwm_Limit also holds its whole "
+          "start at the start's limit):")
     print("    rpm      H   " + "   ".join(f"{n:>20s}" for n in names))
     for rpm in (200, 300, 500, 750, 1000, 1500, 2000, 2500, 3000, 3500, 4000, 4500, 4960, 5000, 6000):
         cells = "   ".join(f"{run_limit(n, rpm) / 2.55:9.1f} /{run_limit(n, rpm, True) / 2.55:8.1f}" for n in names)
@@ -294,10 +295,12 @@ def rest():
             q = soil(name, moisture)["tip_resistance_pa"]
             sinks = " / ".join(f"{rest_depth(f, beta, q / Z_REF) * 1000:5.1f}" for f in (5, 10, 15))
             print(f"    {name:11s} {moisture:9s}   {q / 1e6:5.2f}      {sinks}")
-    share = 13.0
+    share, lever = 13.0, RADIUS * math.sin(math.radians(60))
+    e, r = bus_at_rest()
+    most = " and ".join(f"{KT * (f['beg'] / 255 * e / R - I0) / lever:.1f} N ({n})" for n, f in FIRMWARES.items() if n != "Bluejay 0.20")
     print(f"  to turn a three-blade prop standing on two tips the drive lifts its share of the drone over a tip: W·R·sin 60° = "
-          f"{share * RADIUS * math.sin(math.radians(60)):.2f} N·m at {share:.0f} N a prop (A: a third of the side-lying drone's "
-          f"{MASS * A.G:.0f} N on its two low props)")
+          f"{share * lever:.2f} N·m at {share:.0f} N a prop (A: about a quarter of the side-lying drone's {MASS * A.G:.0f} N on each low "
+          f"prop, the legs' tips the rest); the start turns it only under {most}")
 
 
 # --- 4. a turning rotor mills its groove (design G2) -------------------------------------------------------------------------
