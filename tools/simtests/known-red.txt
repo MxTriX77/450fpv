@@ -100,21 +100,19 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # P26 and D-083, the pilot's own words, waiting for 1.6c and 1.6d (a blade that bears on soil, a rotor that mills its groove): upside down on the
 # dirt track with the throttle held, no motor fails in 30 s (at least 2 expected). The drone lies on two bells and its payload (45.5 N, the
 # low hubs 4 mm up; no blade bears a load at rest). Dirt packs the left bells' gaps before they start (2.43 N.m of drag against the
-# start's 0.040). The right rotors turn until the throttle rolls the drone onto them: at 0.45 and 0.60 their blades then meet the
-# soil (4,614 passes, cut to 85.6 mm), at 0.30 dirt packs their gaps too. Each ESC tries its rotor three times at 5.0 A and stops,
-# the windings under 20 degC. On the unprotected ESC they stalled at full drive and burnt.
+# start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
+# passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
+# unprotected ESC they stalled at full drive and burnt.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
 # On the test's drone (SkidsDrone) a pass asks 35 J of the front-left rotor's 6.9 J at 4,516 rpm, so it stops dead, and a stopped rotor now
 # costs 0.1 s off and a start (back over 4,961 rpm 0.33 s later). The touch is the unprotected ESC's own (1.17 against 1.15 m/s along
 # the normal), so its later start in the air is not the cause; the drone crashes on 10 of 12 seeds against 0 of 12.
 Fpv450.Sim.Tests.StrikeTests.TheDroneFliesOnAfterAWallTouch
-# Known-wrongs that lost their teeth on the flown ESC (the law each test proves still holds on it): model 89's twig shells no longer hang the drone
-# in a crown, since their glances jam its rotors and the ESCs drop it to the ground (0.13 m up at the end); model 100's contacts with RollOff
-# alone no longer pull leg_fl through L03's cable at 5.58 m on seed 3, on another path from the later start. Model 124's ESC in the known-wrong
-# arm alone (GoldenFlights.WithModel124sEsc) gives each its teeth back, as model 112's gyro does in the second already.
+# A known-wrong that lost its teeth on the flown ESC (the law the test proves still holds on it): model 89's twig shells no longer hang the drone
+# in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
+# known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
 Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
-Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("RollOff","ClampedTube",3UL,558,"leg_fl through L03_medium cable")
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.
