@@ -197,8 +197,7 @@ namespace Fpv450.Sim.Flight
 
         // The firmwares' published rules (BLHeli_S 16.7, bitdump/BLHeli's BLHeli_S SiLabs/BLHeli_S.asm; Bluejay 0.21,
         // bird-sanctuary/bluejay's src/Bluejay.asm, Modules/Isrs.asm and Settings/BluejaySettings.asm):
-        // - the run loop's minimum speed: BLHeli_S's run6_brake_done, "Comm_Period4x more than 32ms (~1220 eRPM)";
-        //   Bluejay's run6_check_speed, "Default minimum speed (~1330 erpm)"
+        // - the run loop's minimum speed (EscFirmware's)
         // - the stop counter: Rcp_Stop_Cnt counts the ticks of timer 2 with a zero throttle, BLHeli_S's every 32 ms (on a
         //   48 MHz MCU it skips every other interrupt), Bluejay's every 16 ms after arming on 48 MHz MCUs; BLHeli_S leaves
         //   its run loop past 250 ticks, or 3 with brake on stop ("About 100ms before stopping when brake is set"); Bluejay
@@ -208,13 +207,13 @@ namespace Fpv450.Sim.Flight
         //   stopped") and turns on AcomFET, BcomFET and CcomFET; Bluejay's exit_run_mode_no_stall_no_beep turns on its
         //   three Com FETs at once. Both default it off (DEFAULT_PGM_BRAKE_ON_STOP 0), and Bluejay's braking strength to
         //   its full 255.
-        const double BlheliSExitErpm = 1220, BluejayExitErpm = 1330, BlheliSTick = 0.032, BluejayTick = 0.016;
+        const double BlheliSTick = 0.032, BluejayTick = 0.016;
         const double BlheliSStopTicks = 250, BrakeStopTicks = 3, TickPhase = 0.5, BlheliSBrakeWait = 0.1;
 
         // The firmware while it drives (EscFirmware; null: none), and Comm_Period4x's ticks at 1 rad/s: four commutations of 60
         // electrical degrees on timer 2's 0.5 µs (both firmwares, calc_next_comm_period), held at 0xFFFF.
         readonly EscFirmware _esc;
-        readonly double[] _periodTicks = new double[4];
+        readonly double[] _periodTicks = new double[4], _minimumSpeed = new double[4]; // and its run's minimum speed, rad/s
         const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255;
 
         // Each ESC's state under it: its mode, its commutations since the start began, what the rotor has turned of the next one
@@ -369,6 +368,7 @@ namespace Fpv450.Sim.Flight
                 _limit[i] = m.EscCurrentLimit;
                 _limitVolts[i] = m.EscCurrentLimit * resistance;
                 EscRules(m.EscDisarm, _polePairs[i], out _runExitSpeed[i], out _stopCountExit[i], out _brakeAt[i]);
+                if (spec.Esc != null) _minimumSpeed[i] = spec.Esc.MinimumErpm / _polePairs[i] * (TwoPi / 60);
                 _periodTicks[i] = 4 * TwoPi / (6 * _polePairs[i]) / CommutationTick;
                 if (draws == null) continue;
                 _unbalance[i] = draws.Unbalance[i];
@@ -1165,7 +1165,7 @@ namespace Fpv450.Sim.Flight
             bool brake = rule == EscDisarm.BlheliSBrakeOnStop || rule == EscDisarm.BluejayBrakeOnStop;
             double tick = blheli ? BlheliSTick : BluejayTick;
             exitSpeed = rule == EscDisarm.Freewheel ? double.PositiveInfinity
-                : (blheli ? BlheliSExitErpm : BluejayExitErpm) / polePairs * (TwoPi / 60);
+                : (blheli ? EscFirmware.BlheliSMinimumErpm : EscFirmware.BluejayMinimumErpm) / polePairs * (TwoPi / 60);
             countExit = brake ? (BrakeStopTicks - TickPhase) * tick
                 : rule == EscDisarm.BlheliS ? (BlheliSStopTicks - TickPhase) * tick : double.PositiveInfinity;
             brakeAt = !brake ? double.PositiveInfinity : blheli ? countExit + BlheliSBrakeWait : countExit;
@@ -1191,7 +1191,7 @@ namespace Fpv450.Sim.Flight
                 {
                     // Armed: a start. A bench's rotor that turns before the first sub-step is one its ESC runs already.
                     Rest(i, _esc.ArmPause);
-                    if (!_escFlown && w >= _runExitSpeed[i])
+                    if (!_escFlown && w >= _minimumSpeed[i])
                     {
                         _mode[i] = EscMode.Run;
                         _commutations[i] = Ran;
@@ -1211,7 +1211,7 @@ namespace Fpv450.Sim.Flight
                 }
                 if (_mode[i] == EscMode.Run && _commutations[i] >= Ran)
                 {
-                    if (w < _runExitSpeed[i]) Lose(i, _esc.CountsLostRuns, ref _runsLost);
+                    if (w < _minimumSpeed[i]) Lose(i, _esc.CountsLostRuns, ref _runsLost);
                     continue;
                 }
 

@@ -69,6 +69,12 @@ namespace Fpv450.Sim.Flight
         /// and the rest 26.6): in the startup and the initial run it then commutates blind; in the run it is a timeout.</summary>
         public double StartupTimeout, InitialTimeout, RunTimeout;
 
+        /// <summary>The run loop's minimum speed, eRPM: a running rotor under it is lost. BLHeli_S's run6_brake_done, "Comm_Period4x more
+        /// than 32ms (~1220 eRPM)"; Bluejay's run6_check_speed, "Default minimum speed (~1330 erpm)". It ends the disarm's run loop
+        /// too (Propulsion.EscRules).</summary>
+        public double MinimumErpm;
+        public const double BlheliSMinimumErpm = 1220, BluejayMinimumErpm = 1330;
+
         /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107).</summary>
         public int FailedStarts;
 
@@ -97,7 +103,7 @@ namespace Fpv450.Sim.Flight
                 StartLimit = blheli ? 25 : 5, RunSlope = 9, InitialNumerator = blheli ? 255 : 127, InitialSlope = blheli ? 5 : 9,
                 StartRamp = blheli ? 16 : 0, StartupCommutations = 24, InitialCommutations = 66,
                 StartupTimeout = 0.02653, InitialTimeout = 0.01331, RunTimeout = 0.02144,
-                FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1, ArmPause = blheli ? 0.105 : 0.1,
+                MinimumErpm = blheli ? BlheliSMinimumErpm : BluejayMinimumErpm, FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1, ArmPause = blheli ? 0.105 : 0.1,
             };
         }
     }
