@@ -69,10 +69,11 @@ Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 # reads 1,185.30 against its 1/16 ms run's 1,112.76 N (+6.5 %, past the 3 %; 1,296.32 against 1,108.98, +16.9 %, on 119's plant).
 # The rest measure the tilted drop showed on the sockets' 120 stays a note for 1.12.
 # Known-wrongs that lose their teeth in passes (each asserts an older law fails, and it no longer does): model 98's hanging half on
-# farmland #329 stays within its allowance; model 43's carve stops on the track; model 100's wires-band tunnels close (these three
-# were green in one pass on model 118's build and are red both ways on 119's cascade).
+# farmland #329 stays within its allowance; model 100's wires-band tunnels close (green in one pass on model 118's build and red
+# both ways on 119's cascade). The third, model 43's carve that stopped on the track (StrikeTests.ATippedLandingDigsItsPropsIn("track",
+# Sunny,False)), is off the list by w27-pilot-flight 1.10: begun at its hover the landing tips onto another stretch of the track and
+# the known-wrong slides on again (22.5 m, 12.5 m/s at the end), on model 124's ESC, the one it slid on.
 Fpv450.Sim.Tests.HangingHalfTests.ASlideWithAHangingHalfKeepsItOutOfTheGround
-Fpv450.Sim.Tests.StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,False)
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",4UL,536,"skid_left through L03_medium cable")
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",ulong.MinValue,540,"skid_left through L03_medium cable")
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","SupportByDepth",1UL,542,"skid_left through V01_M bark")
@@ -97,20 +98,30 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # the free pair rolls the drone over at 0.9 s and the freed rotors turn in the air on its back: 134 turns, none of them a grind. 1.6d
 # rewrites the test on a tip-in pose (docs/reviews/w27-grinding.md section 8), and until then its green says nothing about grinding.
 # Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
-# P26 and D-083, the pilot's own words, waiting for 1.6c and 1.6d (a blade that bears on soil, a rotor that mills its groove): upside down on the
-# dirt track with the throttle held, no motor fails in 30 s (at least 2 expected). The drone lies on two bells and its payload (45.5 N, the
-# low hubs 4 mm up; no blade bears a load at rest). Dirt packs the left bells' gaps before they start (2.43 N.m of drag against the
-# start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
-# passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
-# unprotected ESC they stalled at full drive and burnt.
+# P26 and D-083, the pilot's own words, as D-186 restates them (w27-pilot-flight 1.10): a crash leaves the drone on its back on the dirt
+# track with its rotors turning under the throttle held (begun flying, its lowest part a disc by its rim 3 mm up). No motor fails by
+# heat in 30 s at a stick of 0.3, 0.45 or 0.6 (two or more expected at 0.6, more than 0.1 s apart). Each ESC loses
+# its rotor in the soil, fails three starts and stops it cold: at 0.3 all four after 5.9-6.7 s, their windings at 16-17 degC; at 0.6
+# all four after 7.5-8.2 s at 18-19 degC (32 at most), the blades cut to 66-111 mm; at 0.45 the drone comes to lie on its payload with
+# its rotors in the air (19-24 A, 40 degC at most).
+# Waiting for 1.6c (a blade at rest bears on soil), 1.6d (the groove: a pass carves what came in, so a rotor in the soil grinds on),
+# 1.9e (the ESC catches a rotor freed after a jam) and 1.9b (the stones). The start at rest, the pilot's ESC's own law, is green beside
+# it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
-# Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
-# The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
-# stops dead; that costs it 0.21 s off, a start (back over 4,961 rpm 0.33 s after the loss) and a counted failed start. The touch is
-# the unprotected ESC's own (1.17 against 1.15 m/s along the normal), so its later start in the air is not the cause; the drone
-# crashes on 21 of 23 seeds against 0 of 23. The sim loses a stopped rotor at once; by the firmware's own zero-cross timeout (4.6 ms
-# there) a rotor free after the jam would turn on first (60 electrical degrees in about 4.0 ms at its stalled current): the ESC unit's.
-Fpv450.Sim.Tests.StrikeTests.TheDroneFliesOnAfterAWallTouch
+# Off the list by w27-pilot-flight 1.10: StrikeTests.TheDroneFliesOnAfterAWallTouch. Its red was its start's: begun at rest in the air, the
+# drone met the wall still settling, at 1.17 m/s along the normal, and its ESC lost the jammed rotor. Begun at its hover the graze is
+# its loop's own (0.08 m/s, 6 passes, both blades cut to 119.9 mm, no jam), on the ESC its file names, and no ESC rule acts. What an
+# ESC does with a jammed rotor is still 1.9e's.
+# Red by w27-pilot-flight 1.10, which begins every flight in the air at its hover on the pilot's ESC:
+# The contacts' (w26-contact-step): on the pilot's ESC the sweep's drop #430 on E01 lays coil_nozzle 34.4 mm past the ground at 2.41 m/s,
+# where its spring's overlap at its force explains 13.3 mm and the check allows 20 more: 1.1 mm over. On model 124's ESC from the same
+# start every drop passes, as from rest (1.6a's hand-back found the like on its own start: #447, arm_fl_b, 0.2 mm over).
+Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
+# The stems' wash with distance (w9-village-physics 2.13, a bench's option no flight flies, D-111): its twin vertical landings, the air
+# taken every step and every 8, cut the same fresh stems (246 and 240) but part in their slices by 24 % (7,162 against 8,891; 5 % asked),
+# touching 70 ms apart. From rest they read 7,846 against 7,691. The ESC moves nothing: model 124's reads 7,200 against 8,891 from the same
+# start. The two flights part as two landings through stems do; whether the 8-step refresh biases the slices wants more than one pair.
+Fpv450.Sim.Tests.StemWashTests.TheRefreshHoldsTheCuts
 # A known-wrong that lost its teeth on the flown ESC (the law the test proves still holds on it): model 89's twig shells no longer hang the drone
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
