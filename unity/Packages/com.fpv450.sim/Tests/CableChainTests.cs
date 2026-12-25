@@ -612,17 +612,20 @@ namespace Fpv450.Sim.Tests
             public double In(double a, double b) => a + (b - a) * Next();
             public Double3 Unit()
             {
-                double z = In(-1, 1), t = In(0, 2 * Math.PI), r = Math.Sqrt(1 - z * z);
-                return new Double3(r * Math.Cos(t), r * Math.Sin(t), z);
+                double z = In(-1, 1), r = Math.Sqrt(1 - z * z);
+                DetMath.SinCos(In(0, 2 * Math.PI), out double sin, out double cos);
+                return new Double3(r * cos, r * sin, z);
             }
+            /// <summary>10^x, x drawn between a and b.</summary>
+            public double Power(double a, double b) => DetMath.Exp(In(a, b) * 2.302585092994046);
         }
 
         static CableContact RandomContact(Xorshift r, Double3 at, double mass)
         {
             Double3 normal = r.Unit();
-            double k = Math.Pow(10, r.In(1, 5)), mu = r.In(0, 0.6);
+            double k = r.Power(1, 5), mu = r.In(0, 0.6);
             return CableContact.On(at - normal * r.In(-0.003, 0.003), normal, default, k,
-                r.Next() < 0.5 ? 0 : r.In(0, 2) * Math.Sqrt(k * mass), r.Next() < 0.3 ? 0 : Math.Pow(10, r.In(1, 4)),
+                r.Next() < 0.5 ? 0 : r.In(0, 2) * Math.Sqrt(k * mass), r.Next() < 0.3 ? 0 : r.Power(1, 4),
                 mu, mu * r.In(0.5, 1), r.Next() < 0.5);
         }
 
@@ -685,7 +688,7 @@ namespace Fpv450.Sim.Tests
             for (int c = 0; c < chains; c++)
             {
                 bool fiber = r.Next() < 0.5;
-                double mu = fiber ? FiberMass : A50Mass, ea = (fiber ? FiberStiffness : A50Stiffness) * Math.Pow(10, r.In(-1, 1));
+                double mu = fiber ? FiberMass : A50Mass, ea = (fiber ? FiberStiffness : A50Stiffness) * r.Power(-1, 1);
                 int n = 2 + (int)(r.Next() * 12);
                 var x = new Double3[n];
                 var s = new double[n];
@@ -705,7 +708,7 @@ namespace Fpv450.Sim.Tests
                     chain[i].Velocity = r.Unit() * r.In(0, speed);
                     if (r.Next() < 0.2)
                     {
-                        chain[i].AnchorStiffness = Math.Pow(10, r.In(1, 6));
+                        chain[i].AnchorStiffness = r.Power(1, 6);
                         chain[i].AnchorDamping = r.Next() < 0.5 ? 0 : r.In(0, 1) * Math.Sqrt(chain[i].AnchorStiffness * chain[i].Mass);
                         chain[i].AnchorTarget = chain[i].Position + r.Unit() * r.In(0, 0.01);
                     }
@@ -751,6 +754,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(wedges, Is.EqualTo(0));
             Assert.That(slides, Is.GreaterThan(0));
             Assert.That(splits + merges, Is.GreaterThan(0));
+            // The chains are drawn by DetMath alone, so Unity's Mono and .NET step the same ones: one count on both. (Drawn by
+            // Math.Pow, Sin and Cos they differed in their last bits: 19,311 on Mono, 19,308 on .NET.)
+            Assert.That(corrections, Is.EqualTo(19352), "the same corrections on every runtime");
         }
 
         // fiber-tether: "... and a forced breach is logged as TetherWedge". The check's verdicts on forced rises, and a

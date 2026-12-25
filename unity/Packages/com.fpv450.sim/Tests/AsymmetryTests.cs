@@ -91,7 +91,7 @@ namespace Fpv450.Sim.Tests
         // holds (0.5 of the bound, its ESCs' largest step 5.9e-7) and × 4.5 buzzes (35.6 × the bound; model 65's × 4: 34 ×).
         const double Edge = 4.5;
 
-        [Test]
+        [Test, Timeout(900000)] // 229 s in Unity on a loaded machine
         public void ALoopOnTheEdgeOfABuzzFailsSteady()
         {
             DroneSpec spec = RepositoryDrone.Spec();

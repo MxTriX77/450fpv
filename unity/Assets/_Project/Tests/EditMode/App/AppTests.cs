@@ -25,8 +25,10 @@ namespace Fpv450.Tests.App
     {
         /// <summary>physics_materials.json's hash at the physics integration 2 with p7f-damage (model 40): both sides' fields on
         /// every row (p7f-damage 1.3's integration note); since model 91 (w9-village-physics 2.3) with the crowns' leaf_cell_m at
-        /// 0.025 m (0x2932AC6166D91022 before).</summary>
-        const ulong MergedMaterialsHash = 0x795F8E046220352CUL;
+        /// 0.025 m (0x2932AC6166D91022 before). Since the sockets' friction (w26-contact-step 1.2, 6d6ac5dd) the steel row's
+        /// rationale quotes the legs' new spring, 17.6 kN/m for 2e4 N/m: the file's one changed line, and no value the flight
+        /// reads. Audit: its twenty rows parsed are 0x795F8E046220352C's, every field bit for bit.</summary>
+        const ulong MergedMaterialsHash = 0xB9C0E0FE077D71DEUL;
 
         // The player's copies alone (AppData.PlayerFiles under a folder of their own, as Fpv450.Build copies them) give the
         // drone, the farmland's map package with its objects (w3-farmland-ground 3.1 and 1.2: placements.json, the vendor lists

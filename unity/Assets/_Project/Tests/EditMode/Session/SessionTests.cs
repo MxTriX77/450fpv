@@ -627,12 +627,12 @@ namespace Fpv450.Tests.Session
         /// and softer: the lift-off cut that parted the line at the hole's edge at 0.6 s no longer comes, the line holds, and the
         /// flight ends armed 8.2 m up where 124's fell on its failsafe.
         /// Model 129 (w27-pilot-flight 1.9e, the ESC's own clock, D-186, format 78's 3936-byte record, on the resting blade's 128, which
-        /// keeps 127's records; was 0x8956751D17936F20): 0x924725F3F29AF95A (the headless twin, tools/inputtests; Mono's own run is owed), audited
+        /// keeps 127's records; was 0x8956751D17936F20): 0x924725F3F29AF95A (the headless twin, tools/inputtests, and Unity's Mono), audited
         /// on a temporary switch (not kept): with EscFirmware.PeriodRegister off and each step record hashed over its first 3920 bytes the
         /// records are 0x8956751D17936F20, 127's own flight, so the clock is the whole move: the limit by speed, read from the register once
         /// a revolution, spins the motors up later, and the flight ends armed 7.8 m up where 127's ends 8.2 m up.
         /// Model 131 (w27-pilot-flight 1.6d, the groove a turning rotor carves in soil, format 79's 4000-byte record, on 1.10's 130, which
-        /// keeps 129's records from rest; was 0x924725F3F29AF95A): 0xDECD3E5CBDF8C05A (the headless twin; Mono's own run is owed), audited
+        /// keeps 129's records from rest; was 0x924725F3F29AF95A): 0xDECD3E5CBDF8C05A (the headless twin, and Unity's Mono), audited
         /// on a temporary edit (not kept): with each step record hashed over its first 3936 bytes the records are 0x924725F3F29AF95A,
         /// the line's own flight, and the record's 64 new bytes are all zero (no turning disc meets a soil), so they are the whole
         /// move.</summary>
