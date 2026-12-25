@@ -366,7 +366,7 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// A strike's load bends its blade only as far as its time allows, against the plastic's strength at that rate (w27-pilot-flight 1.9a,
         /// docs/reviews/w27-strikes.md sections 1.2 and 1.3, D-185, PropStrikes.Breaks). On for every flight; off only for the known-wrong
-        /// and the kept audits against model 131, where every load was steady to the root at the static strength: a 3.5 mm stone's few
+        /// and the kept audits against model 132, where every load was steady to the root at the static strength: a 3.5 mm stone's few
         /// microseconds broke a blade 17-40 mm from its hub. The header records it with the three values below in its own entry (tag 52);
         /// a log without it flew the steady law.
         /// </summary>

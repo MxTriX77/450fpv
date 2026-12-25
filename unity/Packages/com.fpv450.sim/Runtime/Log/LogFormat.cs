@@ -1356,11 +1356,11 @@ namespace Fpv450.Sim.Log
         ///    dirt. MotorDamaged's band 8 is now the gap first full. A flight whose props and bells meet no soil steps as 131 did.
         /// 133: a strike's load bends its blade only as far as its time allows (w27-pilot-flight 1.9a, docs/reviews/w27-strikes.md sections 1.2
         ///    and 1.3, D-185, on 132). A load of τ seconds bends a station over at most ℓ = √(2aτ/π) of arm, widened by the blade's taper,
-        ///    against the plastic's flexural and crush strengths at that rate, up to 2 times the sheet's; every load to 131 was steady to the
+        ///    against the plastic's flexural and crush strengths at that rate, up to 2 times the sheet's; every load to 132 was steady to the
         ///    root at the static strength, and a 3.5 mm stone's few microseconds broke a blade 17–40 mm from its hub. Each strike kind has
-        ///    its own τ (PropStrikes); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
-        ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 131 bit for bit. A flight whose blades
-        ///    neither break, crush nor bend steps as 131 did.
+        ///    its own τ (PropStrikes: a carve its whole arc's, longer than a step or not); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
+        ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 132 bit for bit. A flight whose blades
+        ///    neither break, crush nor bend steps as 132 did.
         /// </summary>
         public const int ModelVersion = 133;
 
