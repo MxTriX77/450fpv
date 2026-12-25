@@ -49,7 +49,8 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - **Outcome** (model 129 on the line's 126, no new tag and no format change; the known-wrong `ContactSpec.BladeRestSoil`, the last field of the header's contacts entry):
       - a tip under 5, 10 and 15 N sinks 4.9, 6.4 and 7.5 mm on dry crust (by hand on the three-blade sheet 5.2, 6.9, 8.1) and 13.9, 18.5 and 21.8 mm on saturated sod (14.9, 19.7, 23.1); all twelve soil rows the hand prints are within 10 %, 3–9 % shallow;
       - on sod a drone on its side stands on its low props, two tips each, 16–17 N a prop, the bells clear; on dry crust it rolls on to its canister and one prop;
-      - a blade the start sets down inside a soil lies unloaded in its dent; the soil's cut counts the frontal height that is in;
+      - a blade that the start sets down, or a braking prop carries, inside a soil lies there unloaded; the soil's cut counts the frontal height that is in;
+      - **open, not this unit's:** above the rest speed a blade meets a soil only as it sweeps past straight down, so a prop that brakes to rest between two passes is carried in with no resistance (23–73 mm in 23–49 ms in `StrikeTests`' tipped landings, disarmed, Sunny; 1.6d's groove leaves the same);
       - no golden rests a blade on soil: `fb --golden` prints model 126's lines, and with the switch off `--grind`'s 36 runs and `--damage` do too.
   - [ ] **1.6d [physics-engineer] The groove** (design G2). **After 1.3d part 2; before 1.9** (`PropStrikes.cs`). Runs beside 1.6a, 1.6b and 1.6c.
     - A pass carves what the disc's motion brought in since the last one (sink, slide, axial), held to the whole segment; the groove's state a rotor; `soil.cohesion` drawn within ±30 % a groove.
