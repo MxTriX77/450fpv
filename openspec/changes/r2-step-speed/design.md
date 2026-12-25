@@ -120,6 +120,45 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
   - **The same cache at the same step, prepared ahead.** A builder prepares the list for a predicted pose, in the field's order, each stem marked held, or to be decided (its tests could go either way within a stated box about that pose). At the trigger's own step the flight thread checks the box, decides the marked stems by today's expressions and takes the list; outside the box, or not ready, it rebuilds as now. It needs no purity of the cache. It needs the memo's purity above, a build voided by a layer not yet met (so the first square to meet a layer stays the flight thread's), lengths that never rise along a run (so today's `break` is a filter; true where a layer's table never rises, checked when it is filled), and a thread begun and ended with the flight: `FlightCore.cs` and `PropStrikes.cs`, outside this unit's fence. A machine of 4 or 5 processors has no thread for it; there the same preparation could be spread over the flight thread's own steps, a fixed count a step.
   - **Or close the three gaps**, a model step: the stem's half thickness in the lowest-point rule, the scan's own reach in the cache's, and the slots' limit named in the log. It changes a result only where a contact is missed today, and after it decision 10's protocol could be shown.
 
+**18. The stems' cache holds every stem its parts can meet** (2.56, D-179; model 133). Decision 17's three gaps closed as a model step, `ContactSpec.StemsHeld`, header entry 57; off flies model 130's cache, the known-wrong. A result moves only where a contact was missed.
+- **What the scan can make active, by its own rule** (**derived**; each bound is of the pose at a step, so it holds at any attitude, with a blade at rest, a bent leg or a hanging skid half):
+  1. **Across, clear of the discs.** A stem is ruled in by its natural link's bounds within `reach` (the parts' largest radius, 50.5 mm in `drone.json`, and the scan's 10 mm for a thick stem's half: 60.5 mm) of a mass's bounds, in x, in y and in z. Its base and its tip are opposite corners of those bounds. So its base lies no further across from the body origin than the mass's farthest corner grown by `reach` in x and in z, and its natural lean's own reach again (L·sin φ₀, at most L·sin 15°). Where its state leans it enters nowhere: that is what gap 2 missed.
+  2. **Across, under a disc.** It is ruled in at its whole length, and its base lies within the disc's radius of the hub.
+  3. **Down.** A link meets a part where a point of it is within the part's radius and half the stem's thickness of the part's core. So its top, at most its length over its base, is no further under the parts' lowest point than that half.
+- **What the cache holds:** the largest of 1 and 2 at the pose it is built for (`ScanReach`), and for every margin the refresh's 0.1 m over it.
+
+  | Margin | Was | Is | From |
+  |---|---|---|---|
+  | across, the props turning, level | 0.3557 m, the disc's rim taken in space | 0.3530 m, the same rim seen from above | `drone.json`: the hub's place and the props' radius |
+  | across, the props at rest, level | 0.3557 m | 0.4810 m | a resting prop's farthest corner and the scan's 60.5 mm both ways |
+  | across, at any attitude | not shown | at most 0.4357 m with the props turning (a leg's), 0.4973 m with them at rest | the most of (u·p)² + (w·q)² over every right-angled u and w is (S + √(S² − 4(p·q)²))/2, S = p² + q², for a mass's points p and q (**derived**) |
+  | a stem's natural lean | L·sin 15° | the same | the stem's placing |
+  | a layer's square is looked at | to its tallest top | 50 mm of length more (13 mm across) | a drawn length is read between the table's 0.05 m steps |
+  | down | 0.1 m | 0.1 m and 3.8 mm | half the thickest cover row's stem (4.49 mm at 1 m) at the longest the table holds, 2.2 m |
+  | a drawn stem (S04's) | a sphere of 1.03 m | its base by the same two rules, from a sphere of √2 times the reach and 2.2 m | the parts lie within the reach up and down too; a stem's base is within its own length of its bounds |
+  | rounding | none | 1 µm | numerical: a world coordinate's is under 1 pm |
+- **When it is rebuilt.** As before at 0.1 m down; and when the travel and what the scan's reach has grown by since come to 0.1 m together. So a drone that turns, a rotor that comes to rest and a leg that bends between two rebuilds are inside it. Also when the ground under every hub is lost or found (a map's edge), which decision 17 did not name: the field was in the cache or not by the last rebuild.
+- **The slots: a fill is made impossible.** 16,384, was 4,096. At the widest reach (0.4973 m and the refresh) the densest cells of the maps we ship hold at most 13,115 stems on the mean (farmland; 12,275 hunter-09), taking for each layer the densest of every cell the reach touches (**derived** from the maps' counts; `StemsHeldTests.TheSlotsHoldTheDensestCells` holds each map to it with six times the root of the count, 690, to spare). An event would name a missed contact after it was missed; the bound has none. The 4,096 were not enough in the game as it is: of farmland's 790,408 cells with stems, 5,549 are dense enough to fill them for a drone down in them (**derived**), and a drone let go into the densest one filled them and met only the stems from the south (**measured**).
+- **So it is pure by construction.** Between two rebuilds the scan finds every stem it could find from a rebuild at that step, in the field's own order, and one it does not make active writes nothing. What stays **measured, not proven**, as in decision 17: that a layer's tables are the same whichever square meets the layer first.
+- **The proof kept** (`StemsHeldTests`; every step's record, the groups' pushes and the active stems hashed): each flight as built, rebuilt every step, at half the refresh, taken 1, 4 and 16 steps after the pose it was built for, and 0.05 and 0.3 m wider and lower. A late one is built from half the refresh on, and the cache before it is used only while it holds: past that the step rebuilds, as an off-thread builder's step must.
+  - 2.13's twelve flights: the same bits in every one, and the same as model 130's cache.
+  - Constructed misses, each the same bits however the cache is moved, and each different with the switch off: a drawn stem's and a field stem's top within their half thickness under the lowest leg; a stem lodged toward a far corner of the parts with the drone level, rolled 35°, pitched 50° and yawing into it; the densest cell; and ground met from where there is none. With the switch off fewer stems are on the parts in 1 and 2 steps (the tops under the leg), in 8 to 61 of 120 (the lodged ones), in 243 of 500 (the densest cell) and in 114 of 120 (the ground's edge).
+  - Six drones thrown tumbling into a lodged field and six into the range's drawn stems: the same bits. A miss is rare: of 480 thrown into lodged fields, model 130's cache missed a stem in none (**measured**).
+  - The cache against the rules themselves: at 150 random poses on each of farmland and the test range, every stem of a cache 0.3 m wider that the rules allow is in it (37,618 and 11,502 stems).
+  - Deliberate breaks, each failing one or more of these: no half thickness (the field's; a drawn stem's), model 130's reach, the reach's growth not read, the corner without the scan's reach, 4,096 slots, the drop at twice the refresh, the ground not read, the drawn stems' old sphere. One is not caught: a layer looked at to its tallest top only, whose stems, past that top and in the last 13 mm of the reach, no pose flown has.
+- **The cost** (**measured** 2026-12-25 on a shared machine, AC, Balanced, 25 to 33 % of its 16 logical processors busy; six alternating pairs a flight, the medians of the per-pair ratios, whose spread is 0.8 to 1.2 on most and more on the slow plough, so they are ratios and no verdict). In flight the reach is the disc's rim as before, so the cache holds the same stems:
+
+  | Flight | Stems kept a rebuild | A rebuild's time | Stems scanned a step | The scan's time |
+  |---|---|---|---|---|
+  | plough in the dense cell, 2 m/s | 1,038 to 1,041 | × 1.09 (0.33 to 2.33) | 1,045 to 1,049 | × 1.06 (0.28 to 1.08) |
+  | the same, 5 m/s | 871 to 872 | × 0.96 (0.76 to 1.06) | 880 to 881 | × 0.96 (0.78 to 1.08) |
+  | creep in it | 1,395 to 1,384 | × 0.97 (0.83 to 1.49) | 1,251 to 1,239 | × 1.08 (0.93 to 1.54) |
+  | landing in it, the props stopping | 813 to 860 | × 1.15 (0.78 to 1.17) | 646 to 708 | × 1.07 (0.87 to 1.18) |
+  | 2 m over it at 6 m/s | 1 | × 0.88 (0.83 to 1.12) | 2 | × 0.98 (0.68 to 1.10) |
+
+  The rebuilds are as many as before in each. The scan's reach costs 0.3 to 0.5 µs a step near the ground. With the props at rest the reach is 12.5 cm more, and a drone lying level in the dense cell holds 2,260 stems where it held 1,614 (× 1.40); in the farmland's densest cell 5,467 where the 4,096 slots were full. The slots add 2.5 MB a flight, and the drawn stems' list 0.5 MB.
+- **What is left to 2.13's rebuild off the step's path:** its own unit. It may now build for a predicted pose and take it at a fixed step, and `Holds` is its check.
+
 ## Risks / Trade-offs
 
 - [The gains are guesses, and the warm line may be missed] → The gate reports the measured distance to both lines. Decision 3 says what a phone does then; no result is changed to reach it.
@@ -135,4 +174,4 @@ See proposal.md for why. The evidence, by audit and section name (the audits and
 ## Open Questions
 
 - The bar's final figures and the share of steps it covers: QA's, from simbench's first run. It does not change the tasks.
-- 2.13 did not go past its first step (decision 17). Whether the rebuild is prepared ahead by the exact protocol it names, or the cache's three gaps are closed as a model step first, is open.
+- 2.13 did not go past its first step (decision 17). The cache's gaps are closed (decision 18, 2.56), so the rebuild off the step's path, by decision 10's protocol, can be its own unit.
