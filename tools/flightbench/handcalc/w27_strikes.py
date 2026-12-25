@@ -444,6 +444,105 @@ def wall(ff1):
     print("    (fb --blade-break on the line, M: a root break keeps 0.746–0.761 of the thrust, pulls 219–392 N, loads the arm to 0.39–0.52)")
 
 
+TIMEOUT_MOST = 0xFF * 64e-6              # P: the timeout's high byte, held at 0xFF (Timing.asm 708-734)
+STOP_CLEAR = (10 - 0.5) * 0.032         # P: arming_wait, Rcp_Stop_Cnt >= 10 (Bluejay.asm 647-651) of timer 2's 32 ms ticks before arming
+                                        # (Isrs.asm); A: the zero throttle falls in a tick's middle
+
+
+def averaged(reg, ticks, phase="run", shift=2):
+    """calc_next_comm_period (Timing.asm 141-217), in its integers: Comm_Period4x after a commutation ticks (0.5 µs) after the last.
+    The startup reads its last two commutations together, over the register less its 1/2^shift (Bluejay 2, BLHeli_S 1: 1995-2012)."""
+    if phase == "startup":
+        new = reg - (reg >> shift) + 2 * ticks
+    else:
+        ticks &= 0x7FFF                 # P: the 48 MHz MCU's timestamps are halved, 15 bits
+        if reg >> 8 >= 8 and phase == "run":
+            new = reg - (reg >> 2) + ticks
+        elif reg >> 8 >= 4:
+            new = reg - (reg >> 3) + (ticks >> 1)
+        else:
+            new = reg - (reg >> 4) + (ticks >> 2)
+    return min(new, 0xFFFF)
+
+
+def steady(rpm):
+    """The register of a rotor that has turned at rpm for long."""
+    reg, ticks = 0xFFFF, int(60 / (6 * POLE_PAIRS) / rpm / 0.5e-6)
+    for _ in range(400):
+        reg = averaged(reg, ticks)
+    return reg
+
+
+def wait_for(before, after):
+    """The time a run waits for its next zero cross, s: 37.5 degrees of the register as it was before its last commutation (the timers'
+    reloads, Timing.asm 745-866), then the timeout by the high byte after it."""
+    return before * 0.5e-6 * 37.5 / 240 + min((after >> 8) * 0.512e-3, TIMEOUT_MOST)
+
+
+def run_limit(h, num=255, slope=9, beg=5):
+    """Pwm_Limit_By_Rpm of 255 from the register's high byte (set_pwm_limit)."""
+    return 255 if h == 0 else max(beg, min(255, slope * (num // h)))
+
+
+FAMILIES = {"Bluejay 0.21": dict(beg=5, init=(127, 9), ramp=0, shift=2, arm=0.100),
+            "BLHeli_S 16.7": dict(beg=25, init=(255, 5), ramp=16, shift=1, arm=0.105)}
+
+
+def fly(command, to_rpm, bus, family=None, w0=0.0, phase=0.0, run=0):
+    """A free rotor on a command from w0 (rad/s; 0: from rest, by its whole start) to to_rpm under the limit its register sets once an
+    electrical revolution (explicit Euler at 5 µs, as w27_grinding's free_start has it by the speed itself; its bus and air torque).
+    phase: how far the rotor stands into a sector; run: the run's commutations since its last limit's revolution began. Returns the start's
+    end and the time there, s, and the power limit through the run's first commutations, of 255."""
+    f = FAMILIES[family or "Bluejay 0.21"]
+    e, r = bus
+    tick, dt, sector = 0.5e-6, 5e-6, 2 * math.pi / (6 * POLE_PAIRS)
+    w, turned, t = w0, phase, 0.0 if w0 else f["arm"]
+    n, reg = (90 + run, steady(w0 * RPM)) if w0 else (0, 0xF000)
+    limit, since, done, first = (run_limit(reg >> 8) if w0 else f["beg"]), (phase * sector / w0 if w0 else 0.0), None, None
+    while t < 5 and w * RPM < to_rpm:
+        ramp = f["beg"] + f["ramp"] * max(0, (n - 24) // 6) if n < 90 else 255
+        d = min(command, min(limit, ramp) / 255)
+        amps = (d * e - KT * w) / R_MOTOR
+        amps = (d * (e - r * d * max(amps, 0)) - KT * w) / R_MOTOR
+        torque = KT * amps - (KT * I0 if w > 0 or KT * amps > KT * I0 else KT * amps) - A.k_q(w, 1.0) * w * w
+        w = max(0.0, w + dt * torque / J_ROTOR)
+        turned += w * dt / sector
+        t += dt
+        since += dt
+        if turned < 1:
+            continue
+        turned -= 1
+        over = turned * sector / w
+        n += 1
+        if n > 24 and n % 6 == 2:
+            limit = run_limit(reg >> 8, *(f["init"] if n <= 90 else (255, 9)), f["beg"])
+        reg = averaged(reg, int((since - over) / tick), "startup" if n <= 24 else "initial" if n <= 90 else "run", f["shift"])
+        since = over
+        if n == 90:
+            done, first = t, limit
+    return done, t, first
+
+
+def by_register():
+    """The limit read from the register once an electrical revolution, against 1.6a's from the speed itself."""
+    import w27_grinding as G
+    bus = G.bus_at_rest()
+    _, _, _, w_h, _ = G.hover()
+    idle = A.IDLE
+    w_idle = next(x for x in range(20000, 0, -1) if (idle * bus[0] - KT * x / RPM) / R_MOTOR >= A.k_q(x / RPM, 1.0) * (x / RPM) ** 2 / KT + I0) / RPM
+    print("  the start and the punch by the register (from rest on a zero cross's place; the idle, then a full command from it to the hover's speed):")
+    for name in FAMILIES:
+        done, at, first = fly(idle, 0.95 * w_idle * RPM, bus, name)
+        punches = [fly(1.0, w_h * RPM, bus, name, w_idle, (k + 0.5) / 7, run)[1] for run in range(6) for k in range(7)]
+        _, by_speed = G.free_start(name, 1.0, w_h * RPM, *bus, w_idle)
+        print(f"    {name:14s} start over {done:.3f} s, 95 % of the idle {at:.3f} s, the run's first limit {first} of 255 ({first / 2.55:.1f} %, till its second "
+              f"zero cross); the punch {sum(punches) / len(punches) * 1e3:.1f} ms ({min(punches) * 1e3:.1f} to {max(punches) * 1e3:.1f} by where the command finds the "
+              f"revolution), {by_speed * 1e3:.1f} ms by the speed itself")
+    print("  the run's minimum speed by the register (0xF0): " + ", ".join(
+        f"{rpm} rpm H {steady(rpm) >> 8} {'lost' if steady(rpm) >> 8 >= 0xF0 else 'runs on'}" for rpm in (185, 187)))
+    print(f"  a stopped ESC starts again after {STOP_CLEAR:.3f} s of zero throttle (ten ticks of 32 ms, less the half tick)")
+
+
 def jam():
     print("\n7. A jam against Bluejay 0.21.0's zero-cross timeout (Timing.asm, Bluejay.asm; BB2, 48 MHz; commutation timing 4)")
     tick = 0.5e-6
@@ -452,60 +551,75 @@ def jam():
     print(f"  Comm_Period4x = {per_rpm:.0f} / rpm ticks of 0.5 µs (four commutations); a sector is {math.degrees(sector):.2f}° of the rotor")
     print("  from a zero cross: 7.5° to the commutation, 22.5° more, 7.5° more to the scan (37.5° of the register's speed), then the")
     print("  first wrong read loads the timeout: Comm_Period4x_H × 8 × 256 ticks of 0.25 µs = H × 0.512 ms (16.32 ms at most)")
-    print(f"  {'rpm':>6} {'register':>9} {'H':>3} {'scan after':>11} {'timeout':>9} {'limit by speed':>15} {'update':>22}")
+    print(f"  {'rpm':>6} {'register':>9} {'H':>3} {'scan after':>11} {'timeout':>9} {'limit by speed':>15} {'update':>22} {'a sector may take':>18}")
     for rpm in (2000, 3000, 4516, 5000, 5580, 7768, 11912):
         p4 = per_rpm / rpm
         h = int(p4) >> 8
         upd = "¾ old + new" if h >= 8 else "⅞ old + ½ new" if h >= 4 else "15/16 old + ¼ new"
         lim = 255 if h == 0 else min(255, 9 * (255 // h))
-        print(f"  {rpm:6d} {p4 * tick * 1e3:6.3f} ms {h:3d} {p4 * tick * 37.5 / 240 * 1e3:8.3f} ms {h * 0.512:6.2f} ms {lim / 255 * 100:13.0f} % {upd:>22}")
+        wait = p4 * tick * 37.5 / 240 + min(h * 0.512e-3, TIMEOUT_MOST)
+        print(f"  {rpm:6d} {p4 * tick * 1e3:6.3f} ms {h:3d} {p4 * tick * 37.5 / 240 * 1e3:8.3f} ms {h * 0.512:6.2f} ms {lim / 255 * 100:13.0f} % {upd:>22} "
+              f"{wait / (p4 * tick / 4):6.2f} × its last")
 
     def from_rest(rpm, duty, volts, hold=0.0, inertia=J_ROTOR):
         """A rotor stopped at sector phase x (0 at a zero cross's place, 1 at the next): the share of x from which the
-        next zero cross comes inside the firmware's wait, and the time to turn a whole sector."""
-        p4 = per_rpm / rpm
-        h = int(p4) >> 8
-        scan = p4 * tick * 37.5 / 240
-        timeout = h * 0.512e-3
-        per = p4 * tick / 4
-        kept, cases, whole = 0, 200, None
+        next zero cross comes inside the firmware's wait; the share from which every one after it does too, each wait
+        by the register as the zero crosses before it left it (30 ms, by when it turns); and the time to turn a whole sector."""
+        reg0 = steady(rpm)
+        per = 60 / (6 * POLE_PAIRS) / rpm
+        first, kept, cases = 0, 0, 200
         for n in range(cases):
             x = (n + 0.5) / cases
-            since = x * per                       # the time since the last zero cross, at the speed before
-            left = (1 - x) * sector
-            wait = max(scan - since, 0.0) + timeout if since < scan else timeout - (since - scan)
-            t, w, th, dt = 0.0, 0.0, 0.0, 5e-6
-            while th < left and t < 0.05:
+            reg, since, met = reg0, x * per, 0        # since: the time since the last zero cross, at the speed before
+            wait = wait_for(reg, reg)
+            t, w, th, dt, lost = 0.0, 0.0, x * sector, 5e-6, False
+            while t < hold + 0.03:
                 if t >= hold:
-                    i = (duty * volts - KT * w) / R_MOTOR
+                    i = (min(duty, 1.0) * volts - KT * w) / R_MOTOR
                     w += (KT * (i - I0)) / inertia * dt
                     th += w * dt
                 t += dt
-            if t <= wait:
-                kept += 1
+                since += dt
+                if since > wait:
+                    lost = True
+                    break
+                if th >= sector:
+                    th -= sector
+                    met += 1
+                    before, reg = reg, averaged(reg, int(since / tick))
+                    wait, since = wait_for(before, reg), 0.0
+            first += met > 0
+            kept += not lost
         t, w, th = 0.0, 0.0, 0.0
         while th < sector:
             i = (duty * volts - KT * w) / R_MOTOR
             w += (KT * (i - I0)) / inertia * 5e-6
             th += w * 5e-6
             t += 5e-6
-        return kept / cases, t, h * 0.512e-3, duty * volts / R_MOTOR
+        return first / cases, t, (reg0 >> 8) * 0.512e-3, duty * volts / R_MOTOR, kept / cases
 
     print("  a rotor stopped dead and free at once (drone.json's rotor, 8.0e-5 kg·m², 0.096 Ω; the bus 23 V): the positions it is caught from")
-    print(f"    {'rpm before':>10} {'duty':>5} {'stall A':>8} {'a sector from rest':>19} {'timeout':>8} {'caught from':>12}")
+    print("  (its next zero cross in time), and those it then keeps its run from (each one after it too, at the full command)")
+    print(f"    {'rpm before':>10} {'duty':>5} {'stall A':>8} {'a sector from rest':>19} {'timeout':>8} {'caught from':>12} {'and runs on':>12}")
     for rpm, duty in ((4516, 0.25), (4516, 0.45), (4516, 0.80), (7768, 0.449), (7768, 0.80), (11912, 1.0), (3000, 0.20)):
-        share, t60, timeout, amps = from_rest(rpm, duty, 23.0)
-        print(f"    {rpm:10d} {duty:5.2f} {amps:8.0f} {t60 * 1e3:16.2f} ms {timeout * 1e3:5.2f} ms {share * 100:10.0f} %")
+        share, t60, timeout, amps, kept = from_rest(rpm, duty, 23.0)
+        print(f"    {rpm:10d} {duty:5.2f} {amps:8.0f} {t60 * 1e3:16.2f} ms {timeout * 1e3:5.2f} ms {share * 100:10.0f} % {kept * 100:10.1f} %")
     print("  held on the face for a time first (the blade against the wall), 4,516 rpm at duty 0.45:")
-    print("    " + ", ".join(f"{hold * 1e3:.0f} ms {from_rest(4516, 0.45, 23.0, hold)[0] * 100:.0f} %" for hold in (0.0, 0.001, 0.002, 0.003, 0.004, 0.005)))
+    held = [from_rest(4516, 0.45, 23.0, hold) for hold in (0.0, 0.001, 0.002, 0.003, 0.004, 0.005)]
+    print("    caught:      " + ", ".join(f"{ms} ms {h[0] * 100:.0f} %" for ms, h in enumerate(held)))
+    print("    and runs on: " + ", ".join(f"{ms} ms {h[4] * 100:.1f} %" for ms, h in enumerate(held)))
     print("  the builder's two hands (a sector from rest in 5.6 ms against 4.6 ms, 8.2 ms against 4.1 ms), as the square of the ratio:")
     print(f"    {(4.6 / 5.6) ** 2 * 100:.0f} % and {(4.1 / 8.2) ** 2 * 100:.0f} % of positions caught")
-    print("  the register after a late zero cross, 4,516 rpm, the sector taken in 4.0 ms: "
-          f"¾ × {per_rpm / 4516:.0f} + {4.0e-3 / tick:.0f} = {0.75 * per_rpm / 4516 + 4.0e-3 / tick:.0f} ticks, H "
-          f"{int(0.75 * per_rpm / 4516 + 4.0e-3 / tick) >> 8}: the limit {9 * (255 // (int(0.75 * per_rpm / 4516 + 4.0e-3 / tick) >> 8)) / 255 * 100:.0f} %, "
-          f"the next timeout {(int(0.75 * per_rpm / 4516 + 4.0e-3 / tick) >> 8) * 0.512:.1f} ms")
-    print("  a rotor only slowed keeps its run: the wait is 37.5° + 16 commutations of the register's speed, so one sector may take")
-    print(f"    {(37.5 / 60 + 16):.1f} times its last; the speed must fall under {100 / (37.5 / 60 + 16):.0f} % within one sector to lose it")
+    print("  the register after a late zero cross (integers, as the firmware divides; the timeout's high byte is held at 0xFF, 16.32 ms):")
+    for rpm, late in ((4516, 4.0e-3), (7768, 2.0e-3), (11912, 1.0e-3)):
+        reg = steady(rpm)
+        after = averaged(reg, int(late / tick))
+        print(f"    {rpm:6d} rpm, register {reg}, the sector taken in {late * 1e3:.1f} ms: {after} ticks, H {after >> 8}, the limit "
+              f"{run_limit(after >> 8) / 255 * 100:.1f} %, the next timeout {min((after >> 8) * 0.512, TIMEOUT_MOST * 1e3):.2f} ms")
+    print("  a rotor only slowed keeps its run: the wait is 37.5° and 16 commutations of the register's speed where H is whole, so one sector")
+    print(f"    may take {(37.5 / 60 + 16):.1f} times its last at most (the table's last column has each speed's, by H's own rounding); the speed "
+          f"must fall under {100 / (37.5 / 60 + 16):.0f} to 9 % within one sector to lose it")
+    by_register()
     lost = 14.0 * 0.19
     print(f"  lost: 0.1 s off (wait100ms), then a start: about 0.43 s without the corner's 14 N; on a 0.19 m lever that is {lost:.1f} N·m unanswered")
 
