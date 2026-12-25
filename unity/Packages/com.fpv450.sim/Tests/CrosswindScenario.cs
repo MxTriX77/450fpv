@@ -81,8 +81,16 @@ namespace Fpv450.Sim.Tests
 
         public static PropulsionSpec PromptStartOnTheUnprotectedEsc(PropulsionSpec propulsion)
         {
-            GoldenFlights.WithModel124sEsc(propulsion);
+            UnprotectedEsc(propulsion);
             return propulsion;
+        }
+
+        /// <summary>GoldenFlights.WithModel124sEsc's switch, here because tools/replay links these scenarios without the goldens.</summary>
+        public static void UnprotectedEsc(PropulsionSpec propulsion)
+        {
+            propulsion.Esc = null;
+            for (int i = 0; i < 4; i++)
+                if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
         }
 
         /// <summary>Arms by Betaflight's rules (the switch off, then on with the throttle low), 16 steps.</summary>

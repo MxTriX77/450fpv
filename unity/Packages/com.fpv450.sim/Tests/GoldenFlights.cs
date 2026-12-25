@@ -3280,12 +3280,7 @@ namespace Fpv450.Sim.Tests
             if (setup.Propulsion != null) WithModel124sEsc(setup.Propulsion);
         }
 
-        public static void WithModel124sEsc(PropulsionSpec propulsion)
-        {
-            propulsion.Esc = null;
-            for (int i = 0; i < 4; i++)
-                if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
-        }
+        public static void WithModel124sEsc(PropulsionSpec propulsion) => CrosswindScenario.UnprotectedEsc(propulsion);
 
         /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of model 124's
         /// (Model124Layout; Model123Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
