@@ -189,6 +189,8 @@ def reach_law(long_runs):
     arm = (XS[35] - XS[0]) * RADIUS
     print(f"  the reach meets the root from 0.90 R ({arm * 1e3:.0f} mm) at τ = πL²/2a: edgewise {math.pi * arm * arm / (2 * DIFF_EDGE[10]) * 1e3:.2f} ms, "
           f"flatwise {math.pi * arm * arm / (2 * DIFF_FLAT[10]) * 1e3:.1f} ms (a at 0.34 R)")
+    print(f"  the law alone for 5 µs, under the section's {CHORD[35] / C_SHEAR * 1e6:.1f} µs crossing, 100 N edgewise at 0.90 R, N·m: "
+          + ", ".join(f"{(XS[35] - XS[k]) * RADIUS * 1e3:.0f} mm {100.0 * min((XS[35] - XS[k]) * RADIUS, reach(k, 5e-6, True, 35)):.2f}" for k in (33, 31, 28, 24, 17, 10, 0)))
     print("  the beam by hand (40 masses, clamped root, 100 N at 0.90 R): each station's peak moment, the beam's over the law's, N·m")
     runs = [(True, 30e-6, 0.4e-3, 0.05e-6), (True, 100e-6, 0.8e-3, 0.05e-6), (False, 100e-6, 1.5e-3, 0.2e-6)]
     if long_runs:

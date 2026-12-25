@@ -25,7 +25,9 @@ namespace Fpv450.Sim.Tests
         static readonly int[] Inboard = { 33, 31, 28, 24, 17, 10, 0 };
 
         // 100 N at 0.90 R for 30 µs bends the stations 31, 51 and 100 mm inboard with 2.94, 4.25 and 3.57 N·m, where the steady law puts
-        // 3.14, 5.14 and 10.00; for 1 ms every station takes the steady moment, edgewise and flatwise.
+        // 3.14, 5.14 and 10.00; for 1 ms every station takes the steady moment, edgewise and flatwise. 5 µs is under the section's 8.2 µs
+        // shear crossing, over which the impulse then counts.
+        [TestCase(5e-6, true, new[] { 0.50, 0.60, 0.75, 0.94, 1.36, 1.51, 1.14 })]
         [TestCase(30e-6, true, new[] { 0.57, 1.14, 2.00, 2.94, 4.25, 4.72, 3.57 })]
         [TestCase(100e-6, true, new[] { 0.57, 1.14, 2.00, 3.14, 5.14, 7.14, 6.52 })]
         [TestCase(100e-6, false, new[] { 0.57, 1.14, 1.74, 2.25, 3.42, 3.99, 4.68 })]
@@ -87,11 +89,12 @@ namespace Fpv450.Sim.Tests
         {
             foreach (bool reach in new[] { true, false })
             {
-                int seen = 0, parted = 0, held = 0;
+                int seen = 0, parted = 0, held = 0, slivers = 0;
                 foreach ((PropStrikes.PassRecord p, double strength) in Hits(kind, reach))
                 {
                     seen++;
                     if (p.LoadTime == FlightCore.Dt) held++;
+                    if (kind == "stone" && p.LoadTime < Blade.Chord[Math.Min(Blade.Stations.Length - 1, (int)((p.Radius / R - (Blade.Stations[0] - 0.5 * Blade.Span)) / Blade.Span))] / Shear) slivers++;
                     Load l = Hand(kind, p, strength, reach);
                     (int at, double share) = Judge(l, strength, p.TipBefore, reach);
                     (int other, double wrong) = Judge(l, strength, p.TipBefore, !reach);
@@ -110,6 +113,7 @@ namespace Fpv450.Sim.Tests
                 TestContext.Out.WriteLine($"{kind}, the reach {(reach ? "on" : "off")}: {seen} first hits, the two laws part on {parted}");
                 Assert.That(seen, Is.GreaterThan(0), kind + " is met");
                 Assert.That(parted, Is.EqualTo(seen), "the other law fails every one");
+                if (kind == "stone") Assert.That(slivers, Is.InRange(1, seen - 1), "some of its pushes are shorter than the section's shear crossing, and some are not");
                 if (kind == "carve") Assert.That(held, Is.InRange(1, seen - 1), "some of its arcs outlast the step, and some do not");
             }
         }
@@ -365,7 +369,9 @@ namespace Fpv450.Sim.Tests
                     case "crush": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, level, 0.001, face.Y); break;
                     case "slap": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, pitched, 0.001, face.Y); break;
                     case "twig": rig = Crown(spec, reach); break;
-                    case "stone": rig = Drive(spec, reach, null, default, Up, Rolled(), 0.004, 0, SoilScenarios.Floor("dry_crust"), SoilScenarios.Table(), seed); break;
+                    case "stone": // odd seeds 4 mm in; even ones 20 mm in within two steps, where a stone's push is shorter than the wider section's crossing
+                        rig = Drive(spec, reach, null, default, Up, Rolled(), seed % 2 == 1 ? 0.004 : 0.02, 0, SoilScenarios.Floor("dry_crust"), SoilScenarios.Table(), seed, seed % 2 == 1 ? 0.3 : 5);
+                        break;
                     case "carve": // 4 mm in, its arcs shorter than a step; then 15 mm in within two steps, longer: held to it
                         rig = Drive(spec, reach, null, default, Up, Rolled(), seed == 1 ? 0.004 : 0.015, 0, SoilScenarios.Floor("dry_crust"), Stoneless(), seed, seed == 1 ? 0.3 : 5);
                         break;
