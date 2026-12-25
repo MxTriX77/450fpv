@@ -4,6 +4,7 @@ using System.Linq;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
+using Fpv450.Sim.World;
 using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
@@ -51,12 +52,25 @@ namespace Fpv450.Sim.Tests
             public double RefV, RefM;
 
             /// <summary>fl's rim depth (m) past the face; the soil's strength the table's own unless drawn, its stones out unless
-            /// stones, its ESCs the pilot's unless unprotected (model 124's).</summary>
-            public Stand(double depth, bool groove = true, bool drawn = false, ulong seed = 1, bool stones = false, bool unprotected = false)
+            /// stones, its ESCs the pilot's unless unprotected (model 124's). skin: the face is a soil box's this thick (m), 5 m up.</summary>
+            public Stand(double depth, bool groove = true, bool drawn = false, ulong seed = 1, bool stones = false, bool unprotected = false, double skin = 0)
             {
                 SurfaceTable table = Table(stones);
-                _at = StrikeScenarios.RimInto(_spec, OnItsSide, fl, default, Up, depth, 0);
-                FlightSetup setup = StrikeScenarios.Setup(_spec, _at, OnItsSide, null, seed, true, SoilScenarios.Floor("dry_crust"), table);
+                FlightWorld world = SoilScenarios.Floor("dry_crust");
+                Double3 face = Up * (skin > 0 ? 5 : 0);
+                RuntimeObject[] box = null;
+                if (skin > 0)
+                {
+                    var ground = new GroundSample[1];
+                    world.SampleGround(new[] { new XZ(0, 0) }, ground);
+                    box = StrikeScenarios.One(new ShapeGeometry
+                    {
+                        Kind = ShapeKind.Box, Center = face - Up * (skin / 2), AxisX = new Double3(1, 0, 0), AxisY = Up, AxisZ = new Double3(0, 0, 1),
+                        HalfExtents = new Double3(1, skin / 2, 1), Surface = ground[0].Surface,
+                    });
+                }
+                _at = StrikeScenarios.RimInto(_spec, OnItsSide, fl, face, Up, depth, 0);
+                FlightSetup setup = StrikeScenarios.Setup(_spec, _at, OnItsSide, box, seed, true, world, table);
                 setup.Contacts.Groove = groove;
                 if (!drawn) setup.Contacts.SoilCohesionSigma = 0;
                 if (unprotected) GoldenFlights.WithModel124sEsc(setup);
@@ -254,6 +268,25 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // A thin skin of soil ends at its far side: a disc put 20 mm past the near face of a 10 mm skin carves its blade's solid between the
+        // skin's two faces, the whole one 20 mm deep less the one 10 mm deep past the far side (GrooveSoil.Solid, the hand's cut), and
+        // its fling is that soil's. A pass that took the soil to go on past the far side would carve the whole 4.72 cm³.
+        [Test]
+        public void AThinSkinsSoilEndsAtItsFarSide()
+        {
+            PropStrikes.PassRecord first = new Stand(0.02, skin: 0.01).Hold(12)[0];
+            (double whole, _, double wholeMoment) = GrooveSoil.Solid(RepositoryDrone.Spec(), 0.02);
+            (double past, _, double pastMoment) = GrooveSoil.Solid(RepositoryDrone.Spec(), 0.01);
+            double soil = (whole - past) * 1e6, fling = 1450 * first.SpeedBefore * first.SpeedBefore * (wholeMoment - pastMoment);
+            TestContext.Out.WriteLine(StrikeScenarios.Line(first) + $", out of the skin at {first.Exit * 1e3:F1} mm; {first.Volume * 1e6:F3} cm³, by hand {soil:F3} of {whole * 1e6:F3}, its fling {fling:F1} J");
+            Clauses.All(c =>
+            {
+                c.That(first.Exit, Is.EqualTo(0.127 - 0.01).Within(0.001), "the blade leaves the skin inside its tip, m");
+                c.That(first.Volume * 1e6, Is.EqualTo(soil).Within(5).Percent, "the soil between the skin's faces, cm³");
+                c.That(first.Fling, Is.EqualTo(fling).Within(5).Percent, "its fling, J");
+            });
+        }
+
         // A disc that turns out of its slot, about its hub at 1 rad/s and 20 mm deep, pays for the soil its flat is swept into, a little
         // every pass: over 0.1 rad, rolled over the face (about the face's direction) tan 0.1·∫y dA = tan 0.1·(2/3)·(R² − r_m²)^1.5 = 21.4 cm³,
         // and turned about the meeting direction tan 0.1·∫|x| dA = tan 0.1·(R²(R − r_m) − (R³ − r_m³)/3) = 4.83 cm³ (derived). Design G2 as
@@ -337,6 +370,35 @@ namespace Fpv450.Sim.Tests
             double tilt = Soil(stand.Turn(Up, 0.02)) + Soil(stand.Turn(Up, -0.02)), back = Soil(stand.Move(AlongTheFace * -0.05));
             TestContext.Out.WriteLine($"50 mm out {out50:F3} cm³, the tilt and back {tilt:F3}, 50 mm back {back:F4}");
             Assert.That(back, Is.LessThan(0.02 * out50), "the way back, cm³");
+        }
+
+        // A disc that has rolled over pays its flat's area along its own axis: rolled 45° in its slot, 60 mm deep, then moved 1 mm along its
+        // axis away from what the roll cut, it pays d·A (derived). A is the leading face's that is in the soil: the disc leans, so station
+        // k's face, h_k/2 ahead of the disc's plane, leaves the ground sooner, at x_k = (H + h_k/2·sin 45°)/cos 45° from the hub's height H.
+        // The plane's own area past its chord is 10 % more, and a memory that paid the move's part along the frame its slot opened in
+        // would read cos 45° of it.
+        [Test]
+        public void ARolledDiscPaysItsFlatAlongItsOwnAxis()
+        {
+            const double roll = Math.PI / 4, d = 0.001;
+            var stand = new Stand(-0.001);
+            stand.Move(Down * 0.061);
+            stand.Hold(10);
+            stand.Turn(AlongTheFace, -roll);
+            stand.Hold(20);
+            List<PropStrikes.PassRecord> passes = stand.Move(stand.Rig.Attitude.Rotate(Up) * d);
+            passes.AddRange(stand.Hold(10));
+            (double[] h, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+            double height = tip - 0.06 + d / 2 * Math.Sin(roll), area = 0, plane = 0; // the hub's over the move, on average
+            double Past(double r, double x) => r <= x ? 0 : r * r * Math.Acos(x / r) - x * Math.Sqrt(r * r - x * x);
+            for (int k = 0; k < h.Length; k++)
+            {
+                double inner = root + k * span, outer = Math.Min(inner + span, tip), x = (height + h[k] / 2 * Math.Sin(roll)) / Math.Cos(roll), at = height / Math.Cos(roll);
+                area += Past(outer, x) - Past(inner, x);
+                plane += Past(outer, at) - Past(inner, at);
+            }
+            TestContext.Out.WriteLine($"{Soil(passes):F3} cm³ over {d * 1e3} mm of a flat of {area * 1e4:F2} cm² in the soil ({plane * 1e4:F2} past the plane's chord): {area * d * 1e6:F3} by hand");
+            Assert.That(Soil(passes), Is.EqualTo(area * d * 1e6).Within(5).Percent, "cm³");
         }
 
         // A blade cuts only inside its own reach: one cut back to 0.92 R takes none of the soil the two whole ones' tips cut beyond it, and

@@ -528,6 +528,26 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // Two runs that come to meet inside a pass's reach are one: two slots 3 mm apart, 20 mm deep; the disc in the second sinks on to
+        // 60 mm, where its thicker stations reach the first slot's, and moves 8 mm back along its axis through both. Every phase is the
+        // voxels'. Left as two overlapping runs, their overlap is taken off a pass's soil twice: 94 cm³ of the 105 in all.
+        [Test]
+        public void ASlotThatWidensIntoItsNeighbourIsOneWithIt()
+        {
+            Clauses.All(c =>
+            {
+                var m = new Mill(-0.001, 0.03, 0.07, 0.14);
+                Double3 lift = Up * 0.03;
+                m.Move(Down * 0.021).Move(lift).Move(Axis * 0.003).Move(lift * -1).Read("two slots 3 mm apart");
+                var sink = m.Move(Down * 0.04).Read("the second on to 60 mm");
+                Held(c, sink, 0.06, Rim, "the sink to 60 mm");
+                var along = m.Move(Axis * -0.008).Read("8 mm along the axis, through the first");
+                Held(c, along, 0.06, 0.008, "the way through the first");
+                c.That(sink.V + along.V, Is.EqualTo(sink.RefV + along.RefV).Within(2).Percent, "in all, cm³");
+                c.That(m.Soil.Clipped, Is.False, "the voxels' box held every pose");
+            });
+        }
+
         // A disc read in a frame it leans from: set 30 mm into uncut soil rolled 0.8 rad, in a frame its own and in one opened upright
         // by a graze 0.15 m off, it is the same solid, so the same soil within the lattice's 3 % (a column's run is h/cos 0.8 long in the
         // upright frame, and its cells 1/cos 0.8 as far apart across the disc).
@@ -555,7 +575,8 @@ namespace Fpv450.Sim.Tests
         // - The window: 0.32 m about the disc's cut. Slid 0.25 m and back, the first 50 mm of the way back are still held; the rest of
         //   its first slot has left the window and is paid again, the slide's own kerf over those millimetres.
         // - The frame: past 60° from its axis a new one holds only the slot the disc stands in. Rolled 1.15 rad from 80 mm deep (its
-        //   rim still in the soil) and back, the way back pays again what the roll cut before the new frame opened (the voxels' say nothing).
+        //   rim still in the soil) and back, the way back pays again what the roll cut before the new frame opened (the voxels' say nothing),
+        //   and so does every later swing as wide.
         // - Two runs a column: set down again 10 mm along its axis and back in its first slot, both are held; a third slot between them
         //   joins the nearer as its first cells are cut, and the soil between those two then reads as cut: the third slot's own
         //   widening on that side as it sinks in (it pays 3.3 of its 4.7 cm³ here), and the 4.6 cm³ between it and that run; the
@@ -579,6 +600,9 @@ namespace Fpv450.Sim.Tests
                 var home = m.Turn(Face, -1.15).Read("and back");
                 c.That(home.RefV, Is.LessThan(0.01), "the voxels: the way back is cut");
                 c.That(home.V, Is.GreaterThan(0.5 * rolled.V).And.LessThan(1.02 * (rolled.V + sunk.V)), "the memory pays what it cut before its new frame again, the wedge and the first slot at most, cm³");
+                var again = m.Turn(Face, 1.15).Read("rolled 1.15 rad again");
+                c.That(again.RefV, Is.LessThan(0.01), "the voxels: the second roll is cut");
+                c.That(again.V, Is.EqualTo(rolled.V).Within(2).Percent, "and the memory pays the whole wedge again, every swing past 60°, cm³");
 
                 m = Sunk(20, 0.03, 0.03);
                 Double3 lift = Up * 0.03;
@@ -594,6 +618,107 @@ namespace Fpv450.Sim.Tests
                 c.That(Math.Min(toFirst.RefV, toSecond.RefV), Is.GreaterThan(4), "the voxels: the soil between the third and each neighbour, cm³");
                 c.That(Math.Min(toFirst.V / toFirst.RefV, toSecond.V / toSecond.RefV), Is.LessThan(0.1), "the soil toward the run it joined reads as cut");
                 c.That(Math.Max(toFirst.V / toFirst.RefV, toSecond.V / toSecond.RefV), Is.EqualTo(1).Within(0.1), "the soil toward the other is paid");
+            });
+        }
+
+        // The nearer of its two runs is the one a third joins: slots at 0 and 12 mm along the axis, and a third set down at 3 mm. It joins
+        // the first, so only its widening toward that one and the 3 mm between them read as cut: 15.1 of the voxels' 17.5 cm³ are paid
+        // over the third slot and the ways through to both neighbours. Joined to the farther, the 9 mm toward the second would be free
+        // too, and 4.1 paid.
+        [Test]
+        public void AThirdRunJoinsTheNearer()
+        {
+            Clauses.All(c =>
+            {
+                Mill m = Sunk(20, 0.03, 0.03);
+                Double3 lift = Up * 0.03;
+                m.Move(lift).Move(Axis * 0.012).Move(lift * -1).Read("a second slot 12 mm along the axis");
+                var third = m.Move(lift).Move(Axis * -0.009).Move(lift * -1).Read("a third 3 mm from the first");
+                var near = m.Move(Axis * -0.003).Read("3 mm through to the first");
+                Free(c, m.Move(Axis * 0.003).Read("back to the third"), "back in the third");
+                var far = m.Move(Axis * 0.009).Read("9 mm through to the second");
+                c.That(far.RefV, Is.GreaterThan(10), "the soil toward the farther slot, the voxels, cm³");
+                Held(c, far, 0.02, 0.009, "the soil toward the farther slot is paid");
+                c.That((third.V + near.V + far.V) / (third.RefV + near.RefV + far.RefV), Is.EqualTo(0.863).Within(0.03), "the share paid in all");
+            });
+        }
+
+        // A frame keeps the cells it was opened with: a disc 20° from flat opens one of 5 mm cells, and stood up by 55° about its lowest rim
+        // point (75° from flat, inside the frame's 60°) it is still read on them, its cut a row or two of cells deep. Where the disc falls
+        // on the lattice then moves a small phase either way: over 40 placements a 3 mm sink (0.46 cm³) reads 0.54 to 1.14 of the voxels',
+        // 24 % rms (on 2.5 mm cells the same would read 0.76 to 0.89, 18 %, the leaned frame's own); from 27°, on 2.5 mm cells, 0.79 to
+        // 0.97, 13 %. The lump does not add up: the five phases after the disc stands sum to 1.05-1.07 of the voxels' at every placement,
+        // on either cells, over by the rolls' in a leaned frame.
+        [Test]
+        public void AFrameKeepsTheCellsItWasOpenedWith()
+        {
+            (double[] height, double root, double span, double tip) = GrooveSoil.Blade(RepositoryDrone.Spec());
+            // The soil of the 3 mm sink and of the five phases, m³, each pose cut by cut.
+            (double Sink, double Sum) Fly(double f, Func<Double3, Double3, double> cut)
+            {
+                Double3 hub = new Double3(0, R * Math.Sin(f) + 0.001, 0), spin = new Double3(Math.Sin(f), Math.Cos(f), 0);
+                double Move(Double3 d)
+                {
+                    int steps = (int)Math.Ceiling(d.Length() / 1e-4);
+                    double soil = 0;
+                    for (int k = 0; k < steps; k++)
+                    {
+                        hub = hub + d * (1.0 / steps);
+                        soil += cut(hub, spin);
+                    }
+                    return soil;
+                }
+                double Turn(double angle, Double3 pivot)
+                {
+                    int steps = (int)Math.Round(Math.Abs(angle) * 1000);
+                    var q = new Quat(0, 0, Math.Sin(angle / steps / 2), Math.Cos(angle / steps / 2));
+                    double soil = 0;
+                    for (int k = 0; k < steps; k++)
+                    {
+                        spin = q.Rotate(spin);
+                        spin = spin * (1 / spin.Length());
+                        hub = pivot + q.Rotate(hub - pivot);
+                        soil += cut(hub, spin);
+                    }
+                    return soil;
+                }
+                Move(Down * 0.011);
+                Turn(-55 * Math.PI / 180, hub + new Double3(Math.Cos(f), -Math.Sin(f), 0) * R);
+                double sink = Move(Down * 0.003);
+                return (sink, sink + Move(Down * 0.005) + Move(Face * 0.02) + Turn(0.05, hub) + Turn(-0.1, hub));
+            }
+            Clauses.All(c =>
+            {
+                foreach ((double fromFlat, double least, double most) in new[] { (20.0, 0.21, 0.27), (27.0, 0.10, 0.16) })
+                {
+                    double f = fromFlat * Math.PI / 180, square = 0, low = double.MaxValue, high = 0, lowSum = double.MaxValue, highSum = 0;
+                    var soil = new GrooveSoil(new Double3(-0.15, -0.03, -0.16), new Double3(0.15, 0, 0.16));
+                    (double sink, double sum) = Fly(f, (hub, spin) => soil.Cut(hub, spin, height, root, span, tip).Volume);
+                    var rng = new Random(11);
+                    const int n = 40;
+                    for (int k = 0; k < n; k++)
+                    {
+                        // The frame opened by a graze 0.27 m along the face, so the disc falls anywhere on its cells.
+                        var memory = new GrooveMemory(height.Length, tip);
+                        var graze = new Double3(rng.NextDouble() * 0.01, R * Math.Sin(f) - 0.0005 - rng.NextDouble() * 0.0025, -0.27 - rng.NextDouble() * 0.01);
+                        memory.Cut(GrooveSoil.Sweep(graze, new Double3(Math.Sin(f), Math.Cos(f), 0), root, span, tip), height, 1, false, out _, out _);
+                        (double own, double all) = Fly(f, (hub, spin) =>
+                        {
+                            memory.Cut(GrooveSoil.Sweep(hub, spin, root, span, tip), height, 1, false, out double v, out _);
+                            return v;
+                        });
+                        square += (own / sink - 1) * (own / sink - 1) / n;
+                        low = Math.Min(low, own / sink);
+                        high = Math.Max(high, own / sink);
+                        lowSum = Math.Min(lowSum, all / sum);
+                        highSum = Math.Max(highSum, all / sum);
+                    }
+                    TestContext.Out.WriteLine($"opened {fromFlat}° from flat and stood up 55°: a 3 mm sink ({sink * 1e6:F3} cm³) {low:F3} to {high:F3} of the voxels', {Math.Sqrt(square) * 100:F1} % rms; the five phases ({sum * 1e6:F2} cm³) {lowSum:F3} to {highSum:F3}");
+                    c.That(soil.Clipped, Is.False, "the voxels' box held every pose");
+                    c.That(Math.Sqrt(square), Is.InRange(least, most), $"opened {fromFlat}° from flat: a 3 mm sink's rms off the voxels'");
+                    c.That(lowSum, Is.GreaterThan(0.92), $"opened {fromFlat}° from flat: the five phases, the least placement");
+                    c.That(highSum, Is.LessThan(1.08), $"opened {fromFlat}° from flat: the five phases, the most");
+                }
             });
         }
 
