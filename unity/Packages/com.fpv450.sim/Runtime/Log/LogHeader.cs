@@ -1794,7 +1794,7 @@ namespace Fpv450.Sim.Log
             // A step that touches runs the contacts and the rigid body in passes since w26-contact-step 1.15 (model 123), an entry of
             // its own (no format change): the switch that flies one pass. A log without it flew one pass.
             Entry(w, TagPasses, e => e.Write(ContactsInOnePass));
-            // A coil shorts where its hot spot passes the enamel's cut-through since w27-pilot-flight 1.6b (model 126), an entry of its own
+            // A coil shorts where its hot spot passes the enamel's cut-through since w27-pilot-flight 1.6b (model 125), an entry of its own
             // (no format change): the switch and the margin's bounds (its draws, motor.winding_hot_spot, are in the randomness entry). A
             // log without it flew a coil that shorts at the wire's class rating.
             Entry(w, TagHotSpot, e =>
@@ -2601,7 +2601,7 @@ namespace Fpv450.Sim.Log
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
             // Before w26-contact-step 1.15 (model 123) a step that touched ran the contacts and the rigid body once.
             if (!sawPasses) ContactsInOnePass = true;
-            // Before w27-pilot-flight 1.6b (model 126) a coil shorted where the windings' mean passed the wire's class rating.
+            // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;

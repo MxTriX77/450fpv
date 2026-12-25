@@ -37,6 +37,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - The class rating (220 °C) shorts nothing; a coil shorts where the windings' mean plus the motor's drawn margin (`motor.winding_hot_spot`, 5–25 K) passes the cut-through.
     - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
     - **Proof:** `HeatTests` on the hand's times; `fb --grind` before and after.
+    - **Outcome** (model 125 on the line's 124, header tag 50; the known-wrong `ContactSpec.HotSpotShort`): the shorts and the failures after them are the hand's; the shorted coil's loop is driven by its own whole flux (model 124's was 16 % low). `fb --grind`'s 36 runs short 40 coils (60 before) and fail 40 motors by heat (44); no flight golden moves.
   - [ ] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
     - A resting blade's pairs on a soil, capped by the table's tip law over the blade's plan, the excess kept as the pair's slack; the soil's cut across the blade's motion.
     - **Files:** `Contact/ContactModel.cs`, `Contact/ContactSpec.cs`, `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs`.

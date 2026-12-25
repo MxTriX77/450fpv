@@ -208,7 +208,7 @@ Fpv450.Sim.Tests.LossTests.ALostPropOrAStoppedMotorDropsItsCorner
 # 54.6 A a motor at 30 % (the hand's), on either pack law: restating D-048's numbers for it is a decision, not this list's.
 Fpv450.Sim.Tests.BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle
 # Red: pinned under the floor at full throttle a motor fails by heat 44.7 s after full throttle (45-179 s expected; 35.0 s on model
-# 121, 41.6 on 124). On model 126's rule its coil shorts at 44.3 s (a mean of 290.8 C, its margin 9.2 K), and the hand's two nodes at
+# 121, 41.6 on 124). On model 125's rule its coil shorts at 44.3 s (a mean of 290.8 C, its margin 9.2 K), and the hand's two nodes at
 # the motor's own logged 58-66 A follow its windings within 5 C to 40 s: the bound is the old plant's, not this law's to move.
 Fpv450.Sim.Tests.FloorTests.PinnedAtFullThrottleAMotorFailsByHeat
 # Red: under 40 A protection (2 kg, drop 0.6 s, seed 1) the ESC limit holds to 1.46 s (model 119: 0.91 s), the arrest takes 1.43 s

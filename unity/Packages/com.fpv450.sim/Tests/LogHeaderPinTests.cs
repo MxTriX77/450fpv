@@ -321,7 +321,7 @@ namespace Fpv450.Sim.Tests
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length && TagNames[tag] != null ? TagNames[tag] : "a tag this pin does not name";
 
-        // ---- the pins: LogFormat.Version 75, ModelVersion 126 ----
+        // ---- the pins: LogFormat.Version 75, ModelVersion 125 ----
         // Model 112, audited case by case: the flight entry (the model number) and w24-flight-fixes 1.2's canister data (drone, body, drone
         // internals, aero, contacts, hull, and the line's exit in tether where a line flies); with #339's contact code reverted every header
         // is these bytes, so the contact fixes move none.
@@ -384,7 +384,7 @@ namespace Fpv450.Sim.Tests
         // (every case but the tumble, which flies no rotor) the new battery entry (48: the setup's start temperature, NaN for the
         // air's, and each pack's cell block, every field and table point, 2308 bytes, the same in the eight). The propulsion entry
         // (10) keeps its bytes: the pack's own fields are unchanged. No other entry moved.
-        // Model 126 (w27-pilot-flight 1.6b, a coil shorts at its hot spot's cut-through, on 124; no format change), audited case by
+        // Model 125 (w27-pilot-flight 1.6b, a coil shorts at its hot spot's cut-through, on 124; no format change), audited case by
         // case: in all nine the flight entry (the model number), drone (4) and drone internals (26, the same length) by drone.json's
         // bytes (the two insulation notes alone; its hash), and the new hot spot entry (50: ContactSpec.HotSpotShort, on, and the
         // margin's 5 and 25 K, 18 bytes, the same in the eight with contacts; 1 byte for the tumble, which flies none); in the eight
@@ -393,8 +393,8 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 75, 126, 84957, 0xB0CB84F4341C4EE9UL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("golden powered", 75, 125, 84957, 0xF7D023D68FE21E04UL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6A4ED6F1E4F20A2DUL), // drone
@@ -441,8 +441,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 75, 126, 85374, 0x2721774D0C11F613UL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("golden rain", 75, 125, 85374, 0x7A97CDB532A592E8UL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6A4ED6F1E4F20A2DUL), // drone
@@ -489,8 +489,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 75, 126, 94076, 0x49EA48F51397D7C3UL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("golden contact", 75, 125, 94076, 0xBBC38C1AE9A51A30UL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6A4ED6F1E4F20A2DUL), // drone
@@ -537,8 +537,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 75, 126, 99945, 0x9E3D813D16C65CFEUL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("golden tether", 75, 125, 99945, 0xC8A7FADCE85E190BUL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6A4ED6F1E4F20A2DUL), // drone
@@ -585,8 +585,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 75, 126, 99896, 0x2E6F3DF672ADDB0EUL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("golden range", 75, 125, 99896, 0xF3D2C40B70FB1115UL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x6A4ED6F1E4F20A2DUL), // drone
@@ -633,8 +633,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 75, 126, 49454, 0x11C91CDDC827342EUL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("golden tumble", 75, 125, 49454, 0x8710148777AA9765UL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x6A4ED6F1E4F20A2DUL), // drone
@@ -680,8 +680,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,      1, 0xAF63BD4C8601B7DFUL), // hot spot
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 75, 126, 118465, 0x438FFB72CDC3E4F0UL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("pilot test-range", 75, 125, 118465, 0xF91ECC3E689C570DUL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0xA5EDEEDEB0D4B9BBUL), // drone
@@ -728,8 +728,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 75, 126, 292849, 0xE180ECA9E6F7F9FAUL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("pilot farmland", 75, 125, 292849, 0x62D7F86BAAB7BB1FUL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
                 E( 4,     43, 0xA5EDEEDEB0D4B9BBUL), // drone
@@ -776,8 +776,8 @@ namespace Fpv450.Sim.Tests
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 75, 126, 140426, 0xDA71637FE11900E8UL,
-                E( 1,     12, 0x9333AE3A8D9523B3UL), // flight
+            new Pin("pilot hunter-09", 75, 125, 140426, 0xB2EF3DE01D3AA023UL,
+                E( 1,     12, 0xE2A4D67B1B1E90B0UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
                 E( 4,     43, 0xA5EDEEDEB0D4B9BBUL), // drone
