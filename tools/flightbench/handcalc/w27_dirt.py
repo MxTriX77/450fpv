@@ -75,7 +75,7 @@ CORE_SWIRL = (0.3, 0.5, 1.0)                        # P/A: the air inside turns 
 SLOT_OPENING = (0.002, 0.001)                       # A: a slot's opening between two tooth tips, 2 mm wide, 1 mm to the copper
 SLOT_AREA, SLOT_FILL = 157e-6, 0.35                 # A: drone.json's copper note: 157 mm² of slot, a hand-wound fill of 0.35
 ROOF_FREE = 0.6                                     # A: the share of the bell's room above the stator the end turns leave free
-MU_FACE = 0.6                                       # A: grains on the magnets' plating and the teeth (the soils' kinetic 0.4-0.65)
+MU_FACE = 0.6                                       # A: dry crust's kinetic friction on a smooth part; each soil's own in the law (0.4-0.65)
 RLP, RCP = 0.55, 0.64                               # P: random loose and close packing of spheres (Scott 1960; Onoda and Liniger 1990)
 QUARTZ_CRUSH = 100e6                                # P (recalled): a 0.3 mm quartz grain's crushing stress, the order of 100 MPa
 CLAY = 20.0                                         # A: a silt loam's clay, % (USDA: 0-27 %)
@@ -364,7 +364,7 @@ def grains():
 # --- 6. loose grains in a turning gap ---------------------------------------------------------------------------------------------
 def spin_drag(mass, w, mu=MU_FACE):
     """The most a loose layer of mass kg in the gap can drag at w: its whole centrifugal weight borne on a sliding face,
-    μ·m·ω²·r̄, at the stator's radius."""
+    μ·m·ω²·r̄, at the stator's radius; μ the soil's kinetic friction on a smooth part (surfaces.json)."""
     return mu * mass * w * w * R_MID * RS
 
 
@@ -417,6 +417,7 @@ def turning(humps):
         clear = (HS / 2) / (w_h * RS / GAP * d)
         print(f"     {d * 1e6:4.0f}          {p / 1e3:7.2f}   {t * FACE * RS:6.3f}   {n:8.0f}                {t2 * FACE * RS:6.3f}                    "
               f"{t3 * FACE * RS:6.3f}                    {clear * 1e3:6.1f}")
+    print(f"  at rest a full dry layer bears its weight alone: μ·m·g·r_s = {MU_FACE * fill * A.G * RS:.1e} N·m")
     print("  that stress also falls with ω², and it throws the layer out of the gap's open ends at the grains' own speed γ̇·d, in")
     print("  milliseconds, down to a layer that no longer fills it. No loose fill binds a turning rotor.")
     return fill
@@ -436,7 +437,7 @@ def wet(starts):
         ws = (s["bulk_density_kg_m3"] - d["bulk_density_kg_m3"]) / d["bulk_density_kg_m3"] * 100
         ratio = lambda x: math.sqrt(1 + 1.21 * (x - wp) ** 0.68)
         print(f"    {name:14s}       {ww:4.1f}        {ws:4.1f}                             {ratio(ww):4.2f}, {ratio(ws):4.2f}")
-    print("  the wet and saturated sets hold 3 to 14 times that: their carved soil leaves as crumbs and clots, not dust (the law: none)")
+    print("  the wet and saturated sets hold 4 to 14 times that: their carved soil leaves as crumbs and clots, not dust (the law: none)")
     plug = N_C * GAP / 2
     print(f"  a plastic soil pressed at its own bearing pressure c·N_c enters a slit of width g only to L = N_c·g/2 = {plug * 1e3:.2f} mm, whatever "
           f"its strength (c·N_c·g = 2·c·L): {plug / HS * 100:.0f} % of the gap's length from a mouth")
@@ -452,7 +453,13 @@ def wet(starts):
           f"(a top face's own lever is ⅔·R: F × {MU_FACE * 2 / 3 * RC * 1e3:.2f} mm)")
     print(f"    so the gap adds at most {k_wet / k_scrape * 100:.0f} % (wet) or {k_dry / k_scrape * 100:.0f} % (dry) of the scrape's drag, only while "
           "an opening bears on the soil, and nothing when the load is gone")
-    print("  at rest, a plastic soil that fills the gap holds c·A_face·r_s, and the room under the roof c·(2π/3)(r_o³ − r_i³):")
+    duty, mixer, amps, w_h, v = G.hover()
+    rate = w_h * RS / GAP
+    mix = ", ".join(f"{d * 1e6:.0f} µm in {HS ** 2 / (2 * 0.05 * d * d * rate):.0f} s" for d in (20e-6, 60e-6))
+    print(f"    the dry row is fed from the mouth by the grains' own shear mixing, D about 0.05·d²·γ̇ (recalled), γ̇ {rate:.0f} /s at the hover: "
+          f"it fills {HS * 1e3:.0f} mm of {mix}")
+    print("  at rest, a plastic soil that fills the gap holds c·A_face·r_s, and the room under the roof c·(2π/3)(r_o³ − r_i³); the starts give "
+          + ", ".join(f"{t:.4f} N·m ({n})" for n, t in starts.items()) + ":")
     k_roof = 2 * math.pi / 3 * (R_IN ** 3 - JSON_VENT[0] ** 3)
     hub_a = math.pi * HUB_R ** 2
     reach = HUB_H
@@ -466,7 +473,8 @@ def wet(starts):
             sink = [f / hub_a / s["tip_resistance_pa"] * G.Z_REF for f in (14.0, 47.0)]
             held = [n for n, t in starts.items() if t < gap_t]
             print(f"    {name:12s} {level:9s}   {c / 1e3:5.1f}     {gap_t:5.3f}         {roof_t:5.3f}          {'yes' if fails else 'no ':3s}                    "
-                  f"{sink[0] * 1e3:5.1f} / {sink[1] * 1e3:5.1f}                     {', '.join(held) if held else 'no start'}")
+                  f"{sink[0] * 1e3:5.1f} / {sink[1] * 1e3:5.1f}                     {', '.join(held) if held else 'none: every start turns it'}"
+                  + (f" (by {(gap_t / starts['Bluejay 0.21'] - 1) * 100:.0f} %)" if held == ['Bluejay 0.21'] and gap_t < 1.1 * starts['Bluejay 0.21'] else ""))
     print(f"  the bell's top reaches the soil only when the hub's face is {reach * 1e3:.1f} mm in (a stopped prop's blades bear before that): under "
           "the drone's weight on the soft soils alone, whose hold is the least. A stiff mud gets in only by a crash's own force.")
     return k_wet, k_dry, k_scrape, k_roof
@@ -552,6 +560,10 @@ def outcomes(shares, fill_crust, humps, k):
     z, vol, t_sink, mean = line_pack()
     share20 = line_share(0.5 * ((RADIUS - 0.020) + RADIUS) - RC)
     print("  9.1 One rotor milling 20 mm deep at 0.1 m/s of feed, the other three at the hover, from the air's 15 °C.")
+    rpm0, a0, rate0, _ = mill("dry_crust", "dry", 0.020, 0.10, duty, duty, amps_h)
+    print(f"  (dry crust at the hover's command: {a0:.1f} A, {a0 * a0 * G.RW20 * (1 + G.ALPHA * (G.T_AIR - 20)):.0f} W in the copper at 15 °C; the soil arrives at "
+          f"{rate0 * DUST_SHARE[1] * e_law * 1e6:.1f} mg/s by the law's values and {rate0 * 0.8 * e_bound * 1e6:.0f} mg/s at the bound, and a 20 µm layer "
+          f"would clear at {VG * soil('dry_crust')['bulk_density_kg_m3'] / ((HS / 2) / (w_h * RS / GAP * 20e-6)) * 1e3:.0f} g/s)")
     print(f"  The line: the gap packs {t_sink:.2f} s into a sink from the surface, {VG / share20 / (G.groove_sums(0.020)[0] * 0.1):.2f} s held 20 mm deep, on every "
           "soil (its shares are of volume); then its drag joins the mill's load.")
     print("  More soil then packs it to its solids, at 1.83 fills for dry crust (ρ_p/ρ_b): \"packed\" is that drag beside the mill.")
@@ -581,8 +593,9 @@ def outcomes(shares, fill_crust, humps, k):
                 plain = heat_times(a, w)
                 if dusty:
                     first = (fill / (rate * DUST_SHARE[1] * e_law), fill / (rate * (1 - s["sand_share"]) * e_bound))
-                    rub = mill(name, level, 0.020, 0.10, command, duty, amps_h, drag=lambda x: spin_drag(fill, x))
-                    drag = spin_drag(fill, rub[0] / RPM)
+                    mu = s["friction_kinetic"]
+                    rub = mill(name, level, 0.020, 0.10, command, duty, amps_h, drag=lambda x: spin_drag(fill, x, mu))
+                    drag = spin_drag(fill, rub[0] / RPM, mu)
                     dirty = heat_times(rub[1], rub[0] / RPM, drag * rub[0] / RPM, first[1])
                     derived = f"{first[0]:6.0f} / {first[1]:5.1f}   {drag:6.4f}   {rub[0]:5d} rpm {rub[1]:5.1f} A, no bind"
                     with_dirt = f"{f(dirty, 's25')}-{f(dirty, 's5')}  {f(dirty, 'fail')}"
@@ -621,7 +634,7 @@ def outcomes(shares, fill_crust, humps, k):
                 print(f"{tag}   no speed holds it: the rotor stops")
                 continue
             hit = heat_times(a, rpm / RPM, start=(tw0, ts0))
-            d = spin_drag(VG * soil("dirt_track", level)["bulk_density_kg_m3"], rpm / RPM) if level == "dry" else 0.0
+            d = spin_drag(VG * soil("dirt_track", level)["bulk_density_kg_m3"], rpm / RPM, soil("dirt_track")["friction_kinetic"]) if level == "dry" else 0.0
             print(f"{tag}   {a:6.1f}  {rpm:5d}      {f(hit, 's25')}-{f(hit, 's5')}              {f(hit, 'fail')}"
                   f"                 {d:6.4f}" + ("" if level == "dry" else " (no dust)"))
     s = soil("dirt_track")
@@ -637,13 +650,15 @@ def literals(shares, k):
     section("10. The literals for the build units' tests")
     duty, mixer, amps, w_h, v = G.hover()
     k_wet, k_dry, k_scrape, k_roof = k
-    print(f"  1.10a: the gap {VG * 1e9:.1f} mm³; E (the law's values, the hover) {shares[1][0]:.3e}; the dust's share {DUST_SHARE[1]}; so of dry soil "
-          f"carved or scraped {DUST_SHARE[1] * shares[1][0]:.3e} enters, of wet or saturated 0")
+    p_spoke, mouth = shares[1][3][0], shares[1][3][1]
+    print(f"  1.10a: the gap {VG * 1e9:.1f} mm³; the dust's share {DUST_SHARE[1]}; a vent's passage {ROOT_INFLOW[1]} × {p_spoke:.3f} = {ROOT_INFLOW[1] * p_spoke:.3f}; the "
+          f"mouth's share {mouth:.3f}; the openings over the disc {AO / A.AREA:.3e}: E = {shares[1][1]:.3e} (with the pumped fines {shares[1][0]:.3e}); so of dry "
+          f"soil carved or scraped {DUST_SHARE[1] * shares[1][1]:.3e} enters, of wet or saturated 0")
     for name in ("dry_crust", "meadow_sod", "dirt_track"):
         s = soil(name)
         fill = VG * s["bulk_density_kg_m3"]
-        row = ", ".join(f"{spin_drag(fill, rpm / RPM):.4f} at {rpm:.0f}" for rpm in (1094, 2030, 5140, w_h * RPM, 11912))
-        print(f"    {name:11s}: the loose fill {fill * 1e6:.1f} mg; bridged, its drag N·m at rpm: {row}; the known-wrong (the line) "
+        row = ", ".join(f"{spin_drag(fill, rpm / RPM, s['friction_kinetic']):.4f} at {rpm:.0f}" for rpm in (1094, 2030, 5140, w_h * RPM, 11912))
+        print(f"    {name:11s}: the loose fill {fill * 1e6:.1f} mg, μ {s['friction_kinetic']}; bridged, its drag N·m at rpm: {row}; the known-wrong (the line) "
               f"{s['cohesion_pa'] * FACE * RS:.3f} at every speed")
     s = soil("dry_crust")
     fill = VG * s["bulk_density_kg_m3"]
