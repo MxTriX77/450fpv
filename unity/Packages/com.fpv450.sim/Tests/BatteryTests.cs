@@ -11,6 +11,10 @@ namespace Fpv450.Sim.Tests
     // 6S2P of Molicel P50B, on K§5.2's 6.5 kg heavy corner (PropulsionTests.Heavy). Every figure printed is derived.
     // Since w26-air-and-battery 1.2 the packs are their cells' circuit at 15 °C (design 2.3–2.6, the provisional set until task
     // 1.3): the three tests re-derived on it; then air-and-battery's punch, cold hover, controller and OSD (BatteryScenario).
+    // w27-pilot-flight 1.12 restates the first two on the three-blade plant (model 121) by hand
+    // (tools/flightbench/handcalc/w27_low_voltage_liftoff.py sections 1a–3, docs/reviews/w27-low-voltage-liftoff.md): D-048's
+    // "about 13 %", "above 3.00 V at 20 %" and "no margin left at the cut-off" were its own plant's, which each test flies again
+    // as its known-wrong (the skids' file: the two-blade prop, R 0.11 Ω, the packs without their cells).
     public sealed class BatteryTests
     {
         const double G = 9.80665;
@@ -19,13 +23,41 @@ namespace Fpv450.Sim.Tests
 
         static double Thrust(in RotorLoads l) => (l.Thrust.RearRight + l.Thrust.FrontRight + l.Thrust.RearLeft + l.Thrust.FrontLeft) / l.SubSteps;
 
-        // Full throttle on a body held at rest: the thrust over the heavy corner's weight and the loaded voltage a cell.
+        // Full throttle on a body held at rest from the pairs at rest, 2 s of full duty after 1.5 s at the idle: the thrust over
+        // the heavy corner's weight and the loaded voltage a cell. The flown ESC takes its own start from the arm (0.75 s on a
+        // full pack, w27-pilot-flight 1.6a; longer on a low bus, so a second of idle left an empty pack's rotors at 143 rpm and
+        // its full draw 0.5 s late). With the full duty given at once the "2 s" held only 1.2 s of the full draw: the warning
+        // then read 27 % for the hand's 33 and the empty pack's T/W 1.15 for its 1.09. The idle draws 0.2 A.
         static void FullThrottle(DroneSpec spec, double charge, double weight, out double tw, out double cellVolts)
         {
             var prop = new Propulsion(spec.BuildPropulsion());
-            PropulsionTests.FullDuty(prop, charge, 2, out RotorLoads loads);
+            var s = new FlightState { Attitude = Quat.Identity, PackCharge0 = charge, PackCharge1 = charge };
+            prop.StartPacks(ref s, Air.ReferenceTemperature);
+            double idle = FcSettings.Default.dshot_idle_value / 10000;
+            var loads = new RotorLoads();
+            for (int k = 0; k < 3500; k++)
+            {
+                double d = k < 1500 ? idle : 1;
+                var duty = new Corners { RearRight = d, FrontRight = d, RearLeft = d, FrontLeft = d };
+                prop.BeginStep(s);
+                loads = new RotorLoads();
+                for (int j = 0; j < FlightController.LoopsPerStep; j++) prop.SubStep(ref s, duty, true, FlightController.LoopDt, ref loads);
+                prop.StepPacks(ref s, FlightCore.Dt);
+            }
             tw = Thrust(loads) / weight;
             cellVolts = loads.Volts / spec.Packs[0].Series;
+        }
+
+        // The loaded cell a second into full throttle in free air (the field's mean), and the OSD's raw signal then: the corner
+        // 500 m up from rest, on an ESC that starts at once (PropulsionTests.Core); `propulsion` null flies the skids' file.
+        static double PunchInFlight(double charge, PropulsionSpec propulsion, int series, out bool low)
+        {
+            FlightCore core = PropulsionTests.Core(PropulsionTests.Heavy, charge, propulsion: propulsion);
+            PropulsionTests.Arm(core);
+            for (int k = 0; k < 1000; k++) core.Advance(new StickSample { Throttle = 1, Arm = true });
+            core.GetSignals(out FeedSignals signals);
+            low = signals.PackLow;
+            return signals.PackVolts / series;
         }
 
         [Test]
@@ -46,37 +78,65 @@ namespace Fpv450.Sim.Tests
             }
             FullThrottle(stiff, 0.2, weight, out double twStiff, out _);
 
-            // The OSD's signal in flight: the 6.5 kg corner at 20 % charge, full throttle for 1 s from a hover's stick, on the
-            // file's packs (since w26-air-and-battery 1.2; the skids' file has no cells), at the reference air's 15 °C.
-            FlightCore core = PropulsionTests.Core(PropulsionTests.Heavy, 0.2, propulsion: spec.BuildPropulsion());
-            PropulsionTests.Arm(core);
-            for (int k = 0; k < 1000; k++) core.Advance(new StickSample { Throttle = 1, Arm = true });
-            core.GetSignals(out FeedSignals signals);
-            double vFlight = signals.PackVolts / spec.Packs[0].Series;
+            // The OSD's signal in flight: the 6.5 kg corner at 20 % and at 40 % charge, full throttle for 1 s from rest in free
+            // air, on the file's packs (since w26-air-and-battery 1.2; the skids' file has no cells), at the reference air's 15 °C.
+            // By hand with every rotor at full duty (section 3): 2.956 V a cell at 20 %, the signal set, and 3.075 V at 40 %, not
+            // set. The flight reads 23 mV over both: its controller keeps the drone level with its rotors unequal (10,956 and
+            // 11,310 rpm at 20 %), which draws 210 A where four rotors at full draw 218.
+            int series = spec.Packs[0].Series;
+            double vFlight = PunchInFlight(0.2, spec.BuildPropulsion(), series, out bool low);
+            double vFlight40 = PunchInFlight(0.4, spec.BuildPropulsion(), series, out bool low40);
+            // Known-wrong: D-048's own plant, the skids' two-blade prop on the packs without their cells: by hand 3.085 V at 20 %.
+            double vOld = PunchInFlight(0.2, null, series, out bool lowOld);
 
             TestContext.Out.WriteLine($"6.5 kg corner, full throttle: full pack {F(vFull)} V a cell loaded, T/W {F(twFull)} (margin {F(twFull - 1)}); "
                 + $"20 % charge {F(vLow)} V, T/W {F(twLow)} (margin {F(twLow - 1)}), {F(100 * (1 - (twLow - 1) / (twFull - 1)), "0.0")} % of the margin lost; "
-                + $"known-wrong stiff pack at 20 %: T/W {F(twStiff)}. In flight after 1 s: {F(vFlight)} V a cell, low-voltage signal {signals.PackLow} "
+                + $"known-wrong stiff pack at 20 %: T/W {F(twStiff)}. In flight after 1 s: {F(vFlight)} V a cell at 20 %, low-voltage signal {low}; "
+                + $"{F(vFlight40)} V at 40 %, signal {low40}; the known-wrong two-blade plant at 20 % {F(vOld)} V, signal {lowOld} "
                 + $"(threshold {F(FeedSignals.LowCellVolts, "0.00")} V a cell)");
             Assert.That(twLow, Is.LessThan(twFull), "the sag takes the margin");
             Assert.That(twStiff, Is.GreaterThan(twLow), "the known-wrong stiff pack keeps it");
-            Assert.That(signals.PackLow, Is.EqualTo(vFlight < FeedSignals.LowCellVolts), "the signal is the loaded voltage against its threshold");
-            // As computed (1.5's finding, D-048): at 20 % the loaded cell holds about 3.1 V, above the pilot's 3.00 V
-            // warning, so the signal is not set at 20 %; it sets at the knee, below 13 % (the next test).
-            Assert.That(signals.PackLow, Is.False, "at 20 % the loaded cell is above the 3.00 V warning");
+            Assert.That(twFull, Is.EqualTo(2.45).Within(0.03), "the full pack's margin: the hand's T/W 2.45");
+            Assert.That(twLow, Is.EqualTo(1.90).Within(0.03), "and at 20 %: the hand's 1.90, 37.7 % of the margin lost (D-048's 19.6 % was model 12's plant)");
+            Assert.That(low, Is.EqualTo(vFlight < FeedSignals.LowCellVolts), "the signal is the loaded voltage against its threshold");
+            Assert.That(vFlight, Is.EqualTo(2.956).Within(0.04), "at 20 % a second into full throttle: the hand's 2.956 V a cell");
+            Assert.That(low, Is.True, "so at 20 % the signal is set");
+            Assert.That(vFlight40, Is.EqualTo(3.075).Within(0.04), "at 40 %: the hand's 3.075 V");
+            Assert.That(low40, Is.False, "and the signal is not set");
+            Assert.That(lowOld, Is.False, "the known-wrong two-blade plant holds over 3.00 V at 20 %: D-048's \"not at 20 %\" was its plant's");
         }
 
         // Full throttle on the heavy corner from 50 % to empty, in 1 % steps: where the low-voltage signal first sets, and
-        // the margin at the cut-off. By hand (cell_model.py section 5, held 2 s from the pairs at rest at 15 °C, on the three-blade
-        // plant since model 121): the 3.00 V warning sets at 33 % and below (model 123's packs without the block: 41 %; D-048's 13 %
-        // was the two-blade plant's), the corner's T/W 1.48 at the 2.5 V cut-off (4 %) and 1.09 empty.
+        // the margin at the cut-off. By hand (w27_low_voltage_liftoff.py section 2; cell_model.py section 5: held 2 s from the
+        // pairs at rest at 15 °C, on the three-blade plant since model 121): the 3.00 V warning sets at 33 % and below; the
+        // loaded cell passes the P50B's 2.5 V at 4.0 %, the corner's T/W 1.48 there; and at the cut-off, the empty pack, T/W
+        // 1.09: the corner still holds its weight. D-048's numbers (the warning at about 13 %, T/W 0.94 empty) were the
+        // two-blade plant's, flown here as the known-wrong: 11 % and 0.95 by hand.
         [Test]
         public void TheLowVoltageSignalAndTheCutOffUnderFullThrottle()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             double weight = PropulsionTests.Heavy.Properties.Mass * G;
-            string line = "6.5 kg corner, full throttle, loaded V a cell (T/W):";
-            double lastV = double.MaxValue, lastTw = double.MaxValue, setBelow = double.NaN, twEmpty = double.NaN;
+            Sweep(spec, weight, out string line, out double setBelow, out double passes, out double twThere, out double twEmpty);
+            TestContext.Out.WriteLine(line + $"; the cell passes 2.5 V at {F(passes, "0.0")} % (T/W {F(twThere, "0.00")})");
+            Sweep(SkidsDrone.Spec(), weight, out string old, out double setOld, out _, out _, out double twOld);
+            TestContext.Out.WriteLine("the known-wrong two-blade plant: " + old);
+            Assert.That(setBelow, Is.InRange(32, 34), "the warning under full throttle: the hand's 33 %, within 1 %");
+            Assert.That(passes, Is.EqualTo(4.0).Within(0.5), "the loaded cell passes its 2.5 V cut-off voltage at the hand's 4.0 %");
+            Assert.That(twThere, Is.EqualTo(1.48).Within(0.03), "the corner's T/W there: the hand's 1.48");
+            Assert.That(twEmpty, Is.EqualTo(1.09).Within(0.04), "at the cut-off, the empty pack, the corner still holds its weight: the hand's T/W 1.09");
+            Assert.That(setOld, Is.InRange(10, 14), "the known-wrong two-blade plant warns at D-048's knee, about 13 % (the hand's 11)");
+            Assert.That(twOld, Is.LessThan(1), "and cannot hold the corner's weight at the cut-off, as D-048 has it (the hand's 0.95)");
+        }
+
+        // The corner's full throttle from 50 % to empty: the line of loaded volts and T/W, where the signal first sets, the
+        // charge at which the loaded cell passes the 2.5 V cut-off voltage (linear between the whole charges either side) with the
+        // T/W there, and the empty pack's T/W.
+        static void Sweep(DroneSpec spec, double weight, out string line, out double setBelow, out double passes, out double twThere, out double twEmpty)
+        {
+            line = "6.5 kg corner, full throttle, loaded V a cell (T/W):";
+            double lastV = double.MaxValue, lastTw = double.MaxValue;
+            setBelow = passes = twThere = twEmpty = double.NaN;
             for (int pct = 50; pct >= 0; pct -= 1)
             {
                 FullThrottle(spec, pct / 100.0, weight, out double tw, out double v);
@@ -84,13 +144,65 @@ namespace Fpv450.Sim.Tests
                 Assert.That(v, Is.LessThan(lastV), "the loaded voltage falls with the charge");
                 Assert.That(tw, Is.LessThan(lastTw), "and the thrust with it");
                 if (double.IsNaN(setBelow) && v < FeedSignals.LowCellVolts) setBelow = pct;
+                if (double.IsNaN(passes) && v < 2.5)
+                {
+                    double x = (2.5 - v) / (lastV - v);
+                    passes = pct + x;
+                    twThere = tw + x * (lastTw - tw);
+                }
                 lastV = v;
                 lastTw = tw;
                 twEmpty = tw;
             }
-            TestContext.Out.WriteLine(line + $"; the low-voltage signal sets at {setBelow} % and below");
-            Assert.That(setBelow, Is.InRange(32, 34), "the warning under full throttle: the hand's 33 %, within 1 %");
-            Assert.That(twEmpty, Is.LessThan(1), "at the cut-off the heavy corner has no margin left: it cannot hold its weight");
+            line += $"; the low-voltage signal sets at {setBelow} % and below";
+        }
+
+        // A hover from a full pack to the cut-off, held (the propulsion at rest, its duty holding the thrust at the weight as
+        // BatteryScenario's bench does), the packs from 15 °C and warming: the charge at which the loaded cell first reads under
+        // the warning's 17.99 V on 6S, the charge at which the hover first asks for more than full duty (NaN if never), and the
+        // mixer throttle as the pack empties.
+        static void HoverToTheCutOff(DroneSpec spec, double cargo, out double warning, out double sinks, out double mixerEmpty)
+        {
+            double weight = spec.BuildMass(new Loadout { Payload = cargo, Legs = true }).Properties.Mass * G;
+            double idle = FcSettings.Default.dshot_idle_value / 10000, d = 0.4;
+            var prop = new Propulsion(spec.BuildPropulsion());
+            var s = new FlightState { Attitude = Quat.Identity, PackCharge0 = 1, PackCharge1 = 1 };
+            prop.StartPacks(ref s, Air.ReferenceTemperature);
+            warning = sinks = mixerEmpty = double.NaN;
+            for (int k = 0; k < 3000000 && s.PackCharge0 > 0 && double.IsNaN(sinks); k++)
+            {
+                var duty = new Corners { RearRight = d, FrontRight = d, RearLeft = d, FrontLeft = d };
+                prop.BeginStep(s);
+                var loads = new RotorLoads();
+                for (int j = 0; j < FlightController.LoopsPerStep; j++) prop.SubStep(ref s, duty, true, FlightController.LoopDt, ref loads);
+                prop.StepPacks(ref s, FlightCore.Dt);
+                if (k < 2000) continue; // the ESC's start and the rotors' spin-up
+                d += BatteryScenario.HoldGain * (weight - Thrust(loads)) / weight;
+                if (double.IsNaN(warning) && loads.Volts < FeedSignals.LowCellVolts * spec.Packs[0].Series - 0.01) warning = 100 * s.PackCharge0;
+                if (d > 1) sinks = 100 * s.PackCharge0;
+                mixerEmpty = 100 * (d - idle) / (1 - idle);
+            }
+        }
+
+        // The heaviest bottle at the cut-off (w27-pilot-flight 1.12; w27_low_voltage_liftoff.py section 4, Mild): with 3 kg the
+        // hover's own warning comes at 9.5 % of charge and the hover asks for more than full duty from 0.4 %, so the drone sinks
+        // before its pack is empty; with 2 kg the warning comes at 8.3 % and the hover holds to the empty pack at 91.1 % of mixer.
+        [Test]
+        public void TheHeaviestBottleSinksBeforeTheCutOff()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            HoverToTheCutOff(spec, 3, out double warning3, out double sinks3, out _);
+            HoverToTheCutOff(spec, 2, out double warning2, out double sinks2, out double mixer2);
+            TestContext.Out.WriteLine($"a held hover from a full pack: with 3 kg the warning at {F(warning3, "0.0")} % of charge, more than full duty asked from {F(sinks3, "0.00")} %; "
+                + $"with 2 kg the warning at {F(warning2, "0.0")} %, more than full duty from {F(sinks2, "0.00")} %, the mixer {F(mixer2, "0.0")} % as the pack empties");
+            Clauses.All(c =>
+            {
+                c.That(warning3, Is.EqualTo(9.5).Within(0.5), "3 kg: the hover's own warning at the hand's 9.5 %");
+                c.That(sinks3, Is.EqualTo(0.4).Within(0.3), "3 kg: the hover asks for more than full duty from the hand's 0.4 %: it sinks before the cut-off");
+                c.That(warning2, Is.EqualTo(8.3).Within(0.5), "2 kg: the warning at the hand's 8.3 %");
+                c.That(sinks2, Is.NaN, "2 kg: the hover holds to the empty pack");
+                c.That(mixer2, Is.EqualTo(91.1).Within(2), "2 kg: at the hand's 91.1 % of mixer");
+            });
         }
 
         // A long flight: the packs from 10 % charge at a steady 60 % duty, a body held at rest, until the loaded voltage
