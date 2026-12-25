@@ -207,6 +207,10 @@ A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the 
 - **WHEN** the same drone begins at its hover, and then with the found stick and I terms given back, with a stick of 0.6, with empty I terms, and under `min_check` with airmode on
 - **THEN** the rotors as drawn lift the weight and make no moment about the centre of mass on any of the three axes, to 1e-6 N and N·m (with the I terms empty each axis keeps over 1e-4 N·m, which is the known-wrong); the first loop commands the start's duties; the found trim given back is the same start bit for bit; a typed stick is taken and given terms are kept; under `min_check` with airmode not past its start no I term is found; and a start at 5 or 20 m/s forward in still air leaves each rotor within 1e-7 of its speed in the first step, as the hover does (2e-5 and 3.5e-4 when found without the rotors' share of each other's air, which is the known-wrong)
 
+#### Scenario: A loaded hover finds its trim
+- **WHEN** 80 hovers begin flying with 2.3 to 2.9 kg added off the centre, at charges from 0.1 to 1 and −10 to 35 °C, and one with 2.43 kg added descends at 5.5 m/s while moving across
+- **THEN** each finds its stick and its I terms and its rotors lift the weight within 1e-7 N, a tenth of the trim's tolerance; the descending one, whose I terms pass a hundred, finds its trim in a seventh round. A rotor solve that returns its bracket's older end leaves 9.9e-7 N, and a trim of six rounds and no more refuses the descending one, which are the known-wrongs
+
 #### Scenario: A start that cannot be is refused
 - **WHEN** a setup begins flying without the propulsion, with a part of 40 kg, or at a stick of 1.2
 - **THEN** each is refused with its reason
