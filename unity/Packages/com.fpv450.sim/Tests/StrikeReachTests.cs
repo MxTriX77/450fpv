@@ -87,10 +87,11 @@ namespace Fpv450.Sim.Tests
         {
             foreach (bool reach in new[] { true, false })
             {
-                int seen = 0, parted = 0;
+                int seen = 0, parted = 0, held = 0;
                 foreach ((PropStrikes.PassRecord p, double strength) in Hits(kind, reach))
                 {
                     seen++;
+                    if (p.LoadTime == FlightCore.Dt) held++;
                     Load l = Hand(kind, p, strength, reach);
                     (int at, double share) = Judge(l, strength, p.TipBefore, reach);
                     (int other, double wrong) = Judge(l, strength, p.TipBefore, !reach);
@@ -109,13 +110,14 @@ namespace Fpv450.Sim.Tests
                 TestContext.Out.WriteLine($"{kind}, the reach {(reach ? "on" : "off")}: {seen} first hits, the two laws part on {parted}");
                 Assert.That(seen, Is.GreaterThan(0), kind + " is met");
                 Assert.That(parted, Is.EqualTo(seen), "the other law fails every one");
+                if (kind == "carve") Assert.That(held, Is.InRange(1, seen - 1), "some of its arcs outlast the step, and some do not");
             }
         }
 
         // A slap that bends the blade past its proportional limit sets it by the moment that bent it, at the strength of its rate: the work
         // past the slide's friction is the plastic hinge's, ½·(M + M_p)·(M − M_p)/k_p. Its arm is the whole one: at any speed to 14,000 rpm
-        // a quarter of the flap's period reaches the root from any tip a break leaves (by the taper; the hand's reach() at 0.90 R alone is
-        // 24 mm). The known-wrong, the sheet's strength, sets a blade 1.56 times too soon.
+        // a quarter of the flap's period reaches the root from any tip a break leaves (by the taper: the hand's section 4, ×1.24 of the
+        // arm at the least). The known-wrong, the sheet's strength, sets a blade 1.56 times too soon.
         [Test]
         public void ASlapsSetIsAtItsRatesStrength()
         {
@@ -172,9 +174,7 @@ namespace Fpv450.Sim.Tests
             {
                 Quat side = new Quat(0, 0, Math.Sqrt(0.5), Math.Sqrt(0.5));
                 Double3 at = StrikeScenarios.RimInto(spec, side, fl, default, Up, 0.02, 0);
-                SurfaceTable table = SoilScenarios.Table().Clone();
-                for (int i = 0; i < table.Surfaces.Length; i++) table.Surfaces[i].Dry.StoneFraction = 0;
-                FlightSetup setup = StrikeScenarios.Setup(spec, at, side, null, 1, true, SoilScenarios.Floor("dry_crust"), table);
+                FlightSetup setup = StrikeScenarios.Setup(spec, at, side, null, 1, true, SoilScenarios.Floor("dry_crust"), Stoneless());
                 setup.Contacts.StrikeReach = reach;
                 var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
                 rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
@@ -356,7 +356,7 @@ namespace Fpv450.Sim.Tests
             Double3 face = StrikeScenarios.Sky + new Double3(0, 0, 1), top = StrikeScenarios.Sky + new Double3(0, -0.5, 0);
             Double3 middle = face + new Double3(0, 0, 0.5), half = new Double3(0.5, 0.5, 0.5);
             Quat level = StrikeScenarios.Heading(StrikeScenarios.LeadHeading), pitched = StrikeScenarios.Heading(0, 20 * StrikeScenarios.DegToRad);
-            for (ulong seed = 1; seed <= (kind == "stone" ? 60UL : 1UL); seed++)
+            for (ulong seed = 1; seed <= (kind == "stone" ? 60UL : kind == "carve" ? 2UL : 1UL); seed++)
             {
                 List<PropStrikes.PassRecord> passes;
                 StrikeScenarios.Rig rig;
@@ -365,8 +365,10 @@ namespace Fpv450.Sim.Tests
                     case "crush": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, level, 0.001, face.Y); break;
                     case "slap": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, pitched, 0.001, face.Y); break;
                     case "twig": rig = Crown(spec, reach); break;
-                    case "carve":
                     case "stone": rig = Drive(spec, reach, null, default, Up, Rolled(), 0.004, 0, SoilScenarios.Floor("dry_crust"), SoilScenarios.Table(), seed); break;
+                    case "carve": // 4 mm in, its arcs shorter than a step; then 15 mm in within two steps, longer: held to it
+                        rig = Drive(spec, reach, null, default, Up, Rolled(), seed == 1 ? 0.004 : 0.015, 0, SoilScenarios.Floor("dry_crust"), Stoneless(), seed, seed == 1 ? 0.3 : 5);
+                        break;
                     default: rig = Rod(spec, reach); break;
                 }
                 passes = rig.Core.Strikes.Record;
@@ -380,6 +382,14 @@ namespace Fpv450.Sim.Tests
                 }
             }
             return hits;
+        }
+
+        // surfaces.json's table with its dry soils' stones taken out.
+        static SurfaceTable Stoneless()
+        {
+            SurfaceTable table = SoilScenarios.Table().Clone();
+            for (int i = 0; i < table.Surfaces.Length; i++) table.Surfaces[i].Dry.StoneFraction = 0;
+            return table;
         }
 
         static Quat Rolled()
