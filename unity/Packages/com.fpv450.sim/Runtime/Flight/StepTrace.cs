@@ -274,10 +274,12 @@ namespace Fpv450.Sim.Flight
         /// and band 10 the lower's, no cause named: A its life as drawn over L10, B its radial load in that step, N, C its L10 at
         /// that load, revolutions.
         /// Its heat and dirt (p7f-damage 1.6b, design 17; Contact.MotorHealth), no cause named: band 5, its magnets past their
-        /// maximum working temperature (A the stator and bell's temperature, °C, B that maximum, °C); band 6, a coil shorted at the
-        /// insulation's rating (A the windings' temperature, B the rating, °C); band 7, the motor failed at the insulation's
+        /// maximum working temperature (A the stator and bell's temperature, °C, B that maximum, °C); band 6, a coil shorted at its
+        /// hot spot's cut-through (A the windings' mean temperature, B the mean it shorts at, the cut-through less the motor's drawn
+        /// margin, °C); band 7, the motor failed at the insulation's
         /// breakdown (A the windings' temperature, B the breakdown, °C, C the rotor's speed, rad/s); band 8, its gap packed with
-        /// dirt (A the dirt's mass, kg, B its volume and C the gap's, m³).
+        /// dirt (A the dirt's mass, kg, B its volume and C the gap's, m³); band 11, its windings past the wire's class rating, which
+        /// ages them and changes nothing (A their mean temperature, B the rating, °C).
         /// </summary>
         MotorDamaged = 21,
 
