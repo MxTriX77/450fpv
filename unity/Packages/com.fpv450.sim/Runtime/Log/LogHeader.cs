@@ -215,6 +215,8 @@ namespace Fpv450.Sim.Log
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
             // w27-pilot-flight 1.6c, last in the contacts entry
             "BladeRestSoil",
+            // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
+            "GapDust", "DustShare", "VentPassage", "MouthShare",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -505,6 +507,8 @@ namespace Fpv450.Sim.Log
 
         // w27-pilot-flight 1.6a: the ESCs' firmware while it drives (PropulsionSpec.Esc).
         const ushort TagEsc = 49;
+        // w27-pilot-flight 1.11a: the dirt in a motor's gap is dry soil's dust (56: 51-55 are the line's other units').
+        const ushort TagGapDust = 56;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1847,6 +1851,17 @@ namespace Fpv450.Sim.Log
                     e.Write(f.RestartPause);
                     e.Write(f.ArmPause);
                 });
+            // The dirt in a motor's gap is dry soil's dust and rubs by the spin since w27-pilot-flight 1.11a (model 129), an entry of its own
+            // (no format change): the switch and the dust's shares. A log without it flew model 128's dirt.
+            Entry(w, TagGapDust, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.GapDust);
+                e.Write(Contacts.DustShare);
+                e.Write(Contacts.VentPassage);
+                e.Write(Contacts.MouthShare);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1906,7 +1921,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGapDust = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2176,6 +2191,21 @@ namespace Fpv450.Sim.Log
                                 Contacts.HotSpotShort = hotSpot;
                                 Contacts.WindingHotSpotMin = least;
                                 Contacts.WindingHotSpotMax = most;
+                            }
+                        }
+                        break;
+                    case TagGapDust:
+                        sawGapDust = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool dust = r.ReadBoolean();
+                            double dustShare = r.ReadDouble(), vents = r.ReadDouble(), mouth = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.GapDust = dust;
+                                Contacts.DustShare = dustShare;
+                                Contacts.VentPassage = vents;
+                                Contacts.MouthShare = mouth;
                             }
                         }
                         break;
@@ -2656,6 +2686,8 @@ namespace Fpv450.Sim.Log
             if (!sawPasses) ContactsInOnePass = true;
             // Before w27-pilot-flight 1.6b (model 125) a coil shorted where the windings' mean passed the wire's class rating.
             if (!sawHotSpot && Contacts != null) Contacts.HotSpotShort = false;
+            // Before w27-pilot-flight 1.11a (model 129) every fling's soil packed the motors' gaps and bound them.
+            if (!sawGapDust && Contacts != null) Contacts.GapDust = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

@@ -1300,8 +1300,16 @@ namespace Fpv450.Sim.Log
         ///    127's resting blade bore nothing and the disc lay 106 mm in. Logged as ContactSpec.BladeRestSoil, the contacts entry's
         ///    last field (no new entry, no format change); a log without it flew 127's. A flight whose resting blades meet no soil
         ///    steps as 127 did.
+        /// 129: the dirt in a motor's gap is dust and rubs by the spin (w27-pilot-flight 1.11a, D-189, docs/reviews/w27-dirt.md, on 128).
+        ///    Of the dry soil a prop carves or a turning bell scrapes 4.76e-5 reaches the gap, its dust by the air (ContactSpec's
+        ///    DustShare × VentPassage × MouthShare × the openings over the prop's disc), and nothing of a wet or saturated soil; the gap
+        ///    keeps at most its loose fill; full, it drags μ·m·ω²·(r_s + g/2)·r_s, which heats the motor and is nothing at rest
+        ///    (MotorHealth). Models 70 to 128 took a half-space share of every fling (0.6-1.2 % of a carve, 19.8 % of a scrape), wet or
+        ///    dry, at the undisturbed soil's cohesion, packed it to its solids and bound the motor, so a grind ended inside 1.5 s with
+        ///    its motor cold. Logged as ContactSpec.GapDust with the shares in its own header entry (56); a log without it flew 128's.
+        ///    MotorDamaged's band 8 is now the gap first full. A flight whose props and bells meet no soil steps as 128 did.
         /// </summary>
-        public const int ModelVersion = 128;
+        public const int ModelVersion = 129;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
