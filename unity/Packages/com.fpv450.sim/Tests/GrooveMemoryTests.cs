@@ -558,7 +558,8 @@ namespace Fpv450.Sim.Tests
         //   rim still in the soil) and back, the way back pays again what the roll cut before the new frame opened (the voxels' say nothing).
         // - Two runs a column: set down again 10 mm along its axis and back in its first slot, both are held; a third slot between them
         //   joins the nearer as its first cells are cut, and the soil between those two then reads as cut: the third slot's own
-        //   widening on that side as it sinks in (it pays 3.3 of its 4.7 cm³ here), and all of the way through to the first.
+        //   widening on that side as it sinks in (it pays 3.3 of its 4.7 cm³ here), and the 4.6 cm³ between it and that run; the
+        //   soil toward the other run is still paid.
         [Test]
         public void WhatTheMemoryForgetsIsNamed()
         {
@@ -587,9 +588,12 @@ namespace Fpv450.Sim.Tests
                 Free(c, m.Move(lift).Move(Axis * 0.01).Move(lift * -1).Read("back in the second"), "and the second");
                 var third = m.Move(lift).Move(Axis * -0.005).Move(lift * -1).Read("a third between them");
                 c.That(third.V, Is.GreaterThan(0.5 * third.RefV).And.LessThan(third.RefV), "a third slot pays its soil less its widening toward the run it joins, cm³");
-                var between = m.Move(Axis * -0.005).Read("through the soil to the first");
-                c.That(between.RefV, Is.GreaterThan(1), "the voxels: the soil between the third and the first, cm³");
-                c.That(between.V, Is.LessThan(between.RefV), "the memory reads the soil between two joined runs as cut");
+                var toSecond = m.Move(Axis * 0.005).Read("through the soil to the second");
+                Free(c, m.Move(Axis * -0.005).Read("back to the third"), "back in the third");
+                var toFirst = m.Move(Axis * -0.005).Read("through the soil to the first");
+                c.That(Math.Min(toFirst.RefV, toSecond.RefV), Is.GreaterThan(4), "the voxels: the soil between the third and each neighbour, cm³");
+                c.That(Math.Min(toFirst.V / toFirst.RefV, toSecond.V / toSecond.RefV), Is.LessThan(0.1), "the soil toward the run it joined reads as cut");
+                c.That(Math.Max(toFirst.V / toFirst.RefV, toSecond.V / toSecond.RefV), Is.EqualTo(1).Within(0.1), "the soil toward the other is paid");
             });
         }
 

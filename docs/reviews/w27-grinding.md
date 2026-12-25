@@ -123,24 +123,24 @@ The memory is fixed in size (0.5 MB a rotor, and as much again to undo one pass,
 | 20 mm | 0.32 / 0.90 | 0.69 / 1.98 | 0.71 / 2.06 | 1.23 / 3.52 |
 | 40 mm | 0.12 / 0.38 | 0.29 / 0.85 | 0.32 / 0.95 | 0.46 / 1.23 |
 
-- **The rim's lump.** A cell is cut over its whole footprint or not at all, so each cell the rim crosses puts the cut's edge within half a cell: Δ²/√12 of area (rms), √(arc/Δ) of that along the rim's arc in the soil (the table's 0.69 % of the area at 20 mm). A phase that cuts a run ℓ at the rim is off by up to three times that over it, 3·√(arc/Δ)·Δ²/√12·ℓ: 0.08 cm³ for a sink or a slide 20 mm deep (the rim cells' 2 mm of height), 0.52 cm³ for a roll of 0.1 rad (ℓ = R·tan 0.1), 0.28 cm³ for a turn of 0.1 rad, 0.21 cm³ for 5 mm along the axis. It weighs most where a phase cuts only a crescent thinner than a cell over a long run: a disc that sank 2 mm in its last swing and is then rocked in place cuts 2.06 cm³ by the voxels and 2.19 by the memory (1.72 on the rig, from another place on the lattice). It has no sign: over a motion's phases it does not add up (ten swings of a disc rocking as it sinks sum to the voxels' within 0.1 %).
+- **The rim's lump.** A cell is cut over its whole footprint or not at all, so each cell the rim crosses puts the cut's edge within half a cell: Δ²/√12 of area (rms), √(arc/Δ) of that along the rim's arc in the soil (the table's 0.69 % of the area at 20 mm). A phase that cuts a run ℓ at the rim is off by up to three times that over it, 3·√(arc/Δ)·Δ²/√12·ℓ: 0.08 cm³ for a sink or a slide 20 mm deep (the rim cells' 2 mm of height), 0.52 cm³ for a roll of 0.1 rad (ℓ = R·tan 0.1), 0.28 cm³ for a turn of 0.1 rad, 0.21 cm³ for 5 mm along the axis. It weighs most where a phase cuts only a crescent thinner than a cell over a long run: a disc that sank 2 mm in its last swing and is then rocked in place cuts 2.06 cm³ by the voxels and 2.25 by the memory (1.81 on the rig, from another place on the lattice). It has no sign: over a motion's phases it does not add up (ten swings of a disc rocking as it sinks sum to the voxels' within 0.1 %).
 - **Every phase of every motion below is within 2 % and that lump** of the voxels' soil, and so is its ∫r²dV. The tests assert that bound; the figures are what they read.
 
 | The motion (a disc on edge in the ground, 20 mm deep unless said) | The memory, cm³ | The voxels, cm³ |
 |---|---|---|
-| A sink of 5 mm; then a slide of 50 mm; back; 30 mm past the start | 2.60; 4.08; 0; 2.47 | 2.61; 4.07; 0; 2.44 |
-| A slide of 50 mm at 10 mm, back, a sink to 20 mm, the slide again | 1.03, 0, 2.93, 2.45 | 1.03, 0, 2.94, 2.45 |
-| Rocked ±0.05 rad in place, rolled: the two wedges; every later swing | 10.49, 10.49; 0 | 10.60, 10.61; 0 |
-| The same, turned about the meeting direction | 2.38, 2.38; 0 | 2.41, 2.42; 0 |
+| A sink of 5 mm; then a slide of 50 mm; back; 30 mm past the start | 2.58; 4.08; 0; 2.45 | 2.61; 4.07; 0; 2.44 |
+| A slide of 50 mm at 10 mm, back, a sink to 20 mm, the slide again | 1.02, 0, 2.95, 2.46 | 1.03, 0, 2.94, 2.45 |
+| Rocked ±0.05 rad in place, rolled: the two wedges; every later swing | 10.50, 10.50; 0 | 10.60, 10.61; 0 |
+| The same, turned about the meeting direction | 2.37, 2.37; 0 | 2.41, 2.42; 0 |
 | Then sunk 10 mm and rocked again, rolled: the sink; the two deeper wedges | 3.00; 9.02, 9.02 | 2.97; 9.07, 9.06 |
-| The same, turned | 3.42; 4.00, 4.00 | 3.41; 4.03, 4.03 |
-| Rocking ±0.05 rad while it sinks from 5 to 25 mm, rolled: swings 1 to 10; in all | 2.50–4.15; 34.2 | 2.49–4.18; 34.2 |
-| The same, turned | 0.72–2.21; 14.3 | 0.71–2.22; 14.3 |
-| Slid 50 mm, stepped 1 / 4 / 20 mm along its axis, slid back beside its slot | 1.28 / 2.54 / 2.54 | 1.31 / 2.57 / 2.58 |
-| The step itself, 1 / 4 / 20 mm | 1.55 / 7.14 / 37.0 | 1.55 / 7.10 / 36.8 |
+| The same, turned | 3.43; 3.99, 3.99 | 3.41; 4.03, 4.03 |
+| Rocking ±0.05 rad while it sinks from 5 to 25 mm, rolled: swings 1 to 10; in all | 2.50–4.14; 34.2 | 2.49–4.18; 34.2 |
+| The same, turned | 0.72–2.20; 14.4 | 0.71–2.22; 14.3 |
+| Slid 50 mm, stepped 1 / 4 / 20 mm along its axis, slid back beside its slot | 1.28 / 2.56 / 2.56 | 1.31 / 2.57 / 2.58 |
+| The step itself, 1 / 4 / 20 mm | 1.55 / 7.13 / 37.0 | 1.55 / 7.10 / 36.8 |
 | Rolled until the rim is out of the soil and back, twice (5 mm deep to 0.35 rad; 20 mm to 0.65) | 4.94, 0, 0, 0; 74.0, 0, 0, 0 | 4.77, 0, 0, 0; 73.3, 0, 0, 0 |
-| A roll in place to 0.5 rad, by tenths; back | 20.8, 19.3, 16.0, 11.4, 5.69; 0 | 20.9, 19.1, 15.8, 11.1, 5.48; 0 |
-| A turn in place to 0.5 rad, by tenths; back | 4.72, 4.74, 4.86, 4.87, 4.92; 0 | 4.81, 4.81, 4.81, 4.81, 4.81; 0 |
+| A roll in place to 0.5 rad, by tenths; back | 20.8, 19.3, 16.0, 11.4, 5.70; 0 | 20.9, 19.1, 15.8, 11.1, 5.48; 0 |
+| A turn in place to 0.5 rad, by tenths; back | 4.72, 4.74, 4.85, 4.87, 4.92; 0 | 4.81, 4.81, 4.81, 4.81, 4.81; 0 |
 | Circles of the hub, 5 mm in radius, in three planes: laps 2 and 3 | 0 | 0 |
 | A creep at a hundredth of the step | the same within 0.5 % | |
 | Four seeded sequences of twelve mixed moves, one a lift out and back | the running sums within the bound | |
@@ -149,10 +149,10 @@ On the rig, the law's own passes against the same voxels (`GrooveTests.ItsPasses
 
 **What it forgets,** each named with its number (`GrooveMemoryTests.WhatTheMemoryForgetsIsNamed`):
 
-- **What leaves the window.** The window follows the disc's cut by the least shift and keeps 0.32 m. Slid 0.25 m and back, the last 50 mm are still held; the rest of the first slot has left and is paid again, the slide's own kerf at most (0.058 cm³ a millimetre at 20 mm).
-- **What lies behind a frame.** Past 60° from its frame's axis a column would run along the disc's own plane, so a new frame opens holding only the slot the disc stands in. Turned back, the disc pays again what it cut before: the wedge and its first slot at most.
+- **What leaves the window.** The window follows the disc's cut by the least shift and keeps 0.32 m. Slid 0.25 m and back, the last 50 mm are still held; the rest of the first slot has left and is paid again: 2.36 cm³ where the slide out paid 14.5.
+- **What lies behind a frame.** Past 60° from its frame's axis a column would run along the disc's own plane, so a new frame opens holding only the slot the disc stands in. Turned back, the disc pays again what it cut before: the wedge and its first slot at most (rolled 1.15 rad from 80 mm deep and back, 1,022 cm³ again after 978).
 - **A frame the disc leans from.** After a roll in the soil the disc leans from its frame, and a column crosses its slab askew, over h·tan φ of radius; the run is read by the station at its middle. Each end is then off by the stations' change over half of that: up to 0.24 mm at the tip for a lean of 0.8 rad, 8 % of a 3 mm move. Rolled 0.8 rad from 60 mm deep and moved 3 mm along the frame's axis, the memory cuts 7.25 cm³ where the voxels cut 7.50 (3.3 % under, 6.1 % in ∫r²dV). The cut's volume where it stands is not moved (0.6 % in a frame it leans 0.8 rad from), and past 60° the frame is set again.
-- **A third run in one column** joins the nearer of the two there, and the soil between those two then reads as cut. A third slot set down between two others 10 mm apart pays 3.3 of its 4.7 cm³ (its own widening toward the run it joined is free), and the way through to that run nothing where the soil asks 36 cm³. It takes three separate set-downs within a blade's reach of each other.
+- **A third run in one column** joins the nearer of the two there, and the soil between those two then reads as cut. A third slot set down between two others 10 mm apart pays 3.3 of its 4.7 cm³ (its own widening toward the run it joined is free), and the way through to that run nothing where the soil asks 4.6 cm³; the way to the other run is paid. It takes three separate set-downs within the lattice's window, each more than a blade's height from the others along the axis.
 
 **What moved with it:**
 
