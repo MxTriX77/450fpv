@@ -273,7 +273,7 @@ namespace Fpv450.Sim.Tests
             }
             r.TipA = core.Propulsion.Rotor(3).Blade(0).TipRadius;
             r.TipB = core.Propulsion.Rotor(3).Blade(1).TipRadius;
-            r.TipC = core.Propulsion.Rotor(3).Blade(2).TipRadius;
+            r.TipC = core.Propulsion.Rotor(3).Blades > 2 ? core.Propulsion.Rotor(3).Blade(2).TipRadius : double.NaN; // the skids drone's props have two
             r.EndSpeed = core.State.Velocity.Length();
             r.EndHeight = core.State.Position.Y;
             r.HoverCommand = commands / measured;
