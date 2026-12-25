@@ -65,8 +65,8 @@ namespace Fpv450.Sim.Contact
 
         const int ShortEntries = 5, PartCacheSize = 4096, ActiveMax = 2048, PartGroups = 5, BodyGroup = 4;
 
-        /// <summary>The parts' cells: a side of the grid over the parts' bounds in x–z, and the growth its cells hold, m
-        /// (numerical: a 20 mm stem's half thickness; a thicker link asks every mass).</summary>
+        /// <summary>The parts' cells: a side of the grid over the parts' bounds in x–z, and the growth its cells hold for a
+        /// link as it leans now, m (numerical: a 20 mm stem's half thickness; a thicker link asks every mass).</summary>
         const int GridCells = 8;
 
         const double GridGrow = 0.01;
@@ -120,11 +120,12 @@ namespace Fpv450.Sim.Contact
         int[] _massStart, _massShapes;
         int _masses;
 
-        // The parts' masses by cell (r2-step-speed 2.50): a grid over the parts' bounds grown by GridGrow in x–z (its corner and
-        // its cells per metre), each cell the masses whose bounds grown by GridGrow enter it, a bit a mass; on while it holds
-        // this step's masses. A link asks the masses of its own cells alone (Near), in their order.
-        readonly ulong[] _gMask = new ulong[GridCells * GridCells];
-        double _gX, _gZ, _gPerX, _gPerZ;
+        // The parts' masses by cell (r2-step-speed 2.50): a grid over the parts' bounds grown by the scan's reach in x–z (its
+        // corner and its cells per metre), each cell the masses whose bounds enter it, a bit a mass: grown by GridGrow (_gMask,
+        // for a link as it leans now) and by the scan's reach (_gWide, _gReach, for the scan's natural links); on while it
+        // holds this step's masses. A link asks the masses of its own cells alone (Near), in their order.
+        readonly ulong[] _gMask = new ulong[GridCells * GridCells], _gWide = new ulong[GridCells * GridCells];
+        double _gX, _gZ, _gPerX, _gPerZ, _gReach;
         bool _gOn;
 
         // The lowest set bit's index of a power of two p is _gLowest[(p · DeBruijn) >> 58] (as MapWorld's; a flight's own table,
@@ -486,7 +487,7 @@ namespace Fpv450.Sim.Contact
             // length is its reach.
             double reach = grow + 0.01; // the parts' largest radius and a thick stem's half diameter
             double R2 = _radius * _radius;
-            if (_pCount > 0 || _aCount > 0) Cells(lo, hi);
+            if (_pCount > 0 || _aCount > 0) Cells(lo, hi, reach);
             for (int e = 0; e < _pCount; e++)
             {
                 ref Stalk k = ref _pStalk[e];
@@ -501,8 +502,14 @@ namespace Fpv450.Sim.Contact
                 Double3 least = Min(k.Base, tip), most = Max(k.Base, tip);
                 if (most.X < lo.X - around || least.X > hi.X + around) continue;
                 if (most.Z < lo.Z - around || least.Z > hi.Z + around) continue;
-                bool any = false;
-                for (int mp = 0; mp < _masses && !any; mp++) any = _mOn[mp] && Reaches(least, most, _mLo[mp], _mHi[mp], around);
+                bool any = false, grid = _gOn && around <= _gReach, cells = grid && PartCells;
+                ulong ask = grid ? Near(_gWide, least, most) : 0;
+                int mp = -1;
+                while (!any && Next(cells, ref ask, ref mp))
+                {
+                    any = _mOn[mp] && Reaches(least, most, _mLo[mp], _mHi[mp], around);
+                    if (any && grid && !cells && (ask >> mp & 1) == 0) PartCellMisses++;
+                }
                 if (!any) continue;
                 // Its lean now: its state's if it has one (the jet's, or as the parts left it), else its natural one.
                 int s = Find(k.Id);
@@ -583,7 +590,7 @@ namespace Fpv450.Sim.Contact
         {
             Double3 least = Min(basePoint, tip), most = Max(basePoint, tip);
             bool grid = _gOn && half <= GridGrow, cells = grid && PartCells;
-            ulong near = grid ? Near(least, most) : 0;
+            ulong near = grid ? Near(_gMask, least, most) : 0;
             int mp = -1;
             while (Next(cells, ref near, ref mp))
             {
@@ -675,7 +682,7 @@ namespace Fpv450.Sim.Contact
             for (int pass = 0; pass < ProjectionPasses; pass++)
             {
                 bool moved = false;
-                ulong near = grid ? Near(least, most) : 0;
+                ulong near = grid ? Near(_gMask, least, most) : 0;
                 int mp = -1;
                 while (Next(cells, ref near, ref mp))
                 {
@@ -723,7 +730,7 @@ namespace Fpv450.Sim.Contact
                         Link(k, len, bx, bz, out tip, out axis, out linkPhi, out linkX, out linkZ, out linkSin, out linkCos);
                         least = Min(k.Base, tip);
                         most = Max(k.Base, tip);
-                        if (grid) near = Near(least, most) & (ulong.MaxValue << mp << 1); // the masses after this one, at the link now
+                        if (grid) near = Near(_gMask, least, most) & (ulong.MaxValue << mp << 1); // the masses after this one, at the link now
                         moved = true;
                         int h = 0;
                         while (h < hits && _hPart[h] != i) h++;
@@ -876,31 +883,41 @@ namespace Fpv450.Sim.Contact
             !(most.X < lo.X - grow || least.X > hi.X + grow || most.Y < lo.Y - grow || least.Y > hi.Y + grow || most.Z < lo.Z - grow
               || least.Z > hi.Z + grow);
 
-        // The grid over the parts' masses now (their bounds lo to hi): each mass's bit in every cell its bounds grown by GridGrow
-        // enter. Off, so that every mass is asked, when a bit a mass cannot hold them or the bounds have no size to divide.
-        void Cells(Double3 lo, Double3 hi)
+        // The grid over the parts' masses now (their bounds lo to hi, the scan's reach): each mass's bit in every cell its
+        // bounds enter, grown by GridGrow and by reach. Off, so that every mass is asked, when a bit a mass cannot hold them
+        // or the bounds have no size to divide.
+        void Cells(Double3 lo, Double3 hi, double reach)
         {
-            double x = lo.X - GridGrow, z = lo.Z - GridGrow, perX = GridCells / (hi.X + GridGrow - x), perZ = GridCells / (hi.Z + GridGrow - z);
+            double x = lo.X - reach, z = lo.Z - reach, perX = GridCells / (hi.X + reach - x), perZ = GridCells / (hi.Z + reach - z);
             if (_masses > 64 || !(perX > 0 && perX < double.PositiveInfinity && perZ > 0 && perZ < double.PositiveInfinity)) return;
             _gX = x;
             _gZ = z;
             _gPerX = perX;
             _gPerZ = perZ;
+            _gReach = reach;
             Array.Clear(_gMask, 0, _gMask.Length);
+            Array.Clear(_gWide, 0, _gWide.Length);
             for (int mp = 0; mp < _masses; mp++)
             {
                 if (!_mOn[mp]) continue;
-                int x0 = Cell((_mLo[mp].X - GridGrow - x) * perX, 0), x1 = Cell((_mHi[mp].X + GridGrow - x) * perX, GridCells - 1);
-                int z0 = Cell((_mLo[mp].Z - GridGrow - z) * perZ, 0), z1 = Cell((_mHi[mp].Z + GridGrow - z) * perZ, GridCells - 1);
-                if (x0 > x1 || z0 > z1) // bounds inside out: every cell
-                {
-                    x0 = z0 = 0;
-                    x1 = z1 = GridCells - 1;
-                }
-                for (int cz = z0; cz <= z1; cz++)
-                    for (int cx = x0; cx <= x1; cx++) _gMask[cz * GridCells + cx] |= 1UL << mp;
+                Mark(_gMask, mp, GridGrow);
+                Mark(_gWide, mp, reach);
             }
             _gOn = true;
+        }
+
+        // Mass mp's bit into every cell of masks that its bounds grown by grow enter.
+        void Mark(ulong[] masks, int mp, double grow)
+        {
+            int x0 = Cell((_mLo[mp].X - grow - _gX) * _gPerX, 0), x1 = Cell((_mHi[mp].X + grow - _gX) * _gPerX, GridCells - 1);
+            int z0 = Cell((_mLo[mp].Z - grow - _gZ) * _gPerZ, 0), z1 = Cell((_mHi[mp].Z + grow - _gZ) * _gPerZ, GridCells - 1);
+            if (x0 > x1 || z0 > z1) // bounds inside out: every cell
+            {
+                x0 = z0 = 0;
+                x1 = z1 = GridCells - 1;
+            }
+            for (int cz = z0; cz <= z1; cz++)
+                for (int cx = x0; cx <= x1; cx++) masks[cz * GridCells + cx] |= 1UL << mp;
         }
 
         // The cell of a grid coordinate (cells from the grid's corner): the first and the last cell take all that lies outside,
@@ -909,17 +926,18 @@ namespace Fpv450.Sim.Contact
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         static int Cell(double c, int unknown) => c >= GridCells ? GridCells - 1 : c > 0 ? (int)c : c <= 0 ? 0 : unknown;
 
-        // The masses in the cells a link's bounds enter: every mass Reaches can pass for that link at a growth of GridGrow or
-        // less is among them. Reaches passes a mass in x only if most.X >= lo.X - grow and least.X <= hi.X + grow; rounding
-        // keeps order, so with grow <= GridGrow most.X >= lo.X - GridGrow and least.X <= hi.X + GridGrow as Cells took them,
-        // and Cell keeps order too: the link's cells and the mass's share one in x, and so in z.
-        ulong Near(in Double3 least, in Double3 most)
+        // The masses in the cells a link's bounds enter, by the masks of a growth G (GridGrow's, or the scan's reach's): every
+        // mass Reaches can pass for that link at a growth of G or less is among them. Reaches passes a mass in x only if
+        // most.X >= lo.X - grow and least.X <= hi.X + grow; rounding keeps order, so with grow <= G most.X >= lo.X - G and
+        // least.X <= hi.X + G as Mark took them, and Cell keeps order too: the link's cells and the mass's share one in x, and
+        // so in z.
+        ulong Near(ulong[] masks, in Double3 least, in Double3 most)
         {
             int x0 = Cell((least.X - _gX) * _gPerX, 0), x1 = Cell((most.X - _gX) * _gPerX, GridCells - 1);
             int z0 = Cell((least.Z - _gZ) * _gPerZ, 0), z1 = Cell((most.Z - _gZ) * _gPerZ, GridCells - 1);
             ulong near = 0;
             for (int cz = z0; cz <= z1; cz++)
-                for (int cx = x0; cx <= x1; cx++) near |= _gMask[cz * GridCells + cx];
+                for (int cx = x0; cx <= x1; cx++) near |= masks[cz * GridCells + cx];
             return near;
         }
 
