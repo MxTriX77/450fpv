@@ -194,12 +194,12 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // A blade cut back to its root is not there to meet a face the hub is in: no pass, no strike logged.
+        // A blade broken at its root is lost: what is left of it is the hub's, and meets no face the hub is in. No pass, no strike logged.
         [Test]
-        public void ABladeCutBackToItsRootMeetsNothing()
+        public void ABladeBrokenAtItsRootMeetsNothing()
         {
             StrikeScenarios.Rig rig = Against(0, 0.002, c => { });
-            for (int b = 0; b < 3; b++) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(Root / R);
+            for (int b = 0; b < 3; b++) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(Spec.Blade.Stations[0]);
             rig.Hold(StrikeScenarios.Sky, 60);
             Assert.That(rig.Core.Strikes.Record.Count(r => r.Corner == fl), Is.Zero);
         }

@@ -586,7 +586,7 @@ namespace Fpv450.Sim.Contact
             double phi = 0, wear = 0;
             bool crushPast = false; // a crush back to a face past the tip: its push acts over α, every other pass's over 2α
             bool lever = _spec.StrikeLever && hard && !inside; // the face pushes by what the pass takes from the rotor (the impulses, below)
-            double crushed = double.NaN; // the work to crush back to the face a blade a wall stops, J
+            double crushed = double.NaN, risen = 0; // a blade a wall stops: the work to crush it back to the face, J; the force its push rose to, N
             // A face past the tip (design 11's addendum): the slab's depth past it at the hub along n, d0 (−r_m·sin γ while the hub's
             // slab is clear of it, BladeCut's depth once it is in), and its in-plane slope sin γ along the meeting's direction: the
             // slab is past the face beyond the chord x_m = −d0/sin γ (r_m; −∞ for a face parallel to the disc, clamped at the far rim).
@@ -744,7 +744,7 @@ namespace Fpv450.Sim.Contact
             else if (!inside)
             {
                 // A hard face past the tip: bend over it or crush back to it.
-                if (lever && !(rin < rtip)) return false; // crushed back to its root, the hub has no blade left there to meet it
+                if (lever && !(_b.Stations[0] < tip)) return false; // broken at its root the blade is lost (BladeLost): the hub meets it, not a blade
                 alpha = faces ? Half(rm, d0, slope, rtip) : DetMath.Acos(rm / rtip);
                 DetMath.SinCos(alpha, out double sa, out double ca);
                 double along = slope, tilt = rec.Tilt, depth = faces && !(rm > 0) ? d0 + rtip * along : (rtip - rm) * along;
@@ -821,7 +821,7 @@ namespace Fpv450.Sim.Contact
                         // and grows the blade's bow e^G times over the pass, G = P·τ/(4·√(EI·ρA)).
                         double chi = blade.ChordShare[km], stiff = _stiff[km] * chi * _span * R, span = fcrush * slope - omega * omega * Pull(blade, km);
                         rec.Growth = span > 0 ? span * rec.LoadTime / (4 * DetMath.Sqrt(stiff * _b.Density * _area[km] * chi)) : 0;
-                        if (rec.Growth > _spec.FoldGrowth && _b.Stations[0] < tip)
+                        if (rec.Growth > _spec.FoldGrowth)
                         {
                             // It folds at that share of the pass, under the force it had reached, and snaps half a wave inside the face.
                             acts = DetMath.Sqrt(_spec.FoldGrowth / rec.Growth);
@@ -850,14 +850,15 @@ namespace Fpv450.Sim.Contact
                         {
                             // Until then its end rubs along the face: the push of a force rising in time, its friction at r_in paid by the rotor
                             // up to what winds the blade up to its strength (Wound), where it lets go.
-                            double slip = mu * omega * rin, most = Wound(blade, f * Rate(rec.LoadTime), rin);
+                            double rub = 0.5 * mu * fcrush * rin * alpha, most = Wound(blade, f * Rate(rec.LoadTime), rin);
+                            if (rub * acts * acts > most) acts = DetMath.Sqrt(most / rub);
                             pushN = 0.5 * fcrush * acts * acts * alpha / omega;
-                            if (pushN * slip > most) pushN = most / slip;
-                            rec.Friction = pushN * slip;
+                            rec.Friction = rub * acts * acts;
                             work += rec.Friction;
                         }
                     }
                     else newTip = rin / R;
+                    if (wall) risen = fcrush * acts;
                 }
             }
             else
@@ -1021,14 +1022,14 @@ namespace Fpv450.Sim.Contact
             // pass's peak force (a break's at the force its section failed at, the peak over its margin), along the span at most the blade's column
             // (MotorShaft.ColumnLoad) and across it at most what turns the rotor, its lost angular momentum over the contact time
             // and its motor's stalled drive, over the radius.
-            // A wall that stops a blade (ContactSpec.WallFold) loads the hub with the force its push rose to.
+            // A wall that stops a blade (ContactSpec.WallFold) loads the hub with the force its push rose to, for the time that gives the push.
             MotorShaft shafts = _contacts.Shafts;
             if (shafts != null && omega > 0)
             {
                 FlightEvent cause = new FlightEvent { Object = obj, Shape = shape, Material = material, Surface = surface, Point = m.Point };
-                double peak = broke >= 0 && rec.Margin > 1 ? rec.PeakForce / rec.Margin : rec.PeakForce, crossing = _spec.StrikeReach ? _shearEdge[Station(rc / R)] : 0;
+                double peak = risen > 0 ? risen : broke >= 0 && rec.Margin > 1 ? rec.PeakForce / rec.Margin : rec.PeakForce, crossing = _spec.StrikeReach ? _shearEdge[Station(rc / R)] : 0;
                 shafts.Strike(c, now.Attitude.InverseRotate(where - now.Position), now.Attitude.InverseRotate(external),
-                    DetMath.Max(crushPast && _spec.WallFold ? push / peak : Contact(crushPast ? alpha : 2 * alpha, omega), crossing), peak, DetMath.Abs(lost), Wrap(psi - TwoPi * b / _blades), omega, events, cause);
+                    DetMath.Max(risen > 0 ? push / risen : Contact(crushPast ? alpha : 2 * alpha, omega), crossing), peak, DetMath.Abs(lost), Wrap(psi - TwoPi * b / _blades), omega, events, cause);
             }
             Slot(ref now, c, b, material, used, external.Length(), rin);
             Last = rec;
