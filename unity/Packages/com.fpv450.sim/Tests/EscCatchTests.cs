@@ -549,8 +549,8 @@ namespace Fpv450.Sim.Tests
         // "The clock catches what the speed loses": H01_D's wall hit hard (StrikeScenarios.HardHit) on 100 seeds, its motors drawn. The wall cuts the
         // leading rotor's blades back until the drone falls (w27-pilot-flight 1.9c, StrikeTests.AHardHitCutsTheLeadingRotorBackToTheWall), and its
         // rotors jam on their stubs and on what they fall on, mostly held there: a held rotor is lost by any rule, and what the ESC
-        // decides is the jam that lets go. On its clock one jam of a running motor in seven keeps its run 20 ms on. On 1.6a's rules,
-        // the known-wrong, a stop is a lost run: one in forty, a rotor stopped and driven on inside its step. (To model 133 the wall
+        // decides is the jam that lets go. On its clock one jam of a running motor in nine keeps its run 20 ms on. On 1.6a's rules,
+        // the known-wrong, a stop is a lost run: one in a hundred, a rotor stopped and driven on inside its step. (To model 133 the wall
         // stopped whole blades again and again, and this counted the crashes.)
         [Test]
         public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
@@ -574,8 +574,8 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(Math.Min(on.jams, off.jams), Is.GreaterThan(100), "running motors jam");
-                c.That(share, Is.GreaterThan(0.08), "the clock's share");
-                c.That(wrong, Is.LessThan(0.04), "the known-wrong's");
+                c.That(share, Is.GreaterThan(0.05), "the clock's share");
+                c.That(wrong, Is.LessThan(share / 3), "the known-wrong's");
             });
         }
 

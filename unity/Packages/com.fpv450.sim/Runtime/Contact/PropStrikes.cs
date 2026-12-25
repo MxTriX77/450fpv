@@ -76,7 +76,8 @@ namespace Fpv450.Sim.Contact
     ///   push: along n for a hard face (F_n·t_c), along the axis for a carve (the tangential impulse × cot θ: the pitched face's
     ///   pressure). At a hard face past the tip (ContactSpec.StrikeLever, w27-pilot-flight 1.9c) r_c is where the face's force is: r_m for a
     ///   blade it stops, never inside the root, and r_tip for one that slides over it; its push is held to the one whose friction at r_c
-    ///   is ΔL, and the reaction is what leaves the body no moment about the rotor's axis. A broken piece leaves with its own momentum: the rotor's J falls by its share at the next step
+    ///   is ΔL, and the reaction is what leaves the body no moment about the rotor's axis. A broken piece leaves with its own
+    ///   momentum: the rotor's J falls by its share at the next step
     ///   (Propulsion.Rebuild) and its speed does not, so its kinetic energy is not taken twice.
     /// - The step's strikes go to FlightState.BladeStrikes (kind Shape) and the log (BladeStrike, BladeDamaged, RotorJammed);
     ///   the damaged rotors are rebuilt, so their coefficients change from the next step.
@@ -163,8 +164,8 @@ namespace Fpv450.Sim.Contact
         /// blade); for a carve, the body's velocity at its centroid and the blade's direction of motion (world), its speed
         /// through the face over its own (Ratio) and its attack there (rad), and in soil the stones it was expected to meet, λ;
         /// Stone for a stone the pass met (Radius where, Exit its diameter); in a groove, the soil carved (Volume, m³) and its strength
-        /// over the table's (Strength); LoadTime the seconds its load on the blade acts for (Breaks; +∞ held); Growth how many times e its push
-        /// along the span grows a blade's bow, at a wall that stopped it (past ContactSpec.FoldGrowth it folds; 0 for any other).</summary>
+        /// over the table's (Strength); LoadTime the seconds its load on the blade acts for (Breaks; +∞ held); Growth G where a wall
+        /// stopped the blade: its push along the span grows the blade's bow e^G times (past ContactSpec.FoldGrowth it folds; 0 elsewhere).</summary>
         public struct PassRecord
         {
             public int Corner, Blade;
