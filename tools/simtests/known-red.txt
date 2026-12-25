@@ -99,7 +99,8 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # low hubs 4 mm up; no blade bears a load at rest). Dirt packs the left bells' gaps before they start (2.43 N.m of drag against the
 # start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
 # passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
-# unprotected ESC they stalled at full drive and burnt.
+# unprotected ESC they stalled at full drive and burnt. Still red on 1.6d's groove: the right rotors make 2-3 passes where they made
+# those 4,613, then their gaps pack and hold them.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
 # The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
