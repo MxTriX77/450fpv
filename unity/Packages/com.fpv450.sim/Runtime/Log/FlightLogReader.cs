@@ -32,7 +32,8 @@ namespace Fpv450.Sim.Log
     /// to its last whole block: Next then returns false with CutAt at the first byte it could not use and CutReason
     /// saying why. A log closed properly ends with its close block (format 73: Closing) and its end block (Complete, End). A
     /// block kind this build does not know is skipped by its length. The header must be whole and of this format version, of
-    /// format 74 (LogFormat.Format74, its step record without the packs' pairs and temperatures, Model123StepSize bytes), of
+    /// format 75 (LogFormat.Format75, its step record without the ESCs' modes, Model124StepSize bytes), of
+    /// format 74 (LogFormat.Format74, its step record without the packs' pairs and temperatures as well, Model123StepSize bytes), of
     /// format 73 (LogFormat.Format73, its step record without the loop's terms as well, Model112StepSize bytes), of format 72
     /// (LogFormat.Format72, without the host state and the close block as well) or of format 69 (LogFormat.Format69, its end
     /// block without the step times as well), or the constructor throws FlightLogException.
@@ -110,6 +111,7 @@ namespace Fpv450.Sim.Log
                 ushort kind = BinaryPrimitives.ReadUInt16LittleEndian(_head);
                 int length = BinaryPrimitives.ReadUInt16LittleEndian(_head.AsSpan(2));
                 int expected = kind == LogFormat.StepBlock ? (Header.FormatVersion == LogFormat.Version ? LogFormat.StepSize
+                        : Header.FormatVersion == LogFormat.Format75 ? LogFormat.Model124StepSize
                         : Header.FormatVersion == LogFormat.Format74 ? LogFormat.Model123StepSize : LogFormat.Model112StepSize)
                     : kind == LogFormat.EventBlock ? LogFormat.EventSize
                     : kind == LogFormat.EndBlock ? (Header.FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndSize : LogFormat.EndSize)
@@ -131,8 +133,8 @@ namespace Fpv450.Sim.Log
                     Complete = true;
                     return false;
                 }
-                // Format 73's close block (74's and 75's too), taken here like the end block; an older log's kind 5 is not this one, and is skipped.
-                if (kind == LogFormat.CloseBlock && (Header.FormatVersion == LogFormat.Version || Header.FormatVersion == LogFormat.Format74
+                // Format 73's close block (and every later format's), taken here like the end block; an older log's kind 5 is not this one, and is skipped.
+                if (kind == LogFormat.CloseBlock && (Header.FormatVersion == LogFormat.Version || Header.FormatVersion == LogFormat.Format75 || Header.FormatVersion == LogFormat.Format74
                     || Header.FormatVersion == LogFormat.Format73))
                 {
                     try
@@ -540,6 +542,13 @@ namespace Fpv450.Sim.Log
                     return e.A > 0
                         ? "ESC " + CornerName(e.Index) + " holds its motor at its " + G(e.B) + " A current limit, taking " + G(e.A * 100) + " % of its duty"
                         : "ESC " + CornerName(e.Index) + " lets go of its " + G(e.B) + " A current limit";
+                case EventKind.EscLost:
+                {
+                    string esc = "ESC " + CornerName((byte)(e.Index & 0x0F)), drew = ", drawing " + G(e.B) + " A of a command of " + G(e.C * 100) + " %";
+                    return (EscLoss)(e.Index >> 4) == EscLoss.Stopped ? esc + " STOPPED until a disarm, after " + G(e.A) + " failed starts"
+                        : esc + ((EscLoss)(e.Index >> 4) == EscLoss.Run ? " lost its running rotor" : "'s start failed: its rotor does not turn") + drew
+                          + "; failed starts in a row " + G(e.A);
+                }
                 case EventKind.VortexRingEntered:
                 case EventKind.VortexRingLeft:
                     return "rotor " + CornerName(e.Index) + (e.Kind == EventKind.VortexRingEntered ? " enters" : " leaves") + " its vortex ring at eta "

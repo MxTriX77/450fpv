@@ -762,6 +762,27 @@ namespace Fpv450.Sim.Tests
         /// powered, rain, storm, contact, range and tether pins still red there until w26-contact-step 1.12 re-records them, the tumble
         /// its pin). CellModelTests.APackWithoutTheBlockFliesModel123's.</summary>
         public const int Model123Layout = LogFormat.Model123StepSize;
+
+        /// <summary>Model 124's record (format 75, w27-pilot-flight 1.6a: the record before the ESCs' modes), over which a golden flown on
+        /// model 124's ESC (Model124Esc) keeps model 124's bits: its cells and all before them on.</summary>
+        public const int Model124Layout = LogFormat.Model124StepSize;
+
+        /// <summary>Each golden of the line at 83ebe4f4 (model 124) over its whole 3656-byte record, its own run there (flightbench --golden
+        /// on that commit; the storm's by a temporary probe): what model 124's ESC (Model124Esc) must fly on this build, bit for bit
+        /// (GoldenFlightTests.OnModel124sEscEachGoldenIsModel124s). The current pins stay held for w26-contact-step 1.12's re-record.
+        /// Audited case by case on model 125, each off its model-124 run from its first armed step by the ESC's start (0.1 s with every
+        /// FET off, then 15 electrical revolutions at no more than 2 % of duty) and nothing else, since with the switch each is that run:
+        /// - contact, tether (0xC1876A0E93BB5FC3, 0xEA55504CF2105158): the last rotor passes the idle 0.649 s after the arm (0.015 s: the
+        ///   script throttles up at once) and the drone has risen 0.1 m at 0.926 s (0.284 s); at most 0.90 m and 1.4° apart; the same rest.
+        /// - range (0x74742654F7BB31E0): the same start, 0.1 m at 0.870 s (0.272 s); at most 0.88 m and 1.7° apart; the same rest.
+        /// - powered, rain, storm (0xCE0C271CD886FC35, 0x2DA204C704C958E1, 0x37D943A8B10464F0): armed in free fall 300 m up; the idle 0.697,
+        ///   0.648 and 0.694 s after the arm (0.215, 0.200, 0.211). Until the rotors run nothing holds the attitude, so the wind tips the
+        ///   drone (18° at 0.75 s in Windy, 51° in the storm, under 1.3° before), the rate loop keeps what is left (11° and 25° at 2 s),
+        ///   and the open-loop sticks fly from there: at most 20.4, 3.1 and 51.6 m apart, ending 18.9 m higher, 0.8 m and 39.1 m lower.
+        /// The tumble flies no rotor and keeps its run.</summary>
+        public const ulong Model124PoweredHash = 0x9B2B2991D4ECB1EDUL, Model124RainPoweredHash = 0xAE2DD7FA6D6842AEUL,
+            Model124StormPoweredHash = 0xDE0B2C4E8C6193D0UL, Model124ContactHash = 0x52074444291577DAUL, Model124RangeHash = 0x1A4308A4401EA570UL,
+            Model124TetherHash = 0x6E923D3AFD46711CUL, Model124TumbleHash = 0xAF4D3382040338A4UL;
         public const ulong Model123PoweredHash = 0x83D4FBE08CF91C8BUL, Model123RainPoweredHash = 0x03E063F2C9A2F37BUL,
             Model123StormPoweredHash = 0x251F65EB5E2F2F30UL, Model123ContactHash = 0xCA830198DE266F1BUL, Model123RangeHash = 0x1710359EA6594CF8UL,
             Model123TetherHash = 0x8636735A180A4F15UL, Model123TumbleHash = 0xE6371B241EB68F24UL;
@@ -2458,6 +2479,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
@@ -2715,6 +2737,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2815,6 +2838,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             OnePass(setup, onePass, layout);
             Edgewise(setup, edgewise, layout, airmode);
             WakeLevel(setup, wakeLevel, ownWake, layout, airmode, edgewise == false);
@@ -2905,6 +2929,7 @@ namespace Fpv450.Sim.Tests
             if (layout < Model112Layout) CleanSensors(setup);
             Model112Gyro(setup, layout);
             Model123Packs(setup, layout);
+            Model124Esc(setup, layout);
             Model119Plant(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
@@ -3143,12 +3168,29 @@ namespace Fpv450.Sim.Tests
             if (layout < Model123Layout) setup.Gyro = null;
         }
 
-        /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of LogFormat.StepSize
+        /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of LogFormat.StepSize (Model124Layout and
+        /// every older one) flies it (WithModel124sEsc), so each kept audit stays bit for bit; the current pins fly the firmware's rules.</summary>
+        public static void Model124Esc(FlightSetup setup, int layout)
+        {
+            if (layout < LogFormat.StepSize) WithModel124sEsc(setup);
+        }
+
+        /// <summary>The setup's ESCs as model 124 flew them: no power rules (PropulsionSpec.Esc null), and drone.json's disarm rule then,
+        /// BLHeli_S's, where D-183 has Bluejay's.</summary>
+        public static void WithModel124sEsc(FlightSetup setup)
+        {
+            if (setup.Propulsion == null) return;
+            setup.Propulsion.Esc = null;
+            for (int i = 0; i < 4; i++)
+                if (setup.Propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) setup.Propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
+        }
+
+        /// <summary>Model 123's packs (w26-air-and-battery 1.2): every golden flown over a record short of Model124Layout
         /// (Model123Layout and every older one) flies its packs without their cell blocks (DronePack.Cell null: n_s·OCV behind
         /// n_s·R/n_p), so each kept audit stays bit for bit; the current pins fly drone.json's cells over the whole record.</summary>
         public static void Model123Packs(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize) WithoutTheCells(setup);
+            if (layout < Model124Layout) WithoutTheCells(setup);
         }
 
         /// <summary>The setup's packs without their cell blocks (model 123's packs): a pack without the block flies model 123's lines.</summary>

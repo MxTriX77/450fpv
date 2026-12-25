@@ -332,13 +332,22 @@ namespace Fpv450.Sim.Log
         ///    whole and FlightSetup.StartPackTemperature; written only for packs with the block). The events, the end block, the close
         ///    block and every other header entry are 74's, so this build still reads and replays a format-74 log over its 3608-byte
         ///    record (Format74StepFields, Model123StepSize), and a format-73, 72 or 69 one over its 3536 bytes.
+        /// 76: w27-pilot-flight 1.6a, the ESCs' firmware (model 125, on 75; assigned by the orchestrator): after 75's 3656 bytes each
+        ///    ESC's mode and failed starts, a byte a corner (esc_mode, StepTrace.EscMode; 8 bytes with the pad, 3664 in all; zero
+        ///    without a firmware), the header's ESC entry (tag 49: EscFirmware's values, EscFieldsLogged; written only for a
+        ///    propulsion with one, and a log without it flew model 124's unprotected ESC), and the event EscLost (45). The end block,
+        ///    the close block and every other header entry are 75's, so this build still reads and replays a format-75 log over its
+        ///    3656-byte record (Format75StepFields, Model124StepSize), and the older ones over theirs.
         /// </summary>
-        public const int Version = 75;
+        public const int Version = 76;
 
-        /// <summary>The format before the packs' cells, read as well (its record the first Model123StepSize bytes of 75's).</summary>
+        /// <summary>The format before the ESCs' firmware, read as well (its record the first Model124StepSize bytes of 76's).</summary>
+        public const int Format75 = 75;
+
+        /// <summary>The format before the packs' cells, read as well (its record the first Model123StepSize bytes of 76's).</summary>
         public const int Format74 = 74;
 
-        /// <summary>The format before the loop's terms, read as well (its record the first Model112StepSize bytes of 75's).</summary>
+        /// <summary>The format before the loop's terms, read as well (its record the first Model112StepSize bytes of 76's).</summary>
         public const int Format73 = 73;
 
         /// <summary>The format before the host state and the phases, read as well (73's layouts; no host state entry, no close block).</summary>
@@ -1244,8 +1253,18 @@ namespace Fpv450.Sim.Log
         ///    the air's) starts it. Design 2.4's provisional numbers until task 1.3. The state (6 doubles) is in the record (format
         ///    75) and the cell blocks in the header's battery entry (48); packs without the block fly 123's n_s·OCV behind n_s·R/n_p
         ///    bit for bit (CellModelTests.APackWithoutTheBlockFliesModel123), and every powered golden on drone.json moves.
+        /// 125: the ESC flies its firmware's power rules (w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md section 3,
+        ///    D-183, on 124). With PropulsionSpec.Esc (EscFirmware, by drone.json's esc_disarm: Bluejay 0.21's defaults, was
+        ///    BLHeli_S's disarm alone) each ESC's duty is min(command, its mode's limit): a start of 24 commutations and 12
+        ///    electrical revolutions at no more than 5 of 255 (counted as the rotor turns, or blind on the firmware's timers), then
+        ///    at most 9 x (255 div Comm_Period4x_H) of 255, full from 4961 rpm. A running rotor that stops, or a start that never
+        ///    turns it, has 0.1 s with every FET off and a new start; 3 failed starts stop its ESC until a disarm. Model 124 drove
+        ///    any rotor at the controller's duty: 89 A into a stalled motor for good, and full duty from the idle. BLHeli_S 16.7's
+        ///    values are the other family's. The mode a rotor is in the record (format 76), EscLost (45) each loss, the firmware's
+        ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies 124's ESC bit for bit, and every powered golden
+        ///    moves from its first armed step.
         /// </summary>
-        public const int ModelVersion = 124;
+        public const int ModelVersion = 125;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1275,8 +1294,12 @@ namespace Fpv450.Sim.Log
         /// deflections (p7f-damage 1.3b), then the motors' bells (1.5), then the shafts and the bearings (1.6), then the motors'
         /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
         /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2), then the packs' pairs and temperatures
-        /// (w26-air-and-battery 1.2).</summary>
-        public const int StepSize = 3656, EventSize = 72, EndSize = 96;
+        /// (w26-air-and-battery 1.2), then the ESCs' modes (w27-pilot-flight 1.6a).</summary>
+        public const int StepSize = 3664, EventSize = 72, EndSize = 96;
+
+        /// <summary>The record before the ESCs' modes (model 124's, format 75: through the packs' temperatures), over which a flight
+        /// without a firmware (PropulsionSpec.Esc null) keeps model 124's bits, and a format-75 log's whole record.</summary>
+        public const int Model124StepSize = 3656;
 
         /// <summary>The record before the packs' cells (models 113–123's, format 74: through the loop's terms), over which a flight
         /// on packs without the cell block keeps model 121's bits, and a format-74 log's whole record.</summary>
@@ -1358,6 +1381,7 @@ namespace Fpv450.Sim.Log
                 "WindingTemperature", "StatorTemperature", "HeatKtChange", "DirtMass", "DirtDrag", "MotorState",
                 "ArmLoad", "GyroPeak",
                 "PTerm", "DTerm", "FTerm",
+                "EscMode",
                 "Loose", // the side record's (LooseBlock)
             };
         public static readonly string[] TetherTraceFieldsLogged =
@@ -1369,6 +1393,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
+        public static readonly LogField[] Format75StepFields = BuildStepFields(Model124StepSize);
         public static readonly LogField[] Format74StepFields = BuildStepFields(Model123StepSize);
         public static readonly LogField[] Format73StepFields = BuildStepFields(Model112StepSize);
         public static readonly LogField[] EventFields = BuildEventFields();
@@ -1388,7 +1413,8 @@ namespace Fpv450.Sim.Log
         }
 
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
-        // (Model123StepSize, without the packs' cells) or this format's (StepSize).
+        // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the ESCs' modes) or this format's
+        // (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1583,6 +1609,11 @@ namespace Fpv450.Sim.Log
             b.Add("pack_pair_slow1", "V a cell", LogFieldType.F64);
             b.Add("pack_temperature0", "degC, the pack's cells' mean", LogFieldType.F64);
             b.Add("pack_temperature1", "degC", LogFieldType.F64);
+            if (size == Model124StepSize) return b.Done(Model124StepSize);
+            // The ESCs' firmware (w27-pilot-flight 1.6a): zero without one.
+            foreach (string c in CornerNames)
+                b.Add("esc_mode." + c, "low 4 bits: 0 off, 1 startup, 2 initial run, 3 run, 4 pause after a stall, 5 stopped until a disarm; high 4: its failed starts in a row", LogFieldType.U8);
+            b.Add("esc.reserved", "zero", LogFieldType.Pad, 4);
             return b.Done(StepSize);
         }
 
@@ -1815,13 +1846,15 @@ namespace Fpv450.Sim.Log
             w.F64(s.PackPairSlow1);
             w.F64(s.PackTemperature0);
             w.F64(s.PackTemperature1);
+            for (int c = 0; c < 4; c++) w.U8((byte)(t.EscMode >> (8 * c)));
+            w.Zero(4);
         }
 
-        /// <summary>A step record of StepSize bytes, a format-74 one of Model123StepSize (its packs' cells stay zero), or a format-73, 72
-        /// or 69 one of Model112StepSize (its loop's terms stay zero too).</summary>
+        /// <summary>A step record of StepSize bytes, a format-75 one of Model124StepSize (its ESCs' modes stay zero), a format-74 one of
+        /// Model123StepSize (its packs' cells too), or a format-73, 72 or 69 one of Model112StepSize (its loop's terms too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model124StepSize ? Model124StepSize : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
             k = default;
@@ -1996,6 +2029,9 @@ namespace Fpv450.Sim.Log
             s.PackPairSlow1 = r.F64();
             s.PackTemperature0 = r.F64();
             s.PackTemperature1 = r.F64();
+            if (size == Model124StepSize) return;
+            for (int c = 0; c < 4; c++) t.EscMode |= (uint)r.U8() << (8 * c);
+            r.Skip(4);
         }
 
         /// <summary>The stick sample of a step record, without decoding the rest.</summary>

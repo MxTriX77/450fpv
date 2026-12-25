@@ -387,14 +387,16 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 75, ModelVersion 124 ----
+        // ---- the pins: LogFormat.Version 76, ModelVersion 125 ----
+        // Format 76 (w27-pilot-flight 1.6a, model 125), audited: the step record gains each ESC's mode (EscMode, 8 bytes with the pad,
+        // 3660 to 3668), named in the roster, and the new event EscLost its row; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
         // the fields the filler gives a value: a field added to a block's structs is named until it is listed here, so a format step's
         // re-record shows its new fields by name. The close block's pin is the 10 MHz clock's. PinnedFormat is no const: compared with
         // LogFormat.Version, a const's branch is dropped code.
-        static readonly int PinnedFormat = 75;
+        static readonly int PinnedFormat = 76;
 
         static readonly string[] Roster =
         {
@@ -419,7 +421,7 @@ namespace Fpv450.Sim.Tests
             "StepTrace: GroundDistance CeilingDistance InterferenceInflow Tether LegState LegSet LegStiffnessFactor LegMoment",
             "StepTrace: CornerState LegSideGive LegLean LegJaw SkidFold BladeLoad0 BladeLoad1 BladeBend0 BladeBend1 BellScrape BellRub",
             "StepTrace: BellKtChange ShaftBendP ShaftBendQ BearingDrag BallPassOuter WindingTemperature StatorTemperature HeatKtChange",
-            "StepTrace: DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm Loose",
+            "StepTrace: DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm EscMode Loose",
             "Corners3: RearRight FrontRight RearLeft FrontLeft",
             "TetherTrace: PaidOut PayoutSpeed PayoutTension ExitTension LipAngle Irregularity Force Moment Nodes Trail Flags Corrections",
             "FlightEvent: Kind Part Index Object Shape Material Surface Point A B C",
@@ -433,7 +435,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 3660, 0xA025093FAEE4A5EAUL),
+            new Pin("step", 3668, 0x4FBCC49C1B258C91UL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),
@@ -477,6 +479,7 @@ namespace Fpv450.Sim.Tests
             new Pin("event TipPloughed", 76, 0x3A728102F801EF90UL),
             new Pin("event Liftoff", 76, 0x75E883D23A58B379UL),
             new Pin("event SetDown", 76, 0xAA73B846F5754B86UL),
+            new Pin("event EscLost", 76, 0x47F7FF81769F8CDFUL),
             new Pin("end", 100, 0x487922D88B4C422EUL),
             new Pin("close", 953, 0x2DBFECE102DBF33AUL),
         };
