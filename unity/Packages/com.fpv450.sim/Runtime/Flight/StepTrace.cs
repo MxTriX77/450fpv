@@ -137,6 +137,11 @@ namespace Fpv450.Sim.Flight
         /// FTerm; w26-pid-wobble 1.2): with the state's ITerm, the PID sum that made RotorCommand. 0 without propulsion.</summary>
         public Control.Axes3 PTerm, DTerm, FTerm;
 
+        /// <summary>Each ESC after the step (w27-pilot-flight 1.6a, Propulsion.EscModes), a byte a corner, rear right in the low byte: its
+        /// mode (Flight.EscMode, the low 4 bits) and its failed starts in a row (the high 4). 0 without a firmware's rules
+        /// (PropulsionSpec.Esc null).</summary>
+        public uint EscMode;
+
         /// <summary>The flight's loose pieces (p7g-legs 1.3, design 4), or null: logged in the side record at 50 Hz
         /// (LogFormat.LooseBlock), never in the step record.</summary>
         public Contact.LoosePieces Loose;
@@ -285,9 +290,9 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>
         /// Index's motor was held at rest by its drag under drive, the ESC's drive into the stalled winding at its duty within the
-        /// motor's added drag (a bind, design 8, D-073), or let go (A 0). A: the added drag, N·m; B: the drive's torque Kt·i, N·m;
-        /// C: what BLHeli_S's low-rpm protection would let the ESC drive there, its floor Pwm_Limit_Beg (25 of 255 at the default
-        /// startup power) as Kt·d·V/R, N·m (derived, not flown).
+        /// motor's added drag (a bind, design 8, D-073), or let go (A 0; with the firmware's rules, w27-pilot-flight 1.6a, also as its
+        /// ESC's start gives up). A: the added drag, N·m; B: the drive's torque Kt·i, N·m; C: the most its firmware's start drives
+        /// there, Propulsion.StartDuty as Kt·d·V/R, N·m (model 124's ESC, without the rules: BLHeli_S's 25 of 255, not flown).
         /// </summary>
         MotorBound = 22,
 
@@ -451,7 +456,19 @@ namespace Fpv450.Sim.Flight
         /// the rest); C: for 2 the other shapes' load, N, for 3 the settle's time to rest, s (−1 never).
         /// </summary>
         SetDown = 44,
+
+        /// <summary>
+        /// An ESC lost its motor under drive (w27-pilot-flight 1.6a, Propulsion with PropulsionSpec.Esc). Index the corner (low 4
+        /// bits) and what (high 4, EscLoss): a running rotor stopped or fell under the run loop's minimum speed, so its power goes
+        /// off and it starts again; a start failed, its rotor never turning a commutation; or the ESC stopped until a disarm, after
+        /// the failed starts its firmware allows (its own event, after the last loss's). A: its failed starts in a row; B: its
+        /// motor's current as it was lost, A; C: the duty the controller asked for, 0–1.
+        /// </summary>
+        EscLost = 45,
     }
+
+    /// <summary>What an EscLost event says of its ESC (Index's high 4 bits).</summary>
+    public enum EscLoss : byte { Run = 0, Start = 1, Stopped = 2 }
 
     /// <summary>A blade pass's mode (BladeStrike's and BladeDamaged's Index, high 4 bits; p7f-damage design 5).</summary>
     public enum StrikeMode : byte

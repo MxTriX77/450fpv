@@ -234,7 +234,8 @@ namespace Fpv450.Sim.Tests
                 };
                 if (powered)
                 {
-                    setup.Propulsion = _spec.BuildPropulsion();
+                    // An approach begun in the air. The switch first: it gives drone.json's Bluejay model 126's rule, never a rule the touch names.
+                    setup.Propulsion = CrosswindScenario.PromptStartOnTheUnprotectedEsc(_spec.BuildPropulsion());
                     if (_t.Esc != null)
                         for (int i = 0; i < 4; i++) setup.Propulsion.Motors[i].EscDisarm = _t.Esc.Value;
                     setup.Aero = _spec.BuildAero();

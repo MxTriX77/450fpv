@@ -36,15 +36,16 @@ namespace Fpv450.Sim.Tests
         }
 
         internal static FlightCore Core(MassModel mass, double charge, Quat attitude = default, Double3 velocity = default, PropulsionSpec propulsion = null,
-            FcSettings? settings = null, AirframeModesSpec modes = null)
+            FcSettings? settings = null, AirframeModesSpec modes = null, bool flownEsc = false)
         {
             if (attitude.W == 0 && attitude.X == 0 && attitude.Y == 0 && attitude.Z == 0) attitude = Quat.Identity;
-            return new FlightCore(new FlightSetup
+            var setup = new FlightSetup
             {
                 Seed = 1, World = FlightWorld.Floor(), Mass = mass, Propulsion = propulsion ?? Drone.BuildPropulsion(),
                 StartPosition = new Double3(0, 500, 0), StartAttitude = attitude, StartVelocity = velocity, StartPackCharge = charge,
                 Settings = settings ?? FcSettings.Default, Modes = modes,
-            });
+            };
+            return new FlightCore(flownEsc ? setup : CrosswindScenario.PromptStartOnTheUnprotectedEsc(setup)); // 500 m up; flownEsc: EscProtectionTests', the start itself
         }
 
         // An ESC with current protection (BLHeli_32's, AM32's), A: p6-flight-core 1.5's policy at the motor's 40 A, model
@@ -638,14 +639,14 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void BelowItsMinimumSpeedTheEscLetsTheMotorCoast()
         {
-            // BLHeli_S leaves its run loop past a 32 ms commutation period (about 1220 eRPM; Bluejay about 1330) and turns
+            // Both firmwares leave their run loop under 1,302 eRPM (EscFirmware.RunMinimumErpm, their register's 0xF0) and turn
             // every FET off: from there only the bearings, iron and prop slow the rotor. So the speed's fall below the minimum
             // is the friction's Kt·I0 (plus the prop's small drag), not the short's.
             DroneMotor m = Drone.Motors[0];
             double ke = 60 / (2 * Math.PI * m.Kv), friction = ke * m.NoLoadCurrent / m.RotorInertia;
-            foreach ((EscDisarm rule, double erpm) in new[] { (EscDisarm.BlheliS, 1220.0), (EscDisarm.Bluejay, 1330.0) })
+            foreach (EscDisarm rule in new[] { EscDisarm.BlheliS, EscDisarm.Bluejay })
             {
-                double exit = erpm / (m.MagnetPoles / 2) * 2 * Math.PI / 60;
+                double exit = 1302.08 / (m.MagnetPoles / 2) * 2 * Math.PI / 60;
                 (List<double> w, _) = Disarm(rule, 600);
                 int k = FirstBelow(w, exit);
                 Assert.That(k, Is.GreaterThan(0), $"{rule} reaches its minimum speed");
@@ -706,7 +707,7 @@ namespace Fpv450.Sim.Tests
         public void WithBrakeOnStopOffADisarmedMotorFreewheelsPastItsRunLoop()
         {
             // D-086 (the pilot: brake on stop is off). BLHeli_S 16.7 with Pgm_Brake_On_Stop 0, published: past its run loop
-            // (run6_brake_done: a commutation period over 32 ms, about 1220 eRPM) run_to_wait_for_power_on calls switch_power_off
+            // (run6_brake_done: under 1,302 eRPM) run_to_wait_for_power_on calls switch_power_off
             // and turns on its com FETs only under Pgm_Brake_On_Stop; wait_for_power_on turns no FET on. So a disarmed rotor the
             // air spins again freewheels: friction and drag alone, as model 38's Freewheel, bit for bit (the ESC stays off until armed
             // again: it starts a motor only on power on). Brake on stop (the compared

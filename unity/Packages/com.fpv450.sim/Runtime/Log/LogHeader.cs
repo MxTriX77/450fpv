@@ -269,7 +269,15 @@ namespace Fpv450.Sim.Log
             { "Name", "Kind", "Material", "Mass", "Position", "Size", "Diameter", "Length", "Axis" };
 
         /// <summary>The propulsion's fields the header records, checked against the structs by the suite.</summary>
-        public static readonly string[] PropulsionFieldsLogged = { "Motors", "Props", "Packs", "Rotor" };
+        public static readonly string[] PropulsionFieldsLogged = { "Motors", "Props", "Packs", "Rotor", "Esc" }; // Esc in its own entry (TagEsc)
+
+        /// <summary>The ESCs' firmware's fields the header records (TagEsc, w27-pilot-flight 1.6a), checked against EscFirmware by the
+        /// suite.</summary>
+        public static readonly string[] EscFieldsLogged =
+        {
+            "StartLimit", "RunSlope", "InitialNumerator", "InitialSlope", "StartRamp", "StartupCommutations", "InitialCommutations",
+            "StartupTimeout", "InitialTimeout", "RunTimeout", "MinimumErpm", "FailedStarts", "CountsLostRuns", "RestartPause", "ArmPause",
+        };
 
         /// <summary>The props' blades as elements' fields the header records (format 23, p7f-damage 1.2), checked against
         /// DamagedRotorSpec by the suite; its Blade with BladeFieldsLogged.</summary>
@@ -492,6 +500,9 @@ namespace Fpv450.Sim.Log
         /// packs with the block. A log without it flew packs without cells.</summary>
         public double StartPackTemperature = double.NaN;
         const ushort TagBattery = 48;
+
+        // w27-pilot-flight 1.6a: the ESCs' firmware while it drives (PropulsionSpec.Esc).
+        const ushort TagEsc = 49;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1805,6 +1816,28 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.WindingHotSpotMin);
                 e.Write(Contacts.WindingHotSpotMax);
             });
+            // The ESCs' firmware since w27-pilot-flight 1.6a (model 127, format 77), an entry of its own written only for a propulsion
+            // with one: its values in EscFieldsLogged's order. A log without it flew the unprotected ESC of models to 126 (PropulsionSpec.Esc null).
+            if (Propulsion != null && Propulsion.Esc != null)
+                Entry(w, TagEsc, e =>
+                {
+                    EscFirmware f = Propulsion.Esc;
+                    e.Write(f.StartLimit);
+                    e.Write(f.RunSlope);
+                    e.Write(f.InitialNumerator);
+                    e.Write(f.InitialSlope);
+                    e.Write(f.StartRamp);
+                    e.Write(f.StartupCommutations);
+                    e.Write(f.InitialCommutations);
+                    e.Write(f.StartupTimeout);
+                    e.Write(f.InitialTimeout);
+                    e.Write(f.RunTimeout);
+                    e.Write(f.MinimumErpm);
+                    e.Write(f.FailedStarts);
+                    e.Write(f.CountsLostRuns);
+                    e.Write(f.RestartPause);
+                    e.Write(f.ArmPause);
+                });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -1839,9 +1872,9 @@ namespace Fpv450.Sim.Log
                     throw new FlightLogException("not a flight log (no FPV450LG magic)");
             uint version = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(8));
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(prologue.AsSpan(12));
-            if (version != LogFormat.Version && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
+            if (version != LogFormat.Version && version != LogFormat.Format76 && version != LogFormat.Format75 && version != LogFormat.Format74 && version != LogFormat.Format73 && version != LogFormat.Format72
                 && version != LogFormat.Format69)
-                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
+                throw new FlightLogException("the log's format is version " + version + "; this build reads versions " + LogFormat.Format76 + ", " + LogFormat.Format75 + ", " + LogFormat.Format74 + ", "
                     + LogFormat.Format73 + ", " + LogFormat.Format72 + " and " + LogFormat.Format69 + ", and its own " + LogFormat.Version);
             if (length > 64u << 20)
                 throw new FlightLogException("the header's length (" + length + " bytes) is not plausible");
@@ -2067,6 +2100,16 @@ namespace Fpv450.Sim.Log
                     case TagPasses:
                         sawPasses = true;
                         ContactsInOnePass = r.ReadBoolean();
+                        break;
+                    case TagEsc:
+                        if (Propulsion == null) throw new FlightLogException("the header's ESC entry comes without its propulsion");
+                        Propulsion.Esc = new EscFirmware
+                        {
+                            StartLimit = r.ReadInt32(), RunSlope = r.ReadInt32(), InitialNumerator = r.ReadInt32(), InitialSlope = r.ReadInt32(),
+                            StartRamp = r.ReadInt32(), StartupCommutations = r.ReadInt32(), InitialCommutations = r.ReadInt32(),
+                            StartupTimeout = r.ReadDouble(), InitialTimeout = r.ReadDouble(), RunTimeout = r.ReadDouble(),
+                            MinimumErpm = r.ReadDouble(), FailedStarts = r.ReadInt32(), CountsLostRuns = r.ReadBoolean(), RestartPause = r.ReadDouble(), ArmPause = r.ReadDouble(),
+                        };
                         break;
                     case TagLayerFace:
                         sawLayerFace = true;
@@ -2969,13 +3012,14 @@ namespace Fpv450.Sim.Log
             return xs;
         }
 
-        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-75 or 74 log not
-        /// its step record (Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
+        /// <summary>True when a layout the log declares is not the one this build writes (field for field), or for a format-76, 75 or 74 log not
+        /// its step record (Format76StepFields, Format75StepFields, Format74StepFields), for a format-73, 72 or 69 log not theirs (Format73StepFields), and for a format-69 log
         /// not its end block.</summary>
         public bool LayoutsDiffer(out string which)
         {
             LogField[] end = FormatVersion == LogFormat.Format69 ? LogFormat.Format69EndFields : LogFormat.EndFields;
             LogField[] step = FormatVersion == LogFormat.Version ? LogFormat.StepFields
+                : FormatVersion == LogFormat.Format76 ? LogFormat.Format76StepFields
                 : FormatVersion == LogFormat.Format75 ? LogFormat.Format75StepFields
                 : FormatVersion == LogFormat.Format74 ? LogFormat.Format74StepFields : LogFormat.Format73StepFields;
             which = Differs(StepFields, step) ? "step" : Differs(EventFields, LogFormat.EventFields) ? "event"

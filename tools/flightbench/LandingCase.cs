@@ -88,9 +88,9 @@ namespace Fpv450.FlightBench
                         Row($"    the caught skid at {roll}°, {descent} m/s down", Math.Abs(fd / mech - 1) < 0.01 && Math.Abs(fc / mech - 1) < 0.15,
                             $"on dead legs {fd:F3}, on the legs {fc:F3}, against {mech:F3}");
                 }
-            // The disarmed column by the ESC's rule on Betaflight's DShot 0 (p6-flight-core 1.6c, EscDisarm): drone.json's
-            // BLHeli_S with brake on stop off (D-086: the firmware's damped light brakes in its run loop, then every FET off),
-            // model 38's freewheel (the known-wrong) and the compared variants (brake on stop on; Bluejay).
+            // The disarmed column by the ESC's rule on Betaflight's DShot 0 (p6-flight-core 1.6c, EscDisarm): drone.json's Bluejay
+            // (D-183) with brake on stop off (D-086: the firmware's damped light brakes in its run loop, then every FET off),
+            // model 38's freewheel (the known-wrong) and the compared variants (BLHeli_S, drone.json's to model 124; brake on stop on).
             var rules = new[] { EscDisarm.Freewheel, EscDisarm.BlheliS, EscDisarm.BlheliSBrakeOnStop, EscDisarm.Bluejay, EscDisarm.BluejayBrakeOnStop };
             Console.WriteLine("  disarmed at the touch, by the ESC's rule: the lowest lateral speed (m/s) that tips the drone over");
             Console.WriteLine("    roll  descent | freewheel (38) | blheli_s | blheli_s, brake on stop | bluejay | bluejay, brake on stop");

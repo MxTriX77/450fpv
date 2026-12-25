@@ -42,7 +42,7 @@ Each rotor SHALL follow its command through an ESC filter and the motor's first-
 
 #### Scenario: A disarm brakes the motors
 - **WHEN** every motor runs at the hover's duty and the drone is disarmed
-- **THEN** each rotor slows as the shorted DC motor (J·ω̇ = −Ke²/R·ω − Kt·I0 − Q) to within 1.5 ms at half and a tenth of its speed, the packs supply no current while it brakes, the rotor coasts on its friction once below the firmware's minimum speed (about 1220 eRPM for BLHeli_S, 1330 for Bluejay), and the freewheeling ESC of model 38 (the known-wrong) keeps half its speed for more than 1.5 times as long
+- **THEN** each rotor slows as the shorted DC motor (J·ω̇ = −Ke²/R·ω − Kt·I0 − Q) to within 1.5 ms at half and a tenth of its speed, the packs supply no current while it brakes, the rotor coasts on its friction once below the firmware's minimum speed (1302 eRPM on BLHeli_S and Bluejay), and the freewheeling ESC of model 38 (the known-wrong) keeps half its speed for more than 1.5 times as long
 
 #### Scenario: With brake on stop off a disarmed motor freewheels past its run loop
 - **WHEN** 400 ms after a disarm from the hover's duty (every ESC past its run loop) every rotor is spun to 300 rad/s, as the air spins a windmilling prop

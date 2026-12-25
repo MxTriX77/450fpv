@@ -623,7 +623,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "the two-blade sheet";
-            int At(bool old) => old ? GoldenFlights.Model124Layout : LogFormat.StepSize;
+            int At(bool old) => old ? GoldenFlights.Model124Layout : GoldenFlights.Model126Layout; // on model 126's ESC, so the sheet alone moves
             Audit("powered", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: At(old)), c),
                 GoldenFlights.Model124PoweredHash, null, sw, plant: true);
             Audit("rain", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
@@ -638,6 +638,75 @@ namespace Fpv450.Sim.Tests
                 layout: At(old)), c), GoldenFlights.Model124TetherHash, null, sw, plant: true);
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: GoldenFlights.Model124Layout), Is.EqualTo(GoldenFlights.Model124TumbleHash),
                 "tumble: model 124's, its body the same props");
+        }
+
+        // w27-pilot-flight 1.6a's audit (model 127, the ESC's firmware): on model 126's ESC (GoldenFlights.WithModel124sEsc: no power rules,
+        // BLHeli_S's disarm) each golden over model 126's record is the three-blade sheet's own run at 457cab5f, every record and event, so the
+        // firmware is the whole move; on it every powered golden leaves that run (the tumble flies no rotor and keeps it). Prints what
+        // the pilot would see move: when the last rotor passes 95 % of the idle's 1,094 rpm, when the drone has risen 0.1 m from its
+        // lowest, and how far apart the two fly.
+        [Test]
+        public void OnModel126sEscEachGoldenIsModel126s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const int at = GoldenFlights.Model126Layout, now = LogFormat.StepSize;
+            var goldens = new (string name, ulong line, Func<int, Action<byte[]>, ulong> fly)[]
+            {
+                ("powered", GoldenFlights.Model126PoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, layout: layout, onRecord: keep)),
+                ("rain", GoldenFlights.Model126RainPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: layout, onRecord: keep)),
+                ("storm", GoldenFlights.Model126StormPoweredHash, (layout, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: layout, onRecord: keep)),
+                ("contact", GoldenFlights.Model126ContactHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, layout: layout, onRecord: keep)),
+                ("range", GoldenFlights.Model126RangeHash, (layout, keep) => GoldenFlights.FlyRange(spec, out _, layout: layout, onRecord: keep)),
+                ("tether", GoldenFlights.Model126TetherHash, (layout, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: layout, onRecord: keep)),
+            };
+            Clauses.All(c =>
+            {
+                foreach ((string name, ulong line, Func<int, Action<byte[]>, ulong> fly) in goldens)
+                {
+                    var before = new System.Collections.Generic.List<FlightState>();
+                    var after = new System.Collections.Generic.List<FlightState>();
+                    Action<byte[]> Keep(System.Collections.Generic.List<FlightState> into) => r =>
+                    {
+                        LogFormat.DecodeStep(r, out FlightState s, out _, out _);
+                        into.Add(s);
+                    };
+                    ulong old = fly(at, Keep(before)), flown = fly(now, Keep(after));
+                    TestContext.Out.WriteLine($"{name}: 0x{old:X16} on model 126's ESC, 0x{flown:X16} on its firmware. {Moved(before, after)}");
+                    c.That(old, Is.EqualTo(line), name + " on model 126's ESC is 126's run");
+                    c.That(flown, Is.Not.EqualTo(old), name + " moves with the firmware");
+                }
+                c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model126TumbleHash), "the tumble (no rotor) is 126's");
+            });
+        }
+
+        static string Moved(System.Collections.Generic.List<FlightState> before, System.Collections.Generic.List<FlightState> after)
+        {
+            string Run(System.Collections.Generic.List<FlightState> f)
+            {
+                int armed = f.FindIndex(s => s.Armed), idle = f.FindIndex(s => Math.Min(Math.Min(s.RotorSpeed[0], s.RotorSpeed[1]), Math.Min(s.RotorSpeed[2], s.RotorSpeed[3]))
+                    * 60 / (2 * Math.PI) >= 0.95 * 1094);
+                double low = f[0].Position.Y;
+                int up = -1;
+                for (int k = 0; k < f.Count && up < 0; k++)
+                {
+                    low = Math.Min(low, f[k].Position.Y);
+                    if (idle >= 0 && k > idle && f[k].Position.Y > low + 0.1) up = k;
+                }
+                FlightState end = f[f.Count - 1];
+                return $"armed {armed * FlightCore.Dt:F3} s, idle {(idle - armed) * FlightCore.Dt:F3} s after, risen 0.1 m at {up * FlightCore.Dt:F3} s from {low:F2} m, ends at "
+                    + $"({end.Position.X:F2}, {end.Position.Y:F2}, {end.Position.Z:F2}) m, armed {end.Armed}, crashed {end.Crashed}";
+            }
+            double far = 0, turn = 0;
+            int part = -1;
+            for (int k = 0; k < before.Count && k < after.Count; k++)
+            {
+                far = Math.Max(far, (before[k].Position - after[k].Position).Length());
+                Quat a = before[k].Attitude, b = after[k].Attitude;
+                turn = Math.Max(turn, 2 * Math.Acos(Math.Min(1, Math.Abs(a.X * b.X + a.Y * b.Y + a.Z * b.Z + a.W * b.W))) * 180 / Math.PI);
+                if (part < 0 && !before[k].RotorSpeed.Equals(after[k].RotorSpeed)) part = k;
+            }
+            return $"The rotors part at step {part}; at most {far:F2} m and {turn:F1} degrees apart. Before: {Run(before)}. After: {Run(after)}.";
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned

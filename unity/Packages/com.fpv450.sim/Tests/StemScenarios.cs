@@ -110,7 +110,7 @@ namespace Fpv450.Sim.Tests
         {
             DroneSpec spec = SkidsDrone.Spec();
             var world = new FlightWorld(Village);
-            FlightSetup setup = SoilScenarios.Setup(spec, world, at);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, world, at)); // in the air
             setup.StartVelocity = velocity;
             setup.Contacts.Stems = stems;
             setup.Contacts.PartStems = parts;
@@ -397,7 +397,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = SkidsDrone.Spec();
             Double3 foot = RangeScenarios.Straw;
             var at = new Double3(foot.X, height - HubOverOrigin, foot.Z - 1.0);
-            FlightSetup setup = SoilScenarios.Setup(spec, new FlightWorld(RangeScenarios.World), at);
+            FlightSetup setup = CrosswindScenario.PromptStartOnTheUnprotectedEsc(SoilScenarios.Setup(spec, new FlightWorld(RangeScenarios.World), at)); // in the air
             setup.StemWash = wash;
             setup.Contacts.PartStems = parts;
             edit?.Invoke(setup);

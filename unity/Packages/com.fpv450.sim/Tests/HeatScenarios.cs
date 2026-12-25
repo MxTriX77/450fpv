@@ -116,11 +116,14 @@ namespace Fpv450.Sim.Tests
             }
         }
         /// <summary>The rig's setup at Sky, level, no objects; heat false flies the motors without heat and dirt (ContactSpec.MotorHeat
-        /// off: model 68's, the known-wrong); limit sets rr's ESC current limit (A; +∞ for the class's none).</summary>
+        /// off: model 68's, the known-wrong); limit sets rr's ESC current limit (A; +∞ for the class's none). On model 124's ESC
+        /// (PropulsionSpec.Esc null, w27-pilot-flight 1.6a's known-wrong switch): these rigs hold a stalled winding at a current to test
+        /// the heat's law alone, and the flown firmware would starve it (the start's 5.1 A, three starts, then nothing).</summary>
         public static FlightSetup Setup(DroneSpec spec, bool heat = true, double limit = double.PositiveInfinity)
         {
             FlightSetup setup = StrikeScenarios.Setup(spec, StrikeScenarios.Sky, Quat.Identity, null);
             setup.Contacts.MotorHeat = heat;
+            setup.Propulsion.Esc = null;
             setup.Propulsion.Motors[Corner].EscCurrentLimit = limit;
             return setup;
         }
