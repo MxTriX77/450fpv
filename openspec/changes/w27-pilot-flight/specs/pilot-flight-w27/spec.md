@@ -123,7 +123,7 @@ A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2a
 
 #### Scenario: A short load bends only its reach
 - **WHEN** 100 N acts edgewise at 0.90 R for 30 µs, and for 1 ms
-- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On model 126 every load is steady, which is the known-wrong
+- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On every model to 132 each load is steady, which is the known-wrong
 
 #### Scenario: The strength at the strike's rate
 - **WHEN** a load lasts 5 µs, 30 µs, 1 ms, and is held
