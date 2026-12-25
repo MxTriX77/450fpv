@@ -47,10 +47,16 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - **Files:** `Contact/MotorHealth.cs`, `Contact/ContactSpec.cs`, `drone.json` `motors[].internals`, `Log/LogHeader.cs`, `Tests/HeatTests.cs`.
     - **Proof:** `HeatTests` on the hand's times; `fb --grind` before and after.
     - **Outcome** (model 125 on the line's 124, header tag 50; the known-wrong `ContactSpec.HotSpotShort`): the shorts and the failures after them are the hand's; the shorted coil's loop is driven by its own whole flux (model 124's was 16 % low). `fb --grind`'s 36 runs short 40 coils (60 before) and fail 40 motors by heat (44); no flight golden moves.
-  - [ ] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
+  - [x] **1.6c [physics-engineer] A blade at rest bears on soil** (design G1). **After 1.3d part 2** (three blades, `ContactModel.cs`). Runs beside 1.6a, 1.6b and 1.6d.
     - A resting blade's pairs on a soil, capped by the table's tip law over the blade's plan, the excess kept as the pair's slack; the soil's cut across the blade's motion.
     - **Files:** `Contact/ContactModel.cs`, `Contact/ContactSpec.cs`, `Tests/BladeRestSoilTests.cs` (new), `Tests/RestTests.cs`.
     - **Proof:** `BladeRestSoilTests` on the hand's depths; `fb --grind` and `--damage`'s resting-prop cells before and after; the goldens that rest a blade on soil audited.
+    - **Outcome** (model 128 on the line's 127, no new tag and no format change; the known-wrong `ContactSpec.BladeRestSoil`, the last field of the header's contacts entry):
+      - a tip under 5, 10 and 15 N sinks 5.9, 7.6 and 8.8 mm on dry crust (by hand on the three-blade sheet 5.8, 7.5, 8.8) and 15.6, 20.3 and 23.6 mm on saturated sod (15.5, 20.3, 23.7); all twelve soil rows the hand prints are within 3 %, on both sides of it. The review found the first law, half the section at full depth from the first touch, one-sided: 4.9 mm at 5 N;
+      - on sod a drone on its side stands on its low props, two tips each, 16–17 N a prop, the bells clear, and the ESC's start cannot turn them (3 failed starts, then stopped, `AStartCannotTurnAPropOnItsTips`); on dry crust it rolls on to its canister and one prop;
+      - a blade that the start sets down, or a braking prop carries, inside a soil lies there unloaded; the soil's cut counts the frontal height that is in;
+      - **open, not this unit's:** above the rest speed a blade meets a soil only as it sweeps past straight down, so a prop that brakes to rest between two passes is carried in with no resistance (23–73 mm in 23–49 ms in `StrikeTests`' tipped landings, disarmed, Sunny; 1.6d's groove leaves the same);
+      - no golden rests a blade on soil: `fb --golden` prints model 127's lines with the switch on and off.
   - [ ] **1.6d [physics-engineer] The groove** (design G2). **After 1.3d part 2; before 1.9** (`PropStrikes.cs`). Runs beside 1.6a, 1.6b and 1.6c.
     - A pass carves what the disc's motion brought in since the last one (sink, slide, axial), held to the whole segment; the groove's state a rotor; `soil.cohesion` drawn within ±30 % a groove.
     - **Files:** `Contact/PropStrikes.cs`, `Contact/ContactSpec.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs`, `Tests/GrooveTests.cs` (new), `Tests/GrindScenarios.cs`, `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
@@ -96,7 +102,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - The firmware's period register a rotor: its averaging, the limit read from it once a revolution, the zero-cross wait and the minimum speed by it; `motor.pole_clocking` drawn; the initial run's own limit, the stop's 0.3 s of zero throttle, BLHeli_S's two counts.
     - **Files:** `Flight/Propulsion.cs`, `Flight/DroneSpec.cs`, `Flight/FlightRandom` and `MotorAsymmetry`, `Flight/StepTrace.cs`, `Log/LogFormat.cs`, `Log/LogHeader.cs` (tag 54), `Tests/EscProtectionTests.cs`, `Tests/EscCatchTests.cs` (new).
     - **Proof:** `EscCatchTests` on the hand's shares and times; `fb --grind tip-in`, `--strike-rates` and `--liftoff-yaw` before and after; `--aero-validation motor-prop` unmoved; every powered golden that slows a rotor under 4,961 rpm audited.
-    - **Outcome** (model 128, format 78, header tag 54, all provisional until it lands; the known-wrong `EscFirmware.PeriodRegister` off):
+    - **Outcome** (model 129, format 78, header tag 54, all provisional until it lands; the known-wrong `EscFirmware.PeriodRegister` off):
       - `EscCatchTests` on the hand's numbers: the register, its three averaging rules, the waits; caught from 100, 55, 28.5, 55.5 and 20 % of positions; held 5 ms, from none; a punch from the idle in 55 ms (47);
       - the source corrected the note in five places, listed in its section 5.6;
       - with the switch off every golden is model 127's run bit for bit (`GoldenFlightTests.OnModel127sEscEachGoldenIsModel127s`); on the clock each powered one leaves it where its start ends (0.6 s) and the tumble keeps it; all held for `w26-contact-step` 1.12;

@@ -387,14 +387,14 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 78, ModelVersion 128 ----
+        // ---- the pins: LogFormat.Version 78, ModelVersion 129 ----
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
         // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0
         // and 1 where format 26 put them); no other block moved.
         // Format 77 (w27-pilot-flight 1.6a, model 127), audited: the step record gains each ESC's mode (EscMode, 8 bytes with the pad,
         // 3916 to 3924), named in the roster, and the new event EscLost its row; no other block moved.
-        // Format 78 (w27-pilot-flight 1.9e, model 128), audited: the step record gains each ESC's period register and the time since its last
+        // Format 78 (w27-pilot-flight 1.9e, model 129), audited: the step record gains each ESC's period register and the time since its last
         // zero cross (EscPeriod, EscWait, 16 bytes, 3924 to 3940), named in the roster; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.

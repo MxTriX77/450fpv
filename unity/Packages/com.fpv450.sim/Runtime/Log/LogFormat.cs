@@ -343,7 +343,7 @@ namespace Fpv450.Sim.Log
         ///    propulsion with one, and a log without it flew the unprotected ESC of models to 126), and the event EscLost (45). The end block,
         ///    the close block and every other header entry are 76's, so this build still reads and replays a format-76 log over its
         ///    3912-byte record (Format76StepFields, Model126StepSize), and the older ones over theirs.
-        /// 78: w27-pilot-flight 1.9e, the ESCs' clocks (model 128, on 77; provisional until it lands): after 77's 3920 bytes each ESC's
+        /// 78: w27-pilot-flight 1.9e, the ESCs' clocks (model 129, on 77; provisional until it lands): after 77's 3920 bytes each ESC's
         ///    period register and the time since its last zero cross, u16 a corner in ticks of 0.5 us (esc_period, esc_wait: StepTrace.EscPeriod
         ///    and EscWait; 16 bytes, 3936 in all; zero without the register's rules), and the header's ESC timing entry (tag 54:
         ///    the rest of EscFirmware's values and the magnets' clocking's bound; a log without it flew 1.6a's ESC and drew no clocking). The
@@ -1299,8 +1299,18 @@ namespace Fpv450.Sim.Log
         ///    values in the header's ESC entry (49); PropulsionSpec.Esc null flies their ESC bit for bit, and every powered golden
         ///    moves from its first armed step. With a firmware the run loop ends at its register's 1,302 eRPM, on a disarm too (42 took the
         ///    comments' 1,220 and 1,330).
-        /// 128: the ESC catches or loses a rotor by its own clock (w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5, D-186, on
-        ///    127; provisional until it lands). Each rotor's zero crosses sit at fixed angles of it, one every 60 electrical degrees, where the
+        /// 128: a blade at rest bears on soil (w27-pilot-flight 1.6c, w27-grinding 2.1's design G1, on 127). A resting blade's
+        ///    pairs on a soil of surfaces.json carry at most the table's tip law, q(z) = q_t·z/z_ref (the legs' tips' own), over the
+        ///    blade's plan in the soil, each bit at its own depth, its two edges' pairs half each, and the tip its end face; what
+        ///    passes it is the dent, the pair's slack, which shrinks as the blade lifts; and across the blade's motion the soil's
+        ///    cut c·N_c on the frontal height that is in adds to the friction (ContactModel.Soiled). A blade found inside a soil
+        ///    that no motion pressed it into (set down there at the start, or carried in by a braking prop) lies there unloaded. So
+        ///    a drone on its side stands on its low props' tips, two a prop, and an upturned one on its low blades, where model
+        ///    127's resting blade bore nothing and the disc lay 106 mm in. Logged as ContactSpec.BladeRestSoil, the contacts entry's
+        ///    last field (no new entry, no format change); a log without it flew 127's. A flight whose resting blades meet no soil
+        ///    steps as 127 did.
+        /// 129: the ESC catches or loses a rotor by its own clock (w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5, D-186, on
+        ///    128; provisional until it lands). Each rotor's zero crosses sit at fixed angles of it, one every 60 electrical degrees, where the
         ///    magnets' clocking under blade 0 puts them (drawn once a motor, uniform over one sector: stream motor.pole_clocking). From each to
         ///    the next its ESC averages Comm_Period4x by the firmware's integers. A running rotor is lost when a zero cross is later than 37.5
         ///    electrical degrees of the register and its high byte times 0.512 ms (16.32 ms at most), or when the register passes 0xF0 at a
@@ -1308,9 +1318,9 @@ namespace Fpv450.Sim.Log
         ///    where it stopped, what holds it and its motor's torque. The limit by speed is read from the register once an electrical
         ///    revolution (127 took the speed itself), the initial run's own through the run's first commutations; an ESC stopped after its
         ///    failed starts needs 0.304 s of zero throttle to start again (any disarm). The disarm's run loop ends by the same clock. The clocks
-        ///    are in the record (format 78), the values in the header's entry 54; EscFirmware.PeriodRegister off flies 127 bit for bit.
+        ///    are in the record (format 78), the values in the header's entry 54; EscFirmware.PeriodRegister off flies 128 bit for bit.
         /// </summary>
-        public const int ModelVersion = 128;
+        public const int ModelVersion = 129;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

@@ -29,13 +29,13 @@ namespace Fpv450.Sim.Tests
             {
                 ulong reference = Sequential(Range(), deg);
                 int hits = WakeGridCache.Hits, misses = WakeGridCache.Misses;
-                using (WakeGridWorker built = WakeGridCache.Worker(Range(), deg))
+                using (WakeGridWorker built = WakeGridCache.Worker(Range(), deg, HostThreads.Current))
                 {
                     Assert.That(WakeGridCache.Misses, Is.EqualTo(misses + 1), $"a new bearing, {deg} deg, is built");
                     Assert.That(built.Active.Hash(), Is.EqualTo(reference), $"the parallel build at {deg} deg is the one-thread build's bits");
                     Assert.That(built.Active.WakeCells, Is.GreaterThan(1000), "the range's obstacles have wakes");
                 }
-                using (WakeGridWorker kept = WakeGridCache.Worker(Range(), deg))
+                using (WakeGridWorker kept = WakeGridCache.Worker(Range(), deg, HostThreads.Current))
                 {
                     Assert.That(WakeGridCache.Hits, Is.EqualTo(hits + 1), $"the same layout (a new object, the same content) and bearing reuse the grid");
                     Assert.That(kept.Active.Hash(), Is.EqualTo(reference), $"the kept copy at {deg} deg");
@@ -46,11 +46,11 @@ namespace Fpv450.Sim.Tests
             // One bit of the bearing, or one volume moved, is another grid.
             double next = System.BitConverter.Int64BitsToDouble(System.BitConverter.DoubleToInt64Bits(37.0) + 1);
             int before = WakeGridCache.Misses;
-            using (WakeGridWorker w = WakeGridCache.Worker(Range(), next)) Assert.That(w.Active.FromDeg, Is.EqualTo(next));
+            using (WakeGridWorker w = WakeGridCache.Worker(Range(), next, HostThreads.Current)) Assert.That(w.Active.FromDeg, Is.EqualTo(next));
             Assert.That(WakeGridCache.Misses, Is.EqualTo(before + 1), "the bearing's next double");
             WakeLayout moved = Range();
             moved.Volumes[moved.Volumes.Length / 2].TopM += 0.5;
-            using (WakeGridWorker w = WakeGridCache.Worker(moved, next))
+            using (WakeGridWorker w = WakeGridCache.Worker(moved, next, HostThreads.Current))
             {
                 Assert.That(WakeGridCache.Misses, Is.EqualTo(before + 2), "one volume's top");
                 Assert.That(w.Active.Hash(), Is.EqualTo(Sequential(moved, next)));

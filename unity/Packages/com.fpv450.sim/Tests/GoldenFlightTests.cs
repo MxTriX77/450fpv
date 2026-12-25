@@ -650,7 +650,7 @@ namespace Fpv450.Sim.Tests
             GoldenFlights.Model126PoweredHash, GoldenFlights.Model126RainPoweredHash, GoldenFlights.Model126StormPoweredHash, GoldenFlights.Model126ContactHash,
             GoldenFlights.Model126RangeHash, GoldenFlights.Model126TetherHash);
 
-        // w27-pilot-flight 1.9e's audit (model 128, the ESC's clock): on model 127's ESC (GoldenFlights.WithModel127sEsc: its rules by the speed
+        // w27-pilot-flight 1.9e's audit (model 129, the ESC's clock): on model 127's ESC (GoldenFlights.WithModel127sEsc: its rules by the speed
         // itself) each golden over model 127's record is the line's own run at c26d1e10, every record and event, so the clock is the whole
         // move; on it every powered golden leaves that run (the tumble flies no rotor and keeps it). Prints the same as 1.6a's.
         [Test]

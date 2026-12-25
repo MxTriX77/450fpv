@@ -21,7 +21,7 @@ namespace Fpv450.Sim.Flight
     /// run: no step is skipped and every step is still 1 ms, but the sticks are read at the moved host times, so no step
     /// reads a stick older than the cap. Each move is a Drop hitch; the poses and the sticks' hold follow it.
     ///
-    /// Waiting (r2-flight-threads 2.01) is the host's policy, FlightPacing.Current as the thread starts. Spin, the default:
+    /// Waiting (r2-flight-threads 2.01) is the host's policy, the one the flight carries (WindField.Threads). Spin, the default:
     /// the thread sleeps 1 ms while more than 2 ms remain and yields otherwise, so it holds a core near 1 kHz. Park: it
     /// waits on the host's wait while that fits before the policy's spin, a step at a time, and spins the rest; a host
     /// whose wait is coarser than what remains spins as far as that. Either way a step runs once the clock has reached its
@@ -45,7 +45,6 @@ namespace Fpv450.Sim.Flight
         readonly IHostClock _clock;
         readonly IFlightRecorder _recorder;
         readonly StepTimes _times, _lags;
-        FlightPacing _pacing = FlightPacing.Spin;
         Thread _thread;
         volatile bool _stop;
         long _startUs;
@@ -76,8 +75,8 @@ namespace Fpv450.Sim.Flight
         /// error, a late thread, and in a catch-up pass the steps before it. Read it once the flight thread has stopped.</summary>
         public StepTimes Lags => _lags;
 
-        /// <summary>The pacing the flight thread runs under: FlightPacing.Current as Start made the thread; Spin before.</summary>
-        public FlightPacing Pacing => _pacing;
+        /// <summary>The pacing the flight thread runs under: the flight's policy's.</summary>
+        public FlightPacing Pacing => _core.Wind.Threads.Pacing;
 
         /// <summary>Hitches logged so far.</summary>
         public long HitchCount => Volatile.Read(ref _hitches);
@@ -159,8 +158,7 @@ namespace Fpv450.Sim.Flight
         public void Start(long startUs)
         {
             Begin(startUs);
-            _pacing = FlightPacing.Current;
-            _thread = new Thread(Run) { Name = "fpv450 flight", IsBackground = true, Priority = ThreadPriority.Highest };
+            _thread = new Thread(Run) { Name = "fpv450 flight", IsBackground = true, Priority = _core.Wind.Threads.PriorityOf(SimThread.Flight) };
             _thread.Start();
         }
 
@@ -176,7 +174,8 @@ namespace Fpv450.Sim.Flight
         {
             try
             {
-                FlightPacing pacing = _pacing;
+                _core.Wind.Threads.Started(SimThread.Flight);
+                FlightPacing pacing = Pacing;
                 IHostWait park = pacing.Wait;
                 while (!_stop)
                 {

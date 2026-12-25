@@ -14,11 +14,13 @@
 // - A point is handed back only to a caller asking at its own position, bit for bit (equal inputs, equal output); any
 //   other is evaluated by the caller.
 // - Allocation-free after the constructor, on both threads.
-// - The worker's wait for its next batch is the host's pacing (FlightPacing.Current as the batch is made, r2-flight-threads
-//   2.01). Spin: in a flight it spins between batches (a kernel wake costs the poster tens of µs, at worst hundreds);
-//   after 3 ms without one it sleeps on an event, and the next Post wakes it. Park: it spins only while a batch has points
-//   to take, then sleeps on the event at once, so every Post wakes it; the flight thread never waits for a worker that
-//   has not woken, so a late wake moves points to the flight thread and changes no bit.
+// - The host's thread policy (HostThreads, the flight's) says whether there is a worker: with none (r2-flight-threads 2.02) the
+//   flight thread evaluates every point itself, in order, as it does whenever the worker has not woken.
+// - The worker's wait for its next batch is the policy's pacing (r2-flight-threads 2.01). Spin: in a flight it spins
+//   between batches (a kernel wake costs the poster tens of µs, at worst hundreds); after 3 ms without one it sleeps on an
+//   event, and the next Post wakes it. Park: it spins only while a batch has points to take, then sleeps on the event at
+//   once, so every Post wakes it; the flight thread never waits for a worker that has not woken, so a late wake moves
+//   points to the flight thread and changes no bit.
 
 using System;
 using System.Diagnostics;
@@ -36,18 +38,20 @@ namespace Fpv450.Sim.Wind
         readonly Double3[] _points, _winds;
         readonly double[] _grounds; // each point's own ground (WindField.At(point, ground))
         readonly int[] _done;   // the generation stamp a point was evaluated in
-        readonly Thread _thread;
+        readonly HostThreads _threads;
+        readonly Thread _thread; // null with no worker
         readonly AutoResetEvent _wake = new AutoResetEvent(false);
         int _sleeping;          // 1 while the worker is on its way to, or in, its event's wait
         // The worker's spin for its next batch before it sleeps, the pacing's (FlightPacing.WorkerSpinUs): 3 ms under Spin, so
         // a flight at 1 kHz never lets it sleep; none under Park.
-        readonly long _idleTicks = Stopwatch.Frequency * FlightPacing.Current.WorkerSpinUs / 1000000;
+        readonly long _idleTicks;
         volatile bool _stop;
         long _claim;            // generation << 40 | count << 20 | next index
         long _generation;
         int _stamp, _count;
         bool _joined = true;
-        long _byWorker;
+        long _byWorker, _sleeps;
+        Action _beforeSleep = null; // the tests' seam (WindBatchTests, by reflection): the worker's call once it has found nothing to take, before it says it sleeps; null in a flight
 
         /// <summary>The points a batch holds at most.</summary>
         public int Capacity => _points.Length;
@@ -58,7 +62,15 @@ namespace Fpv450.Sim.Wind
         /// <summary>Points the flight thread took from the batch over the flight (the worker had not taken them).</summary>
         public long ByCaller { get; private set; }
 
-        public WindBatch(WindField field, int capacity)
+        /// <summary>The worker threads beside the flight thread.</summary>
+        public int Workers => _thread != null ? 1 : 0;
+
+        /// <summary>The times the worker gave its core up on its event: once a batch or so under Park, under Spin only after 3 ms
+        /// without a batch.</summary>
+        public long Sleeps => Interlocked.Read(ref _sleeps);
+
+        /// <summary>A batch of the field's points, with the policy's worker.</summary>
+        public WindBatch(WindField field, int capacity, HostThreads threads)
         {
             if (capacity < 1 || capacity > Mask) throw new ArgumentOutOfRangeException(nameof(capacity));
             _field = field;
@@ -66,8 +78,10 @@ namespace Fpv450.Sim.Wind
             _grounds = new double[capacity];
             _winds = new Double3[capacity];
             _done = new int[capacity];
-            // The flight thread's priority: the worker's points are on the step's path.
-            _thread = new Thread(Run) { IsBackground = true, Name = "fpv450 wind batch", Priority = ThreadPriority.Highest };
+            _threads = threads ?? throw new ArgumentNullException(nameof(threads));
+            _idleTicks = Stopwatch.Frequency * threads.Pacing.WorkerSpinUs / 1000000;
+            if (threads.BatchWorkers == 0) return;
+            _thread = new Thread(Run) { IsBackground = true, Name = "fpv450 wind batch", Priority = threads.PriorityOf(SimThread.Batch) };
             _thread.Start();
         }
 
@@ -178,6 +192,7 @@ namespace Fpv450.Sim.Wind
         // does. Under Park _idleTicks is 0 and it sleeps as soon as a batch has no point left to take.
         void Run()
         {
+            _threads.Started(SimThread.Batch);
             long idleSince = Stopwatch.GetTimestamp();
             while (!_stop)
             {
@@ -193,9 +208,15 @@ namespace Fpv450.Sim.Wind
                     Thread.SpinWait(20);
                     continue;
                 }
+                _beforeSleep?.Invoke();
                 Volatile.Write(ref _sleeping, 1);
                 Interlocked.MemoryBarrier();
-                if (!Pending() && !_stop) _wake.WaitOne();
+                // Looked at again now that a Post will find it asleep: one since the last look saw it awake and set no event.
+                if (!Pending() && !_stop)
+                {
+                    Interlocked.Increment(ref _sleeps);
+                    _wake.WaitOne();
+                }
                 Volatile.Write(ref _sleeping, 0);
                 idleSince = Stopwatch.GetTimestamp();
             }
@@ -213,7 +234,7 @@ namespace Fpv450.Sim.Wind
             if (_stop) return;
             _stop = true;
             _wake.Set();
-            _thread.Join();
+            _thread?.Join();
             _wake.Dispose();
         }
     }

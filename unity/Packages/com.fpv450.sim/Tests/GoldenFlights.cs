@@ -805,8 +805,9 @@ namespace Fpv450.Sim.Tests
             Model127StormPoweredHash = 0x5E2F03AB78823CD0UL, Model127ContactHash = 0x2D0C399692C49F67UL, Model127RangeHash = 0x78DE68D8F22BF714UL,
             Model127TetherHash = 0x55BD49DE32723A61UL, Model127TumbleHash = 0x2CCA36CE669FB2E4UL;
 
-        /// <summary>Model 128's record (format 78, with the ESCs' clocks): the first a golden flies over on them, whatever a later format adds.</summary>
-        public const int Model128Layout = 3936;
+        /// <summary>The record with the ESCs' clocks (format 78, w27-pilot-flight 1.9e, model 129): the first a golden flies over on them, whatever a
+        /// later format adds.</summary>
+        public const int EscClockLayout = 3936;
 
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
@@ -3285,7 +3286,7 @@ namespace Fpv450.Sim.Tests
         public static void Model124Esc(FlightSetup setup, int layout)
         {
             if (layout < Model127Layout) WithModel124sEsc(setup);
-            else if (layout < Model128Layout) WithModel127sEsc(setup);
+            else if (layout < EscClockLayout) WithModel127sEsc(setup);
         }
 
         /// <summary>The setup's ESCs as model 127 flew them (EscFirmware.PeriodRegister off): a running rotor lost the instant it is under its

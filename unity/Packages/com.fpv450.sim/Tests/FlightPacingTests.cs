@@ -133,8 +133,8 @@ namespace Fpv450.Sim.Tests
         {
             var host = new VirtualHost();
             if (late != null) host.Late = late;
-            FlightPacing before = FlightPacing.Current;
-            FlightPacing.Current = pacing(host);
+            HostThreads before = HostThreads.Current;
+            HostThreads.Current = before.With(pacing(host));
             try
             {
                 DroneSpec spec = BootstrapDrone.Spec();
@@ -165,7 +165,7 @@ namespace Fpv450.Sim.Tests
             }
             finally
             {
-                FlightPacing.Current = before;
+                HostThreads.Current = before;
             }
         }
 
@@ -174,12 +174,11 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void SpinIsTheDefault()
         {
-            FlightPacing spin = FlightPacing.Current;
+            FlightPacing spin = HostThreads.Current.Pacing;
             Assert.That(spin, Is.SameAs(FlightPacing.Spin));
             Assert.That((spin.Parks, spin.Wait, spin.Name, spin.WorkerSpinUs), Is.EqualTo((false, (IHostWait)null, HostState.Spin, 3000L)),
                 "the build before: no wait, and the wind's worker spins 3 ms for its next batch");
-            FlightPacing.Current = null;
-            Assert.That(FlightPacing.Current, Is.SameAs(FlightPacing.Spin), "no policy is Spin");
+            Assert.That(HostThreads.Default.With(null).Pacing, Is.SameAs(FlightPacing.Spin), "no pacing is Spin");
         }
 
         // "Park changes no result", "The start lag is reported" and "The log names the policy": the same flight under Spin and
@@ -220,7 +219,7 @@ namespace Fpv450.Sim.Tests
                 var text = new StringWriter();
                 s.Print(text);
                 StringAssert.Contains("; pacing " + name + "; threads beside the flight's:", text.ToString());
-                Assert.That(FlightPacing.Current, Is.SameAs(FlightPacing.Spin));
+                Assert.That(HostThreads.Current.Pacing, Is.SameAs(FlightPacing.Spin));
                 ReplayResult r = FlightReplay.Run(new MemoryStream(f.Log), OpenWorld, BootstrapDrone.Spec().ContentHash);
                 Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
                 Assert.That(r.Steps, Is.EqualTo(Steps));
@@ -271,8 +270,8 @@ namespace Fpv450.Sim.Tests
             Assert.That((f.Lags.Count, f.Lags.Overruns), Is.EqualTo(((long)Steps, 0L)));
         }
 
-        // The log holds the policy's name as the core made it, on any machine: a machine or a user named like a word of it
-        // would otherwise have it withheld (HostState.Clean); a path under it still is.
+        // The log holds the policy's name as the core made it, on any machine: a machine or a user named like a word of it would
+        // otherwise have it withheld (HostState.Clean), as a host's own text with that word still is; so is a path under it.
         [Test]
         public void TheLogHoldsThePolicysName()
         {
@@ -280,7 +279,9 @@ namespace Fpv450.Sim.Tests
             Assert.That(name, Is.EqualTo("park, waits from 560 us, spin 80 us"));
             Assert.That(name.Length, Is.LessThanOrEqualTo(HostState.MaxText));
             Assert.That(HostState.Clean(name), Is.EqualTo(name));
-            Assert.That(HostState.Clean(HostState.Spin), Is.EqualTo(HostState.Spin));
+            Assert.That(HostState.Clean(name, "WAITS", "park"), Is.EqualTo(name), "a machine named waits, a user named park");
+            Assert.That(HostState.Clean(HostState.Spin, "spin", "spin"), Is.EqualTo(HostState.Spin));
+            Assert.That(HostState.Clean("it waits", "WAITS", null), Is.EqualTo(HostState.Withheld), "that machine's name in a host's text");
             Assert.That(HostState.Clean("park, C:\\Users\\someone"), Is.EqualTo(HostState.Withheld));
             Assert.That(FlightPacing.Park(new VirtualHost(), -5).SpinUs, Is.Zero, "no spin under none");
         }
