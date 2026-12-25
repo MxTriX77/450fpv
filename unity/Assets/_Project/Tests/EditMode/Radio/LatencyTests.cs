@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
+using System.Threading;
 using Fpv450.Input.Radio;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
@@ -13,10 +14,11 @@ namespace Fpv450.Tests.Radio
 {
     // tx-input (p6-input-app 1.5, design 3, INP-04): "Latency is measured" on a synthetic EdgeTX stream at 2 ms
     // (Tx12Stream's timing, played at its arrival stamps as a live device hands reports over), through the injector,
-    // the input thread, the inbox and the flight thread on the repository's drone, in real time. Both figures over 128
-    // stick steps, each change's parts explained: the 1 ms step, the 250 Hz RC link's frame, the RC smoothing with the
-    // throttle boost against Betaflight's formulas, the ESC's lag against drone.json's. Then the figures in the log's
-    // header and summary, the first figure again from the log's records alone, and the log replayed bit for bit.
+    // the input thread, the inbox and the flight thread on the repository's drone, in virtual time (VirtualHost): the
+    // machine's own latency is radioprobe --latency's to measure. Both figures over 120 stick steps, each change's parts
+    // explained: the 1 ms step, the 250 Hz RC link's frame, the RC smoothing with the throttle boost against Betaflight's
+    // formulas, the ESC's lag against drone.json's. Then the figures in the log's header and summary, the first figure
+    // again from the log's records alone, and the log replayed bit for bit.
     public sealed class LatencyTests
     {
         const int Changes = 120;
@@ -24,15 +26,19 @@ namespace Fpv450.Tests.Radio
 
         static readonly CultureInfo C = CultureInfo.InvariantCulture;
 
-        [Test]
-        public void LatencyIsMeasuredOnASyntheticTx12()
+        // A host stall past the lag cap (p7h-step-budget 2.1), halfway through the changes: the steps then stand at another
+        // phase to the reports, so to the RC link's frames.
+        const long StallUs = 35000;
+
+        [TestCase(0L)]
+        [TestCase(StallUs)]
+        public void LatencyIsMeasuredOnASyntheticTx12(long stallUs)
         {
             DroneSpec spec = DroneSpec.Parse(File.ReadAllText(RepositoryFile("assets-src/drone/drone.json")));
             RecordedRadio radio = Tx12Stream.Make(0, StartUs + LatencyTest.DurationUs(Changes) + 100000);
-            var clock = new ShiftedClock(20000);
-            radio.Clock = clock; // LeadUs 0: each report is handed over at its arrival stamp
+            var host = new VirtualHost(radio, StartUs, LatencyTest.DurationUs(Changes), stallUs);
             var log = new MemoryStream();
-            LatencyTest t = LatencyTest.Run(radio, spec, FcSettings.Default, clock, StartUs, Changes, log, "inputtests");
+            LatencyTest t = LatencyTest.Run(host, spec, FcSettings.Default, host, StartUs, Changes, log, "inputtests");
 
             TestContext.WriteLine("'" + t.DeviceName + "': " + t.Steps + " steps, " + t.Hitches + " hitches, " + t.Dropped + " dropped; "
                 + t.Intervals.Count + " report intervals before the flight, mean " + ((double)t.Intervals.SumUs / t.Intervals.Count / 1000).ToString("0.000", C) + " ms");
@@ -46,14 +52,14 @@ namespace Fpv450.Tests.Radio
             Assert.That(t.Figures.Steps, Is.EqualTo(Changes));
             Assert.That((t.Limited, t.Dropped), Is.EqualTo((0, 0L)), "no ESC at its current limit, no report dropped");
 
-            // Each change's parts. The first: by the timing contract, a report waits for the next 1 ms step (one more if
-            // the input thread had not delivered it when that step ran). The frame: the RC link takes the stick in force
-            // every 4th step, and 2 ms reports land on two of its four phases.
+            // Each change's parts. The first: by the timing contract, a report waits for the next 1 ms step. The frame: the
+            // RC link takes the stick in force every 4th step, and 2 ms reports land on two of its four phases, on another
+            // two once a drop has moved the steps.
             ExpectedChain(spec, out long smoothing, out long esc, out double cutoffHz);
             TestContext.WriteLine("  Betaflight's chain at " + cutoffHz + " Hz with the boost, then the ESC: the smoothing " + Ms(smoothing) + " ms, the ESC "
                 + Ms(esc) + " ms");
             var waits = new HashSet<long>();
-            int raced = 0, stalled = 0;
+            int stalled = 0;
             for (int i = 0; i < t.Timed; i++)
             {
                 Assert.That(t.MotorUs[i], Is.EqualTo(t.FirstStepUs[i] + t.FrameWaitUs[i] + t.SmoothingUs[i] + t.EscUs[i]));
@@ -64,20 +70,22 @@ namespace Fpv450.Tests.Radio
                     stalled++;
                     TestContext.WriteLine("  change " + i + ": " + Ms(t.DroppedInUs[i]) + " ms dropped by the lag cap while it was timed; to the first step "
                         + Ms(t.FirstStepUs[i]) + ", to the motor command " + Ms(t.MotorUs[i]) + " ms");
-                    Assert.That(t.FirstStepUs[i], Is.InRange(0, 2 * FlightCore.StepUs - 1 + t.DroppedInUs[i]), "change " + i + ": arrival to the first step, with the drop");
-                    Assert.That(t.MotorUs[i], Is.LessThanOrEqualTo(5 * FlightCore.StepUs - 1 + smoothing + esc + 20 + t.DroppedInUs[i]), "change " + i + ": the motor command, with the drop");
+                    Assert.That(t.FirstStepUs[i], Is.InRange(0, FlightCore.StepUs - 1 + t.DroppedInUs[i]), "change " + i + ": arrival to the first step, with the drop");
+                    Assert.That(t.MotorUs[i], Is.LessThanOrEqualTo(4 * FlightCore.StepUs - 1 + smoothing + esc + 20 + t.DroppedInUs[i]), "change " + i + ": the motor command, with the drop");
+                    Assert.That(waits.Count, Is.EqualTo(2), "2 ms reports on a 4 ms frame: two phases, up to the drop");
+                    waits.Clear();
                     continue;
                 }
-                Assert.That(t.FirstStepUs[i], Is.InRange(0, 2 * FlightCore.StepUs - 1), "change " + i + ": arrival to the first step");
-                if (t.FirstStepUs[i] >= FlightCore.StepUs) raced++;
-                else waits.Add(t.FrameWaitUs[i]); // a change that waited a second step meets the frame a step later
+                Assert.That(t.FirstStepUs[i], Is.InRange(0, FlightCore.StepUs - 1), "change " + i + ": arrival to the first step");
+                waits.Add(t.FrameWaitUs[i]);
                 Assert.That(t.FrameWaitUs[i] % FlightCore.StepUs, Is.EqualTo(0));
                 Assert.That(t.FrameWaitUs[i], Is.InRange(0, 3 * FlightCore.StepUs), "change " + i + ": the frame's wait");
                 Assert.That(t.SmoothingUs[i], Is.EqualTo(smoothing).Within(10), "change " + i + ": the RC smoothing against Betaflight's formulas");
                 Assert.That(t.EscUs[i], Is.EqualTo(esc).Within(10), "change " + i + ": the ESC against its lag");
             }
-            TestContext.WriteLine("  " + raced + " changes waited a second step, " + stalled + " met a drop; the frame waits seen: " + string.Join(", ", Sorted(waits)) + " us");
+            TestContext.WriteLine("  " + stalled + " changes met a drop; the frame waits seen after it: " + string.Join(", ", Sorted(waits)) + " us");
             Assert.That(waits.Count, Is.EqualTo(2), "2 ms reports on a 4 ms frame: two phases");
+            Assert.That(stalled, Is.EqualTo(stallUs > 0 ? 1 : 0), "changes that met a drop");
 
             // The log: the figures in its header and its summary.
             byte[] bytes = log.ToArray();
@@ -121,6 +129,85 @@ namespace Fpv450.Tests.Radio
 
             ReplayResult replay = FlightReplay.Run(new MemoryStream(bytes), id => id == "floor" ? FlightWorld.Floor() : null, spec.ContentHash);
             Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
+        }
+
+        // LatencyTest.Run's clock and radio in virtual time, so what the test reads is the timing contract's whatever the
+        // machine does. Time moves only as Run's threads read the clock: the caller's reads bring it to 50 ms before the flight,
+        // where Run builds the flight; from there the flight thread's do, each taking ReadUs. A read returns once the input
+        // thread has delivered every report due by then, so a step never runs before a report that arrived ahead of it.
+        // stallUs: one read of the flight thread's, halfway through the changes, takes that much more (a host stall).
+        sealed class VirtualHost : IHostClock, IRadioDevice
+        {
+            const long ReadUs = 100; // the scheduler reads the clock 4 times a step, so it keeps up with its 1 ms
+
+            readonly object _gate = new object();
+            readonly Thread _caller = Thread.CurrentThread;
+            readonly VirtualClock _clock = new VirtualClock();
+            readonly RecordedRadio _radio;
+            readonly long _buildUs, _stallAtUs, _endUs;
+            long _stallUs;
+            int _next;        // the recording's next report
+            bool _delivering; // the input thread has a report and has not come back for the next
+
+            public VirtualHost(RecordedRadio radio, long startUs, long durationUs, long stallUs)
+            {
+                _radio = radio;
+                _radio.Clock = _clock;
+                _buildUs = startUs - 50000;
+                _stallAtUs = startUs + durationUs / 2;
+                _stallUs = stallUs;
+                _endUs = startUs + durationUs + 5000 + stallUs; // Run's end, and the steps a drop moves past it
+            }
+
+            bool Due => _next < _radio.Count && _radio.TimeOf(_next) <= _clock.Now;
+
+            public long NowUs()
+            {
+                lock (_gate)
+                {
+                    if (Thread.CurrentThread == _caller)
+                    {
+                        if (_clock.Now < _buildUs) _clock.Now = Math.Min(_clock.Now + 10000, _buildUs);
+                    }
+                    else
+                    {
+                        _clock.Now = Math.Min(_clock.Now + ReadUs, _endUs);
+                        if (_clock.Now >= _stallAtUs)
+                        {
+                            _clock.Now += _stallUs;
+                            _stallUs = 0;
+                        }
+                    }
+                    long now = _clock.Now;
+                    if (Due) Monitor.PulseAll(_gate);
+                    while (_delivering || Due)
+                        if (!Monitor.Wait(_gate, 60000)) throw new TimeoutException("the input thread took no report for 60 s");
+                    return now;
+                }
+            }
+
+            public string Name => _radio.Name;
+            public InputSource Source => _radio.Source;
+            public RadioAxis[] Axes => _radio.Axes;
+            public int ButtonCount => _radio.ButtonCount;
+
+            public RadioRead Read(RadioReport report, int timeoutMs)
+            {
+                lock (_gate)
+                {
+                    _delivering = false;
+                    Monitor.PulseAll(_gate);
+                    while (!Due)
+                        if (!Monitor.Wait(_gate, timeoutMs)) return RadioRead.Timeout;
+                    _delivering = true;
+                    _next++;
+                    return _radio.Read(report, 0);
+                }
+            }
+
+            public void Dispose()
+            {
+            }
         }
 
         // A unit step of the throttle channel at an RC frame through Betaflight 4.5's chain, written out from its formulas
