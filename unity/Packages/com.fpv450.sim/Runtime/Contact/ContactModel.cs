@@ -397,7 +397,10 @@ namespace Fpv450.Sim.Contact
         readonly double[] _spinSign = new double[4], _restAngle = new double[4], _restRate = new double[4];
         readonly double[] _turned = new double[4]; // each rotor's turn since its blades last rested, rad (InItsDent)
         double[] _flat0, _flat1, _flat2, _edge0, _edge1, _edge2, _axial0;
-        double[] _stripPlan, _stripIn, _stripOut; // a soil pair's strips (Soiled): each one's plan (m²) and its ends' depths (m)
+        // A soil pair's strips (Soiled), by station: its half of the plan (m²), its edge's depth at the strip's two ends and the section's
+        // lowest point's at its middle (m), the rise it is weighted over (m), and whether its edge is the section's upper one there.
+        double[] _stripPlan, _stripIn, _stripOut, _stripLow, _stripRise;
+        bool[] _stripUpper;
         int _resting, _carveHeld;
         RestLoad[] _restLoads;
         double[] _restWeight, _restStrongest;
@@ -862,6 +865,9 @@ namespace Fpv450.Sim.Contact
             _stripPlan = new double[m];
             _stripIn = new double[m];
             _stripOut = new double[m];
+            _stripLow = new double[m];
+            _stripRise = new double[m];
+            _stripUpper = new bool[m];
         }
 
         /// <summary>
@@ -1026,17 +1032,19 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// A resting blade's pair on soil (w27-pilot-flight 1.6c, docs/reviews/w27-grinding.md design G1): the pair's spring kn, the
         /// blade's and its mount's, in series with the soil at equal force. The soil carries at most the table's tip law over the
-        /// blade's plan in it, F_max(z) = (q_t/z_ref)·∫ z dA, the plan seen along the pair's normal n: per metre of span
-        /// c·|n·flat| + t·|n·along| at each station's chord, thickness and pitch (on edge at β to the ground that is h·cos β, h = c·sin θ +
-        /// t·cos θ; lying flat, c·cos θ + t·sin θ), and the tip's end face, fill·c·t·|n·radial|, where the tip points into the soil. This
-        /// edge's pair takes half the section, each strip at this edge's own depth there, so the blade's two edges together bear on the
-        /// whole plan (derived: the chord's two-point rule, exact once both edges are in). The spring's compression x solves
-        /// kn·x = F_max(depth − x) by safeguarded Newton from the last pass's (F_max is convex in the sink, so from the first step on it
-        /// closes from below), and the rest is the dent: the pair's slack grows to depth − x and is kept. Returns x; most is F_max at
-        /// that sink, the most the pair may carry with its damper.
+        /// blade's plan in it, F_max = (q_t/z_ref)·∫ z dA, each bit of the plan at its own depth, the plan seen along the pair's normal
+        /// n: per metre of span c·|n·flat| + t·|n·along| at each station's chord, thickness and pitch (on edge at β to the ground
+        /// that is h·cos β, h = c·sin θ + t·cos θ; lying flat, c·cos θ + t·sin θ), and the tip's end face, fill·c·t·|n·radial|, where the
+        /// tip points into the soil. Across a section the plan rises with its chord, by H = c·|n·along| from the lower edge, z deep, to
+        /// the upper, so its ∫ z dA is plan·z²/(2H) until the upper edge is in and plan·(z − H/2) from there. The edges' two pairs take
+        /// it by halves (derived; their sum is exact, and neither jumps as the upper one goes in): the lower half·z, weighted by
+        /// z/H, how far the section is in, until it is; the upper half·(z − H). The spring's compression x solves kn·x = F_max with
+        /// the blade let back by x, by safeguarded Newton from the last pass's; the rest of the depth is the dent, the pair's slack,
+        /// which holds while the blade lies in it and shrinks as it lifts (Update, Redepth: pressed back into its own hole a blade pays for the
+        /// soil again, which only takes energy). Returns x; most is F_max there, the most the pair may carry with its damper.
         /// cut (N) is the soil's resistance to the blade's own motion through it, the plough PropStrikes.Grind gives a blade held in a
-        /// carve (assumed to add to the friction): c·N_c on the frontal height h of this edge's half over its length in the soil, as far
-        /// as that half is in (a blade lying a millimetre deep pushes a millimetre of soil, not its whole height).
+        /// carve (assumed to add to the friction): c·N_c on the frontal height h over its length in the soil, the lower pair the
+        /// section's lower half and the upper its upper, each as far as that half is in.
         /// </summary>
         double Soiled(int i, ref Pair p, in FlightState s, double kn, Double3 radial, Double3 motion, out double most, out double cut)
         {
@@ -1045,29 +1053,32 @@ namespace Fpv450.Sim.Contact
             SoilSet set = _soil[p.Surface];
             double q = set.TipResistance / _spec.TipReferenceDepth, half = 0.5 * _blade.Span;
             double from = g == 0 ? _blade.Stations[0] - half : ContactSpec.BladeSegmentEnds[g - 1], to = DetMath.Min(ContactSpec.BladeSegmentEnds[g], state.TipRadius);
-            ContactShape shape = _shapes[i];
-            // The edge's depth at the segment's two ends: its capsule's surface, as the pair's own depth reads it.
-            double zIn = shape.Radius - Double3.Dot(p.N, World(s, shape.A) - p.P), zOut = shape.Radius - Double3.Dot(p.N, World(s, shape.B) - p.P);
-            double slope = (zOut - zIn) / (to - from);
             Double3 n = s.Attitude.InverseRotate(p.N);
-            double nm = Double3.Dot(n, motion), nr = Double3.Dot(n, radial);
+            double nm = Double3.Dot(n, motion), nr = Double3.Dot(n, radial), hub = -Double3.Dot(p.N, World(s, _hub[c]) - p.P); // the hub's depth
             int first = BladeStation(from), last = BladeStation(to);
             for (int k = first; k <= last; k++)
             {
                 double lo = DetMath.Max(_blade.Stations[k] - half, from), hi = DetMath.Min(_blade.Stations[k] + half, to);
                 _stripPlan[k] = 0;
                 if (!(hi > lo)) continue;
-                _stripIn[k] = zIn + slope * (lo - from);
-                _stripOut[k] = zIn + slope * (hi - from);
-                if (!(_stripIn[k] > 0) && !(_stripOut[k] > 0)) continue;
                 Pitch(k, state, out double st, out double ct);
-                _stripPlan[k] = 0.5 * (hi - lo) * _bladeR
-                    * (_blade.Chord[k] * state.ChordShare[k] * DetMath.Abs(n.Y * ct - nm * st) + _blade.Thickness[k] * DetMath.Abs(nm * ct + n.Y * st));
+                double along = nm * ct + n.Y * st, flat = DetMath.Abs(n.Y * ct - nm * st), chord = _blade.Chord[k] * state.ChordShare[k], thick = _blade.Thickness[k];
+                // The section's lowest point under the blade's middle line: the trailing edge at −c/2 of it, the leading one a chip's share on.
+                double trailing = 0.5 * _blade.Chord[k] * along, leading = trailing - chord * along, rise = DetMath.Abs(chord * along);
+                double low = hub - n.Y * state.FlapSet[k] + DetMath.Max(trailing, leading) + 0.5 * thick * flat;
+                bool upper = _bladeEdge[i] == 0 ? trailing < leading : !(trailing < leading);
+                _stripLow[k] = low - nr * _bladeR * 0.5 * (lo + hi);
+                _stripIn[k] = low - nr * _bladeR * lo - (upper ? rise : 0);
+                _stripOut[k] = low - nr * _bladeR * hi - (upper ? rise : 0);
+                _stripRise[k] = upper ? 0 : rise;
+                _stripUpper[k] = upper;
+                _stripPlan[k] = 0.5 * (hi - lo) * _bladeR * (chord * flat + thick * DetMath.Abs(along));
             }
             double end = to >= state.TipRadius && nr < 0 ? -0.5 * nr * _blade.Fill[last] * _blade.Chord[last] * state.ChordShare[last] * _blade.Thickness[last] : 0;
+            double tip = hub - n.Y * state.FlapSet[last] - nr * _bladeR * to; // the end face at the middle line's depth
 
             double x = DetMath.Max(p.Depth - p.Slack, 0);
-            most = q * Plan(first, last, end, zOut, x, out double rate);
+            most = q * Plan(first, last, end, tip, x, out double rate);
             if (kn * x > most)
             {
                 double lo = 0, hi = x;
@@ -1075,7 +1086,7 @@ namespace Fpv450.Sim.Contact
                 {
                     double next = x - (kn * x - most) / (kn + q * rate);
                     x = next >= lo && next <= hi ? next : 0.5 * (lo + hi);
-                    most = q * Plan(first, last, end, zOut, x, out rate);
+                    most = q * Plan(first, last, end, tip, x, out rate);
                     if (kn * x > most) hi = x;
                     else lo = x;
                 }
@@ -1087,20 +1098,19 @@ namespace Fpv450.Sim.Contact
             {
                 double length = DetMath.Min(_blade.Stations[k] + half, to) - DetMath.Max(_blade.Stations[k] - half, from);
                 if (!(length > 0)) continue;
-                double a = _stripIn[k] - x, b = _stripOut[k] - x, top = DetMath.Max(a, b), low = DetMath.Min(a, b);
-                if (!(top > 0)) continue;
-                double wet = low >= 0 ? 1 : top / (top - low), mean = low >= 0 ? 0.5 * (a + b) : 0.5 * top;
                 Pitch(k, state, out double st, out double ct);
                 double chord = _blade.Chord[k] * state.ChordShare[k], thick = _blade.Thickness[k];
                 double height = chord * DetMath.Abs(st) + thick * DetMath.Abs(ct); // across the motion (PropStrikes.Section's at no body speed)
-                double deep = 0.5 * (chord * DetMath.Abs(nm * ct + n.Y * st) + thick * DetMath.Abs(n.Y * ct - nm * st)); // the half's extent along n
-                cut += 0.5 * height * wet * length * _bladeR * (mean < deep ? mean / deep : 1);
+                double halfway = 0.5 * (chord * DetMath.Abs(nm * ct + n.Y * st) + thick * DetMath.Abs(n.Y * ct - nm * st)); // half the section's extent along n
+                double deep = _stripLow[k] - x - (_stripUpper[k] ? halfway : 0); // this half's lowest point's depth
+                if (deep > 0) cut += 0.5 * height * length * _bladeR * (deep < halfway ? deep / halfway : 1);
             }
             cut *= set.Cohesion * PropStrikes.BearingFactor;
             return x;
         }
 
-        // ∫ z dA over a soil pair's strips and its end face with the edge let back by x (Soiled), m³, and its rate with the sink, m².
+        // A soil pair's ∫ z dA with the blade let back by x (Soiled), m³, and its rate with the sink, m²: each strip's half of the plan at its
+        // mean depth over its part that is in, weighted until its rise is, and the end face.
         double Plan(int first, int last, double end, double tip, double x, out double rate)
         {
             double sum = 0;
@@ -1111,9 +1121,10 @@ namespace Fpv450.Sim.Contact
                 if (!(plan > 0)) continue;
                 double a = _stripIn[k] - x, b = _stripOut[k] - x, top = DetMath.Max(a, b), low = DetMath.Min(a, b);
                 if (!(top > 0)) continue;
-                double wet = low >= 0 ? 1 : top / (top - low);
-                sum += plan * (low >= 0 ? 0.5 * (a + b) : 0.5 * top * wet);
-                rate += plan * wet;
+                double wet = low >= 0 ? 1 : top / (top - low), mean = low >= 0 ? 0.5 * (a + b) : 0.5 * top, rise = _stripRise[k];
+                bool whole = !(mean < rise);
+                sum += plan * wet * mean * (whole ? 1 : mean / rise);
+                rate += plan * wet * (whole ? 1 : 2 * mean / rise);
             }
             if (tip > x)
             {

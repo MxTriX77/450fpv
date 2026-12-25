@@ -425,9 +425,9 @@ namespace Fpv450.Sim.Contact
         /// A blade at rest bears on soil (w27-pilot-flight 1.6c, design G1, ContactModel.Soiled): its pairs on a soil carry at most the
         /// table's tip law, q(z) = q_t·z/z_ref (the legs' tips' own), over the blade's plan in the soil, what passes it sinking the
         /// blade (the pair's slack, the dent), and across the blade's motion the soil's cut c·N_c on its frontal height beside the
-        /// friction. On for every flight with surfaces.json; off only for the known-wrong and the kept audits against model 126, whose
+        /// friction. On for every flight with surfaces.json; off only for the known-wrong and the kept audits against model 127, whose
         /// resting blade bore nothing on soil, so a prop's disc lay 106 mm in the ground. The header records it last in its contacts
-        /// entry; a log without it flew model 126's.
+        /// entry; a log without it flew model 127's.
         /// </summary>
         public bool BladeRestSoil = true;
 
