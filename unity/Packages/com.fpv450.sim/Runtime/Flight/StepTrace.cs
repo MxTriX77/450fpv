@@ -142,7 +142,7 @@ namespace Fpv450.Sim.Flight
         /// (PropulsionSpec.Esc null).</summary>
         public uint EscMode;
 
-        /// <summary>Each ESC's clock after the step's loops (w27-pilot-flight 1.9e, Propulsion.EscPeriods and EscWaits), 16 bits a corner, rear
+        /// <summary>Each ESC's clock after the step's loops and strikes (w27-pilot-flight 1.9e, Propulsion.EscPeriods and EscWaits), 16 bits a corner, rear
         /// right lowest, in the firmware's ticks of 0.5 µs: its period register, the time of four commutations (Comm_Period4x), and
         /// the time since its last zero cross or blind commutation, held at 0xFFFF. 0 for an ESC out of its start and its run, and without
         /// the register's rules (EscFirmware.PeriodRegister).</summary>
