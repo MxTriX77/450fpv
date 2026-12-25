@@ -758,7 +758,7 @@ namespace Fpv450.Sim.Tests
         // mechanism and place, and by its slack at a rear disc, which the two-way spool's known-wrong never does; a tree snag cuts on
         // some. Printed, not asserted, because design 17 derives that the physics does not meet them: a very sharp liftoff and a
         // backward move after liftoff cutting on some, and the reverse tearing at the hole's edge.
-        [Test]
+        [Test, Timeout(600000)] // 184 s in Unity on a loaded machine
         public void ThePilotsCausesOnEightSeeds()
         {
             const int Seeds = 8;
