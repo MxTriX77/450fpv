@@ -350,6 +350,52 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // The dust's law recorded and replayed headless (1.11a): the upturned drone on the dry track at stick 0.6 for 6 s, the three shares
+        // raised until its gaps fill inside the flight. Every step replays bit for bit, the filling and the rub in it, and allocates nothing.
+        [Test]
+        public void ADustyFlightReplaysBitForBitAndAllocatesNothing()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec);
+            setup.Propulsion.Esc = null;
+            setup.Contacts.DustShare = setup.Contacts.VentPassage = 1;
+            setup.Contacts.MouthShare = 20;
+            var core = new FlightCore(setup);
+            var stream = new System.IO.MemoryStream();
+            LogHeader header = LogHeader.For(setup, core);
+            header.WorldId = "track";
+            header.SetDrone(spec, spec.Nominal);
+            var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
+            long allocated = 0;
+            int filled = 0;
+            double rub = 0;
+            for (int k = 0; k < 8000; k++)
+            {
+                var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = k >= 8, Throttle = k < 2000 ? 0 : 0.6 };
+                long before = AllocProbe.Before();
+                core.Advance(stick);
+                if (k >= 2100) allocated += AllocProbe.After(before);
+                for (int i = 0; i < core.Events.Count; i++)
+                    if (core.Events[i].Kind == EventKind.MotorDamaged && core.Events[i].Index >> 4 == 8) filled++;
+                for (int c = 0; c < 4; c++) rub = Math.Max(rub, core.Trace.DirtDrag[c]);
+                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+            }
+            recorder.Close();
+            ContactScenarios.RepositoryMaterials(out ulong materials);
+            ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("dirt_track"), spec.ContentHash, null,
+                SoilScenarios.Table().Hash, materialsHash: materials);
+            TestContext.Out.WriteLine($"{filled} gaps full, the most rub {rub:F4} N·m; {allocated} B allocated in the 5.9 s of throttle; replay: {replay.Outcome}, {replay.Steps} steps; {replay.Message}");
+            Clauses.All(c =>
+            {
+                c.That(recorder.Fault, Is.Null, "the recorder");
+                c.That(filled, Is.GreaterThan(0), "a gap fills");
+                c.That(rub, Is.GreaterThan(0), "and rubs");
+                c.That(allocated, Is.Zero, AllocProbe.Report());
+                c.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
+                c.That(replay.Steps, Is.EqualTo(8000), "every step");
+            });
+        }
+
         // The header keeps the switch and the three shares in their own entry (56); a log from before it (a model-126 flight on dry crust)
         // reads the switch off and flies model 128's dirt (BladeRestSoilTests.AModel126LogReadsOffAndReplaysAsFlown replays it).
         [Test]
@@ -413,13 +459,16 @@ namespace Fpv450.Sim.Tests
         // 113; 7 s before): on it the first short comes at 8.94 s of throttle (8.30 s with the chip's chain but no noise, 5.47 s on
         // model 112's reading, 1.70 s on the ideal gyro: the chain moves it, not the noise), so the window holds the four gaps
         // packing, three shorts and a failure (8 events at band 5 or more; 2 in the first 7 s). On model 124's ESC (w27-pilot-flight
-        // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold.
+        // 1.6a's known-wrong switch): the replay needs motors that short and fail, and the flown firmware stops them cold. And on model
+        // 128's dirt (ContactSpec.GapDust off): its packed gaps stall the rotors that then burn; with the dust's law (1.11a) none stalls
+        // here and none shorts in 30 s, two windings pass their class. ADustyFlightReplaysBitForBitAndAllocatesNothing flies that law.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = HeatScenarios.UpsideSetup(spec);
             setup.Propulsion.Esc = null;
+            setup.Contacts.GapDust = false;
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
             LogHeader header = LogHeader.For(setup, core);

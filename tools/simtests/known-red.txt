@@ -69,10 +69,12 @@ Fpv450.Sim.Tests.TetherTableTests.EveryValueLabelledAndLoaded
 # reads 1,185.30 against its 1/16 ms run's 1,112.76 N (+6.5 %, past the 3 %; 1,296.32 against 1,108.98, +16.9 %, on 119's plant).
 # The rest measure the tilted drop showed on the sockets' 120 stays a note for 1.12.
 # Known-wrongs that lose their teeth in passes (each asserts an older law fails, and it no longer does): model 98's hanging half on
-# farmland #329 stays within its allowance; model 43's carve stops on the track; model 100's wires-band tunnels close (these three
-# were green in one pass on model 118's build and are red both ways on 119's cascade).
+# farmland #329 stays within its allowance; model 100's wires-band tunnels close (these were green in one pass on model 118's build
+# and are red both ways on 119's cascade).
+# Off the list by w27-pilot-flight 1.11a (model 129, the gap's dust): StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,False). Its
+# known-wrong, model 43's carve, stopped on the track only because packed dirt braked its rotors; with the dust's law they turn
+# on and it slides 23.9 m, 12.6 m/s at the end (3.9 m and stopped on 128). The flown arm is 128's to the digit.
 Fpv450.Sim.Tests.HangingHalfTests.ASlideWithAHangingHalfKeepsItOutOfTheGround
-Fpv450.Sim.Tests.StrikeTests.ATippedLandingDigsItsPropsIn("track",Sunny,False)
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",4UL,536,"skid_left through L03_medium cable")
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","RollOff",ulong.MinValue,540,"skid_left through L03_medium cable")
 Fpv450.Sim.Tests.RangeContactTests.OnTheWiresBandEachLawClosesItsTunnel("","SupportByDepth",1UL,542,"skid_left through V01_M bark")
@@ -106,6 +108,9 @@ Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
 # start's 0.040). The right rotors turn until the throttle rolls the drone onto them, and their blades then meet the soil (4,613
 # passes, cut to 100-103 mm). Each ESC tries its rotor three times at 5.0 A and stops, the windings under 20 degC. On the
 # unprotected ESC they stalled at full drive and burnt.
+# On 1.11a (model 129) no dirt holds them: the gaps take 1 mg at most in the 30 s and drag nothing. The case reads as on 128, whose gaps
+# no longer packed either (600 mg at most, since 1.6c rests the drone on its payload): none fails, the windings peak at 46 degC. What is
+# left is D-186's start (1.10) and the groove (1.6d).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # Waiting for 1.9 (a wall cuts the blades back to its face instead of stopping the rotor): a 2 m/s graze with the rim 3 mm in ends in a crash.
 # The test's drone (SkidsDrone) names BLHeli_S, not the pilot's Bluejay. A pass asks 35 J of its front-left rotor's 6.9 J at 4,516 rpm, so it
