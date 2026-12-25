@@ -90,9 +90,16 @@ Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # w27-prop-damage (model 116, docs/reviews/w27-prop-damage.md): the pilot's P47 and P48 stated as tests, red until the laws its
 # designs propose land; each turns green with the unit that builds it, which edits this list.
-# Red: on its side on dry crust at stick 0.4 the grinding rotors jam and pack at 0.03 s and make 0.5 turns in 2 s (at least 20 turns
-# and no pack inside 0.1 s expected): the resting disc settles 106 mm into the soil, so the first pass needs 92-124 J.
-Fpv450.Sim.Tests.PropDamageTests.APropInTheGroundGrindsBeforeItStalls
+# w27-pilot-flight 1.6d (model 128, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
+# ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
+# 50 mm deep at 5,751 rpm and 32.8 A (the hand 5,937 and 34.9). From rest on its side a prop still jams (1.6c's blades at rest).
+# Red, owner w27's stones unit (with 1.9): the spec's own grind (the hover's duty, 0.1 m/s, 20 mm deep) on the table's own soils, their
+# 1 % of 3.5 mm stones in. A stone's push of 7-32 us is taken as a steady load along the whole blade (PropStrikes.Breaks, from Stone),
+# so over 8 seeds the first blade breaks 7-96 ms in and the shortest is 17.0 mm at 20 mm (over 101.6 expected); most rotors then turn
+# free at about 10,000 rpm and 2 A (dry crust 5,416 rpm and 51.6 A expected, sod 5,754 and 47.8, within 10 %). It proves that the groove
+# and the ESC alone give no grind on real ground.
+Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("dry_crust",5416,51.6d)
+Fpv450.Sim.Tests.PropDamageTests.AGrindOutlivesTheSoilsStones("meadow_sod",5754,47.8d)
 # Red: a rotor held under 300 rpm at a command over 0.2 draws 94.7 A on average over 392 samples (at most 25 A expected: BLHeli_S's
 # low-rpm floor 25/255, about 22 A).
 Fpv450.Sim.Tests.PropDamageTests.AStalledMotorDrawsTheLowRpmLimit

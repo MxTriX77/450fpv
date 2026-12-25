@@ -13,34 +13,111 @@ namespace Fpv450.Sim.Tests
     {
         static DroneSpec Spec => RepositoryDrone.Spec();
 
-        // P47, the grind. A blade resting on soil bears its share of the side-lying drone at the soil's bearing pressure c·N_c (dry
-        // crust 20 kPa × 5.14 = 103 kPa: about 13 N on a 2–6 mm edge sinks it a few centimetres, published Prandtl), so on the
-        // throttle the blade meets only that depth and carves it at the motor's drive: the rotor turns and grinds. The known-wrong,
-        // model 116's resting blade that bears nothing in soil, lets the disc settle 106 mm deep, and its first pass needs 92–124 J
-        // against the rotor's 1.3–2.4 J: it jams at 0.03 s and its gap packs with dirt at once, so it stays at 0 rpm to the end (dry
-        // crust, sod and weeds at sticks 0.2 and 0.4, every seed). The turns are counted from the rotor's speed, not from strike
-        // events: a jammed blade logs one every step it presses the soil (over 10 000 in 30 s on sod at 0 rpm).
+        // P47, the grind (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2): a rotor that enters the ground turning mills the
+        // soil its motion brings in. fl's disc is fed into dry crust at 25 mm/s on the stick's 0.4 (GrindScenarios.TipIn), for 2 s and
+        // to 50 mm. The hand there (w27_grinding.py's equations with the rotor's inertia, J·dω/dt, from its free speed): 5,937 rpm and
+        // 34.9 A, against 7,140 rpm and 21.2 A free. The passes' work is the kerf's by the soil's law, ∫(q·Σ h·Δx + ρ·ω²·Σ h·Δx·r²) dz with
+        // the hand's sums over the blade sheet, at the groove's drawn strength. The soil flies without its stones, which are another
+        // law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 127's carve (ContactSpec.Groove off),
+        // cuts the whole segment every pass and stops the rotor. From rest a drone on its side still does not grind: its blades
+        // bear nothing in soil until 1.6c. (The low-rpm limit of 1.6a's ESC acts under 4,961 rpm and does not reach this grind.)
         [Test]
-        public void APropInTheGroundGrindsBeforeItStalls()
+        public void ARotorThatEntersTheGroundTurningGrindsBeforeItStalls()
         {
-            GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2);
-            TestContext.Out.WriteLine(r.Summary());
-            double most = 0, packed = double.PositiveInfinity;
-            for (int c = 0; c < 4; c++)
+            const int fl = GrindScenarios.TipCorner;
+            const double feed = 0.025, seconds = 2;
+            DroneSpec spec = Spec;
+            double work = 0, law = 0, strength = 0, depth = 0;
+            SoilSet soil = Array.Find(SoilScenarios.Table().Surfaces, x => x.Name == "dry_crust").Dry;
+            GrindScenarios.Run r = GrindScenarios.TipIn(spec, "dry_crust", GrindScenarios.Command(0.4), feed, 1, seconds, stones: false, stepped: (core, s, t) =>
             {
-                if ((r.Grinding & (1 << c)) == 0) continue;
-                double turns = 0;
-                foreach (GrindScenarios.Sample s in r.Samples)
-                    if (s.Time > 0) turns += s.Corners[c].Rpm / 60 * 0.01;
-                TestContext.Out.WriteLine($"{GrindScenarios.Ids[c]}: {turns:F1} turns in 2 s");
-                most = Math.Max(most, turns);
-                if (!double.IsNaN(r.PackedAt[c])) packed = Math.Min(packed, r.PackedAt[c]);
+                PropStrikes strikes = core.Strikes;
+                strikes.Record ??= new List<PropStrikes.PassRecord>();
+                foreach (PropStrikes.PassRecord p in strikes.Record)
+                {
+                    if (p.Corner != fl) continue;
+                    work += p.Grind ? 0 : p.Work;
+                    strength = p.Strength;
+                    // The kerf from the last pass's depth to this one's, at its speed.
+                    double z = p.TipBefore * spec.Props.Diameter / 2 - p.Radius;
+                    Kerf(spec, 0.5 * (depth + z), out double sink, out double turn);
+                    law += (z - depth) * (soil.Cohesion * PropStrikes.BearingFactor * strength * sink + soil.BulkDensity * p.SpeedBefore * p.SpeedBefore * turn);
+                    depth = z;
+                }
+                strikes.Record.Clear();
+            });
+            GrindScenarios.Run wrong = GrindScenarios.TipIn(spec, "dry_crust", GrindScenarios.Command(0.4), feed, 1, seconds, stones: false, edit: x => x.Contacts.Groove = false);
+            GrindScenarios.Corner At(GrindScenarios.Run run, double t) => run.Samples.Find(x => x.Time >= t - 1e-9).Corners[fl];
+            GrindScenarios.Corner end = At(r, seconds), half = At(r, seconds / 2);
+            double still = double.NaN;
+            foreach (GrindScenarios.Sample x in wrong.Samples)
+                if (double.IsNaN(still) && x.Corners[fl].Rpm < 100) still = x.Time;
+            TestContext.Out.WriteLine(r.Summary());
+            TestContext.Out.WriteLine($"fl after {seconds} s: {end.Rpm:F0} rpm, {end.Amps:F1} A, {end.Groove:F1} mm deep, fed at {(end.Groove - half.Groove) / (seconds / 2):F2} mm/s by its groove; the passes "
+                + $"{work:F1} J, the kerf by the soil's law {law:F1} J at a strength of {strength:F3}; the known-wrong stops at {still:F2} s, {wrong.Jams[fl]} jams");
+            Clauses.All(c =>
+            {
+                c.That(end.Rpm, Is.EqualTo(5937).Within(10).Percent, "it still turns, at the hand's speed, rpm");
+                c.That(end.Amps, Is.EqualTo(34.9).Within(10).Percent, "and draws the hand's current, A");
+                c.That((end.Groove - half.Groove) / (seconds / 2), Is.EqualTo(feed * 1e3).Within(2).Percent, "for the feed its groove logs, mm/s");
+                c.That(r.Jams[fl], Is.EqualTo(0), "no pass stops it");
+                c.That(double.IsNaN(r.PackedAt[fl]) || r.PackedAt[fl] > 0.1, Is.True, "its gap does not pack in the first 0.1 s");
+                c.That(work, Is.EqualTo(law).Within(5).Percent, "its passes' work is the kerf's, J");
+                c.That(still, Is.LessThan(seconds), "without the groove it stops, s");
+            });
+        }
+
+        // What a disc depth (m) into a face shows it as it sinks, the hand's sums over the blade sheet (w27_grinding.py, groove_sums): Σ h·Δx
+        // (m²) and Σ h·Δx·r² (m⁴), Δx the chord each station cuts at the face, h = c·sin θ + t·cos θ.
+        static void Kerf(DroneSpec spec, double depth, out double sink, out double turn)
+        {
+            PropBlade b = spec.Blade;
+            double radius = spec.Props.Diameter / 2, face = radius - depth;
+            sink = turn = 0;
+            for (int k = 0; k < b.Stations.Length; k++)
+            {
+                double lo = Math.Max((b.Stations[k] - b.Span / 2) * radius, face), hi = (b.Stations[k] + b.Span / 2) * radius;
+                if (hi <= lo) continue;
+                double h = b.Chord[k] * Math.Sin(b.SectionAngle[k]) + b.Thickness[k] * Math.Cos(b.SectionAngle[k]), mid = (lo + hi) / 2;
+                double across = 2 * (Math.Sqrt(hi * hi - face * face) - Math.Sqrt(Math.Max(0, lo * lo - face * face)));
+                sink += h * across;
+                turn += h * across * mid * mid;
+            }
+        }
+
+        // P47 on real ground: the spec's own grind (pilot-flight-w27, "A turning rotor mills its groove"), the hover's duty fed at 0.1 m/s to
+        // 20 mm, on the table's soils as they are, 1 % of 3.5 mm stones in both, over 8 seeds. The hand as fl passes 20 mm, stones aside:
+        // 5,416 rpm and 51.6 A in dry crust, 5,754 rpm and 47.8 A in sod. A stone weighs 0.06 g and pushes the edge for 7-32 µs, in
+        // which its bending runs about 8 mm along the blade (√(t·√(EI/ρA)), derived): it chips the edge where it strikes and cannot
+        // reach the root, so every blade still reaches past 0.8 R. Red: the strike's load is taken as steady along the whole blade
+        // (PropStrikes.Breaks, from Stone), so the first stones snap blades off at the root and the rotor turns free. Owner: w27's
+        // stones unit (with 1.9).
+        [TestCase("dry_crust", 5416, 51.6)]
+        [TestCase("meadow_sod", 5754, 47.8)]
+        public void AGrindOutlivesTheSoilsStones(string ground, double rpm, double amps)
+        {
+            const int fl = GrindScenarios.TipCorner, seeds = 8;
+            const double feed = 0.1, seconds = 0.2;
+            DroneSpec spec = Spec;
+            var ends = new List<GrindScenarios.Corner>();
+            double shortest = double.PositiveInfinity;
+            for (ulong seed = 1; seed <= seeds; seed++)
+            {
+                GrindScenarios.Run r = GrindScenarios.TipIn(spec, ground, GrindScenarios.HoverDuty, feed, seed, seconds);
+                GrindScenarios.Corner end = r.Samples[r.Samples.Count - 1].Corners[fl];
+                TestContext.Out.WriteLine($"seed {seed}: first break {r.FirstBreak[fl] * 1e3:F0} ms, {r.Breaks[fl]} breaks; 20 mm deep blades {end.Tip0:F1} / {end.Tip1:F1} / {end.Tip2:F1} mm, "
+                    + $"{end.Rpm:F0} rpm, {end.Amps:F1} A");
+                ends.Add(end);
+                shortest = Math.Min(shortest, Math.Min(end.Tip0, Math.Min(end.Tip1, end.Tip2)));
             }
             Clauses.All(c =>
             {
-                c.That(r.Grinding, Is.Not.EqualTo(0), "a prop is in the ground");
-                c.That(most, Is.AtLeast(20.0), "the grinding rotor turns: at least 20 turns in 2 s");
-                c.That(packed, Is.GreaterThan(0.1), "its gap does not pack with dirt in the first 0.1 s");
+                c.That(shortest, Is.GreaterThan(0.8 * spec.Props.Diameter / 2 * 1e3), "the shortest blade 20 mm deep, mm");
+                foreach (GrindScenarios.Corner end in ends)
+                {
+                    c.That(end.Rpm, Is.EqualTo(rpm).Within(10).Percent, "it turns at the hand's speed, rpm");
+                    c.That(end.Amps, Is.EqualTo(amps).Within(10).Percent, "and draws the hand's current, A");
+                }
             });
         }
 
