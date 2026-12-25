@@ -137,7 +137,7 @@ One rotor milling dry crust 20 mm deep, the other three at the hover, the bus's 
 - **Stock BLHeli_S 16.7 has no bidirectional DShot.** On this MCU family it comes from Bluejay (open), or from BLHeli_M or JESC.
 - **So the firmware is Bluejay** (*derived*). Its current release is 0.21.0 (2024-07-19), whose defaults are flown: rpm power slope 9, startup power 1010–1020, temperature protection off.
 
-`drone.json` flies `esc_disarm: blheli_s` today, and its note leaves the choice to the pilot's kit question G7, which is still open. Moving it to `bluejay` is a decision (a D-entry) for the orchestrator. Unit E builds both rule sets behind the one value either way, and the kit question may add the version. Bluejay 0.20's start is BLHeli_S's (9.8 %), and both are printed below.
+**Decided (D-183):** the ESC flies Bluejay 0.21.0's defaults, and `drone.json`'s `esc_disarm` is `bluejay` since model 125 (`blheli_s` to 124). The pilot's kit answer stands: the firmware is unknown to them and does not matter. Unit E builds both rule sets behind the one value. Bluejay 0.20's start is BLHeli_S's (9.8 %), and both are printed below.
 
 ### 3.2 The protections, each from its source
 
@@ -205,7 +205,7 @@ Below 4,961 rpm the duty allowed rises with speed, so the motor's torque has a p
 
 A load under the peak slows the rotor to a steady speed above it. A load over it has no balance: the rotor falls through the limit to a stop, the ESC leaves run mode, and the start cannot turn it. Nothing limits the current on the way: 79–178 A at the hump is what heats the motor (§5).
 
-**Files:** `Flight/Propulsion.cs` (`SubStep`'s modes, lines 1107–1128, and the drive, 1182–1188; the constants beside `BlheliSExitErpm`), `Flight/DroneSpec.cs` (the firmware's values), `Flight/FlightCore.cs` (the events and the trace; `BlheliSLowRpmFloor`, line 358, which the law replaces), `assets-src/drone/drone.json` (`motors[].esc_*`).
+**Files:** `Flight/Propulsion.cs` (`SubStep`'s modes, lines 1107–1128, and the drive, 1182–1188; the constants beside `BlheliSExitErpm`), `Flight/DroneSpec.cs` (the firmware's values), `Flight/FlightCore.cs` (the events and the trace; `BlheliSLowRpmFloor`, which the law replaced), `assets-src/drone/drone.json` (`motors[].esc_*`).
 
 **Not changed:** the run exit's speed stays the line's (1,220 and 1,330 eRPM, the sources' comments). The register reads 1,302 eRPM on both; that is a suggestion (§9).
 
@@ -387,7 +387,6 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_grinding.py
 - **`motor-prop`'s identity rows** fail on model 124 (10 of 27: its hand literals are model 121's, before the cells).
 - **The solder at the leads** (217–220 °C for SAC305), once a maker's alloy is known.
 - **The stator and the bell as two nodes**, once a measured path between them exists (§5.1).
-- **G7's kit question** can ask the firmware's name and version.
 
 ## 10. Sources and proof
 

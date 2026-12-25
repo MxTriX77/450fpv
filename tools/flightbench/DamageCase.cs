@@ -76,7 +76,7 @@ namespace Fpv450.FlightBench
             // The pilot's landing tipped over (from a hover, 0.5 m/s down and 2.5 m/s across the skids, the throttle cut or the drone
             // disarmed at the touch) onto the dirt track and S04's soil, Sunny and in Rain, with surfaces.json and without it (the
             // known-wrong Glance); it fails on a tunnel, or where the soil's flight carves nothing or never stops a prop. Since model
-            // 48 the legs fly rigid across (StrikeScenarios.TippedLanding) and a disarmed drone's ESCs brake (drone.json's BLHeli_S):
+            // 48 the legs fly rigid across (StrikeScenarios.TippedLanding) and a disarmed drone's ESCs brake (drone.json's firmware):
             // its props are stopped before they reach the soil, so a disarmed landing must tip, stop and break no blade, and the
             // ESCs freewheeling (model 38's coast, the known-wrong) are printed beside it. Since model 69 the armed landing flies
             // without airmode (D-086), airmode on (model 65's; on the line since model 73, model 70's) beside it.

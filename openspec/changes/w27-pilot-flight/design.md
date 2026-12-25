@@ -16,7 +16,7 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
    - a start is 24 commutations and 11 electrical revolutions (the counter of 12 is counted down once as the startup ends) at no more than the start's limit (25 of 255 on BLHeli_S 16.7 and Bluejay 0.20, 5 of 255 on Bluejay 0.21);
    - run mode ends when the rotor stops within a step or turns under the firmware's minimum speed; the restart follows 0.21 s or 0.10 s of power off, and the first start 0.105 s or 0.10 s of it after the arm; the 4th (BLHeli_S) or 3rd (Bluejay) failed start stops the ESC until a disarm;
    - no current is limited (D-069 stands).
-3. **The firmware flown** is Bluejay 0.21 by the note's section 3.1 (*derived*: the pilot's quads fly bidirectional DShot, which stock BLHeli_S lacks). `esc_disarm`'s value moves only by a D-entry; both families are built.
+3. **The firmware flown** is Bluejay 0.21 by the note's section 3.1 (*derived*: the pilot's quads fly bidirectional DShot, which stock BLHeli_S lacks). `esc_disarm` is `bluejay` by D-183; both families are built behind it.
 4. **G1, a blade at rest on soil** (the note's section 2.1): a pair's force is held to (q_t / z_ref) · ∫ z dA over the blade's plan in the soil (`surfaces.json`'s tip law, *assumed* values in *published* ranges), the excess kept as the pair's slack; across its motion the immersed part meets c·N_c on its frontal area (*assumed* to add to the friction).
 5. **G2, the groove** (the note's section 2.2): a pass carves ΔV = d_n·Σh_k·Δx_k + d_t·Σh_k·Δr_k + |d_a|·A_seg, held to the whole segment's volume, d the hub's motion past the groove's envelope in the frame the groove opened in (*derived*, first order in the motion over R). Its work is design 5's on ΔV.
 6. **The winding's failure** (the note's section 5.2): a coil shorts where the windings' mean plus the motor's hot-spot margin passes the cut-through (300 °C, *published*); the class rating (220 °C, *published*, a 20,000-hour index) shorts nothing.
@@ -26,11 +26,10 @@ Task 1.6 (the pilot's P47): grinding props wear, load and heat their motors. `do
 
 ## Risks / Trade-offs
 - [E moves every powered flight: the start after arming, and each spin-up below 4,961 rpm] → every powered golden is audited case by case; the cause of each move is one of those two.
-- [The firmware's version is not known from the pilot's kit] → both families and Bluejay 0.20's start are built and printed; the kit question G7 can settle it.
+- [The firmware's version is not known from the pilot's kit] → D-183 flies Bluejay 0.21.0's defaults (*derived*, the version *assumed*); both families are built, and Bluejay 0.20's start is printed by the hand.
 - [The motor's rest is one thermal node, so a grind's times to failure are upper bounds by up to 2.1 times] → stated in the note; no published path splits the stack from the bell.
 - [1.6b makes a winding last 3–5 s longer at a stick-0.4 grind than the line does] → it is its own unit and can be held back.
 - [G1 and G2 need the three-blade sheet] → they wait for 1.3d part 2; the hand numbers are re-printed on it.
 
 ## Open Questions
-- The D-entry for `esc_disarm` (Bluejay), and whether D-073's bound motor is restated: the orchestrator's.
 - Whether 1.6b lands with this change.
