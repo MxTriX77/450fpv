@@ -337,8 +337,17 @@ namespace Fpv450.Sim.Log
         ///    and its deflection (blade_load_2, blade_bend_2; 256 bytes, 3912 in all; zero on a two-blade prop). The slots of blades 0
         ///    and 1 stay where 26 put them. The header, the events, the end block and the close block are 75's, so this build still reads
         ///    and replays a format-75 log over its 3656-byte record (Format75StepFields, Model124StepSize), and 74, 73, 72 and 69 as 75 did.
+        /// 78: w27-pilot-flight 1.6d, the groove a turning rotor carves in soil (model 128, on 76; provisional until it lands: 77 is 1.6a's,
+        ///    the ESCs' firmware): after 76's 3912 bytes each rotor's groove, its floor's depth past the face (m) and its soil's
+        ///    cohesion over the table's (groove_depth, groove_strength; 64 bytes, 3976 in all; zero without the groove), and the
+        ///    header's groove entry (tag 51: ContactSpec.Groove and the strength's spread; a log without it flew the carve of models
+        ///    to 127). The events, the end block, the close block and every other header entry are 76's, so this build still reads
+        ///    and replays a format-76 log over its 3912-byte record (Format76StepFields, Model126StepSize), and the older ones as 76 did.
         /// </summary>
-        public const int Version = 76;
+        public const int Version = 78;
+
+        /// <summary>The format before the groove, read as well (its record the first Model126StepSize bytes of 78's).</summary>
+        public const int Format76 = 76;
 
         /// <summary>The format before the third blade, read as well (its record the first Model124StepSize bytes of 76's).</summary>
         public const int Format75 = 75;
@@ -1270,8 +1279,17 @@ namespace Fpv450.Sim.Log
         ///    and the interference read the sheet's chord where they flew model 119's two-blade law. Each rotor's third blade has its
         ///    strike slot and its rest load in the record (format 76); the header has no new entry. The props' tables, and so the
         ///    hover and the lift-off, are 121's. GoldenFlights.WithTheTwoBladeSheet flies model 125.
+        /// 128: a turning rotor keeps the groove it carves in soil (w27-pilot-flight 1.6d, w27-grinding design G2, on 126; provisional
+        ///    until it lands: 127 is 1.6a's ESC). A pass carves only what the disc's motion brought in since the rotor last cut there: a sink d_n·Σ h·Δx, a
+        ///    slide d_t·Σ h·Δr, a move or a tilt out of the slot's width |d_a|·A, at most the whole segment, which models to 127 carved
+        ///    every pass (5.7 cm³ and 79 J 20 mm into dry crust at the hover's speed, against the rotor's 26 J: it stopped in its first
+        ///    pass). The crush, the fling, the stones' odds, the sand's wear, the dirt in the gap and the impulses are that soil's; a
+        ///    pass that brings in none does no work and logs no strike. The groove's cohesion is the table's × (1 + δ), δ nearly
+        ///    normal within ±30 %, drawn as it opens (stream soil.cohesion). Its depth and strength a rotor are in the record (format
+        ///    78), the switch and the spread in the header's groove entry (51); ContactSpec.Groove false flies the older carve bit for
+        ///    bit. A flight whose turning discs meet no soil steps as 126 did.
         /// </summary>
-        public const int ModelVersion = 126;
+        public const int ModelVersion = 128;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1301,8 +1319,13 @@ namespace Fpv450.Sim.Log
         /// deflections (p7f-damage 1.3b), then the motors' bells (1.5), then the shafts and the bearings (1.6), then the motors'
         /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
         /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2), then the packs' pairs and temperatures
-        /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d).</summary>
-        public const int StepSize = 3912, EventSize = 72, EndSize = 96;
+        /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d), then
+        /// the rotors' grooves (w27-pilot-flight 1.6d).</summary>
+        public const int StepSize = 3976, EventSize = 72, EndSize = 96;
+
+        /// <summary>The record before the grooves (model 126's, format 76: through the third blade), over which a flight without them
+        /// (ContactSpec.Groove off, or no turning disc in soil) keeps model 126's bits, and a format-76 log's whole record.</summary>
+        public const int Model126StepSize = 3912;
 
         /// <summary>The record before the third blade (model 124's, format 75: through the packs' temperatures), over which a flight on
         /// the two-blade sheet keeps model 124's bits, and a format-75 log's whole record.</summary>
@@ -1388,6 +1411,7 @@ namespace Fpv450.Sim.Log
                 "WindingTemperature", "StatorTemperature", "HeatKtChange", "DirtMass", "DirtDrag", "MotorState",
                 "ArmLoad", "GyroPeak",
                 "PTerm", "DTerm", "FTerm",
+                "GrooveDepth", "GrooveStrength",
                 "Loose", // the side record's (LooseBlock)
             };
         public static readonly string[] TetherTraceFieldsLogged =
@@ -1399,6 +1423,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
+        public static readonly LogField[] Format76StepFields = BuildStepFields(Model126StepSize);
         public static readonly LogField[] Format75StepFields = BuildStepFields(Model124StepSize);
         public static readonly LogField[] Format74StepFields = BuildStepFields(Model123StepSize);
         public static readonly LogField[] Format73StepFields = BuildStepFields(Model112StepSize);
@@ -1419,7 +1444,8 @@ namespace Fpv450.Sim.Log
         }
 
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
-        // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade) or this format's (StepSize).
+        // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade), format 76's
+        // (Model126StepSize, without the grooves) or this format's (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1607,6 +1633,10 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) StrikeFields(b, c, 2);
             b.Corners("blade_load_2", "N, the contact force on blade 2 of a resting prop this step; 0 for a turning prop");
             b.Corners("blade_bend_2", "m, blade 2's own deflection at its strongest contact, along its normal (its bending's share of the series)");
+            if (size == Model126StepSize) return b.Done(Model126StepSize);
+            // The grooves (w27-pilot-flight 1.6d): zero without them.
+            b.Corners("groove_depth", "m, the floor of the rotor's groove in soil past the face, along the disc; 0 before its first");
+            b.Corners("groove_strength", "the groove's soil's cohesion over the table's (soil.cohesion); 0 before its first");
             return b.Done(StepSize);
         }
 
@@ -1845,6 +1875,8 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) EncodeStrike(ref w, s.BladeStrikes[BladeStrikes.Slot(c, 2)]);
             w.C4(t.BladeLoad2);
             w.C4(t.BladeBend2);
+            w.C4(t.GrooveDepth);
+            w.C4(t.GrooveStrength);
         }
 
         static void EncodeStrike(ref Writer w, in BladeStrike x)
@@ -1872,11 +1904,12 @@ namespace Fpv450.Sim.Log
             return x;
         }
 
-        /// <summary>A step record of StepSize bytes, a format-75 one of Model124StepSize (its third blade stays zero), a format-74 one of
+        /// <summary>A step record of StepSize bytes, a format-76 one of Model126StepSize (its grooves stay zero), a format-75 one of
+        /// Model124StepSize (its third blade stays zero too), a format-74 one of
         /// Model123StepSize (its packs' cells stay zero too), or a format-73, 72 or 69 one of Model112StepSize (its loop's terms too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model124StepSize ? Model124StepSize
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model126StepSize ? Model126StepSize : src.Length >= Model124StepSize ? Model124StepSize
                 : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
@@ -2047,6 +2080,9 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) s.BladeStrikes[BladeStrikes.Slot(c, 2)] = DecodeStrike(ref r);
             t.BladeLoad2 = r.C4();
             t.BladeBend2 = r.C4();
+            if (size == Model126StepSize) return;
+            t.GrooveDepth = r.C4();
+            t.GrooveStrength = r.C4();
         }
 
         /// <summary>The stick sample of a step record, without decoding the rest.</summary>

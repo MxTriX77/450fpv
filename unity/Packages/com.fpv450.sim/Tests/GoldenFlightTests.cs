@@ -623,7 +623,7 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "the two-blade sheet";
-            int At(bool old) => old ? GoldenFlights.Model124Layout : LogFormat.StepSize;
+            int At(bool old) => old ? GoldenFlights.Model124Layout : GoldenFlights.Model126Layout; // over model 126's record, so the sheet alone moves
             Audit("powered", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: At(old)), c),
                 GoldenFlights.Model124PoweredHash, null, sw, plant: true);
             Audit("rain", "model 124", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
@@ -638,6 +638,49 @@ namespace Fpv450.Sim.Tests
                 layout: At(old)), c), GoldenFlights.Model124TetherHash, null, sw, plant: true);
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: GoldenFlights.Model124Layout), Is.EqualTo(GoldenFlights.Model124TumbleHash),
                 "tumble: model 124's, its body the same props");
+        }
+
+        // w27-pilot-flight 1.6d's audit (model 128, the groove a turning rotor carves in soil): without it (ContactSpec.Groove off, flown over
+        // every record short of 128's) each golden over model 126's record is the line's own run at 2df65993, every record and event. With
+        // it each golden is that same run over the same 3912 bytes: every one lands on its legs or in the straw, or flies clear, and
+        // no turning disc meets a soil, so the groove moves none of them; their hashes over the whole record move by its 64 new
+        // bytes alone, all zero.
+        [Test]
+        public void WithoutTheGrooveEachGoldenIsModel126s()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const int at = GoldenFlights.Model126Layout, now = LogFormat.StepSize;
+            var goldens = new (string Name, ulong Line, Func<int, Action<byte[]>, ulong> Fly)[]
+            {
+                ("powered", GoldenFlights.Model126PoweredHash, (l, keep) => GoldenFlights.FlyPowered(spec, out _, layout: l, onRecord: keep)),
+                ("rain", GoldenFlights.Model126RainPoweredHash, (l, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: l, onRecord: keep)),
+                ("storm", GoldenFlights.Model126StormPoweredHash, (l, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
+                    layout: l, onRecord: keep)),
+                ("contact", GoldenFlights.Model126ContactHash, (l, keep) => GoldenFlights.FlyContact(spec, out _, layout: l, onRecord: keep)),
+                ("range", GoldenFlights.Model126RangeHash, (l, keep) => GoldenFlights.FlyRange(spec, out _, layout: l, onRecord: keep)),
+                ("tether", GoldenFlights.Model126TetherHash, (l, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: l, onRecord: keep)),
+            };
+            Clauses.All(c =>
+            {
+                foreach ((string name, ulong line, Func<int, Action<byte[]>, ulong> fly) in goldens)
+                {
+                    int cut = 0, k = 0, parted = 0;
+                    var bits = new System.Collections.Generic.List<ulong>();
+                    ulong without = fly(at, r => bits.Add(GoldenFlights.Fnv(0xCBF29CE484222325UL, r, 0, at))), with = fly(now, r =>
+                    {
+                        if (GoldenFlights.Fnv(0xCBF29CE484222325UL, r, 0, at) != bits[k++]) parted++;
+                        LogFormat.DecodeStep(r, out _, out _, out StepTrace t);
+                        for (int i = 0; i < 4; i++)
+                            if (t.GrooveDepth[i] != 0 || t.GrooveStrength[i] != 0) cut++;
+                    });
+                    TestContext.Out.WriteLine($"{name}: 0x{without:X16} without the groove, 0x{with:X16} with it; {parted} of {k} records part over model 126's bytes, {cut} hold a groove");
+                    c.That(without, Is.EqualTo(line), name + " without the groove is model 126's run");
+                    c.That((parted, k), Is.EqualTo((0, bits.Count)), name + " with it is the same flight");
+                    c.That(cut, Is.EqualTo(0), name + ": no turning disc meets a soil");
+                }
+                c.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model126TumbleHash), "the tumble, which has no contacts, is 126's");
+            });
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned

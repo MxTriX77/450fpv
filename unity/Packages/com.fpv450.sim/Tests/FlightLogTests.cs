@@ -105,7 +105,7 @@ namespace Fpv450.Sim.Tests
         /// <summary>A log's blocks from byte from to byte to as format 73 (and 72, 69) wrote them: each step record its first
         /// LogFormat.Model112StepSize bytes (w26-pid-wobble 1.2's loop terms follow them), every other block as it is. With size
         /// LogFormat.Model123StepSize, as format 74 wrote them (w26-air-and-battery 1.2's packs follow them); with Model124StepSize, as
-        /// format 75 (w27-pilot-flight 1.3d's third blade follows them).</summary>
+        /// format 75 (w27-pilot-flight 1.3d's third blade follows them); with Model126StepSize, as format 76 (1.6d's grooves follow them).</summary>
         public static void WriteFormat73Blocks(Stream into, byte[] log, int from, int to, int size = LogFormat.Model112StepSize)
         {
             var head = new byte[LogFormat.BlockHeaderSize];
@@ -582,7 +582,7 @@ namespace Fpv450.Sim.Tests
             format69[8] = 70;
             FlightSummary other = FlightSummary.Read(new MemoryStream(format69));
             Assert.That(other.Header, Is.Null);
-            StringAssert.Contains("format is version 70; this build reads versions 75, 74, 73, 72 and 69", other.HeaderProblem);
+            StringAssert.Contains("format is version 70; this build reads versions 76, 75, 74, 73, 72 and 69", other.HeaderProblem);
         }
 
         // w26-air-and-battery 1.2's "old logs still read": a format-74 log (each record its first 3608 bytes, before the packs' cells;
@@ -638,6 +638,57 @@ namespace Fpv450.Sim.Tests
             Assert.That(s.Complete, s.CutReason);
             Assert.That((s.Steps, s.End.Steps), Is.EqualTo((300L, 300L)));
             ReplayResult r = FlightReplay.Run(new MemoryStream(format75), OpenWorld, BootstrapDrone.Spec().ContentHash);
+            Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
+            Assert.That(r.Steps, Is.EqualTo(300));
+        }
+
+        // w27-pilot-flight 1.6d's "old logs still read": a format-76 log (each record its first 3912 bytes, before the rotors' grooves, and
+        // no groove entry in its header; a flight without the groove, as every format-76 flight was) reads whole and replays bit for
+        // bit, its header saying that no groove was kept.
+        [Test]
+        public void AFormat76LogStillReads()
+        {
+            const ushort grooveEntry = 51;
+            var log = new MemoryStream();
+            DroneSpec spec = RepositoryDrone.Spec();
+            Fpv450.Sim.Contact.SurfaceTable surfaces = SoilScenarios.Table();
+            Fpv450.Sim.Contact.MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
+            LogHeader header = Record(log, 300, h => h.SetDrone(spec, spec.Nominal), fly: setup =>
+            {
+                setup.Mass = spec.BuildMass(spec.Nominal);
+                setup.Aero = spec.BuildAero();
+                setup.Propulsion = spec.BuildPropulsion();
+                setup.Contacts = spec.BuildContacts(spec.Nominal, materials, hash, surfaces);
+                setup.Contacts.Groove = false;
+            });
+            byte[] bytes = log.ToArray();
+            long headerLength = header.Length;
+            header.FormatVersion = LogFormat.Format76;
+            header.StepFields = LogFormat.Format76StepFields;
+            byte[] whole = header.Encode();
+            var head = new MemoryStream();
+            head.Write(whole, 0, LogHeader.PrologueSize);
+            for (int at = LogHeader.PrologueSize; at < whole.Length;)
+            {
+                int size = 6 + (int)BitConverter.ToUInt32(whole, at + 2); // tag, length, payload
+                if (BitConverter.ToUInt16(whole, at) != grooveEntry) head.Write(whole, at, size);
+                at += size;
+            }
+            byte[] cut = head.ToArray();
+            Assert.That(whole.Length - cut.Length, Is.EqualTo(6 + 2 + 2 * sizeof(double)), "the groove entry is out");
+            BitConverter.GetBytes((uint)(cut.Length - LogHeader.PrologueSize)).CopyTo(cut, 12);
+            var old = new MemoryStream();
+            old.Write(cut, 0, cut.Length);
+            WriteFormat73Blocks(old, bytes, (int)headerLength, bytes.Length, LogFormat.Model126StepSize);
+            byte[] format76 = old.ToArray();
+            Assert.That(BitConverter.ToUInt32(format76, 8), Is.EqualTo((uint)LogFormat.Format76), "the prologue's version");
+
+            FlightSummary s = FlightSummary.Read(new MemoryStream(format76));
+            Assert.That(s.HeaderProblem, Is.Null);
+            Assert.That(s.Complete, s.CutReason);
+            Assert.That((s.Steps, s.End.Steps), Is.EqualTo((300L, 300L)));
+            Assert.That(s.Header.Contacts.Groove, Is.False, "no entry: no groove was kept");
+            ReplayResult r = FlightReplay.Run(new MemoryStream(format76), OpenWorld, spec.ContentHash, surfacesHash: surfaces.Hash, materialsHash: hash);
             Assert.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
             Assert.That(r.Steps, Is.EqualTo(300));
         }
@@ -1073,7 +1124,8 @@ namespace Fpv450.Sim.Tests
 
             foreach ((LogField[] fields, int size) in new[] { (LogFormat.StepFields, LogFormat.StepSize), (LogFormat.EventFields, LogFormat.EventSize),
                          (LogFormat.EndFields, LogFormat.EndSize), (LogFormat.Format73StepFields, LogFormat.Model112StepSize),
-                         (LogFormat.Format74StepFields, LogFormat.Model123StepSize), (LogFormat.Format75StepFields, LogFormat.Model124StepSize) })
+                         (LogFormat.Format74StepFields, LogFormat.Model123StepSize), (LogFormat.Format75StepFields, LogFormat.Model124StepSize),
+                         (LogFormat.Format76StepFields, LogFormat.Model126StepSize) })
             {
                 int at = 0;
                 foreach (LogField f in fields)
@@ -1085,7 +1137,8 @@ namespace Fpv450.Sim.Tests
             }
             // Format 74's record is format 73's and the loop's three terms after it (w26-pid-wobble 1.2); format 75's is format 74's
             // and the packs' pairs and temperatures after it (w26-air-and-battery 1.2); format 76's is format 75's and each rotor's third
-            // blade after it, its strike slot, rest load and deflection (w27-pilot-flight 1.3d).
+            // blade after it, its strike slot, rest load and deflection (w27-pilot-flight 1.3d); format 78's is format 76's and the
+            // rotors' grooves after it (w27-pilot-flight 1.6d).
             for (int i = 0; i < LogFormat.Format73StepFields.Length; i++)
                 Assert.That((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset), Is.EqualTo((LogFormat.Format73StepFields[i].Name, LogFormat.Format73StepFields[i].Offset)));
             Assert.That(LogFormat.Format74StepFields.Length - LogFormat.Format73StepFields.Length, Is.EqualTo(9), "fc.pterm, fc.dterm and fc.fterm, three axes each");
@@ -1093,8 +1146,11 @@ namespace Fpv450.Sim.Tests
                 Assert.That((LogFormat.Format75StepFields[i].Name, LogFormat.Format75StepFields[i].Offset), Is.EqualTo((LogFormat.Format74StepFields[i].Name, LogFormat.Format74StepFields[i].Offset)));
             Assert.That(LogFormat.Format75StepFields.Length - LogFormat.Format74StepFields.Length, Is.EqualTo(6), "each pack's two pairs and its temperature");
             for (int i = 0; i < LogFormat.Format75StepFields.Length; i++)
-                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format75StepFields[i].Name, LogFormat.Format75StepFields[i].Offset)));
-            Assert.That(LogFormat.StepFields.Length - LogFormat.Format75StepFields.Length, Is.EqualTo(4 * 9 + 2 * 4), "four strike slots of nine fields, four corners' load and deflection");
+                Assert.That((LogFormat.Format76StepFields[i].Name, LogFormat.Format76StepFields[i].Offset), Is.EqualTo((LogFormat.Format75StepFields[i].Name, LogFormat.Format75StepFields[i].Offset)));
+            Assert.That(LogFormat.Format76StepFields.Length - LogFormat.Format75StepFields.Length, Is.EqualTo(4 * 9 + 2 * 4), "four strike slots of nine fields, four corners' load and deflection");
+            for (int i = 0; i < LogFormat.Format76StepFields.Length; i++)
+                Assert.That((LogFormat.StepFields[i].Name, LogFormat.StepFields[i].Offset), Is.EqualTo((LogFormat.Format76StepFields[i].Name, LogFormat.Format76StepFields[i].Offset)));
+            Assert.That(LogFormat.StepFields.Length - LogFormat.Format76StepFields.Length, Is.EqualTo(2 * 4), "four corners' groove depth and strength");
 
             // Every field of a step and an event, each a distinct value, through the encoder and back.
             var s = new FlightState
@@ -1134,6 +1190,8 @@ namespace Fpv450.Sim.Tests
                 PTerm = new Axes3 { Roll = 41.5, Pitch = -42.25, Yaw = 43.125 },
                 DTerm = new Axes3 { Roll = -44.5, Pitch = 45.75, Yaw = -46.0625 },
                 FTerm = new Axes3 { Roll = 47.5, Pitch = -48.5, Yaw = 49.25 },
+                GrooveDepth = new Corners { RearRight = 0.0505, FrontRight = 0.0515, RearLeft = 0.0525, FrontLeft = 0.0535 },
+                GrooveStrength = new Corners { RearRight = 0.75, FrontRight = 0.875, RearLeft = 1.125, FrontLeft = 1.25 },
             };
             var bytes = new byte[LogFormat.StepSize];
             LogFormat.EncodeStep(bytes, s, k, t);

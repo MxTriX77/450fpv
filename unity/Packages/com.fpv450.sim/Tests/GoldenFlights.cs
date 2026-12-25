@@ -775,6 +775,15 @@ namespace Fpv450.Sim.Tests
             Model124StormPoweredHash = 0xDE0B2C4E8C6193D0UL, Model124ContactHash = 0x52074444291577DAUL, Model124RangeHash = 0x1A4308A4401EA570UL,
             Model124TetherHash = 0x6E923D3AFD46711CUL, Model124TumbleHash = 0xAF4D3382040338A4UL;
 
+        /// <summary>Model 126's record (format 76, w27-pilot-flight 1.6d: the record before the rotors' grooves), over which a golden flown
+        /// with model 126's carve (Model126Carve: ContactSpec.Groove off) keeps model 126's bits. Its pins are each golden of the line at
+        /// 2df65993 (model 126) over its whole 3912-byte record, its own run there (flightbench --golden and the storm on that build); the
+        /// current pins stay held for w26-contact-step 1.12's re-record. GoldenFlightTests.WithoutTheGrooveEachGoldenIsModel126s.</summary>
+        public const int Model126Layout = LogFormat.Model126StepSize;
+        public const ulong Model126PoweredHash = 0x81020815E2C710A6UL, Model126RainPoweredHash = 0x6F08EBDC029F5D94UL,
+            Model126StormPoweredHash = 0xC616B784338314DDUL, Model126ContactHash = 0x20539F96941011C9UL, Model126RangeHash = 0xF2AC90CB310D0AC8UL,
+            Model126TetherHash = 0x302E1E5058146B15UL, Model126TumbleHash = 0x92DCA2C0F7D3E8A4UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -2475,6 +2484,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model126Carve(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2735,6 +2745,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model126Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2834,6 +2845,7 @@ namespace Fpv450.Sim.Tests
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model126Carve(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -2920,6 +2932,7 @@ namespace Fpv450.Sim.Tests
             Model123Packs(setup, layout);
             Model119Plant(setup, layout);
             Model124Sheet(setup, layout);
+            Model126Carve(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
@@ -3109,13 +3122,21 @@ namespace Fpv450.Sim.Tests
             return -1;
         }
 
-        /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of LogFormat.StepSize:
+        /// <summary>Model 126's carve (w27-pilot-flight 1.6d): every golden flown over a record short of LogFormat.StepSize (Model126Layout and
+        /// every older one) keeps no groove in soil (ContactSpec.Groove off), so each kept audit stays bit for bit; the current pins
+        /// keep it.</summary>
+        public static void Model126Carve(FlightSetup setup, int layout)
+        {
+            if (layout < LogFormat.StepSize && setup.Contacts != null) setup.Contacts.Groove = false;
+        }
+
+        /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:
         /// Model124Layout and every older one) flies two blades a prop, so each kept audit stays bit for bit; the current pins fly
         /// drone.json's three over the whole record. The audit of model 126 against 124 is
         /// GoldenFlightTests.WithTheTwoBladeSheetEachGoldenIsModel124s.</summary>
         public static void Model124Sheet(FlightSetup setup, int layout)
         {
-            if (layout < LogFormat.StepSize) WithTheTwoBladeSheet(setup);
+            if (layout < Model126Layout) WithTheTwoBladeSheet(setup);
         }
 
         /// <summary>Model 124's two-blade sheet in place of drone.json's three blades (the known-wrong of model 126): two blades a prop

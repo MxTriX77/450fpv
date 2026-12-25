@@ -387,7 +387,9 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 76, ModelVersion 125 ----
+        // ---- the pins: LogFormat.Version 78, ModelVersion 128 ----
+        // Format 78 (w27-pilot-flight 1.6d, model 128), audited: the step record gains each rotor's groove, its floor's depth and its soil's
+        // strength (GrooveDepth, GrooveStrength, 64 bytes, 3916 to 3980), named in the roster; no other block moved.
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
         // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0
@@ -398,7 +400,7 @@ namespace Fpv450.Sim.Tests
         // the fields the filler gives a value: a field added to a block's structs is named until it is listed here, so a format step's
         // re-record shows its new fields by name. The close block's pin is the 10 MHz clock's. PinnedFormat is no const: compared with
         // LogFormat.Version, a const's branch is dropped code.
-        static readonly int PinnedFormat = 76;
+        static readonly int PinnedFormat = 78;
 
         static readonly string[] Roster =
         {
@@ -424,7 +426,8 @@ namespace Fpv450.Sim.Tests
             "StepTrace: CornerState LegSideGive LegLean LegJaw SkidFold BladeLoad0 BladeLoad1 BladeLoad2 BladeBend0 BladeBend1 BladeBend2",
             "StepTrace: BellScrape BellRub",
             "StepTrace: BellKtChange ShaftBendP ShaftBendQ BearingDrag BallPassOuter WindingTemperature StatorTemperature HeatKtChange",
-            "StepTrace: DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm Loose",
+            "StepTrace: DirtMass DirtDrag MotorState ArmLoad GyroPeak PTerm DTerm FTerm",
+            "StepTrace: GrooveDepth GrooveStrength Loose",
             "Corners3: RearRight FrontRight RearLeft FrontLeft",
             "TetherTrace: PaidOut PayoutSpeed PayoutTension ExitTension LipAngle Irregularity Force Moment Nodes Trail Flags Corrections",
             "FlightEvent: Kind Part Index Object Shape Material Surface Point A B C",
@@ -438,7 +441,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 3916, 0x19D6FB3D467FE5ADUL),
+            new Pin("step", 3980, 0xFE3EC907217C5B44UL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),
