@@ -161,8 +161,8 @@ The force along a resting blade's span SHALL be held to its column's load, the E
 Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves or its bell scrapes, by the note's share, and a wet or saturated soil SHALL give none (`docs/reviews/w27-dirt.md` section 3). The gap SHALL keep at most its loose fill. A full gap SHALL drag μ·m·ω²·r̄·r_s, its heat going into the motor, and SHALL NOT bind a turning rotor (section 4). A plastic soil that a bell's own load presses into the gap SHALL drag by its cohesion while the bell bears, and a stopped rotor SHALL keep it against its ESC's start (section 5). Each literal below is printed by `tools/flightbench/handcalc/w27_dirt.py`.
 
 #### Scenario: A carve's dust reaches the gap
-- **WHEN** a rotor carves 10 g of dry crust, and 10 g of saturated crust
-- **THEN** 476.2 µg enters its gap from the dry crust and nothing from the saturated. On model 128 70.7 mg enters from either at 20 mm deep, which is the known-wrong
+- **WHEN** a rotor carves 10 g of dry crust; and a prop carves the dirt track, and a bell scrapes it, dry, in Rain and in Severe rain
+- **THEN** 476.2 µg enters its gap from the dry crust, and the track's dust enters when it is dry and none in Rain or Severe rain. On model 128 70.7 mg enters from the crust at 20 mm deep, and the track's soil in every weather, which is the known-wrong
 
 #### Scenario: A full gap rubs by the square of the speed
 - **WHEN** a gap full of dry crust's dust (635.5 mg) turns at 2,030, 5,140, 7,768 and 11,912 rpm, and stands still
@@ -170,7 +170,7 @@ Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves
 
 #### Scenario: A grind outlasts its dirt
 - **WHEN** a rotor at the hover's command mills dry crust 20 mm deep at 0.1 m/s of feed for 10 s with its gap full
-- **THEN** it turns within 110 rpm of its clean speed and is never bound. On model 128 the gap packs 0.64 to 1.34 s into the grind and the rotor stops, which is the known-wrong
+- **THEN** it turns within 130 rpm of its clean speed and is never bound: the rub takes about 105 rpm, and 10 s of its heat in the motor the rest. On model 128 the gap packs 0.64 to 1.34 s into the grind and the rotor stops, which is the known-wrong
 
 #### Scenario: A plastic soil holds a stopped rotor
 - **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track

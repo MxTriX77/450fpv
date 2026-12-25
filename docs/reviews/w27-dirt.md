@@ -310,15 +310,15 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
 | **1.11a The gap's dirt: what enters, what it drags** | `Contact/MotorHealth.cs` (`Scrape`, `Carve`, `Share`, `Enter`, the dirt block of `Step`, the class comment), `Contact/ContactSpec.cs` (three shares, a switch), `Log/LogHeader.cs`, `Tests/HeatTests.cs` (two tests), `Tests/HeatScenarios.cs` (the scenarios' "packed" column reads band 8 as before) | **1.6d** (the groove: it holds `Contact/` now, and its tests pin a grind this unit lengthens) | 1.9a, 1.9c, 1.9d, 1.9e, 1.9f | model +1; header tag 56 (the shares, the switch); no step change (the record's dirt mass and drag stay) |
 | **1.11b A plastic soil pressed in by the bell's load** | `Contact/MotorHealth.cs`, `Contact/ContactModel.cs` (the bell pair passes its load and its opening's reach), `Contact/ContactSpec.cs` (a switch), `Tests/BellMudTests.cs` (new) | 1.11a; 1.9d and 1.9f (`ContactModel.cs`) | 1.9b, 1.9c, 1.9e | model +1; the switch in the header's contact entry; no step change |
 
-- **The order in `Contact/`:** the blade at rest (landed, model 128), the groove (1.6d), then **1.11a at once, beside 1.9a**. They meet only in `ContactSpec.cs`'s field list, the header's pins and `known-red.txt`. 1.11a reads the flight's wetting level from the spec, so it needs no change in `PropStrikes.cs` or `ContactModel.cs`; if the level is not there, one argument on each of the two calls.
+- **The order in `Contact/`:** the blade at rest (landed, model 128), the groove (1.6d), then **1.11a at once, beside 1.9a**. They meet only in `ContactSpec.cs`'s field list, the header's pins and `known-red.txt`. The flight's wetting level is not in the spec (*as built*): `ContactModel` keeps its `Moisture` and hands it to `MotorHealth`'s constructor, one argument; `PropStrikes.cs` is untouched.
 - **1.11a lands before 1.9b's proof.** 1.9b must show field soils milled for 10 s with no break, and 1.6d's own test asks for a rotor still turning after 2 s. On the line's dirt both end at 0.64–1.34 s.
 - **Before a build reaches the pilot: 1.11a.** Without it no grind outlasts a second and the upturned motors stay cold. 1.11b may follow the build: it acts on a rotor at rest in mud, and under load by at most F × 4.05 mm (0.089 N·m at 22 N, 0.197 at 48.7 N). It does not change the pilot's case as D-186 states it, rotors turning from the start; it changes what a second arming finds.
 
 ### 1.11a The gap's dirt
 
 - **The law** (§3.3, §3.4, §4.3, §4.5):
-  - **Entry.** Of a carve's swept mass and of a scrape's Archard mass, on a dry set only: Δm = m × `DustShare` × `VentPassage` × `MouthShare` × A_open/(π·R_prop²). With 0.20 (*published* range 0.14–0.27), 0.125 (0.4 × 0.313: the hub wake's air *assumed*, the spokes' passage *derived*) and 0.224 (*derived*), the share is 4.762·10⁻⁵. A wet or saturated set gives 0.
-  - **The fill.** The gap holds at most its loose fill, ρ_b·V_g at its soils' mass-weighted bulk density. More is thrown out and not counted.
+  - **Entry.** Of a carve's swept mass and of a scrape's Archard mass, on a dry set only: Δm = m × `DustShare` × `VentPassage` × `MouthShare` × A_open/(π·R_prop²). With 0.20 (*published* range 0.14–0.27), 0.12512 (0.4 × 0.3128: the hub wake's air *assumed*, the spokes' passage *derived*) and 0.22425 (*derived*), the share is 4.762·10⁻⁵. A flight on wet or saturated ground gives 0.
+  - **The fill.** The gap holds at most its loose fill, V_g of soil, each soil at its own bulk density (their volumes add). More is thrown out and not counted.
   - **The drag.** Under the fill: 0. At the fill: T = μ·m·ω²·(r_s + g/2)·r_s, μ the soils' mass-weighted kinetic friction, ω the rotor's speed. Its heat T·ω into the rest of the motor, as now.
   - **Gone:** the cohesion's bridge, the packing to the solids, `Share`'s half space. The bind law (`MotorBound`) is untouched; the dirt no longer reaches it.
   - **Logged as now:** each motor's dirt mass and drag a step; band 8 once, when the layer first fills the gap.
@@ -327,7 +327,10 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_dirt.py` an
   - `TheGapTakesTheDustsShareOfDrySoil`: 10 g of dry crust carved puts 476.2 µg in the gap; wet and saturated, 0. The known-wrong: 70.7 mg at 20 mm.
   - `AFullGapRubsByTheSquareOfTheSpeed` (replaces `DirtInTheGapDragsThenBinds`): filled, dry crust holds 635.5 mg and drags 0.0012, 0.0042, 0.0268, 0.0612 and 0.1439 N·m at 1,094, 2,030, 5,140, 7,768 and 11,912 rpm, and 0 at rest; meadow sod 525.9 mg, 0.0380 N·m at 7,768 rpm; the dirt track 701.2 mg, 0.0563. After ten fills the mass is the fill's. The rotor is never bound. The known-wrong: 0.453 N·m at every speed, then bound.
   - `TheDirtsDragHeatsTheMotor`: 49.8 W into the rest at the hover's speed, 179.5 W at 11,912 rpm.
-  - A grind with the three shares set to 1 (the gap full within two seconds) still turns after 10 s on dry crust at the hover's command, within 110 rpm of the clean grind's speed.
+  - `WetGroundPutsNoDustInTheGap`: the same flights on the dirt track, a prop carving it and a bell scraping it, put dust in the gap when it is dry and none in Rain or Severe rain.
+  - `ATurningBellOnTheGroundIsRubbedByItsDirtAndNotBound`: a bell under 10 N on the dirt track for 5 s, its gap clean and full: never bound, the drag the hand's at the rotor's own speed. The known-wrong packs and binds it.
+  - `TheHeaderKeepsTheGapsDust`: the entry's round trip; a log without it reads the switch off.
+  - **Owed with the groove (1.6d):** a grind with the three shares set to 1 (the gap full within two seconds) still turns after 10 s on dry crust at the hover's command, within 130 rpm of the clean grind's speed (section 13: 125 flown, about 105 of it the rub's and the rest the motor's extra heat). Without the groove a held carve pays for the same soil at every pass, so no rotor mills at that feed.
 - **`known-red.txt`:** `HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother` is re-read. Its note's cause "dirt packs the left bells' gaps before they start" goes; what remains is D-186's restated start, 1.9e's. `HeatTests.TheUpturnedMotorsReplayBitForBitAndAllocateNothing` counts the gaps' packing among its health events: re-pinned on what the run shows.
 - **`fb` proof:** `--grind` before and after (the packed gaps, the bound rotors, the shorts and the failures by their times); `--grind tip-in` on dry crust, meadow sod and the dirt track once the groove is in: a rotor mills 10 s unbound; `--damage`'s crashes: the gaps that rub, against the review's 97 of 128.
 - **Goldens:** those whose props or bells meet a soil, by the audit. A flight that meets none is the line's bit for bit.
@@ -404,3 +407,23 @@ python tools/flightbench/handcalc/w27_dirt.py     # exit 0; key lines:
   1.11a: the gap 438.3 mm³; the dust's share 0.2; a vent's passage 0.4 × 0.313 = 0.125; the mouth's share 0.224; the openings over the disc 8.486e-03: E = 2.381e-04 (with the pumped fines 2.381e-04); so of dry soil carved or scraped 4.762e-05 enters, of wet or saturated 0
     dry_crust  : the loose fill 635.5 mg, μ 0.6; bridged, its drag N·m at rpm: 0.0012 at 1094, 0.0042 at 2030, 0.0268 at 5140, 0.0612 at 7768, 0.1439 at 11912; the known-wrong (the line) 0.453 at every speed
 ```
+
+## 13. As built (1.11a, model 129)
+
+The law is section 10's, with one argument more (the flight's `Moisture`, from `ContactModel.AttachBells`) and each soil filling the gap at its own bulk density. The tests hold the hand's literals to the last printed digit.
+
+**Milling, flown on the groove.** A scratch merge with 1.6d (not landed) held one rotor 20 mm deep and slid its disc at 0.68 m/s, which by the hand cuts what a sink at 0.1 m/s cuts there (section 7.1). No stones, no wear, the motor's nominal draws, a hot-spot margin of 24.6 K. "Hand" is section 7.1's at 25 K.
+
+| Soil, level, command | At 1 s: flown (hand) | Model 128's dirt | The law: a coil shorts, the motor fails (hand) | The bound: full at (hand); shorts, fails |
+|---|---|---|---|---|
+| dry crust, dry, hover's | 5,153 rpm, 51.8 A (5,140, 54.7) | full 1.65 s, stops 1.85 s, 20 °C | 80.3, 84.2 s (66.2, 76.6) | 9.3 s (8.1); 72.1, 75.8 s |
+| dry crust, dry, full | 9,236 rpm, 106.9 A (9,945, 125.0) | full 1.65 s, stops 2.03 s | 4.1, 4.6 s (1.9, 2.1) | not full by then |
+| dry crust, saturated, hover's | 4,617 rpm, 57.1 A (4,650, 60.2) | full 1.65 s, stops 7.68 s | 60.6, 64.0 s (45.1, 51.8) | no dust |
+| meadow sod, dry, hover's | 5,526 rpm, 48.0 A (5,495, 50.7) | full 1.65 s, stops 11.4 s | 102.5, 107.1 s (92.0, 108.6) | 12.6 s (10.8); 92.2, 96.6 s |
+| dirt track, dry, hover's | 4,940 rpm, 53.9 A (4,940, 56.9) | full 1.65 s, stops 1.74 s | 70.9, 74.4 s (56.2, 64.7) | 9.3 s (8.1); 65.5, 69.0 s |
+| dirt track, saturated, hover's | 4,505 rpm, 58.2 A (4,550, 61.3) | full 1.65 s, stops 2.31 s | 57.4, 60.7 s (41.9, 48.2) | no dust |
+
+- **What the note says holds:** the gap does not fill by the law's values, nothing binds, and heat ends every grind. A full gap takes 108 rpm at 0.023 N·m (hand 105 at 0.026) and brings the short 8–10 % sooner at the bound (hand 11–21 %).
+- **Where the two differ by more than 10 %, the hand's grind is the cruder:**
+  - *The times to a short, 11–37 % later flown (twice, at full command).* The hand holds the cold motor's current for the whole grind. Flown, the pack sags and the copper's resistance rises, so the current falls (dry crust: 51.8 A at 1 s, 50.2 at 10 s; full command 106.9 A against 125). The hand's own two nodes at the flown currents give 82–92 s for dry crust and 3.4 s at full command. The heat is 1.6b's, not the dirt's; the order of the outcomes does not change.
+  - *The bound's gap full 14–17 % later.* The slide carves 40 cm³/s where the hand's sink carves 46. The share itself is exact: 231 mg in the gap for the 84 s flown.
