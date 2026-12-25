@@ -84,6 +84,17 @@ The stems' cache SHALL be rebuilt off the step's path only if it is shown to be 
 - **WHEN** the cache cannot be shown to be pure
 - **THEN** no code is merged, and the unit's report names what in the cache feeds a result
 
+### Requirement: A stem asks only the parts near it
+A stem's link SHALL be tested against the drone's parts through an index that changes no result. The link's bounds SHALL be taken once a link, and a grid over the parts' masses SHALL give the masses of the link's own cells, asked in the masses' order and taken again whenever a part moves the link. With the index off, every mass SHALL be asked as before, and the two SHALL give the same bits at every step. No mass whose bounds a link meets SHALL be missing from the index's answer for that link.
+
+#### Scenario: The same bits with the cells and without
+- **WHEN** a flight through stems (ploughing weeds, skimming their tops, a landing on tall stems) is flown with the parts' cells and with every mass asked
+- **THEN** every step's record and every group's push are the same bits, and no mass a link's bounds met was missing from the cells' answer
+
+#### Scenario: The steady cost is shown
+- **WHEN** the heavy case's start, standing in grass, is timed old and new in turn
+- **THEN** the stems on the parts cost less, with the same step records' hash and nothing allocated
+
 ### Requirement: The player's compiler settings are measured one at a time
 Each change to how the player's code is compiled SHALL be measured alone in simbench: the C++ compiler configuration, the world reached without interface dispatch, and null and bounds checks off with inlining on. Checks SHALL be turned off only in loops that a measurement names, and never in the .NET tools, which keep every check. Each SHALL leave the golden hashes as they were and SHALL pass the scan for fused multiply-adds.
 

@@ -13,12 +13,17 @@
 //   batch never outlives its step.
 // - A point is handed back only to a caller asking at its own position, bit for bit (equal inputs, equal output); any
 //   other is evaluated by the caller.
-// - Allocation-free after the constructor, on both threads. In a flight the worker spins between batches (a kernel wake
-//   costs the poster tens of µs, at worst hundreds); after 3 ms without one it sleeps on an event, and the next Post wakes it.
+// - Allocation-free after the constructor, on both threads.
+// - The worker's wait for its next batch is the host's pacing (FlightPacing.Current as the batch is made, r2-flight-threads
+//   2.01). Spin: in a flight it spins between batches (a kernel wake costs the poster tens of µs, at worst hundreds);
+//   after 3 ms without one it sleeps on an event, and the next Post wakes it. Park: it spins only while a batch has points
+//   to take, then sleeps on the event at once, so every Post wakes it; the flight thread never waits for a worker that
+//   has not woken, so a late wake moves points to the flight thread and changes no bit.
 
 using System;
 using System.Diagnostics;
 using System.Threading;
+using Fpv450.Sim.Flight;
 
 namespace Fpv450.Sim.Wind
 {
@@ -34,8 +39,9 @@ namespace Fpv450.Sim.Wind
         readonly Thread _thread;
         readonly AutoResetEvent _wake = new AutoResetEvent(false);
         int _sleeping;          // 1 while the worker is on its way to, or in, its event's wait
-        // The worker's spin before it sleeps: 3 ms (assumed: three steps, so a flight at 1 kHz never lets it sleep).
-        readonly long _idleTicks = Stopwatch.Frequency * 3 / 1000;
+        // The worker's spin for its next batch before it sleeps, the pacing's (FlightPacing.WorkerSpinUs): 3 ms under Spin, so
+        // a flight at 1 kHz never lets it sleep; none under Park.
+        readonly long _idleTicks = Stopwatch.Frequency * FlightPacing.Current.WorkerSpinUs / 1000000;
         volatile bool _stop;
         long _claim;            // generation << 40 | count << 20 | next index
         long _generation;
@@ -92,7 +98,8 @@ namespace Fpv450.Sim.Wind
             if (_stamp == 0) _stamp = 1; // 0 is no generation's: the stamps start at 0
             Volatile.Write(ref _claim, ((_generation & 0x7FFFFF) << 40) | ((long)_count << Bits));
             // Waking a sleeping thread costs the poster tens of µs here, at worst hundreds (the kernel's wake): only a worker
-            // asleep (no batch for 3 ms, between flights or in a pause) is woken; in a flight it is spinning.
+            // asleep is woken. Under Spin that is one with no batch for 3 ms (between flights or in a pause; in a flight
+            // it is spinning); under Park, one that has taken the batch before's points, so every step's.
             if (Interlocked.CompareExchange(ref _sleeping, 0, 1) == 1) _wake.Set();
         }
 
@@ -166,8 +173,9 @@ namespace Fpv450.Sim.Wind
         }
 
         // The worker: takes points while there are any, else spins (Thread.SpinWait, the pause instruction) for the next
-        // batch for up to _idleTicks, then sleeps on the event until a Post finds it asleep. A flight posts every step, so in
-        // one it never sleeps: it holds a core spinning between the steps, as the flight thread's own pacing does.
+        // batch for up to _idleTicks, then sleeps on the event until a Post finds it asleep. A flight posts every step, so
+        // under Spin it never sleeps in one: it holds a core spinning between the steps, as the flight thread's own pacing
+        // does. Under Park _idleTicks is 0 and it sleeps as soon as a batch has no point left to take.
         void Run()
         {
             long idleSince = Stopwatch.GetTimestamp();

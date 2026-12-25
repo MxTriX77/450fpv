@@ -43,6 +43,48 @@ namespace Fpv450.Replay
             public Exception Fault;
             public string Landing = "";
             public string Line;
+
+            /// <summary>A real-time flight's pacing by its name (FlightPacing.Name), and how late each step started behind its
+            /// host time (FlightScheduler.Lags) with the scheduler's hitches: after the first SettleSteps, and in them (a
+            /// flight no longer than that: the whole of it in Lags).</summary>
+            public string Pacing = "";
+            public StepTimeSummary Lags, EarlyLags;
+            public long Hitches, EarlyHitches;
+        }
+
+        /// <summary>
+        /// The steps a real-time flight's lags and hitches are reported apart for: its first 10 s (assumed). They are the
+        /// runtime's more than the pacing's: the step's code is compiled as it first runs, tens of ms for the first step,
+        /// and the lag cap drops that backlog.
+        /// </summary>
+        public const long SettleSteps = 10000;
+
+        // On the flight thread, before the log: at step SettleSteps the lags so far are kept and the scheduler's started
+        // afresh, and the hitches are counted on either side of it.
+        sealed class Settling : IFlightRecorder
+        {
+            public IFlightRecorder Inner;
+            public FlightScheduler Scheduler;
+            public StepTimeSummary EarlyLags;
+            public long Hitches, EarlyHitches;
+
+            public void RecordStep(in FlightState state, in StickSample stick, in StepTrace trace, StepEvents events)
+            {
+                if (state.Step == SettleSteps)
+                {
+                    EarlyLags = Scheduler.Lags.Summary();
+                    Scheduler.Lags.Reset();
+                    EarlyHitches = Hitches;
+                    Hitches = 0;
+                }
+                Inner.RecordStep(state, stick, trace, events);
+            }
+
+            public void RecordHitch(in Hitch hitch)
+            {
+                Hitches++;
+                Inner.RecordHitch(hitch);
+            }
         }
 
         sealed class VirtualClock : IHostClock
@@ -402,9 +444,11 @@ namespace Fpv450.Replay
             var wall = Stopwatch.StartNew();
             var recorder = new FlightRecorder(new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16), header);
             Exception fault;
-            StepTimeSummary times = default;
+            StepTimeSummary times = default, lags = default;
+            string pacing = "";
+            Settling settling = null;
             if (realtime)
-                fault = RealTime(core, inbox, poses, recorder, steps, pilot, out times);
+                fault = RealTime(core, inbox, poses, recorder, steps, pilot, out times, out lags, out pacing, out settling);
             else
                 fault = Virtual(core, inbox, poses, recorder, steps, pilot);
             recorder.Close(inbox.Dropped, times, core.Phases);
@@ -417,6 +461,11 @@ namespace Fpv450.Replay
                 DroneHash = header.DroneHash,
                 WallSeconds = wall.Elapsed.TotalSeconds,
                 Fault = fault ?? recorder.Fault,
+                Pacing = pacing,
+                Lags = lags,
+                EarlyLags = settling?.EarlyLags ?? default,
+                Hitches = settling?.Hitches ?? 0,
+                EarlyHitches = settling?.EarlyHitches ?? 0,
                 Landing = pilot.Landing + $"; ends at {core.State.Position.Y - foot.Y - stand:F4} m over standing, {core.Trace.ContactsTouching} touching pairs, "
                     + $"{core.Contacts.ImpactCount} impacts, armed {core.State.Armed}, crashed {core.State.Crashed}; legs {Legs(core)}",
                 Line = core.Tether == null ? null
@@ -641,12 +690,13 @@ namespace Fpv450.Replay
         }
 
         static Exception RealTime(FlightCore core, StickInbox inbox, PoseBuffer poses, FlightRecorder recorder, long steps, Pilot pilot,
-            out StepTimeSummary times)
+            out StepTimeSummary times, out StepTimeSummary lags, out string pacing, out Settling settling)
         {
             using (Host.FineTimer())
             {
                 IHostClock clock = HostClock.Instance;
-                var scheduler = new FlightScheduler(core, inbox, poses, clock, recorder);
+                settling = new Settling { Inner = recorder };
+                var scheduler = settling.Scheduler = new FlightScheduler(core, inbox, poses, clock, settling);
                 long start = clock.NowUs() + 20000;
                 bool stop = false;
                 var input = new Thread(() =>
@@ -666,6 +716,8 @@ namespace Fpv450.Replay
                 Volatile.Write(ref stop, true);
                 input.Join();
                 times = scheduler.Times.Summary();
+                lags = scheduler.Lags.Summary();
+                pacing = scheduler.Pacing.Name;
                 return scheduler.Fault;
             }
         }

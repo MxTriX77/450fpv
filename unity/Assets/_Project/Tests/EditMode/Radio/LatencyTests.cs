@@ -18,7 +18,9 @@ namespace Fpv450.Tests.Radio
     // machine's own latency is radioprobe --latency's to measure. Both figures over 120 stick steps, each change's parts
     // explained: the 1 ms step, the 250 Hz RC link's frame, the RC smoothing with the throttle boost against Betaflight's
     // formulas, the ESC's lag against drone.json's. Then the figures in the log's header and summary, the first figure
-    // again from the log's records alone, and the log replayed bit for bit.
+    // again from the log's records alone, and the log replayed bit for bit. All of it under Spin and under Park on the
+    // virtual host's wait (r2-flight-threads 2.01): pacing moves when a step starts, which the start lags report, and
+    // neither figure nor any record.
     public sealed class LatencyTests
     {
         const int Changes = 120;
@@ -30,15 +32,41 @@ namespace Fpv450.Tests.Radio
         // phase to the reports, so to the RC link's frames.
         const long StallUs = 35000;
 
-        [TestCase(0L)]
-        [TestCase(StallUs)]
-        public void LatencyIsMeasuredOnASyntheticTx12(long stallUs)
+        // The test flight on the virtual host under Spin or Park, the policy in force for it alone.
+        static LatencyTest Fly(DroneSpec spec, long stallUs, bool park, MemoryStream log, out VirtualHost host)
+        {
+            RecordedRadio radio = Tx12Stream.Make(0, StartUs + LatencyTest.DurationUs(Changes) + 100000);
+            host = new VirtualHost(radio, StartUs, LatencyTest.DurationUs(Changes), stallUs);
+            FlightPacing.Current = park ? FlightPacing.Park(host) : FlightPacing.Spin;
+            try
+            {
+                return LatencyTest.Run(host, spec, FcSettings.Default, host, StartUs, Changes, log, "inputtests");
+            }
+            finally
+            {
+                FlightPacing.Current = null;
+            }
+        }
+
+        [TestCase(0L, false)]
+        [TestCase(StallUs, false)]
+        [TestCase(0L, true)]
+        [TestCase(StallUs, true)]
+        public void LatencyIsMeasuredOnASyntheticTx12(long stallUs, bool park)
         {
             DroneSpec spec = DroneSpec.Parse(File.ReadAllText(RepositoryFile("assets-src/drone/drone.json")));
-            RecordedRadio radio = Tx12Stream.Make(0, StartUs + LatencyTest.DurationUs(Changes) + 100000);
-            var host = new VirtualHost(radio, StartUs, LatencyTest.DurationUs(Changes), stallUs);
             var log = new MemoryStream();
-            LatencyTest t = LatencyTest.Run(host, spec, FcSettings.Default, host, StartUs, Changes, log, "inputtests");
+            LatencyTest t = Fly(spec, stallUs, park, log, out VirtualHost host);
+
+            // The pacing: Spin never touches the host's wait; Park waits on it once a step. Either way every step's start
+            // lag is reported, within a step of its host time but for the stall's.
+            string pacing = park ? "park, waits from 300 us, spin 50 us" : "spin";
+            TestContext.WriteLine("under " + t.Pacing + ": " + host.Waits + " waits; each step's start behind its host time " + t.StartLags);
+            Assert.That(t.Pacing, Is.EqualTo(pacing));
+            if (park) Assert.That(host.Waits, Is.InRange(t.Steps * 9 / 10, t.Steps + 120), "a wait a step, and those of the 50 ms before step 0");
+            else Assert.That(host.Waits, Is.Zero);
+            Assert.That(t.StartLags.Count, Is.EqualTo(t.Steps));
+            Assert.That(t.StartLags.P99Us, Is.LessThan(FlightCore.StepUs), "a step starts within its millisecond");
 
             TestContext.WriteLine("'" + t.DeviceName + "': " + t.Steps + " steps, " + t.Hitches + " hitches, " + t.Dropped + " dropped; "
                 + t.Intervals.Count + " report intervals before the flight, mean " + ((double)t.Intervals.SumUs / t.Intervals.Count / 1000).ToString("0.000", C) + " ms");
@@ -102,6 +130,8 @@ namespace Fpv450.Tests.Radio
             var text = new StringWriter();
             summary.Print(text, 0);
             TestContext.WriteLine(text.ToString());
+            Assert.That((h.Host.Pacing, summary.Closing.Host.Pacing), Is.EqualTo((pacing, pacing)), "the log's host block names the policy");
+            StringAssert.Contains("; pacing " + pacing + "; threads beside the flight's:", text.ToString());
             StringAssert.Contains("latency test: " + Changes + " stick steps, from each step report's arrival: to the first step that uses it p50 "
                 + Ms(t.Figures.FirstStep.P50Us) + ", p99 " + Ms(t.Figures.FirstStep.P99Us), text.ToString());
             StringAssert.Contains("to the motor command (the ESCs' duty halfway through the change) p50 " + Ms(t.Figures.Motor.P50Us) + ", p99 "
@@ -131,12 +161,59 @@ namespace Fpv450.Tests.Radio
             Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
         }
 
+        // flight-threads, "Park changes no result": the same test flight under Spin and under Park, some of Park's waits late.
+        // Both figures of every change and every step record are the same, and the Park log replays under Spin.
+        [Test]
+        public void ParkMovesNoFigureAndNoRecord()
+        {
+            DroneSpec spec = DroneSpec.Parse(File.ReadAllText(RepositoryFile("assets-src/drone/drone.json")));
+            MemoryStream spinLog = new MemoryStream(), parkLog = new MemoryStream();
+            LatencyTest spin = Fly(spec, 0, false, spinLog, out _);
+            LatencyTest park = Fly(spec, 0, true, parkLog, out VirtualHost host);
+            TestContext.WriteLine("spin: start lags " + spin.StartLags + "; park: " + host.Waits + " waits, " + park.Hitches + " hitches, start lags " + park.StartLags);
+            Assert.That(park.Timed, Is.EqualTo(Changes));
+            Assert.That(park.FirstStepUs, Is.EqualTo(spin.FirstStepUs), "arrival to the first step");
+            Assert.That(park.MotorUs, Is.EqualTo(spin.MotorUs), "arrival to the motor command");
+            Assert.That(park.Figures.FirstStep, Is.EqualTo(spin.Figures.FirstStep));
+            Assert.That(park.Figures.Motor, Is.EqualTo(spin.Figures.Motor));
+            Assert.That(park.StartLags.MaxUs, Is.GreaterThan(spin.StartLags.MaxUs), "a late wait starts its step late, and the lags say so");
+
+            List<byte[]> a = Steps(spinLog.ToArray()), b = Steps(parkLog.ToArray());
+            Assert.That(b.Count, Is.EqualTo(a.Count));
+            for (int i = 0; i < a.Count; i++)
+                for (int j = 0; j < a[i].Length; j++)
+                    if (a[i][j] != b[i][j])
+                        Assert.Fail("step record " + i + " differs at byte " + j);
+
+            Assert.That(FlightPacing.Current, Is.SameAs(FlightPacing.Spin));
+            ReplayResult replay = FlightReplay.Run(new MemoryStream(parkLog.ToArray()), id => id == "floor" ? FlightWorld.Floor() : null, spec.ContentHash);
+            Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
+        }
+
+        // A log's step records, each as its bytes.
+        static List<byte[]> Steps(byte[] log)
+        {
+            var steps = new List<byte[]>();
+            using (var r = new FlightLogReader(new MemoryStream(log)))
+                while (r.Next())
+                    if (r.Kind == LogFormat.StepBlock)
+                    {
+                        r.ReadStep(out LoggedStep s);
+                        var record = new byte[LogFormat.StepSize];
+                        LogFormat.EncodeStep(record, s.State, s.Stick, s.Trace);
+                        steps.Add(record);
+                    }
+            return steps;
+        }
+
         // LatencyTest.Run's clock and radio in virtual time, so what the test reads is the timing contract's whatever the
         // machine does. Time moves only as Run's threads read the clock: the caller's reads bring it to 50 ms before the flight,
         // where Run builds the flight; from there the flight thread's do, each taking ReadUs. A read returns once the input
         // thread has delivered every report due by then, so a step never runs before a report that arrived ahead of it.
         // stallUs: one read of the flight thread's, halfway through the changes, takes that much more (a host stall).
-        sealed class VirtualHost : IHostClock, IRadioDevice
+        // Its wait (Park's, IHostWait) moves the time as a read does: 20 µs under what was asked, from LeastUs up, and every
+        // 50th one 300 µs late.
+        sealed class VirtualHost : IHostClock, IRadioDevice, IHostWait
         {
             const long ReadUs = 100; // the scheduler reads the clock 4 times a step, so it keeps up with its 1 ms
 
@@ -161,7 +238,27 @@ namespace Fpv450.Tests.Radio
 
             bool Due => _next < _radio.Count && _radio.TimeOf(_next) <= _clock.Now;
 
-            public long NowUs()
+            /// <summary>The waits the flight thread took.</summary>
+            public long Waits;
+
+            public long LeastUs => 300;
+
+            public bool Wait(long us)
+            {
+                if (us < LeastUs) return false;
+                lock (_gate)
+                {
+                    if (_clock.Now >= _endUs) return false; // Run's end: the thread spins until it is stopped
+                    Pass(us - 20 + (++Waits % 50 == 0 ? 300 : 0));
+                    return true;
+                }
+            }
+
+            public long NowUs() => Pass(ReadUs);
+
+            // The clock us later for the flight thread (the caller's reads take it to the flight's build), once every report
+            // due by then is delivered.
+            long Pass(long us)
             {
                 lock (_gate)
                 {
@@ -171,7 +268,7 @@ namespace Fpv450.Tests.Radio
                     }
                     else
                     {
-                        _clock.Now = Math.Min(_clock.Now + ReadUs, _endUs);
+                        _clock.Now = Math.Min(_clock.Now + us, _endUs);
                         if (_clock.Now >= _stallAtUs)
                         {
                             _clock.Now += _stallUs;

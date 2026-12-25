@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using Fpv450.App.Session;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
 using Fpv450.Sim.Wind;
@@ -44,12 +45,16 @@ namespace Fpv450.Replay
             + "exit: 0 match, 1 diverged, 2 usage, 3 refused, 4 unreadable, 5 matched a cut log\n"
             + "drone.json, physics_materials.json and surfaces.json default to the repository's assets-src/drone/drone.json,\n"
             + "assets-src/physics_materials.json and assets-src/surfaces.json, and tether.json, for a log with the line, to its\n"
-            + "assets-src/tether.json";
+            + "assets-src/tether.json\n"
+            + "FPV450_PACING=park parks the flight thread and the wind's worker (r2-flight-threads 2.01); spin is the default";
 
         private static int Main(string[] args)
         {
             try
             {
+                // Before any flight is made: its wind's worker, its log's host block and its thread read the policy.
+                FlightPacing pacing = HostPacing.Use();
+                if (HostPacing.Chosen) Console.WriteLine("pacing: " + HostPacing.Describe(pacing));
                 if (args.Length >= 2 && args[0] == "--summary") return Summary(args[1]);
                 if (args.Length >= 2 && args[0] == "--record") return Record(args);
                 if (args.Length >= 1 && !args[0].StartsWith("--", StringComparison.Ordinal)) return Replay(args);
@@ -241,6 +246,12 @@ namespace Fpv450.Replay
                 + $"{c.SticksDropped} stick reports dropped");
             Console.WriteLine($"  {r.Bytes} bytes: header {r.HeaderBytes} B, then {perStep:F1} B a step = {perStep * 60000 / 1e6:F2} MB a minute; "
                 + $"seed 0x{r.Seed:X16}, drone.json 0x{r.DroneHash:X16}; {r.WallSeconds:F2} s of wall time");
+            if (realtime)
+            {
+                Console.WriteLine($"  the flight thread under {r.Pacing}, each step's start behind its host time: {Lags(r.Lags)}, {r.Hitches} hitches"
+                    + (r.EarlyLags.Count == 0 ? "" : $" after the first {ScriptedFlight.SettleSteps / 1000} s; in them (the runtime compiling the step) {Lags(r.EarlyLags)}, {r.EarlyHitches} hitches"));
+                Console.WriteLine($"  each step's advance: {c.Times}");
+            }
             Console.WriteLine("  landing: " + r.Landing);
             if (r.Line != null) Console.WriteLine("  the line: " + r.Line);
             if (r.Fault != null)
@@ -250,6 +261,9 @@ namespace Fpv450.Replay
             }
             return 0;
         }
+
+        static string Lags(in StepTimeSummary s) =>
+            $"p50 {s.P50Us}, p99 {s.P99Us}, p99.9 {s.P999Us}, max {s.MaxUs} us, {s.Overruns} of {s.Count} over 1 ms";
 
         static string Option(string[] args, string name)
         {
