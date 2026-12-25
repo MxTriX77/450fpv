@@ -533,6 +533,104 @@ namespace Fpv450.Sim.Tests
             MissedBefore("the densest cell", c);
         }
 
+        // The farmland with no ground west of a line (a map's edge, a shaft): a world with ground under no hub has no field there.
+        sealed class Shore : IWorldQuery
+        {
+            readonly IWorldQuery _map = SlopeScenarios.Farmland();
+            readonly double _x;
+
+            public Shore(double x) => _x = x;
+
+            public void SampleGround(ReadOnlySpan<XZ> points, Span<GroundSample> results)
+            {
+                _map.SampleGround(points, results);
+                for (int i = 0; i < points.Length; i++)
+                    if (points[i].X < _x) results[i] = new GroundSample { Height = double.NegativeInfinity, Normal = new Double3(0, 1, 0), Surface = WorldIds.NoSurface, Flags = GroundFlags.Hole };
+            }
+
+            public ulong ContentHash => _map.ContentHash ^ 0x5502;
+            public int QueryVersion => _map.QueryVersion;
+            public int StaticContacts(in Capsule previous, in Capsule current, double margin, Span<StaticContact> results, QueryFilter filter = QueryFilter.None) =>
+                _map.StaticContacts(previous, current, margin, results, filter);
+            public bool ShapeContact(int obj, int shape, in Capsule previous, in Capsule current, double margin, out StaticContact contact) =>
+                _map.ShapeContact(obj, shape, previous, current, margin, out contact);
+            public void Raycast(ReadOnlySpan<Ray> rays, double maxDistance, Span<RayHit> hits, QueryFilter filter = QueryFilter.None) => _map.Raycast(rays, maxDistance, hits, filter);
+            public int WiresNear(Double3 centre, double radius, Span<Conductor> results) => _map.WiresNear(centre, radius, results);
+            public int SnagsNear(Double3 centre, double radius, Span<SnagSegment> results) => _map.SnagsNear(centre, radius, results);
+            public bool Geometry(int obj, int shape, out ShapeGeometry geometry) => _map.Geometry(obj, shape, out geometry);
+            public int MicroDetailNear(Double3 centre, double radius, MicroKind kinds, Span<MicroElement> results) => _map.MicroDetailNear(centre, radius, kinds, results);
+            public int StemsNear(XZ centre, double radius, double height, Span<StemPatch> results) => _map.StemsNear(centre, radius, height, results);
+            public bool Feature(int obj, int shape, out GroundFeature feature) => _map.Feature(obj, shape, out feature);
+            public int AddObject(string name, ReadOnlySpan<ShapeGeometry> shapes) => _map.AddObject(name, shapes);
+            public void ResetRuntimeObjects() => _map.ResetRuntimeObjects();
+            public string ObjectName(int obj) => _map.ObjectName(obj);
+            public string MaterialName(ushort material) => _map.MaterialName(material);
+            public ushort MaterialId(string name) => _map.MaterialId(name);
+            public string SurfaceName(byte surface) => _map.SurfaceName(surface);
+        }
+
+        // The drone comes over ground from where there is none under any of its hubs, its front ones 10 mm short of it at 1.5 m/s: the field
+        // is there from the step the first is over it, not from the next 0.1 m.
+        [Test]
+        public void TheFieldIsMetFromTheStepThereIsGround()
+        {
+            double hub = 0;
+            foreach (ContactShape sh in RepositoryDrone.Spec().BuildContacts(RepositoryDrone.Spec().Nominal, ContactScenarios.RepositoryMaterials(out ulong hash), hash, SoilScenarios.Table()).Shapes)
+                if (sh.Role == ContactRole.Disc) hub = Math.Max(hub, sh.A.X);
+            XZ at = StemScenarios.Dense;
+            MissedBefore("over ground from none", new Case
+            {
+                World = () => new Shore(at.X), At = new Double3(at.X - hub - 0.01, StemScenarios.Ground(at) + 0.6, at.Z), Velocity = new Double3(1.5, 0, 0), Steps = 120,
+            });
+        }
+
+        // The cache against its own rules: at any pose, every stem of a cache 0.3 m wider and lower whose base is within the reach, the
+        // refresh and its own natural lean's reach, and that upright reaches the lowest point less the refresh and its half thickness.
+        [TestCase("farmland")]
+        [TestCase("test-range")]
+        public void EveryStemTheRulesAllowIsInIt(string name)
+        {
+            long allowed = 0, longest = 0;
+            for (int n = 0; n < 150; n++)
+            {
+                var rng = new Random(4100 + n);
+                double Pick(double most) => (2 * rng.NextDouble() - 1) * most;
+                XZ cell = n % 3 == 0 ? StemScenarios.Dense : n % 3 == 1 ? Weeds : Densest;
+                var c = new Case { Attitude = new Quat(Pick(1), Pick(1), Pick(1), Pick(1)).Normalized() };
+                if (name == "farmland")
+                {
+                    c.World = SlopeScenarios.Farmland;
+                    c.At = new Double3(cell.X + Pick(1.5), StemScenarios.Ground(cell) + 0.5 + 1.2 * rng.NextDouble(), cell.Z + Pick(1.5));
+                }
+                else
+                {
+                    c.World = () => RangeScenarios.World;
+                    c.At = RangeScenarios.Straw + new Double3(Pick(1.5), 0.4 + rng.NextDouble(), Pick(1.5));
+                }
+                FlightCore built = Placed(c, 0), wider = Placed(c, 0.3);
+                var has = new HashSet<(double, double, double)>();
+                for (int k = 0; k < built.Strikes.PartCached; k++)
+                {
+                    built.Strikes.PartStem(k, out Double3 b, out _, out double length, out _);
+                    has.Add((b.X, b.Z, length));
+                }
+                Double3 origin = built.State.Position;
+                double low = origin.Y + new Parts(built).LowY, reach = built.Strikes.PartCacheReach + PropStrikes.StemCacheRefresh;
+                for (int k = 0; k < wider.Strikes.PartCached; k++)
+                {
+                    wider.Strikes.PartStem(k, out Double3 b, out Double3 tip, out double length, out double thickness);
+                    double dx = b.X - origin.X, dz = b.Z - origin.Z, lean = Math.Sqrt((tip.X - b.X) * (tip.X - b.X) + (tip.Z - b.Z) * (tip.Z - b.Z));
+                    if (Math.Sqrt(dx * dx + dz * dz) > reach + lean || b.Y + length + 0.5 * thickness < low - PropStrikes.StemCacheRefresh) continue;
+                    allowed++;
+                    if (dx * dx + dz * dz + (b.Y - origin.Y) * (b.Y - origin.Y) > 1) longest++;
+                    if (!has.Contains((b.X, b.Z, length)))
+                        Assert.Fail($"pose {n}: the stem at ({b.X:F3}, {b.Z:F3}), {length:F3} m long, {Math.Sqrt(dx * dx + dz * dz):F3} m across, is allowed and not held");
+                }
+            }
+            TestContext.Out.WriteLine($"{name}: {allowed} stems allowed in 150 poses, {longest} of them based over 1 m away, every one held");
+            Assert.That(longest, Is.GreaterThan(0));
+        }
+
         // What the cache's slots are sized by: the widest the parts can reach, a resting prop's blades at any angle and the drone at any
         // attitude, and there the most stems of each layer that any cell the reach touches holds, over every map we ship. The held stems are
         // that many on the mean at most, and chance (a place's hash) spreads them by the root of their number: the slots keep six of those.
