@@ -18,6 +18,8 @@ namespace Fpv450.Sim.Tests
         // holds the air's conductance at its mean, which over the longer rise to the short is itself 1.06 % off); under the class's ESC (no
         // limit, about 200 A stalled) its magnets pass their maximum, a coil shorts at its hot spot's cut-through (at the class rating
         // before w27-pilot-flight 1.6b) and the motor fails at its breakdown, at printed times; Kt falls with the magnets' heat as 1 + α_B·θ_S. The known-wrong, no heat, never fails.
+        // On model 124's ESC (HeatScenarios.Setup, w27-pilot-flight 1.6a's known-wrong switch): it isolates the heat of a motor driven on
+        // while stalled. The flown firmware stops such a motor (EscProtectionTests).
         [Test]
         public void AStalledMotorHeatsAndFails()
         {
@@ -178,6 +180,8 @@ namespace Fpv450.Sim.Tests
         // current), 60 s of each flown and printed: turning, its own air (the bell's spin over its side and top, the end turns in the
         // bell's air) takes the heat away, so it settles far cooler, though turning adds its no-load loss (14 W at hover: in the
         // first minute the turning motor runs warmer, the stalled one's rest taking minutes to heat; printed).
+        // On model 124's ESC (HeatScenarios.Setup): it isolates the cooling at one current, turning and stalled, and the flown firmware
+        // gives a stalled motor no such current.
         [Test]
         public void ASpinningMotorCoolsByItsOwnAir()
         {
