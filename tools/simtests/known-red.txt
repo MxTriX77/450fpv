@@ -222,12 +222,14 @@ Fpv450.Sim.Tests.LoopMarginTests.WithoutTheFilterChainTheLoopIsWellDamped
 Fpv450.Sim.Tests.LossTests.ALostPropOrAStoppedMotorDropsItsCorner
 # Full throttle's current (the three-blade prop's torque: 67.1 A a motor at 0.8 kg, past the ESC's published 60 A continuous; BLHeli_S
 # has no current limit): the battery and heat bands set on model 119's draw.
-# Red on w26-air-and-battery 1.2's cells (model 124), the warning re-derived by hand (cell_model.py section 5): the 3.00 V warning
-# sets at 34 % and below (the hand's 33 %, inside the re-derived 32-34; model 123's packs without the block: 41 %, D-048's 13 % the
-# two-blade plant's), but the corner keeps its margin at the cut-off: T/W 1.08 empty (the hand's 1.09; 1.48 at the 2.5 V cut-off,
-# 4 %; model 123's law 1.12 and 1.58), against PHY-11's and D-048's "no margin left at the cut-off". The three-blade plant draws
-# 54.6 A a motor at 30 % (the hand's), on either pack law: restating D-048's numbers for it is a decision, not this list's.
-Fpv450.Sim.Tests.BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle
+# Off the list since w27-pilot-flight 1.12 (docs/reviews/w27-low-voltage-liftoff.md; tools/flightbench/handcalc/w27_low_voltage_liftoff.py
+# is its hand): BatteryTests.TheLowVoltageSignalAndTheCutOffUnderFullThrottle, restated on the three-blade plant and the cells. D-048's
+# "about 13 %" and "no margin left at the cut-off" were the two-blade plant's (11 % and T/W 0.95 by the same hand; 11 % and 0.93 flown),
+# which the test now flies as its known-wrong. The 3.00 V warning sets at 34 % and below (the hand's 33), the loaded cell passes 2.5 V
+# at 4.0 % with the corner's T/W 1.48 (4.0 % and 1.48), and the empty pack leaves 1.11 (1.09): the corner holds its weight, and the
+# 3 kg bottle's 6.99 kg has 1.03 (1.01), no margin. Red on the line for a second cause since model 127: the test's 2 s of full duty
+# began with the flown ESC's start (0.75 s from the arm), so it held 1.2 s of the full draw and read 27 % and 1.15. Its rotors now
+# idle a second first. The decision that restates D-048 is drafted in the note's section 1.6.
 # Red: pinned under the floor at full throttle a motor fails by heat 44.7 s after full throttle (45-179 s expected; 35.0 s on model
 # 121, 41.6 on 124). On model 125's rule its coil shorts at 44.3 s (a mean of 290.8 C, its margin 9.2 K), and the hand's two nodes at
 # the motor's own logged 58-66 A follow its windings within 5 C to 40 s: the bound is the old plant's, not this law's to move.
@@ -287,4 +289,7 @@ Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
 # The heavy corner in flight at 20 % now flies drone.json's packs (this change: the skids' file, the line's, has no cells) and so the
 # three-blade plant: after 1 s of full throttle 2.979 V a cell, the signal set, against D-048's "above 3.00 V at 20 %" (121, on the
 # skids' two-blade plant: 3.104 V; drone.json's plant without the cells, a temporary probe: 2.918 V). The same decision as the warning's.
-Fpv450.Sim.Tests.BatteryTests.TheHeavyCornerAtLowCharge
+# Off the list since w27-pilot-flight 1.12: BatteryTests.TheHeavyCornerAtLowCharge, restated by hand (the note's section 1.3). With every
+# rotor at full duty the hand reads 2.956 V a cell at 20 % (set) and 3.075 V at 40 % (not set); the flight reads 2.979 and 3.098 V, 23 mV
+# over, its controller holding the drone level with its rotors unequal. The two-blade plant's 3.104 V (the hand's 3.085), not set, is
+# the known-wrong it flies.
