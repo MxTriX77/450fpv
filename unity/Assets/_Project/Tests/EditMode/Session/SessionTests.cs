@@ -390,7 +390,8 @@ namespace Fpv450.Tests.Session
         // "A landing in straw" and "A flight that cuts nothing": a session's flight on the farmland as the player flies it (its
         // ground, its line, legs on, 1 kg, Calm) from a hover with the hubs 1.9 m over the densest tall straw (StemScenarios.Dense,
         // its tops at 1.77 m), let down under the hover's throttle; on the ground the throttle is cut, and the flight is ended
-        // 1.5 s later. The props cut stems: the log holds each rotor's episodes (StemEpisode, a start and an end each), and the
+        // 2 s later: the last episode ends a few ms past the 1.5 s this waited, since a prop there grinds in its groove (w27-pilot-flight
+        // 1.6d, model 131; 8 ms sooner without it, inside them), and none begins after it for 3 s. The props cut stems: the log holds each rotor's episodes (StemEpisode, a start and an end each), and the
         // summary has a line for each rotor that cut, its stems and work the episodes' ends' own. The flight replays bit for
         // bit. A flight on the floor meets no stem, and its summary has no such line.
         [Test]
@@ -418,7 +419,7 @@ namespace Fpv450.Tests.Session
             for (; ms < 5000 && core.Trace.ContactsTouching == 0; ms += 10) rig.Run(10);
             Assert.That(core.Trace.ContactsTouching, Is.GreaterThan(0), "down on the ground");
             rig.Radio.Throttle = 0;
-            rig.Run(1500);
+            rig.Run(2000);
             TestContext.WriteLine("on the ground " + ms + " ms after the arming, at " + core.State.Position.ToString());
             rig.Session.EndFlight();
 
