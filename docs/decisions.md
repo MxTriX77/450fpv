@@ -1383,3 +1383,16 @@ From the close-the-physics scope's B3 (`w26-air-and-battery` design §5, model 1
   - the entropic table, taken from a like cell.
 - **Open:** the linear elements overstate a cold punch's sag if the charge transfer is Tafel-limited. A test on the published pulse series decides whether a Butler–Volmer element is added, and nothing is tuned to pass.
 - **On the three-blade plant** (D-174), the low-voltage warning sets at about 33 % and the thrust-to-weight is still about 1.5 at the 2.5 V cut-off. D-048's "about 13 %" and "no margin at the cut-off" were computed on the two-blade plant and are owed a restatement. Two tests stay red until then.
+
+## D-178 Fable 5.2 at high effort for the hard tasks, Opus 5.6 at extra-high effort for implementation · Accepted
+The pilot's word on 2026-12-25. It amends D-129's models and effort.
+- **Fable 5.2 at high effort:** planning, the hard tasks and deep analysis (diagnoses, designs, audits).
+- **Opus 5.6 at extra-high effort:** implementation.
+- **Subagents used wisely:** one per logical task (D-029), at most four at once (D-036), each with a short brief. What a few tool calls settle stays with the orchestrator.
+
+## D-179 Room for a refactor: faster on weaker PCs, with no quality lost · Accepted
+The pilot's word on 2026-12-25, alongside the physics feedback still open (w27).
+- **Goal:** the game runs better on weaker PCs (the weaker laptops of the device targets).
+- **Not lost:** physics fidelity (the full physics on every device), the look, and the analog feed.
+- **The method:** measure first, on AC power with the power mode printed. Cut cost where the result is identical (goldens bit for bit, sheets unchanged) or the difference sits below what a pilot could see. Every cut must be proven by its numbers.
+- **It continues** the refactor of D-130, and its audits are its starting point.
