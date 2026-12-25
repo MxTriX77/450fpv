@@ -58,6 +58,11 @@ namespace Fpv450.Sim.Tests
                                 c.That(drag * at, Is.LessThanOrEqualTo(lost * (1 + 1e-9)), "the drag's moment, N·m·s");
                                 c.That(Friction * push * at, Is.LessThanOrEqualTo(lost * (1 + 1e-9)), "the push's friction's moment, N·m·s");
                                 c.That(spun, Is.EqualTo(0).Within(1e-12), "nothing about the rotor's axis, N·m·s");
+                                if (!Slid(p) || !(p.Radius > Root)) return;
+                                // A blade that slides over the face tilts the drone from where its tip is on the arc's mean, sin α/α of r_tip out.
+                                double half = Math.Acos(p.Radius / at);
+                                Double3 point = p.Point - rig.Now.Position + Out * (at * Math.Sin(half) / half - p.Radius);
+                                c.That((turned - Double3.Cross(point - rig.Core.Body.CenterOfMass, p.Impulse) - Up * p.Reaction.Y).Length(), Is.EqualTo(0).Within(1e-12), "the moment of a push at its tip, N·m·s");
                             });
                         }
             TestContext.Out.WriteLine($"{inside} passes met at the root, {slid} slid over the face; the known-wrong's largest impulse {worst:F2} N·s");
@@ -189,6 +194,16 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // A blade cut back to its root is not there to meet a face the hub is in: no pass, no strike logged.
+        [Test]
+        public void ABladeCutBackToItsRootMeetsNothing()
+        {
+            StrikeScenarios.Rig rig = Against(0, 0.002, c => { });
+            for (int b = 0; b < 3; b++) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(Root / R);
+            rig.Hold(StrikeScenarios.Sky, 60);
+            Assert.That(rig.Core.Strikes.Record.Count(r => r.Corner == fl), Is.Zero);
+        }
+
         // The drone into the wall at 10 m/s: no pass at a hard face past a blade's tip gives it more than the rotor lost: by the drag's
         // moment and the push's friction's, at the radius the face's force acts at. On model 133 the first passes push it 10 times that.
         [Test]
@@ -260,21 +275,11 @@ namespace Fpv450.Sim.Tests
         // own normal, the blades cut to tip (r/R) first and every blade at the table's strength; and the rig.
         static (PropStrikes.PassRecord, StrikeScenarios.Rig) First(double tilt, double off, double rpm, Action<ContactSpec> edit, double tip = 1)
         {
-            Double3 n = Up * tilt - Out * Math.Sqrt(1 - tilt * tilt), along = Double3.Cross(n, Double3.Cross(Up, Out)), hub = StrikeScenarios.Sky + Disc.A;
-            var face = new ShapeGeometry
-            {
-                Kind = ShapeKind.Box, Center = hub - n * (off + 0.1), AxisX = Double3.Cross(Up, Out), AxisY = along, AxisZ = n, HalfExtents = new Double3(0.128, 0.128, 0.1), // clear of the other discs
-                Material = RangeScenarios.World.MaterialId("masonry"),
-            };
-            FlightSetup setup = StrikeScenarios.Setup(Spec, StrikeScenarios.Sky + Up, Quat.Identity, StrikeScenarios.One(face));
-            setup.Contacts.StrengthSigma = 0;
-            edit(setup.Contacts);
             double speed = rpm * 2 * Math.PI / 60, set = speed;
             StrikeScenarios.Rig rig = null;
             for (int round = 0; round < 3; round++) // the step's drive turns the rotor on before the pass: set so that it meets the face at rpm
             {
-                rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(Spec));
-                rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+                rig = Against(tilt, off, edit);
                 for (int b = 0; b < 3; b++)
                     if (tip < 1) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(tip);
                 for (int k = 0; k < 200 && !rig.Core.Strikes.Record.Exists(r => r.Corner == fl); k++)
@@ -285,6 +290,23 @@ namespace Fpv450.Sim.Tests
                 set += speed - rig.Core.Strikes.Record.First(r => r.Corner == fl).SpeedBefore;
             }
             return (rig.Core.Strikes.Record.First(r => r.Corner == fl), rig);
+        }
+
+        // The rig 1 m over that face.
+        static StrikeScenarios.Rig Against(double tilt, double off, Action<ContactSpec> edit)
+        {
+            Double3 n = Up * tilt - Out * Math.Sqrt(1 - tilt * tilt), along = Double3.Cross(n, Double3.Cross(Up, Out)), hub = StrikeScenarios.Sky + Disc.A;
+            var face = new ShapeGeometry
+            {
+                Kind = ShapeKind.Box, Center = hub - n * (off + 0.1), AxisX = Double3.Cross(Up, Out), AxisY = along, AxisZ = n, HalfExtents = new Double3(0.128, 0.128, 0.1), // clear of the other discs
+                Material = RangeScenarios.World.MaterialId("masonry"),
+            };
+            FlightSetup setup = StrikeScenarios.Setup(Spec, StrikeScenarios.Sky + Up, Quat.Identity, StrikeScenarios.One(face));
+            setup.Contacts.StrengthSigma = 0;
+            edit(setup.Contacts);
+            var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(Spec));
+            rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+            return rig;
         }
     }
 }

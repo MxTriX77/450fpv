@@ -366,7 +366,7 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// A strike's load bends its blade only as far as its time allows, against the plastic's strength at that rate (w27-pilot-flight 1.9a,
         /// docs/reviews/w27-strikes.md sections 1.2 and 1.3, D-185, PropStrikes.Breaks). On for every flight; off only for the known-wrong
-        /// and the kept audits against model 131, where every load was steady to the root at the static strength: a 3.5 mm stone's few
+        /// and the kept audits against model 132, where every load was steady to the root at the static strength: a 3.5 mm stone's few
         /// microseconds broke a blade 17-40 mm from its hub. The header records it with the three values below in its own entry (tag 52);
         /// a log without it flew the steady law.
         /// </summary>
@@ -549,8 +549,8 @@ namespace Fpv450.Sim.Contact
         /// <summary>
         /// The motors' heat and dirt (p7f-damage 1.6b, design 17, D-083, MotorHealth): each motor's windings and its stator and bell
         /// as two thermal nodes, I²R from its real current, cooled by its own spin's air and by conduction; Kt falls with the
-        /// magnets' heat, the insulation is cut through at its hot spot (a coil shorts) and throughout (the motor fails); soil the bell scrapes
-        /// or the prop carves next to it enters the gap, drags and, packed, binds. On for every flight with Motors and the bells;
+        /// magnets' heat, the insulation is cut through at its hot spot (a coil shorts) and throughout (the motor fails); the dust of the dry
+        /// soil the bell scrapes or the prop carves enters the gap and, full, rubs (GapDust). On for every flight with Motors and the bells;
         /// off only for an audit and the known-wrong (a motor that never heats nor fouls, model 68's), which a flight with it off
         /// steps as.
         /// </summary>
@@ -569,6 +569,23 @@ namespace Fpv450.Sim.Contact
         /// <summary>The hottest coil over the windings' mean, K (motor.winding_hot_spot): uniform in [5, 25], once a motor at the start
         /// (assumed: 15 K, the hot-spot allowance recalled of IEC 60034-1's class H, ± 10 K).</summary>
         public double WindingHotSpotMin = 5, WindingHotSpotMax = 25;
+
+        /// <summary>
+        /// The dirt in a motor's gap is dry soil's dust, brought by the air, and rubs by the bell's own spin (w27-pilot-flight 1.11a, D-189,
+        /// docs/reviews/w27-dirt.md, MotorHealth): DustShare × VentPassage × MouthShare × A_open/A_disc of what the prop carves or the
+        /// bell scrapes, nothing of a wet or saturated soil; at most the gap's loose fill; a full gap drags μ·m·ω²·r̄·r_s, nothing at
+        /// rest. false: model 128's, the known-wrong: a half-space share of every fling, wet or dry, shearing at the undisturbed soil's
+        /// cohesion at any speed and packing to its solids, which bind the motor. The header records it with the shares in its own entry
+        /// (tag 56); a log without it flew model 128's.
+        /// </summary>
+        public bool GapDust = true;
+
+        /// <summary>The dust's way into the gap, each a share. DustShare: of dry soil broken off, what is under 0.1 mm, 0.20 (published
+        /// 0.14–0.27, Mirzamostafa et al. 1998, for clods abraded by sand). VentPassage: of the dust over the bell's vents, what passes
+        /// them, 0.12512 (0.4, the hub wake's air over the disc's mean, assumed in 0.2–1.0, × 0.3128, what crosses the turning roof
+        /// between its spokes, derived). MouthShare: of what lands on the stack's top, what lands in the gap's mouth, 0.22425 (derived:
+        /// 29.5 mm² beside the slots' 102 mm² of voids).</summary>
+        public double DustShare = 0.20, VentPassage = 0.12512, MouthShare = 0.22425;
 
         /// <summary>The air's temperature, °C: 15 (published: ISA sea level, as drone.json's air density); the motors start at it.</summary>
         public double AirTemperature = 15;

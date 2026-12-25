@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Wind;
 using Fpv450.Sim.World;
 
 namespace Fpv450.Sim.Tests
@@ -343,14 +344,15 @@ namespace Fpv450.Sim.Tests
             stator = ta + ts;
         }
 
-        // ---- Dirt in the gap drags, then binds ------------------------------------------------------------------------------------
+        // ---- Dirt in the gap rubs a turning rotor ---------------------------------------------------------------------------------
 
-        /// <summary>A motor in the soil (prop-motor-damage's "Dirt in the gap drags, then binds").</summary>
+        /// <summary>A motor in the soil (D-189): the dirt in rr's gap, its drag and the rotor's speed (rad/s) at Times; PackedAt when the
+        /// gap was first full (MotorDamaged band 8); Capacity the gap's volume, m³.</summary>
         public struct Fouled
         {
             public string How;
             public double Seconds, Normal, PackedAt, BoundAt, Capacity, Drive, EndSpeed, EndNormal, Duty, FailAt;
-            public double[] Times, Mass, Drag;
+            public double[] Times, Mass, Drag, Speed;
             public int Bound;
             public bool Heat;
 
@@ -358,7 +360,7 @@ namespace Fpv450.Sim.Tests
             {
                 var s = new System.Text.StringBuilder($"{How}{(Heat ? "" : " (no heat nor dirt, the known-wrong)")}, its duty {Duty:F3}: the bell's load {Normal:F2} N; dirt (mg) and its drag (mN·m):");
                 for (int i = 0; i < Times.Length; i++) s.Append($" {Times[i] * 1e3:F0} ms {Mass[i] * 1e6:F1} / {Drag[i] * 1e3:F3};");
-                s.Append($" the gap's capacity {Capacity * 1e6:F1} mg of solids; packed at {At(PackedAt)}, bound (the bind law, MotorBound) at {At(BoundAt)}, the hover drive {Drive:F3} N·m; bound {Bound} steps; failed by heat at {At(FailAt)}; at the end rr turns at {EndSpeed:F1} rad/s, its bell loaded {EndNormal:F2} N");
+                s.Append($" the gap's {Capacity * 1e9:F1} mm³ full at {At(PackedAt)}, bound (the bind law, MotorBound) at {At(BoundAt)}, the hover drive {Drive:F3} N·m; bound {Bound} steps; failed by heat at {At(FailAt)}; at the end rr turns at {EndSpeed:F1} rad/s, its bell loaded {EndNormal:F2} N");
                 return s.ToString();
             }
         }
@@ -366,28 +368,159 @@ namespace Fpv450.Sim.Tests
         /// <summary>
         /// rr's turning bell pressed into the dirt track: the drone on its right side (rolled 90°, body +x down) held depth into the
         /// soil at its motors' lowest point, its rotors at hover duty, the blades neither striking nor resting (ContactSpec
-        /// BladeStrikes and BladeRest off, so only the bells meet the soil), for seconds.
+        /// BladeStrikes and BladeRest off, so only the bells meet the soil), for seconds. dust false: model 128's dirt
+        /// (ContactSpec.GapDust off, the known-wrong); full: rr's gap filled with the track's dust before the first step; rain sets the
+        /// ground's moisture.
         /// </summary>
-        public static Fouled Scraped(DroneSpec spec, double duty, double depth = 0.00005, bool heat = true, double seconds = 3)
+        public static Fouled Scraped(DroneSpec spec, double duty, double depth = 0.00005, bool heat = true, double seconds = 3, bool dust = true, bool full = false,
+            RainLevel rain = RainLevel.Sunny)
         {
             Quat q = new Quat(0, 0, -0.7071067811865476, 0.7071067811865476);
             DronePart motor = spec.Parts[spec.PartIndex("motor_rr")];
             Double3 c = q.Rotate(motor.Position);
             double R = motor.Diameter / 2;
             var at = new Double3(0, -depth + R - c.Y, 0);
-            FlightSetup setup = StrikeScenarios.Setup(spec, at, q, null, strikes: false, world: SoilScenarios.Floor("dirt_track"), table: SoilScenarios.Table());
+            FlightSetup setup = StrikeScenarios.Setup(spec, at, q, null, strikes: false, world: SoilScenarios.Floor("dirt_track"), table: SoilScenarios.Table(), rain: rain);
             setup.Contacts.BladeRest = false;
             setup.Contacts.MotorHeat = heat;
+            setup.Contacts.GapDust = dust;
             var rig = new Rig(setup, new Corners { RearRight = duty, FrontRight = duty, RearLeft = duty, FrontLeft = duty }, false);
-            return Run(rig, "rr's bell scraping the dirt track " + depth * 1e3 + " mm in", seconds, heat);
+            if (full) Carve(rig.Health, Soil("dirt_track"), 100);
+            return Run(rig, "rr's bell scraping the dirt track " + depth * 1e3 + " mm in" + (dust ? "" : ", model 128's dirt (the known-wrong)") + (full ? ", its gap full of dust" : ""), seconds, heat);
         }
+
+        /// <summary>rr's prop carving the dirt track, without its stones (one stops the rotor at its first pass): the drone held on its right
+        /// side, the props' rims depth m in, at the hover's duty for seconds; its passes in the soil and the dirt its gap took, kg.</summary>
+        public static double Dug(DroneSpec spec, RainLevel rain, out int passes, bool dust = true, double depth = 0.0005, double seconds = 0.2)
+        {
+            Quat q = new Quat(0, 0, -0.7071067811865476, 0.7071067811865476);
+            var at = new Double3(0, spec.Props.Diameter / 2 - depth - q.Rotate(spec.BuildPropulsion().Motors[Corner].Position).Y, 0);
+            SurfaceTable soft = SoilScenarios.With("dirt_track", s =>
+            {
+                s.StoneFraction = 0;
+                return s;
+            });
+            FlightSetup setup = StrikeScenarios.Setup(spec, at, q, null, world: SoilScenarios.Floor("dirt_track"), table: soft, rain: rain);
+            setup.Contacts.GapDust = dust;
+            var rig = new Rig(setup, Hover(spec, StrikeScenarios.HoverDuty(spec)), false);
+            for (int k = 0; k < (int)(seconds * 1000); k++) rig.Step();
+            passes = 0;
+            foreach (FlightEvent e in rig.Log)
+                if (e.Kind == EventKind.BladeStrike && spec.Parts[e.Part].Name == "prop_rr" && e.Surface != WorldIds.NoSurface) passes++;
+            return rig.Health.DirtMass(Corner);
+        }
+
+        /// <summary>fl's rotor milling (Milled): its speed's means over the 0.2 s before 1 s and 10 s (rpm) and its current's (A), its dirt (kg)
+        /// and its drag (N·m) at the end, when its gap was full, and when the bind law or the soil stopped it (s, NaN never).</summary>
+        public struct Mill
+        {
+            public double Rpm1, Amps1, Rpm10, Amps10, Dirt, Drag, FullAt, BoundAt, StoppedAt;
+
+            public string Describe() => $"{Rpm1:F1} rpm {Amps1:F2} A at 1 s, {Rpm10:F1} rpm {Amps10:F2} A at 10 s; {Dirt * 1e6:F1} mg in the gap (full at {At(FullAt)}), "
+                + $"its drag {Drag:F4} N·m; bound at {At(BoundAt)}, stopped at {At(StoppedAt)}";
+        }
+
+        /// <summary>
+        /// A grind that lasts (w27-pilot-flight 1.11a on 1.6d's groove): the pilot's drone on a stand, tipped over its front left arm until
+        /// fl's disc stands upright (GrindScenarios.TipIn's pose), fed at 0.1 m/s to 20 mm deep in dry crust without its stones, then slid along
+        /// the disc's plane at slide (m/s) to 10 s, fl's ESC at command and the others at the hover's. The motors, the soil's strength and
+        /// the blades are the file's (no asymmetry, no spread, no wear), so two runs differ by the gap alone: full fills fl's with the crust's
+        /// dust before the first step, dust false flies model 128's dirt.
+        /// </summary>
+        public static Mill Milled(DroneSpec spec, double command, double slide, bool full, bool dust = true)
+        {
+            const int fl = GrindScenarios.TipCorner;
+            const double depth = 0.020, feed = 0.1;
+            var tipped = new Quat(0.5, 0, 0.5, Math.Sqrt(0.5));
+            Double3 up = new Double3(0, 1, 0), at = StrikeScenarios.RimInto(spec, tipped, fl, default, up, 0, 0), along = Double3.Cross(tipped.Rotate(up), up);
+            FlightSetup setup = GrindScenarios.PilotSetup(spec, "dry_crust", 1, edit: x =>
+            {
+                x.StartAttitude = tipped;
+                x.StartPosition = at;
+                x.StartPackCharge = 1;
+                x.Asymmetry = null;
+                x.Contacts.WearCoefficient = 0;
+                x.Contacts.SoilCohesionSigma = 0;
+                x.Contacts.GapDust = dust;
+                x.Contacts.Surfaces = SoilScenarios.With("dry_crust", s =>
+                {
+                    s.StoneFraction = 0;
+                    return s;
+                });
+            });
+            var core = new FlightCore(setup);
+            if (full) core.Contacts.Health.Carve(fl, 100, 0.117, Soil("dry_crust").Cohesion, Soil("dry_crust").KineticFriction, Soil("dry_crust").BulkDensity);
+            var duty = new Corners { RearRight = command, FrontRight = command, RearLeft = command, FrontLeft = command };
+            var events = new StepEvents(StepEvents.ForContacts(core.Contacts.ShapeCount));
+            var r = new Mill { FullAt = double.NaN, BoundAt = double.NaN, StoppedAt = double.NaN };
+            FlightState now = core.State;
+            now.Armed = true;
+            for (int c = 0; c < 4; c++)
+            {
+                now.EscCommand[c] = command;
+                now.RotorSpeed[c] = 7768 * Math.PI / 30;
+            }
+            core.Propulsion.StartRunning(now);
+            const int free = 500, steps = 10000;
+            for (int k = 1 - free; k <= steps; k++)
+            {
+                double t = k / 1000.0, sunk = k < 0 ? -0.001 : Math.Min(feed * t, depth);
+                bool sinking = sunk < depth;
+                Double3 velocity = k <= 0 ? default : sinking ? up * -feed : along * slide;
+                now.BladeStrikes = default;
+                Corners angles = now.RotorAngle;
+                Propulsion p = core.Propulsion;
+                p.BeginStep(now);
+                var loads = new RotorLoads();
+                for (int j = 0; j < FlightController.LoopsPerStep; j++) p.SubStep(ref now, duty, true, FlightController.LoopDt, ref loads);
+                events.Clear();
+                Double3 force = default, moment = default;
+                StepTrace trace = default;
+                core.Contacts.Forces(ref now, core.Body, ref force, ref moment, ref trace, events);
+                FlightState was = now;
+                now.Position = at - up * sunk + along * (slide * Math.Max(0, t - depth / feed));
+                now.Velocity = velocity;
+                now.Attitude = tipped;
+                now.BodyRate = default;
+                now.Step++;
+                core.Contacts.Sense(was, ref now, events);
+                core.Strikes.Apply(angles, ref now, core.Body, events);
+                now.Velocity = velocity;
+                now.BodyRate = default;
+                for (int i = 0; i < events.Count; i++)
+                    if (events[i].Kind == EventKind.MotorDamaged && events[i].Index == (fl | 8 << 4)) r.FullAt = t;
+                if (double.IsNaN(r.BoundAt) && (p.Bound & 1 << fl) != 0) r.BoundAt = t;
+                if (double.IsNaN(r.StoppedAt) && now.RotorSpeed[fl] < 10) r.StoppedAt = t;
+                double rpm = now.RotorSpeed[fl] * 30 / Math.PI / 200, amps = Math.Sqrt(p.CurrentSquared(fl) / FlightCore.Dt) / 200;
+                if (k > 800 && k <= 1000)
+                {
+                    r.Rpm1 += rpm;
+                    r.Amps1 += amps;
+                }
+                if (k > steps - 200)
+                {
+                    r.Rpm10 += rpm;
+                    r.Amps10 += amps;
+                }
+                r.Dirt = trace.DirtMass[fl];
+                r.Drag = trace.DirtDrag[fl];
+            }
+            return r;
+        }
+
+        /// <summary>A surface's set in surfaces.json.</summary>
+        public static SoilSet Soil(string name, Moisture m = Moisture.Dry) => Array.Find(SoilScenarios.Table().Surfaces, s => s.Name == name).Set(m);
+
+        /// <summary>mass kg of a soil carved by rr's prop as PropStrikes hands it over, at radius r (m; 0.117: a 20 mm deep carve's middle).</summary>
+        public static void Carve(MotorHealth h, in SoilSet soil, double mass, double r = 0.117) =>
+            h.Carve(Corner, mass, r, soil.Cohesion, soil.KineticFriction, soil.BulkDensity);
 
         static Fouled Run(Rig rig, string how, double seconds, bool heat)
         {
             int steps = (int)(seconds * 1000);
             double[] marks = { 0.001, 0.005, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, seconds };
             var r = new Fouled { How = how, Heat = heat, PackedAt = double.NaN, BoundAt = double.NaN, Times = marks, Mass = new double[marks.Length],
-                Drag = new double[marks.Length] };
+                Drag = new double[marks.Length], Speed = new double[marks.Length] };
             int next = 0;
             for (int k = 1; k <= steps; k++)
             {
@@ -406,6 +539,7 @@ namespace Fpv450.Sim.Tests
                 {
                     r.Mass[next] = rig.Health != null ? rig.Health.DirtMass(Corner) : 0;
                     r.Drag[next] = rig.Health != null ? rig.Health.DirtDrag(Corner) : 0;
+                    r.Speed[next] = rig.Now.RotorSpeed[Corner];
                     next++;
                 }
             }
@@ -415,7 +549,7 @@ namespace Fpv450.Sim.Tests
             r.Duty = rig.Duty[Corner];
             long failed = rig.First(Corner, 7);
             r.FailAt = failed < 0 ? double.NaN : failed / 1000.0;
-            r.Capacity = rig.Health != null ? rig.Health.DirtCapacity(Corner) : 0;
+            r.Capacity = rig.Health != null ? rig.Health.GapCapacity(Corner) : 0;
             Propulsion p = rig.Core.Propulsion;
             r.Drive = p.TorqueConstant(Corner) * rig.Duty[Corner] * p.BusVolts / p.Resistance(Corner);
             return r;
@@ -459,10 +593,9 @@ namespace Fpv450.Sim.Tests
         /// the dirt track (Sunny, surfaces.json's soil), to fall onto whatever bears it; heat false without the motors' heat and dirt; airmode Betaflight's airmode (on: model 70's controller; null:
         /// FcSettings.Default's, off since model 69, D-086); pitchTip the tip about world x, model 70's start. turning: as a crash
         /// leaves it (D-186, w27-pilot-flight 1.10), its rotors turning under that throttle stick (FlightSetup.StartFlying); NaN: at
-        /// rest. buried: the start to model 127, its height by every shape but the discs with each blade's capsule where the spec
-        /// has it, which sets the low blades 19 mm into the track: a pose no fall leaves, kept for the one replay written on it.</summary>
+        /// rest.</summary>
         public static FlightSetup UpsideSetup(DroneSpec spec, bool heat = true, ulong seed = 0x450F, bool? airmode = null, bool pitchTip = false,
-            double turning = double.NaN, bool buried = false)
+            double turning = double.NaN)
         {
             FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor("dirt_track"), default, seed: seed);
             setup.Contacts.MotorHeat = heat;
@@ -475,7 +608,7 @@ namespace Fpv450.Sim.Tests
             double low = 0, axis = q.Rotate(new Double3(0, 1, 0)).Y;
             foreach (ContactShape s in setup.Contacts.Shapes)
             {
-                if (buried ? s.Role == ContactRole.Disc : s.Role == ContactRole.Blade) continue;
+                if (s.Role == ContactRole.Blade) continue;
                 double y = s.Role == ContactRole.Disc
                     ? q.Rotate(s.A).Y - s.Radius * Math.Sqrt(Math.Max(0, 1 - axis * axis)) - s.HalfThickness * Math.Abs(axis)
                     : Math.Min(q.Rotate(s.A).Y, q.Rotate(s.B).Y) - s.Radius;

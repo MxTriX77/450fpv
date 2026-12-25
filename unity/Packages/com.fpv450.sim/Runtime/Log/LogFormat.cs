@@ -1346,15 +1346,33 @@ namespace Fpv450.Sim.Log
         ///    soil.cohesion). Its depth and strength a rotor are in the record (format 79), the switch and the spread in the header's
         ///    groove entry (51); ContactSpec.Groove false flies the older carve bit for bit. A flight whose turning discs meet no soil
         ///    steps as 130 did.
+        /// 132: the dirt in a motor's gap is dust and rubs by the spin (w27-pilot-flight 1.11a, D-189, docs/reviews/w27-dirt.md, on 131).
+        ///    Of the dry soil a prop carves or a turning bell scrapes 4.76e-5 reaches the gap, its dust by the air (ContactSpec's
+        ///    DustShare × VentPassage × MouthShare × the openings over the prop's disc), and nothing of a wet or saturated soil; the gap
+        ///    keeps at most its loose fill; full, it drags μ·m·ω²·(r_s + g/2)·r_s, which heats the motor and is nothing at rest
+        ///    (MotorHealth). Models 70 to 131 took a half-space share of every fling (0.6-1.2 % of a carve, 19.8 % of a scrape), wet or
+        ///    dry, at the undisturbed soil's cohesion, packed it to its solids and bound the motor, so a grind ended in seconds with
+        ///    its motor cold. Logged as ContactSpec.GapDust with the shares in its own header entry (56); a log without it flew that
+        ///    dirt. MotorDamaged's band 8 is now the gap first full. A flight whose props and bells meet no soil steps as 131 did.
         /// 133: a strike's load bends its blade only as far as its time allows (w27-pilot-flight 1.9a, docs/reviews/w27-strikes.md sections 1.2
-        ///    and 1.3, D-185, on 131; 132 is 1.11a's). A load of τ seconds bends a station over at most ℓ = √(2aτ/π) of arm, widened by the blade's taper,
-        ///    against the plastic's flexural and crush strengths at that rate, up to 2 times the sheet's; every load to 131 was steady to the
+        ///    and 1.3, D-185, on 132). A load of τ seconds bends a station over at most ℓ = √(2aτ/π) of arm, widened by the blade's taper,
+        ///    against the plastic's flexural and crush strengths at that rate, up to 2 times the sheet's; every load to 132 was steady to the
         ///    root at the static strength, and a 3.5 mm stone's few microseconds broke a blade 17–40 mm from its hub. Each strike kind has
-        ///    its own τ (PropStrikes); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
-        ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 131 bit for bit. A flight whose blades
-        ///    neither break, crush nor bend steps as 131 did.
+        ///    its own τ (PropStrikes: a carve its whole arc's, longer than a step or not); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
+        ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 132 bit for bit. A flight whose blades
+        ///    neither break, crush nor bend steps as 132 did.
+        /// 136: a wall folds, breaks or crushes back a blade it stops, and pushes the drone by what that took from the rotor (w27-pilot-flight
+        ///    1.9c, docs/reviews/w27-strikes.md section 3, on 133; 134 is the stems' cache's, 135 1.9b's). A blade flaps over a hard face
+        ///    past its tip only while its tip's force is under the one that breaks a station flatwise; past that the face's push along
+        ///    it grows its bow by e^G over the pass and folds it past G 4, it breaks where the face's force passes a section's strength, or
+        ///    it is crushed back with its friction paid on the section under crush. To 133 it flapped however far that swung it, and a wall
+        ///    met edge-on chipped a station off a pass. The face's drag is the rotor's lost momentum over the radius its force acts at, never
+        ///    inside the blade's root, its push at most the one whose friction is that momentum, and the drone gets no moment about the
+        ///    rotor's axis: to 133 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
+        ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 133 bit for bit.
+        ///    A flight whose blades meet no hard face past their tips steps as 133 did.
         /// </summary>
-        public const int ModelVersion = 133;
+        public const int ModelVersion = 136;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

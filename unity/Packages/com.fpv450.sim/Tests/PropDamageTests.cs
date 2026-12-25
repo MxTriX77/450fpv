@@ -74,7 +74,7 @@ namespace Fpv450.Sim.Tests
         // 5,116 rpm and 55.0 A in dry crust, 5,497 rpm and 50.7 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and pushes the edge for 7-32 µs, in
         // which its bending runs a few millimetres along the blade (w27_strikes.py section 5): it nicks the edge where it strikes, or takes the
         // apex, and cannot reach the root, so every blade still reaches past 0.8 R. Green since 1.9a (model 133, ContactSpec.StrikeReach).
-        // The known-wrong, model 131's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
+        // The known-wrong, model 132's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
         // root and the rotor turns free. Where the stones sit along the blade is 1.9b's.
         [TestCase("dry_crust", 5116, 55.0)]
         [TestCase("meadow_sod", 5497, 50.7)]

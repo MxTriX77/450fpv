@@ -141,7 +141,7 @@ namespace Fpv450.Sim.Tests
         // the lead rotor alone rubs an arc of its turn, 1257 to 1295 rad/s. Model 119's two blades stood at 1250-1520. The tip's slap
         // on the face loads the sheet's last station (letter T's point, 0.49 mm thick there) to 0.195, 0.295, 0.485 and 0.876 of its strength
         // at its rate (w27_strikes.py section 4: a quarter of the flap's period, φ 1.564; 1.9a, model 133) at 1, 2, 5 and 15°: past 0.7 it
-        // leaves a set, past 1 it would snap. To model 131, at the sheet's strength, 0.31, 0.46, 0.76 and 1.37: a set at 5° and the point off at 15°.
+        // leaves a set, past 1 it would snap. To model 132, at the sheet's strength, 0.31, 0.46, 0.76 and 1.37: a set at 5° and the point off at 15°.
         [Test]
         public void FlatOnConcreteTheBladesSlideAndWear()
         {

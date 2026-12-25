@@ -700,7 +700,7 @@ namespace Fpv450.Sim.Tests
         // throttle cut and airmode's authority, the props meet the soil's stones, and the drone is at rest 3 s after the
         // touch (StrikeScenarios.TipStops); the known-wrong, model 43's carve (ContactSpec.TipSlide off), slides on at 13 m/s.
         // What the stones do is their size's (w27-pilot-flight 1.9a, w27_strikes.py section 5): the track's 11 mm break the blades where
-        // they hit, S04's 3.5 mm nick the edge and take the apex at most (125.6 mm left). The known-wrong there, model 131's steady load
+        // they hit, S04's 3.5 mm nick the edge and take the apex at most (125.6 mm left). The known-wrong there, model 132's steady load
         // (ContactSpec.StrikeReach off), snaps them 19.8 mm from the hub.
         // Since model 48 (the tip slide on the line) the landing flies the legs rigid across (StrikeScenarios.TippedLanding: on
         // p7g-legs' side give it does not tip at this drift), and the disarmed drone's ESCs brake as drone.json's BLHeli_S does
@@ -1007,7 +1007,7 @@ namespace Fpv450.Sim.Tests
         // "The strength draws cover their bounds and set the chip": 10 000 seeds' draws within ±12 %, both clamps reached; one
         // scripted strike on 1000 seeds breaks the blade at a length that varies across them only through the drawn strength
         // (one factor, one length), from a chip near the tip on the weakest blades to none on the strongest. The scripted strike
-        // is the pitched wall's slap near its margin, the rim 1 mm in (0.5 mm to model 131: at the slap's rate the blade is 1.56 times as
+        // is the pitched wall's slap near its margin, the rim 1 mm in (0.5 mm to model 132: at the slap's rate the blade is 1.56 times as
         // strong, w27-pilot-flight 1.9a, and the same margin takes that much more force), its force the tip's own dynamics, not its crush, so the drawn strength
         // moves the first station it breaks inward and, past the margin, keeps the blade whole; a crush's break does not move
         // with it (its force σ_c·A and its strength scale alike: the masonry graze chips at 117.0 mm, the head-on rod breaks at
