@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Wind;
@@ -705,8 +706,11 @@ namespace Fpv450.Sim.Tests
         // p7g-legs' side give it does not tip at this drift), and the disarmed drone's ESCs brake as drone.json's BLHeli_S does
         // (p6-flight-core 1.6c, model 44): the props are stopped before the roll brings them to the soil, so the disarmed tip-over
         // carves next to nothing and breaks no blade (a stopped prop survives the tumble, the research 1.3's tip slide cites); the
-        // known-wrong, the ESCs freewheeling (EscDisarm.Freewheel, model 38's coast), still spins them into the soil and its stones,
-        // which nick them, and without surfaces.json there it glances.
+        // known-wrong, the ESCs freewheeling (EscDisarm.Freewheel, model 38's coast), still spins them into the soil, and without
+        // surfaces.json there it glances. What the brake takes is the rotors' speed, so that is what is held (w27-pilot-flight 1.9d), flown over 12
+        // seeds, two sites, dry and in rain: braked, no rotor meets the soil over 404 rpm and the four put 0.11 J into it at the most;
+        // freewheeling, the fastest comes at 3,158 rpm at the least and they put in 6.7 to 27.1 J. What the blades then lose is no measure of it:
+        // on the dry track 27 µg to 0.70 g by the stones they happen to meet, none on two seeds, and 20 µg braked.
         [TestCase("track", RainLevel.Sunny, false)]
         [TestCase("track", RainLevel.Rain, false)]
         [TestCase("belt", RainLevel.Sunny, false)]
@@ -730,19 +734,29 @@ namespace Fpv450.Sim.Tests
             Assert.That(StrikeScenarios.TipStops(r), Is.True, "the landing stops on the ground");
             if (disarm)
             {
-                StrikeScenarios.TipResult free = StrikeScenarios.TippedLanding(StrikeScenarios.Freewheeling(DroneSpec.Parse(SkidsDrone.Text())), World(site, out at),
-                    at, rain, SoilScenarios.Table(), true);
-                StrikeScenarios.TipResult freeWrong = StrikeScenarios.TippedLanding(StrikeScenarios.Freewheeling(DroneSpec.Parse(SkidsDrone.Text())), World(site, out at),
-                    at, rain, null, true);
-                TestContext.Out.WriteLine("  the known-wrong (the ESCs freewheeling): " + free.Describe());
-                TestContext.Out.WriteLine("  freewheeling without surfaces.json: " + freeWrong.Describe());
-                Assert.That(r.Broken, Is.EqualTo(0), "the braked props survive the tumble");
-                Assert.That(r.Lost, Is.LessThan(1e-6), "under a milligram worn");
-                Assert.That(free.InSoil, Is.GreaterThan(0), "freewheeling, the spinning props carve the soil");
-                Assert.That(free.Stones, Is.GreaterThan(0), "meet its stones");
-                TestContext.Out.WriteLine($"  lost {r.Lost * 1e9:F3} µg braked, {free.Lost * 1e9:F3} µg freewheeling");
-                Assert.That(free.Lost, Is.GreaterThan(100 * r.Lost), "and are nicked: the brake is what saves them, so the known-wrong fails");
-                Assert.That(free.Lost, Is.GreaterThan(1e-7), "by over a tenth of a milligram");
+                StrikeScenarios.TipResult Tip(bool brakes, ulong seed, SurfaceTable table, out double fastest, out double paid)
+                {
+                    var passes = new List<PropStrikes.PassRecord>();
+                    StrikeScenarios.TipResult tip = StrikeScenarios.TippedLanding(brakes ? spec : StrikeScenarios.Freewheeling(DroneSpec.Parse(SkidsDrone.Text())),
+                        World(site, out Double3 there), there, rain, table, true, started: (_, core) => core.Strikes.Record = passes, seed: seed);
+                    fastest = passes.Where(p => !p.Stone && !p.Grind && p.Volume > 0).GroupBy(p => p.Corner).Select(g => g.First().SpeedBefore).DefaultIfEmpty(0).Max();
+                    paid = passes.Sum(p => p.Used);
+                    TestContext.Out.WriteLine($"  seed {seed:X}, {(brakes ? "braked" : "the known-wrong (the ESCs freewheeling)")}: the fastest rotor meets the soil at {fastest * 30 / Math.PI:F0} rpm, "
+                        + $"{paid:F2} J paid, {tip.Lost * 1e9:F2} µg lost; " + tip.Describe());
+                    return tip;
+                }
+                const double hover = StrikeScenarios.HoverSpeed;
+                foreach (ulong seed in new ulong[] { 0x450F, 2, 3 })
+                {
+                    StrikeScenarios.TipResult braked = Tip(true, seed, SoilScenarios.Table(), out double slow, out double little);
+                    Tip(false, seed, SoilScenarios.Table(), out double fast, out double much);
+                    Assert.That(braked.Broken, Is.EqualTo(0), "the braked props survive the tumble");
+                    Assert.That(braked.Lost, Is.LessThan(1e-6), "under a milligram worn");
+                    Assert.That(slow, Is.LessThan(0.1 * hover), "the brake has stopped them: no rotor meets the soil at a tenth of the hover's speed, a hundredth of its energy");
+                    Assert.That(fast, Is.GreaterThan(0.3 * hover), "freewheeling one still comes over three tenths of it, so the known-wrong fails");
+                    Assert.That(much, Is.GreaterThan(20 * Math.Max(little, 0.1)), "and the soil stops what the brake would have, J");
+                }
+                StrikeScenarios.TipResult freeWrong = Tip(false, 0x450F, null, out _, out _);
                 Assert.That(freeWrong.Glances, Is.GreaterThan(0), "without surfaces.json its props meet the ground");
                 Assert.That(freeWrong.Passes, Is.EqualTo(0), "and only glance");
                 return;
