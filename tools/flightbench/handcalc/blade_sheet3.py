@@ -6,16 +6,17 @@ formulas and not from the C#:
 - the sheet: at the file's 40 stations the reference's chord, thickness and pitch, linear between its rows; the thickness past the
   root's rows (45 mm) by the one factor that brings the prop to its published mass, the blade between the hub's rim and the sheet's
   first span counted; and the zero-lift angle and profile drag that make the flapping's elements (RotorFlappingSpec: uniform inflow,
-  lift slope 5.7 A, the sheet's own angles) give the props' static thrust and torque at 9,000 rpm (p7c-wind 1.6's rule);
+  lift slope 5.7 A, the sheet's own angles) give the props' static thrust and torque at 9,000 rpm (p7c-wind 1.6's rule); and where the
+  leading and trailing edges run, for the drawn blade: no law reads them;
 - the elements' axial ratio against the props' inflow table (EdgewiseThrustTests), and why linear lift cannot follow it;
 - a rotor with a blade lost at its root and with all three trimmed (DamagedRotor's annular momentum with Sissingh's tip loss);
 - the lost blade's mass, first moment and pull, and the bearings' loads (p7f-damage design 9, w27 1.7);
 - a disc at full duty pressed 1 mm into concrete and timber (FloorTests, p7f-damage design 11): its steady speed, the motor
   against the air's torque and three blades' friction or carve a turn, on cell_model.py's packs.
 drone.json's sheet is never edited by hand: --write puts its lines in, notes and all. --check judges the file against the reference by
-its own clauses (faults), not against this script's lines alone, and exits 1 unless it passes and four known-wrong sheets fail: the
-measured root joined to letter T's outer blade, an unclosed mass, a stale fit, a column shifted one station. Labels: published (P),
-measured (M), derived (D), assumed (A).
+its own clauses (faults), not against this script's lines alone, and exits 1 unless it passes and six known-wrong sheets fail: the
+measured root joined to letter T's outer blade, an unclosed mass, a stale fit, a column shifted one station, the roots in nobody's mass, the
+edges shifted one station. Labels: published (P), measured (M), derived (D), assumed (A).
 
     python tools/flightbench/handcalc/blade_sheet3.py            # the numbers
     python tools/flightbench/handcalc/blade_sheet3.py --check    # exit 1 unless drone.json holds the reference's blade
@@ -305,8 +306,14 @@ def bound(f):
         C, T, FILL = held
 
 
+def edges():
+    """Where the leading and the trailing edge run at the stations, m ahead of the blade's radial line, seen from above."""
+    return [[read(k, x * R * 1e3) * 1e-3 for x in X] for k in ("le_mm", "te_mm")]
+
+
 def values():
     """The sheet's lines: each key's value, label and note."""
+    lead, trail = ([round(e, 7) for e in column] for column in edges())
     chord, thickness, angle, outer = closed(FILL[0])
     chord, thickness, angle = [round(c, 7) for c in chord], [round(t, 7) for t in thickness], [round(a, 6) for a in angle]
     alpha0, cd0 = fit(chord, angle)
@@ -334,6 +341,11 @@ def values():
                               f"the root station, at most 26.0° at 28–35 mm, {deg(75)}° at 75 mm, {deg(125.57)}° in the last span. Past 60 mm it has a helix's shape, of about 6 inches; the "
                               "published 5 (15.1° at 75 mm) is the low edge of its band. The flapping's and the damaged rotor's elements read it; their zero-lift line lies α_L0 "
                               "below it (zero_lift_angle_rad), added where the lift is computed; a new blade has no set"),
+        "leading_edge_m": (lead, "measured", f"where the leading edge runs, ahead of the blade's radial line (the hub's centre to the tip's outermost point) towards its motion, seen from above along the "
+                           f"shaft ({sheet}'s le, the same photos as the chord), linear between its rows ({by}): {lead[0] * 1e3:.1f} mm at the root station, {max(lead) * 1e3:.1f} at the most, {lead[-1] * 1e3:.1f} in "
+                           "the last span. With trailing_edge_m it places the drawn blade's chord along its span; no law reads either"),
+        "trailing_edge_m": (trail, "measured", f"where the trailing edge runs, as leading_edge_m, behind the radial line below 0 ({sheet}'s te): {trail[0] * 1e3:.1f} mm at the root station, "
+                            f"{min(trail) * 1e3:.1f} at the most, {trail[-1] * 1e3:.1f} in the last span"),
         "root_mass_kg": (round(root, 7), "derived", f"one blade between the hub's rim (9.0 mm) and the sheet's first span ({(X[0] - H / 2) * R * 1e3:.1f} mm), {sheet}'s sections there at this fill: "
                          f"{N * root * 1e3:.2f} g a prop that no station's span and not the hub holds. It counts in the prop's mass (PropBlade.BladeMass) and nowhere else: at 11 mm from "
                          "the shaft it adds 0.2 % to a blade's inertia, left out"),
@@ -350,7 +362,10 @@ def edited(text):
     for key, (value, label, note) in values().items():
         line = json.dumps({"value": value, "label": label, "note": note}, ensure_ascii=False)
         text, n = re.subn(rf'("{key}": )\{{"value": .*\}}(,?)\n', lambda m, v=line: m.group(1) + v + m.group(2) + "\n", text)
+        if n == 0:                                            # a new line, after the sheet's one before it
+            text, n = re.subn(rf'(\n *)("{last}": \{{"value": .*\}},)\n', lambda m, v=line: m.group(1) + m.group(2) + m.group(1) + f'"{key}": {v},\n', text)
         assert n == 1, (key, n)
+        last = key
     return text
 
 
@@ -361,11 +376,15 @@ def faults(blade):
     outer = thickness[-1] * 1e3 / read("thickness_mm", at[-1])
     for name, column, want, within in (
             ("chord", chord, [read("chord_mm", r) * 1e-3 for r in at], 1e-7), ("thickness", thickness, [thick(r, outer) for r in at], 2e-7),
-            ("angle", angle, [math.radians(read("pitch_deg", r)) for r in at], 1e-6)):
+            ("angle", angle, [math.radians(read("pitch_deg", r)) for r in at], 1e-6),
+            *((name, blade.get(key, [math.inf] * len(X)), want, 1e-7) for name, key, want in zip(("leading edge", "trailing edge"), ("leading_edge_m", "trailing_edge_m"), edges()))):
         off = [r for r, a, b in zip(at, column, want) if abs(a - b) > within]
         if off:
             out.append(f"the {name} is not the reference's at {len(off)} stations, {off[0]:.1f}-{off[-1]:.1f} mm")
-    mass = prop_mass(chord, thickness, FILL[0], blade["root_mass_kg"])
+    root = root_mass(FILL[0])                     # the reference's, whatever the sheet says of it
+    if abs(blade["root_mass_kg"] - root) > 1e-7:
+        out.append(f"its roots weigh {blade['root_mass_kg'] * 1e3:.3f} g a blade for the reference's {root * 1e3:.3f}")
+    mass = prop_mass(chord, thickness, FILL[0], root)
     if abs(mass - PROP_MASS) > 1e-5:
         out.append(f"the prop weighs {mass * 1e3:.2f} g for the published {PROP_MASS * 1e3:.1f}")
     ct, cq = uniform(blade["zero_lift_angle_rad"], blade["profile_drag"], chord=chord, angle=angle)
@@ -384,16 +403,21 @@ def letter_t(x):
 
 
 def known_wrongs():
-    """Four sheets --check must fail, each named for its mistake; each refitted but the stale one."""
+    """Six sheets --check must fail, each named for its mistake; each refitted but the stale one."""
     good = {k: v for k, (v, _, _) in values().items()}
     join = [[v if x * R * 1e3 <= ROOT_ROWS else old for v, old, x in zip(good[k], line, X)] for k, line in zip(("chord_m", "thickness_m", "section_angle_rad"), zip(*map(letter_t, X)))]
     written = [round(read("thickness_mm", x * R * 1e3) * 1e-3, 7) for x in X]
     shifted = good["chord_m"][1:] + good["chord_m"][-1:]
+    bare = [[thick(x * R * 1e3, outer) for x in X] for outer in (0.0, 1.0)]     # the roots in nobody's mass, the outer blade scaled to make it up
+    light, full = (prop_mass(good["chord_m"], t, FILL[0], 0) for t in bare)
+    rootless = [round(a + (PROP_MASS - light) / (full - light) * (b - a), 7) for a, b in zip(*bare)]
     refitted = lambda chord, angle: dict(zip(("zero_lift_angle_rad", "profile_drag"), fit(chord, angle)))
     return {"the measured root joined to letter T's outer blade": {**good, "chord_m": join[0], "thickness_m": join[1], "section_angle_rad": join[2], **refitted(join[0], join[2])},
             "the reference's thickness as written, its mass not closed": {**good, "thickness_m": written},
             "model 126's fit on this sheet": {**good, "zero_lift_angle_rad": -0.1286, "profile_drag": 0.066},
-            "the chord shifted one station": {**good, "chord_m": shifted, **refitted(shifted, good["section_angle_rad"])}}
+            "the chord shifted one station": {**good, "chord_m": shifted, **refitted(shifted, good["section_angle_rad"])},
+            "the roots in nobody's mass, the outer thickness scaled for them": {**good, "thickness_m": rootless, "root_mass_kg": 0.0},
+            "the edges shifted one station": {**good, **{k: good[k][1:] + good[k][-1:] for k in ("leading_edge_m", "trailing_edge_m")}}}
 
 
 def check():
@@ -465,6 +489,8 @@ def main():
     spin = N * full[2] + HUB / 8 * (BLADE["hub_diameter_m"] ** 2 + BLADE["hub_bore_m"] ** 2)
     p(f"\n4. The blade: {full[0] * 1e3:.3f} g and its root's {root * 1e3:.3f}, three and the hub {1e3 * (N * (full[0] + root) + HUB):.2f} g, {spin:.3e} kg.m2 about the shaft; "
       f"lost at the root {m * 1e3:.2f} g at {first / m * 1e3:.1f} mm, first moment {first * 1e3:.4f} g.m [{thin[1] * 1e3:.4f}], inertia {inertia:.3e} kg.m2 [{thin[2]:.3e}]")
+    middles = BLADE["density_kg_m3"] * H * R ** 3 * sum(f * c * t * x * x for x, c, t, f in zip(X, C, T, FILL))
+    p(f"   by its stations' middles (PropBlade.BladeInertia) {middles:.5e} kg.m2 a blade; with its root's mass at 11 mm, which it leaves out, {middles + root * 0.011 ** 2:.5e}")
     p("   its pull and the bearings (C0r {:.0f} N):".format(MOTOR["bearing_static_rating_n"]["value"]))
     for name, w in (("766 rad/s, the 1 kg hover", 766), ("781 rad/s, the 1.7 kg hover (7,456 rpm)", 781), (f"{W:.0f} rad/s, 9,000 rpm", W)):
         pull = first * w * w

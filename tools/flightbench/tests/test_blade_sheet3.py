@@ -19,11 +19,13 @@ def test_drone_json_holds_the_scripts_lines():
 
 
 def test_the_check_fails_a_wrong_sheet():
-    root, mass, fit, shifted = (" ".join(bs.faults(sheet)) for sheet in bs.known_wrongs().values())
+    root, mass, fit, shifted, rootless, edges = (" ".join(bs.faults(sheet)) for sheet in bs.known_wrongs().values())
     assert "the chord is not the reference's at 29 stations" in root and "weighs 24.59 g" in root and "elements" not in root
     assert mass == "the prop weighs 23.03 g for the published 23.3"
     assert fit.startswith("its elements give 24.60 N") and "weighs" not in fit
     assert "the chord is not the reference's at 39 stations" in shifted and "elements" not in shifted
+    assert rootless == "its roots weigh 0.000 g a blade for the reference's 0.320 the prop weighs 24.26 g for the published 23.3"
+    assert edges.startswith("the leading edge is not the reference's at 3") and "the trailing edge is not the reference's at 3" in edges and "chord" not in edges
 
 
 def test_the_thickness_closes_the_published_mass():
