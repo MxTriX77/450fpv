@@ -859,23 +859,34 @@ namespace Fpv450.Sim.Tests
             return all;
         }
 
-        // A log of model 135 read by this build: its header, whose contacts entry ends with StoneLaw, reads both of this rule's switches off. It is this
-        // build's own, its number set back and its two bytes cut, and that is model 135's to the byte: the digest is the line's pin.
-        [Test]
-        public void AModel135HeaderReadsBothOff()
+        // Logs of models 136 and 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, and
+        // 135's, without the wall's entry (53), the wall's two as well. They are this build's own, the number set back and those bytes cut, and that
+        // is each model's own to the byte: the digests are the line's pins.
+        [TestCase(136, 96575, 0x48292EE6BDC5E912UL)]
+        [TestCase(135, 96558, 0x6AB74E14F9A83AB9UL)]
+        public void AnOlderHeaderReadsBothOff(int model, int length, ulong digest)
         {
             LogHeader header = LogHeaderPinTests.Header("golden powered");
-            header.ModelVersion = 135;
+            header.ModelVersion = model;
             byte[] now = header.Encode();
-            int at = LogHeader.PrologueSize;
-            while (BitConverter.ToUInt16(now, at) != 13) at += 6 + (int)BitConverter.ToUInt32(now, at + 2);
-            int size = (int)BitConverter.ToUInt32(now, at + 2), end = at + 6 + size;
-            byte[] old = now.Take(end - 2).Concat(now.Skip(end)).ToArray();
-            BitConverter.GetBytes((uint)(size - 2)).CopyTo(old, at + 2);
-            BitConverter.GetBytes((uint)(old.Length - LogHeader.PrologueSize)).CopyTo(old, 12);
-            Assert.That((old.Length, GoldenFlights.Fnv(0xCBF29CE484222325UL, old, 0, old.Length)), Is.EqualTo((96558, 0x6AB74E14F9A83AB9UL)), "model 135's own header, by its pin");
-            LogHeader read = LogHeader.Read(new MemoryStream(old));
-            Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((135, true, false, false, false)));
+            var old = new List<byte>(now.Take(LogHeader.PrologueSize));
+            for (int at = LogHeader.PrologueSize; at < now.Length;)
+            {
+                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
+                if (tag != 53 || model > 135)
+                {
+                    old.AddRange(BitConverter.GetBytes((ushort)tag));
+                    old.AddRange(BitConverter.GetBytes((uint)kept));
+                    old.AddRange(now.Skip(at + 6).Take(kept));
+                }
+                at += 6 + size;
+            }
+            byte[] bytes = old.ToArray();
+            BitConverter.GetBytes((uint)(bytes.Length - LogHeader.PrologueSize)).CopyTo(bytes, 12);
+            Assert.That((bytes.Length, GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length)), Is.EqualTo((length, digest)), "the model's own header, by its pin");
+            LogHeader read = LogHeader.Read(new MemoryStream(bytes));
+            Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
+            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold), Is.EqualTo((model > 135, model > 135)));
             Assert.That(read.Unknown, Is.Empty);
         }
 
