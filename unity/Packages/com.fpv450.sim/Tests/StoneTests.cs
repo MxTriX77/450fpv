@@ -31,36 +31,39 @@ namespace Fpv450.Sim.Tests
 
         static double Tip(PropStrikes.StoneHit hit) => hit.Broke < 0 ? 0 : Blade.Stations[hit.Broke] * R * 1e3;
 
-        // A field soil's stone, 3.5 mm and 0.06 g, never breaks the blade inboard of its apex: at a grind's 5,315 rpm it nicks the edge by
-        // under a tenth of a millimetre and even the apex holds, at 0.98 of its mean strength; at the hover's speed a stone on the apex chips it
-        // at 125.6 mm (tip 0: whole). The known-wrong chips the apex at both and nicks 1.4 to 15 times deeper.
-        [TestCase(39, Milling, 0, 0.98, 0.030, 125.6, 0.440)]
-        [TestCase(38, Milling, 0, 0.61, 0.080, 0, 0.215)]
-        [TestCase(37, Milling, 0, 0.56, 0.084, 0, 0.152)]
-        [TestCase(36, Milling, 0, 0.41, 0.079, 0, 0.126)]
-        [TestCase(34, Milling, 0, 0.22, 0.067, 0, 0.093)]
-        [TestCase(39, Hover, 125.6, 1.34, 0.091, 125.6, 0.949)]
-        [TestCase(38, Hover, 0, 0.73, 0.203, 0, 0.464)]
-        [TestCase(37, Hover, 0, 0.73, 0.200, 0, 0.328)]
-        [TestCase(34, Hover, 0, 0.33, 0.151, 0, 0.199)]
-        public void AFieldStoneNicksTheEdgeAndChipsOnlyTheApex(int station, double rpm, double tip, double share, double nick, double wrongTip, double wrongNick) =>
+        // A field soil's stone, 3.5 mm and 0.06 g, never breaks the blade: at a grind's 5,315 rpm it nicks the edge by a tenth of a millimetre
+        // and the tip holds at 0.54 of its mean strength, at the hover's speed by a quarter, at 0.71 (tip 0: whole). Model 126's pointed apex,
+        // letter T's, was chipped off at 125.6 mm there; the measured tip is blunt, 7.7 mm wide and 1 mm thick. The known-wrong breaks none
+        // either and nicks 1.2 to 2.1 times deeper.
+        [TestCase(39, Milling, 0, 0.54, 0.098, 0, 0.208)]
+        [TestCase(38, Milling, 0, 0.38, 0.105, 0, 0.161)]
+        [TestCase(37, Milling, 0, 0.31, 0.098, 0, 0.140)]
+        [TestCase(36, Milling, 0, 0.25, 0.091, 0, 0.125)]
+        [TestCase(34, Milling, 0, 0.18, 0.081, 0, 0.106)]
+        [TestCase(39, Hover, 0, 0.71, 0.239, 0, 0.449)]
+        [TestCase(38, Hover, 0, 0.55, 0.243, 0, 0.348)]
+        [TestCase(37, Hover, 0, 0.43, 0.224, 0, 0.300)]
+        [TestCase(34, Hover, 0, 0.26, 0.181, 0, 0.225)]
+        public void AFieldStoneNicksTheEdgeAndBreaksNothing(int station, double rpm, double tip, double share, double nick, double wrongTip, double wrongNick) =>
             Pinned(0.0035, station, rpm, tip, share, nick, wrongTip, wrongNick);
 
         // A track's stone, 11 mm and 1.85 g, is heavier than the blade it can move, so its speed alone decides: at a grind's 5,315 rpm the
-        // blade holds at 0.83 to 0.75 of its mean strength from 121 to 101 mm and is nicked by a tenth of a millimetre at the most; at the
+        // blade holds at 0.89 to 0.73 of its mean strength from 127 to 101 mm and is nicked by 0.15 mm at the most; at the
         // hover's speed it breaks the blade at the first station inboard of the hit, down to 101 mm, and still holds at 78 mm. The known-wrong
-        // breaks every one of them, and its rigid blade's nick would be 3 to 60 times as deep.
-        [TestCase(37, Milling, 0, 0.83, 0.050, 117.0, 1.596)]
-        [TestCase(36, Milling, 0, 0.83, 0.064, 114.1, 1.326)]
-        [TestCase(34, Milling, 0, 0.80, 0.086, 108.4, 0.968)]
-        [TestCase(30, Milling, 0, 0.75, 0.097, 94.1, 0.595)]
-        [TestCase(22, Milling, 0, 0.56, 0.068, 68.4, 0.252)]
-        [TestCase(38, Hover, 122.7, 1.17, 0.077, 122.7, 4.881)]
-        [TestCase(37, Hover, 117.0, 1.23, 0.154, 117.0, 3.446)]
-        [TestCase(36, Hover, 114.1, 1.23, 0.194, 114.1, 2.863)]
-        [TestCase(34, Hover, 108.4, 1.08, 0.252, 108.4, 2.090)]
-        [TestCase(30, Hover, 94.1, 1.05, 0.271, 94.1, 1.284)]
-        [TestCase(22, Hover, 0, 0.81, 0.180, 68.4, 0.543)]
+        // breaks every one of them but the grind's at 78 mm, and its rigid blade's nick would be 3 to 52 times as deep.
+        [TestCase(39, Milling, 0, 0.85, 0.042, 122.7, 2.189)]
+        [TestCase(37, Milling, 0, 0.89, 0.119, 117.0, 1.463)]
+        [TestCase(36, Milling, 0, 0.89, 0.127, 114.1, 1.299)]
+        [TestCase(34, Milling, 0, 0.82, 0.141, 105.6, 1.092)]
+        [TestCase(30, Milling, 0, 0.73, 0.149, 91.3, 0.761)]
+        [TestCase(22, Milling, 0, 0.55, 0.113, 0, 0.356)]
+        [TestCase(39, Hover, 122.7, 1.06, 0.130, 122.7, 4.727)]
+        [TestCase(38, Hover, 119.9, 1.21, 0.291, 119.9, 3.658)]
+        [TestCase(37, Hover, 117.0, 1.10, 0.353, 117.0, 3.159)]
+        [TestCase(36, Hover, 114.1, 1.01, 0.372, 114.1, 2.804)]
+        [TestCase(34, Hover, 105.6, 1.18, 0.403, 105.6, 2.357)]
+        [TestCase(30, Hover, 91.3, 1.03, 0.411, 91.3, 1.642)]
+        [TestCase(22, Hover, 0, 0.78, 0.292, 59.8, 0.768)]
         public void ATrackStoneNicksAGrindingBladeAndBreaksAFastOne(int station, double rpm, double tip, double share, double nick, double wrongTip, double wrongNick) =>
             Pinned(0.011, station, rpm, tip, share, nick, wrongTip, wrongNick);
 
@@ -76,19 +79,19 @@ namespace Fpv450.Sim.Tests
                 c.That(hit.Nick * 1e3, Is.EqualTo(nick).Within(0.000501), "the nick, mm");
                 c.That(Tip(wrong), Is.EqualTo(wrongTip).Within(0.0501), "the known-wrong's break, mm");
                 c.That(wrong.Nick * 1e3, Is.EqualTo(wrongNick).Within(0.000501), "the known-wrong's nick, mm");
-                c.That(wrong.Nick, Is.GreaterThan(1.3 * hit.Nick), "a blade that does not give is cut deeper");
+                c.That(wrong.Nick, Is.GreaterThan(1.2 * hit.Nick), "a blade that does not give is cut deeper");
             });
         }
 
         // The least speed at which an 11 mm stone breaks a blade where it hits, m/s, by the blade's strength: under it the blade is whole, at it the
         // blade breaks within 10 mm of the hit. The known-wrong breaks it 0.5 m/s under it, and at half of it.
-        [TestCase(38, 1.00, 69.0)]
-        [TestCase(36, 1.00, 79.0)]
-        [TestCase(30, 1.00, 78.5)]
-        [TestCase(38, 0.88, 60.5)]
-        [TestCase(36, 0.88, 69.5)]
-        [TestCase(30, 0.88, 69.0)]
-        [TestCase(36, 1.05, 83.0)]
+        [TestCase(38, 1.00, 79.0)]
+        [TestCase(36, 1.00, 74.0)]
+        [TestCase(30, 1.00, 80.0)]
+        [TestCase(38, 0.88, 70.0)]
+        [TestCase(36, 0.88, 65.5)]
+        [TestCase(30, 0.88, 70.5)]
+        [TestCase(36, 1.05, 78.0)]
         public void ATrackStoneBreaksTheBladeWhereItHitsPastItsSpeed(int station, double strength, double least)
         {
             PropStrikes law = Strikes(true), old = Strikes(false);
@@ -106,9 +109,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // To the hover's speed a stone breaks the blade where it hits, wherever that is and whatever the blade's strength: every millimetre from 14.6
-        // to 126.6 mm, every 250 rpm, at 0.88, 1 and 1.12 of the strength, the farthest break is 9.6 mm inboard of the hit. The known-wrong's
-        // is 63.5 mm. The slow bounce the review of 1.9a met, 21.6 m/s and 0.43 J, puts 0.30 to 0.35 of the strength on a mid-span section; the
-        // known-wrong breaks it 11 to 15 mm inboard.
+        // to 126.6 mm, every 250 rpm, at 0.88, 1 and 1.12 of the strength, the farthest break is 12.7 mm inboard of the hit. The known-wrong's
+        // is 58.5 mm. The slow hit the review of 1.9a met, 21.6 m/s and 0.43 J, puts 0.27 to 0.29 of the strength on a mid-span section, the
+        // known-wrong up to 0.36. (It bounced off model 126's narrower, thicker blade, and the known-wrong broke that 11 to 15 mm inboard; the
+        // measured one's edge gives, and it holds.)
         [Test]
         public void AStubHitMidSpanBreaksWhereItIsHit()
         {
@@ -130,23 +134,23 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"the farthest break inboard of its hit {far:F2} mm; the known-wrong {wrong:F2} mm");
             Clauses.All(c =>
             {
-                c.That(far, Is.EqualTo(9.6).Within(0.0501), "the farthest break inboard of its hit, mm");
-                c.That(wrong, Is.EqualTo(63.5).Within(0.0501), "the known-wrong's, mm");
-                foreach ((double r, double share, double tip) in new[] { (0.045, 0.35, 34.1), (0.055, 0.34, 39.8), (0.065, 0.30, 51.3) })
+                c.That(far, Is.EqualTo(12.7).Within(0.0501), "the farthest break inboard of its hit, mm");
+                c.That(wrong, Is.EqualTo(58.5).Within(0.0501), "the known-wrong's, mm");
+                foreach ((double r, double share, double steady) in new[] { (0.045, 0.27, 0.27), (0.055, 0.29, 0.30), (0.065, 0.28, 0.36) })
                 {
-                    PropStrikes.StoneHit slow = law.Meet(new BladeState(Blade.Stations.Length), 1, r, 21.6, 0.011), broke = old.Meet(new BladeState(Blade.Stations.Length), 1, r, 21.6, 0.011);
-                    c.That(slow.Bounce, Is.True, "a slow stone bounces");
+                    PropStrikes.StoneHit slow = law.Meet(new BladeState(Blade.Stations.Length), 1, r, 21.6, 0.011), wrongly = old.Meet(new BladeState(Blade.Stations.Length), 1, r, 21.6, 0.011);
+                    c.That(slow.Bounce, Is.False, "the edge gives");
                     c.That(slow.Margin, Is.EqualTo(share).Within(0.005001), $"21.6 m/s at {r * 1e3} mm, of the strength");
-                    c.That(Tip(broke), Is.EqualTo(tip).Within(0.0501), "the known-wrong's break, mm");
+                    c.That(wrongly.Margin, Is.EqualTo(steady).Within(0.005001), "the known-wrong's, of the strength");
                 }
             });
         }
 
         // A nicked or worn blade: at 0.9 of its chord all along, the moment its speed imposes falls with its strength, so it holds or breaks as the whole blade
-        // does (at mid-span, past the hover's speed, the weakest one at its root); it nicks less, its edge giving sooner.
-        [TestCase(0.11799875, Milling, 1.0, 0, 0.83, 0.048)]
-        [TestCase(0.11799875, Hover, 1.0, 114.1, 1.23, 0.147)]
-        [TestCase(0.0726, 9250, 0.88, 14.1, 1.02, 0.251)]
+        // does (at mid-span, past the hover's speed, the weakest one holds at 0.97); it nicks less, its edge giving sooner.
+        [TestCase(0.11799875, Milling, 1.0, 0, 0.89, 0.098)]
+        [TestCase(0.11799875, Hover, 1.0, 114.1, 1.24, 0.292)]
+        [TestCase(0.0726, 9250, 0.88, 0, 0.97, 0.413)]
         public void AWornBladeIsBentByWhatIsLeftOfIt(double r, double rpm, double strength, double tip, double share, double nick)
         {
             var worn = new BladeState(Blade.Stations.Length);

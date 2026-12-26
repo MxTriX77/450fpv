@@ -846,6 +846,22 @@ namespace Fpv450.Sim.Tests
         public const ulong Model130PoweredHash = 0x525B96FFD803DEB8UL, Model130RainPoweredHash = 0xA647CDB6F76BEBEAUL, Model130StormPoweredHash = 0x69A71493F5A1BDC3UL,
             Model130ContactHash = 0x5E0A5585F6E7E249UL, Model130RangeHash = 0xAE6B5E2350E7DF17UL, Model130TetherHash = 0x44775B65CCD064C3UL, Model130TumbleHash = 0xE7B7D9EF96AE0464UL;
 
+        /// <summary>The line's goldens before the measured blade (w27-pilot-flight 1.9h-1), over the whole 4000-byte record: with model 126's blade
+        /// (WithModel126sBlade) each is the line's own run (`fb --golden` on the line, whose current pins stay held for w26-contact-step 1.12's
+        /// re-record; the storm's and the tumble's by the same flights), every record and event. GoldenFlightTests.WithModel126sBladeEachGoldenIsTheLines.
+        /// Audited case by case with drone.json's blade, the sheet the whole move: the thrust and the torque are the props' tables', so what moves is
+        /// the flapping's hub moments (by hand on the powered golden's first step the tilt away from the wind × 1.28, the roll × 1.03), the thrust an
+        /// edgewise flow adds (6.8 % for 6.0 % in 6.5 m/s across the disc) and, with the factory's pitch draws, the blades' shares:
+        /// - powered (0x059A54E2D489C89A), rain (0x5DA3FC002109013E), storm (0x7FB72F61DEF5D46C): from the first step, in proportion to their wind: at
+        ///   2 s 0.25, 0.08 and 0.42 m and 0.5, 0.2 and 0.9° apart, at the same duty and within 14 rpm; they climb 0.06, 0.01 and 0.12 m/s faster, and
+        ///   end 4.1, 4.1 and 5.0 m apart, 2.9, 2.9 and 2.6 m higher.
+        /// - contact (0x205D002A75B18139), range (0x033025A2D7FCF2C0), tether (0xE6C778E4F819BBDE): from step 108, when the rotors first turn; at most
+        ///   1.4 mm and 0.02° apart in the first 2 s, 16, 2 and 16 mm and 0.7, 0.1 and 0.7° in all, the same rest; the tether's line lies 6.46 m paid out for 6.95, one step of it past its solves.
+        /// - the tumble flies no rotor and keeps its run.</summary>
+        public const ulong Model137PoweredHash = 0xF297E698E9EA0EB8UL, Model137RainPoweredHash = 0x02582DDCC196CAEAUL,
+            Model137StormPoweredHash = 0x801DB53D19CD50C3UL, Model137ContactHash = 0x781C815DA55CE749UL, Model137RangeHash = 0x469DBCDE2569C317UL,
+            Model137TetherHash = 0x36A44E35817A99C3UL, Model137TumbleHash = 0xAB0D6A6C3F80F064UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -2577,6 +2593,7 @@ namespace Fpv450.Sim.Tests
             Scales(setup, heightScaled ?? descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout));
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
+            Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
             edit?.Invoke(setup);
@@ -2839,6 +2856,7 @@ namespace Fpv450.Sim.Tests
             Scales(setup, heightScaled ?? (olderLine ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
+            Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
             edit?.Invoke(setup);
@@ -2940,6 +2958,7 @@ namespace Fpv450.Sim.Tests
             Scales(setup, heightScaled ?? (wakes2 == false ? false : descentBranch ?? wakeLevel ?? ownWake ?? (!airmode && edgewise != false && layout >= Model112Layout)));
             Model117Air(setup, layout);
             Model119Plant(setup, layout);
+            Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
@@ -3028,6 +3047,7 @@ namespace Fpv450.Sim.Tests
             Model123Packs(setup, layout);
             Model124Esc(setup, layout);
             Model119Plant(setup, layout);
+            Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
             edit?.Invoke(setup);
@@ -3230,6 +3250,77 @@ namespace Fpv450.Sim.Tests
             setup.Contacts.StrikeReach = false;
         }
 
+        /// <summary>Model 126's blade (w27-pilot-flight 1.9h-1: every golden flown over a record short of GrooveLayout, model 130's and every
+        /// older one) flies letter T's blade on the 5-inch helix, so each kept audit stays bit for bit; the current pins fly drone.json's, the
+        /// prop as measured.</summary>
+        public static void Model126Blade(FlightSetup setup, int layout)
+        {
+            if (layout < GrooveLayout) WithModel126sBlade(setup);
+        }
+
+        /// <summary>Models 126 to 137's blade in place of drone.json's measured one (the known-wrong of model 138): letter T's edge-on
+        /// planform, its thickness and the 5-inch helix (its literals are drone.json's at e665e4ef), its fit
+        /// of α_L0 and c_d0, no root mass, in the damaged rotor, the strikes, the resting blades, the shafts, the flapping and the interference.
+        /// The flapping of any drone goes back on its pitch's helix, which every model to 137 flew.</summary>
+        public static void WithModel126sBlade(FlightSetup setup)
+        {
+            PropulsionSpec propulsion = setup.Propulsion;
+            RotorFlappingSpec f = setup.Flapping;
+            PropBlade now = propulsion?.Rotor?.Blade, old = null;
+            bool measured = propulsion != null && propulsion.Props.Blades == 3;
+            if (measured && now != null)
+            {
+                old = Model126Sheet(now);
+                propulsion.Rotor = new DamagedRotorSpec { Blade = old, LiftSlope = propulsion.Rotor.LiftSlope, ZeroLiftAngle = -0.1286, ProfileDrag = 0.066 };
+            }
+            if (f != null)
+            {
+                if (measured)
+                {
+                    f.ZeroLiftAngle = -0.1286;
+                    f.ProfileDrag = 0.066;
+                    if (old != null) f.BladeInertia = old.BladeInertia(f.Radius);
+                    for (int k = 0; old != null && k < f.Stations.Length; k++) f.Chords[k] = old.ChordAt(f.Stations[k]);
+                }
+                f.OnTheHelix(propulsion != null ? propulsion.Props.Pitch : 0.127);
+            }
+            if (old == null) return;
+            if (setup.Interference != null)
+                for (int k = 0; k < setup.Interference.Stations.Length; k++) setup.Interference.Chords[k] = old.ChordAt(setup.Interference.Stations[k]);
+            if (setup.Contacts != null) BladeShapes(setup, old, 3);
+        }
+
+        // Model 126's blade sheet on another's stations, hub and material: drone.json's three columns at e665e4ef, no root mass.
+        static PropBlade Model126Sheet(PropBlade b) => new PropBlade
+        {
+            Stations = b.Stations, Chord = Model126Chord, Thickness = Model126Thickness, SectionAngle = Model126Angle, Fill = b.Fill,
+            HubDiameter = b.HubDiameter, HubThickness = b.HubThickness, HubBore = b.HubBore, Conditioned = b.Conditioned, Density = b.Density,
+            FlexuralModulus = b.FlexuralModulus, FlexuralStrength = b.FlexuralStrength, CrushStrength = b.CrushStrength,
+            FractureEnergy = b.FractureEnergy, ProportionalLimit = b.ProportionalLimit, Hardness = b.Hardness,
+        };
+
+        static readonly double[] Model126Chord =
+        {
+            0.016315, 0.016945, 0.017575, 0.018205, 0.018835, 0.019465, 0.020095, 0.020725, 0.021355, 0.021985,
+            0.022615, 0.023, 0.023, 0.023, 0.023, 0.023, 0.0223625, 0.0216875, 0.0210125, 0.0203375,
+            0.0197684, 0.0193051, 0.0188419, 0.0183787, 0.0179154, 0.0174522, 0.016989, 0.0165257, 0.0159279, 0.0153221,
+            0.0147163, 0.0141106, 0.0135048, 0.0128333, 0.0118333, 0.0108333, 0.0098333, 0.00871, 0.0065777, 0.0034671,
+        };
+        static readonly double[] Model126Thickness =
+        {
+            0.0055361, 0.0054513, 0.0053442, 0.0052149, 0.0050634, 0.0048897, 0.0046938, 0.0044757, 0.0042354, 0.0041871,
+            0.0042691, 0.0043032, 0.0042646, 0.004226, 0.0041874, 0.0041487, 0.0039962, 0.0038392, 0.0036844, 0.0035319,
+            0.0033999, 0.0032878, 0.0031773, 0.0030684, 0.0029609, 0.0028551, 0.0027508, 0.002648, 0.0025255, 0.0024037,
+            0.002284, 0.0021663, 0.0020506, 0.0019271, 0.0017571, 0.0015904, 0.0014271, 0.0012495, 0.0009326, 0.0004857,
+        };
+        static readonly double[] Model126Angle =
+        {
+            0.960739, 0.871916, 0.794608, 0.727473, 0.669126, 0.618274, 0.57378, 0.534668, 0.500117, 0.469444,
+            0.442079, 0.41755, 0.395463, 0.375489, 0.357353, 0.340823, 0.325702, 0.311823, 0.299045, 0.287245,
+            0.276318, 0.266173, 0.25673, 0.247922, 0.239686, 0.23197, 0.224728, 0.217917, 0.2115, 0.205446,
+            0.199724, 0.194308, 0.189175, 0.184303, 0.179673, 0.175268, 0.171071, 0.167069, 0.163248, 0.159597,
+        };
+
         /// <summary>Model 124's blade sheet (w27-pilot-flight 1.3d's second part: every golden flown over a record short of Model126Layout:
         /// Model124Layout and every older one) flies two blades a prop, so each kept audit stays bit for bit; the current pins fly
         /// drone.json's three over the whole record. The audit of model 126 against 124 is
@@ -3278,7 +3369,12 @@ namespace Fpv450.Sim.Tests
                 for (int k = 0; k < f.Stations.Length; k++) f.Angles[k] = f.HelixAngle(0.1143, f.Stations[k]);
             }
             if (setup.Contacts == null || two == null) return;
-            // DroneSpec.AddBlades' shapes of blades 0 and 1, each segment as thick as the two-blade sheet's.
+            BladeShapes(setup, two, 2);
+        }
+
+        // DroneSpec.AddBlades' shapes of a sheet's first blades in place of the setup's, each segment as thick as that sheet's.
+        static void BladeShapes(FlightSetup setup, PropBlade two, int blades)
+        {
             var shapes = new System.Collections.Generic.List<ContactShape>();
             var seen = new int[4];
             double[] ends = ContactSpec.BladeSegmentEnds;
@@ -3288,12 +3384,12 @@ namespace Fpv450.Sim.Tests
                 if (shape.Role == ContactRole.Blade)
                 {
                     int n = seen[shape.Corner]++, segment = n / 2 % ends.Length;
-                    if (n >= 2 * 2 * ends.Length) continue;
+                    if (n >= 2 * blades * ends.Length) continue;
                     double from = segment == 0 ? two.Stations[0] - two.Span / 2 : ends[segment - 1];
                     kept.Radius = 0;
                     for (int k = 0; k < two.Stations.Length; k++)
                         if (two.Stations[k] + two.Span / 2 > from && two.Stations[k] - two.Span / 2 < ends[segment]) kept.Radius = DetMath.Max(kept.Radius, two.Thickness[k] / 2);
-                    if (segment == ends.Length - 1) setup.Contacts.BladeRestSpeed = kept.Radius / (propulsion.Props.Diameter / 2 * FlightCore.Dt);
+                    if (segment == ends.Length - 1) setup.Contacts.BladeRestSpeed = kept.Radius / (setup.Propulsion.Props.Diameter / 2 * FlightCore.Dt);
                 }
                 shapes.Add(kept);
             }
