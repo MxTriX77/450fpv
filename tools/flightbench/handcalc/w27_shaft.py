@@ -239,9 +239,10 @@ def main():
         elastic = M_U / (blow(1e-6, t) / 1e-6)
         print(f"  over {name}: bends from {y:.5f} N·s, breaks from {b:.5f} (an elastic shaft would reach M_u at {elastic:.4f}); the held mean bends from {M_Y / L * t:.5f}, breaks from {M_U / L * t:.5f}: "
               f"the law's over it {y / (M_Y / L * t):.3f} and {b / (M_U / L * t):.3f}")
-    print(f"  a blow half way from bending to breaking in 10 µs, {(least(M_Y, short) + least(M_U, short)) / 2:.5f} N·s: the hinge turns "
-          f"{(blow((least(M_Y, short) + least(M_U, short)) / 2, short) - M_Y) / K_PHI:.6f} rad; its elastic peak read as a held load would turn it "
-          f"{(PI / 2 * (least(M_Y, short) + least(M_U, short)) / 2 / short * L * response(short / PERIOD) - M_Y) / K_PHI:.3f}")
+    middle = (least(M_Y, short) + least(M_U, short)) / 2
+    once = blow(middle, short)
+    print(f"  a blow half way from bending to breaking in 10 µs, {middle:.5f} N·s: the hinge turns {(once - M_Y) / K_PHI:.6f} rad, the same again to "
+          f"{(blow(middle, short, once) - M_Y) / K_PHI:.6f}; its elastic peak read as a held load would turn it {(PI / 2 * middle / short * L * response(short / PERIOD) - M_Y) / K_PHI:.3f}")
     print(f"  a stop of 2.3 N·s in 0.45 ms (the review's median): the shaft {blow(2.3, stop):.1f} N·m, the held mean {2.3 / stop * L:.1f}: broken by both")
     longer = PI / 2 * 0.3 / 3000
     print(f"  0.3 N·s in 0.1 ms whose pass pushes at most 3 kN: it lasts {longer * 1e6:.1f} µs, the shaft {blow(0.3, longer):.4f} N·m; unheld, at {PI / 2 * 0.3 / 1e-4:.0f} N, {blow(0.3, 1e-4):.4f}; "

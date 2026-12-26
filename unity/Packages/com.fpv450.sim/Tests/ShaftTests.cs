@@ -244,17 +244,17 @@ namespace Fpv450.Sim.Tests
         }
 
         // The least blow that bends the shaft and that breaks it. In 10 µs, an impulse to the hub: 0.10216 N·s bends it; past that the
-        // hinge takes the blow's work, so half way to the break it turns 0.115340 rad (its elastic peak read as a held load would turn it 0.726)
-        // and it breaks from 0.68168. Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
+        // hinge takes the blow's work, so half way to the break it turns 0.115340 rad (its elastic peak read as a held load would turn it 0.726),
+        // the same blow again turns the hardened hinge on to 0.196135, and it breaks from 0.68168. Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
         // impulse that breaks it held (0.87891, model 135's), so a stop of 2.3 N·s breaks it as it did.
         [TestCase(10e-6, 0.10216, 0.68168)]
         [TestCase(450e-6, 0.15298, 0.71213)]
         public void ABlowBendsAndBreaksTheShaftByItsImpulse(double time, double bends, double breaks)
         {
-            (double Bend, bool Broken) Hit(double impulse, bool blow = true)
+            (double Bend, bool Broken) Hit(double impulse, bool blow = true, int times = 1)
             {
                 FlightCore core = Rig(blow);
-                ShaftScenarios.HubBlow(core, 0, impulse, time, new StepEvents(16));
+                for (int k = 0; k < times; k++) ShaftScenarios.HubBlow(core, 0, impulse, time, new StepEvents(16));
                 return (core.Contacts.Shafts.Bend(0), core.Contacts.Shafts.Broken(0));
             }
             Assert.That(Hit(0.999 * bends), Is.EqualTo((0.0, false)), "short of its yield");
@@ -262,7 +262,10 @@ namespace Fpv450.Sim.Tests
             Assert.That(Hit(0.999 * breaks).Broken, Is.False, "bent, and whole");
             Assert.That(Hit(1.001 * breaks).Broken, Is.True);
             if (time < 1e-4)
+            {
                 Assert.That(Hit((bends + breaks) / 2).Bend, Is.EqualTo(0.115340).Within(1e-4), "the hinge takes the blow's work");
+                Assert.That(Hit((bends + breaks) / 2, times: 2).Bend, Is.EqualTo(0.196135).Within(1e-4), "from where the last blow left it");
+            }
             else
             {
                 Assert.That(Hit(0.999 * 0.87891, false).Broken, Is.False, "model 135's break");
