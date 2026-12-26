@@ -323,6 +323,52 @@ def test_uncovered_parts_are_the_cell_outside_the_boxes():
     assert audit._uncovered(((-0.4, 0.0, 0.0), (0.4, 0.0, 0.0), (0.0, 0.4, 0.0)), [box]) == []
 
 
+def scattered(rng, count):
+    """`count` small rectangles at random poses in a 2 m cube, as the audit's faces."""
+    faces = []
+    for _ in range(count):
+        centre = tuple(rng.uniform(-1.0, 1.0) for _ in range(3))
+        q = audit._normalize([rng.gauss(0.0, 1.0) for _ in range(3)])
+        turn = (*(math.sin(1.0) * k for k in q), math.cos(1.0))
+        a, b = rng.uniform(0.02, 0.3), rng.uniform(0.02, 0.3)
+        points = [audit._add(centre, audit._rotate(turn, (x * a, 0.0, z * b))) for x, z in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
+        faces.append(audit._Face(points, [0, 1, 2, 3], audit._rotate(turn, (0.0, 1.0, 0.0))))
+    return faces
+
+
+def test_the_grouped_scans_find_what_every_item_tried_finds():
+    """w20-hunter-track 1.3d: _groups only skips faces and zone items; the nearest is the plain scan's, bit for bit."""
+    rng = random.Random(20)
+    faces = scattered(rng, 300)
+    gap = audit._GapPolygon(((0.5, 0.5, 0.0), (0.9, 0.5, 0.0), (0.9, 0.9, 0.0), (0.5, 0.9, 0.0)), (0.0, 0.0, 1.0))
+    index, zone = audit._FaceIndex(faces), audit._Zone(faces, [gap])
+    for _ in range(300):
+        p = tuple(rng.uniform(-2.5, 2.5) for _ in range(3))
+        plain = min((audit._face_distance(p, face), i) for i, face in enumerate(faces))
+        assert index.nearest(p) == plain
+        assert zone.distance(p) == min(plain[0], gap.distance(p))
+
+
+def test_a_cells_bound_holds_every_point_of_it():
+    """w20-hunter-track 1.3d: whichever faces the bound is taken from, no point of the cell lies farther from the mesh, so
+    the search drops no cell that holds a larger distance; and over the groove between two boards it is exact."""
+    rng = random.Random(21)
+    faces = scattered(rng, 60)
+    index = audit._FaceIndex(faces)
+    for _ in range(300):
+        a = tuple(rng.uniform(-1.0, 1.0) for _ in range(3))
+        cell = (a, *(tuple(k + rng.uniform(-0.3, 0.3) for k in a) for _ in range(2)))
+        bound = audit._faces_bound(cell, [index.nearest(v)[1] for v in cell], faces)
+        for _ in range(30):
+            s, t = sorted((rng.random(), rng.random()))
+            p = tuple(s * x + (t - s) * y + (1 - t) * z for x, y, z in zip(*cell))
+            assert index.nearest(p)[0] <= bound + 1e-9
+    boards = [audit._Face([(0.0, y, 0.0), (1.0, y, 0.0), (1.0, y + 0.15, 0.0), (0.0, y + 0.15, 0.0)], [4 * k + i for i in range(4)],
+                          (0.0, 0.0, 1.0)) for k, y in enumerate((0.0, 0.16))]
+    across = ((0.4, 0.1, 0.0), (0.6, 0.1, 0.0), (0.5, 0.2, 0.0))
+    assert audit._faces_bound(across, [0, 0, 1], boards) == pytest.approx(0.005, abs=1e-9)
+
+
 SEARCH_CELLS = 300_000  # the time box: the guarded search below takes a few thousand cells
 
 
