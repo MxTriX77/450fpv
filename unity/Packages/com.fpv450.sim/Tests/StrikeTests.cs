@@ -697,15 +697,16 @@ namespace Fpv450.Sim.Tests
         // surfaces.json, only glances. "An armed tip-over chews its props up and stops" (p7f-damage 1.3's tip slide): with the
         // throttle cut and airmode's authority, the props meet the soil's stones, and the drone is at rest 3 s after the
         // touch (StrikeScenarios.TipStops); the known-wrong, model 43's carve (ContactSpec.TipSlide off), slides on at 13 m/s.
-        // What the stones do is their size's (w27-pilot-flight 1.9a, w27_strikes.py section 5): the track's 11 mm break the blades where
-        // they hit, S04's 3.5 mm nick the edge and take the apex at most (125.6 mm left). The known-wrong there, model 132's steady load
-        // (ContactSpec.StrikeReach off), snaps them 19.8 mm from the hub.
+        // What the stones do is their size's and the blade's speed's (w27-pilot-flight 1.9a and 1.9b, w27_strikes.py section 5): the track's 11 mm
+        // nick a blade slower than 69 m/s and break a faster one where they hit, S04's 3.5 mm nick the edge and take the apex at most (125.6 mm
+        // left). The known-wrong on the track, model 133's stone (ContactSpec.StoneLaw off), breaks the slow ones too; on S04's soil model
+        // 132's steady load (ContactSpec.StrikeReach off) snaps them 19.8 mm from the hub.
         // Since model 48 (the tip slide on the line) the landing flies the legs rigid across (StrikeScenarios.TippedLanding: on
         // p7g-legs' side give it does not tip at this drift), and the disarmed drone's ESCs brake as drone.json's BLHeli_S does
         // (p6-flight-core 1.6c, model 44): the props are stopped before the roll brings them to the soil, so the disarmed tip-over
         // carves next to nothing and breaks no blade (a stopped prop survives the tumble, the research 1.3's tip slide cites); the
         // known-wrong, the ESCs freewheeling (EscDisarm.Freewheel, model 38's coast), still spins them into the soil and its stones,
-        // which break them on the track and nick them on S04's soil, and without surfaces.json there it glances.
+        // which nick them, and without surfaces.json there it glances.
         [TestCase("track", RainLevel.Sunny, false)]
         [TestCase("track", RainLevel.Rain, false)]
         [TestCase("belt", RainLevel.Sunny, false)]
@@ -739,8 +740,9 @@ namespace Fpv450.Sim.Tests
                 Assert.That(r.Lost, Is.LessThan(1e-6), "under a milligram worn");
                 Assert.That(free.InSoil, Is.GreaterThan(0), "freewheeling, the spinning props carve the soil");
                 Assert.That(free.Stones, Is.GreaterThan(0), "meet its stones");
-                if (gravel) Assert.That(free.Broken, Is.GreaterThan(0), "and break: the brake is what saves them, so the known-wrong fails");
-                else Assert.That(free.Lost, Is.GreaterThan(1e-6), "and are nicked, over a milligram: the brake is what saves them, so the known-wrong fails");
+                TestContext.Out.WriteLine($"  lost {r.Lost * 1e9:F3} µg braked, {free.Lost * 1e9:F3} µg freewheeling");
+                Assert.That(free.Lost, Is.GreaterThan(100 * r.Lost), "and are nicked: the brake is what saves them, so the known-wrong fails");
+                Assert.That(free.Lost, Is.GreaterThan(1e-7), "by over a tenth of a milligram");
                 Assert.That(freeWrong.Glances, Is.GreaterThan(0), "without surfaces.json its props meet the ground");
                 Assert.That(freeWrong.Passes, Is.EqualTo(0), "and only glance");
                 return;
@@ -750,7 +752,17 @@ namespace Fpv450.Sim.Tests
             Assert.That(r.Jams + r.Broken, Is.GreaterThan(0), "and stop in it: jammed, or chewed to stumps");
             Assert.That(wrong.Glances, Is.GreaterThan(0), "the known-wrong's props meet the ground");
             Assert.That(r.Stones, Is.GreaterThan(0), "its props meet the soil's stones");
-            if (gravel) Assert.That(r.Broken, Is.GreaterThan(0), "and the armed props are chewed up");
+            if (gravel)
+            {
+                StrikeScenarios.TipResult rigid = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, edit: c =>
+                {
+                    c.StoneLaw = false;
+                    return c;
+                });
+                TestContext.Out.WriteLine("  the known-wrong (a blade that does not give): " + rigid.Describe());
+                Assert.That(r.Damaged, Is.GreaterThan(r.Worn), "and the armed props are nicked");
+                Assert.That(rigid.Broken, Is.GreaterThan(r.Broken), "the known-wrong breaks the slow ones too, so it fails");
+            }
             else
             {
                 StrikeScenarios.TipResult steady = StrikeScenarios.TippedLanding(spec, World(site, out at), at, rain, SoilScenarios.Table(), disarm, edit: c =>

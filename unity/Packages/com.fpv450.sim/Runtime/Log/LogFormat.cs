@@ -1368,8 +1368,16 @@ namespace Fpv450.Sim.Log
         ///    far corner of the parts, and any past its 4,096th. So what a flight meets no longer hangs on where its cache was rebuilt.
         ///    The switch is in the header's entry 57 (no format change); ContactSpec.StemsHeld false flies 133 bit for bit, and so does a flight that
         ///    met no such stem, whatever the switch.
+        /// 135: a soil's stones strike a blade that gives (w27-pilot-flight 1.9b, docs/reviews/w27-strikes.md section 2, on 134).
+        ///    A stone sits where it is drawn along the blade, by the area the blade sweeps in the soil (a second draw of
+        ///    soil.stones); it bends the blade no harder than its speed imposes on the section, u·√(EI·ρA), and nicks
+        ///    the edge only until the edge has its speed; a bounce takes 2·m·u; a station nicked or worn
+        ///    through severs the blade. To 134 every stone sat at the carve's centroid and struck a blade that did not give, so an 11 mm
+        ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
+        ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
+        ///    134 did.
         /// </summary>
-        public const int ModelVersion = 134;
+        public const int ModelVersion = 135;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

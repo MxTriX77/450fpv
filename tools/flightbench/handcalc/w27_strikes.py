@@ -7,7 +7,8 @@ physics_materials.json as they are, and from Bluejay 0.21.0's timing (the note's
   2. the reach law, M(x) = F * min(x, l(tau)), against a beam flown by hand (explicit finite differences);
   3. the strength at a strike's rate;
   4. each strike kind's contact time, reach and regime, and the moment the line's steady law puts on the root;
-  5. the stones: what one does at each station and speed, how often a grind meets one, what the tips lose;
+  5. the stones: what one does at each station and speed, held to what its speed imposes (w27_stone_beam.py flies the
+     same stones against a beam), how often a grind meets one, what ten seconds leave of a blade;
   6. the wall: the elastic flap's limit, the passes at 10 m/s and the graze, the thrust left;
   7. a jam against the firmware's zero-cross timeout: the register, the wait, the rotor's turn from rest.
 
@@ -213,8 +214,9 @@ def kinds():
     rows = []
     k = 35
     u = w * XS[k] * RADIUS
-    rows.append(("a 3.5 mm stone (0.06 g)", SIGMA_C * THICK[k] * 0.0035, stone_at(k, 0.0035, w)[3], True))   # its push at the rate's strength (section 5)
-    rows.append(("an 11 mm stone (1.85 g)", SIGMA_C * THICK[k] * 0.011, stone_at(k, 0.011, w)[3], True))
+    # a stone's crush at the sheet's strength, for its push on a blade that does not give (section 5 holds its bending to less)
+    rows.append(("a 3.5 mm stone (0.06 g)", SIGMA_C * THICK[k] * 0.0035, stone_push(k, 0.0035, u)[2], True))
+    rows.append(("an 11 mm stone (1.85 g)", SIGMA_C * THICK[k] * 0.011, stone_push(k, 0.011, u)[2], True))
     rows.append(("a crown twig, 7.5 mm", None, 0.0075 / u, True))
     rows.append(("a stalk or stem, 4 mm", None, 0.004 / u, True))
     rows.append(("a rod or wire inside the rim, 6 mm", SIGMA_C * THICK[k] * 0.006, CHORD[k] / u, True))
@@ -245,64 +247,126 @@ def kinds():
           + ", ".join(f"{x}° {B.slap(x, full) / rate(quarter(full * RPM)):.3f} ({B.slap(x, full):.3f})" for x in (1, 2, 5, 15)))
 
 
-def stone_at(k, w_stone, omega, share=1.0):
-    """A stone of diameter w_stone met by station k's leading edge at omega: force, time, what it does."""
-    u = omega * XS[k] * RADIUS
+GIVE = [math.sqrt(EI_EDGE[k] * RHO * AREA[k]) for k in range(N)]                 # a section struck at u is bent by u*sqrt(EI rho A) at most
+RECOIL = [RHO * AREA[k] * math.sqrt(2 * math.pi * DIFF_EDGE[k]) for k in range(N)]   # and gives at v = F*sqrt(t)/(rho A*sqrt(2 pi a))
+GRADES = ((0.88, "the weakest"), (0.95, "1 sigma weak"), (1.0, "the mean"), (1.05, "1 sigma strong"))   # A: ContactSpec.StrengthSigma, StrengthBound
+
+
+def stone_push(k, w_stone, u, f=1.0):
+    """The rigid blade's push by station k's leading edge at u: mass, force, time, bounce or crush, the crush force."""
     ms = PARTICLE * math.pi * w_stone ** 3 / 6
-    crush0 = SIGMA_C * THICK[k] * w_stone
-    phi = rate(max(ms * u / crush0, CHORD[k] / C_SHEAR))
-    crush = crush0 * phi
+    crush0 = SIGMA_C * f * THICK[k] * w_stone
+    crush = crush0 * rate(max(ms * u / crush0, CHORD[k] / C_SHEAR))
     elastic = u * math.sqrt(E * w_stone * ms)
     if elastic < crush:
-        force, tau, mode = elastic, math.pi * math.sqrt(ms / (E * w_stone)), "bounce"
-    else:
-        force, tau, mode = crush, ms * u / crush, "notch"
-    notch = 0.5 * ms * u * u / crush if mode == "notch" else 0.0
-    return u, ms, force, tau, mode, notch, phi
+        return ms, elastic, math.pi * math.sqrt(ms / (E * w_stone)), True, crush, crush0
+    return ms, crush, ms * u / crush, False, crush, crush0
+
+
+def stone_bends(r, u, ms, force, tau, f=1.0, tip=1.0, chi=1.0):
+    """The stone's bending on a whole blade, inward of a hit at r: PropStrikes.Breaks held to what the stone's speed imposes,
+    on a blade worn to chi of its chord all along (its EI falls as chi cubed, its ρA as chi, its strength as chi squared).
+    (the first station past its strength or -1, its share, or the largest met; that bound's name)."""
+    ks = station(r)
+    phi = rate(tau) * f
+    worst, by = 0.0, "force"
+    for k in range(ks, -1, -1):
+        x = XS[k] * RADIUS
+        if not x < r or not XS[k] < tip:
+            continue
+        push, speed = force * min(r - x, reach(k, tau, True, ks)), u * GIVE[ks] * chi ** 2 * WAVE_EDGE[k] / WAVE_EDGE[ks]
+        m = min(push, speed)
+        share = m / (M_EDGE[k] * phi * chi ** 2)
+        if share > 1:
+            return k, share, "speed" if speed < push else "force"
+        if share > worst:
+            worst, by = share, "speed" if speed < push else "force"
+    return -1, worst, by
+
+
+def nick(k, ms, u, crush, bounce, chi=1.0):
+    """The crush's depth until the edge, giving way, and the stone share a speed; and a rigid blade's, m."""
+    if bounce:
+        return 0.0, 0.0
+    recoil = RECOIL[k] * chi ** 1.5
+    half = 0.5 * ms / recoil
+    root = math.sqrt(half * half + ms * u / crush) - half
+    t = root * root
+    return crush * t * (0.5 * t / ms + root / (3 * recoil)), 0.5 * ms * u * u / crush
+
+
+def meet(r, u, w_stone, f=1.0, chi=1.0):
+    """PropStrikes.Meet on a whole blade of strength f: (station broken or -1, share, bound, nick, rigid nick, force, time, bounce)."""
+    k = station(r)
+    ms, force, tau, bounce, crush, _ = stone_push(k, w_stone, u, f)
+    broke, share, by = stone_bends(r, u, ms, force, tau, f, chi=chi)
+    deep, rigid = nick(k, ms, u, crush, bounce, chi)
+    return broke, share, by, deep, rigid, force, tau, bounce
 
 
 def stones():
     print("\n5. The stones (surfaces.json: stone_fraction, stone_diameter_m; quartz 2,650 kg/m³)")
     speeds = [(3070, "milling at 0.3 m/s"), (5315, "milling at 0.1 m/s"), (7768, "the hover"), (11912, "full throttle")]
+    unit = [GIVE[k] / (M_EDGE[k] * rate(50e-6)) for k in range(N)]
+    print("  the most its speed imposes: the moment u·√(EI·ρA) at the struck section, carried inboard by the taper's Z")
+    print(f"  it reaches the blade's mean strength (φ at 50 µs) at {1 / max(unit):.1f}–{1 / min(unit):.1f} m/s, whatever the section")
     for w_stone in (0.0035, 0.011):
         ms = PARTICLE * math.pi * w_stone ** 3 / 6
-        print(f"  a {w_stone * 1e3:.1f} mm stone, {ms * 1e3:.3f} g, met at a station's outer edge (the next station inward the first that can break):")
-        print(f"    {'rpm':>6} {'r/R':>6} {'u m/s':>6} {'F N':>6} {'τ µs':>6} {'ℓ_e mm':>7} {'the line: steady':>22} {'with the reach and rate':>26} {'notch mm':>9}")
+        print(f"  a {w_stone * 1e3:.1f} mm stone, {ms * 1e3:.3f} g, met 1 mm outboard of a station's middle, on a blade of mean strength:")
+        print(f"    {'rpm':>6} {'r/R':>6} {'r mm':>6} {'u m/s':>6} {'F N':>6} {'τ µs':>6} {'model 132: steady':>20} {'model 133: the reach':>22} "
+              f"{'as built: its speed too':>34} {'nick mm':>8} {'rigid mm':>9}")
         for rpm, label in speeds:
             omega = rpm / RPM
             for k in (39, 38, 37, 36, 34, 30, 22):
-                u, ms, force, tau, mode, notch, phi = stone_at(k, w_stone, omega)
-                r_s = (XS[k] + SPAN / 2) * RADIUS
-                old, old_share = breaks(1.0, r_s, force / phi if mode == "notch" else force, 0, tau, steady=True)
-                new, new_share = breaks(1.0, r_s, force, 0, tau)
-                olds = f"breaks at {XS[old] * RADIUS * 1e3:5.1f} mm" if old >= 0 else f"holds, {old_share:4.2f}"
-                news = f"chips at {XS[new] * RADIUS * 1e3:5.1f} mm" if new >= 0 else f"{mode}, {new_share:4.2f}"
-                print(f"    {rpm:6d} {XS[k]:6.3f} {u:6.1f} {force:6.0f} {tau * 1e6:6.1f} {reach(k, tau, True) * 1e3:7.2f} {olds:>22} {news:>26} {notch * 1e3:9.3f}")
-    # The zone a stone chips, by speed: the innermost station whose own hit breaks a station.
-    print("  the tip a stone can take (the innermost station a hit at its outer edge breaks inward of), and the mass and pull it leaves:")
+                r = XS[k] * RADIUS + 0.001
+                u = omega * r
+                broke, share, by, deep, rigid, force, tau, bounce = meet(r, u, w_stone)
+                crush0 = stone_push(k, w_stone, u)[5]
+                old, old_share = breaks(1.0, r, force if bounce else crush0, 0, tau, steady=True)
+                mid, mid_share = breaks(1.0, r, force, 0, tau)
+                say = lambda j, sh: f"breaks at {XS[j] * RADIUS * 1e3:5.1f}" if j >= 0 else f"holds, {sh:4.2f}"
+                print(f"    {rpm:6d} {XS[k]:6.3f} {r * 1e3:6.1f} {u:6.1f} {force:6.0f} {tau * 1e6:6.1f} {say(old, old_share):>20} {say(mid, mid_share):>22} "
+                      f"{say(broke, share) + f' ({share:4.2f}, the ' + by + chr(39) + 's)':>34} {deep * 1e3:8.3f} {rigid * 1e3:9.3f}")
+    print("  the slow bounce of 1.9a's review, an 11 mm stone at 21.6 m/s: " + "; ".join(
+        f"at {r * 1e3:.0f} mm model 133 " + (f"breaks at {XS[j] * RADIUS * 1e3:.1f}" if j >= 0 else f"holds, {sh:.2f}") + f", as built {meet(r, 21.6, 0.011)[1]:.2f} of the strength"
+        for r in (0.045, 0.055, 0.065) for j, sh in [breaks(1.0, r, *(lambda p: (p[1], 0, p[2]))(stone_push(station(r), 0.011, 21.6)))]))
+    print("  the speed a blade breaks at where the stone hits it (m/s, the least u that breaks a station within 10 mm), and the rotor's there (rpm):")
     for w_stone in (0.0035, 0.011):
-        for rpm, label in speeds:
-            omega = rpm / RPM
-            inner = None
-            for k in range(N - 1, 0, -1):
-                u, ms, force, tau, mode, notch, phi = stone_at(k, w_stone, omega)
-                new, _ = breaks(1.0, (XS[k] + SPAN / 2) * RADIUS, force, 0, tau)
-                if new < 0:
-                    break
-                inner = new
-            if inner is None:
-                print(f"    {w_stone * 1e3:4.1f} mm at {rpm:5d} rpm ({label}): none, the tip station holds")
-                continue
-            lost = sum(MASS[k] for k in range(inner, N)) - 0.5 * MASS[inner]
-            moment = sum(MASS[k] * XS[k] * RADIUS for k in range(inner, N)) - 0.5 * MASS[inner] * XS[inner] * RADIUS
-            print(f"    {w_stone * 1e3:4.1f} mm at {rpm:5d} rpm ({label}): to {XS[inner] * RADIUS * 1e3:5.1f} mm ({(1 - XS[inner]) * RADIUS * 1e3:4.1f} mm off), "
-                  f"{lost * 1e3:.3f} g, pull {moment * omega * omega:5.1f} N there, {moment * (11912 / RPM) ** 2:5.1f} N at full throttle")
+        for f, label in GRADES:
+            cells = []
+            for k in (39, 38, 36, 34, 30, 22):
+                r = XS[k] * RADIUS + 0.001
+                least = next((u for u in (0.5 * i for i in range(20, 401)) if (lambda j: j >= 0 and r - XS[j] * RADIUS < 0.010)(meet(r, u, w_stone, f)[0])), None)
+                cells.append(f"{r * 1e3:.0f} mm " + ("none under 200" if least is None else f"{least:.1f} ({least / r * RPM:.0f})"))
+            print(f"    {w_stone * 1e3:4.1f} mm, strength {f:.2f} ({label}): " + ", ".join(cells))
+
+    print("  how far inboard of a hit a stone can break the blade, every millimetre from 14.6 to 126.6 mm, every 250 rpm, strengths 0.88, 1 and 1.12:")
+    for w_stone in (0.0035, 0.011):
+        for top, label in ((7768, "to the hover's speed"), (11912, "to full throttle's")):
+            far = [(0.0, 0.0, 0, 0.0, 0.0)] * 2
+            for f in (0.88, 1.0, 1.12):
+                for mm in range(14, 127):
+                    r = (mm + 0.6) / 1e3
+                    for rpm in range(500, top + 1, 250):
+                        hit = meet(r, rpm / RPM * r, w_stone, f)
+                        old = breaks(1.0, r, hit[5] / f, 0, hit[6])
+                        for i, (j, sh) in enumerate((hit[:2], old)):
+                            if j >= 0 and r - XS[j] * RADIUS > far[i][0]:
+                                far[i] = (r - XS[j] * RADIUS, r, rpm, f, sh)
+            print(f"    {w_stone * 1e3:4.1f} mm {label:<22}" + "; ".join(
+                f"{name} {d * 1e3:.1f} mm (at {r * 1e3:.1f} mm, {rpm} rpm, strength {f:.2f}, {sh:.2f} of it)" for name, (d, r, rpm, f, sh) in zip(("as built", "model 133"), far)))
+
+    print("  a blade worn to 0.9 of its chord all along, an 11 mm stone (its limit and its strength fall alike, so its share does not; the edge gives sooner): " + "; ".join(
+        f"at {r * 1e3:.1f} mm, {rpm} rpm, strength {f:.2f}, " + (lambda a: f"{'breaks at ' + format(XS[a[0]] * RADIUS * 1e3, '.1f') + ' mm' if a[0] >= 0 else 'holds'}, {a[1]:.2f}, nick {a[3] * 1e3:.3f} mm")(
+            meet(r, rpm / RPM * r, 0.011, f, 0.9))
+        for r, rpm, f in ((XS[36] * RADIUS + 0.001, 5315, 1.0), (XS[36] * RADIUS + 0.001, 7768, 1.0), (0.0726, 9250, 0.88))))
 
     # How often: the soil the disc's sink brings in a second, grown by a stone, over a stone's volume.
     depth, sink = 0.020, 0.10
     rm = RADIUS - depth
-    print(f"  a rotor milling {depth * 1e3:.0f} mm deep, fed at {sink:.2f} and 0.30 m/s (the groove's sink, w27-grinding 2.2):")
-    print(f"    {'soil':<13} {'stones':>14} {'met a second':>13} {'a blade':>8} {'first met':>10} {'what one does at 5,315 rpm':<44} {'the immersed chord half nicked away, or the blades cut out':>58}")
+    print(f"  a rotor milling {depth * 1e3:.0f} mm deep, fed at {sink:.2f} and 0.30 m/s (the groove's sink, w27-grinding 2.2), a hit's place by the segment's area:")
+    print(f"    {'soil':<13} {'stones':>14} {'met a second':>13} {'a blade':>8} {'first met':>10} {'hits that break a blade at 5,315 rpm: weakest / mean / +1σ':>60} "
+          f"{'at 7,768':>16} {'mean nick mm':>13} {'chord gone in 10 s':>19} {'half of it at 0.10, 0.30 m/s':>30}")
     for name in ("dry_crust", "meadow_sod", "tilled", "burnt_field", "weeds", "belt_bare", "belt_straw", "dirt_track", "yard_litter", "crater_spoil", "rubble"):
         row = SURF["surfaces"][name]
         row = row.get("dry", row)
@@ -316,36 +380,29 @@ def stones():
             theta = BL["section_angle_rad"][k]
             swept += (CHORD[k] * math.sin(theta) + THICK[k] * math.cos(theta) + w_stone) * dxk
         per_s = frac * swept * sink / (math.pi * w_stone ** 3 / 6)
-        omega = 5315 / RPM
-        # A hit's place by the segment's area: the share of the immersed span whose hits chip, and the mean notch.
-        chips, total, notch_sum, notches = 0.0, 0.0, 0.0, 0.0
-        cut_to = []
-        for k in range(station(rm), N):
-            weight = XS[k] * math.acos(min(1.0, rm / (XS[k] * RADIUS))) if XS[k] * RADIUS > rm else 0.0
-            u, ms, force, tau, mode, notch, phi = stone_at(k, w_stone, omega)
-            new, _ = breaks(1.0, (XS[k] + SPAN / 2) * RADIUS, force, 0, tau)
-            total += weight
-            if new >= 0:
-                chips += weight
-                cut_to.append(XS[new] * RADIUS)
-            else:
-                notch_sum += weight * notch / CHORD[k]
-                notches += weight
-        share = chips / total
-        what = (f"chips {share * 100:3.0f} % of hits, else a {1e3 * notch_sum / max(notches, 1e-12) * CHORD[36]:.2f} mm nick" if share < 0.999
-                else "breaks the blade where it hits")
         if w_stone >= 0.03:
-            life = "the first pass: a hard face"
-        elif share > 0.5:
-            # each hit cuts its blade back to the hit; three blades each need about two hits to be out of the groove
-            life = f"{2 * BLADES / per_s:5.2f} s at 0.10, {2 * BLADES / per_s / 3:5.2f} s at 0.30 m/s"
-        else:
-            # the nicks wear the chord: a station is cut when its chord share falls to where a nick's hit breaks it (about half)
-            per_blade = per_s / BLADES
-            mean_notch = notch_sum / max(notches, 1e-12)
-            wear = per_blade * (w_stone / depth) * mean_notch
-            life = f"{0.5 / wear:5.0f} s at 0.10, {0.5 / wear / 3:5.0f} s at 0.30 m/s"
-        print(f"    {name:<13} {frac * 100:4.1f} % {w_stone * 1e3:4.1f} mm {per_s:13.1f} {per_s / BLADES:8.1f} {1e3 / per_s:7.0f} ms {what:<44} {life:>58}")
+            print(f"    {name:<13} {frac * 100:4.1f} % {w_stone * 1e3:4.1f} mm {per_s:13.1f} {per_s / BLADES:8.1f} {1e3 / per_s:7.0f} ms   the first pass: a hard face")
+            continue
+        def grind(rpm, f):
+            """Over a hit's place: the share that break the blade, the mean nick of the rest (m, and over the chord)."""
+            cut = total = deep = lost = 0.0
+            for k in range(station(rm) + 1, N):
+                r = XS[k] * RADIUS + 0.001
+                weight = XS[k] * math.acos(min(1.0, rm / (XS[k] * RADIUS)))
+                hit = meet(r, rpm / RPM * r, w_stone, f)
+                total += weight
+                if hit[0] >= 0:
+                    cut += weight
+                else:
+                    deep += weight * hit[3]
+                    lost += weight * hit[3] / CHORD[k]
+            return cut / total, deep / max(total - cut, 1e-12), lost / max(total - cut, 1e-12)
+        slow, fast = [grind(5315, f)[0] for f in (0.88, 1.0, 1.05)], [grind(7768, f)[0] for f in (0.88, 1.0, 1.05)]
+        _, deep, lost = grind(5315, 1.0)
+        wear = per_s / BLADES * (w_stone / depth) * lost      # the immersed span's chord share gone a second
+        print(f"    {name:<13} {frac * 100:4.1f} % {w_stone * 1e3:4.1f} mm {per_s:13.1f} {per_s / BLADES:8.1f} {1e3 / per_s:7.0f} ms "
+              f"{' / '.join(f'{x * 100:.0f} %' for x in slow):>60} {' / '.join(f'{x * 100:.0f} %' for x in fast):>16} {deep * 1e3:13.3f} {wear * 1000:17.1f} % "
+              f"{0.5 / wear:14.0f} s, {0.5 / wear / 3:8.0f} s")
     print("    the motor's limits beside it (w27-grinding 5.2, D): at 0.1 m/s a coil shorts at 77–85 s, at 0.3 m/s at 16–17 s,")
     print("    at 0.1 m/s under full command at 2.0–2.2 s; the sand wears a tip station off in 36–103 s (its 2.3)")
 

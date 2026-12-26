@@ -52,7 +52,8 @@ namespace Fpv450.Sim.Contact
     ///   that force on the leading edge along the path, and wears it by Archard, V = k·(s·E/path)·path/H_b (k the severe class's,
     ///   ContactSpec.WearCoefficient, while the sand's quartz is harder than the blade), off the stations in the soil; a jammed
     ///   carve's grind wears by the work it pays, put on the blade when the grind ends. A soil pass first meets a stone with
-    ///   the probability its swept volume and the soil's stone fraction give (Stone, "soil.stones"); the disc's part past a
+    ///   the probability its swept volume and the soil's stone fraction give (Stone, "soil.stones"), at a radius drawn by the area it
+    ///   sweeps (Place); a station nicked or worn through severs the blade (Sever); the disc's part past a
     ///   carved face's chord makes no thrust or air torque from the next step (Immerse, DamagedRotor.Immersed).
     /// - Every load bends the blade only as far as it has time to (ContactSpec.StrikeReach, w27-pilot-flight 1.9a, Breaks): one of τ
     ///   seconds reaches ℓ(τ) along the blade, and meets the plastic at its strength at that rate, φ(τ) times the flexural and the
@@ -123,6 +124,8 @@ namespace Fpv450.Sim.Contact
         readonly double[] _waveEdge, _waveFlat;     // per station: a bending wave's moment there, Z = EI^⅜·(ρA)^⅛ (Reach)
         readonly double[] _spreadEdge, _spreadFlat; // per struck station: √(2a/π)/Z, a = √(EI/ρA)
         readonly double[] _shearEdge, _shearFlat;   // per struck station: a shear wave's crossing of the section, chord or thickness, s
+        readonly double[] _give, _recoil;           // per station edgewise, the whole chord: √(EI·ρA); ρA·√(2πa) (Meet)
+        readonly bool _stoneLaw;                    // the stones' own law (ContactSpec.StoneLaw, with the reach)
         readonly Pending[] _pending = new Pending[4];
         readonly Groove[] _groove = new Groove[4]; // each rotor's groove in soil (w27-pilot-flight 1.6d)
         readonly GrooveMemory[] _cuts = new GrooveMemory[4]; // what each rotor has cut out of the soil (with _grooves)
@@ -266,6 +269,7 @@ namespace Fpv450.Sim.Contact
                 _stoneDensity = table.ParticleDensity;
                 _stoneStream = random.Open("soil.stones");
             }
+            _stoneLaw = _spec.StoneLaw && _spec.StrikeReach;
             _grooves = table != null && _spec.Groove && _spec.TipSlide;
             _heights = new double[_stations];
             if (_grooves)
@@ -290,6 +294,8 @@ namespace Fpv450.Sim.Contact
             _spreadFlat = new double[_stations];
             _shearEdge = new double[_stations];
             _shearFlat = new double[_stations];
+            _give = new double[_stations];
+            _recoil = new double[_stations];
             double form = _spec.SectionForm, shear = DetMath.Sqrt(_b.FlexuralModulus / (2 * (1 + _spec.BladePoisson)) / _b.Density);
             for (int k = 0; k < _stations; k++)
             {
@@ -307,6 +313,8 @@ namespace Fpv450.Sim.Contact
                 _spreadFlat[k] = DetMath.Sqrt(2 * DetMath.Sqrt(ef / line) / Pi) / _waveFlat[k];
                 _shearEdge[k] = c / shear;
                 _shearFlat[k] = t / shear;
+                _give[k] = DetMath.Sqrt(ee * line);
+                _recoil[k] = DetMath.Sqrt(TwoPi * line * _give[k]);
             }
 
             // Each blade's strength factor (design 12).
@@ -669,7 +677,11 @@ namespace Fpv450.Sim.Contact
                     if (draw < 1 - DetMath.Exp(-stones))
                     {
                         if (_grooves) _cuts[c].Undo(); // the stone first: the soil is the pass's that follows it, if the rotor still turns
-                        bool struck = Stone(i, d, c, b, ref now, body, obj, shape, material, surface, hub, dir, motion, rc, stones, events, ref impulse, ref angular);
+                        // Where it sits along the blade: a second draw, by the area the blade sweeps in the soil inside each radius (Place).
+                        double sits = rc;
+                        if (_stoneLaw)
+                            sits = Place((_stoneStream.BitsAt(_stoneDraws++) >> 11) * (1.0 / 9007199254740992.0), rin, inside ? rout : rtip, xm, rout, inside);
+                        bool struck = Stone(i, d, c, b, ref now, body, obj, shape, material, surface, hub, dir, motion, sits, stones, events, ref impulse, ref angular);
                         if (now.RotorSpeed[c] > 0)
                             struck |= Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, m, psi, events, ref impulse, ref angular, true, stones);
                         return struck;
@@ -933,6 +945,7 @@ namespace Fpv450.Sim.Contact
                 damaged = true;
                 Damaged(i, d, b, StrikeMode.Wear, obj, shape, material, surface, m.Point, blade.TipRadius, before - Mass(blade), rin / R, events);
             }
+            if (damaged) Sever(i, d, b, blade, obj, shape, material, surface, m.Point, events);
 
             rec.Mode = mode;
             rec.Work = work;
@@ -1068,6 +1081,83 @@ namespace Fpv450.Sim.Contact
             g.Cut = g.Paid;
         }
 
+        /// <summary>
+        /// The radius (m) a pass's stone sits at (w27-pilot-flight 1.9b, w27-strikes 2.2): stones lie anywhere in the soil, so it is met inside r
+        /// with the share of the pass's area that lies inside r, Segment(r, x_m) less a thin skin's far side; draw (0-1) picks the share, and 24
+        /// halvings between lo and hi (the blade's span in the soil) solve it to 1e-8 of the span. A soil shape inside the rim is the circle
+        /// between lo and hi, cut by the blade's arc taken straight.
+        /// </summary>
+        public static double Place(double draw, double lo, double hi, double xm, double far, bool inside)
+        {
+            double q = 0.5 * (hi - lo), mid = 0.5 * (lo + hi);
+            double Within(double r) => inside ? Pi * q * q - Segment(q, r - mid) : Segment(r, xm) - Segment(r, far);
+            double from = Within(lo), aim = from + draw * (Within(hi) - from);
+            for (int k = 0; k < 24; k++)
+            {
+                double r = 0.5 * (lo + hi);
+                if (Within(r) < aim) lo = r;
+                else hi = r;
+            }
+            return 0.5 * (lo + hi);
+        }
+
+        // A station nicked or worn through holds nothing: the blade ends at its inner edge (w27-strikes 2.3), logged as a crush.
+        void Sever(int i, in ContactShape d, int b, BladeState blade, int obj, int shape, ushort material, byte surface, Double3 point, StepEvents events)
+        {
+            if (!_stoneLaw) return;
+            for (int k = 0; k < _stations; k++)
+            {
+                if (blade.ChordShare[k] > 0 || !(blade.Inside(_b.Stations[k], _span) > 0)) continue;
+                double before = Mass(blade), cut = _b.Stations[k] - 0.5 * _span;
+                blade.Trim(cut);
+                Damaged(i, d, b, StrikeMode.Crush, obj, shape, material, surface, point, blade.TipRadius, before - Mass(blade), cut, events);
+                return;
+            }
+        }
+
+        /// <summary>A stone against the leading edge (Meet): its mass (kg), the edge's crush force and the push it makes (N) and the time that acts (s),
+        /// the station it breaks (-1 none) with its moment (N·m) and share of the strength (Breaks), the nick it leaves if none breaks (m), and
+        /// whether it bounces off the edge's stiffness instead of crushing it.</summary>
+        public struct StoneHit
+        {
+            public double Mass, Crush, Force, Time, Moment, Margin, Nick;
+            public int Broke;
+            public bool Bounce;
+        }
+
+        /// <summary>
+        /// What a free stone of diameter w does to a blade that meets it at radius rc and speed u (w27-pilot-flight 1.9a and 1.9b, w27-strikes 2.1).
+        /// The edge crushes across it at F = σ_c·φ·t·w until the stone has the blade's speed, m_s·u/F (φ the rate's at that time, the
+        /// section's own crossing at least), or, slow, it bounces on the edge's stiffness, F = u·√(k·m_s) for half the contact's period. That
+        /// takes the blade as rigid, so its bending (F over the reach) is held to what the stone's speed imposes (derived): the section gives
+        /// way, and a point of a long beam struck at u is bent by u·√(EI·ρA) at the most, however heavy the striker (at a hit, exactly that
+        /// for one that does not slow); inboard it grows by the taper's Z, as the reach does.
+        /// The nick ends sooner too: the edge gives at v = F·√t/(ρA·√(2πa)) (a point load on a long beam), so the crush lasts until
+        /// F·(t/m_s + √t/(ρA·√(2πa))) = u, and is F·t·(t/(2·m_s) + √t/(3·ρA·√(2πa))) deep; a blade that did not give, ½·m_s·u²/F.
+        /// Without ContactSpec.StoneLaw the speed holds nothing and the nick is the rigid blade's (model 133).
+        /// </summary>
+        public StoneHit Meet(BladeState blade, double f, double rc, double u, double w)
+        {
+            int k = Station(rc / _radius);
+            double ms = _stoneDensity * Pi * w * w * w / 6;
+            double crush = _b.CrushStrength * f * _b.Thickness[k] * w, elastic = u * DetMath.Sqrt(_b.FlexuralModulus * w * ms);
+            crush *= Rate(DetMath.Max(ms * u / crush, _shearEdge[k]));
+            var hit = new StoneHit { Mass = ms, Crush = crush, Force = DetMath.Min(crush, elastic), Bounce = elastic < crush };
+            hit.Time = hit.Bounce ? Pi * DetMath.Sqrt(ms / (_b.FlexuralModulus * w)) : ms * u / crush;
+            if (!_stoneLaw)
+            {
+                hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin);
+                hit.Nick = 0.5 * ms * u * u / crush; // model 133's: a bounce leaves it too where its break stops the rotor (Stone)
+                return hit;
+            }
+            double chi = blade.ChordShare[k];
+            hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin, u * _give[k] * chi * chi / _waveEdge[k]);
+            if (hit.Bounce) return hit;
+            double recoil = _recoil[k] * chi * DetMath.Sqrt(chi), half = 0.5 * ms / recoil, root = DetMath.Sqrt(half * half + ms * u / crush) - half, t = root * root;
+            hit.Nick = crush * t * (0.5 * t / ms + root / (3 * recoil));
+            return hit;
+        }
+
         // A soil carve's pass meets a stone (the tip slide, p7f-damage 1.3): the soil's rock fragments (surfaces.json's stone
         // fraction f_s and diameter w) sit in it at random, so the pass meets one with the probability 1 − e^(−λ), λ = f_s·V/(πw³/6),
         // V the volume within a stone's radius of what it sweeps: (h + w)·(A + w·path/2)·(its speed over its own; in a groove, the
@@ -1075,14 +1165,14 @@ namespace Fpv450.Sim.Contact
         // frontal height and area grown by a stone (its centre in the soil, so past the tip and not over the chord), drawn from
         // "soil.stones" in Pass, before the carve (PHY-24: the stones' number in a pass is the soil's fraction, a physical
         // parameter; where and what the ground is stays the world's). The first stone only (assumed: a later one meets an edge
-        // the first has struck). It sits at the carve's centroid r_c on the leading edge, a hard target by quartz's hardness, met at the blade's speed through
-        // the soil there, u: 1.3's head-on rule, F = σ_c·t·w (the leading edge crushed across it), held to what the stone's
-        // mass can react, u·√(k·m_s) (an elastic impact on the edge's contact stiffness k = E_b·w, Boussinesq's rigid punch's
-        // order with ν² left out: assumed; a slow blade only pushes a stone aside); F bends the inner stations edgewise and
-        // breaks the first that fails; else, at the crush, the leading edge is crushed until the stone has the blade's speed,
-        // a notch ½·m_s·u²/F deep across w (through the chord: the blade severed at r_c); the stone is flung at the blade's
-        // speed, m_s·u² (half its energy, half the crush's), with a break's fracture G_c·A. The rotor pays it (a stop on the
-        // stone without the break, as 1.3's), the body takes its tangential impulse. True when it changed the blade.
+        // the first has struck). It sits on the leading edge at the radius drawn for it (Place; at the carve's centroid without
+        // ContactSpec.StoneLaw), r_c, a hard target by quartz's hardness, met at the blade's speed through the soil there, u: 1.3's
+        // head-on rule, F = σ_c·t·w (the leading edge crushed across it), held to what the stone's mass can react, u·√(k·m_s) (an
+        // elastic impact on the edge's contact stiffness k = E_b·w, Boussinesq's rigid punch's order with ν² left out: assumed; a slow
+        // blade only pushes a stone aside). It breaks the first inner station that fails, or, at the crush, leaves a nick across w
+        // (Meet; through the chord: the blade severed at r_c); the stone is flung at the blade's speed, m_s·u² (half its energy, half
+        // the crush's), or bounces off at twice it, 2·m_s·u², with a break's fracture G_c·A. The rotor pays it (a stop on the stone
+        // without the break, as 1.3's), the body takes its tangential impulse. True when it changed the blade.
         bool Stone(int i, in ContactShape d, int c, int b, ref FlightState now, in MassProperties body, int obj, int shape, ushort material, byte surface,
             Double3 hub, Double3 dir, Double3 motion, double rc, double stones, StepEvents events, ref Double3 impulse, ref Double3 angular)
         {
@@ -1095,30 +1185,28 @@ namespace Fpv450.Sim.Contact
             if (!(u > 0)) return false;
             double J = _propulsion.Inertia(c), s = _spin[c], f = _strength[c * _blades + b];
             int k = Station(rc / R);
-            double ms = _stoneDensity * Pi * w * w * w / 6;
-            // The push's time (w27-pilot-flight 1.9a, w27-strikes 2.1): at the crush, until the stone has the blade's speed, m_s·u/F, the
-            // crush strength the rate's at that time (the section's own crossing at least); in the bounce, half the contact's period.
-            double crush = _b.CrushStrength * f * _b.Thickness[k] * w, elastic = u * DetMath.Sqrt(_b.FlexuralModulus * w * ms);
-            crush *= Rate(DetMath.Max(ms * u / crush, _shearEdge[k]));
-            double force = DetMath.Min(crush, elastic), time = elastic < crush ? Pi * DetMath.Sqrt(ms / (_b.FlexuralModulus * w)) : ms * u / crush;
+            StoneHit hit = Meet(blade, f, rc, u, w);
+            double ms = hit.Mass;
             var rec = new PassRecord
             {
                 Corner = c, Blade = b, Mode = StrikeMode.Glance, Radius = rc, Exit = w, SpeedBefore = omega, Inertia = J, TipBefore = tip, TipAfter = tip,
-                Point = point, Station = -1, Stone = true, SpeedIn = u, CrushForce = crush, PeakForce = force, Motion = motion, Stones = stones,
-                LoadTime = time,
+                Point = point, Station = -1, Stone = true, SpeedIn = u, CrushForce = hit.Crush, PeakForce = hit.Force, Motion = motion, Stones = stones,
+                LoadTime = hit.Time, PeakMoment = hit.Moment, Margin = hit.Margin,
             };
-            int broke = Breaks(blade, f, rc, rc, force, 0, time, out rec.PeakMoment, out rec.Margin);
-            double work = ms * u * u, notch = 0, newTip = tip;
+            int broke = hit.Broke;
+            // The stone leaves at the blade's speed from a crush and at twice it from a bounce, so the blade gives it m_s·u or 2·m_s·u, and
+            // that impulse's work at the blade's speed.
+            double work = (_stoneLaw && hit.Bounce ? 2 : 1) * ms * u * u, notch = 0, newTip = tip;
             if (broke >= 0)
             {
                 rec.Mode = StrikeMode.Break;
                 newTip = _b.Stations[broke];
                 work += _b.FractureEnergy * f * _area[broke] * blade.ChordShare[broke];
             }
-            else if (!(elastic < crush))
+            else if (!hit.Bounce)
             {
                 rec.Mode = StrikeMode.Crush;
-                notch = 0.5 * ms * u * u / crush;
+                notch = hit.Nick;
             }
             double energy = 0.5 * J * omega * omega, share = 1, after;
             bool jam = !(work < energy);
@@ -1132,7 +1220,7 @@ namespace Fpv450.Sim.Contact
                     rec.Mode = StrikeMode.Crush;
                     broke = -1;
                     newTip = tip;
-                    notch = 0.5 * ms * u * u / crush;
+                    notch = hit.Nick;
                 }
                 notch *= share;
             }
@@ -1167,6 +1255,7 @@ namespace Fpv450.Sim.Contact
                 Damaged(i, d, b, rec.Mode == StrikeMode.Break ? StrikeMode.Break : StrikeMode.Crush, obj, shape, material, surface, point, blade.TipRadius,
                     before - Mass(blade), newTip, events);
             }
+            if (damaged) Sever(i, d, b, blade, obj, shape, material, surface, point, events);
             double used = jam ? energy : work;
             rec.Work = work;
             rec.Used = used;
@@ -1328,6 +1417,7 @@ namespace Fpv450.Sim.Contact
             double before = Mass(blade);
             if (!Wear(blade, p.From, p.Worn)) return false;
             Damaged(i, d, p.Blade, StrikeMode.Wear, p.Object, p.Shape, p.Material, p.Surface, p.Point, blade.TipRadius, before - Mass(blade), p.From, events);
+            Sever(i, d, p.Blade, blade, p.Object, p.Shape, p.Material, p.Surface, p.Point, events);
             return true;
         }
 
@@ -1813,7 +1903,9 @@ namespace Fpv450.Sim.Contact
         // at that time's rate (Rate; the blade's drawn factor f, the chord share left): design 5's "first passes", searched from the
         // struck span inward, as the load's bending reaches the sections from the contact inward. −1 for none. moment and ratio: the
         // breaking station's moment and its share of its strength, or the most loaded station's when none breaks (the margin printed).
-        int Breaks(BladeState blade, double f, double rm, double rc, double fe, double ff, double time, out double moment, out double ratio)
+        // most holds a stone's edgewise moment to what its speed imposes, over the struck station's Z (Meet).
+        int Breaks(BladeState blade, double f, double rm, double rc, double fe, double ff, double time, out double moment, out double ratio,
+            double most = double.PositiveInfinity)
         {
             moment = ratio = 0;
             int s = Station(rc / _radius);
@@ -1826,6 +1918,7 @@ namespace Fpv450.Sim.Contact
                 if (!(x < rm) || !(_b.Stations[k] < blade.TipRadius)) continue;
                 double chi = blade.ChordShare[k], arm = rc - x;
                 double be = fe * DetMath.Min(arm, edge * _waveEdge[k]), bf = ff * DetMath.Min(arm, flat * _waveFlat[k]);
+                be = DetMath.Min(be, most * _waveEdge[k]);
                 double me = _edge[k] * f * chi * chi, mf = _flat[k] * f * chi;
                 double share = DetMath.Max(me > 0 ? be / me : 0, mf > 0 ? bf / mf : 0);
                 if (share > 1)
