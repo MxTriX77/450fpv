@@ -213,7 +213,7 @@ The face pushes the blade along its span with up to its section's crush force, �
 
 Such a blade slides by on its end, pushed in and let out again over the whole arc: it stays whole, for 0.8–5 J of rub. Without this a touch at 0.08 m/s, 0.2–0.5 mm a pass, folded 7 mm off each tip and then snapped two blades at the root, and the pilot's drone went down from every graze.
 
-**The rub until it lets go** (*derived*, added as built). A face can only push along a blade that rubs on it, and that friction is the rotor's to pay. A force that rises to F over the pass and lets go at its share e has pushed for ½·F·τ·e² (e is √(4/G) for a fold; a section that fails under m times its strength failed that much sooner, e/m). The rub is μ times that push over the slide ω·r_m, at most the bending energy that winds the blade up to its strength: ½·f²·Σ x²·dx/EI, f the drag that breaks its first station (1.4–6 J). So a fold and a break take the fracture's work and the rub, 1.1–5.4 J a pass, and not the fracture's 0.05–0.84 J alone.
+**The rub until it lets go** (*derived*, added as built). A face can only push along a blade that rubs on it, and that friction is the rotor's to pay. A force that rises to F over the pass and lets go at its share e has pushed for ½·F·τ·e² (e is √(4/G) for a fold; a section that fails under m times its strength failed that much sooner, e/m). The rub is μ times that push over the slide ω·r_m, at most the bending energy that winds the blade up to its strength: ½·f²·Σ x²·dx/EI, f the drag that breaks its first station (1.4–6 J). That cap is *assumed*: it takes the blade's end as held by the face while the hub winds the blade up, where one that slips could rub off more. So a fold and a break take the fracture's work and the rub, 1.1–5.4 J a pass, and not the fracture's 0.05–0.84 J alone.
 
 **What the drone gets** (*derived*, added as built). The pass gives the drone what it took from the rotor, ΔL:
 
@@ -221,7 +221,7 @@ Such a blade slides by on its end, pushed in and let out again over the whole ar
 - the push above along the face's normal, whose friction at r_c is never more than ΔL;
 - no moment about the rotor's axis, which its bearing cannot pass. A blade broken at its root is lost and meets nothing.
 
-Model 133 took the meeting's own radius for r_c: 0.09 mm from the axis, 0.67 J gave the drone 101.87 N·s. And it pushed for the whole crush force over the pass whatever the pass cost the rotor: up to 11 N·s where the blade broke for 0.8 J.
+The line (to model 135) took the meeting's own radius for r_c: 0.09 mm from the axis, 0.67 J gave the drone 101.87 N·s. And it pushed for the whole crush force over the pass whatever the pass cost the rotor: up to 11 N·s where the blade broke for 0.8 J.
 
 **Checked against a blade flown into the wall by hand** (`w27_strikes.py --beam`: 40 lumped masses in three dimensions, each section on its pitch, the hub as free as the rotor, friction 0.55):
 
@@ -230,6 +230,10 @@ Model 133 took the meeting's own radius for r_c: 0.09 mm from the axis, 0.67 J g
 | 4,516 | 126.7 from 127.0 mm | whole, 0.018 N·s, 99 % | whole, 0.024 N·s, 96 % |
 | 4,516 | 126.0 | whole, 0.043 N·s, 90 % | whole, 0.034 N·s, 94 % |
 | 7,768 | 126.0 | whole, 0.027 N·s, 99 % | whole, 0.024 N·s, 97 % |
+| 4,516 | 125.5 | 121.3 mm, 0.061 N·s, 85 % | whole, 0.039 N·s, 93 % |
+| 7,768 | 125.5 | whole, 0.035 N·s, 97 % | whole, 0.028 N·s, 97 % |
+| 4,516 | 125.0 | 121.3 mm, 0.045 N·s, 84 % | whole, 0.042 N·s, 92 % |
+| 7,768 | 125.0 | 121.3 mm, 0.035 N·s, 96 % | whole, 0.030 N·s, 97 % |
 | 4,516 | 115.3 from 115.6 mm | whole, 0.065 N·s, 97 % | whole, 0.108 N·s, 80 % |
 | 7,768 | 115.3 from 115.6 mm | whole, 0.045 N·s, 101 % | whole, 0.063 N·s, 94 % |
 | 4,516 | 114.6 from 115.6 mm | whole, 0.186 N·s, 68 % | 22.7 mm, 0.119 N·s, 71 % |
@@ -243,9 +247,10 @@ Model 133 took the meeting's own radius for r_c: 0.09 mm from the axis, 0.67 J g
 | 7,300 | 64.3 | 14.1 mm, 0.092 N·s, 102 % | 31.3 mm, 0.089 N·s, 93 % |
 | 7,300 | 38.6 from 105.6 mm | 14.1 mm, 0.158 N·s, 101 % | 17.0 mm, 0.089 N·s, 95 % |
 
-- **The threshold stays 4.** With it the law's push is the flown blade's within a factor of 1.8 at every face, and the bites that leave a blade whole, cut and a stub are the same but for one: a 1 mm bite on a cut blade, which the flown one holds at 0.78 of its root's strength and the law breaks at 1.0. (The impulse that folds a blade is 2·G·√(EI·ρA), so the push is in proportion to the threshold.)
+- **The threshold stays 4.** With it the law's push is the flown blade's within a factor of 1.8 at every face, and the bites that leave a blade whole, cut and a stub are the same but for two: the ride, below, and a 1 mm bite on a cut blade, which the flown one holds at 0.78 of its root's strength and the law breaks at 1.0.
+- **The law rides about 1 mm further.** The flown blade stays whole to 1.0 mm of bite at 4,516 rpm and 1.5 mm at 7,768 rpm, and from there loses its tip to 121.3 mm. The law rides whole past 2 mm, and then cuts to 111–117 mm. (The impulse that folds a blade is 2·G·√(EI·ρA), so the push is in proportion to the threshold.)
 - **The law cuts a graze 7–21 mm deeper than the flown blade,** which breaks station by station from its thin tip and stops as soon as it clears the face.
-- **The flown blade breaks at its root** (14.1 mm) from every face inside 107 mm, where the law's reach stops 3–20 mm short of it. `Breaks` judges the drag against the edgewise strength without the section's pitch, and the root is loaded past the reach by the wave the clamp turns back: `docs/reviews/w27-root.md` has both, and they are a later unit's.
+- **The flown blade breaks at its root** (14.1 mm) from every face inside 107 mm, where the law's reach stops 3–20 mm short of it. `Breaks` judges the drag against the edgewise strength without the section's pitch, and the root is loaded past the reach by the wave the clamp turns back: `docs/reviews/w27-root.md` has both, and they are later units'.
 - **The blade lets go in 100–600 µs,** by its thin tip first.
 
 ### 3.4 The passes by hand
@@ -561,7 +566,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - **Off `known-red.txt`:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace`; and `StrikeTests.TheDroneFliesOnAfterAWallTouch` if 1.9e is in (else its note is corrected and 1.9e takes it off).
 - **`fb` proof:** `--strike-one wall 10 1` and `--strike-rates` before and after.
 - **Goldens:** those that strike a hard face past the tip.
-- **As built** (model 136, header tag 53, no format step; the known-wrongs `ContactSpec.StrikeLever` and `WallFold`, both off the line's bit for bit over 88 flights):
+- **As built** (model 136, header tag 53, no format step; the known-wrongs `ContactSpec.StrikeLever` and `WallFold`, both off the line's, model 135, bit for bit over 88 flights):
   - **The lever, the ride, the rub and the push** are §3.3's additions. The flap's limit is §3.2's as corrected.
   - **A rotor short of a fold's work stops on the wall** with its blade crushed back only as far as its energy crushes it, not by the fracture's share.
   - **The hub's load** is the force the push had risen to, for the time that gives the push.
@@ -619,6 +624,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - **The punch and the chop after a root break on three blades** (§4): `fb --blade-break` flies neither. By hand both break the arm.
 - **The feed's shake** after a break: the tech artist's, as before.
 - **A break's wind-up elsewhere:** a rod, a branch or a stone that breaks a blade is paid the fracture alone, without the 1.5–6 J that wind it up (§3.3's rub).
+- **The band of the ride:** between about 1 and 2.5 mm of bite the law leaves whole a tip the flown blade cuts to 121.3 mm, and past it cuts 4–10 mm more than the flown blade (§3.3's table). A fold that takes the thin tip's stations one after another would close both.
 - **The slap inside the flap:** a cut blade that flaps 0.3–1 mm over a nearly edge-on face is broken 6–17 mm inboard by the slap's peak, its tip taken to the whole flatwise speed u_n/sin β for a quarter of its flap period. The flown blade clears those bites whole, and twice the force that holds the swing, 2·k_f·p/sin β, would match it.
 - **The heat of a rub:** 1–3 J a pass on a few square millimetres of nylon would melt a millimetre or two off each tip in a long touch; only Archard's wear is paid.
 - **The hub's give:** a stub's crush, 12–15 kN for 0.2 ms, meets a rigid hub; the shaft and the arm would give a good part of its millimetre.

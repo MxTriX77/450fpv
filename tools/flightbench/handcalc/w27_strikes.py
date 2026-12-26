@@ -652,7 +652,7 @@ def wall(ff1, long_runs):
     if long_runs:
         print("  a blade flown by hand into the same faces (each section on its pitch, the hub as free as the rotor), beside the law:")
         print(f"    {'rpm':>6} {'face mm':>8} {'from mm':>8}   {'tip left mm':>12} {'push N·s':>9} {'the hub speed':>14}   the law's tip, push and speed; where it broke")
-        for rpm, rm, tip, tilt in ((4516, 0.1267, 1.0, 0.05), (4516, 0.126, 1.0, 0.05), (7768, 0.126, 1.0, 0.05), (4516, cut * RADIUS - 0.0003, cut, 0.05), (7768, cut * RADIUS - 0.0003, cut, 0.05),
+        for rpm, rm, tip, tilt in ((4516, 0.1267, 1.0, 0.05), (4516, 0.126, 1.0, 0.05), (7768, 0.126, 1.0, 0.05), (4516, 0.1255, 1.0, 0.05), (7768, 0.1255, 1.0, 0.05), (4516, 0.125, 1.0, 0.05), (7768, 0.125, 1.0, 0.05), (4516, cut * RADIUS - 0.0003, cut, 0.05), (7768, cut * RADIUS - 0.0003, cut, 0.05),
                                    (4516, cut * RADIUS - 0.001, cut, 0.05), (4516, 0.124, 1.0, 0.05), (4516, 0.119, 1.0, 0.05), (4516, 0.114, 1.0, 0.05), (7768, 0.124, 1.0, 0.05), (7768, 0.107, 1.0, 0.05),
                                    (7300, 0.1199, 1.0, 0.07), (7300, 0.0917, 1.0, 0.07), (7300, 0.0643, 1.0, 0.07), (7300, 0.0386, 0.1056 / RADIUS, 0.07)):
             left, given, rub, speed, broke = flown(rm, rpm, tip * RADIUS, tilt, mu)
