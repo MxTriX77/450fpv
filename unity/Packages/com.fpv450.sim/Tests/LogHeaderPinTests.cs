@@ -48,7 +48,7 @@ namespace Fpv450.Sim.Tests
 
         // ---- the setups ----
 
-        static LogHeader Header(string name)
+        internal static LogHeader Header(string name)
         {
             DroneSpec spec = RepositoryDrone.Spec();
             switch (name)
