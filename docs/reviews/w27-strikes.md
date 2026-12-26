@@ -9,6 +9,7 @@ Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill so
 - **Measured here** (model 126): `fb --strike-one wall 10 1`, `fb --blade-break 1`. **Handed back by the builders, not re-measured:** the stones' breaks on the groove's build (1.6d's outcome and its known-red note) and the wall touch on the ESC's build (1.6a's review).
 - **Read in place:** Bluejay v0.21.0 and v0.20.0 (`bird-sanctuary/bluejay`: `src/Bluejay.asm`, `src/Modules/Timing.asm`, `Power.asm`), its release notes and pull requests 156, 165 and 166, and BLHeli_S 16.7's `BLHeli_S.asm`. Line numbers are those files'.
 - **Labels:** *pilot*, *measured*, *published*, *derived* (worked here), *assumed*.
+- **Since 1.9h-2 every break here is judged on the section's own axes** (`w27-pitch.md` §4, `ContactSpec.SectionAxes`). Its §2 and §3 state the numbers of a section without pitch on model 126's blade; `w27_strikes.py` prints today's.
 
 ## Verdicts
 
