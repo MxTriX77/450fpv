@@ -215,9 +215,9 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // Into asphalt: the tip is stopped before the face has come a station's span (2.86 mm) past it, and stands there: back at rest its
-        // overlap is no spring's, so all it carries is what the 2 mm of that step press. The known-wrong's blades are up to 64 mm in the
-        // asphalt, and at the rest speed that overlap was a pressed spring of up to 20 kN.
+        // Into asphalt: the tip is stopped before the face has come a station's span (2.86 mm) past it, and turned back to where it meets it:
+        // back at rest all it carries is what the 2 mm of that step press, at most on its mount's own stiffness (the blade's is in series with it).
+        // The known-wrong's blades are up to 64 mm in the asphalt, and at the rest speed that overlap was a pressed spring of up to 20 kN.
         [Test]
         public void ABrakingRotorIsStoppedByAHardFace()
         {
@@ -227,10 +227,25 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(met.Max(x => x.Past), Is.LessThan(span), "a tip past the asphalt, m, any step it turns");
                 c.That(met.All(x => x.Resting), Is.True, "each comes to rest");
-                c.That(met.Max(x => x.Stored), Is.LessThan(40), "a spring they come to rest on, N");
+                double mount = Enumerable.Range(0, met[0].Rig.Core.Contacts.ShapeCount).Select(i => met[0].Rig.Core.Contacts.Shape(i)).Where(s => s.Role == ContactRole.Blade).Max(s => s.Stiffness);
+                TestContext.Out.WriteLine($"stored at most {met.Max(x => x.Stored):F1} N; 2 mm on the mount's {mount / 1e3:F1} N/mm is {2e-3 * mount:F1}");
+                c.That(met.Max(x => x.Stored), Is.LessThan(2e-3 * mount), "a spring they come to rest on, N: that step's 2 mm at the most");
                 c.That(wrong.Max(x => x.Past), Is.GreaterThan(0.060), "the known-wrong's deepest, m");
                 c.That(wrong.Max(x => x.Stored), Is.GreaterThan(10000), "the spring it then found pressed, N");
             });
+        }
+
+        // And a stopped blade stands outside the masonry it was stopped on, its leading corner too: the graze on H01_D's wall at 2 m/s, the rim 1 mm in,
+        // meets the wall's next block with its leading edge. Left where it stopped, by its line a fraction of a millimetre in, that corner lay
+        // 3.4 mm inside the block, half a chord ahead, and the drone dragged it 0.3 m through it: a tunnel (seed 1 of `fb --damage`).
+        [Test]
+        public void AStoppedBladeIsNotDraggedThroughTheWall()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            StrikeScenarios.GrazeResult r = StrikeScenarios.Graze(spec, 2, 0.001, 0.3, 1, 1, true, StrikeScenarios.Airframe(spec));
+            TestContext.Out.WriteLine(r.Describe());
+            Assert.That(r.Jams, Is.GreaterThan(1), "the premise: the wall stops its rotor");
+            Assert.That(r.Tunnels, Is.Zero);
         }
 
         // A rotor at the hover's speed never meets the rule: its blades come every 2.6 steps, and a pass counted there leaves no window. Held at that
