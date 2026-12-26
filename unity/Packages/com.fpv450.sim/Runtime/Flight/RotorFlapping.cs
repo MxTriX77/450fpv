@@ -203,7 +203,7 @@ namespace Fpv450.Sim.Flight
         {
             Prepare();
             m1c = m1s = b0 = b1c = b1s = 0;
-            if (!(speed > 0)) return;
+            if (!(speed * speed > 1e-300)) return; // stopped, or all but: over it μ² + λ² = V²/(ω·R)² stays a double to 1,700 m/s of air
             double r = Radius, vt = speed * r;
             double vi = InducedVelocity(inPlane, axial, thrust);
             double mu = inPlane / vt, li = vi / vt, lambda = (axial + vi) / vt;

@@ -167,7 +167,8 @@ Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
 # deep, 0-23 mm of it slack) as pressed by the turn. The line, model 134, flies #86 without the kick (2,777 N at most). Owner: 1.9d, the entry rule.
 # A second fault, not this one and without an owner yet, kicks past 10 kN on the line too (range #61 Slide seeds 2 and 5, 31 and 11 kN; #411 seed 3,
 # 18 kN): an arm's capsule paired with a face it reads 1.0-2.7 m deep, every rotor turning.
-Fpv450.Sim.Tests.SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot
+# Off the list since w27-pilot-flight 1.10c (model 137: a pass is a blow on the hub, not a load held on it), by a move of #86's path alone: the
+# slide no longer meets that kick. Neither fault is mended: the first is 1.9d's still, the second has no owner.
 # w27-pilot-flight 1.6d (model 131, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
 # ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
 # 50 mm deep at 5,157 rpm and 38.6 A (the hand 5,391 and 41.0). From rest on its side no prop grinds: the blades that bear

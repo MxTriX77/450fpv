@@ -60,6 +60,28 @@ namespace Fpv450.Sim.Tests
             Assert.That(new Propulsion(RepositoryDrone.Spec().BuildPropulsion()).HubMoment(0, Speed, Thrust), Is.EqualTo(default(Double3)), "model 10: no hub moment");
         }
 
+        // A rotor winding down on a resting blade passes any speed on its way to rest (8e-228 rad/s in a tree snag, w27-pilot-flight 1.10c):
+        // its flap and its moments are numbers at every one, in 100 m/s of air each way, and 0 only where it has all but stopped. To model
+        // 136 Solve squared the air over the tip's speed there, past what a double holds, and the flight aborted.
+        [Test]
+        public void ARotorAllButStoppedHasANumberForItsMoment()
+        {
+            RotorFlappingSpec f = RepositoryDrone.Spec().BuildFlapping();
+            var bad = new System.Collections.Generic.List<string>();
+            foreach (double speed in new[] { 4.9e-324, 1e-310, 1e-228, 1e-160, 1e-151, 0.999e-150, 1.001e-150, 1e-149, 1e-140, 1e-100, 1e-10, 1e-3 })
+                foreach (double inPlane in new[] { 0.0, 1, 10, 100 })
+                    foreach (double axial in new[] { -100.0, -1, 0, 1, 100 })
+                        foreach (double thrust in new[] { 0.0, 40 })
+                        {
+                            f.Solve(speed, inPlane, axial, thrust, out double m1c, out double m1s, out double b0, out double b1c, out double b1s);
+                            double sum = m1c + m1s + b0 + b1c + b1s;
+                            if (double.IsNaN(sum) || double.IsInfinity(sum)) bad.Add($"{speed} rad/s in {inPlane} and {axial} m/s at {thrust} N: {m1c}, {m1s}");
+                        }
+            Assert.That(bad, Is.Empty);
+            f.Solve(1.001e-150, 10, 1, 0, out double c, out double s, out _, out _, out _);
+            Assert.That(c != 0 && s != 0, Is.True, "over the threshold the flap is still solved");
+        }
+
         // On the props' sheet at the hover's speed: the moments at the three advance ratios, the rolling parts opposite for
         // opposite spins and the pitching parts alike, and none in hover.
         [Test]

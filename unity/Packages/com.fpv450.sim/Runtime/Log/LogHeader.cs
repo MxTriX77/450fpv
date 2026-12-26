@@ -226,6 +226,8 @@ namespace Fpv450.Sim.Log
             "StrikeReach", "BladePoisson", "RateSlope", "RateCap",
             // w27-pilot-flight 1.9c, in its own entry (TagWall)
             "StrikeLever", "WallFold", "FoldGrowth",
+            // w27-pilot-flight 1.10c, in its own entry (TagShaftBlow)
+            "ShaftBlow",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -508,6 +510,8 @@ namespace Fpv450.Sim.Log
         const ushort TagStrikeReach = 52;
         // w27-pilot-flight 1.9c: what a wall gives and takes in a blade's pass.
         const ushort TagWall = 53;
+        // w27-pilot-flight 1.10c: a blade's pass is a blow on the hub, not a load held on it.
+        const ushort TagShaftBlow = 59;
         // w27-pilot-flight 1.9h-1: the blade sheet is the prop as measured: the flapping on its angles, the blades' roots in the prop's mass.
         const ushort TagBladeSheet = 60;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
@@ -1975,6 +1979,13 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.WallFold);
                 e.Write(Contacts.FoldGrowth);
             });
+            // A blade's pass is a blow on the hub since w27-pilot-flight 1.10c, an entry of its own (no format change): the switch; the
+            // law's numbers are the motors' internals and the blade's sheet, recorded above. A log without it flew model 136's loads.
+            Entry(w, TagShaftBlow, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts != null) e.Write(Contacts.ShaftBlow);
+            });
             // The blade sheet is the prop as measured since w27-pilot-flight 1.9h-1 (model 139), an entry of its own (no format change): whether
             // the flapping's angles are the sheet's, and a blade's root mass on the rotors' sheet and on drone.json's. A log without it flew the
             // published pitch's helix, its roots in nobody's mass.
@@ -2044,7 +2055,7 @@ namespace Fpv450.Sim.Log
         void Parse(BinaryReader r, uint length)
         {
             bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false, sawWall = false;
-            bool sawStemsHeld = false;
+            bool sawStemsHeld = false, sawShaftBlow = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2378,6 +2389,14 @@ namespace Fpv450.Sim.Log
                                 Contacts.WallFold = wallFold;
                                 Contacts.FoldGrowth = foldGrowth;
                             }
+                        }
+                        break;
+                    case TagShaftBlow:
+                        sawShaftBlow = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool blow = r.ReadBoolean();
+                            if (Contacts != null) Contacts.ShaftBlow = blow;
                         }
                         break;
                     case TagHotSpot:
@@ -2901,6 +2920,8 @@ namespace Fpv450.Sim.Log
             // Before w27-pilot-flight 1.9c a hard face's impulse was taken over the meeting's own radius, wherever that lay, and a blade
             // flapped over a face however far that swung it.
             if (!sawWall && Contacts != null) Contacts.StrikeLever = Contacts.WallFold = false;
+            // Before w27-pilot-flight 1.10c the shafts and the bearings read a pass's force as if it were held.
+            if (!sawShaftBlow && Contacts != null) Contacts.ShaftBlow = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

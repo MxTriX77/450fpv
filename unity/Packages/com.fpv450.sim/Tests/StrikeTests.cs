@@ -967,8 +967,9 @@ namespace Fpv450.Sim.Tests
         // drone closes 4 mm between two passes, each folds or breaks its blade inside the face, 1 to 6 J of the 24 J the rotor holds, and the
         // motor gives most of it back: nothing stops the rotor until its blades are stubs at the hub, a corner without thrust, and the
         // drone goes down. That is what flies (none of the 23 flew on before either: the test asked it to until 1.9c). The known-wrong, model
-        // 135's wall, stops the rotor on its second pass, 4 ms in, its blades whole. The bounds of 7 J a pass and 25 mm of stub are measured, a
-        // little over what the 23 seeds fly (6.0 J and 23 mm), not derived.
+        // 135's wall, stops the rotor on its second pass, 4 ms in, its blades whole. The bounds of 7 J a pass and 26 mm of stub are measured, a
+        // little over what the 23 seeds fly (6.0 J and 25.6 mm; 23 mm to model 136, whose shaft broke before such a stub was stopped), not
+        // derived.
         [Test]
         public void AHardHitCutsTheLeadingRotorBackToTheWall()
         {
@@ -1010,7 +1011,7 @@ namespace Fpv450.Sim.Tests
                     c.That(Array.TrueForAll(seeds, s => s.Passes >= 8), Is.True, "the blades meet the wall again and again");
                     c.That(Array.TrueForAll(seeds, s => s.Past == 0), Is.True, "no pass leaves a blade past the face by more than a station");
                     c.That(Array.TrueForAll(seeds, s => s.Work <= 7), Is.True, "no pass takes more than 7 J");
-                    c.That(Array.TrueForAll(seeds, s => s.Jam < 0.025), Is.True, "the wall never stops the rotor but on its stubs");
+                    c.That(Array.TrueForAll(seeds, s => s.Jam < 0.026), Is.True, "the wall never stops the rotor but on its stubs");
                 });
             }
         }
