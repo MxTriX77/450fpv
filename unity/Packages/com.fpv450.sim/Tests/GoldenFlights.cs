@@ -3365,11 +3365,34 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of Model127Layout (Model126Layout and
         /// every older one) flies it (WithModel124sEsc), and one flown over Model127Layout flies model 127's (1.9e, WithModel127sEsc), so
-        /// each kept audit stays bit for bit; the current pins fly the firmware's rules on its clock.</summary>
+        /// each kept audit stays bit for bit; the current pins fly the firmware's rules on its clock. Every one flown over a record short of
+        /// GrooveLayout flies Bluejay 0.21's start whatever drone.json names (WithBluejay021, w27-pilot-flight 1.10f): the current record
+        /// flies the file's own.</summary>
         public static void Model124Esc(FlightSetup setup, int layout)
         {
-            if (layout < Model127Layout) WithModel124sEsc(setup);
-            else if (layout < EscClockLayout) WithModel127sEsc(setup);
+            if (layout < Model127Layout)
+            {
+                WithModel124sEsc(setup);
+                return;
+            }
+            if (layout < GrooveLayout) WithBluejay021(setup);
+            if (layout < EscClockLayout) WithModel127sEsc(setup);
+        }
+
+        /// <summary>
+        /// The setup's ESCs on Bluejay 0.21's rules, as every model from 127 flew drone.json (a start at 5 of 255 held to its end, three
+        /// failed starts), for a setup built from a file that names Bluejay 0.19.2 (EscDisarm.Bluejay019, w27-pilot-flight 1.10f); a setup on
+        /// any other firmware, or on none, is left as it is. It keeps the choice of the release one value of drone.json: with the file on
+        /// bluejay_0_19 every kept audit still flies the firmware its model flew, and only the goldens that arm from rest or lose a run
+        /// move (flown on the unit's branch on model 137: of `fb --golden`'s 70 lines the contact, range and tether flights, which arm on
+        /// the ground, and no other).
+        /// </summary>
+        public static void WithBluejay021(FlightSetup setup)
+        {
+            PropulsionSpec p = setup.Propulsion;
+            if (p?.Esc == null || p.Motors[0].EscDisarm != EscDisarm.Bluejay019) return;
+            for (int i = 0; i < p.Motors.Length; i++) p.Motors[i].EscDisarm = EscDisarm.Bluejay;
+            p.Esc = EscFirmware.Of(EscDisarm.Bluejay);
         }
 
         /// <summary>The setup's ESCs as model 127 flew them (EscFirmware.PeriodRegister off): a running rotor lost the instant it is under its
