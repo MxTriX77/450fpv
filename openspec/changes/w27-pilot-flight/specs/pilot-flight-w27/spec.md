@@ -191,15 +191,15 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
-Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come five steps apart or more, a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span since its last pass there SHALL take its pass where it stands. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
+Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have paid for SHALL take its pass where it stands; what they have paid for SHALL fall as its tip comes out, by its turn or by what a pass cut off it. A rotor stopped on a hard face SHALL be turned out of it, on the side its deepest blade stands on, and no blade SHALL be turned further in by it. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
 
 #### Scenario: A slow blade lowered into the ground
 - **WHEN** a rotor braking from 50 rad/s to rest, through the rest speed of 8.53, is lowered into dry crust at 2 m/s, from 16 phases of its blades
 - **THEN** no blade is deeper in uncarved soil than its frontal height at any step; the soil cut is what the blades' outlines swept, within 5 %; the rotor and the body pay for it; and the blades come to rest with no force stored. Without the rule a blade is carried up to 77 mm in unmet, which is the known-wrong
 
 #### Scenario: A slow blade lowered onto asphalt
-- **WHEN** the same rotor is lowered onto asphalt
-- **THEN** no tip is deeper past it than a station's span, 2.86 mm, at any step it turns, and the blades come to rest on no spring but that step's own way. Without the rule a tip is carried 64 mm in and comes to rest on 20 kN, which is the known-wrong
+- **WHEN** a rotor braking to rest from 400, 200, 100 or 50 rad/s is lowered onto asphalt at 2 m/s, from 16 phases of its blades
+- **THEN** no blade's own tip, as its passes have left it, is deeper past it than a station's span, 2.86 mm, at any step it turns, and the blades come to rest on no more than what that step's own way presses by hand. Without the rule a tip is carried 64 mm in and comes to rest on 20 kN, which is the known-wrong
 
 #### Scenario: A rotor thrown loose from its dent
 - **WHEN** a stopped blade is pressed 40 mm into dry crust and its rotor is then turned at 40 rad/s for 5 steps
