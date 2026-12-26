@@ -470,6 +470,7 @@ namespace Fpv450.Sim.Contact
                         passed |= 1 << c;
                         if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, at, axis, m, psi, events, ref impulse, ref angular))
                             changed |= 1 << c;
+                        if (_enters && !crossed) Aside(d, c, ref now, obj, material, surface, g, chain, hub, axis);
                     }
                 }
                 if (crown.Radius < double.PositiveInfinity && now.RotorSpeed[c] > 0)
@@ -1573,17 +1574,19 @@ namespace Fpv450.Sim.Contact
             if (!(past + DetMath.Max(0, turn + fall) * FlightCore.Dt > met + _span * _radius)) return false;
             met = past;
             if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, own, psi, events, ref impulse, ref angular, standing: true)) changed |= 1 << c;
-            if (!(now.RotorSpeed[c] > 0) && !_pending[c].Active) Aside(d, c, ref now, g, chain, hub, axis);
+            Aside(d, c, ref now, obj, material, surface, g, chain, hub, axis);
             return true;
         }
 
-        // A rotor stopped on a rigid face stands on it and not in it: the face's push turns its deepest blade out on the side of the bottom that blade
+        // A rotor a pass has stopped on a hard face, whatever speed it came with, stands on it and not in it: the face's push turns its deepest blade out on the side of the bottom that blade
         // stands on, back the way it came where its turn went in, on where its turn had begun to take it out, until its corner on the
         // bottom's side, half a width off its line, is at the face; or until another blade's tip would lie as deep as its own, the rotor
         // wedged between the two. So no tip ends deeper than the deepest was. Left where it stopped, that corner lay up to a span
         // and half a chord inside the masonry, unloaded, and slid along in it: a tunnel.
-        void Aside(in ContactShape d, int c, ref FlightState now, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis)
+        void Aside(in ContactShape d, int c, ref FlightState now, int obj, ushort material, byte surface, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub,
+            Double3 axis)
         {
+            if (now.RotorSpeed[c] > 0 || _pending[c].Active || !Face(obj, material, surface, out MaterialRow row) || !(row.Hardness > _b.Hardness)) return;
             double at = now.RotorAngle[c], most = 0;
             int b = -1;
             bool corner = false; // the deepest tip, or with every tip out the deepest corner
@@ -1599,16 +1602,16 @@ namespace Fpv450.Sim.Contact
                     corner = width > 0;
                 }
             if (b < 0) return;
-            // Its line stands a from the bottom, its deeper corner |a − half|, and the one of them that lies most past the face's plane gives the plane's
-            // height over the hub: a tip is level with it at acos(height) from the bottom, and its line half a width further. (A stub that stands
-            // straight down has its tip in and both its corners out.)
+            // Its line stands a from the bottom and its deeper corner, reach from the axis and off its line by the angle half, |a − half|. The one of
+            // them that lies most past the face's plane gives the plane's height from the hub, and that corner is level with it at
+            // acos(height/reach) from the bottom, its line half further. (A stub that stands straight down may have its tip alone in.)
             Double3 dir = Radial(now.Attitude, at + TwoPi * b / _blades, c);
             BladeState blade = _propulsion.Rotor(c).Blade(b);
             Heights(blade);
-            double left = blade.TipRadius * _radius, half = _halves[Station(blade.TipRadius)] / left;
+            double left = blade.TipRadius * _radius, wide = _halves[Station(blade.TipRadius)], reach = DetMath.Sqrt(left * left + wide * wide), half = DetMath.Atan2(wide, left);
             double slope = -Double3.Dot(n, dir), across = Double3.Dot(n, Double3.Cross(axis, dir)) * _spin[c], whole = DetMath.Sqrt(slope * slope + across * across);
             double a = DetMath.Acos(slope / whole), side = across < 0 ? 1 : -1;
-            double height = DetMath.Cos(corner ? DetMath.Abs(a - half) : a) - most / (left * whole), turn = DetMath.Acos(height) + half - a;
+            double height = (corner ? reach * DetMath.Cos(DetMath.Abs(a - half)) : left * DetMath.Cos(a)) - most / whole, turn = DetMath.Acos(height / reach) + half - a;
             if (Wedged(d, c, b, now.Attitude, at + side * turn, g, chain, hub, axis))
             {
                 double lo = 0, hi = turn;
@@ -1633,7 +1636,7 @@ namespace Fpv450.Sim.Contact
         }
 
         // How deep blade b's tip lies in a shape with its rotor at an angle, m, and the face's normal there; 0 clear of it, or where the shape ends
-        // inside the tip. width 0 on its line, 1 at its deeper corner, half a width either side of it.
+        // inside the tip. width 0 on its line, 1 at its deeper corner, half a width either side of it (its end cut square).
         double Into(in ContactShape d, int c, int b, int width, in Quat attitude, double angle, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis,
             out Double3 normal)
         {
@@ -1641,13 +1644,13 @@ namespace Fpv450.Sim.Contact
             normal = default;
             if (!(blade.TipRadius > _b.Stations[0])) return 0; // lost
             Heights(blade);
-            double left = blade.TipRadius * _radius, half = width * _halves[Station(blade.TipRadius)] / left, deep = 0;
+            double left = blade.TipRadius * _radius, wide = width * _halves[Station(blade.TipRadius)], reach = DetMath.Sqrt(left * left + wide * wide), half = DetMath.Atan2(wide, left), deep = 0;
             for (int s = -width; s <= width; s += 2)
             {
                 Double3 dir = Radial(attitude, angle + TwoPi * b / _blades + s * half, c);
-                if (!BladeCut.Along(g, chain, hub, axis, dir, d.HalfThickness, _radius, out double rin, out double rout, out _, out Double3 n) || !(rin < left)
-                    || rout < left && !BladeCut.Wide(g, chain, hub, axis, dir, d.HalfThickness, rin, rout, left)) continue;
-                double p = (left - rin) * -Double3.Dot(n, dir);
+                if (!BladeCut.Along(g, chain, hub, axis, dir, d.HalfThickness, _radius, out double rin, out double rout, out _, out Double3 n) || !(rin < reach)
+                    || rout < reach && !BladeCut.Wide(g, chain, hub, axis, dir, d.HalfThickness, rin, rout, reach)) continue;
+                double p = (reach - rin) * -Double3.Dot(n, dir);
                 if (!(p > deep)) continue;
                 deep = p;
                 normal = n;
