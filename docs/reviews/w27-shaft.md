@@ -81,7 +81,7 @@ The shaft's peak moment M, from the elastic peak M_e:
 
 ## 4. The blows
 
-| Blow on the hub | The law | Model 135, held |
+| Blow on the hub | The law | Model 136, held |
 |---|---|---|
 | 0.06 N·s in 10 µs | 8.65 N·m: whole and straight | 96 N·m: broken |
 | The least that bends, in 10 µs | 0.102 N·s | 0.0092 |
@@ -135,9 +135,27 @@ The wall's law (1.9c) crushes a stub back to the face at 12–15 kN and pays the
 - **Why it is not built here:** the drone, the rotor and the shaft must take the same push. Bounding the shaft's alone would leave the other two at 2.3 N·s.
 - **Softest numbers (*assumed*):** the stub's end against the face, 2·10⁸ N/m. From 5·10⁷ to 10⁹ the push runs 0.50 to 0.32 N·s and the speed kept 0.24 to 0.50 (1.5 mm, the pilot's drone). Left out: the drone's own motion, the next blade meeting a hub not yet back, and the bell reaching the stator (0.3 mm of gap, about 0.04 rad), which would hold the deeper bends.
 
-## 7. As built
+## 7. Before and after (*measured*, model 136 with the switch off and on)
+
+| | Before | After |
+|---|---|---|
+| **100 hard hits, the bench drone:** props lost | 114 in 85 flights | 129 in 90 |
+| Of those, to a pass; the least and the median pass | 106; 0.04 and 0.10 N·s | 125; 1.16 and 2.26 |
+| First losses to a pass that did not stop the rotor, to one that did | 56, 29 | 3, 87 |
+| Shafts first bent by a pass, corners of 400 | 165 | 77 |
+| Bearings dented, of 800; the median deepest dent | 683; 11.4 µm | 700; 7.9 µm |
+| Crashes, jams | 38, 12,064 | 38, 7,338 |
+| **100 hard hits, the pilot's drone:** props lost | 40 in 34 flights | 36 in 31 |
+| Of those, to a pass that did not stop the rotor | 3 | 0 |
+| **`fb --strike-rates`, the pilot's drone:** props lost of 60 flights | 18 | 11 |
+| The wall at 3, 6 and 10 m/s (5 flights each) | 0, 4, 9 | 0, 1, 9 |
+| The steel pole at 3, 6 and 10 m/s | 0, 2, 3 | 0, 0, 1 |
+
+The jams here count every stop a pass logs on any corner. The bench drone is `drone_skids.json`'s, whose rotor cut to its stubs has three times the pilot's drone's inertia, so its stops hit three times as hard.
+
+## 8. As built
 
 - `MotorShaft.Strike` takes the pass's time and peak force as it did, so nothing changed on the caller's side. `Response` is section 2, `Blow` section 3, the periods are built once from `drone.json`'s internals and the blade's sheet.
-- **The known-wrong:** `ContactSpec.ShaftBlow` false flies model 135's held load bit for bit. In the header's entry 59. No record changes, no format step.
+- **The known-wrong:** `ContactSpec.ShaftBlow` false flies model 136's held load bit for bit. In the header's entry 59. No record changes, no format step.
 - **Goldens:** none moves. None holds a strike that loads a shaft past a rating.
 - `ShaftScenarios.HubHit`, which gives the bent-shaft tests their exact moments, now holds its load for a step as a contact does; its numbers are unmoved. `HubBlow` is the blow.
