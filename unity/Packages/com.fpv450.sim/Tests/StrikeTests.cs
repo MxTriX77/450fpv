@@ -295,9 +295,9 @@ namespace Fpv450.Sim.Tests
             Double3 face = StrikeScenarios.Sky + new Double3(0, 0, 1), south = new Double3(0, 0, -1);
             RuntimeObject[] steel = StrikeScenarios.One(StrikeScenarios.Box("steel", face + new Double3(0, 0, 0.5), new Double3(0.5, 0.5, 0.5)));
             Quat att = StrikeScenarios.Heading(StrikeScenarios.LeadHeading);
-            Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.004, face.Y), start = at + south * 0.01;
+            Double3 at = StrikeScenarios.RimInto(spec, att, 3, face, south, 0.0005, face.Y), start = at + south * 0.01;
             FlightSetup setup = StrikeScenarios.Setup(spec, start, att, steel);
-            setup.Contacts.FoldGrowth = 1e9; // blades crushed back to the face and not folded inside it, so they meet it turn after turn
+            setup.Contacts.FoldGrowth = 1e9; // half a millimetre in, blades that ride over the face and are not folded inside it, so they meet it turn after turn
             var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             var struck = new int[12];

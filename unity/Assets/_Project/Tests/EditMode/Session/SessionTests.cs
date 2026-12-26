@@ -635,8 +635,12 @@ namespace Fpv450.Tests.Session
         /// keeps 129's records from rest; was 0x924725F3F29AF95A): 0xDECD3E5CBDF8C05A (the headless twin, and Unity's Mono), audited
         /// on a temporary edit (not kept): with each step record hashed over its first 3936 bytes the records are 0x924725F3F29AF95A,
         /// the line's own flight, and the record's 64 new bytes are all zero (no turning disc meets a soil), so they are the whole
-        /// move.</summary>
-        const ulong SessionFlightRecords = 0xDECD3E5CBDF8C05A;
+        /// move.
+        /// Model 138 (w27-pilot-flight 1.9h-1, the blade sheet as the prop is measured, on the shaft's 137, which keeps 131's records; was
+        /// 0xDECD3E5CBDF8C05A): 0x6E135FE91FDE2F35 (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary edit
+        /// (not kept): with model 126's blade in drone.json and the flapping on its helix the records are 0xDECD3E5CBDF8C05A, the line's own
+        /// flight, so the sheet is the whole move; both logs replay headless bit for bit.</summary>
+        const ulong SessionFlightRecords = 0x6E135FE91FDE2F35;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while

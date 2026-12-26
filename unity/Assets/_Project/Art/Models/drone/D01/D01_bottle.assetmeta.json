@@ -3,7 +3,7 @@
   "id": "D01",
   "variant": "D01_bottle",
   "generator": "drone",
-  "params_sha256": "27a5e4c5951efaa9266f945e30e15207860216fd3227220c137333b23a2ed6b7",
+  "params_sha256": "4d69944121e54c61fa375142ca3dec3a8e6e356bcba60c3f35df1b930fc7dbb5",
   "units": "m",
   "frame": "unity-lh-yup",
   "bounds": {

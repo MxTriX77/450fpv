@@ -15,8 +15,8 @@ namespace Fpv450.Sim.Tests
 
         // P47, the grind (w27-pilot-flight 1.6d, docs/reviews/w27-grinding.md design G2): a rotor that enters the ground turning mills the
         // soil its motion brings in. fl's disc is fed into dry crust at 25 mm/s on the stick's 0.4 (GrindScenarios.TipIn), for 2 s and
-        // to 50 mm. The hand there (w27_grinding.py section 4b, J·dω/dt from the free rotor, its soil taken pass by pass): 5,391 rpm and
-        // 41.0 A, against 7,140 rpm and 21.2 A free, for 229.1 J of carve (227.0 J taken evenly). The passes' work is the soil's law on
+        // to 50 mm. The hand there (w27_grinding.py section 4b, J·dω/dt from the free rotor, its soil taken pass by pass): 5,090 rpm and
+        // 44.4 A, against 7,140 rpm and 21.2 A free, for 270.8 J of carve (268.1 J taken evenly). The passes' work is the soil's law on
         // each pass's own bite, q·V + ρ·ω²·∫r²dV of the soil between the last pass's depth and its own (the hand's bite, GrooveSoil.Bite:
         // each bit of soil at the radius it is cut at), at the sim's own speeds and the groove's drawn strength. The soil
         // flies without its stones, which are another law and end the grind first (AGrindOutlivesTheSoilsStones). The known-wrong, model 130's carve (ContactSpec.Groove off),
@@ -58,26 +58,26 @@ namespace Fpv450.Sim.Tests
                 + $"{work:F1} J, their bites by the soil's law {law:F1} J at a strength of {strength:F3}; the known-wrong stops at {still:F2} s, {wrong.Jams[fl]} jams");
             Clauses.All(c =>
             {
-                c.That(end.Rpm, Is.EqualTo(5391).Within(10).Percent, "it still turns, at the hand's speed, rpm");
-                c.That(end.Amps, Is.EqualTo(41.0).Within(10).Percent, "and draws the hand's current, A");
+                c.That(end.Rpm, Is.EqualTo(5090).Within(10).Percent, "it still turns, at the hand's speed, rpm");
+                c.That(end.Amps, Is.EqualTo(44.4).Within(10).Percent, "and draws the hand's current, A");
                 c.That((end.Groove - half.Groove) / (seconds / 2), Is.EqualTo(feed * 1e3).Within(2).Percent, "for the feed its groove logs, mm/s");
                 c.That(r.Jams[fl], Is.EqualTo(0), "no pass stops it");
                 c.That(double.IsNaN(r.PackedAt[fl]) || r.PackedAt[fl] > 0.1, Is.True, "its gap does not pack in the first 0.1 s");
                 c.That(work, Is.EqualTo(law).Within(5).Percent, "its passes' work is their bites' at its own speeds, J");
-                c.That(work, Is.EqualTo(229.1).Within(10).Percent, "and the hand's at the hand's, J");
+                c.That(work, Is.EqualTo(270.8).Within(10).Percent, "and the hand's at the hand's, J");
                 c.That(still, Is.LessThan(seconds), "without the groove it stops, s");
             });
         }
 
         // P47 on real ground: the spec's own grind (pilot-flight-w27, "A turning rotor mills its groove"), the hover's duty fed at 0.1 m/s to
         // 20 mm, on the table's soils as they are, 1 % of 3.5 mm stones in both, over 8 seeds. The hand as fl passes 20 mm, stones aside:
-        // 5,116 rpm and 55.0 A in dry crust, 5,497 rpm and 50.7 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and sits anywhere along the blade
-        // in the soil (1.9b): it nicks the edge where it strikes, or on the way down, while the blade is faster than 72 m/s at its point, takes
-        // the apex (w27_strikes.py section 5). So every blade keeps all but its last station, 125.6 mm. Green since 1.9a (ContactSpec.StrikeReach).
+        // 4,476 rpm and 62.1 A in dry crust, 4,919 rpm and 57.1 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and sits anywhere along the blade
+        // in the soil (1.9b): it nicks the edge where it strikes and breaks nothing, at any speed the rotor turns (w27_strikes.py section 5;
+        // model 126's pointed apex went at 72 m/s). So every blade keeps its length. Green since 1.9a (ContactSpec.StrikeReach).
         // The known-wrong, model 132's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
         // root and the rotor turns free.
-        [TestCase("dry_crust", 5116, 55.0)]
-        [TestCase("meadow_sod", 5497, 50.7)]
+        [TestCase("dry_crust", 4476, 62.1)]
+        [TestCase("meadow_sod", 4919, 57.1)]
         public void AGrindOutlivesTheSoilsStones(string ground, double rpm, double amps)
         {
             const int fl = GrindScenarios.TipCorner, seeds = 8;
@@ -100,7 +100,7 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"the known-wrong, seed 1: first break {steady.FirstBreak[fl] * 1e3:F0} ms, the shortest blade {wrong:F1} mm");
             Clauses.All(c =>
             {
-                c.That(shortest, Is.EqualTo(125.6).Within(0.0501), "the shortest blade 20 mm deep has lost its apex at the most, mm");
+                c.That(shortest, Is.EqualTo(127.0).Within(0.0501), "the shortest blade 20 mm deep is whole, mm");
                 c.That(wrong, Is.LessThan(0.8 * spec.Props.Diameter / 2 * 1e3), "the known-wrong's, mm");
                 foreach (GrindScenarios.Corner end in ends)
                 {
@@ -130,18 +130,20 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4.
+        // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4. Held since the sample
+        // before: one the ground stops in its run keeps its run's current for the few ms its ESC takes to lose it (21 A here, from 1,350 rpm).
         static (int held, double mean, double most) Held(Action<FlightSetup> edit)
         {
             GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2, edit: edit);
             double amps = 0, most = 0;
             int held = 0;
-            foreach (GrindScenarios.Sample s in r.Samples)
+            for (int i = 1; i < r.Samples.Count; i++)
             {
-                if (s.Time < 0) continue;
-                foreach (GrindScenarios.Corner k in s.Corners)
+                if (r.Samples[i].Time < 0) continue;
+                for (int c = 0; c < 4; c++)
                 {
-                    if (!(k.Amps > 0) || k.Rpm > 0) continue;
+                    GrindScenarios.Corner k = r.Samples[i].Corners[c];
+                    if (!(k.Amps > 0) || k.Rpm > 0 || r.Samples[i - 1].Corners[c].Rpm > 0) continue;
                     amps += k.Amps;
                     most = Math.Max(most, k.Amps);
                     held++;

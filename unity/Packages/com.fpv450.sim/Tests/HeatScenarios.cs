@@ -593,14 +593,14 @@ namespace Fpv450.Sim.Tests
         /// the dirt track (Sunny, surfaces.json's soil), to fall onto whatever bears it; heat false without the motors' heat and dirt; airmode Betaflight's airmode (on: model 70's controller; null:
         /// FcSettings.Default's, off since model 69, D-086); pitchTip the tip about world x, model 70's start. turning: as a crash
         /// leaves it (D-186, w27-pilot-flight 1.10), its rotors turning under that throttle stick (FlightSetup.StartFlying); NaN: at
-        /// rest.</summary>
+        /// rest. tip: tipped by other than TipDegrees.</summary>
         public static FlightSetup UpsideSetup(DroneSpec spec, bool heat = true, ulong seed = 0x450F, bool? airmode = null, bool pitchTip = false,
-            double turning = double.NaN)
+            double turning = double.NaN, double tip = TipDegrees)
         {
             FlightSetup setup = SoilScenarios.Setup(spec, SoilScenarios.Floor("dirt_track"), default, seed: seed);
             setup.Contacts.MotorHeat = heat;
             if (airmode != null) setup.Settings.airmode = airmode.Value;
-            double h = TipDegrees * Math.PI / 360;
+            double h = tip * Math.PI / 360;
             Quat q = (pitchTip ? new Quat(Math.Sin(h), 0, 0, Math.Cos(h)) : new Quat(0, 0, -Math.Sin(h), Math.Cos(h))) * new Quat(0, 0, 1, 0);
             // The lowest shape, a disc by its rim: its blades lie in it at any angle, turning or at rest, so their own capsules are
             // left aside (GrindScenarios.PilotSetup's rule; to model 127 the search took each blade's capsule where the spec has it,

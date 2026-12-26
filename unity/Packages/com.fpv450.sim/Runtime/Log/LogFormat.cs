@@ -1393,8 +1393,16 @@ namespace Fpv450.Sim.Log
         ///    held, so 0.06 N·s in 10 µs broke a shaft that takes 0.10 N·s to bend and 0.68 to break. No record changes; the switch is
         ///    in the header's entry 59, and ContactSpec.ShaftBlow false flies 136 bit for bit. A flight whose blades strike nothing
         ///    steps as 136 did. A rotor under 1e-150 rad/s counts as stopped for its flap, where 136 made a non-number and aborted the flight.
+        /// 138: the blade sheet is the prop as measured, hub to tip (w27-pilot-flight 1.9h-1, docs/reviews/w27-pitch.md, on 137). drone.json's
+        ///    chord, pitch and thickness are the reference's at each of the 40 stations, the thickness closed by the published 23.3 g with the
+        ///    blades' roots counted (PropBlade.RootMass); to 137 they were letter T's photo blade scaled, 15 to 30 % too narrow and pointed.
+        ///    The flapping and the damaged rotor read the sheet's own angles (RotorFlapping.SheetAngles), refitted to the tabled static
+        ///    point, and no longer the published 5 inches' helix. The thrust and torque tables do not move. No format change: the
+        ///    angles' switch and the roots' mass are in the header's entry 60, and a log without it flew the helix; a drone.json with
+        ///    model 126's blade flies 137 bit for bit. Every flight whose rotors turn moves: the flapping's hub moments (the tilt away from an
+        ///    edgewise wind × 1.28 on the powered golden), and every strike, carve, wear and rest that reads the sheet.
         /// </summary>
-        public const int ModelVersion = 137;
+        public const int ModelVersion = 138;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

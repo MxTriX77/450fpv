@@ -3,6 +3,7 @@ it reads (DRN-03: drone.json), D-050's layout (the coil beneath on its plate, th
 its plate) whichever way the spec places them, both variants, the payload and payout settings, closed solids with
 outward normals, LODs, determinism, the palettes against their recipes, and the metadata against schema 1."""
 import copy
+import csv
 import json
 import math
 from pathlib import Path
@@ -98,9 +99,11 @@ def test_params_conform(variant):
     (lambda p: p["canister"].update(hanger_front_m=0.2), "hangers (front before rear)"),
     (lambda p: p["coil"].update(hoop_d_m=0.105), "inside the canister's body"),
     (lambda p: p["lod"].update(lod3_switch_m=8.0), "must increase"),
-    (lambda p: p["prop"].update(planform=[[0.10, 0.016], [0.08, 0.023]]), "must increase inside (0, 1)"),
-    (lambda p: p["prop"].update(planform=[[0.10, 0.016], [0.94, 0.0]]), "chords must lie within"),
-    (lambda p: p["prop"].update(planform=[[0.10, 0.016]]), "at least two"),
+    (lambda p: p["prop"]["planform"].insert(1, p["prop"]["planform"][0]), "must increase inside (0, 1]"),
+    (lambda p: p["prop"]["planform"].pop(), "must end at r / R = 1 with a chord of 0"),
+    (lambda p: p["prop"]["planform"][5].__setitem__(1, 0.0), "chords must lie within"),
+    (lambda p: p["prop"]["planform"][5].__setitem__(3, 0.02), "leading edge ahead of its trailing edge"),
+    (lambda p: p["prop"].update(planform=[[0.10, 0.016], [1.0, 0.0]]), "at least three"),
 ])
 def test_check_refuses_inconsistent_params(change, words):
     p = load("D01_legs_on")
@@ -130,63 +133,113 @@ def test_prop_tips(variant, spec):
     assert spans["nose_first"] == pytest.approx(0.574, abs=0.005)
     assert spans["diagonal"] == pytest.approx(0.706, abs=0.005)
     R = spec["props"]["diameter_m"]["value"] / 2
-    assert spans["radii"] == pytest.approx([R] * 4, abs=1e-9)  # the apex, and nothing beyond it
+    assert spans["radii"] == pytest.approx([R] * 4, abs=1e-5)  # the end's outermost point, and nothing beyond it
     print(f"{variant}: nose-first {spans['nose_first']:.4f} m, diagonal {spans['diagonal']:.4f} m")
+
+
+def prop_sheet():
+    """docs/reviews/prop-root-sheet.md's CSV block, a dict a row: the blade as measured."""
+    text = (REPO / "docs" / "reviews" / "prop-root-sheet.md").read_text(encoding="utf-8")
+    block = text.split("```csv", 1)[1].split("```", 1)[0]
+    return [{k: float(v) for k, v in row.items()} for row in csv.DictReader(block.strip().splitlines())]
 
 
 @pytest.mark.parametrize("variant", VARIANTS + (BOTTLE,))
 def test_the_drawn_props_are_the_blade_sheets(variant, spec):
-    """w27-pilot-flight 1.3c (D-174, letter T): the drawn props are the sim's blade sheet (drone.json props.blade, what
-    the flight's PropView draws and the strikes fly): its blade count, its chord at every station within 0.01 mm (the
-    planform, its pointed tip included) and its hub; the HQ1050-3's Ø18 x 9.1 mm hub; T's rest angles rr 6 and fl 8."""
+    """w27-pilot-flight 1.3c and 1.9h-1 (D-174): the drawn props are the sim's blade sheet (drone.json props.blade, what
+    the flight's PropView draws and the strikes fly): its blade count, its chord at every station within 0.01 mm and
+    its hub, the HQ1050-3's 18 x 9.1 mm; its planform the measured one's every row, both edges with it, plus the end's
+    sharp trailing corner; T's tips at rr 11.8 and fl 13.0 deg."""
     p = load(variant)["prop"]
     blade = {k: drone.value(v) for k, v in spec["props"]["blade"].items()}
     assert drone.value(spec["props"]["blades"]) == 3
     for x, c in zip(blade["stations_r_over_r"], blade["chord_m"]):
-        assert drone.blade_chord(x, p)[0] == pytest.approx(c, abs=1e-5), x
+        assert drone.blade_planform(x, p)[0] == pytest.approx(c, abs=1e-5), x
     assert (p["hub_d_m"], p["hub_h_m"]) == (blade["hub_diameter_m"], blade["hub_thickness_m"]) == (0.018, 0.0091)
-    assert (p["rest_deg"]["rr"], p["rest_deg"]["fl"]) == (6.0, 8.0)
-    x_t, c_t = p["planform"][-1]
-    assert drone.blade_chord(1.0, p) == pytest.approx((0.0, -0.0), abs=1e-12)  # the apex: both edges meet
-    assert drone.blade_chord(x_t, p) == pytest.approx((c_t, 0.0), abs=1e-12)  # the tip starts where the table ends
+    assert (p["rest_deg"]["rr"], p["rest_deg"]["fl"]) == (11.8, 13.0)
+    rows = [[row[0] * 127] + [v * 1000 for v in row[1:]] for row in p["planform"]]
+    corner = rows.pop(-2)  # the sheet's outline: 126.7 mm out, 2.7 behind the line
+    assert (corner[0], corner[3]) == pytest.approx((126.7, -2.7), abs=1e-3)
+    sheet = [[row[k] for k in ("r_mm", "chord_mm", "le_mm", "te_mm")] for row in prop_sheet()]
+    assert len(rows) == len(sheet) == 36
+    for row, want in zip(rows, sheet):
+        assert row == pytest.approx(want, abs=1e-3)
+
+
+@pytest.mark.parametrize("spin", [1.0, -1.0])
+def test_the_drawn_blade_is_the_measured_one_section_by_section(spin, spec):
+    """The mesh itself, both hands, against drone.json's thickness and angle and prop-root-sheet.md's edges: at every
+    row the chord within 0.01 mm of the planform's, both edges seen from above within 0.15 mm of where the photos put
+    them, the leading edge ahead and the chord line at the spec's angle, the greatest thickness the spec's; the root's
+    top level with the hub's just outside its rim, its inner end hidden in the hub; a blunt end, its last section over 4 mm wide
+    0.3 mm short of the outermost point."""
+    p = load("D01_legs_on")["prop"]
+    blade = {k: drone.value(v) for k, v in spec["props"]["blade"].items()}
+    m, R = drone.Mesh(), 0.127
+    drone._blade(m, 0, (0.0, 0.0, 0.0), R, 0.0, spin, p, blade)  # along +x: a cw (+1) spin moves it towards -z
+    sections = {}
+    for x, y, z in m.vertices:
+        sections.setdefault(round(x * 1000, 2), set()).add((-spin * z, y))
+    root, end = min(sections), max(sections)
+    assert max(math.hypot(root / 1000, ahead) for ahead, _ in sections[root]) < p["hub_d_m"] / 2
+    assert max(y for _, y in sections[root]) < p["hub_h_m"] / 2
+    assert end == 127.0 and len(sections[end]) == 1  # the outermost point
+    checked = 0
+    for row in prop_sheet()[:-1]:
+        x = row["r_mm"] / 127
+        c, _, _ = drone.blade_planform(x, p)
+        t, angle = drone.blade_sheet(x, blade)
+        section = sections[round(row["r_mm"], 2)]
+        cd, nn = (math.cos(angle), math.sin(angle)), (-math.sin(angle), math.cos(angle))
+        along = [a * cd[0] + y * cd[1] for a, y in section]
+        assert max(along) - min(along) == pytest.approx(c, abs=1e-5), row["r_mm"]
+        nose = max(section, key=lambda v: v[0] * cd[0] + v[1] * cd[1])
+        tail = [v for v in section if v[0] * cd[0] + v[1] * cd[1] < min(along) + 1e-9]
+        assert len(tail) == 2  # the trailing edge's own thickness
+        te = [sum(v[k] for v in tail) / 2 for k in range(2)]
+        assert (nose[0] * 1000, te[0] * 1000) == pytest.approx((row["le_mm"], row["te_mm"]), abs=0.15), row["r_mm"]
+        assert math.atan2(nose[1] - te[1], nose[0] - te[0]) == pytest.approx(angle, abs=1e-4)
+        assert math.degrees(angle) == pytest.approx(row["pitch_deg"], abs=0.5), row["r_mm"]
+        at_30 = [v[0] * nn[0] + v[1] * nn[1] for v in section
+                 if abs(max(along) - (v[0] * cd[0] + v[1] * cd[1]) - 0.3 * c) < 1e-6]
+        assert len(at_30) == 2 and max(at_30) - min(at_30) == pytest.approx(t, rel=1e-3), row["r_mm"]
+        checked += 1
+    assert checked == 35
+    last = [a for a, _ in sections[126.7]]
+    assert max(last) - min(last) > 0.004
+    assert max(y for _, y in sections[10.0]) == pytest.approx(p["hub_h_m"] / 2, abs=2e-4)
+    assert volume(m) > 0 and m.triangles() < 700
 
 
 def test_three_blades_at_120_deg_their_tips_at_the_rest_angles(spec):
-    """Each prop's tips (its farthest points, at R) lie 120 deg apart at its rest angle plus the sweep's lag."""
+    """Each prop's tips (its farthest points, at R) lie 120 deg apart at its rest angle, less where the end's outermost
+    point stands behind the radial line (1 mm, 0.45 deg)."""
     params = load("D01_legs_on")
     layout, parts = layout_parts(params)
-    R, sweep = layout.prop_d / 2, params["prop"]["sweep_m"]
+    R, end = layout.prop_d / 2, params["prop"]["planform"][-1]
     for i, corner in enumerate(drone.CORNERS):
         hub = layout.hubs[i]
         tips = sorted(math.degrees(math.atan2(v[2] - hub[2], v[0] - hub[0])) % 360
                       for v in parts[f"prop_{corner}"].vertices
-                      if abs(math.hypot(v[0] - hub[0], v[2] - hub[2]) - R) < 1e-9)
+                      if abs(math.hypot(v[0] - hub[0], v[2] - hub[2]) - R) < 1e-5)
         assert len(tips) == 3, corner
-        rest = params["prop"]["rest_deg"][corner] + math.degrees(layout.spins[i] * sweep / R)
+        rest = params["prop"]["rest_deg"][corner] - math.degrees(layout.spins[i] * math.atan2(end[2], R))
         for k, tip in enumerate(sorted((rest + 120 * k) % 360 for k in range(3))):
             assert tips[k] == pytest.approx(tip, abs=1e-6), corner
 
 
-@pytest.mark.parametrize("spin", [1.0, -1.0])
-def test_blades_lead_high_in_their_spin(spin):
-    """Each section's leading edge, ahead in the spin's direction, stands above its trailing edge (the pitch)."""
-    p = load("D01_legs_on")
-    m = drone.Mesh()
-    hub, R = (0.0, 0.035, 0.0), 0.127
-    drone._blade(m, 0, hub, R, 0.0, spin, p["prop"], 0.1143, 0.0095)
-    motion = (0.0, 0.0, -spin)  # at phi = 0 a cw (+y) spin moves the blade towards -z
-    rows = {}
-    for v in m.vertices:
-        if 0.3 * R < v[0] < 0.8 * R:
-            rows.setdefault(round(v[0], 4), []).append(v)
-    checked = 0
-    for row in rows.values():
-        if len(row) >= 4:
-            le = max(row, key=lambda v: v[2] * motion[2])
-            te = min(row, key=lambda v: v[2] * motion[2])
-            assert le[1] > te[1]
-            checked += 1
-    assert checked >= 3
+@pytest.mark.parametrize("q, off", [(0, 1e-9), (1, 0.0007), (2, 0.0021)])
+def test_each_lods_blade_keeps_the_planform(q, off):
+    """What a LOD's fewer sections cut off the blade's edges, against the rows' own lines."""
+    p = load("D01_legs_on")["prop"]
+    stations = [drone.ROOT_AT * p["hub_d_m"] / 0.254, *drone.blade_stations(q, p), 1.0]
+    worst = 0.0
+    for a, b in zip(stations, stations[1:]):
+        ends = drone.blade_planform(a, p), drone.blade_planform(b, p)
+        for f in (k / 50 for k in range(51)):
+            want = drone.blade_planform(min(a + f * (b - a), 1.0), p)
+            worst = max(worst, *(abs(ends[0][k] + f * (ends[1][k] - ends[0][k]) - want[k]) for k in (1, 2)))
+    assert worst < off
 
 
 # --- the parts against the spec (DRN-03) ---------------------------------------------------------------------------

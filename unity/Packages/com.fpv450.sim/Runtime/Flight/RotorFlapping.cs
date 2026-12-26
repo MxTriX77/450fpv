@@ -7,8 +7,8 @@ namespace Fpv450.Sim.Flight
     /// lift per rotor, from blade-element theory on the props' sheet, inside the inflow seam (Propulsion.HubMoment).
     /// - The blade: linear lift, dL = ½ρ·a·c·(ΩR)²·(u_T²·θ − u_T·u_P) per unit span, u_T = x + μ·sin ψ, u_P = λ_c + λ_i·(1 +
     ///   κ_x·x·cos ψ) + x·β′ + μ·β·cos ψ (x = r/R; ψ from downstream; μ the hub's in-plane airspeed and λ the axial inflow over
-    ///   ΩR; β the flap). θ is the section's angle over its zero-lift line, the 4.5-inch helix less α_L0, on the sheet's
-    ///   chord (Stations, Chords, Angles: linear between). Johnson, W., Helicopter Theory, Princeton 1980, §5.2–5.4
+    ///   ΩR; β the flap). θ is the section's angle over its zero-lift line, the blade sheet's own less α_L0, on the sheet's
+    ///   chord (Stations, Chords, Angles: linear between; SheetAngles). Johnson, W., Helicopter Theory, Princeton 1980, §5.2–5.4
     ///   (published: the flap equation and its harmonics in forward flight).
     /// - The flap: a spring-restrained hinge at the hub, I_b·Ω²·(β″ + ν²·β) = M_β, ν² = 1 + K_β/(I_b·Ω²) (Johnson's
     ///   hingeless model, published). The prop's flapwise stiffness is its blade's bending: K_β = I_b·(ω₀² + (K_s − 1)·Ω²),
@@ -72,8 +72,13 @@ namespace Fpv450.Sim.Flight
 
         /// <summary>The blade's stations x = r/R, its chord there, m, and its section angle over the zero-lift line, rad
         /// (linear between; the integrals run from the first station to the last). DroneSpec.BuildFlapping: props.blade's chord and
-        /// the prop's helix less ZeroLiftAngle.</summary>
+        /// its section angle less ZeroLiftAngle.</summary>
         public double[] Stations, Chords, Angles;
+
+        /// <summary>Whether Angles are the blade sheet's own (props.blade's section_angle_rad; w27-pilot-flight 1.9h-1), as DroneSpec.
+        /// BuildFlapping sets them; false for the published pitch's helix (OnTheHelix), which every model before flew and a
+        /// drone without a blade sheet flies: the known-wrong, 34° too steep at the root and 3° too flat at 75 mm on the measured prop.</summary>
+        public bool SheetAngles;
 
         /// <summary>The air's density, kg/m³ (drone.json's aero air_density_kg_m3, 1.225, published ISA).</summary>
         public double AirDensity = 1.225;
@@ -241,6 +246,14 @@ namespace Fpv450.Sim.Flight
                 v = 0.5 * (v + vh2 / d);
             }
             return v;
+        }
+
+        /// <summary>Puts the stations' angles on the helix of a pitch (m per revolution), less ZeroLiftAngle (SheetAngles off).</summary>
+        public void OnTheHelix(double pitch)
+        {
+            for (int k = 0; k < Stations.Length; k++) Angles[k] = HelixAngle(pitch, Stations[k]);
+            SheetAngles = false;
+            _ready = false;
         }
 
         /// <summary>A section's helix angle over its zero-lift line at x = r/R for a pitch (m per revolution), rad: atan of

@@ -30,7 +30,7 @@ A rotor's thrust and torque SHALL follow blade-element momentum theory on what i
 
 #### Scenario: The trimmed prop is bracketed by the published diameters
 - **WHEN** all three blades are trimmed to 0.9 R and run at 6000, 9000 and 12 000 rpm in still air
-- **THEN** the thrust lies between a 9-inch prop's of the same pitch and the 10-inch table's at each speed, the 9-inch derived for three blades: the table's thrust times APC's published 9x4.5MR over 10x4.5MR at that speed (0.701–0.705) and the blade count's 1.003 in it (`tools/flightbench/handcalc/blade_sheet3.py`); the affinity law's D⁴, 0.656, is the known-wrong
+- **THEN** the thrust lies between a 9-inch prop's of the same pitch and the 10-inch table's at each speed, the 9-inch derived for three blades: the table's thrust times APC's published 9x4.5MR over 10x4.5MR at that speed (0.701–0.705) and the blade count's 1.005 in it (`tools/flightbench/handcalc/blade_sheet3.py`); the affinity law's D⁴, 0.656, is the known-wrong
 
 #### Scenario: A symmetric trim speeds its rotor up
 - **WHEN** the drone hovers 10 s in still air with all three blades of one rotor trimmed by 10 mm, and again with one blade of that rotor trimmed by 10 mm
