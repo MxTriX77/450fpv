@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
 using Fpv450.Sim.Tether;
@@ -34,22 +36,45 @@ namespace Fpv450.Sim.Tests
         }
 
         // "The blades meet a terrain": the tipped landing rolls the drone onto its lower props on the 0° tile and the blades carve
-        // its soil as on the plane (before 2.2 a terrain's ground had no geometry for them: no pass at all), and on a 20° slope. A slowed
-        // blade is counted every step it moves into soil (w27-pilot-flight 1.9d), some hundreds here, and the facet's plane is the plane's to
-        // its rounding, so a step whose soil is a cell or none may fall either way: the counts agree within 2 %, the work within 1.
+        // its soil as on the plane (before 2.2 a terrain's ground had no geometry for them: no pass at all), and on a 20° slope. The facet's plane is the
+        // plane's to its rounding, so the two flights are one, step for step, until a tumble magnifies that: over 6 seeds the first 138 to 310
+        // passes and wading steps, half to nine tenths of the rotors' work, after which their counts may part by half (w27-pilot-flight 1.9d).
         [Test]
         public void OnATerrain_ThePropsStrikeTheGroundAsOnThePlane()
         {
-            StrikeScenarios.TipResult plane = SlopeScenarios.Strike(Drone(), 0), terrain = SlopeScenarios.Strike(Drone(), 0, true);
+            const int shared = 100;
+            foreach (ulong seed in new ulong[] { 0x450F, 2, 3 })
+            {
+                List<(int Step, PropStrikes.PassRecord Pass)> Strikes(bool terrain, out StrikeScenarios.TipResult tip)
+                {
+                    var all = new List<(int, PropStrikes.PassRecord)>();
+                    var step = new List<PropStrikes.PassRecord>();
+                    int k = 0;
+                    FlightWorld world = SlopeScenarios.Site(0, out Double3 at, out _, terrainAtZero: terrain);
+                    tip = StrikeScenarios.TippedLanding(Drone(), world, at, RainLevel.Sunny, SoilScenarios.Table(), false, started: (_, core) => core.Strikes.Record = step, stepped: (_, _) =>
+                    {
+                        k++;
+                        foreach (PropStrikes.PassRecord r in step) all.Add((k, r));
+                        step.Clear();
+                    }, seed: seed);
+                    return all;
+                }
+                List<(int Step, PropStrikes.PassRecord Pass)> plane = Strikes(false, out StrikeScenarios.TipResult flat), terrain = Strikes(true, out StrikeScenarios.TipResult ground);
+                Print($"seed {seed:X}, plane: " + flat.Describe());
+                Print($"seed {seed:X}, 0° terrain: " + ground.Describe());
+                Assert.That(Math.Min(plane.Count, terrain.Count), Is.GreaterThan(shared), "premise: the blades carve both soils");
+                for (int i = 0; i < shared; i++)
+                {
+                    PropStrikes.PassRecord p = plane[i].Pass, q = terrain[i].Pass;
+                    Assert.That((terrain[i].Step, q.Corner, q.Blade, q.Mode), Is.EqualTo((plane[i].Step, p.Corner, p.Blade, p.Mode)), $"seed {seed:X}, strike {i}: when, which blade and how");
+                    Assert.That(q.Work, Is.EqualTo(p.Work).Within(0.01 * p.Work + 1e-6), $"seed {seed:X}, strike {i}: its work, J");
+                }
+                Assert.That(ground.Tunnels + flat.Tunnels, Is.EqualTo(0));
+            }
             StrikeScenarios.TipResult slope = SlopeScenarios.Strike(Drone(), 20);
-            Print("plane: " + plane.Describe());
-            Print("0° terrain: " + terrain.Describe());
             Print("20°: " + slope.Describe());
-            Assert.That(plane.InSoil, Is.GreaterThan(10), "premise: the blades carve the plane's soil");
-            Assert.That(terrain.InSoil, Is.EqualTo(plane.InSoil).Within(2).Percent);
-            Assert.That(terrain.Work, Is.EqualTo(plane.Work).Within(0.01 * plane.Work));
             Assert.That(slope.InSoil, Is.GreaterThan(10), "on the slope too");
-            Assert.That(terrain.Tunnels + slope.Tunnels, Is.EqualTo(0));
+            Assert.That(slope.Tunnels, Is.EqualTo(0));
         }
 
         // "The resting drone holds by its soil and slides past it": disarmed on dry meadow_sod, its skids along the fall line, it
