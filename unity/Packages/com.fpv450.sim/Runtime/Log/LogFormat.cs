@@ -1361,14 +1361,21 @@ namespace Fpv450.Sim.Log
         ///    its own τ (PropStrikes: a carve its whole arc's, longer than a step or not); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
         ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 132 bit for bit. A flight whose blades
         ///    neither break, crush nor bend steps as 132 did.
-        /// 135: a soil's stones strike a blade that gives (w27-pilot-flight 1.9b, docs/reviews/w27-strikes.md section 2, on 133; 134 is the
-        ///    stems' cache's). A stone sits where it is drawn along the blade, by the area the blade sweeps in the soil (a second draw of
+        /// 134: the parts' stems' cache holds every stem the parts can meet before it is next rebuilt (r2-step-speed 2.56, design 18, on 133).
+        ///    Its reach is the scan's own at each step (a part's farthest corner grown by the scan's reach, a disc's rim), and the
+        ///    cache is rebuilt when that has grown, with the travel, by the refresh; its depth takes a stem's half thickness; its slots are 16,384.
+        ///    Model 133's could miss a stem whose top came within its half thickness of the lowest part, a lodged one leaning toward a
+        ///    far corner of the parts, and any past its 4,096th. So what a flight meets no longer hangs on where its cache was rebuilt.
+        ///    The switch is in the header's entry 57 (no format change); ContactSpec.StemsHeld false flies 133 bit for bit, and so does a flight that
+        ///    met no such stem, whatever the switch.
+        /// 135: a soil's stones strike a blade that gives (w27-pilot-flight 1.9b, docs/reviews/w27-strikes.md section 2, on 134).
+        ///    A stone sits where it is drawn along the blade, by the area the blade sweeps in the soil (a second draw of
         ///    soil.stones); it bends the blade no harder than its speed imposes on the section, u·√(EI·ρA), and nicks
         ///    the edge only until the edge has its speed; a bounce takes 2·m·u; a station nicked or worn
-        ///    through severs the blade. To 133 every stone sat at the carve's centroid and struck a blade that did not give, so an 11 mm
+        ///    through severs the blade. To 134 every stone sat at the carve's centroid and struck a blade that did not give, so an 11 mm
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
-        ///    ContactSpec.StoneLaw false flies 133 bit for bit. A flight whose discs meet no stone and wear no station through steps as
-        ///    133 did.
+        ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
+        ///    134 did.
         /// </summary>
         public const int ModelVersion = 135;
 

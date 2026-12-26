@@ -94,6 +94,13 @@ Task ids are the unit ids of the refactor's plan (D-130), so they are not consec
   - **Risk:** bit-identical, or not merged. Two earlier attempts did not pay: read `w16-plants-in-the-air`'s design first
   - **Proof:** measured 2026-12-25: the phase is 38.1 % of the heavy start's mean step and 163 µs of its p99
   - **Waits:** nothing
+- [x] 2.56 [physics-engineer] Close the three places where the parts' stems' cache can miss a stem its parts then meet (design decision 17), so that it is pure by construction: a model step behind `ContactSpec.StemsHeld` (header entry 57). Verify: `StemsHeldTests` fly the same bits with the cache rebuilt every step, at half the refresh, taken 1, 4 and 16 steps late, and 0.05 and 0.3 m wider and lower; on the constructed misses the switch off differs; with it off every golden and pin is as before, and with it on each that moves is audited.
+  - **Outcome:** design decision 18. No golden moves.
+  - **Who:** O · Standard · M
+  - **Files:** `sim/Contact/{PartStems,ContactSpec}.cs`, `sim/Log/{LogHeader,LogFormat}.cs`, `simtests/StemsHeldTests.cs`, the header pins
+  - **Risk:** a model step: a result moves where a contact with a stem was missed
+  - **Proof:** the purity tests with their constructed misses · the goldens' audit · the cost's ratios (design decision 18)
+  - **Waits:** 2.13
 - [ ] 2.51 [physics-engineer] Compute once a step what does not change between the four contact passes (D-179). Verify: every pinned hash equal, base against head; `flightbench --contact-cost 10 5`: the contact phase.
   - **Who:** F · Complex · M
   - **Files:** `sim/Contact/ContactModel.cs` (`Step`, `Forces`)

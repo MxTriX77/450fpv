@@ -84,6 +84,21 @@ The stems' cache SHALL be rebuilt off the step's path only if it is shown to be 
 - **WHEN** the cache cannot be shown to be pure
 - **THEN** no code is merged, and the unit's report names what in the cache feeds a result
 
+### Requirement: The stems' cache holds every stem its parts can meet
+The cache of the stems the drone's parts push SHALL hold every stem the step could make active from any pose the drone can come to before the cache is next rebuilt: at any attitude, with a blade at rest, with the stem's own half thickness, and wherever its state leans it. Its slots SHALL hold the densest cells of every map we ship. Where and when it was rebuilt SHALL then change no bit of a flight. A switch SHALL fly the cache before it, and the header SHALL record which was flown.
+
+#### Scenario: Moved, late or wider, the same bits
+- **WHEN** a flight through stems is flown with the cache rebuilt every step, at half the refresh, taken 1, 4 and 16 steps after the pose it was built for, and made 0.05 m and 0.3 m wider and lower
+- **THEN** every step's record, every group's push and the count of active stems are the same bits as built
+
+#### Scenario: The stems missed before are met
+- **WHEN** a stem's top comes within its half thickness of the lowest part just before a rebuild, a lodged stem leans toward a far corner of the parts (level, rolled, pitched or turning), or the drone is let go into the farmland's densest cell
+- **THEN** the flight is the same bits however the cache is moved, and it differs with the switch off
+
+#### Scenario: No map fills it
+- **WHEN** the stems of every shipped map's densest cells are counted within the widest reach the drone's parts can have
+- **THEN** they are fewer than the cache's slots by six times the root of their number
+
 ### Requirement: A stem asks only the parts near it
 A stem's link SHALL be tested against the drone's parts through an index that changes no result. The link's bounds SHALL be taken once a link, and a grid over the parts' masses SHALL give the masses of the link's own cells, asked in the masses' order and taken again whenever a part moves the link. With the index off, every mass SHALL be asked as before, and the two SHALL give the same bits at every step. No mass whose bounds a link meets SHALL be missing from the index's answer for that link.
 
