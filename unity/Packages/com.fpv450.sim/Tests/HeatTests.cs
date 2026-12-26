@@ -532,10 +532,10 @@ namespace Fpv450.Sim.Tests
         // Motors that heat, short and fail on the flown laws, recorded and replayed headless: the ESC's firmware (1.6a, 1.9e), the groove
         // (1.6d) and the gap's dust (1.11a) at its own shares. The pilot's case at full throttle on crater spoil, the drone on its back with
         // its rotors turning as a crash leaves them. Every step replays bit for bit and allocates nothing. It lies 6° off flat, on its payload,
-        // which holds all four props clear, and 56 s of full throttle heat its motors: fl's coil shorts at 44.9 s and it fails at 46.1 s, rl at
-        // 52.6 and 52.8 s; the drone then rolls over and its other props cut grooves in the spoil and take its dust. Tipped 24°, as to model
-        // 137, the measured blades stop or lose their rotors in the spoil 25 times in 30 s and no motor heats: none passes 90 °C in 56 s on
-        // spoil or the dirt track at sticks 0.8 and 1.0 over 4 seeds. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
+        // which holds all four props clear, and 56 s of full throttle heat its motors: fl's coil shorts at 44.9 s and it fails at 46.1 s, rl's
+        // shorts at 55.7 s; the drone then rolls over and its other props cut grooves in the spoil and take its dust. Tipped 24°, as to model
+        // 137, whether a motor heats turns on the seed, on this blade as on 137's: at full throttle on spoil one seed of three fails a motor
+        // inside 45 s on each, and not the same seed. So the flat lie is the one held here. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
