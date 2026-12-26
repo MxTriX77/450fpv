@@ -1396,7 +1396,7 @@ namespace Fpv450.Sim.Log
         ///    no more than the blade's solid holds, and a carve that stops short of a break, in any softer face, stays owed. Logged as
         ///    ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
         ///    without them, and both false fly model 136 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
-        ///    rest in one, or any rotor's tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
+        ///    rest in one, any rotor is stopped on a hard face, or its tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
         /// </summary>
         public const int ModelVersion = 137;
 
