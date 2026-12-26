@@ -73,7 +73,7 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: A turning rotor mills its groove
 - **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
-- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), with 6.61 J of fling a millimetre at the hover's speed, and the rotor keeps turning: by hand at 5,116 rpm and 55.0 A as it passes 20 mm, its soil taken pass by pass, within 10 %. The 10 % is a motor's drawn spread: seed 1's front-left motor winds 106–108 mΩ against the table's 96. A first pass in uncut soil 20 mm deep carves its blade's solid there, 4.72 cm³. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 130)
+- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), with 6.61 J of fling a millimetre at the hover's speed, and the rotor keeps turning: by hand at 5,116 rpm and 55.0 A as it passes 20 mm, its soil taken pass by pass (and along each blade's way under 4,000 rpm), within 10 %. The 10 % is a motor's drawn spread: seed 1's front-left motor winds 106–108 mΩ against the table's 96. A first pass in uncut soil 20 mm deep carves its blade's solid there, 4.72 cm³. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 130)
 
 #### Scenario: A disc that tilts pays for its wedge once
 - **WHEN** a rotor held at 7,768 rpm 20 mm deep in dry crust is rolled over the face, or turned about the meeting direction, by 0.1 rad at 1 rad/s, and another is rocked ±0.05 rad in its slot
@@ -187,11 +187,23 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
-Above the rest speed a blade that stands inside a face's region SHALL take its pass in the step the face comes past it by more than its frontal height (a station's span on a hard face), and a resting pair that begins in overlap SHALL begin with that overlap as its slack (the note's section 7).
+Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come five steps apart or more, a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span since its last pass there SHALL take its pass where it stands. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
 
 #### Scenario: A slow blade lowered into the ground
-- **WHEN** a rotor braking from 50 to 7 rad/s is lowered into dry crust at 2 m/s
-- **THEN** no blade is deeper in uncarved soil than its frontal height at any step, and the first step under the rest speed raises no force over the step before's. On the groove's model a blade is carried 34 to 73 mm in unmet, which is the known-wrong
+- **WHEN** a rotor braking from 50 rad/s to rest, through the rest speed of 8.53, is lowered into dry crust at 2 m/s, from 16 phases of its blades
+- **THEN** no blade is deeper in uncarved soil than its frontal height at any step; the soil cut is what the blades' outlines swept, within 5 %; the rotor and the body pay for it; and the blades come to rest with no force stored. Without the rule a blade is carried up to 77 mm in unmet, which is the known-wrong
+
+#### Scenario: A slow blade lowered onto asphalt
+- **WHEN** the same rotor is lowered onto asphalt
+- **THEN** no tip is deeper past it than a station's span, 2.86 mm, at any step it turns, and the blades come to rest on no spring but that step's own way. Without the rule a tip is carried 64 mm in and comes to rest on 20 kN, which is the known-wrong
+
+#### Scenario: A rotor thrown loose from its dent
+- **WHEN** a stopped blade is pressed 40 mm into dry crust and its rotor is then turned at 40 rad/s for 5 steps
+- **THEN** it carves the soil it turns into, 3.4 cm³ by hand within 10 %, and not the 2.3 cm³ it lay in. Without the dent in the groove its next pass takes a whole first pass's 18.4 cm³, which is the known-wrong
+
+#### Scenario: A touch and a held break
+- **WHEN** a hover-speed rotor's tip is slid along dry crust 1 pm to 2 mm deep, and one 20 mm deep has a station worn to a fifth of its chord
+- **THEN** no touch carves more than its blade's own solid under the face, and its push is under (p + ρ·u²)·h·d; and the pass that stops the rotor short of breaking the thin blade leaves the rest of its crush owed, as a sound blade's does. A cell counted whole asks 2 kN of a tip 1 nm deep, and a held break that owes nothing lets the blade go, which are the known-wrongs
 
 ### Requirement: A stopped blade bears along its span as a column
 The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).

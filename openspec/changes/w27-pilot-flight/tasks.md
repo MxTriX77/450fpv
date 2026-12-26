@@ -109,8 +109,16 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - The bend only within the flap's break force; past it the fold, the break by the face's force, or the crush with its friction on the section under crush.
     - **Files:** `Contact/PropStrikes.cs` (`Pass`'s hard face past the tip), `Contact/ContactSpec.cs`, `Log/LogHeader.cs` (tag 53), `Tests/WallTests.cs` (new), `Tests/PropDamageTests.cs` and `Tests/StrikeTests.cs` (one test each).
     - **Proof:** `PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace` off known-red; `StrikeTests.TheDroneFliesOnAfterAWallTouch` off known-red with whichever of 1.9c and 1.9e lands second, its note corrected by the first; `fb --strike-one wall 10 1` and `--strike-rates` before and after.
-  - [ ] **1.9d [physics-engineer] A blade meets a face that comes to it.** After 1.6c, 1.6d and 1.9a. Runs beside 1.9b, 1.9c and 1.9e.
+  - [x] **1.9d [physics-engineer] A blade meets a face that comes to it.** After 1.6c, 1.6d and 1.9a. Runs beside 1.9b, 1.9c and 1.9e.
     - Above the rest speed a blade standing inside a face's region takes its pass in the step the face comes past it; a resting pair that begins in overlap begins with it as slack.
+    - **Outcome** (model 137, format 79 unmoved, no tag; the known-wrongs `ContactSpec.BladeEntry` and `GrooveEnds`, last in the contacts entry, both off the line's bit for bit):
+      - the law as built is in the note's section 7. A whole pass a step pays for the arc before and behind a standing blade, so on a rotor under 4,000 rpm a blade in soil pays its pass step by step, for the soil it moves into; no frontal height is waited for, since in its own slot that is nothing;
+      - `EntryTests`, from 16 phases at 2 m/s: 0.5 mm of a turning blade in uncut soil at the most (the known-wrong 77 mm); 2.7 mm of a tip past asphalt (64 mm), and no spring at rest but that step's own (20 kN);
+      - the dent is cut out of the groove, one blade alone, which `GrooveMemory` could not do: a dent recorded as a pass would have freed the whole segment round it;
+      - the groove's sliver was the lattice's: a cell counted whole however shallow the blade. A touch is held to its blade's own solid, and 1.9a's floor on the hub's time then bounds nothing over a millinewton. It stays;
+      - a carve stopped short of a break stays a carve and owes its rest; the line logged a crush and let the blade go;
+      - moved with it, each by its hand: a rotor stopped by soil under 4,000 rpm digs deeper (at 1 m/s 46 mm, by hand 41.3 to 56.4; by whole passes 18.3 to 35.2). Three tests that stopped a 50 rad/s rotor by a pass now stop a 4,300 rpm one.
+      - **Not built,** with their numbers in the note's section 11: a held rotor's other blades, a slow blade on a rod or a wire inside the rim, a blade pressed steeply on a rigid face (its pair reads 2.3 mm at 6.6 mm in: 1.9f's).
     - **Files:** `Contact/PropStrikes.cs` (`Apply`'s loop, the groove's state), `Contact/ContactModel.cs`, `Tests/EntryTests.cs` (new).
     - **Proof:** `EntryTests`; a hover-speed rotor's flight the line's bit for bit; the tumble's goldens audited.
   - [x] **1.9e [physics-engineer] The ESC catches or loses a rotor.** After 1.6a. Runs beside every other unit.
