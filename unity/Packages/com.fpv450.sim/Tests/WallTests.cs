@@ -18,7 +18,8 @@ namespace Fpv450.Sim.Tests
         static readonly Double3 Out = new Double3(-Math.Sqrt(0.5), 0, Math.Sqrt(0.5)), Up = new Double3(0, 1, 0);
 
         static readonly DroneSpec Spec = RepositoryDrone.Spec();
-        static readonly ContactShape Disc = Array.Find(Spec.BuildContacts(Spec.Nominal, new MaterialRow[0], 0).Shapes, s => s.Role == ContactRole.Disc && s.Corner == fl);
+        static readonly ContactSpec Contacts = Spec.BuildContacts(Spec.Nominal, new MaterialRow[0], 0);
+        static readonly ContactShape Disc = Array.Find(Contacts.Shapes, s => s.Role == ContactRole.Disc && s.Corner == fl);
         static readonly double Root = (Spec.Blade.Stations[0] - 0.5 * Spec.Blade.Span) * R;
         static readonly double Friction = Array.Find(ContactScenarios.RepositoryMaterials(out _), m => m.Name == "masonry").KineticFriction;
 
@@ -26,7 +27,7 @@ namespace Fpv450.Sim.Tests
         // outside it, upright and tilted, met at the hover's speed and a crawl. What the pass gives the drone is what it took from the rotor:
         // its drag is at most the rotor's lost momentum over the radius the face's force acts at, never under the root's 12.7 mm (the tip's
         // for a blade that slides over the face), its push along the face's normal at most the one whose friction there is that momentum,
-        // and it turns the drone about the rotor's axis by nothing. The known-wrong, model 133's (ContactSpec.StrikeLever off), takes the
+        // and it turns the drone about the rotor's axis by nothing. The known-wrong, model 135's (ContactSpec.StrikeLever off), takes the
         // meeting's own radius: 0.09 mm from the axis one pass pushes the drone over 50 N·s.
         [Test]
         public void AFacesPushIsTheRotorsMomentumOverItsOwnLever()
@@ -71,9 +72,43 @@ namespace Fpv450.Sim.Tests
             Assert.That(worst, Is.GreaterThan(50), "the known-wrong takes the meeting's own lever");
         }
 
+        // The shaft takes a slide's load where the tip is, as the drone does: a blade that slides over a face 14 mm from the axis at sin β 0.995 has
+        // it 86 mm out on the arc's mean, sin α/α of r_tip. By hand the moment at the upper bearing is the lever's and that arm's, M = (l·ŷ + r) ×
+        // F, and the bearings share it over their spacing s, M/s below and −F − M/s above; their ratio is the point's alone. (With a
+        // bearing's rating of a micronewton every load leaves its peak.) The known-wrong puts the load at the meeting point.
+        [Test]
+        public void TheShaftTakesASlidesLoadAtItsTip()
+        {
+            (PropStrikes.PassRecord p, StrikeScenarios.Rig rig) = First(0.995, 0.014 * Math.Sqrt(1 - 0.995 * 0.995) + Disc.HalfThickness * 0.995, 7768, c =>
+            {
+                c.Motors = Array.ConvertAll(c.Motors, m => m); // the test's own
+                MotorInternals m = c.Motors[fl];
+                m.BearingStaticRating = 1e-6;
+                c.Motors[fl] = m;
+            });
+            MotorShaft shaft = rig.Core.Contacts.Shafts;
+            double tip = p.TipBefore * R, half = Math.Acos(p.Radius / tip);
+            Double3 meeting = p.Point - rig.Now.Position - Disc.A, mean = meeting + Out * (tip * Math.Sin(half) / half - p.Radius);
+            double Ratio(Double3 at)
+            {
+                Double3 m = Double3.Cross(Up * shaft.Lever(fl) + at, p.Impulse), f = p.Impulse;
+                Double3 below = Double3.Cross(new Double3(m.X, 0, m.Z), Up) * (1 / shaft.Spacing(fl));
+                return below.Length() / (new Double3(-f.X, 0, -f.Z) - below).Length();
+            }
+            double flown = shaft.PeakLower(fl) / shaft.PeakUpper(fl);
+            TestContext.Out.WriteLine($"{StrikeScenarios.Line(p)}: below over above {flown:F6}, by hand {Ratio(mean):F6} at {(Double3.Dot(mean, Out)) * 1e3:F1} mm, {Ratio(meeting):F6} at the meeting's {Double3.Dot(meeting, Out) * 1e3:F1} mm; the lower bearing {shaft.PeakLower(fl):F3} N");
+            Clauses.All(c =>
+            {
+                c.That(Slid(p), Is.True, "it slides over the face");
+                c.That(shaft.PeakLower(fl), Is.GreaterThan(0), "the shaft is loaded");
+                c.That(flown, Is.EqualTo(Ratio(mean)).Within(1e-6).Percent, "the bearings' shares, by the tip's place");
+                c.That(Math.Abs(Ratio(meeting) / Ratio(mean) - 1), Is.GreaterThan(0.05), "the meeting point's are others");
+            });
+        }
+
         // "A blade bends over a face only within its flap": at 7,768 rpm it flaps over a face of sin β 0.05, 0.07, 0.20, 0.50 and 1 with its tip up to
         // 1.0, 1.4, 4.1, 10.2 and 20.4 mm past it, where the flap's force is the one that breaks a station (31.9 N); 7 % past each the
-        // face stops it. The known-wrong, model 133's (ContactSpec.WallFold off), bends over three times the bite.
+        // face stops it. The known-wrong, model 135's (ContactSpec.WallFold off), bends over three times the bite.
         [TestCase(0.05, 1.0)]
         [TestCase(0.07, 1.4)]
         [TestCase(0.20, 4.1)]
@@ -229,7 +264,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // The drone into the wall at 10 m/s: no pass at a hard face past a blade's tip gives it more than the rotor lost: by the drag's
-        // moment and the push's friction's, at the radius the face's force acts at. On model 133 the first passes push it 10 times that.
+        // moment and the push's friction's, at the radius the face's force acts at. On model 135 the first passes push it over 10 times that.
         [Test]
         public void AFlownWallGivesNoMoreThanItsRotorsHad()
         {
@@ -291,9 +326,13 @@ namespace Fpv450.Sim.Tests
             return p;
         }
 
-        // Whether a pass slid over its face: its load is then a slap's, a quarter of the tip's flap period long.
-        static bool Slid(in PropStrikes.PassRecord p) =>
-            Math.Abs(p.LoadTime - Math.PI / (2 * Math.Sqrt(4 * Math.PI * Math.PI * 150 * 150 + 0.193 * p.SpeedBefore * p.SpeedBefore))) < 1e-12;
+        // Whether a pass slid over its face: its load is then a slap's, a quarter of the tip's flap period long at its speed, √(ω₀² + (K_s − 1)·Ω²)
+        // (the flap's frequency and Southwell's factor the contacts', as the hand's FLAP_HZ and SOUTHWELL).
+        static bool Slid(in PropStrikes.PassRecord p)
+        {
+            double w0 = 2 * Math.PI * Contacts.FlapFrequency;
+            return Math.Abs(p.LoadTime - Math.PI / (2 * Math.Sqrt(w0 * w0 + (Contacts.FlapSouthwell - 1) * p.SpeedBefore * p.SpeedBefore))) < 1e-12;
+        }
 
         // The first pass of fl's blades at a masonry face tilted sin β to its disc whose plane lies off m from the hub along its
         // own normal, the blades cut to tip (r/R) first and every blade at the table's strength; and the rig.
