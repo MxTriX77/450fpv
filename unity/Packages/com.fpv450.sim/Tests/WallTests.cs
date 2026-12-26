@@ -116,6 +116,7 @@ namespace Fpv450.Sim.Tests
         [TestCase(7768, 1.0, 1.0, 17.06, 1.38, 0.0244, 97)]
         [TestCase(4516, 0.3, 0.91, 1.65, 3.24, 0.1082, 80)]
         [TestCase(7768, 0.3, 0.91, 0.96, 3.24, 0.0629, 94)]
+        [TestCase(7768, 0.5, 0.91, 2.08, 5.07, 0.0985, 90)] // its rub held to what winds the blade up to its strength
         public void AShallowBiteIsRiddenOver(double rpm, double bite, double cut, double growth, double work, double push, double speed)
         {
             double tip = cut < 1 ? Spec.Blade.Stations[35] + 0.5 * Spec.Blade.Span : 1, tilt = cut < 1 ? 0.002 : 0.01;

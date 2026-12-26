@@ -581,7 +581,7 @@ def wall(ff1, long_runs):
             print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {growth:6.2f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {work:7.2f} {given:9.3f} {after * 100:10.0f} %")
     print("  a shallow bite past the flap (0.2 mm at sin β 0.01; the cut blade at 0.002): the blade gives by its own length, or bows, and rides over the face whole:")
     cut = XS[35] + SPAN / 2                             # a blade cut at 114 mm by an earlier pass
-    for rpm, p, tip in ((4516, 0.0003, 1.0), (4516, 0.001, 1.0), (4516, 0.002, 1.0), (7768, 0.001, 1.0), (4516, 0.0003, cut), (7768, 0.0003, cut)):
+    for rpm, p, tip in ((4516, 0.0003, 1.0), (4516, 0.001, 1.0), (4516, 0.002, 1.0), (7768, 0.001, 1.0), (4516, 0.0003, cut), (7768, 0.0003, cut), (7768, 0.0005, cut)):
         omega = rpm / RPM
         energy = 0.5 * J_ROTOR * omega * omega
         new, work, mode, force, given, *_, growth = crush_pass(tip, tip * RADIUS - p, omega, 0.01 if tip == 1 else 0.002, energy)

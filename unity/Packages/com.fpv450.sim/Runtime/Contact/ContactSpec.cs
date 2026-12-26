@@ -392,8 +392,8 @@ namespace Fpv450.Sim.Contact
         public bool StrikeLever = true;
 
         /// <summary>
-        /// A wall stops a blade that cannot flap over it, and folds, breaks or crushes it back (w27-pilot-flight 1.9c, docs/reviews/
-        /// w27-strikes.md sections 3.2 and 3.3, PropStrikes.Pass). On for every flight; off only for the known-wrong and the kept audits
+        /// A wall stops a blade that cannot flap over it, and folds, breaks or crushes it back, or lets a shallow bite slide by (w27-pilot-flight
+        /// 1.9c, docs/reviews/w27-strikes.md sections 3.2 and 3.3, PropStrikes.Pass). On for every flight; off only for the known-wrong and the kept audits
         /// against model 133, where a blade flapped over a face however far that swung it, so a wall met edge-on chipped a station off
         /// its tip a pass, and a blade crushed back paid the face's whole friction over the tip's whole arc. In the header's wall entry.
         /// </summary>
