@@ -1,8 +1,11 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
 using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
@@ -169,6 +172,191 @@ namespace Fpv450.Sim.Tests
             events.Clear();
             ShaftScenarios.HubHit(core, 0, 0.9 * times, events);
             Assert.That(events.Count, Is.Zero, "a lighter hit adds no dent");
+        }
+
+        // w27-pilot-flight 1.10c, "A short blow on the hub". Every literal below is printed by tools/flightbench/handcalc/w27_shaft.py. The
+        // known-wrong, model 136's (ContactSpec.ShaftBlow off), reads a pass's mean force as a load held on the hub.
+        static FlightCore Rig(bool blow = true)
+        {
+            FlightSetup s = ShaftScenarios.Setup(Spec, 1);
+            s.Contacts.ShaftBlow = blow;
+            return new FlightCore(s);
+        }
+
+        // The hub on its shaft: 697.28 µs a swing, 3.5254 times that once the shaft yields.
+        [Test]
+        public void TheHubRocksOnItsShaft()
+        {
+            MotorShaft s = Rig().Contacts.Shafts;
+            for (int c = 0; c < 4; c++)
+            {
+                Assert.That(s.Period(c), Is.EqualTo(697.28e-6).Within(1e-8), "T = 2π·√(I_b·(l + s)/3EI)");
+                Assert.That(1 / s.Swing(c), Is.EqualTo(3.5254).Within(1e-4), "√(1 + k_θ/k_φ)");
+            }
+        }
+
+        // The peak response to a half sine, over its peak held, from a tenth of the period to ten: 4·τ/T for a short pulse, 1 for a
+        // long one, 1.7685 at most; continuous where its form changes (½ and 1½ of the period).
+        [TestCase(0.1, 0.396274)]
+        [TestCase(0.25, 0.942809)]
+        [TestCase(0.5, 1.570796)]
+        [TestCase(1.0, 1.732051)]
+        [TestCase(2.5, 1.082532)]
+        [TestCase(10.0, 1.049688)]
+        public void TheHubAnswersAPulseByItsTime(double ratio, double response) =>
+            Assert.That(MotorShaft.Response(ratio), Is.EqualTo(response).Within(1e-6));
+
+        [Test]
+        public void TheResponseMeetsBothItsLimits()
+        {
+            Assert.That(MotorShaft.Response(1e-4) / 4e-4, Is.EqualTo(1).Within(1e-6), "a short pulse is its impulse");
+            Assert.That(MotorShaft.Response(1000), Is.EqualTo(1).Within(1e-3), "a long one its force");
+            foreach (double seam in new[] { 0.5, 1.5 })
+                Assert.That(MotorShaft.Response(seam - 1e-9), Is.EqualTo(MotorShaft.Response(seam)).Within(1e-8), $"at {seam} of the period");
+            double most = 0, before = MotorShaft.Response(1e-4);
+            for (int k = 2; k <= 200000; k++)
+            {
+                double now = MotorShaft.Response(k * 1e-4);
+                Assert.That(Math.Abs(now - before), Is.LessThan(5e-4), $"no jump at {k * 1e-4}");
+                most = Math.Max(most, now);
+                before = now;
+            }
+            Assert.That(most, Is.EqualTo(1.7685).Within(1e-4));
+        }
+
+        // 0.06 N·s in 10 µs, a stub's pass against a wall: the shaft takes 8.6489 N·m, 0.587 of its yield, and keeps whole and
+        // straight; the bearings take 1261.3 and 720.7 N and dent 3.3164 and 1.0829 µm. The known-wrong puts 96 N·m on it and breaks it.
+        [Test]
+        public void AShortBlowLeavesTheShaftStraight()
+        {
+            var events = new StepEvents(16);
+            FlightCore core = Rig();
+            ShaftScenarios.HubBlow(core, 0, 0.06, 10e-6, events);
+            MotorShaft s = core.Contacts.Shafts;
+            Assert.That(s.Broken(0), Is.False);
+            Assert.That(s.Bend(0), Is.Zero);
+            Assert.That(s.PeakUpper(0), Is.EqualTo(1261.3).Within(0.1));
+            Assert.That(s.PeakLower(0), Is.EqualTo(720.7).Within(0.1));
+            Assert.That(s.PeakLower(0) * s.Spacing(0), Is.EqualTo(8.6489).Within(1e-3), "the shaft's peak moment");
+            Assert.That(s.DentUpper(0) * 1e6, Is.EqualTo(3.3164).Within(1e-3));
+            Assert.That(s.DentLower(0) * 1e6, Is.EqualTo(1.0829).Within(1e-3));
+            Assert.That(events.Count, Is.EqualTo(2), "two dents and no more");
+            FlightCore wrong = Rig(false);
+            ShaftScenarios.HubBlow(wrong, 0, 0.06, 10e-6, events);
+            Assert.That(wrong.Contacts.Shafts.Broken(0), Is.True, "held, its mean force breaks the shaft: it fails");
+        }
+
+        // The least blow that bends the shaft and that breaks it. In 10 µs, an impulse to the hub: 0.10216 N·s bends it; past that the
+        // hinge takes the blow's work, so half way to the break it turns 0.115340 rad (its elastic peak read as a held load would turn it 0.726),
+        // the same blow again turns the hardened hinge on to 0.196135, and it breaks from 0.68168 (held, model 136's, from 0.01953). Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
+        // impulse that breaks it held (0.87891, model 136's), so a stop of 2.3 N·s breaks it as it did.
+        [TestCase(10e-6, 0.10216, 0.68168)]
+        [TestCase(450e-6, 0.15298, 0.71213)]
+        public void ABlowBendsAndBreaksTheShaftByItsImpulse(double time, double bends, double breaks)
+        {
+            (double Bend, bool Broken) Hit(double impulse, bool blow = true, int times = 1)
+            {
+                FlightCore core = Rig(blow);
+                for (int k = 0; k < times; k++) ShaftScenarios.HubBlow(core, 0, impulse, time, new StepEvents(16));
+                return (core.Contacts.Shafts.Bend(0), core.Contacts.Shafts.Broken(0));
+            }
+            Assert.That(Hit(0.999 * bends), Is.EqualTo((0.0, false)), "short of its yield");
+            Assert.That(Hit(1.001 * bends).Bend, Is.GreaterThan(0).And.LessThan(2e-4), "the bend begins from none");
+            Assert.That(Hit(0.999 * breaks).Broken, Is.False, "bent, and whole");
+            Assert.That(Hit(1.001 * breaks).Broken, Is.True);
+            if (time < 1e-4)
+            {
+                Assert.That(Hit((bends + breaks) / 2).Bend, Is.EqualTo(0.115340).Within(1e-4), "the hinge takes the blow's work");
+                Assert.That(Hit((bends + breaks) / 2, times: 2).Bend, Is.EqualTo(0.196135).Within(1e-4), "from where the last blow left it");
+                Assert.That(Hit(0.999 * 0.01953, false).Broken, Is.False, "model 136's break in 10 µs");
+                Assert.That(Hit(1.001 * 0.01953, false).Broken, Is.True, "a thirty-fifth of the blow's");
+            }
+            else
+            {
+                Assert.That(Hit(0.999 * 0.87891, false).Broken, Is.False, "model 136's break");
+                Assert.That(Hit(1.001 * 0.87891, false).Broken, Is.True);
+                Assert.That(Hit(2.3).Broken && Hit(2.3, false).Broken, Is.True, "a rotor stopped dead breaks it on both");
+            }
+        }
+
+        // What a pass says of its force bounds the pulse and not its impulse: 0.3 N·s in 0.1 ms whose pass pushes at most 3 kN lasts
+        // 157.1 µs and puts 18.6330 N·m on the shaft (18.6773 unheld; held to its force and its time, a third of it lost, 16.1121).
+        // And a stop's drag, a stub 20 mm out whose rotor loses P·r, reaches the hub whole: its moment is the same blow's on the hub.
+        [Test]
+        public void ABlowKeepsItsImpulse()
+        {
+            double Moment(MotorShaft s) => s.PeakLower(0) * s.Spacing(0);
+            FlightCore held = Rig(), hub = Rig(), stub = Rig();
+            ShaftScenarios.HubBlow(held, 0, 0.3, 1e-4, new StepEvents(16), 3000);
+            Assert.That(Moment(held.Contacts.Shafts), Is.EqualTo(18.6330).Within(1e-3), "at its peak force for longer");
+            ShaftScenarios.HubBlow(hub, 0, 0.3, 1e-4, new StepEvents(16));
+            Assert.That(Moment(hub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3));
+            const double r = 0.020;
+            stub.Contacts.Shafts.Strike(0, stub.Propulsion.Hub(0) + new Double3(0, 0, r), new Double3(0.3, 0, 0), 1e-4, 0, 0.3 * r, stub.State.RotorAngle[0],
+                stub.State.RotorSpeed[0], new StepEvents(16), default);
+            Assert.That(Moment(stub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3), "the drag that stops a rotor passes its hub");
+        }
+
+        // The header's entry 59 carries the switch, and a log without the entry flew model 136's held load or older: it reads as off.
+        [Test]
+        public void TheHeaderCarriesTheBlow()
+        {
+            FlightSetup setup = ShaftScenarios.Setup(Spec, 1);
+            var core = new FlightCore(setup);
+            foreach (bool on in new[] { true, false })
+            {
+                setup.Contacts.ShaftBlow = on;
+                byte[] log = LogHeader.For(setup, core).Encode(), older = Without(log, 59);
+                Assert.That(older.Length, Is.EqualTo(log.Length - 8), "the entry's tag, its length and two bytes");
+                Assert.That(LogHeader.Read(new MemoryStream(log)).Contacts.ShaftBlow, Is.EqualTo(on));
+                Assert.That(LogHeader.Read(new MemoryStream(older)).Contacts.ShaftBlow, Is.False, "a log without the entry");
+            }
+        }
+
+        // A header's bytes without one entry (each a u16 tag, a u32 length and its bytes after the prologue, which holds their length).
+        static byte[] Without(byte[] file, int tag)
+        {
+            int at = LogHeader.PrologueSize;
+            while (BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at)) != tag) at += 6 + (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 2));
+            int size = 6 + (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 2));
+            var cut = new byte[file.Length - size];
+            Array.Copy(file, cut, at);
+            Array.Copy(file, at + size, cut, at, cut.Length - at);
+            BinaryPrimitives.WriteUInt32LittleEndian(cut.AsSpan(12), (uint)(cut.Length - LogHeader.PrologueSize));
+            return cut;
+        }
+
+        // "A hard wall hit", on 12 of its seeds (StrikeScenarios.HardHit): a prop lost to a pass is lost to 0.68 N·s or more, the hand's least
+        // breaking blow (over 100 seeds the least is 1.16). The known-wrong loses props to stubs' passes of 0.04 to 0.07 N·s.
+        // A stub the wall stops dead still breaks its shaft, about 2.3 N·s, until the hub gives way to a wall (1.10d; w27-shaft.md section 6).
+        [Test]
+        public void NoPropIsLostToAShortPass()
+        {
+            DroneSpec skids = SkidsDrone.Spec();
+            foreach (bool blow in new[] { true, false })
+            {
+                var least = new double[12];
+                System.Threading.Tasks.Parallel.For(0, least.Length, k =>
+                {
+                    double by = double.PositiveInfinity;
+                    StrikeScenarios.HardHit(skids, 0x450F + (ulong)k, s => s.Contacts.ShaftBlow = blow, (setup, core) => core.Strikes.Record = new List<PropStrikes.PassRecord>(), (core, stick) =>
+                    {
+                        for (int i = 0; i < core.Events.Count; i++)
+                        {
+                            if (core.Events[i].Kind != EventKind.PropLost) continue;
+                            double pass = 0;
+                            foreach (PropStrikes.PassRecord p in core.Strikes.Record)
+                                if (p.Corner == (core.Events[i].Index & 15)) pass = Math.Max(pass, p.Impulse.Length());
+                            if (pass > 0) by = Math.Min(by, pass); // else a contact's load broke it
+                        }
+                        core.Strikes.Record.Clear();
+                    });
+                    least[k] = by;
+                });
+                TestContext.Out.WriteLine((blow ? "" : "the known-wrong: ") + "the least pass that lost a prop, N·s: " + string.Join(" ", Array.ConvertAll(least, x => double.IsInfinity(x) ? "none" : $"{x:F3}")));
+                if (blow) Assert.That(Array.TrueForAll(least, x => x >= 0.68), Is.True, "no prop is lost to a pass under the least breaking blow");
+                else Assert.That(Array.Exists(least, x => x < 0.1), Is.True, "held, a short pass breaks a shaft: it fails");
+            }
         }
 
         // "A brinelled bearing", flown: the lead prop driven at 2 m/s until its rim is 4 mm into a steel face (StrikeTests' graze, deeper and
