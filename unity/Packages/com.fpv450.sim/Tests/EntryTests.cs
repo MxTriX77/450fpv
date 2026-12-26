@@ -148,16 +148,16 @@ namespace Fpv450.Sim.Tests
 
             double Own(int b) => Rig.Core.Propulsion.Rotor(fl).Blade(b).TipRadius * R;
 
-            // A blade at rest pressed on its tip at an angle a from the face's normal, by hand: a cantilever from the hub, bent across its section by
-            // sin a and pressed along its span by cos a, in series with its motor's mount, N/m.
-            double Spring(double a)
+            // A blade own long (m) at rest pressed on its tip at an angle a from the face's normal, by hand: a cantilever from the hub, bent across its
+            // section by sin a and pressed along its span by cos a, in series with its motor's mount, N/m.
+            double Spring(double a, double own)
             {
                 PropBlade b = _spec.Blade;
                 ContactSpec c = OnTheRig("asphalt", 0).Contacts;
-                double flat = 0, edge = 0, axial = 0, theta = b.SectionAngle[b.Stations.Length - 1];
-                for (int k = 0; k < b.Stations.Length - 1; k++)
+                double flat = 0, edge = 0, axial = 0, theta = b.SectionAngle[Station(own)];
+                for (int k = 0; k < Station(own); k++)
                 {
-                    double arm = _tip - b.Stations[k] * R, dx = b.Span * R, ch = b.Chord[k], th = b.Thickness[k], e = b.FlexuralModulus;
+                    double arm = own - b.Stations[k] * R, dx = b.Span * R, ch = b.Chord[k], th = b.Thickness[k], e = b.FlexuralModulus;
                     flat += arm * arm * dx / (c.SectionForm * e * ch * th * th * th / 12);
                     edge += arm * arm * dx / (c.SectionForm * e * th * ch * ch * ch / 12);
                     axial += dx / (e * b.Fill[k] * ch * th);
@@ -215,7 +215,7 @@ namespace Fpv450.Sim.Tests
                     {
                         (double tip, double corner, double angle) = In(b);
                         RestTip = Math.Max(RestTip, tip);
-                        if (corner > 0) RestHand += corner * Spring(angle);
+                        RestHand += (Math.Max(0, corner) + Math.Max(0, 2 * tip - corner)) * Spring(angle, Own(b)); // both edges of its square end bear
                     }
                     probe = Rig.Now;
                     probe.Velocity = default;
