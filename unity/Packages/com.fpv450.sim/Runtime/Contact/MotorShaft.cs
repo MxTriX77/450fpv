@@ -28,6 +28,16 @@ namespace Fpv450.Sim.Contact
     ///   the bell's ω²·m_b·l_b·u at its centre, at the rotor's angle, summed with the step's contacts (a root break's 300 N at
     ///   hover: R₁ = 2.33·F, 700 N against C0r 276 N). A prop's factory unbalance (MotorAsymmetry, under 0.2 N at hover) is left
     ///   out: three orders under C0r, and its fatigue life centuries.
+    /// - The blow (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md; ContactSpec.ShaftBlow): a pass lasts 5–500 µs and the hub rocks
+    ///   on its shaft in T = 2π·√(I_b/k_θ), 0.70 ms: k_θ = 3EI/(l + s) the shaft's over its two bearings, I_b the bell's inertia about the
+    ///   upper one with the prop's hub's (derived; the blades, the bearings' and the mount's give left out, which would all lower the
+    ///   peak). So the pass is a half-sine pulse of its impulse P, at its peak π/2 of its mean and at most the pass's own peak
+    ///   force, which then lasts longer. The shaft's peak moment, and the bearings' loads with it, is Response(τ/T) of that
+    ///   force's own: P·l·2π/T for a short blow, the force's own for a long one, up to 1.77 of it between (derived, undamped,
+    ///   the hub at rest before each pass: assumed). Past the yield the hinge takes the blow's work and swings softer, T·√(1 + k_θ/k_φ):
+    ///   M² = M_y² + (M_e² − M_y²)·(its response over the elastic one)², M_e the elastic peak (derived for a short blow, by energy, and
+    ///   for a long one; between them within 12 % of the integrated spring to 0.65 T and up to a third over it past that). A contact's
+    ///   force (Add) is held for its pass of the step and lasts milliseconds, many T, so it stays the steady load it was.
     /// - The bend: past the yield moment M_y = σ_y·πd³/32 (derived) the shaft takes a plastic hinge at the upper bearing,
     ///   Δφ = (M − M_y)/k_φ along M (k_φ = ShaftHingeShare·3EI/l, assumed), fixed in the rotating frame (the shaft turns with the
     ///   rotor), and M_y rises to M (work hardening, isotropic: assumed, as the bell's collapse load). Everything above the hinge
@@ -59,7 +69,7 @@ namespace Fpv450.Sim.Contact
     /// </summary>
     public sealed class MotorShaft
     {
-        const double Pi = 3.141592653589793, TwoPi = 6.283185307179586;
+        const double Pi = 3.141592653589793, TwoPi = 6.283185307179586, HalfPi = 1.5707963267948966;
 
         /// <summary>A solid round section's plastic shape factor Z_p/Z = 16/(3π) (derived; design 9's 1.7).</summary>
         public const double ShapeFactor = 16 / (3 * Pi);
@@ -82,6 +92,7 @@ namespace Fpv450.Sim.Contact
         readonly double[] _rating = new double[4], _ball = new double[4], _bore = new double[4], _outer = new double[4], _inner = new double[4];
         readonly double[] _bellMass = new double[4], _bellArm = new double[4], _bellCouple = new double[4], _reach = new double[4];
         readonly double _propMass, _rootCap, _bladeMoment, _radius;
+        readonly double[] _period = new double[4], _swing = new double[4]; // the hub's free period on its shaft, s, and that over the yielded hinge's
         readonly double[] _stations, _flexural; // each station's r/R and its flatwise EI over the whole chord (N·m²)
         readonly double _kpp, _kpq, _kqq; // the blades' Σ I_b·q_b·q_bᵀ in the rotor's frame (p, q), kg·m²
 
@@ -160,6 +171,11 @@ namespace Fpv450.Sim.Contact
                 // The bell as a thin shell over its band at the back iron's inner face (assumed): I_p − I_d = m·(r²/2 − b²/12).
                 double rb = bells.Radius(c) - m.CanThickness - m.BackIronThickness, band = m.BellTo - m.BellFrom;
                 _bellCouple[c] = m.BellMass * (rb * rb / 2 - band * band / 12);
+                // The hub's rocking about the upper bearing on the shaft over its two (the same shell across its axis, r²/2 + b²/12).
+                double stiffness = 3 * m.ShaftModulus * inertia / (_lever[c] + _span[c]);
+                double rocking = m.BellMass * (rb * rb / 2 + band * band / 12 + _bellArm[c] * _bellArm[c]) + blade.HubMass * _lever[c] * _lever[c];
+                _period[c] = TwoPi * DetMath.Sqrt(rocking / stiffness);
+                _swing[c] = 1 / DetMath.Sqrt(1 + stiffness / _hingeK[c]);
                 // The magnets' farthest reach from the hinge along the stator's band.
                 _reach[c] = DetMath.Max(DetMath.Abs(m.StatorFrom - m.UpperBearingHeight), DetMath.Abs(m.StatorTo - m.UpperBearingHeight));
                 _dynamic[c] = m.BearingDynamicRating;
@@ -186,6 +202,11 @@ namespace Fpv450.Sim.Contact
         public double Lever(int corner) => _lever[corner];
         public double Spacing(int corner) => _span[corner];
         public double RootCap => _rootCap;
+
+        /// <summary>The hub's free period on its shaft over its two bearings, s (1.10c), and that over its period once the shaft
+        /// yields, 1/√(1 + k_θ/k_φ).</summary>
+        public double Period(int corner) => _period[corner];
+        public double Swing(int corner) => _swing[corner];
 
         /// <summary>The shaft's bend in its rotor's frame (rad: the hinge's rotation vector along blade 0 and across it), its size, and
         /// whether it broke.</summary>
@@ -351,17 +372,64 @@ namespace Fpv450.Sim.Contact
         /// the meeting point (body m), at most the pass's peak force on the blade (N: its crush, its slap or its cut; none for 0),
         /// along the blade's span at most its column (ColumnLoad), and across it at most what turns the rotor (Turning: the
         /// angular momentum the pass took from it, N·m·s, over tc, and its stalled drive); the rotor at angle (rad) and speed
-        /// (rad/s).
+        /// (rad/s). Judged as the blow it is on the hub's own spring (Blow; ContactSpec.ShaftBlow off: as if its mean force were held).
         /// </summary>
         public void Strike(int c, Double3 point, Double3 impulse, double tc, double peak, double angular, double angle, double speed, StepEvents events,
             in FlightEvent cause)
         {
             if (_broken[c] || !(tc > 0)) return;
             Double3 force = impulse * (1 / tc);
-            double size = force.Length();
-            if (peak > 0 && size > peak) force = force * (peak / size);
-            force = Column(c, point, force, speed, angular / tc);
-            Load(c, force, Moment(c, point, force, true), angle, speed, events, cause, out _, out _);
+            double size = force.Length(), turning = angular / tc, time = tc;
+            if (_spec.ShaftBlow)
+            {
+                // The half sine of that impulse: π/2 of the mean at its peak, or the pass's own peak for longer.
+                if (!(size > 0)) return;
+                double most = peak > 0 ? DetMath.Min(HalfPi * size, peak) : HalfPi * size;
+                time = HalfPi * size * tc / most;
+                force = force * (most / size);
+                turning = HalfPi * angular / time;
+            }
+            else if (peak > 0 && size > peak) force = force * (peak / size);
+            force = Column(c, point, force, speed, turning);
+            Double3 moment = Moment(c, point, force, true);
+            if (_spec.ShaftBlow)
+            {
+                double share = Blow(c, moment.Length(), time);
+                force = force * share;
+                moment = moment * share;
+            }
+            Load(c, force, moment, angle, speed, events, cause, out _, out _);
+        }
+
+        // The shaft's peak moment over the one (N·m) a half-sine blow's peak force makes at the upper bearing, for a blow of time s: the
+        // elastic hub's response, and past the hinge's yield what the blow's work leaves of it.
+        double Blow(int c, double moment, double time)
+        {
+            double ratio = time / _period[c], elastic = Response(ratio), peak = elastic * moment, held = _hinge[c];
+            if (!(peak > held)) return elastic;
+            double soft = Response(ratio * _swing[c]) / elastic;
+            return DetMath.Sqrt(held * held + (peak * peak - held * held) * (soft * soft)) / moment;
+        }
+
+        /// <summary>
+        /// The peak response of an undamped spring to a half-sine pulse, over its peak load's own, at the pulse's time over the spring's
+        /// period (the half-sine shock spectrum, published: Harris and Piersol's handbook; re-derived in w27-shaft.md): 4·ratio for a short
+        /// pulse, 1 for a long one, 1.768 at most (at 0.81). The spring peaks after the pulse under ½ and in it past ½.
+        /// </summary>
+        public static double Response(double ratio)
+        {
+            double x = 2 * ratio;
+            if (x < 3)
+            {
+                double u = x < 1 ? HalfPi * (1 - x) : Pi * (x - 1) / (x + 1);
+                DetMath.SinCos(u, out double sin, out _);
+                return Pi * x / (1 + x) * (u > 1e-4 ? sin / u : 1 - u * u / 6);
+            }
+            // The larger of the two peaks nearest the pulse's own.
+            double turn = TwoPi / (x + 1), n = DetMath.Floor((x + 1) / 4);
+            DetMath.SinCos(n * turn, out double before, out _);
+            DetMath.SinCos((n + 1) * turn, out double after, out _);
+            return DetMath.Max(before, after) * x / (x - 1);
         }
 
         /// <summary>

@@ -1376,8 +1376,15 @@ namespace Fpv450.Sim.Log
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
         ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
         ///    134 did.
+        /// 138: a blade's pass is a blow on the hub, not a load held on it (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md, on 135; 136
+        ///    and 137 are the wall's and the entry's). The hub rocks on its shaft in 0.70 ms, so a pass of 5–500 µs loads the shaft
+        ///    and the bearings by its impulse: the shaft's peak moment is the hub's response to a half-sine pulse of it
+        ///    (Contact.MotorShaft.Response), and past the yield the hinge takes the blow's work. To 135 a pass's mean force was read as
+        ///    held, so 0.06 N·s in 10 µs broke a shaft that takes 0.10 N·s to bend and 0.68 to break. No record changes; the switch is
+        ///    in the header's entry 59, and ContactSpec.ShaftBlow false flies 135 bit for bit. A flight whose blades strike nothing
+        ///    steps as 135 did.
         /// </summary>
-        public const int ModelVersion = 135;
+        public const int ModelVersion = 138;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
