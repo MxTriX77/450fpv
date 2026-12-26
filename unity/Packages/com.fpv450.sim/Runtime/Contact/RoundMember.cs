@@ -161,6 +161,60 @@ namespace Fpv450.Sim.Contact
             return hi >= lo;
         }
 
+        /// <summary>
+        /// The core a–b's point deepest under box g along unit normal n (w27-pilot-flight 1.13, ContactSpec.FaceLatch): t in [0, 1]
+        /// from a, among the core points whose line along n meets the box, the one lowest along n; a on a tie (the ends within tie,
+        /// m, of each other along n). False when no core point lies under the box. In the box's frame a core point x(t) = x + t·d
+        /// lies under it when some s puts x(t) − s·m in the box, |x_k + t·d_k − s·m_k| ≤ h_k on each axis: an axis n is square to
+        /// bounds t alone, and each two others bound it by their spans of s meeting. Only + − × ÷; no allocation.
+        /// </summary>
+        public static bool Deepest(in ShapeGeometry g, Double3 a, Double3 b, Double3 n, double tie, out double t)
+        {
+            Double3 from = a - g.Center, along = b - a, h = g.HalfExtents;
+            var x = new Double3(Double3.Dot(from, g.AxisX), Double3.Dot(from, g.AxisY), Double3.Dot(from, g.AxisZ));
+            var d = new Double3(Double3.Dot(along, g.AxisX), Double3.Dot(along, g.AxisY), Double3.Dot(along, g.AxisZ));
+            var m = new Double3(Double3.Dot(n, g.AxisX), Double3.Dot(n, g.AxisY), Double3.Dot(n, g.AxisZ));
+            double t0 = 0, t1 = 1;
+            t = 0;
+            // Each axis's span of s at t: [lo + t·rate, hi + t·rate].
+            Span(x.X, d.X, m.X, h.X, out double loX, out double hiX, out double rateX);
+            Span(x.Y, d.Y, m.Y, h.Y, out double loY, out double hiY, out double rateY);
+            Span(x.Z, d.Z, m.Z, h.Z, out double loZ, out double hiZ, out double rateZ);
+            bool fits = (m.X != 0 || Cut(d.X, h.X - x.X, ref t0, ref t1) && Cut(-d.X, h.X + x.X, ref t0, ref t1))
+                && (m.Y != 0 || Cut(d.Y, h.Y - x.Y, ref t0, ref t1) && Cut(-d.Y, h.Y + x.Y, ref t0, ref t1))
+                && (m.Z != 0 || Cut(d.Z, h.Z - x.Z, ref t0, ref t1) && Cut(-d.Z, h.Z + x.Z, ref t0, ref t1))
+                && (m.X == 0 || m.Y == 0 || Cut(rateX - rateY, hiY - loX, ref t0, ref t1) && Cut(rateY - rateX, hiX - loY, ref t0, ref t1))
+                && (m.X == 0 || m.Z == 0 || Cut(rateX - rateZ, hiZ - loX, ref t0, ref t1) && Cut(rateZ - rateX, hiX - loZ, ref t0, ref t1))
+                && (m.Y == 0 || m.Z == 0 || Cut(rateY - rateZ, hiZ - loY, ref t0, ref t1) && Cut(rateZ - rateY, hiY - loZ, ref t0, ref t1));
+            if (!fits) return false;
+            double rise = Double3.Dot(n, along) * (t1 - t0);
+            t = rise < -tie ? t1 : t0;
+            return true;
+        }
+
+        // An axis's span of s at t, [lo + t·rate, hi + t·rate], for |q + t·v − s·w| ≤ h (w not 0; else unused).
+        static void Span(double q, double v, double w, double h, out double lo, out double hi, out double rate)
+        {
+            lo = hi = rate = 0;
+            if (w == 0) return;
+            rate = v / w;
+            lo = (q - (w > 0 ? h : -h)) / w;
+            hi = (q + (w > 0 ? h : -h)) / w;
+        }
+
+        // t·c ≤ r cut into [t0, t1]; false when nothing is left.
+        static bool Cut(double c, double r, ref double t0, ref double t1)
+        {
+            if (c == 0) return r >= 0;
+            double at = r / c;
+            if (c > 0)
+            {
+                if (at < t1) t1 = at;
+            }
+            else if (at > t0) t0 = at;
+            return t1 >= t0;
+        }
+
         // The line x + s·m against the block of half extents hx, hy, hz about the origin (the slabs' method): its span joined to [lo, hi].
         static void Block(Double3 x, Double3 m, double hx, double hy, double hz, ref double lo, ref double hi)
         {

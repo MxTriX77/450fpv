@@ -271,6 +271,86 @@ namespace Fpv450.Sim.Tests
             Assert.That(wrong[40], Is.Zero, "the known-wrong: nothing carries the end, 7 mm in the block");
         }
 
+        // ---- The law on made states, by hand ------------------------------------------------------------------------------
+
+        // A box 200 × 100 × 400 mm about the origin (its frame turned for the second run: the box's own x along the world's y), a
+        // part of 5 mm latched on its top (n = +y). Under the face the plane is left as it is (Face). Past the +x edge by e and h
+        // over the top's plane the depth along n is √(r² − e²) − h: 8.0 mm at e 3 mm and h −4 mm. Past the corner by 3 mm both ways,
+        // √(25 − 18) − h = 6.6458 mm. Past the edge by 6 mm, more than r, the part is beside the box, 1 mm clear of it. A plate 2 mm
+        // thick with the part's core 2.4 mm past its far face reads as the box does: 8.4 mm at e 3 mm. With n along the top's +x edge
+        // normal, (1, 1, 0)/√2, and the core 3 mm past the box's +z end and 1.4142 mm out along n from its corner, the corner's ball
+        // gives √(25 − 9) − 1.4142 = 2.5858 mm.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ABoxsEdgesAndCornersAreRoundMembersOfNoRadius(bool turned)
+        {
+            const double r = 0.005;
+            // The box's frame: its half extents along the world's x, y, z are 0.1, 0.05, 0.2 either way.
+            ShapeGeometry Made(double halfY) => turned
+                ? new ShapeGeometry { Kind = ShapeKind.Box, AxisX = Y, AxisY = X, AxisZ = -Z, HalfExtents = new Double3(halfY, 0.1, 0.2) }
+                : new ShapeGeometry { Kind = ShapeKind.Box, AxisX = X, AxisY = Y, AxisZ = Z, HalfExtents = new Double3(0.1, halfY, 0.2) };
+            ShapeGeometry box = Made(0.05), plate = Made(0.001);
+            MemberReading Read(in ShapeGeometry g, Double3 c, Double3 n, out double depth, out Double3 point)
+            {
+                depth = double.NaN;
+                point = default;
+                return RoundMember.Box(g, c, r, n, ref depth, ref point);
+            }
+            Assert.That(Read(box, new Double3(0.05, 0.02, 0), Y, out double d, out Double3 at), Is.EqualTo(MemberReading.Face), "under the face: the plane's");
+            Assert.That(d, Is.NaN, "the plane's reading untouched");
+            Assert.That(RoundMember.Under(box, new Double3(0.05, 0.02, 0), Y) && !RoundMember.Under(box, new Double3(0.103, 0.046, 0), Y), "under the face, and past its edge");
+
+            Assert.That(Read(box, new Double3(0.103, 0.046, 0), Y, out d, out at), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(0.008).Within(1e-15), "on the edge: √(r² − e²) − h");
+            Assert.That((at - new Double3(0.103, 0.049, 0)).Length(), Is.LessThan(1e-15), "its point under the core, r short of the exit");
+
+            Assert.That(Read(box, new Double3(0.103, 0.046, 0.203), Y, out d, out _), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(Math.Sqrt(7e-6) + 0.004).Within(1e-15), "on the corner: √(r² − e_x² − e_z²) − h");
+
+            Assert.That(Read(box, new Double3(0.106, 0.046, 0), Y, out d, out at), Is.EqualTo(MemberReading.Beside));
+            Assert.That(d, Is.EqualTo(-0.001).Within(1e-15), "beside the box: its clearance");
+            Assert.That((at - new Double3(0.1, 0.046, 0)).Length(), Is.LessThan(1e-15), "the box's point nearest it");
+
+            Assert.That(Read(plate, new Double3(0.103, -0.0034, 0), Y, out d, out _), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(0.0084).Within(1e-15), "through a plate: the same edge, whatever lies behind the face");
+
+            Double3 n = (X + Y) * (1 / Math.Sqrt(2));
+            Assert.That(Read(box, new Double3(0.101, 0.051, 0.203), n, out d, out _), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(0.004 - 0.001 * Math.Sqrt(2)).Within(1e-15), "an edge's normal past the box's end: the corner's ball");
+        }
+
+        // The same box, a core latched on its top (n = +y) from (−0.3, 0.02, 0) to (0.3, −0.01, 0): under the face over its middle
+        // third, where it sinks toward its far end, so its deepest point there is at t = 2/3; turned end for end, at t = 1/3; level,
+        // a tie, the end of the stretch nearer its first point, t = 1/3. A core all past the edge has no point under the face. With
+        // n = (1, 1, 0)/√2 a core point lies under the box where the box's spans of x and of y along n meet, x − y ≤ 0.15, and
+        // within its length, t from 0.3 to 0.7. From (0.185, −0.03, −0.5) to (0.12, 0.05, 0.5), x − y = 0.215 − 0.145·t: under the
+        // box from t = 13/29, rising along n, so its deepest point is there; to (0.10, 0.03, 0.5) it sinks along n, and its deepest
+        // point is where the box ends, t = 0.7. From (0.2, −0.03, −0.5) to (0.12, 0.05, 0.5), level along n, from t = 0.5: a tie,
+        // t = 0.5. From (0.32, −0.03, −0.5) the spans meet only from t = 0.714, past the box's end: none.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ACoresDeepestPointUnderAFaceByHand(bool turned)
+        {
+            ShapeGeometry box = turned
+                ? new ShapeGeometry { Kind = ShapeKind.Box, AxisX = Y, AxisY = X, AxisZ = -Z, HalfExtents = new Double3(0.05, 0.1, 0.2) }
+                : new ShapeGeometry { Kind = ShapeKind.Box, AxisX = X, AxisY = Y, AxisZ = Z, HalfExtents = new Double3(0.1, 0.05, 0.2) };
+            const double tie = 1e-9;
+            Double3 a = new Double3(-0.3, 0.02, 0), b = new Double3(0.3, -0.01, 0);
+            Assert.That(RoundMember.Deepest(box, a, b, Y, tie, out double t) ? t : double.NaN, Is.EqualTo(2.0 / 3).Within(1e-15), "sinking toward b");
+            Assert.That(RoundMember.Deepest(box, b, a, Y, tie, out t) ? t : double.NaN, Is.EqualTo(1.0 / 3).Within(1e-15), "sinking toward a");
+            Assert.That(RoundMember.Deepest(box, a, new Double3(0.3, 0.02, 0), Y, tie, out t) ? t : double.NaN, Is.EqualTo(1.0 / 3).Within(1e-15), "level: a tie");
+            Assert.That(RoundMember.Deepest(box, a, new Double3(0.3, 0.02 - 6e-9, 0), Y, tie, out t) ? t : double.NaN, Is.EqualTo(2.0 / 3).Within(1e-15),
+                "2 nm lower at the stretch's far end: no tie");
+            Assert.That(RoundMember.Deepest(box, new Double3(0.11, 0, 0), new Double3(0.3, 0, 0), Y, tie, out _), Is.False, "all past the edge");
+
+            Double3 n = (X + Y) * (1 / Math.Sqrt(2)), far = new Double3(0.12, 0.05, 0.5);
+            Assert.That(RoundMember.Deepest(box, new Double3(0.185, -0.03, -0.5), far, n, tie, out t) ? t : double.NaN, Is.EqualTo(13.0 / 29).Within(1e-14), "where the spans of x and y meet");
+            Assert.That(RoundMember.Deepest(box, new Double3(0.185, -0.03, -0.5), new Double3(0.10, 0.03, 0.5), n, tie, out t) ? t : double.NaN, Is.EqualTo(0.7).Within(1e-14),
+                "sinking along n: where the box ends");
+            Assert.That(RoundMember.Deepest(box, new Double3(0.2, -0.03, -0.5), far, n, tie, out t) ? t : double.NaN, Is.EqualTo(0.5).Within(1e-14), "level along n: a tie");
+            Assert.That(RoundMember.Deepest(box, new Double3(0.32, -0.03, -0.5), far, n, tie, out _), Is.False, "under the box only past its end");
+        }
+
         // The header's contacts entry carries the switch, last.
         [Test]
         public void TheHeaderCarriesTheSwitch()

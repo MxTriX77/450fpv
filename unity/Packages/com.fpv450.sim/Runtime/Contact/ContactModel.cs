@@ -4671,6 +4671,7 @@ namespace Fpv450.Sim.Contact
                         Slack = slot ? double.PositiveInfinity : 0, // a blade in its slot: no motion pressed its spring (PlaceBlades)
                         Carry = carry, CarryPoint = carryAt, CarryN = carryN,
                     };
+                    if (capsule && _spec.FaceLatch && (_pairs[first + k].Latched || c.Distance < -shape.Radius)) Hold(ref _pairs[first + k], c, part);
                     continue;
                 }
                 ref Pair p = ref _pairs[first + k];
@@ -4694,7 +4695,6 @@ namespace Fpv450.Sim.Contact
                         p.N = c.Normal;
                         p.Latched = true;
                         p.Flipped = false;
-                        p.Held = false;
                     }
                 }
                 else if (c.Distance < -shape.Radius && !(soil && Double3.Dot(c.Normal, p.N) > 0.5))
@@ -4703,7 +4703,6 @@ namespace Fpv450.Sim.Contact
                     // rule, millimetres to centimetres deep, so it reads its own face where it is now (within 60°, no box's next one),
                     // and out of the soil whatever face it is by, below: slid out of a soil shape's side it bears on nothing.
                     p.Latched = true;
-                    if (capsule && _spec.FaceLatch) Hold(ref p, c, part);
                 }
                 else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0 && !(p.Flipped && PastItsEdge(p, c, shape.Radius)))
                 {
@@ -4712,14 +4711,14 @@ namespace Fpv450.Sim.Contact
                     p.N = c.Normal;
                     p.Latched = false;
                     p.Flipped = false;
-                    p.Held = false;
                 }
                 else
                 {
                     // Out of the shape by another way than it came in: through it, or past the edge of the face it is latched on (Member).
                     if (!(Double3.Dot(c.Normal, p.N) > 0)) p.Flipped = true;
-                    if (capsule && _spec.FaceLatch) Hold(ref p, c, part);
                 }
+                if (p.Latched && capsule && _spec.FaceLatch) Hold(ref p, c, part);
+                else p.Held = false;
             }
 
             int kept = 0;
@@ -4784,20 +4783,25 @@ namespace Fpv450.Sim.Contact
             return !RoundMember.Under(g, Core(c, radius), p.N);
         }
 
-        // A capsule's latched pair is read where the query finds the capsule deepest, as an unlatched one is (FaceLatch): the plane
-        // stays (P1), and the pair keeps that core point, by its place along the core, for the step's passes. Depth read a pair at
-        // the core point nearest its plane's own point: a sphere's centre wherever that point lies, and for a capsule the point over
-        // the place it was latched at. A capsule that went on along its own length left that place behind, and one standing steep
-        // on its end read cos² of its end's depth under the plane. On range #61 Slide (seed 2) arm_fl, 65° to S04's mat, put its
+        // A capsule's latched pair, and a new one found with its core in the shape, is read at its deepest core point under the face
+        // (w27-pilot-flight 1.13, ContactSpec.FaceLatch): the plane stays (P1), and the pair keeps that point, by its place along
+        // the core, for the step's passes. On a box that is the core point lowest along the pair's normal among those whose line
+        // along it meets the box (RoundMember.Deepest); where none does, or on another shape, the core point the query finds nearest.
+        // Depth read a pair at the core point nearest its plane's own point: a sphere's centre wherever that point lies, a capsule's
+        // nearest point to a shape it is outside of, and for a capsule with its core in the shape the point over the place the plane
+        // was taken at. A capsule that went on along its own length left that place behind, and one standing steep on its end read
+        // cos² of its end's depth under the plane. On range #61 Slide (seed 2) arm_fl, 65° to S04's mat, put its
         // lower end 21.5 mm into the tile under it while its pair, latched 12 mm back where the end had come in, read 8 mm clear;
         // unpressed, the end crossed into the next tile inside the mat, and LayerFace gave it the face toward the only pair the
         // arm pressed, a third tile's edge: the next tile's far end, 2.70 m away, and 30.9 kN in the next step.
-        static void Hold(ref Pair p, in StaticContact c, in Capsule part)
+        void Hold(ref Pair p, in StaticContact c, in Capsule part)
         {
+            p.Held = true;
+            if (c.Object != WorldIds.Ground && _world.Geometry(c.Object, c.Shape, out ShapeGeometry g) && g.Kind == ShapeKind.Box
+                && RoundMember.Deepest(g, part.A, part.B, p.N, SeamTie, out p.Along)) return;
             Double3 ab = part.B - part.A;
             double t = Double3.Dot(Core(c, part.Radius) - part.A, ab) / Double3.Dot(ab, ab);
             p.Along = t < 0 ? 0 : t > 1 ? 1 : t;
-            p.Held = true;
         }
 
         // The core point a pair is read at (Depth).
