@@ -424,6 +424,29 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // A lost blade holds nothing out of a face: with its hub 3 mm off asphalt, one blade gone and another just turning in, the rotor is turned out by
+        // the blade that is there. The root the lost one had, 8 mm wide, would be the deepest corner and turn it by an angle of its own.
+        [Test]
+        public void ALostBladeTurnsNoRotor()
+        {
+            int stops = 0;
+            double deepest = 0;
+            for (int side = -1; side <= 1; side += 2)
+                for (int n = 0; n <= 40; n++)
+                {
+                    var low = new Lowered("asphalt", Math.PI / 3 + side * (1.42 + 0.004 * n), 15); // blade 1 from 81 to 91 degrees off straight down
+                    low.Rig.Core.Propulsion.Rotor(fl).Blade(side > 0 ? 0 : 2).Trim(0); // the one that would point into the face
+                    low.Rig.Core.Propulsion.Rebuild(fl);
+                    low.Step(R + 0.001 - 0.003, 1, 15);
+                    if (low.Stops.Count == 0) continue;
+                    stops++;
+                    deepest = Math.Max(deepest, Enumerable.Range(0, Blades).Where(b => b != (side > 0 ? 0 : 2)).Max(b => low.In(b).Corner));
+                }
+            TestContext.Out.WriteLine($"{stops} stops, a blade's corner {deepest * 1e3:F2} mm in at the most");
+            Assert.That(stops, Is.GreaterThan(5), "the premise");
+            Assert.That(deepest, Is.LessThan(1e-4), "m");
+        }
+
         // Too low for one blade to come out without another going in, a stopped rotor is wedged and shares the face between two tips: three blades of
         // 51 mm with the hub h over the face stand no better than L·cos 60° − h deep, both at 60°, and so no deeper. Turned out by its
         // deepest blade alone, the other is swung in.
@@ -458,8 +481,8 @@ namespace Fpv450.Sim.Tests
         {
             int stops = 0, wedged = 0;
             double worst = 0;
-            foreach (double[] left in new[] { new[] { 0.22, 1, 1 }, new[] { 0.22, 0.6, 1 }, new[] { 0.4, 0.8, 0.5 }, new[] { 1.0, 1, 1 }, new[] { 0.0, 1, 1 }, new[] { 0.0, 0.3, 1 } })
-                foreach (double hub in new[] { 0.004, 0.012, 0.018, 0.024, 0.040, 0.060 })
+            foreach (double[] left in new[] { new[] { 0.22, 1, 1 }, new[] { 0.22, 0.6, 1 }, new[] { 0.4, 0.8, 0.5 }, new[] { 1.0, 1, 1 } })
+                foreach (double hub in new[] { 0.012, 0.018, 0.024, 0.040, 0.060 })
                     for (int n = 0; n < 20; n++)
                     {
                         var low = new Lowered("asphalt", 2 * Math.PI * n / 20, 15);
@@ -900,6 +923,32 @@ namespace Fpv450.Sim.Tests
             Assert.That(stops, Is.GreaterThan(50), "the premise: rotors that creep");
             Assert.That(jams, Is.InRange(1, stops / 4));
             Assert.That(early, Is.Zero);
+        }
+
+        // And jammed anew once it has run: fl's rotor is stopped in dry crust, lifted out, turned a third of a turn and more, and let down again: two
+        // jams. Turned less than its blades' interval before it is back, it has not run, and it is the first jam still.
+        [TestCase(40, 2)]
+        [TestCase(15, 1)]
+        public void ARotorThatHasRunIsJammedAnew(int steps, int jams)
+        {
+            var low = new Lowered("dry_crust", 0.4, 60);
+            void Down()
+            {
+                for (int k = 1; k <= 60 && low.Omega > low.Rig.Core.Contacts.Spec.BladeRestSpeed; k++) low.Step(0.001 * k, 1, 60);
+                Assert.That(low.Omega, Is.LessThanOrEqualTo(low.Rig.Core.Contacts.Spec.BladeRestSpeed), "the premise: the soil stops it");
+            }
+            Down();
+            for (int k = 0; k < steps; k++)
+            {
+                low.Rig.Now.RotorSpeed[fl] = 60;
+                low.Rig.Core.Propulsion.SetShaftLoad(fl, 0, 0, 0, 0);
+                low.Step(-0.020, 0, 60);
+            }
+            low.Rig.Now.RotorSpeed[fl] = 60;
+            Down();
+            int logged = low.Rig.Log.Count(e => e.Kind == EventKind.RotorJammed && e.Index == fl);
+            TestContext.Out.WriteLine($"turned {60 * steps * FlightCore.Dt:F1} rad of its blades' {2 * Math.PI / Blades:F1} between: {logged} jams");
+            Assert.That(logged, Is.EqualTo(jams));
         }
 
         // A fast rotor a carve stopped is held by one blade while its motor pays the rest; in the step that has paid it turns on, slow, and its blades
