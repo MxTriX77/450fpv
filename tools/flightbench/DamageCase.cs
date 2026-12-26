@@ -112,7 +112,7 @@ namespace Fpv450.FlightBench
             Console.WriteLine($"  tipped landings: {(tipped ? "PASS" : "FAIL")} (each tips and stops on the ground, StrikeScenarios.TipStops, with no tunnel; armed, it "
                 + "carves and stops a prop; disarmed, its braked props break no blade)");
             bool rest = Rest(spec);
-            return ok && tipped & rest & Bells(spec) & Shafts(spec) & Heat(spec) & Losses(spec, Math.Min(seeds, 4));
+            return ok & tipped & rest & Bells(spec) & Shafts(spec) & Heat(spec) & Losses(spec, Math.Min(seeds, 4));
         }
 
         // p7f-damage 1.6b (design 17, D-083): the motor's heat and dirt, HeatTests' scenarios printed. A jammed rotor at full throttle

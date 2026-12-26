@@ -171,13 +171,13 @@ namespace Fpv450.Sim.Tests
             Assert.That(events.Count, Is.Zero, "a lighter hit adds no dent");
         }
 
-        // "A brinelled bearing", flown: the lead prop grazes a steel face 4 mm deep (StrikeTests' graze, deeper): each crush's force at the
-        // hub (its impulse over α/ω, at most σ_c·A(r_m), and along the span at most the blade's column, its centrifugal tension at the
-        // root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3 times it, past C0r. Letter T's blade ends in a
-        // point (w27-pilot-flight 1.3d): 1 mm in, the face met on model 124's 8.3 mm tip chord, it holds 1.15 mm² of nylon, 129 N, and
-        // the bearing's 301 N is C0r itself (276 N) before the face's friction; 4 mm in it holds 4.2 mm², 471 N, past the bearing's
-        // 118 N by four times (by hand, the sheet's stations 39 and 38, σ_c 112 MPa). Every dent logged is 1e-4·D_w·(R/C0r)² of its load
-        // within 1e-9; with the shafts off (the known-wrong: rigid bearings, model 63) none is.
+        // "A brinelled bearing", flown: the lead prop driven at 2 m/s until its rim is 4 mm into a steel face (StrikeTests' graze, deeper and
+        // faster): each pass's force at the hub (what the face's push had risen to as it folded the blade, and along the span at most the
+        // blade's column, its centrifugal tension at the root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3
+        // times it, past C0r. Letter T's blade ends in a point (w27-pilot-flight 1.3d): 4 mm in it holds 4.2 mm², 471 N, and folds at half
+        // of that and more (1.9c), past the bearing's 118 N twice. Drifting in at 0.3 m/s it folds on its last 1.15 mm², under 118 N, and
+        // its bearing keeps whole. Every dent logged is 1e-4·D_w·(R/C0r)² of its load within 1e-9; with the shafts off (the known-wrong:
+        // rigid bearings, model 63) none is.
         [Test]
         public void AGrazeBrinellsTheBearings()
         {
@@ -223,7 +223,7 @@ namespace Fpv450.Sim.Tests
             setup.Contacts.MotorShaft = shafts;
             var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
-            int steps = (int)Math.Ceiling(0.01 / 0.3 * 1000);
+            const int steps = 5;
             Double3 v = (at - start) * (1000.0 / steps);
             for (int k = 1; k <= steps; k++) rig.Step(start + (at - start) * (k / (double)steps), v);
             rig.Hold(at, 300);

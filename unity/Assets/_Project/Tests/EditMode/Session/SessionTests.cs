@@ -1858,13 +1858,12 @@ namespace Fpv450.Tests.Session
         // strikes and each blade's factory pitch (the asymmetry's "prop.blade_pitch"). A steel wall's face stands 5 mm inside
         // the front-left disc's rim of the drone on its legs, turned 45° so that fl leads and no other disc reaches it; the
         // wall starts 30 mm over the disc, so the props spin up free. Armed, the drone climbs along the face: at the wall's
-        // foot the blades' passes chip and crush their tips back to it and push the drone off. That ends nothing, and no crash:
+        // foot the blades' passes cut their tips back inside it, and each pushes the drone off. That ends nothing, and no crash:
         // the summary lists each blade's damage, worded by FlightSummary.Describe. (Pressed 1 mm into the face from rest, the
-        // idle's spin-up grinds and jams the rotor instead. From model 64 a 1 mm graze leaves 0.966 R and too little push:
-        // the drone drifts 1.4 mm towards the wall in the 400 ms. At 2 mm the push wins from throttle 0.58 to 0.66, 1.4 to
-        // 3.7 mm off; at 1.5 mm only to 0.62. Model 126's three blades end in letter T's point: 2 mm in, the face meets 1.15 mm² of
-        // nylon, 129 N, against the two-blade tip's 637, and the push loses at 0.62; 5 mm in it meets 4.2 mm², 471 N, thrice a turn
-        // against twice, and wins from 0.58 to 0.66, 12 to 31 mm off.) The log replays bit for bit with the repository's files
+        // idle's spin-up grinds and jams the rotor instead. Since model 136 a blade folds on its first touch and clears the face, three
+        // pushes of hundredths of a newton second, and the corner's lost thrust leans the drone some 10 mm towards the wall in the 400 ms:
+        // to model 135 the blades were crushed back turn after turn, each pass at the face's whole force, and the push won by 12 to 31 mm.)
+        // The log replays bit for bit with the repository's files
         // (tools/replay's defaults), and R's restart flies whole props on its own draws.
         [Test]
         public void AWallGrazeDamagesABladeAndTheSummaryListsIt()
@@ -1896,6 +1895,7 @@ namespace Fpv450.Tests.Session
             Assert.That(Array.TrueForAll(pitch, x => Math.Abs(x) <= setup.Asymmetry.BladePitchBound) && Array.Exists(pitch, x => x != 0), "each blade's factory pitch drawn");
             Assert.That(Whole(core), "whole props at the start");
 
+            core.Strikes.Record = new List<PropStrikes.PassRecord>();
             rig.ArmToIdle();
             rig.Radio.Throttle = 0.62; // lift off and climb along the wall
             rig.Run(400);
@@ -1913,7 +1913,10 @@ namespace Fpv450.Tests.Session
             for (int c = 0; c < 3; c++)
                 for (int b = 0; b < core.Propulsion.Rotor(c).Blades; b++)
                     Assert.That(core.Propulsion.Rotor(c).Blade(b).Whole, "rotor " + c + " untouched");
-            Assert.That(core.State.Position.Z, Is.LessThan(setup.StartPosition.Z), "pushed off the wall");
+            double push = 0;
+            foreach (PropStrikes.PassRecord pass in core.Strikes.Record) push += pass.Impulse.Z;
+            TestContext.WriteLine(core.Strikes.Record.Count + " passes, " + push.ToString("0.0000") + " N·s along the wall's normal, " + ((core.State.Position.Z - setup.StartPosition.Z) * 1000).ToString("0.0") + " mm towards it");
+            Assert.That(push, Is.LessThan(0), "pushed off the wall");
             Assert.That(core.State.Crashed, Is.False, "a graze is no crash");
             Assert.That(rig.Session.State, Is.EqualTo(SessionState.Flying), "the damage ends nothing");
             rig.Session.EndFlight();
