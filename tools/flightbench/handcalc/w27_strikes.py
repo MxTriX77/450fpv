@@ -17,6 +17,7 @@ It flies nothing and is no part of the sim. Labels: published (P), measured (M),
 
     python tools/flightbench/handcalc/w27_strikes.py [--beam]     # --beam adds the long beam runs and the flown blade (about 2 min)
 """
+import functools
 import json
 import math
 import sys
@@ -416,6 +417,30 @@ def meet(r, u, w_stone, f=1.0, chi=1.0):
     return broke, share, by, deep, rigid, force, tau, bounce
 
 
+def segment(r, x):
+    """The part of a circle r past a chord x from its centre, m2 (PropStrikes.Segment)."""
+    return 0.0 if r <= x else r * r * math.acos(x / r) - x * math.sqrt(r * r - x * x)
+
+
+@functools.cache
+def grind(rm, w_stone, rpm, f):
+    """Over every place a hit can sit in a disc whose face is rm from the hub, by the segment's area each 0.05 mm: the share that break a whole
+    blade of strength f, and the mean nick of the rest (m, and over the chord)."""
+    cut = deep = lost = 0.0
+    steps = round((RADIUS - rm) / 5e-5)
+    for i in range(steps):
+        inner, outer = rm + (RADIUS - rm) * i / steps, rm + (RADIUS - rm) * (i + 1) / steps
+        r, weight = 0.5 * (inner + outer), segment(outer, rm) - segment(inner, rm)
+        hit = meet(r, rpm / RPM * r, w_stone, f)
+        if hit[0] >= 0:
+            cut += weight
+        else:
+            deep += weight * hit[3]
+            lost += weight * hit[3] / CHORD[station(r)]
+    total = segment(RADIUS, rm)
+    return cut / total, deep / (total - cut), lost / (total - cut)
+
+
 def stones():
     print("\n5. The stones (surfaces.json: stone_fraction, stone_diameter_m; quartz 2,650 kg/m³)")
     speeds = [(3070, "milling at 0.3 m/s"), (5315, "milling at 0.1 m/s"), (7768, "the hover"), (11912, "full throttle")]
@@ -452,6 +477,11 @@ def stones():
                 cells.append(f"{r * 1e3:.0f} mm " + ("none under 200" if least is None else f"{least:.1f} ({least / r * RPM:.0f})"))
             print(f"    {w_stone * 1e3:4.1f} mm, strength {f:.2f} ({label}): " + ", ".join(cells))
 
+    print("  that speed for an 11 mm stone across a station, 1.3 mm inboard of its middle to 1.3 mm outboard (the struck station is judged on the force's short")
+    print("  arm, F·(r − x), so the speed's limit first acts one station inboard): " + "; ".join(
+        f"station {k}, {XS[k] * RADIUS * 1e3:.1f} mm: {min(across):.1f}–{max(across):.1f} m/s" for k in (38, 36, 34, 30) for across in [[
+            next(u for u in (0.5 * i for i in range(20, 801)) if meet(XS[k] * RADIUS + off / 1e3, u, 0.011)[0] >= 0) for off in (-1.3, -1.0, -0.5, -0.1, 0.1, 0.5, 1.0, 1.3)]]))
+
     print("  how far inboard of a hit a stone can break the blade, every millimetre from 14.6 to 126.6 mm, every 250 rpm, strengths 0.88, 1 and 1.12:")
     for w_stone in (0.0035, 0.011):
         for top, label in ((7768, "to the hover's speed"), (11912, "to full throttle's")):
@@ -476,9 +506,9 @@ def stones():
     # How often: the soil the disc's sink brings in a second, grown by a stone, over a stone's volume.
     depth, sink = 0.020, 0.10
     rm = RADIUS - depth
-    print(f"  a rotor milling {depth * 1e3:.0f} mm deep, fed at {sink:.2f} and 0.30 m/s (the groove's sink, w27-grinding 2.2), a hit's place by the segment's area:")
+    print(f"  a rotor milling {depth * 1e3:.0f} mm deep, fed at {sink:.2f} and 0.30 m/s (the groove's sink, w27-grinding 2.2), a hit's place by the segment's area, every 0.05 mm:")
     print(f"    {'soil':<13} {'stones':>14} {'met a second':>13} {'a blade':>8} {'first met':>10} {'hits that break a blade at 5,315 rpm: weakest / mean / +1σ':>60} "
-          f"{'at 7,768':>16} {'mean nick mm':>13} {'chord gone in 10 s':>19} {'half of it at 0.10, 0.30 m/s':>30}")
+          f"{'at 7,768':>24} {'mean nick mm':>13} {'chord gone in 10 s':>19} {'half of it at 0.10, 0.30 m/s':>30}")
     for name in ("dry_crust", "meadow_sod", "tilled", "burnt_field", "weeds", "belt_bare", "belt_straw", "dirt_track", "yard_litter", "crater_spoil", "rubble"):
         row = SURF["surfaces"][name]
         row = row.get("dry", row)
@@ -495,25 +525,11 @@ def stones():
         if w_stone >= 0.03:
             print(f"    {name:<13} {frac * 100:4.1f} % {w_stone * 1e3:4.1f} mm {per_s:13.1f} {per_s / BLADES:8.1f} {1e3 / per_s:7.0f} ms   the first pass: a hard face")
             continue
-        def grind(rpm, f):
-            """Over a hit's place: the share that break the blade, the mean nick of the rest (m, and over the chord)."""
-            cut = total = deep = lost = 0.0
-            for k in range(station(rm) + 1, N):
-                r = XS[k] * RADIUS + 0.001
-                weight = XS[k] * math.acos(min(1.0, rm / (XS[k] * RADIUS)))
-                hit = meet(r, rpm / RPM * r, w_stone, f)
-                total += weight
-                if hit[0] >= 0:
-                    cut += weight
-                else:
-                    deep += weight * hit[3]
-                    lost += weight * hit[3] / CHORD[k]
-            return cut / total, deep / max(total - cut, 1e-12), lost / max(total - cut, 1e-12)
-        slow, fast = [grind(5315, f)[0] for f in (0.88, 1.0, 1.05)], [grind(7768, f)[0] for f in (0.88, 1.0, 1.05)]
-        _, deep, lost = grind(5315, 1.0)
+        slow, fast = [grind(rm, w_stone, 5315, f)[0] for f in (0.88, 1.0, 1.05)], [grind(rm, w_stone, 7768, f)[0] for f in (0.88, 1.0, 1.05)]
+        _, deep, lost = grind(rm, w_stone, 5315, 1.0)
         wear = per_s / BLADES * (w_stone / depth) * lost      # the immersed span's chord share gone a second
         print(f"    {name:<13} {frac * 100:4.1f} % {w_stone * 1e3:4.1f} mm {per_s:13.1f} {per_s / BLADES:8.1f} {1e3 / per_s:7.0f} ms "
-              f"{' / '.join(f'{x * 100:.0f} %' for x in slow):>60} {' / '.join(f'{x * 100:.0f} %' for x in fast):>16} {deep * 1e3:13.3f} {wear * 1000:17.1f} % "
+              f"{' / '.join(f'{x * 100:.1f} %' for x in slow):>60} {' / '.join(f'{x * 100:.1f} %' for x in fast):>24} {deep * 1e3:13.3f} {wear * 1000:17.1f} % "
               f"{0.5 / wear:14.0f} s, {0.5 / wear / 3:8.0f} s")
     print("    the motor's limits beside it (w27-grinding 5.2, D): at 0.1 m/s a coil shorts at 77–85 s, at 0.3 m/s at 16–17 s,")
     print("    at 0.1 m/s under full command at 2.0–2.2 s; the sand wears a tip station off in 36–103 s (its 2.3)")
