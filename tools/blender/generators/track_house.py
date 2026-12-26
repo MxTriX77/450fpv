@@ -30,10 +30,6 @@ from lib import meta
 from lib.geometry import Mesh
 from lib.solids import palette_uv, tube
 
-# The pilot's raw build (2026-11-22): lib.audit's full collision search does not finish on these thin-board meshes, so
-# they answer to the stand-in audit (bounds and gaps) until task 1.3c makes the full one fast enough. Remove it then.
-STAND_IN = True
-
 LABELS = ("F", "C", "D", "A")
 PHYSICS = {"boards": "timber", "post": "timber", "frame": "timber", "floor": "timber", "roof": "asbestos_cement",
            "brick": "masonry", "bark": "bark", "batten": "timber"}
@@ -48,7 +44,8 @@ WALLS = ("door", "A", "B")
 
 # assumed: what the sheet leaves to the builder
 BOARD_M = 0.165             # a course's pitch
-BOARD_DEPTH_M = 0.022       # the boards' depth on the core, so a groove between courses is real relief
+BOARD_DEPTH_M = 0.019       # the boards' depth on the core, so a groove between courses is real relief; under the 20 mm
+                            # the collision may lie off the drawn shape by an opening (AST-05)
 GROOVE_M = 0.010
 JOINT_M = 0.005             # a butt joint between two boards of a course
 PLANK_M = (1.3, 2.2)        # a board's length; the atlas's board panels hold 2.26 m at the courses' scale
@@ -63,6 +60,7 @@ SOFFIT_T_M = 0.025
 SOFFIT_BOARD_M = 0.18
 BEAM_D_M = 0.14
 FLOOR_BOARD_M = 0.14
+FLOOR_GROOVE_M = 0.004      # between two floor boards, BOARD_DEPTH_M deep from above and below: no slit through the deck
 FLOOR_PIECE_M = 4.5
 CAP_M = 0.09                # the ridge cap's reach down each slope
 CAP_T_M = 0.008
@@ -436,16 +434,29 @@ def _planks(c, joints):
     return pieces
 
 
+def _bare(a, b, covers):
+    """The parts of the interval (a, b) that none of the intervals `covers` covers."""
+    parts = [(a, b)]
+    for c, d in covers:
+        parts = [(x, y) for p, q in parts for x, y in ((p, min(q, c)), (max(p, d), q)) if y - x > EPS]
+    return parts
+
+
 def _core(mesh, wall, q):
-    """The wall's mass: its reveals and edges, and at LOD0 the faces its boards stand on."""
+    """The wall's mass: its reveals and edges, and at LOD0 the faces its boards stand on. Where one cell stands on
+    another the wall runs on, so no face is drawn there."""
     u0, v0, u1, v1 = FRAME_RECTS[0]
-    for c in cells(wall.outline, wall.polygons):
+    parts = cells(wall.outline, wall.polygons)
+    for c in parts:
         ring = [(c.a0, c.h0), (c.b0, c.h0), (c.b1, c.h1), (c.a1, c.h1)]
         if q == 0:
             for t, n in ((BOARD_DEPTH_M, wall.out), (wall.t - BOARD_DEPTH_M, _neg(wall.out))):
                 _flat(mesh, [wall.at(s, h, t) for s, h in ring], n, "boards", [SEAM_UV] * 4)
-        for i in range(4):
-            (s0, h0), (s1, h1) = ring[i], ring[(i + 1) % 4]
+        below = [(o.a1, o.b1) for o in parts if abs(o.h1 - c.h0) < EPS]
+        above = [(o.a0, o.b0) for o in parts if abs(o.h0 - c.h1) < EPS]
+        edges = [((s0, c.h0), (s1, c.h0)) for s0, s1 in _bare(c.a0, c.b0, below)] + [(ring[1], ring[2])] + \
+            [((s1, c.h1), (s0, c.h1)) for s0, s1 in _bare(c.a1, c.b1, above)] + [(ring[3], ring[0])]
+        for (s0, h0), (s1, h1) in edges:
             length = math.hypot(s1 - s0, h1 - h0)
             if length < 1e-6:
                 continue
@@ -514,7 +525,8 @@ def _bars_of(w):
 
 
 def _floor(mesh, h, q):
-    """The floor of boards along u, the house's and the porch's in one deck."""
+    """The floor of boards along u, the house's and the porch's in one closed deck: at LOD0 a groove between two boards on
+    both its faces, and no face inside it."""
     r = h.r
     v0, v1 = h.porch - r["post_m"] / 2, h.W
     fu = r["floor_under_m"]
@@ -531,24 +543,43 @@ def _floor(mesh, h, q):
         return
     count = round((v1 - v0) / FLOOR_BOARD_M)
     width = (v1 - v0) / count
+    groove = min(BOARD_DEPTH_M, -fu / 3)
+    faces = ((0.0, -groove, (0.0, 1.0, 0.0)), (fu, fu + groove, (0.0, -1.0, 0.0)))  # each its height, its grooves' floor
+    for _, y, n in faces:
+        _flat(mesh, [(v0, y, 0.0), (v1, y, 0.0), (v1, y, h.L), (v0, y, h.L)], n, "boards", [SEAM_UV] * 4)
     for k in range(count):
         v = v0 + k * width
+        x0 = v + (FLOOR_GROOVE_M / 2 if k else 0.0)
+        x1 = v + width - (FLOOR_GROOVE_M / 2 if k < count - 1 else 0.0)
         z = -rng.uniform(0.0, FLOOR_PIECE_M)
         while z < h.L:
             z1 = min(h.L, z + FLOOR_PIECE_M)
             z0 = max(0.0, z)
             start = u0 + rng.uniform(0.0, span - FLOOR_PIECE_M * FLOOR_UV_PER_M)
 
-            def uv(x, y, start=start, v=v):
-                return (start + x * FLOOR_UV_PER_M, a0 + (v - v0 + y) * FLOOR_UV_PER_M)
+            def quad(corners, normal, across):
+                """A face of this board: `across` the texture's metres over the board at each corner."""
+                _flat(mesh, corners, normal, "floor", [(start + (c[2] - z0) * FLOOR_UV_PER_M, a0 + a * FLOOR_UV_PER_M)
+                                                       for c, a in zip(corners, across)])
 
-            _cuboid(mesh, (v + 0.002, fu, z0), axes, (z1 - z0, width - 0.004, -fu), "floor", uv)
+            for y, base, n in faces:
+                quad([(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)], n, [x0 - v0, x1 - v0, x1 - v0, x0 - v0])
+            for x, side, outer in ((x0, -1.0, k == 0), (x1, 1.0, k == count - 1)):
+                for y, y1 in ((0.0, fu),) if outer else [(y, base) for y, base, _ in faces]:
+                    a, b = x - v0, x - v0 - side * abs(y1 - y)
+                    quad([(x, y, z0), (x, y, z1), (x, y1, z1), (x, y1, z0)], (side, 0.0, 0.0), [a, a, b, b])
+            for end, side in ((z0, -1.0), (z1, 1.0)):
+                if end in (0.0, h.L):
+                    _flat(mesh, [(v, 0.0, end), (v + width, 0.0, end), (v + width, fu, end), (v, fu, end)],
+                          (0.0, 0.0, side), "floor",
+                          [(start + x * FLOOR_UV_PER_M, a0 + (v - v0 + y) * FLOOR_UV_PER_M)
+                           for x, y in ((0.0, 0.0), (0.0, width), (-fu, width), (-fu, 0.0))])
             z = z1
 
 
-def _bricks(mesh, lo, hi):
+def _bricks(mesh, lo, hi, underside=False):
     """A brick column: its four sides courses of the atlas's patch at true scale, mirrored each repeat so no seam shows,
-    and its top."""
+    its top, and its underside when nothing of the house stands under it."""
     x0, v0, x1, v1 = BRICK_RECT
     top = lo[1]
     k = 0
@@ -564,8 +595,9 @@ def _bricks(mesh, lo, hi):
                   [(x0, va), (ub, va), (ub, vb), (x0, vb)])
         top = y1
         k += 1
-    _flat(mesh, [(lo[0], hi[1], lo[2]), (hi[0], hi[1], lo[2]), (hi[0], hi[1], hi[2]), (lo[0], hi[1], hi[2])],
-          (0.0, 1.0, 0.0), "brick", [(x0, v0), (x1, v0), (x1, v1), (x0, v1)])
+    for y, n in ((hi[1], 1.0), (lo[1], -1.0))[:2 if underside else 1]:
+        _flat(mesh, [(lo[0], y, lo[2]), (hi[0], y, lo[2]), (hi[0], y, hi[2]), (lo[0], y, hi[2])], (0.0, n, 0.0), "brick",
+              [(x0, v0), (x1, v0), (x1, v1), (x0, v1)])
 
 
 def _slope(h, side):
@@ -731,11 +763,12 @@ def _birch(mesh, h, q):
     radius = b["trunk_d_m"] / 2
     v, u = b["trunk_v_m"], b["trunk_u_m"]
     tube(mesh, [(v, foot, u), (v, b["trunk_top_m"], u)], radius, TRUNK_SIDES[q], white)
-    if q == 0:  # birch's dark bands, a sliver proud of the white
+    if q == 0:  # birch's dark bands, a sliver proud of the white (uncapped: a cap would lie inside the trunk)
         rng = random.Random(f"{h.seed}:bark")
         for _ in range(BARK_BANDS):
             y = rng.uniform(foot + 0.3, b["trunk_top_m"] - 0.2)
-            tube(mesh, [(v, y, u), (v, y + rng.uniform(0.03, 0.09), u)], radius + 0.003, TRUNK_SIDES[q], black)
+            tube(mesh, [(v, y, u), (v, y + rng.uniform(0.03, 0.09), u)], radius + 0.003, TRUNK_SIDES[q], black,
+                 caps=False)
     for base, tip, r in _limbs(h):
         tube(mesh, [base, tip], r, LIMB_SIDES[q], black if q == 2 else white)
     mesh.smooth.add("bark")
@@ -770,7 +803,7 @@ def _draw(h, q):
     for lo, hi in _chimney_boxes(h):
         _bricks(mesh, lo, hi)
     for u, v in h.piers:
-        _bricks(mesh, *_pier_box(h, u, v))
+        _bricks(mesh, *_pier_box(h, u, v), underside=q == 0)
     if h.birch:
         _birch(mesh, h, q)
     return mesh
@@ -846,19 +879,47 @@ def wall_boxes(wall):
 
 
 def _rim(wall, o):
-    """The four boxes along a tilted slot's edges, in the wall's depth."""
+    """The boxes along a tilted slot's four edges, in the wall's depth: RIM_M wide, but no wider than the wall is there
+    (a slot close under the roof), so an edge the wall tapers along takes pieces within RAKE_TOLERANCE_M of its end."""
     t = math.radians(o.tilt)
     e, n = (math.cos(t), math.sin(t)), (-math.sin(t), math.cos(t))
     q = [0.0, 0.0, math.sin(t / 2), math.cos(t / 2)]  # the box's x along the slot's width (end walls: asset x = s)
     out = []
-    for (a, b), (sx, sy) in ((((o.ht + RIM_M) / 2, 0.0), (o.w + 2 * RIM_M, RIM_M)),
-                             ((-(o.ht + RIM_M) / 2, 0.0), (o.w + 2 * RIM_M, RIM_M)),
-                             ((0.0, (o.w + RIM_M) / 2), (RIM_M, o.ht)), ((0.0, -(o.w + RIM_M) / 2), (RIM_M, o.ht))):
-        cs = o.s + a * n[0] + b * e[0]
-        ch = o.h + a * n[1] + b * e[1]
-        out.append({"shape": "box", "center": list(wall.at(cs, ch, wall.t / 2)), "size": [sx, sy, wall.t],
-                    "rotation": list(q), "material": "timber", "landable": False})
+    for away, along, span, run in ((n, e, o.ht, o.w + 2 * RIM_M), (_neg2(n), e, o.ht, o.w + 2 * RIM_M),
+                                   (e, n, o.w, o.ht), (_neg2(e), n, o.w, o.ht)):
+        def width(b):
+            p = (o.s + away[0] * span / 2 + b * along[0], o.h + away[1] * span / 2 + b * along[1])
+            return min(RIM_M, _to_outline(wall.outline, p, away))
+
+        pieces = max(1, math.ceil(abs(width(run / 2) - width(-run / 2)) / (2 * RAKE_TOLERANCE_M)))
+        for k in range(pieces):
+            b = run * ((k + 0.5) / pieces - 0.5)
+            w = width(b)
+            a = (span + w) / 2
+            centre = wall.at(o.s + a * away[0] + b * along[0], o.h + a * away[1] + b * along[1], wall.t / 2)
+            size = [run / pieces, w, wall.t] if along is e else [w, run / pieces, wall.t]
+            out.append({"shape": "box", "center": list(centre), "size": size, "rotation": list(q), "material": "timber",
+                        "landable": False})
     return out
+
+
+def _neg2(v):
+    return (-v[0], -v[1])
+
+
+def _to_outline(outline, p, d):
+    """How far p lies from the outline along the unit direction d, infinite when it never meets it."""
+    best = math.inf
+    for (x0, y0), (x1, y1) in zip(outline, outline[1:] + outline[:1]):
+        ex, ey = x1 - x0, y1 - y0
+        cross = d[0] * ey - d[1] * ex
+        if abs(cross) < 1e-12:
+            continue
+        reach = ((x0 - p[0]) * ey - (y0 - p[1]) * ex) / cross
+        share = ((x0 - p[0]) * d[1] - (y0 - p[1]) * d[0]) / cross
+        if reach >= 0.0 and 0.0 <= share <= 1.0:
+            best = min(best, reach)
+    return best
 
 
 def _wedge_boxes(h):
