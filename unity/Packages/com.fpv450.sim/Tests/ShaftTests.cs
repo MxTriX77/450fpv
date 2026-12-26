@@ -271,6 +271,24 @@ namespace Fpv450.Sim.Tests
             }
         }
 
+        // What a pass says of its force bounds the pulse and not its impulse: 0.3 N·s in 0.1 ms whose pass pushes at most 3 kN lasts
+        // 157.1 µs and puts 18.6330 N·m on the shaft (18.6773 unheld; held to its force and its time, a third of it lost, 16.1121).
+        // And a stop's drag, a stub 20 mm out whose rotor loses P·r, reaches the hub whole: its moment is the same blow's on the hub.
+        [Test]
+        public void ABlowKeepsItsImpulse()
+        {
+            double Moment(MotorShaft s) => s.PeakLower(0) * s.Spacing(0);
+            FlightCore held = Rig(), hub = Rig(), stub = Rig();
+            ShaftScenarios.HubBlow(held, 0, 0.3, 1e-4, new StepEvents(16), 3000);
+            Assert.That(Moment(held.Contacts.Shafts), Is.EqualTo(18.6330).Within(1e-3), "at its peak force for longer");
+            ShaftScenarios.HubBlow(hub, 0, 0.3, 1e-4, new StepEvents(16));
+            Assert.That(Moment(hub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3));
+            const double r = 0.020;
+            stub.Contacts.Shafts.Strike(0, stub.Propulsion.Hub(0) + new Double3(0, 0, r), new Double3(0.3, 0, 0), 1e-4, 0, 0.3 * r, stub.State.RotorAngle[0],
+                stub.State.RotorSpeed[0], new StepEvents(16), default);
+            Assert.That(Moment(stub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3), "the drag that stops a rotor passes its hub");
+        }
+
         // "A brinelled bearing", flown: the lead prop grazes a steel face 4 mm deep (StrikeTests' graze, deeper): each crush's force at the
         // hub (its impulse over α/ω, at most σ_c·A(r_m), and along the span at most the blade's column, its centrifugal tension at the
         // root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3 times it, past C0r. Letter T's blade ends in a

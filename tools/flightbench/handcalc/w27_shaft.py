@@ -243,6 +243,9 @@ def main():
           f"{(blow((least(M_Y, short) + least(M_U, short)) / 2, short) - M_Y) / K_PHI:.6f} rad; its elastic peak read as a held load would turn it "
           f"{(PI / 2 * (least(M_Y, short) + least(M_U, short)) / 2 / short * L * response(short / PERIOD) - M_Y) / K_PHI:.3f}")
     print(f"  a stop of 2.3 N·s in 0.45 ms (the review's median): the shaft {blow(2.3, stop):.1f} N·m, the held mean {2.3 / stop * L:.1f}: broken by both")
+    longer = PI / 2 * 0.3 / 3000
+    print(f"  0.3 N·s in 0.1 ms whose pass pushes at most 3 kN: it lasts {longer * 1e6:.1f} µs, the shaft {blow(0.3, longer):.4f} N·m; unheld, at {PI / 2 * 0.3 / 1e-4:.0f} N, {blow(0.3, 1e-4):.4f}; "
+          f"held to 3 kN and to its time, {shaft(3000 * L, 1e-4 / PERIOD):.4f}")
     full = (M_U - M_Y) / K_PHI
     work = (M_U ** 2 - M_Y ** 2) / 2 / K_PHI
     print(f"  the hinge turns {full:.4f} rad ({math.degrees(full):.1f}°) from M_y to M_u and takes {work:.2f} J, beside the spring's {M_U ** 2 / 2 / K_THETA:.2f}")

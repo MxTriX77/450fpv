@@ -45,12 +45,13 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>A blow on rotor c's hub through its load law: an impulse along body +x (N·s) over a time (s), as a blade's pass
-        /// gives it (MotorShaft.Strike, its peak force no pass's), the rotor at its angle now; the events it made into events.</summary>
-        public static void HubBlow(FlightCore core, int c, double impulse, double time, StepEvents events)
+        /// gives it (MotorShaft.Strike; peak the pass's own peak force, N, 0 for none), the rotor at its angle now; the events it made
+        /// into events.</summary>
+        public static void HubBlow(FlightCore core, int c, double impulse, double time, StepEvents events, double peak = 0)
         {
             Double3 hub = core.Propulsion.Hub(c);
             var cause = new FlightEvent { Object = -1, Shape = -1, Point = core.State.Position + hub };
-            core.Contacts.Shafts.Strike(c, hub, new Double3(impulse, 0, 0), time, 0, 0, core.State.RotorAngle[c], core.State.RotorSpeed[c], events, cause);
+            core.Contacts.Shafts.Strike(c, hub, new Double3(impulse, 0, 0), time, peak, 0, core.State.RotorAngle[c], core.State.RotorSpeed[c], events, cause);
         }
 
         /// <summary>A bent shaft's hover (prop-motor-damage's "A bent shaft shakes").</summary>
