@@ -706,8 +706,8 @@ def wall(ff1, long_runs):
         new, work, mode, force, given, *_, share, growth = crush_pass(tip, tip * RADIUS - p, omega, 0.01 if tip == 1 else 0.002, energy)
         print(f"    {rpm:6d} rpm, {p * 1e3:.1f} mm off a tip at {tip * RADIUS * 1e3:.1f} mm: G {growth:5.2f}, {force:4.0f} N, {mode} at {new * RADIUS * 1e3:.1f} mm, "
               f"{work:.2f} J, push {given:.4f} N·s, {100 * math.sqrt(1 - work / energy):.0f} % of the speed left, {share:.3f} of the strength")
-    print("  the deepest bite a blade rides over whole, and what the next hundredth of a millimetre does (from a hundredth, sin β as above; 0.05 is the graze's):")
-    for tip, tilt in ((1.0, 0.01), (1.0, 0.05), (cut, 0.002), (cut, 0.05)):
+    print("  the deepest bite a blade rides over whole, and what the next hundredth of a millimetre does (sin β as above, where its flap clears less):")
+    for tip, tilt in ((1.0, 0.01), (cut, 0.002)):
         cells = []
         for rpm in (4516, 7768):
             omega = rpm / RPM
