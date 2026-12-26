@@ -462,9 +462,9 @@ namespace Fpv450.Sim.Tests
 
         // "The punch lags by the register": a full command from the idle at the hover's speed takes 54.8 to 56.2 ms by where it finds the
         // revolution, 55.4 on average; 47.3 on the known-wrong, whose limit follows the speed itself. The run's first limit is the initial run's
-        // own until its second zero cross, and from it the run's, here at a full command from rest: on Bluejay 0.21, which the drone flies, 5 of
-        // 255 and then 9 (its start over at 0.568 s, at the idle at 0.763 s: EscProtectionTests); on Bluejay 0.19.2 54 and then 126 (25 and
-        // 45 at the idle's command; 0.280 s and 0.296 s).
+        // own until its second zero cross, and from it the run's, here at a full command from rest: on Bluejay 0.19.2, which the drone flies,
+        // 54 of 255 and then 126 (25 and 45 at the idle's command; its start over at 0.280 s, at the idle at 0.296 s: EscProtectionTests); on
+        // Bluejay 0.21 5 and then 9 (0.568 s and 0.763 s).
         [TestCase(EscDisarm.Bluejay019, 54.0, 126.0)]
         [TestCase(EscDisarm.Bluejay, 5.0, 9.0)]
         public void APunchFromTheIdleLagsByTheRegister(EscDisarm family, double first, double second)

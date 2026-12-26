@@ -287,16 +287,18 @@ namespace Fpv450.Sim.Tests
         }
 
         // The grinding note's section 8, now that the ESC flies its firmware's start (1.6a): a drone lying on its side on its low props' tips
-        // is armed, the throttle down. Its low rotors cannot lift it over a tip: tried 3 times, their ESCs stop, the props not a degree
-        // on, the windings cold. It is the blades that hold them, the bells clear of the ground: their moment is all the start drives, by hand
-        // 0.040 N·m past the motor's friction: the mean over the first try, for the blades ring on a drive put on at once (0.058 at the most).
-        // The two in the air run.
+        // is armed, the throttle down. Its low rotors cannot lift it over a tip: tried 4 times, their ESCs give up, the props not a degree
+        // on, the windings under the hand's 24.8 °C (`w27_upturned.py`, section 2). It is the blades that hold them, the bells clear of the
+        // ground: their moment is all the start drives, by hand 0.138 N·m past the motor's friction at the idle's command, which is under
+        // the start's 25 of 255 on Bluejay 0.19.2 (w27-pilot-flight 1.10f, D-195; `w27_grinding.py`, section 1: the four tries drive 0.138,
+        // 0.193, 0.247 and 0.258): the mean over the first try, for the blades ring on a drive put on at once. Bluejay 0.21, flown to model
+        // 139, drove 0.040 N·m three times. The two in the air run.
         [Test]
         public void AStartCannotTurnAPropOnItsTips()
         {
             var core = new FlightCore(GrindScenarios.PilotSetup(RepositoryDrone.Spec(), "meadow_sod", 1));
             double[] turned = new double[4], rest = new double[4], held = new double[4];
-            const int from = 2100, to = 3500; // the first try: 0.1 s with every FET off after the arm, then 1.54 s of start
+            const int from = 2101, to = 3500; // the first try: 0.101 s with every FET off after the arm, then 1.54 s of start
             for (int k = 0; k < 9000; k++)
             {
                 Corners was = core.State.RotorAngle;
@@ -319,8 +321,8 @@ namespace Fpv450.Sim.Tests
                 {
                     t.That(turned[c], Is.LessThan(1), "no turn");
                     t.That(mode[c], Is.EqualTo(EscMode.Stopped), "given up");
-                    t.That(held[c], Is.EqualTo(0.040).Within(25).Percent, "its blades hold what the start drives");
-                    t.That(core.Contacts.Health.WindingTemperature(c), Is.LessThan(20), "cold");
+                    t.That(held[c], Is.EqualTo(0.138).Within(25).Percent, "its blades hold what the first try drives");
+                    t.That(core.Contacts.Health.WindingTemperature(c), Is.LessThan(25.3), "its windings under the hand's 24.8 °C");
                 }
                 t.That(mode[0] == EscMode.Run && mode[1] == EscMode.Run, Is.True, "the two in the air run");
             });

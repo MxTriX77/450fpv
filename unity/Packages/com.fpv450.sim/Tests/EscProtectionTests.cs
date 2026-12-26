@@ -10,8 +10,8 @@ namespace Fpv450.Sim.Tests
     // w27-pilot-flight 1.6a (design E, docs/reviews/w27-grinding.md section 3): the ESC's start, its duty limit by speed and its stall
     // restarts and stop, as its firmware's source sets them (EscFirmware). Every literal is the hand's (`python
     // tools/flightbench/handcalc/w27_grinding.py`, its sections 1 and 2: the firmwares' registers on this motor, on the cells' bus),
-    // on Bluejay 0.21, which drone.json flies (D-183), on BLHeli_S 16.7 and on Bluejay 0.19.2 (1.10f: the start from before 0.21, the
-    // third rule set), the other families behind esc_disarm. The known-wrong is
+    // on Bluejay 0.19.2, which drone.json flies (1.10f, D-195: the start from before 0.21), on Bluejay 0.21, which it flew to model 139
+    // (D-183; D-190's times are its), and on BLHeli_S 16.7, the other rule sets behind esc_disarm. The known-wrong is
     // model 124's ESC (PropulsionSpec.Esc null): the controller's duty at any speed, a stalled motor driven for good. Since 1.9e the
     // limit and the loss are read from the ESC's own clock (EscCatchTests); a free rotor's times are that hand's (w27_strikes.py, its section 7).
     public sealed class EscProtectionTests
@@ -374,8 +374,8 @@ namespace Fpv450.Sim.Tests
         [Test]
         public void AFreeRotorStartsInItsPhases()
         {
-            (double running, double idling, double punch) bluejay = Start(Bluejay), blheli = Start(BlheliS), early = Start(Bluejay019), wrong = Start(null), flown = Start(Bluejay, true);
-            foreach ((string name, (double running, double idling, double punch) r) in new[] { ("Bluejay 0.21", bluejay), ("BLHeli_S", blheli), ("Bluejay 0.19", early), ("the known-wrong", wrong), ("Bluejay 0.21 with the command's lag, as flown", flown) })
+            (double running, double idling, double punch) bluejay = Start(Bluejay), blheli = Start(BlheliS), early = Start(Bluejay019), wrong = Start(null), flown = Start(Bluejay019, true);
+            foreach ((string name, (double running, double idling, double punch) r) in new[] { ("Bluejay 0.21", bluejay), ("BLHeli_S", blheli), ("Bluejay 0.19", early), ("the known-wrong", wrong), ("Bluejay 0.19 with the command's lag, as flown", flown) })
                 TestContext.Out.WriteLine($"{name}: its start over at {F(r.running)} s, 95 % of the idle at {F(r.idling)} s, idle to the hover's speed in {F(1000 * r.punch, "0.0")} ms");
             Clauses.All(c =>
             {
