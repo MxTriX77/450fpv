@@ -4705,7 +4705,7 @@ namespace Fpv450.Sim.Contact
                     p.Latched = true;
                     if (capsule && _spec.FaceLatch) Hold(ref p, c, part);
                 }
-                else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0 && !PastItsEdge(p, c, shape.Radius))
+                else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0 && !(p.Flipped && PastItsEdge(p, c, shape.Radius)))
                 {
                     if (!p.Touching) p.Entry = c.Normal;
                     p.P = c.Point; // refreshed: an ordinary contact
@@ -4773,11 +4773,11 @@ namespace Fpv450.Sim.Contact
             _inCrown |= deepest >= 0;
         }
 
-        // A latched pair whose part's core the query finds out of its box on the side it came in by, past the edge of the face it is
-        // latched on (w27-pilot-flight 1.13, ContactSpec.FaceLatch): the line through that core point along the latched normal
-        // misses the box. It keeps its latch, and Member reads it on that edge or lets it go beside the box. Without the rule the
-        // query's nearest point, on the edge, took the pair over as soon as the core rose past the face's plane, on the part's
-        // stiffness along a normal turned up to 90° from the one it was pressed along.
+        // A pair that left its box past the edge of the face it is latched on (Flipped: by the box's side, under that face's plane)
+        // and has since risen over the plane, still past the edge (w27-pilot-flight 1.13, ContactSpec.FaceLatch): the line through
+        // its core point along the latched normal misses the box. It keeps its latch, and Member goes on reading it on that edge
+        // until it is clear of it. Without the rule the query's nearest point, on the edge, took the pair over as the core crossed
+        // the plane: an overlap its give along the latched normal had made, read on the part's stiffness square to that normal.
         bool PastItsEdge(in Pair p, in StaticContact c, double radius)
         {
             if (!_spec.FaceLatch || !_spec.RollOff || !RigidBox(c, out ShapeGeometry g)) return false;

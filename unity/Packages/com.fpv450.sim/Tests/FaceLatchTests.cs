@@ -163,6 +163,51 @@ namespace Fpv450.Sim.Tests
             Assert.That((bench.Breaks, bench.Tunnels), Is.EqualTo((1, 0)));
         }
 
+        // The can pressed 23 mm and carried 10 mm past the edge, then raised 25 mm in steps of 1 mm: its core crosses the top's plane
+        // on the way. By hand it stays on the edge, read along the normal it was pressed by: k·(√(r² − e²) − h) with e = 10 mm and h
+        // from −4.4 mm up, 241.0 N at the start and nothing from h = 15.7 mm, where it clears the edge; across the normal only what
+        // friction can hold. The known-wrong keeps the plane to h = 0 and then hands the can to the query's nearest point, the edge:
+        // 8.6 mm of overlap its give had made, read on the arm's 200 kN/m in its plane, 1.6 kN sideways in one step.
+        [Test]
+        public void OnItsEdgeAPartThatRisesIsReadAlongTheNormalItWasPressedBy()
+        {
+            const double past = 0.010;
+            (double[] Up, double[] Across) Rise(bool faceLatch, out double k, out double r)
+            {
+                var bench = new Bench(faceLatch, "motor_fr", Quat.Identity, Box(0.2, "motor_fr", out Double3 start));
+                k = bench.Shape.StiffnessUp;
+                r = bench.Shape.Radius;
+                int down = (int)Math.Round((0.010 + Press) * 1000), along = (int)Math.Round((In + past) * 1000);
+                for (int j = 1; j <= down; j++) bench.Step(start - Y * (0.001 * j));
+                Double3 pressed = start - Y * (0.010 + Press);
+                for (int j = 1; j <= along; j++) bench.Step(pressed + X * (0.001 * j));
+                var up = new double[26];
+                var across = new double[26];
+                for (int j = 0; j <= 25; j++)
+                {
+                    Double3 f = bench.Step(pressed + X * (In + past) + Y * (0.001 * j));
+                    up[j] = Double3.Dot(f, Y);
+                    across[j] = Double3.Dot(f, X);
+                }
+                Assert.That(bench.Tunnels, Is.Zero);
+                return (up, across);
+            }
+            (double[] up, double[] across) = Rise(true, out double stiffness, out double radius);
+            (double[] wrongUp, double[] wrongAcross) = Rise(false, out _, out _);
+            double friction = Array.Find(ContactScenarios.RepositoryMaterials(out _), x => x.Name == "steel").StaticFriction, most = 0, kick = 0;
+            for (int j = 0; j <= 25; j++)
+            {
+                double h = radius - Press + 0.001 * j, hand = stiffness * Math.Max(Math.Sqrt(radius * radius - past * past) - h, 0);
+                most = Math.Max(most, Math.Abs(up[j] - hand));
+                Assert.That(Math.Abs(across[j]), Is.LessThanOrEqualTo(friction * up[j] + 1e-9), $"raised {j} mm: across the normal only what friction holds");
+                kick = Math.Max(kick, Math.Abs(wrongAcross[j]));
+            }
+            Print($"a can 10 mm past the edge, raised: {up[0]:F1} N at the start, {up[5]:F1} N 5 mm up, {up[15]:F1} N at 15 mm, {up[16]:F1} N at 16 mm; "
+                + $"model 138 hands it to the corner: {kick:F0} N sideways at most ({wrongUp[5]:F1} N up and {wrongAcross[5]:F0} N across 5 mm up)");
+            Assert.That(most, Is.LessThan(1e-9 * stiffness * Press), "on the edge, along the latched normal, until it is clear of it");
+            Assert.That(kick, Is.GreaterThan(1000), "the known-wrong: the corner takes it on the arm's stiffness in its plane");
+        }
+
         // What a Tunnel still is: the can through the 2 mm plate, held under its face, taken away in one step. Straight on through,
         // 0.5 m past the plate, it was lost while under the face it pressed: a Tunnel, with the rule and without. Sideways, 0.5 m
         // along the plate's plane past its edge, it left the face by its edge: none with the rule, and model 138 logged one.
