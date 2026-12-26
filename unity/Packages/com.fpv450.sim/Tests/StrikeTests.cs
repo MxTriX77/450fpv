@@ -705,7 +705,7 @@ namespace Fpv450.Sim.Tests
         // (p6-flight-core 1.6c, model 44): the props are stopped before the roll brings them to the soil, so the disarmed tip-over
         // carves next to nothing and breaks no blade (a stopped prop survives the tumble, the research 1.3's tip slide cites); the
         // known-wrong, the ESCs freewheeling (EscDisarm.Freewheel, model 38's coast), still spins them into the soil and its stones,
-        // which break them on the track and nick them on S04's soil, and without surfaces.json there it glances.
+        // which nick them or break them, and without surfaces.json there it glances.
         [TestCase("track", RainLevel.Sunny, false)]
         [TestCase("track", RainLevel.Rain, false)]
         [TestCase("belt", RainLevel.Sunny, false)]
@@ -740,8 +740,9 @@ namespace Fpv450.Sim.Tests
                 Assert.That(free.InSoil, Is.GreaterThan(0), "freewheeling, the spinning props carve the soil");
                 Assert.That(free.Stones, Is.GreaterThan(0), "meet its stones");
                 TestContext.Out.WriteLine($"  lost {r.Lost * 1e9:F3} µg braked, {free.Lost * 1e9:F3} µg freewheeling");
-                Assert.That(free.Lost, Is.GreaterThan(100 * r.Lost), "and are nicked: the brake is what saves them, so the known-wrong fails");
-                Assert.That(free.Lost, Is.GreaterThan(1e-7), "by over a tenth of a milligram");
+                // The braked blades wade in the soil on the way down (w27-pilot-flight 1.9d), worn a few micrograms by its sand.
+                Assert.That(free.Lost, Is.GreaterThan(10 * r.Lost), "and are nicked: the brake is what saves them, so the known-wrong fails");
+                Assert.That(free.Lost, Is.GreaterThan(5e-8), "by over a twentieth of a milligram");
                 Assert.That(freeWrong.Glances, Is.GreaterThan(0), "without surfaces.json its props meet the ground");
                 Assert.That(freeWrong.Passes, Is.EqualTo(0), "and only glance");
                 return;

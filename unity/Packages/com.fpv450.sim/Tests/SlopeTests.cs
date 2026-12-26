@@ -34,7 +34,9 @@ namespace Fpv450.Sim.Tests
         }
 
         // "The blades meet a terrain": the tipped landing rolls the drone onto its lower props on the 0° tile and the blades carve
-        // its soil as on the plane (before 2.2 a terrain's ground had no geometry for them: no pass at all), and on a 20° slope.
+        // its soil as on the plane (before 2.2 a terrain's ground had no geometry for them: no pass at all), and on a 20° slope. A slowed
+        // blade is counted every step it moves into soil (w27-pilot-flight 1.9d), some hundreds here, and the facet's plane is the plane's to
+        // its rounding, so a step whose soil is a cell or none may fall either way: the counts agree within 2 %, the work within 1.
         [Test]
         public void OnATerrain_ThePropsStrikeTheGroundAsOnThePlane()
         {
@@ -44,7 +46,7 @@ namespace Fpv450.Sim.Tests
             Print("0° terrain: " + terrain.Describe());
             Print("20°: " + slope.Describe());
             Assert.That(plane.InSoil, Is.GreaterThan(10), "premise: the blades carve the plane's soil");
-            Assert.That(terrain.InSoil, Is.EqualTo(plane.InSoil));
+            Assert.That(terrain.InSoil, Is.EqualTo(plane.InSoil).Within(2).Percent);
             Assert.That(terrain.Work, Is.EqualTo(plane.Work).Within(0.01 * plane.Work));
             Assert.That(slope.InSoil, Is.GreaterThan(10), "on the slope too");
             Assert.That(terrain.Tunnels + slope.Tunnels, Is.EqualTo(0));
