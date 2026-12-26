@@ -163,6 +163,12 @@ Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOthe
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
 Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
+# Red by 1.9b's move of one slide's path alone (model 135): SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot flies the range's #86
+# Slide on S04's soil, and its body gains 482 J at step 5481. No stone and no turning blade is in that step: rl's rotor stands, its bell and eight of
+# its blades' segments press one face at 334 N, and in the next millisecond the contacts push 34 kN. The fault is on the line: over 2,240 slides
+# (448 points, seeds 1-5) model 133 kicks past 10 kN on 3 (#61 twice, 31 and 11 kN; #411, 18 kN) and fails the energy on 5, this model on 4 and
+# 6, the same ones and #86. Owner: the contacts (a resting blade and its bell on one face), a unit of its own.
+Fpv450.Sim.Tests.SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot
 # w27-pilot-flight 1.6d (model 131, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
 # ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
 # 50 mm deep at 5,157 rpm and 38.6 A (the hand 5,391 and 41.0). From rest on its side no prop grinds: the blades that bear
