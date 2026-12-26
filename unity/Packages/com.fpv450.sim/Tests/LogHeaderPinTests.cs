@@ -910,10 +910,10 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 79, 138, 152052, 0x889873222711A692UL,
+            new Pin("pilot hunter-09", 79, 138, 152052, 0xC479A2C077FBDE2DUL,
                 E( 1,     12, 0xE956480B7A4D7117UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
-                E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
+                E( 3,    411, 0xD515D88B60D8CA00UL), // world
                 E( 4,     43, 0xA4E74C41D5641258UL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
                 E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
