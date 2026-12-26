@@ -458,8 +458,8 @@ namespace Fpv450.Sim.Tests
         {
             int stops = 0, wedged = 0;
             double worst = 0;
-            foreach (double[] left in new[] { new[] { 0.22, 1, 1 }, new[] { 0.22, 0.6, 1 }, new[] { 0.4, 0.8, 0.5 }, new[] { 1.0, 1, 1 } })
-                foreach (double hub in new[] { 0.012, 0.018, 0.024, 0.040, 0.060 })
+            foreach (double[] left in new[] { new[] { 0.22, 1, 1 }, new[] { 0.22, 0.6, 1 }, new[] { 0.4, 0.8, 0.5 }, new[] { 1.0, 1, 1 }, new[] { 0.0, 1, 1 }, new[] { 0.0, 0.3, 1 } })
+                foreach (double hub in new[] { 0.004, 0.012, 0.018, 0.024, 0.040, 0.060 })
                     for (int n = 0; n < 20; n++)
                     {
                         var low = new Lowered("asphalt", 2 * Math.PI * n / 20, 15);
@@ -865,6 +865,41 @@ namespace Fpv450.Sim.Tests
                 }
                 c.That(seen, Is.GreaterThan(5), "steps read");
             });
+        }
+
+        // One jam a stay (QA's second review). The soil stops a driven rotor's blade in it every millisecond, and its motor lifts it back over the rest speed
+        // in the next: it creeps on through the soil at some 10 to 20 rad/s, stopped time and again, and it is one jam until it has run, a
+        // blade's interval turned without falling under the rest speed. Eight grazes along the wall at 4 m/s, some of whose drones end on the
+        // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself.
+        [Test]
+        public void ADrivenRotorTheSoilHoldsIsJammedOnce()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            int stops = 0, jams = 0, early = 0;
+            for (ulong seed = 33; seed <= 40; seed++)
+            {
+                var passes = new List<PropStrikes.PassRecord>();
+                var turned = new double[4];
+                var held = new bool[4];
+                StrikeScenarios.Graze(spec, 4, 0.003, 0.3, 6, seed, true, StrikeScenarios.Airframe(spec), (_, core) => core.Strikes.Record = passes, (core, _) =>
+                {
+                    for (int i = 0; i < core.Events.Count; i++)
+                    {
+                        FlightEvent e = core.Events[i];
+                        if (e.Kind != EventKind.RotorJammed || e.Surface == WorldIds.NoSurface) continue;
+                        jams++;
+                        if (held[e.Index] && turned[e.Index] < 2 * Math.PI / Blades * 0.98) early++;
+                        held[e.Index] = true;
+                    }
+                    stops += passes.Count(r => r.Wade && r.Jammed);
+                    passes.Clear();
+                    for (int c = 0; c < 4; c++) turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
+                });
+            }
+            TestContext.Out.WriteLine($"the soil stopped a wading rotor in {stops} steps; {jams} jams logged in soil, {early} of them of a rotor that had not run since its last");
+            Assert.That(stops, Is.GreaterThan(50), "the premise: rotors that creep");
+            Assert.That(jams, Is.InRange(1, stops / 4));
+            Assert.That(early, Is.Zero);
         }
 
         // A fast rotor a carve stopped is held by one blade while its motor pays the rest; in the step that has paid it turns on, slow, and its blades
