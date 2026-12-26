@@ -171,6 +171,106 @@ namespace Fpv450.Sim.Tests
             Assert.That(events.Count, Is.Zero, "a lighter hit adds no dent");
         }
 
+        // w27-pilot-flight 1.10c, "A short blow on the hub". Every literal below is printed by tools/flightbench/handcalc/w27_shaft.py. The
+        // known-wrong, model 135's (ContactSpec.ShaftBlow off), reads a pass's mean force as a load held on the hub.
+        static FlightCore Rig(bool blow = true)
+        {
+            FlightSetup s = ShaftScenarios.Setup(Spec, 1);
+            s.Contacts.ShaftBlow = blow;
+            return new FlightCore(s);
+        }
+
+        // The hub on its shaft: 697.28 µs a swing, 3.5254 times that once the shaft yields.
+        [Test]
+        public void TheHubRocksOnItsShaft()
+        {
+            MotorShaft s = Rig().Contacts.Shafts;
+            for (int c = 0; c < 4; c++)
+            {
+                Assert.That(s.Period(c), Is.EqualTo(697.28e-6).Within(1e-8), "T = 2π·√(I_b·(l + s)/3EI)");
+                Assert.That(1 / s.Swing(c), Is.EqualTo(3.5254).Within(1e-4), "√(1 + k_θ/k_φ)");
+            }
+        }
+
+        // The peak response to a half sine, over its peak held, from a tenth of the period to ten: 4·τ/T for a short pulse, 1 for a
+        // long one, 1.7685 at most; continuous where its form changes (½ and 1½ of the period).
+        [TestCase(0.1, 0.396274)]
+        [TestCase(0.25, 0.942809)]
+        [TestCase(0.5, 1.570796)]
+        [TestCase(1.0, 1.732051)]
+        [TestCase(2.5, 1.082532)]
+        [TestCase(10.0, 1.049688)]
+        public void TheHubAnswersAPulseByItsTime(double ratio, double response) =>
+            Assert.That(MotorShaft.Response(ratio), Is.EqualTo(response).Within(1e-6));
+
+        [Test]
+        public void TheResponseMeetsBothItsLimits()
+        {
+            Assert.That(MotorShaft.Response(1e-4) / 4e-4, Is.EqualTo(1).Within(1e-6), "a short pulse is its impulse");
+            Assert.That(MotorShaft.Response(1000), Is.EqualTo(1).Within(1e-3), "a long one its force");
+            foreach (double seam in new[] { 0.5, 1.5 })
+                Assert.That(MotorShaft.Response(seam - 1e-9), Is.EqualTo(MotorShaft.Response(seam)).Within(1e-8), $"at {seam} of the period");
+            double most = 0, before = MotorShaft.Response(1e-4);
+            for (int k = 2; k <= 200000; k++)
+            {
+                double now = MotorShaft.Response(k * 1e-4);
+                Assert.That(Math.Abs(now - before), Is.LessThan(5e-4), $"no jump at {k * 1e-4}");
+                most = Math.Max(most, now);
+                before = now;
+            }
+            Assert.That(most, Is.EqualTo(1.7685).Within(1e-4));
+        }
+
+        // 0.06 N·s in 10 µs, a stub's pass against a wall: the shaft takes 8.6489 N·m, 0.587 of its yield, and keeps whole and
+        // straight; the bearings take 1261.3 and 720.7 N and dent 3.3164 and 1.0829 µm. The known-wrong puts 96 N·m on it and breaks it.
+        [Test]
+        public void AShortBlowLeavesTheShaftStraight()
+        {
+            var events = new StepEvents(16);
+            FlightCore core = Rig();
+            ShaftScenarios.HubBlow(core, 0, 0.06, 10e-6, events);
+            MotorShaft s = core.Contacts.Shafts;
+            Assert.That(s.Broken(0), Is.False);
+            Assert.That(s.Bend(0), Is.Zero);
+            Assert.That(s.PeakUpper(0), Is.EqualTo(1261.3).Within(0.1));
+            Assert.That(s.PeakLower(0), Is.EqualTo(720.7).Within(0.1));
+            Assert.That(s.PeakLower(0) * s.Spacing(0), Is.EqualTo(8.6489).Within(1e-3), "the shaft's peak moment");
+            Assert.That(s.DentUpper(0) * 1e6, Is.EqualTo(3.3164).Within(1e-3));
+            Assert.That(s.DentLower(0) * 1e6, Is.EqualTo(1.0829).Within(1e-3));
+            Assert.That(events.Count, Is.EqualTo(2), "two dents and no more");
+            FlightCore wrong = Rig(false);
+            ShaftScenarios.HubBlow(wrong, 0, 0.06, 10e-6, events);
+            Assert.That(wrong.Contacts.Shafts.Broken(0), Is.True, "held, its mean force breaks the shaft: it fails");
+        }
+
+        // The least blow that bends the shaft and that breaks it. In 10 µs, an impulse to the hub: 0.10216 N·s bends it; past that the
+        // hinge takes the blow's work, so half way to the break it turns 0.115340 rad (its elastic peak read as a held load would turn it 0.726)
+        // and it breaks from 0.68168. Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
+        // impulse that breaks it held (0.87891, model 135's), so a stop of 2.3 N·s breaks it as it did.
+        [TestCase(10e-6, 0.10216, 0.68168)]
+        [TestCase(450e-6, 0.15298, 0.71213)]
+        public void ABlowBendsAndBreaksTheShaftByItsImpulse(double time, double bends, double breaks)
+        {
+            (double Bend, bool Broken) Hit(double impulse, bool blow = true)
+            {
+                FlightCore core = Rig(blow);
+                ShaftScenarios.HubBlow(core, 0, impulse, time, new StepEvents(16));
+                return (core.Contacts.Shafts.Bend(0), core.Contacts.Shafts.Broken(0));
+            }
+            Assert.That(Hit(0.999 * bends), Is.EqualTo((0.0, false)), "short of its yield");
+            Assert.That(Hit(1.001 * bends).Bend, Is.GreaterThan(0).And.LessThan(2e-4), "the bend begins from none");
+            Assert.That(Hit(0.999 * breaks).Broken, Is.False, "bent, and whole");
+            Assert.That(Hit(1.001 * breaks).Broken, Is.True);
+            if (time < 1e-4)
+                Assert.That(Hit((bends + breaks) / 2).Bend, Is.EqualTo(0.115340).Within(1e-4), "the hinge takes the blow's work");
+            else
+            {
+                Assert.That(Hit(0.999 * 0.87891, false).Broken, Is.False, "model 135's break");
+                Assert.That(Hit(1.001 * 0.87891, false).Broken, Is.True);
+                Assert.That(Hit(2.3).Broken && Hit(2.3, false).Broken, Is.True, "a rotor stopped dead breaks it on both");
+            }
+        }
+
         // "A brinelled bearing", flown: the lead prop grazes a steel face 4 mm deep (StrikeTests' graze, deeper): each crush's force at the
         // hub (its impulse over α/ω, at most σ_c·A(r_m), and along the span at most the blade's column, its centrifugal tension at the
         // root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3 times it, past C0r. Letter T's blade ends in a

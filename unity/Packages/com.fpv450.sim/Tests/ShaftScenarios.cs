@@ -10,16 +10,13 @@ namespace Fpv450.Sim.Tests
     /// <summary>
     /// p7f-damage 1.6's scenarios (prop-motor-damage's "The shaft and the bearings" and "Breakage"): the repository's drone in
     /// DamageScenario's still-air hover 300 m up with its contacts (so its bells, shafts and bearings), held by SimPilot. A hit on
-    /// the hub is put through the shaft's load law (MotorShaft.Strike) before the flight arms; the flown strikes are
-    /// StrikeScenarios'. ShaftTests asserts them; tools/flightbench --damage prints them.
+    /// the hub, held (Add and Finish) or a blow (Strike), is put through the shaft's load law before the flight arms; the flown strikes
+    /// are StrikeScenarios'. ShaftTests asserts them; tools/flightbench --damage prints them.
     /// </summary>
     public static class ShaftScenarios
     {
         /// <summary>The motor the scenarios load: rear right, clockwise.</summary>
         public const int Corner = 0;
-
-        /// <summary>The hub hit's contact time, s (a pass's order: the arc of a 5 mm graze at hover speed).</summary>
-        public const double HitTime = 1e-4;
 
         /// <summary>The hover's setup on a seed with the drone's contacts (its bells, shafts and bearings); shafts false flies them
         /// rigid (ContactSpec.MotorShaft off, model 63's); draws false without the factory unbalance and pitch draws.</summary>
@@ -33,8 +30,8 @@ namespace Fpv450.Sim.Tests
         }
 
         /// <summary>
-        /// A side hit on rotor c's hub through its load law: a force along body +x at the hub whose moment at the upper bearing is
-        /// times the shaft's yield moment, over HitTime, the rotor at its angle now; the events it made into events.
+        /// A side load held on rotor c's hub through its load law: a force along body +x at the hub whose moment at the upper bearing is
+        /// times the shaft's yield moment, held for a step as a contact's is, the rotor at its angle now; the events it made into events.
         /// </summary>
         public static void HubHit(FlightCore core, int c, double times, StepEvents events)
         {
@@ -42,7 +39,18 @@ namespace Fpv450.Sim.Tests
             double force = times * shafts.YieldMoment(c) / shafts.Lever(c);
             Double3 hub = core.Propulsion.Hub(c);
             var cause = new FlightEvent { Object = -1, Shape = -1, Point = core.State.Position + hub };
-            shafts.Strike(c, hub, new Double3(force * HitTime, 0, 0), HitTime, 0, 0, core.State.RotorAngle[c], core.State.RotorSpeed[c], events, cause);
+            shafts.Begin();
+            shafts.Add(c, hub, new Double3(force, 0, 0), false, 0, cause);
+            shafts.Finish(core.State, FlightCore.Dt, events);
+        }
+
+        /// <summary>A blow on rotor c's hub through its load law: an impulse along body +x (N·s) over a time (s), as a blade's pass
+        /// gives it (MotorShaft.Strike, its peak force no pass's), the rotor at its angle now; the events it made into events.</summary>
+        public static void HubBlow(FlightCore core, int c, double impulse, double time, StepEvents events)
+        {
+            Double3 hub = core.Propulsion.Hub(c);
+            var cause = new FlightEvent { Object = -1, Shape = -1, Point = core.State.Position + hub };
+            core.Contacts.Shafts.Strike(c, hub, new Double3(impulse, 0, 0), time, 0, 0, core.State.RotorAngle[c], core.State.RotorSpeed[c], events, cause);
         }
 
         /// <summary>A bent shaft's hover (prop-motor-damage's "A bent shaft shakes").</summary>
