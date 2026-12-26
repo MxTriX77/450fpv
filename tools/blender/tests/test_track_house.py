@@ -1,8 +1,10 @@
 """generators.track_house (w20-hunter-track task 1.3c; the spec's "three houses" scenarios): the quad's outline passes
 all 23 marked openings in the built collision, each marker lies in its opening, the 19 attached objects stay on their
-surfaces, the walls answer on both faces at their thickness, the openings answer nothing and every opening is a gap."""
+surfaces, the walls answer on both faces at their thickness, the openings answer nothing and every opening is a gap; the
+full build audit passes on each house and refuses a wall whose boxes leave it."""
 import json
 import math
+import random
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ import pytest
 from generators import track_house as th
 from lib import audit, catalog, meta
 from lib import params as params_lib
+from lib.geometry import Mesh
 
 REPO = Path(__file__).resolve().parents[3]
 ENTRY = json.loads((REPO / "assets-src" / "catalog.json").read_text(encoding="utf-8"))["assets"]["T02"]
@@ -306,6 +309,34 @@ def test_metadata_validates_and_passes_the_build_audit(variant, built):
     assert meta.validate(data, meta.load_physics_materials(REPO)) == []
     problems, _ = audit.run(data, built[variant]["lods"][0], soft=audit.soft_materials(REPO))
     assert problems == []
+
+
+@pytest.mark.parametrize("wrong, refused", [
+    (None, []),
+    ("a box 100 mm past the wall", ["collision[0] box: box->mesh 100", "mesh: mesh->collision 119"]),
+    ("no box under the first bay", ["mesh: mesh->collision "])])
+def test_the_build_audit_refuses_a_wall_its_boxes_leave(wrong, refused, built):
+    """T02_south's boarded door wall alone, against its own boxes: as built it passes; with a box grown 100 mm past its
+    outer face, or with a box missing, it is refused."""
+    house = th.plan(load("T02_south"))
+    wall = house.walls["door"]
+    mesh = Mesh()
+    th._core(mesh, wall, 0)
+    rng = random.Random(0)
+    for inner in (False, True):
+        th._boards(mesh, wall, rng, True, inner)
+    shapes = th.wall_boxes(wall)
+    if wrong and wrong.startswith("a box"):
+        shapes[0]["center"][0] -= 0.05
+        shapes[0]["size"][0] += 0.10
+    elif wrong:
+        del shapes[0]
+    data = {"materials": [], "collision": shapes,
+            "gaps": [g for g in built["T02_south"]["gaps"] if g["id"] in {hole.key for hole in wall.holes}]}
+    problems, _ = audit.run(data, mesh)
+    assert bool(problems) == bool(wrong)
+    for text in refused:
+        assert any(p.startswith(text) and p.endswith("exceeds the tolerance 50 mm") for p in problems), problems
 
 
 def test_the_build_is_deterministic():
