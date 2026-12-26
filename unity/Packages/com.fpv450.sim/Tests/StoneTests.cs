@@ -234,6 +234,8 @@ namespace Fpv450.Sim.Tests
         // soil, off the carve's centroid, and does what Meet says of a whole blade at its radius, speed and strength; one that bounces takes
         // 2·m·u², one that crushes m·u² and a break's fracture beside it.
         // At the hover's speed the edge crushes; a rotor near 300 rpm meets the track's stones at 3 to 4 m/s, and all but those on the thin tip bounce.
+        // That one wades (w27-pilot-flight 1.9d), a record a step: its blade is whole through its first stay in the soil, worn only as it leaves. It is
+        // held at its speed: let go, its 0.04 J are gone in the first steps, and what it has not turned through holds no stone for it.
         [TestCase("dirt_track", 0.011, Hover)]
         [TestCase("dry_crust", 0.0035, Hover)]
         [TestCase("dirt_track", 0.011, 300)]
@@ -247,11 +249,15 @@ namespace Fpv450.Sim.Tests
                 {
                     StrikeScenarios.Rig rig = Sink(ground, seed, true, rpm: rpm);
                     var met = new HashSet<int>();
+                    int[] last = { -1, -1, -1, -1 };
                     List<PropStrikes.PassRecord> passes = rig.Core.Strikes.Record;
                     for (int i = 0; i < passes.Count; i++)
                     {
                         PropStrikes.PassRecord p = passes[i];
                         if (p.Mode == StrikeMode.Glance && !p.Stone) continue;
+                        if (last[p.Corner] >= 0 && last[p.Corner] != p.Blade) met.Add(p.Corner * 3 + last[p.Corner]); // it has left, worn
+                        last[p.Corner] = p.Blade;
+                        if (p.Wade && p.Mode == StrikeMode.Carve) continue;
                         if (!met.Add(p.Corner * 3 + p.Blade) || !p.Stone) continue; // a struck blade is not whole
                         stones++;
                         double f = rig.Core.Strikes.Strength(p.Corner, p.Blade), tip = p.TipBefore * R;
@@ -393,10 +399,12 @@ namespace Fpv450.Sim.Tests
             if (thin >= 0)
                 for (int c = 0; c < 4; c++)
                     for (int b = 0; b < 3; b++) rig.Core.Propulsion.Rotor(c).Blade(b).ChordShare[thin] = 1e-6;
-            for (int c = 0; rpm != Hover && c < 4; c++) rig.Now.RotorSpeed[c] = rpm * Rpm;
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             for (int k = 1; k <= 60 && !(until?.Invoke(rig) ?? false); k++)
+            {
+                for (int c = 0; rpm != Hover && c < 4; c++) rig.Now.RotorSpeed[c] = rpm * Rpm;
                 rig.Step(start + (at - start) * Math.Min(1, k / 6.0), k <= 6 ? (at - start) * (1000 / 6.0) : default);
+            }
             return rig;
         }
     }
