@@ -419,6 +419,7 @@ namespace Fpv450.Sim.Tests
             Double3 at = StrikeScenarios.RimInto(spec, attitude, fl, p, n, depth, y), start = at + n * 0.01;
             FlightSetup setup = StrikeScenarios.Setup(spec, start, attitude, objects, seed, true, world, table);
             setup.Contacts.StrikeReach = reach;
+            setup.Contacts.StoneLaw = false; // the reach alone: a stone's own bounds are 1.9b's (StoneTests)
             var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
             int steps = (int)Math.Ceiling(0.01 / speed * 1000);

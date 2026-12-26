@@ -120,6 +120,11 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # right ones turn clear of the soil, whole, at 27 degC. At 0.45 none is stopped (up to 1,583 passes, 17-18 A mean, 32 degC at most, the
 # blades cut to 77 mm, rr's whole). At 0.6 every ESC stops its rotor, after 9.1-16.3 s at 19-25 degC (40 at most, 4,649-8,030 passes, the
 # blades cut to 80-97 mm). The gaps take 10 mg at most and none binds.
+# With 1.9b's stones (model 135) it is still red, and no longer for the stones: the track nicks the blades and leaves them 122.7-127.0 mm
+# long. Every ESC stops its rotor, after 4.7-16.7 s at 0.3 (21 degC at most), 13.6-27.8 s at 0.45 (42 degC) and 15.4-21.6 s at 0.6
+# (48 degC). A rotor mills some 10 ms an entry: the drone drops its disc in, the first pass or two take all it holds, and the start's
+# 4-5 A cannot turn the held blade. So what is left is that entry and the ESC's start limit (D-183). Over seeds 2 and 3 one winding
+# reached 216 degC, at 0.6: whole blades in the slot they had cut, clear of the soil, the command at full for want of an answer.
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
 # By w27-pilot-flight 1.10 that wall touch begins at its hover and is the touch its scenario asks (on the face at 0.08 m/s, a few passes,
@@ -158,6 +163,14 @@ Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOthe
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
 Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
+# Red by 1.9b's move of one slide's path alone (model 135): SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot flies the range's #86
+# Slide on S04's soil, and its body gains 482 J at step 5481. No stone and no turning blade is in that step: rl's rotor stands, its bell and eight of
+# its blades' segments press one face at 334 N, and in the next millisecond the contacts push 34 kN. The fault is the contacts' code: rl falls from
+# 369 to 27 rpm, under the rest speed, and ContactModel.Returned reads its blade's whole overlap with a face that is not a bearing soil (3-89 mm
+# deep, 0-23 mm of it slack) as pressed by the turn. The line, model 134, flies #86 without the kick (2,777 N at most). Owner: 1.9d, the entry rule.
+# A second fault, not this one and without an owner yet, kicks past 10 kN on the line too (range #61 Slide seeds 2 and 5, 31 and 11 kN; #411 seed 3,
+# 18 kN): an arm's capsule paired with a face it reads 1.0-2.7 m deep, every rotor turning.
+Fpv450.Sim.Tests.SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot
 # w27-pilot-flight 1.6d (model 131, design G2, the groove): off the list, PropDamageTests.APropInTheGroundGrindsBeforeItStalls, now
 # ARotorThatEntersTheGroundTurningGrindsBeforeItStalls: fed into dry crust without its stones at 25 mm/s on stick 0.4, fl mills 2 s and
 # 50 mm deep at 5,157 rpm and 38.6 A (the hand 5,391 and 41.0). From rest on its side no prop grinds: the blades that bear
@@ -165,7 +178,8 @@ Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
 # w27-pilot-flight 1.9a (model 133, the reach and the rate): off the list, PropDamageTests.AGrindOutlivesTheSoilsStones on dry crust and meadow
 # sod. A 3.5 mm stone's push bends the blade a few millimetres, so it nicks the edge or takes the apex: over 8 seeds the shortest blade is
 # 125.6 mm at 20 mm (17.0 on model 131, the known-wrong the test flies), at 4,981-5,415 rpm and 53.2-58.3 A in dry crust (the hand 5,116 and
-# 55.0) and 5,347-5,773 rpm and 49.6-54.4 A in sod (5,497 and 50.7). 1.9b draws where the stones sit and re-reads both.
+# 55.0) and 5,347-5,773 rpm and 49.6-54.4 A in sod (5,497 and 50.7). Read again with 1.9b's stones, drawn along the blade (model 135): the
+# same 125.6 mm, whole on three seeds of eight, at 4,921-5,409 rpm and 53.0-58.5 A in dry crust, 5,289-5,678 rpm and 49.2-54.0 A in sod.
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.

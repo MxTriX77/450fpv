@@ -71,11 +71,11 @@ namespace Fpv450.Sim.Tests
 
         // P47 on real ground: the spec's own grind (pilot-flight-w27, "A turning rotor mills its groove"), the hover's duty fed at 0.1 m/s to
         // 20 mm, on the table's soils as they are, 1 % of 3.5 mm stones in both, over 8 seeds. The hand as fl passes 20 mm, stones aside:
-        // 5,116 rpm and 55.0 A in dry crust, 5,497 rpm and 50.7 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and pushes the edge for 7-32 µs, in
-        // which its bending runs a few millimetres along the blade (w27_strikes.py section 5): it nicks the edge where it strikes, or takes the
-        // apex, and cannot reach the root, so every blade still reaches past 0.8 R. Green since 1.9a (model 133, ContactSpec.StrikeReach).
+        // 5,116 rpm and 55.0 A in dry crust, 5,497 rpm and 50.7 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and sits anywhere along the blade
+        // in the soil (1.9b): it nicks the edge where it strikes, or on the way down, while the blade is faster than 72 m/s at its point, takes
+        // the apex (w27_strikes.py section 5). So every blade keeps all but its last station, 125.6 mm. Green since 1.9a (ContactSpec.StrikeReach).
         // The known-wrong, model 132's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
-        // root and the rotor turns free. Where the stones sit along the blade is 1.9b's.
+        // root and the rotor turns free.
         [TestCase("dry_crust", 5116, 55.0)]
         [TestCase("meadow_sod", 5497, 50.7)]
         public void AGrindOutlivesTheSoilsStones(string ground, double rpm, double amps)
@@ -100,7 +100,7 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"the known-wrong, seed 1: first break {steady.FirstBreak[fl] * 1e3:F0} ms, the shortest blade {wrong:F1} mm");
             Clauses.All(c =>
             {
-                c.That(shortest, Is.GreaterThan(0.8 * spec.Props.Diameter / 2 * 1e3), "the shortest blade 20 mm deep, mm");
+                c.That(shortest, Is.EqualTo(125.6).Within(0.0501), "the shortest blade 20 mm deep has lost its apex at the most, mm");
                 c.That(wrong, Is.LessThan(0.8 * spec.Props.Diameter / 2 * 1e3), "the known-wrong's, mm");
                 foreach (GrindScenarios.Corner end in ends)
                 {

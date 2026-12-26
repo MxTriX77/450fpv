@@ -436,13 +436,16 @@ namespace Fpv450.Sim.Tests
         // Model 134 (r2-step-speed 2.56, on 133: the parts' stems' cache holds every stem its parts can meet; no format change), audited case
         // by case against model 133's pins: in all nine the flight entry (the model number) and the new stems held entry (57:
         // ContactSpec.StemsHeld, on; 2 bytes, 1 for the tumble, which flies no contacts), and no other entry.
-        // Model 137 (w27-pilot-flight 1.9d: a blade meets a face that comes to it, on 134; no format change), audited case by case against model
-        // 134's pins: in all nine the flight entry (the model number), and in the eight with contacts the contacts entry, two bytes longer by
-        // ContactSpec.BladeEntry and GrooveEnds, on, after BladeRestSoil. No other entry moved.
+        // Model 135 (w27-pilot-flight 1.9b, on 134: a soil's stones' own law; no format change), audited case by case against model 134's pins: in all
+        // nine the flight entry (the model number); in the eight with contacts the contacts entry (13), one byte longer by ContactSpec.StoneLaw
+        // written last (on). No new entry and no new tag; no other entry moved.
+        // Model 137 (w27-pilot-flight 1.9d: a blade meets a face that comes to it, on 135; no format change), audited case by case against model
+        // 135's pins: in all nine the flight entry (the model number), and in the eight with contacts the contacts entry, two bytes longer by
+        // ContactSpec.BladeEntry and GrooveEnds, on, after StoneLaw. No other entry moved.
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 79, 137, 96559, 0x02B57F7D5C2EACF0UL,
+            new Pin("golden powered", 79, 137, 96560, 0xF5F7D87F9C548475UL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -452,7 +455,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0xB8EB66434F6356DCUL), // wind
-                E(13,  21962, 0x67C015A8C76522AEUL), // contacts
+                E(13,  21963, 0xB0877CCAD0D9EF5DUL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -497,7 +500,7 @@ namespace Fpv450.Sim.Tests
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
                 E(52,     26, 0xC773F538B3A9C18CUL), // strike reach
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 79, 137, 96976, 0x7379CFD9E0C7836DUL,
+            new Pin("golden rain", 79, 137, 96977, 0xDF51221113554240UL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -507,7 +510,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  21962, 0x67C015A8C76522AEUL), // contacts
+                E(13,  21963, 0xB0877CCAD0D9EF5DUL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -552,7 +555,7 @@ namespace Fpv450.Sim.Tests
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
                 E(52,     26, 0xC773F538B3A9C18CUL), // strike reach
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 79, 137, 105655, 0x1D5E6049841058A2UL,
+            new Pin("golden contact", 79, 137, 105656, 0x17C2B09659B3E691UL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -562,7 +565,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  30387, 0xBA7B6C0521F347F2UL), // contacts
+                E(13,  30388, 0xD3007FB8B06341E9UL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -606,7 +609,7 @@ namespace Fpv450.Sim.Tests
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
                 E(52,     26, 0xC773F538B3A9C18CUL), // strike reach
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 79, 137, 111524, 0xD4A1541F84935801UL,
+            new Pin("golden tether", 79, 137, 111525, 0x1CC70D95569C0ECAUL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
@@ -616,7 +619,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  30387, 0xBA7B6C0521F347F2UL), // contacts
+                E(13,  30388, 0xD3007FB8B06341E9UL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -660,7 +663,7 @@ namespace Fpv450.Sim.Tests
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
                 E(52,     26, 0xC773F538B3A9C18CUL), // strike reach
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 79, 137, 111460, 0xB3BE43B1EDF0EA04UL,
+            new Pin("golden range", 79, 137, 111461, 0x44A6DE282BC2DC49UL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
@@ -670,7 +673,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0x8EBEC84AEAA40060UL), // wind
-                E(13,  21962, 0x67C015A8C76522AEUL), // contacts
+                E(13,  21963, 0xB0877CCAD0D9EF5DUL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -765,7 +768,7 @@ namespace Fpv450.Sim.Tests
                 E(56,      1, 0xAF63BD4C8601B7DFUL), // gap dust
                 E(52,      1, 0xAF63BD4C8601B7DFUL), // strike reach
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 79, 137, 130044, 0x54A1914C35A011B1UL,
+            new Pin("pilot test-range", 79, 137, 130045, 0x6AF42D7418B72A9EUL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
@@ -775,7 +778,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0xDEB7744D7BE13281UL), // wind
-                E(13,  30387, 0x8E08699CA67AF540UL), // contacts
+                E(13,  30388, 0xD340B62EE2EEBD73UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -819,7 +822,7 @@ namespace Fpv450.Sim.Tests
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
                 E(52,     26, 0xC773F538B3A9C18CUL), // strike reach
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 79, 137, 304428, 0x3566CDF76EBF5E06UL,
+            new Pin("pilot farmland", 79, 137, 304429, 0xD3CED765E1998A11UL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
@@ -829,7 +832,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12, 190164, 0xE9B7584F03842D8DUL), // wind
-                E(13,  30387, 0x8E08699CA67AF540UL), // contacts
+                E(13,  30388, 0xD340B62EE2EEBD73UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -873,7 +876,7 @@ namespace Fpv450.Sim.Tests
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
                 E(52,     26, 0xC773F538B3A9C18CUL), // strike reach
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 79, 137, 152005, 0x7CE792FF106FAB9FUL,
+            new Pin("pilot hunter-09", 79, 137, 152006, 0x03477DF2D61DD970UL,
                 E( 1,     12, 0x38C7704C07D6DE14UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
@@ -883,7 +886,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x0479D38244A98B1DUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  37740, 0xD680EA073128553CUL), // wind
-                E(13,  30387, 0x8E08699CA67AF540UL), // contacts
+                E(13,  30388, 0xD340B62EE2EEBD73UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
