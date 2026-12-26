@@ -226,7 +226,7 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
-Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have paid for SHALL take its pass where it stands; what they have paid for SHALL fall as its tip comes out, by its turn or by what a pass cut off it. A rotor a pass has stopped on a hard face SHALL stand on it: turned out on the side its deepest blade stands on, until that blade's corner is at the face or another blade's tip would lie as deep. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
+Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have met SHALL take its pass where it stands; how deep they have met it SHALL fall as its tip comes out, by its turn or by what a pass cut off it. A passage over such a face SHALL be paid once: its deepest pass decides what becomes of the blade, and owes only what the passage's earlier ones have not paid. A rotor a soil holds under its rest speed SHALL be logged as jammed once, until it has turned a blade's interval without falling under it. A rotor a pass has stopped on a hard face SHALL stand on it: turned out on the side its deepest blade stands on, until that blade's corner is at the face or another blade's tip would lie as deep. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
 
 #### Scenario: A slow blade lowered into the ground
 - **WHEN** a rotor braking from 50 rad/s to rest, through the rest speed of 8.53, is lowered into dry crust at 2 m/s, from 16 phases of its blades
@@ -235,6 +235,14 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 #### Scenario: A slow blade lowered onto asphalt
 - **WHEN** a rotor braking to rest from 400, 200, 100 or 50 rad/s is lowered onto asphalt at 2 m/s, from 16 phases of its blades
 - **THEN** no blade's own tip, as its passes have left it, is deeper past it than a station's span, 2.86 mm, at any step it turns, and the blades come to rest on no more than what that step's own way presses by hand. Without the rule a tip is carried 64 mm in and comes to rest on 20 kN, which is the known-wrong
+
+#### Scenario: A passage over a face
+- **WHEN** a rotor is held at 150 to 380 rad/s with its rim 0.5 to 4 mm past asphalt or timber
+- **THEN** under a station's span of bite each blade's passage takes one pass, for the line's work within 0.1 %; at 4 mm timber's work is the line's within 2 %, and asphalt cuts back every blade it cuts on the line. A standing pass and a crossing both paid in full take 87 passes for 48 passages, which is the known-wrong
+
+#### Scenario: A driven rotor in the soil
+- **WHEN** a drone lies on dry ground with its throttle on, a rotor creeping through the soil as it is stopped and driven on every millisecond
+- **THEN** no rotor is logged jammed twice in the soil without having turned a blade's interval over the rest speed between. A jam a step is the known-wrong
 
 #### Scenario: A rotor thrown loose from its dent
 - **WHEN** a stopped blade is pressed 40 mm into dry crust and its rotor is then turned at 40 rad/s for 5 steps
