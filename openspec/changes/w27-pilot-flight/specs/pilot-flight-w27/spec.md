@@ -130,15 +130,19 @@ A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2a
 - **THEN** the blade's strengths are 1.83, 1.75, 1.58 and 1.00 times the sheet's
 
 ### Requirement: A soil's stones nick, chip or break a blade by their size
-A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swept segment's area, act for its own time m·u/F, and chip or nick the blade through the reach's law. A station nicked or worn through SHALL sever the blade there (the note's section 2).
+A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swept segment's area and bend the blade through the reach's law, held to the moment its speed imposes on the section it strikes, u·√(EI·ρA), carried inboard by the taper. It SHALL nick the edge only until the edge, giving way, and the stone share a speed. A station nicked or worn through SHALL sever the blade there (the note's section 2).
 
 #### Scenario: A field's stone nicks the edge
 - **WHEN** a 3.5 mm stone is met at 5,315 rpm at 0.989, 0.966, 0.921 and 0.876 R
-- **THEN** it chips the apex at 125.6 mm from the first, and from the others leaves nicks of 0.21, 0.12 and 0.09 mm with the blade whole. On the groove's model the same stones break the blade at 17.0, 34.1 and 39.8 mm, which is the known-wrong
+- **THEN** the blade is whole, its apex at 0.98 of its mean strength, with nicks of 0.030, 0.080, 0.079 and 0.067 mm. At 7,768 rpm the first chips the apex at 125.6 mm. On the groove's model the last three break the blade at 17.0, 34.1 and 39.8 mm; on model 133 the first chips the apex at 5,315 rpm and the nicks are 0.44, 0.22, 0.13 and 0.09 mm, which are the known-wrongs
 
-#### Scenario: A track's stone breaks the blade where it hits
-- **WHEN** an 11 mm stone is met at 5,315 rpm at 0.966, 0.944, 0.921 and 0.876 R
-- **THEN** the blade breaks at 122.7, 117.0, 114.1 and 108.4 mm
+#### Scenario: A track's stone nicks a grinding blade and breaks a fast one where it hits
+- **WHEN** an 11 mm stone is met at 0.944, 0.921 and 0.876 R, at 5,315 rpm and at 7,768 rpm
+- **THEN** at 5,315 rpm the blade holds at 0.83, 0.83 and 0.80 of its mean strength with nicks of 0.05 to 0.09 mm, and at 7,768 rpm it breaks at 117.0, 114.1 and 108.4 mm. The least speed that breaks it at 118 mm is 79.0 m/s, and to 7,768 rpm no hit breaks it more than 9.6 mm inboard. On model 133 it breaks at both speeds, at half of the least speed, and up to 63.5 mm inboard, which is the known-wrong
+
+#### Scenario: A slow stone breaks nothing
+- **WHEN** an 11 mm stone bounces off a mid-span section, 45 to 65 mm from the hub, at 21.6 m/s
+- **THEN** it bends the blade to 0.30–0.35 of its mean strength. On model 133 it breaks it 11 to 15 mm inboard, which is the known-wrong
 
 #### Scenario: A grind outlives a field's stones
 - **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
@@ -163,15 +167,15 @@ The drone SHALL get from such a pass only what it took from the rotor: its drag 
 
 #### Scenario: A shallow bite is ridden over
 - **WHEN** a whole blade is 0.3, 1 and 2 mm into masonry at sin β 0.01 and 4,516 rpm, and one cut at 115.6 mm is 0.3 mm in
-- **THEN** each passes whole, for 0.77, 1.12, 1.36 and 3.24 J, and the rotor keeps 96, 94, 92 and 80 % of its speed. On model 133 each is chipped, which is the known-wrong
+- **THEN** each passes whole, for 0.77, 1.12, 1.36 and 3.24 J, and the rotor keeps 96, 94, 92 and 80 % of its speed. On model 135 each is chipped, which is the known-wrong
 
 #### Scenario: A face inside the blade's root pushes by the root's lever
 - **WHEN** a blade meets a hard face 0.09 mm from the rotor's axis, and one the hub is 4 mm in
-- **THEN** the drag times 12.7 mm, and the push's friction times 12.7 mm, are at most what the rotor lost, and the drone turns about the rotor's axis by nothing. On model 133 the first gives the drone tens to hundreds of N·s, which is the known-wrong
+- **THEN** the drag times 12.7 mm, and the push's friction times 12.7 mm, are at most what the rotor lost, and the drone turns about the rotor's axis by nothing. On model 135 the first gives the drone tens to hundreds of N·s, which is the known-wrong
 
 #### Scenario: A hard hit cuts the leading rotor back to the wall
 - **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, on 23 seeds
-- **THEN** no pass leaves a front-left blade past the face by more than 2.86 mm or takes over 7 J, and the wall does not stop that rotor while a blade is longer than 25 mm. On model 133 it stops on its second pass, its blades whole, which is the known-wrong
+- **THEN** no pass leaves a front-left blade past the face by more than 2.86 mm or takes over 7 J, and the wall does not stop that rotor while a blade is longer than 25 mm. On model 135 it stops on its second pass, its blades whole, which is the known-wrong
 
 ### Requirement: A stopped rotor is caught or lost by its ESC's zero-cross wait
 In run mode the ESC SHALL fly its firmware's period register: updated at each commutation by the firmware's averaging, read once a revolution for the limit by speed, and the run lost when a zero cross is later than 37.5° of the register's time plus Comm_Period4x_H × 0.512 ms, or when the register passes the minimum speed. The zero crosses SHALL sit at fixed angles of the rotor, placed by `motor.pole_clocking`, drawn once a motor within one sector (the note's section 5).

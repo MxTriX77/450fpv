@@ -101,10 +101,17 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
       - no golden moves: none holds a hard strike;
       - re-pinned to the script: the flat concrete's slaps (0.195, 0.295, 0.485 and 0.876 of the strength, a set at 15° where the point snapped). Restated by the hand: the tipped landing on S04's 3.5 mm stones (nicked, the apex at most), the scripted chip 1 mm deep for 0.5;
       - **Still open:** the hard hit on masonry waits for 1.9c with more reason (10 of 23 fly on, 13 before): whole blades meet the wall again and again. It turns the two ESCs' comparison over (`TheClockCatchesWhatTheSpeedLosesOnAHardHit`: 13 crash on the clock, 6 on 1.6a's rules), on `known-red.txt` for 1.9c too. Found there and not fixed (the line's own, 1.9c's lines): a hard face met inside the blade's root takes the rotor's lost momentum over the meeting's lever and not the root's, 101.9 N·s from 0.67 J in one pass.
-  - [ ] **1.9b [physics-engineer] The stones.** After 1.9a. Runs beside 1.9c, 1.9d and 1.9e.
-    - A stone's radius drawn by the swept segment's area; its time and impulse; the chip or the nick by the reach; a station nicked through severs the blade.
+  - [x] **1.9b [physics-engineer] The stones.** After 1.9a. Runs beside 1.9c, 1.9d and 1.9e.
+    - A stone's radius drawn by the swept segment's area; its time and impulse; the chip or the nick by the reach, held to what its speed imposes; a station nicked through severs the blade.
     - **Files:** `Contact/PropStrikes.cs` (`Stone`, `Notch`, the draw in `Pass`), `Tests/StoneTests.cs` (new), `Tests/PropDamageTests.cs` (one test), `tools/flightbench/GrindCase.cs`.
     - **Proof:** `PropDamageTests.AGrindOutlivesTheSoilsStones` (both cases) off known-red; `StoneTests`; `fb --grind tip-in` on dry crust, sod and the dirt track with the stones counted by mode.
+    - **Outcome** (model 135, format 79 unmoved, no new tag; the known-wrong `ContactSpec.StoneLaw`, last in the header's contacts entry, off model 134's bit for bit over 37 flights):
+      - the law and the limit the build derived, u·√(EI·ρA), are in the note's section 2.1, "As built" in its section 10. The design let a stone strike a blade that does not give; `w27_stone_beam.py`, a beam flown by hand, shows its bending near a grinding hit 2.8 to 4.5 times too strong. The spec's track scenario is restated by it: an 11 mm stone nicks a grinding blade and breaks one at the hover's speed where it hits;
+      - the review's far-inboard breaks are gone: to the hover's speed no hit breaks a blade more than 9.6 mm inboard (63.5 mm on model 133);
+      - flown (`fb --grind tip-in`): on the track 7 stones break a blade inboard of its apex in 36 grinds (183 before), and fed at 25 mm/s every rotor mills 10 s on all three soils; no golden moves;
+      - the upturned case is still red, and no longer for the stones: its blades stay 114–127 mm long, but a rotor mills 10 ms an entry before the soil stops it, and the ESC's start gives it up cold;
+      - restated by the hand: the tipped landing on the track (`ATippedLandingDigsItsPropsIn`: nicked, broken only at speed). `StrikeReachTests` flies its stones without the new bounds, as 1.9a has them;
+      - **Still open:** the root under a fast stone, 1.1–1.6 of its strength at the hover's speed by the beam: 1.9g, designed in `docs/reviews/w27-root.md`.
   - [x] **1.9c [physics-engineer] The wall.** After 1.9a. Runs beside 1.9b, 1.9d and 1.9e.
     - The bend only within the flap's break force; past it the fold, the break by the face's force, or the crush with its friction on the section under crush.
     - **Files:** `Contact/PropStrikes.cs` (`Pass`'s hard face past the tip), `Contact/ContactSpec.cs`, `Log/LogHeader.cs` (tag 53), `Tests/WallTests.cs` (new), `Tests/PropDamageTests.cs` and `Tests/StrikeTests.cs` (one test each).
