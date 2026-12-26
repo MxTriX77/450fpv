@@ -32,19 +32,25 @@ namespace Fpv450.Sim.Flight
         /// <summary>Bluejay with brake on stop: it leaves the run loop after 3 ticks of its 16 ms stop counter (32–48 ms on
         /// the 48 MHz MCU) and turns on the three low-side FETs at once.</summary>
         BluejayBrakeOnStop = 4,
+
+        /// <summary>Bluejay 0.19.2 at its defaults, the last release before 0.20 (0.17.0 to 0.19.2 are alike in all the sim flies;
+        /// w27-pilot-flight 1.10f): on a disarm as Bluejay. Its start differs (EscFirmware.Of). The third rule set, compared and not
+        /// drone.json's until the kit's release is ruled.</summary>
+        Bluejay019 = 5,
     }
 
     /// <summary>
     /// An ESC firmware's power rules for the motor it drives (w27-pilot-flight 1.6a, design E of docs/reviews/w27-grinding.md
     /// section 3.2; Propulsion flies them): its start, its duty limit by speed, and its stall restarts and stop. Published, read
     /// from each source: BLHeli_S 16.7 (bitdump/BLHeli, BLHeli_S SiLabs/BLHeli_S.asm) and Bluejay 0.21.0 (bird-sanctuary/bluejay at
-    /// v0.21.0, src/Bluejay.asm and src/Modules/), with that file's line numbers. The limits are the firmware's own registers, of
-    /// 255. drone.json's esc_disarm names the family (Of), and the header's tags 49 and 54 record every value.
+    /// v0.21.0, src/Bluejay.asm and src/Modules/), with that file's line numbers; Bluejay 0.19.2 (the same repository at v0.19.2, its one
+    /// Bluejay.asm, cited as "0.19.2, line": w27-pilot-flight 1.10f), where it differs from 0.21. The limits are the firmware's own
+    /// registers, of 255. drone.json's esc_disarm names the family (Of), and the header's tags 49, 54 and 61 record every value.
     /// </summary>
     public sealed class EscFirmware
     {
         /// <summary>Pwm_Limit_Beg, of 255: the most duty in a start, and the floor of the limit by speed. BLHeli_S 25
-        /// (set_startup_pwm, 1889, at its startup power 9); Bluejay 5 (Pgm_Startup_Power_Max, 173).</summary>
+        /// (set_startup_pwm, 1889, at its startup power 9); Bluejay 5 (Pgm_Startup_Power_Max, 173); Bluejay 0.19.2 25 (0.19.2, 163).</summary>
         public int StartLimit;
 
         /// <summary>The run's limit by speed, of 255: RunSlope × (255 div H), H the high byte of Comm_Period4x
@@ -77,7 +83,8 @@ namespace Fpv450.Sim.Flight
         public const int SlowestHigh = 0xF0;
         public const double RunMinimumErpm = 60 / ((SlowestHigh << 8) * 0.5e-6 * 6 / 4);
 
-        /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107).</summary>
+        /// <summary>The failed starts in a row that stop the ESC until a disarm: BLHeli_S 4 (4576-4579), Bluejay 3 (1073-1107),
+        /// Bluejay 0.19.2 4 ("Maximum consecutive stalls", 0.19.2, 4617-4620).</summary>
         public int FailedStarts;
 
         /// <summary>Whether a running rotor lost because its zero cross never came counts as one: BLHeli_S's
@@ -87,13 +94,14 @@ namespace Fpv450.Sim.Flight
         public bool CountsLostRuns;
 
         /// <summary>The power off between a stall and the next start, s: BLHeli_S 0.21 (100 ms, then wait_for_power_on's 10 and
-        /// 100 ms, 4555-4564), Bluejay 0.1 (wait100ms, 1084).</summary>
+        /// 100 ms, 4555-4564), Bluejay 0.1 (wait100ms, 1084); Bluejay 0.19.2 0.101 (wait100ms, 0.19.2, 4622, and motor_start's own
+        /// wait1ms, 4312, which 0.21 has not).</summary>
         public double RestartPause;
 
         /// <summary>The power off between the arm and the first start, s ("Wait to see if start pulse was glitch"): Bluejay 0.1
         /// (wait_for_start_nonzero, 726-727); BLHeli_S 0.105, the same 100 ms (wait_for_power_on_nonzero, 4000-4001) after its poll of
         /// the throttle every 10 ms (3980-3981), met in its middle (assumed). A stall's restart passes it on BLHeli_S alone, and
-        /// RestartPause has it.</summary>
+        /// RestartPause has it. Bluejay 0.19.2 0.101: its 100 ms (0.19.2, 4290) and motor_start's 1 ms (4312).</summary>
         public double ArmPause;
 
         /// <summary>
@@ -125,20 +133,43 @@ namespace Fpv450.Sim.Flight
         /// (3905-3924), a poll every 100 ms and 200 ms more, about as long (assumed the same).</summary>
         public double StopClear;
 
+        /// <summary>
+        /// Whether the startup's end lifts the start's limits (w27-pilot-flight 1.10f, the header's tag 61): Bluejay 0.17.0 to 0.19.2 set
+        /// Pwm_Limit and Pwm_Limit_By_Rpm to 255 there ("remove pwm limits", startup_phase_done, 0.19.2, 4471-4476), so the two commutations
+        /// to the initial run's first run 2 (set_pwm_limit, 4396) are driven at the command, and the initial run after them is held by its
+        /// limit by speed alone, never under the start's. Off: BLHeli_S sets both to the start's there (4436-4437) and climbs from it
+        /// (StartRamp), and Bluejay 0.21 leaves both until the start is over (942-954).
+        /// </summary>
+        public bool StartLifted;
+
+        /// <summary>
+        /// What each failed start in a row adds to the command through the next start, of DShot's 2,047 (the same entry): Bluejay 40
+        /// (t1_int_stall_boost, 0.19.2, 932-945, before the limit; Isrs.asm 306 in 0.21). Flown on Bluejay 0.19.2 alone, whose start's limit
+        /// (25 of 255, 201 of 2,047) is over the command Betaflight sends armed at its idle (5.5 %, 113), so a held rotor's four starts are
+        /// tried at 113, 153, 193 and 201. 0 where it is not flown: Bluejay 0.21's limit (5 of 255, 40 of 2,047) is under any armed
+        /// command, so its boost never shows; BLHeli_S's own (863-892) is named and not built. The start's minimum command (51 of 2,047,
+        /// Pgm_Startup_Power_Min, 0.19.2, 159 and 917-930) is under the idle too and is not flown.
+        /// </summary>
+        public int StallBoost;
+
         /// <summary>The firmware behind a disarm rule (one value, drone.json's esc_disarm, names both), or null for Freewheel, which
         /// names none: a motor without it is driven at the controller's duty whatever its speed, model 124's.</summary>
         public static EscFirmware Of(EscDisarm rule)
         {
             if (rule == EscDisarm.Freewheel) return null;
             bool blheli = rule == EscDisarm.BlheliS || rule == EscDisarm.BlheliSBrakeOnStop;
+            // Bluejay 0.19.2: Bluejay's clock, counts and limit by speed (its timing, its interrupts and its run loop are 0.21's line for line
+            // but for what is named here), with the start's limit of BLHeli_S, lifted at the startup's end, four failed starts and their boost.
+            bool early = rule == EscDisarm.Bluejay019;
             return new EscFirmware
             {
-                StartLimit = blheli ? 25 : 5, RunSlope = 9, InitialNumerator = blheli ? 255 : 127, InitialSlope = blheli ? 5 : 9,
+                StartLimit = blheli || early ? 25 : 5, RunSlope = 9, InitialNumerator = blheli ? 255 : 127, InitialSlope = blheli ? 5 : 9,
                 StartRamp = blheli ? 16 : 0, StartupCommutations = 24, InitialCommutations = 66,
                 StartupTimeout = 0.02653, InitialTimeout = 0.01331, RunTimeout = 0.02144,
-                MinimumErpm = RunMinimumErpm, FailedStarts = blheli ? 4 : 3, CountsLostRuns = blheli, RestartPause = blheli ? 0.21 : 0.1, ArmPause = blheli ? 0.105 : 0.1,
+                MinimumErpm = RunMinimumErpm, FailedStarts = blheli || early ? 4 : 3, CountsLostRuns = blheli,
+                RestartPause = blheli ? 0.21 : early ? 0.101 : 0.1, ArmPause = blheli ? 0.105 : early ? 0.101 : 0.1,
                 PeriodRegister = true, ScanShare = 37.5 / 240, TimeoutStep = 0.512e-3, TimeoutLongest = 0xFF * 64e-6,
-                StartupShift = blheli ? 1 : 2, StopClear = (10 - 0.5) * 0.032,
+                StartupShift = blheli ? 1 : 2, StopClear = (10 - 0.5) * 0.032, StartLifted = early, StallBoost = early ? 40 : 0,
             };
         }
     }
@@ -667,7 +698,7 @@ namespace Fpv450.Sim.Flight
         public static readonly string[] Labels = { "pilot", "measured", "published", "derived", "assumed" };
 
         /// <summary>drone.json's esc_disarm words, in EscDisarm's order.</summary>
-        public static readonly string[] DisarmWords = { "freewheel", "blheli_s", "blheli_s_brake_on_stop", "bluejay", "bluejay_brake_on_stop" };
+        public static readonly string[] DisarmWords = { "freewheel", "blheli_s", "blheli_s_brake_on_stop", "bluejay", "bluejay_brake_on_stop", "bluejay_0_19" };
 
         /// <summary>The drone part materials (a closed list; physics signs off additions).</summary>
         public static readonly string[] Materials = { "carbon", "aluminium", "steel", "polymer", "li_ion", "electronics" };
