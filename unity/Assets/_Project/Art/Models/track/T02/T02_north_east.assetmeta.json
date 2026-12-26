@@ -21,13 +21,13 @@
   "lods": [
     {
       "mesh": "T02_north_east_LOD0",
-      "tris": 17992,
+      "tris": 18174,
       "switch_distance_m": 0.0,
       "thin_wire": false
     },
     {
       "mesh": "T02_north_east_LOD1",
-      "tris": 4356,
+      "tris": 4300,
       "switch_distance_m": 30.0,
       "thin_wire": false
     },

@@ -6566,11 +6566,11 @@ MonoBehaviour:
     m_Extent: {x: 4.387023, y: 3.97, z: 6.2}
   lods:
   - mesh: T02_south_LOD0
-    tris: 17810
+    tris: 17994
     switchDistanceM: 0
     thinWire: 0
   - mesh: T02_south_LOD1
-    tris: 4248
+    tris: 4192
     switchDistanceM: 30
     thinWire: 0
   - mesh: T02_south_LOD2

@@ -925,7 +925,7 @@ namespace Fpv450.Sim.Tests
             new Pin("pilot hunter-09", 79, 140, 152063, 0x547C0ABF9440ABC1UL,
                 E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
-                E( 3,    411, 0xD6055B00A5C4F4B5UL), // world
+                E( 3,    411, 0xD515D88B60D8CA00UL), // world
                 E( 4,     43, 0x7891C9725C4CECC7UL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
                 E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
