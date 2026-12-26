@@ -162,7 +162,7 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
   - The hub answers a pass's impulse on its shaft over its two bearings: the shaft's peak moment and the bearings' loads by a half-sine pulse's response, and past the yield the hinge takes the blow's work. A step's contact forces stay held loads.
   - **Files:** `Contact/MotorShaft.cs`, `Contact/ContactSpec.cs`, `Log/LogHeader.cs` (tag 59), `Log/LogFormat.cs`, `Tests/ShaftTests.cs`, `Tests/ShaftScenarios.cs`, `Tests/LogHeaderPinTests.cs`, `tools/flightbench/handcalc/w27_shaft.py` and `w27_hub_give.py` (new).
   - **Proof:** `ShaftTests` on the hand's blows, responses and dents; the switch off the line's bit for bit; 100 hard hits before and after; `fb --golden`, `--damage` and `--strike-rates`.
-  - **Outcome** (model 138, format 79 unmoved, header tag 59, provisional until it lands; the known-wrong `ContactSpec.ShaftBlow` off):
+  - **Outcome** (model 137, format 79 unmoved, header tag 59; the known-wrong `ContactSpec.ShaftBlow` off):
     - the bar is met: the least pass that loses a prop gives 1.16 N·s, over the hand's 0.68, and 3 first losses follow a pass that did not stop the rotor, 56 before;
     - **a hard wall hit can still show a broken shaft:** 129 props lost in 90 flights of 100, 114 in 85 before. A stub whose shaft now outlives the short passes spins on to a stop the wall's law makes dead, 2.3 N·s;
     - by hand that stop is not real: the hub, 32 g on its shaft, gives way, the rotor keeps 0.6 to 0.85 of its speed on the hard hits' drone and the shaft bends. **It wants its own unit in `PropStrikes.Pass`, "the hub gives way to a wall", before the pilot's build;** the note's section 6 holds its numbers;

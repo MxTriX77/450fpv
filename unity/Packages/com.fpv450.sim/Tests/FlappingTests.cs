@@ -62,7 +62,7 @@ namespace Fpv450.Sim.Tests
 
         // A rotor winding down on a resting blade passes any speed on its way to rest (8e-228 rad/s in a tree snag, w27-pilot-flight 1.10c):
         // its flap and its moments are numbers at every one, in 100 m/s of air each way, and 0 only where it has all but stopped. To model
-        // 137 Solve squared the air over the tip's speed there, past what a double holds, and the flight aborted.
+        // 136 Solve squared the air over the tip's speed there, past what a double holds, and the flight aborted.
         [Test]
         public void ARotorAllButStoppedHasANumberForItsMoment()
         {

@@ -1386,15 +1386,15 @@ namespace Fpv450.Sim.Log
         ///    rotor's axis: to 135 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
         ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 135 bit for bit.
         ///    A flight whose blades meet no hard face past their tips steps as 135 did.
-        /// 138: a blade's pass is a blow on the hub, not a load held on it (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md, on 136;
-        ///    137 is the entry's). The hub rocks on its shaft in 0.70 ms, so a pass of 5–500 µs loads the shaft
+        /// 137: a blade's pass is a blow on the hub, not a load held on it (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md, on 136).
+        ///    The hub rocks on its shaft in 0.70 ms, so a pass of 5–500 µs loads the shaft
         ///    and the bearings by its impulse: the shaft's peak moment is the hub's response to a half-sine pulse of it
         ///    (Contact.MotorShaft.Response), and past the yield the hinge takes the blow's work. To 136 a pass's mean force was read as
         ///    held, so 0.06 N·s in 10 µs broke a shaft that takes 0.10 N·s to bend and 0.68 to break. No record changes; the switch is
         ///    in the header's entry 59, and ContactSpec.ShaftBlow false flies 136 bit for bit. A flight whose blades strike nothing
-        ///    steps as 136 did.
+        ///    steps as 136 did. A rotor under 1e-150 rad/s counts as stopped for its flap, where 136 made a non-number and aborted the flight.
         /// </summary>
-        public const int ModelVersion = 138;
+        public const int ModelVersion = 137;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
