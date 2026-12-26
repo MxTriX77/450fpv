@@ -292,6 +292,39 @@ namespace Fpv450.Sim.Tests
             Assert.That(Moment(stub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3), "the drag that stops a rotor passes its hub");
         }
 
+        // "A hard wall hit", on 12 of its seeds (StrikeScenarios.HardHit): a prop lost to a pass is lost to 0.68 N·s or more, the hand's least
+        // breaking blow (over 100 seeds the least is 1.16). The known-wrong loses props to stubs' passes of 0.04 to 0.1 N·s.
+        // A stub the wall stops dead still breaks its shaft, about 2.3 N·s, until the hub gives way to a wall (1.10d; w27-shaft.md section 6).
+        [Test]
+        public void NoPropIsLostToAShortPass()
+        {
+            DroneSpec skids = SkidsDrone.Spec();
+            foreach (bool blow in new[] { true, false })
+            {
+                var least = new double[12];
+                System.Threading.Tasks.Parallel.For(0, least.Length, k =>
+                {
+                    double by = double.PositiveInfinity;
+                    StrikeScenarios.HardHit(skids, 0x450F + (ulong)k, s => s.Contacts.ShaftBlow = blow, (setup, core) => core.Strikes.Record = new List<PropStrikes.PassRecord>(), (core, stick) =>
+                    {
+                        for (int i = 0; i < core.Events.Count; i++)
+                        {
+                            if (core.Events[i].Kind != EventKind.PropLost) continue;
+                            double pass = 0;
+                            foreach (PropStrikes.PassRecord p in core.Strikes.Record)
+                                if (p.Corner == (core.Events[i].Index & 15)) pass = Math.Max(pass, p.Impulse.Length());
+                            if (pass > 0) by = Math.Min(by, pass); // else a contact's load broke it
+                        }
+                        core.Strikes.Record.Clear();
+                    });
+                    least[k] = by;
+                });
+                TestContext.Out.WriteLine((blow ? "" : "the known-wrong: ") + "the least pass that lost a prop, N·s: " + string.Join(" ", Array.ConvertAll(least, x => double.IsInfinity(x) ? "none" : $"{x:F3}")));
+                if (blow) Assert.That(Array.TrueForAll(least, x => x >= 0.68), Is.True, "no prop is lost to a pass under the least breaking blow");
+                else Assert.That(Array.Exists(least, x => x < 0.1), Is.True, "held, a short pass breaks a shaft: it fails");
+            }
+        }
+
         // "A brinelled bearing", flown: the lead prop driven at 2 m/s until its rim is 4 mm into a steel face (StrikeTests' graze, deeper and
         // faster): each pass's force at the hub (what the face's push had risen to as it folded the blade, and along the span at most the
         // blade's column, its centrifugal tension at the root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3
