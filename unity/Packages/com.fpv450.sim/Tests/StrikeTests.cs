@@ -267,7 +267,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(breaks, Is.EqualTo(0));
                 Assert.That(worstLength, Is.LessThan(1e-6), "a crush leaves the tip at the face");
             }
-            else Assert.That((crush, breaks), Is.EqualTo((wall == "steel" ? 1 : 0, spec.Props.Blades)), "each blade folds once and clears the face (on steel the first touch is too short to)");
+            else Assert.That((crush, breaks), Is.EqualTo((0, spec.Props.Blades)), "each blade folds once and clears the face");
             Assert.That(worstDip, Is.LessThan(1e-9), "ω' = √(ω² − 2E/J)");
             Assert.That(push, Is.GreaterThan(0), "the face's push moves the drone away from the wall");
         }

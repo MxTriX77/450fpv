@@ -466,7 +466,11 @@ namespace Fpv450.Sim.Tests
                 {
                     // α/ω; the face's force σ_c·φ·A at the meeting radius, its friction edgewise (the disc is level: nothing flatwise); both to
                     // the share √(4/G) of the pass where that push has folded the blade (WallTests, from the pass's own growth G).
-                    double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius)), share = p.Growth > 4 ? Math.Sqrt(4 / p.Growth) : 1;
+                    // A bite the blade can take in its own length raises no more than shortens it so, bite/(Σ dx/EA).
+                    double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius)), share = p.Growth > 4 ? Math.Sqrt(4 / p.Growth) : 1, give = 0;
+                    for (int k = 0; k < b.Stations.Length; k++)
+                        give += Math.Max(0, Math.Min((b.Stations[k] + 0.5 * b.Span) * R, p.Radius) - (b.Stations[k] - 0.5 * b.Span) * R) / (b.FlexuralModulus * Area(k));
+                    f = Math.Min(f, (tip - p.Radius) / give);
                     (t, f) = (t * share, f * share);
                     double mu = Array.Find(ContactScenarios.RepositoryMaterials(out _), m => m.Name == "steel").KineticFriction;
                     // Its work: that strength over the blade's volume past the face, and the friction on the section under crush as the face

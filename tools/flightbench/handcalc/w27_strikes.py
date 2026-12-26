@@ -488,6 +488,10 @@ def wall(ff1, long_runs):
         most = min((M_EDGE[k] * phi / (rm - XS[k] * RADIUS) for k in inner), default=0.0)
         return 0.5 * most ** 2 * sum((rm - XS[k] * RADIUS) ** 2 * DX / EI_EDGE[k] for k in inner)
 
+    def shortening(rm):
+        """A blade's shortening under 1 N along its span at rm: Σ dx/EA from its root out, m/N."""
+        return sum(max(0.0, min((XS[k] + SPAN / 2) * RADIUS, rm) - (XS[k] - SPAN / 2) * RADIUS) / (E * AREA[k]) for k in range(N))
+
     def crush_pass(tip, rm, omega, tilt, energy):
         """One blade's pass at a face rm from the hub: the crush back to it, its friction on the section under crush, the
         break the face's force makes first; (new tip r/R, work J, mode, the force N, the face's push N·s, ..., the bow's growth G)."""
@@ -497,11 +501,16 @@ def wall(ff1, long_runs):
         phi = rate(tau)
         km = station(rm)
         force = SIGMA_C * phi * AREA[km]
+        # A shallow bite: the blade shortens by it, F·Σ dx/EA, under less than its section's crush, and rides over the face whole.
+        slope = math.sqrt(1 - tilt * tilt)
+        bite = rtip - rm
+        rides = bite / shortening(rm) / slope < force
+        force = min(force, bite / shortening(rm) / slope)
         # The fold: the face's push along the span, less the blade's own tension past the face, buckles it flatwise within the
         # pass once its impulse (the force rising from the tip: half) passes FOLD_GROWTH e-folds, P·τ/2 over 2·√(EI·ρA); the
         # force and the time then stop where the fold comes, at √(FOLD_GROWTH / growth) of the pass.
         tension = omega * omega * sum(MASS[k] * XS[k] * RADIUS for k in range(km, N) if XS[k] < tip)
-        push = force * math.sqrt(1 - tilt * tilt) - tension
+        push = force * slope - tension
         growth = push * tau / (4 * math.sqrt(EI_FLAT[km] * RHO * AREA[km])) if push > 0 else 0.0
         part = math.sqrt(FOLD_GROWTH / growth) if growth > FOLD_GROWTH else 1.0
         k_brk, share = breaks(tip, rm, mu * force * part, force * part * tilt, tau * part)
@@ -521,7 +530,12 @@ def wall(ff1, long_runs):
             kb, mode = km, "fold"
             while XS[kb] * RADIUS >= rm - half and kb > 0:
                 kb -= 1
-        if kb < 0:
+            # Folded it holds no more than the force it reached: a push whose whole work over the bite falls short of the fracture's bows it.
+            rides = force * slope * bite * (1 - (1 - part) ** 3) / 3 < GC * AREA[kb]
+        if k_brk < 0 and rides:
+            given = min(force * part * (2 - part) * tau, wound(rm, rate(tau * part)) / (mu * omega * rm))
+            work, new, mode = mu * given * omega * rm, tip, "ride"
+        elif kb < 0:
             given, work, new, mode = turned / omega, crush + fric, rm / RADIUS, "crush"
         else:
             # Until it lets go the blade's end rubs along the face: the push of a force that rises in time (½·F·t; a section that fails
@@ -531,7 +545,7 @@ def wall(ff1, long_runs):
             given = min(given, wound(rm, rate(tau * part)) / (mu * omega * rm))
             work, new = GC * AREA[kb] + mu * given * omega * rm, XS[kb]
         if work > energy:
-            return tip - energy / (crush + fric) * (tip - rm / RADIUS), energy, "jam", force * part, given * energy / work, tau, fric_line, crush + fric, growth
+            return tip if mode == "ride" else tip - energy / (crush + fric) * (tip - rm / RADIUS), energy, "jam", force * part, given * energy / work, tau, fric_line, crush + fric, growth
         return new, work, mode, force * part, given, tau, fric_line, crush + fric, growth
 
     def thrust(tips):
@@ -565,6 +579,14 @@ def wall(ff1, long_runs):
                         for k in range(station(rm), N) if (XS[k] + SPAN / 2) * RADIUS > rm)
             after = math.sqrt(max(0.0, 1 - work / energy))
             print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {growth:6.2f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {work:7.2f} {given:9.3f} {after * 100:10.0f} %")
+    print("  a shallow bite past the flap (0.2 mm at sin β 0.01; the cut blade at 0.002): the blade gives by its own length, or bows, and rides over the face whole:")
+    cut = XS[35] + SPAN / 2                             # a blade cut at 114 mm by an earlier pass
+    for rpm, p, tip in ((4516, 0.0003, 1.0), (4516, 0.001, 1.0), (4516, 0.002, 1.0), (7768, 0.001, 1.0), (4516, 0.0003, cut), (7768, 0.0003, cut)):
+        omega = rpm / RPM
+        energy = 0.5 * J_ROTOR * omega * omega
+        new, work, mode, force, given, *_, growth = crush_pass(tip, tip * RADIUS - p, omega, 0.01 if tip == 1 else 0.002, energy)
+        print(f"    {rpm:6d} rpm, {p * 1e3:.1f} mm off a tip at {tip * RADIUS * 1e3:.1f} mm: G {growth:5.2f}, {force:4.0f} N, {mode} at {new * RADIUS * 1e3:.1f} mm, "
+              f"{work:.2f} J, push {given:.4f} N·s, {100 * math.sqrt(1 - work / energy):.0f} % of the speed left")
     print("  a steeper face, past the flap, at 7,768 rpm: the face's force bends the blade flatwise too, and breaks it sooner:")
     omega = 7768 / RPM
     for rm, tilt in ((0.118, 0.3), (0.1, 0.6)):
@@ -573,12 +595,14 @@ def wall(ff1, long_runs):
     if long_runs:
         print("  a blade flown by hand into the same faces (each section on its pitch, the hub as free as the rotor), beside the law:")
         print(f"    {'rpm':>6} {'face mm':>8} {'from mm':>8}   {'tip left mm':>12} {'push N·s':>9} {'the hub speed':>14}   the law's tip, push and speed; where it broke")
-        for rpm, rm, tip, tilt in ((4516, 0.124, 1.0, 0.05), (4516, 0.119, 1.0, 0.05), (4516, 0.114, 1.0, 0.05), (7768, 0.124, 1.0, 0.05), (7768, 0.107, 1.0, 0.05),
+        for rpm, rm, tip, tilt in ((4516, 0.1267, 1.0, 0.05), (4516, 0.126, 1.0, 0.05), (7768, 0.126, 1.0, 0.05), (4516, cut * RADIUS - 0.0003, cut, 0.05), (7768, cut * RADIUS - 0.0003, cut, 0.05),
+                                   (4516, cut * RADIUS - 0.001, cut, 0.05), (4516, 0.124, 1.0, 0.05), (4516, 0.119, 1.0, 0.05), (4516, 0.114, 1.0, 0.05), (7768, 0.124, 1.0, 0.05), (7768, 0.107, 1.0, 0.05),
                                    (7300, 0.1199, 1.0, 0.07), (7300, 0.0917, 1.0, 0.07), (7300, 0.0643, 1.0, 0.07), (7300, 0.0386, 0.1056 / RADIUS, 0.07)):
             left, given, rub, speed, broke = flown(rm, rpm, tip * RADIUS, tilt, mu)
             omega = rpm / RPM
             energy = 0.5 * J_ROTOR * omega * omega
             new, work, mode, force, push, *_ = crush_pass(tip, rm, omega, tilt, energy)
+            left = tip * RADIUS if broke == " whole" else left
             print(f"    {rpm:6d} {rm * 1e3:8.1f} {tip * RADIUS * 1e3:8.1f}   {left * 1e3:12.1f} {given:9.3f} {speed * 100:12.0f} %   {new * RADIUS * 1e3:.1f} mm, {push:.3f} N·s, "
                   f"{100 * math.sqrt(max(0.0, 1 - work / energy)):.0f} %;{broke}")
     print("  after: three blades cut to one length are balanced; the thrust a rotor keeps with all three at r (blade elements, c·r²):")

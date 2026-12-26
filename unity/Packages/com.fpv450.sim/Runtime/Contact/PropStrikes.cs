@@ -33,7 +33,9 @@ namespace Fpv450.Sim.Contact
     ///       inward whose moment passes its edgewise or flatwise strength breaks there. A blade that folds and holds everywhere snaps
     ///       half a wave inside the face, π·√(2EI/P). Either way the work is the fracture G_c·A(x) and the friction of the push until
     ///       then, at most what winds the blade up to its strength (Wound); that push is the drone's along n.
-    ///     - The crush: a blade that neither folds nor breaks is crushed back to the face, work σ_c·V plus the friction paid on the
+    ///     - The ride: a shallow bite the blade takes in its own length, shortening by it under less than its crush (Shortening), or bowing
+    ///       under a push too short to do the fracture's work, slides by whole: the push's friction over the whole arc, at most Wound's.
+    ///     - The crush: a blade that neither folds nor breaks nor rides is crushed back to the face, work σ_c·V plus the friction paid on the
     ///       section under crush as it runs from the tip to r_m (Rubbed).
     ///   - Bend: an elastic slap at the blade's flatwise speed u_n/sin β against the tip's flap stiffness and modal mass, F =
     ///     u·√(k_f·m_tip) (m_tip = I_b/R²), capped by the tip's local crush σ_c·c·w (w SlapWidth); its moment from the tip breaks a
@@ -808,6 +810,7 @@ namespace Fpv450.Sim.Contact
                     if (lever) rc = rin;
                     double slide = rtip * alpha, acts = 1; // the share of the pass the face's push acts for
                     int fold = -1;
+                    bool rides = false; // it gives way along its span and slides by whole
                     if (!wall)
                     {
                         rec.Friction = mu * fcrush * slide;
@@ -818,17 +821,25 @@ namespace Fpv450.Sim.Contact
                         // The section under crush runs back from the tip to the face as the blade turns in, and its friction is paid on it.
                         rec.Friction = mu * Rubbed(blade, pressed, rin, rtip, rm, d0, slope, out double turned);
                         pushN = turned / omega;
+                        // A shallow bite the blade takes in its own length: it shortens by it under less than its section's crush.
+                        double bite = rtip - rin, give = bite / (Shortening(blade, rin) * slope);
+                        rides = give < fcrush;
+                        if (rides) fcrush = give;
                         // The fold: the push along the span rises from nothing as the tip enters, less the pull of the blade past the face,
                         // and grows the blade's bow e^G times over the pass, G = P·τ/(4·√(EI·ρA)).
                         double chi = blade.ChordShare[km], stiff = _stiff[km] * chi * _span * R, span = fcrush * slope - omega * omega * Pull(blade, km);
                         rec.Growth = span > 0 ? span * rec.LoadTime / (4 * DetMath.Sqrt(stiff * _b.Density * _area[km] * chi)) : 0;
                         if (rec.Growth > _spec.FoldGrowth)
                         {
-                            // It folds at that share of the pass, under the force it had reached, and snaps half a wave inside the face.
+                            // It folds at that share e of the pass, under the force it had reached, and snaps half a wave inside the face. It
+                            // holds no more than that force over the rest of the bite p: a push whose whole work, F·p·(1 − (1 − e)³)/3, falls
+                            // short of the fracture's only bows it.
                             acts = DetMath.Sqrt(_spec.FoldGrowth / rec.Growth);
-                            double half = Pi * DetMath.Sqrt(2 * stiff / (span * acts));
+                            double half = Pi * DetMath.Sqrt(2 * stiff / (span * acts)), left = 1 - acts;
                             fold = km;
                             while (fold > 0 && !(_b.Stations[fold] * R < rin - half)) fold--;
+                            rides = fcrush * slope * bite * (1 - left * left * left) / 3 < _b.FractureEnergy * f * _area[fold] * blade.ChordShare[fold];
+                            if (rides) fold = -1;
                             rec.LoadTime *= acts;
                         }
                     }
@@ -857,6 +868,17 @@ namespace Fpv450.Sim.Contact
                             rec.Friction = rub * acts * acts;
                             work += rec.Friction;
                         }
+                    }
+                    else if (rides)
+                    {
+                        // It slides by on its end, pushed in and let out again over the whole arc 2α, at the force it had reached: its friction, up
+                        // to what winds it up, and its wear.
+                        mode = StrikeMode.Wear;
+                        double turn = fcrush * acts * (2 - acts) * alpha, most = Wound(blade, f * Rate(rec.LoadTime), rin);
+                        if (mu * rin * turn > most) turn = most / (mu * rin);
+                        pushN = turn / omega;
+                        rec.Friction = work = mu * rin * turn;
+                        rec.Wear = wear = _spec.WearCoefficient * rin * turn / _b.Hardness;
                     }
                     else newTip = rin / R;
                     if (wall) risen = fcrush * acts;
@@ -1933,6 +1955,18 @@ namespace Fpv450.Sim.Contact
                 double push = p * _area[k] * blade.ChordShare[k] * DetMath.Abs(Half(rm, d0, slope, hi) - Half(rm, d0, slope, lo));
                 turned += push;
                 sum += push * 0.5 * (lo + hi);
+            }
+            return sum;
+        }
+
+        // A blade's shortening under a push of 1 N along its span at rc (m/N): Σ dx/EA from its root out.
+        double Shortening(BladeState blade, double rc)
+        {
+            double sum = 0;
+            for (int k = 0; k < _stations; k++)
+            {
+                double a = (_b.Stations[k] - 0.5 * _span) * _radius, dx = DetMath.Min(a + _span * _radius, rc) - a;
+                if (dx > 0) sum += dx / (_b.FlexuralModulus * _area[k] * blade.ChordShare[k]);
             }
             return sum;
         }
