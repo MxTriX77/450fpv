@@ -210,6 +210,8 @@ namespace Fpv450.Sim.Log
             "FlatFaces",
             // w26-contact-step 1.17, in its own entry (TagLayerFace)
             "LayerFace",
+            // r2-step-speed 2.56, in its own entry (TagStemsHeld)
+            "StemsHeld",
             // w27-pilot-flight 1.7, in its own entry (TagBearingPull)
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
@@ -494,6 +496,8 @@ namespace Fpv450.Sim.Log
         const ushort TagSockets = 41;
         // w26-contact-step 1.17: a part inside a layer's piece presses the face it came in by.
         const ushort TagLayerFace = 42;
+        // r2-step-speed 2.56: the parts' stems' cache holds every stem its parts can meet (57: 55 is the flying start's).
+        const ushort TagStemsHeld = 57;
         // w27-pilot-flight 1.7: the rotor's own unbalance loads its bearings, and they fatigue (46: 43-45 are the line's other units').
         const ushort TagBearingPull = 46;
         // w27-pilot-flight 1.6b: a coil shorts at its hot spot's cut-through (50: 49 is 1.6a's).
@@ -1903,6 +1907,13 @@ namespace Fpv450.Sim.Log
                     }
                     e.Write(Asymmetry == null ? 0 : Asymmetry.PoleClockingBound);
                 });
+            // The parts' stems' cache holds every stem its parts can meet since r2-step-speed 2.56 (model 134), an entry of its own (no
+            // format change). A log without it flew model 133's cache.
+            Entry(w, TagStemsHeld, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts != null) e.Write(Contacts.StemsHeld);
+            });
             // A flight begun flying since w27-pilot-flight 1.10 (model 130), an entry of its own written only for one (no format
             // change, and a flight begun at rest keeps its header's bytes but the model number): the throttle stick it had held,
             // then its I terms (roll, pitch, yaw; PID units). A log without it began at rest.
@@ -2018,6 +2029,7 @@ namespace Fpv450.Sim.Log
         void Parse(BinaryReader r, uint length)
         {
             bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false, sawWall = false;
+            bool sawStemsHeld = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2256,6 +2268,14 @@ namespace Fpv450.Sim.Log
                         {
                             bool layerFace = r.ReadBoolean();
                             if (Contacts != null) Contacts.LayerFace = layerFace;
+                        }
+                        break;
+                    case TagStemsHeld:
+                        sawStemsHeld = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool stemsHeld = r.ReadBoolean();
+                            if (Contacts != null) Contacts.StemsHeld = stemsHeld;
                         }
                         break;
                     case TagAir:
@@ -2838,6 +2858,8 @@ namespace Fpv450.Sim.Log
             if (!sawFlat && Contacts != null) Contacts.FlatFaces = false;
             // Before w26-contact-step 1.17 (model 116) a part found inside a layer's piece took the query's nearest face.
             if (!sawLayerFace && Contacts != null) Contacts.LayerFace = false;
+            // Before r2-step-speed 2.56 (model 134) the parts' stems' cache could miss a stem its parts met.
+            if (!sawStemsHeld && Contacts != null) Contacts.StemsHeld = false;
             // Before w27-pilot-flight 1.7 (model 118) the bearings read the strikes and the contacts alone and never tired.
             if (!sawBearingPull && Contacts != null) Contacts.BearingPull = false;
             // Before w26-contact-step 1.15 (model 123) a step that touched ran the contacts and the rigid body once.

@@ -1361,16 +1361,24 @@ namespace Fpv450.Sim.Log
         ///    its own τ (PropStrikes: a carve its whole arc's, longer than a step or not); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
         ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 132 bit for bit. A flight whose blades
         ///    neither break, crush nor bend steps as 132 did.
+        /// 134: the parts' stems' cache holds every stem the parts can meet before it is next rebuilt (r2-step-speed 2.56, design 18, on 133).
+        ///    Its reach is the scan's own at each step (a part's farthest corner grown by the scan's reach, a disc's rim), and the
+        ///    cache is rebuilt when that has grown, with the travel, by the refresh; its depth takes a stem's half thickness; its slots are 16,384.
+        ///    Model 133's could miss a stem whose top came within its half thickness of the lowest part, a lodged one leaning toward a
+        ///    far corner of the parts, and any past its 4,096th. So what a flight meets no longer hangs on where its cache was rebuilt.
+        ///    The switch is in the header's entry 57 (no format change); ContactSpec.StemsHeld false flies 133 bit for bit, and so does a flight that
+        ///    met no such stem, whatever the switch.
         /// 136: a wall folds, breaks or crushes back a blade it stops, and pushes the drone by what that took from the rotor (w27-pilot-flight
-        ///    1.9c, docs/reviews/w27-strikes.md section 3, on 133; 134 is the stems' cache's, 135 1.9b's). A blade flaps over a hard face
+        ///    1.9c, docs/reviews/w27-strikes.md section 3, on 134; 135 is 1.9b's). A blade flaps over a hard face
         ///    past its tip only while its tip's force is under the one that breaks a station flatwise; past that the face's push along
         ///    it grows its bow by e^G over the pass and folds it past G 4, it breaks where the face's force passes a section's strength, it
-        ///    rides over a bite too shallow for either, or it is crushed back with its friction paid on the section under crush. To 133 it flapped however far that swung it, and a wall
+        ///    rides over a bite too shallow for either, or it is crushed back with its friction paid on the section under crush. To 134 it
+        ///    flapped however far that swung it, and a wall
         ///    met edge-on chipped a station off a pass. The face's drag is the rotor's lost momentum over the radius its force acts at, never
         ///    inside the blade's root, its push at most the one whose friction is that momentum, and the drone gets no moment about the
-        ///    rotor's axis: to 133 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
-        ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 133 bit for bit.
-        ///    A flight whose blades meet no hard face past their tips steps as 133 did.
+        ///    rotor's axis: to 134 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
+        ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 134 bit for bit.
+        ///    A flight whose blades meet no hard face past their tips steps as 134 did.
         /// </summary>
         public const int ModelVersion = 136;
 
