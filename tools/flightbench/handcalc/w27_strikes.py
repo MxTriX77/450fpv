@@ -465,8 +465,8 @@ def stones():
                 say = lambda j, sh: f"breaks at {XS[j] * RADIUS * 1e3:5.1f}" if j >= 0 else f"holds, {sh:4.2f}"
                 print(f"    {rpm:6d} {XS[k]:6.3f} {r * 1e3:6.1f} {u:6.1f} {force:6.0f} {tau * 1e6:6.1f} {say(old, old_share):>20} {say(mid, mid_share):>22} "
                       f"{say(broke, share) + f' ({share:4.2f}, the ' + by + chr(39) + 's)':>34} {deep * 1e3:8.3f} {rigid * 1e3:9.3f}")
-    print("  the slow bounce of 1.9a's review, an 11 mm stone at 21.6 m/s: " + "; ".join(
-        f"at {r * 1e3:.0f} mm model 133 " + (f"breaks at {XS[j] * RADIUS * 1e3:.1f}" if j >= 0 else f"holds, {sh:.2f}") + f", as built {meet(r, 21.6, 0.011)[1]:.2f} of the strength"
+    print("  the slow hit of 1.9a's review (it bounced off model 126's blade), an 11 mm stone at 21.6 m/s: " + "; ".join(
+        f"at {r * 1e3:.0f} mm model 133 " + (f"breaks at {XS[j] * RADIUS * 1e3:.1f}" if j >= 0 else f"holds, {sh:.2f}") + f", as built {meet(r, 21.6, 0.011)[1]:.2f} of the strength, {'bouncing off' if meet(r, 21.6, 0.011)[7] else 'crushing'} the edge"
         for r in (0.045, 0.055, 0.065) for j, sh in [breaks(1.0, r, *(lambda p: (p[1], 0, p[2]))(stone_push(station(r), 0.011, 21.6)))]))
     print("  the speed a blade breaks at where the stone hits it (m/s, the least u that breaks a station within 10 mm), and the rotor's there (rpm):")
     for w_stone in (0.0035, 0.011):
@@ -653,6 +653,16 @@ def wall(ff1, long_runs):
                         for k in range(station(rm), N) if (XS[k] + SPAN / 2) * RADIUS > rm)
             after = math.sqrt(max(0.0, 1 - work / energy))
             print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {growth:6.2f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {work:7.2f} {given:9.3f} {after * 100:10.0f} %")
+    print("  a 3 mm bite at 7,768 rpm with no fold: the face's drag on the blade, edgewise, and the crush back to the face where the blade holds it:")
+    omega, rm = 7768 / RPM, RADIUS - 0.003
+    tau = math.acos(rm / RADIUS) / omega
+    force = SIGMA_C * rate(tau) * AREA[station(rm)]
+    *_, fric_line, whole, _ = crush_pass(1.0, rm, omega, 0.05, 1e9)
+    crush = sum(SIGMA_C * rate(tau) * AREA[j] * (min((XS[j] + SPAN / 2) * RADIUS, RADIUS) - max((XS[j] - SPAN / 2) * RADIUS, rm)) for j in range(station(rm), N))
+    for name, slip in (("masonry", mu), ("steel", 0.28)):   # physics_materials.json's friction_kinetic
+        k, share = breaks(1.0, rm, slip * force, 0.05 * force, tau)
+        print(f"    {name:8s} μ {slip:.2f}: {force:.0f} N, {share:.3f} of the strength{f': it breaks at {XS[k] * RADIUS * 1e3:.1f} mm' if k >= 0 else ''}; "
+              f"crush {crush:.2f} J, friction {(whole - crush) * slip / mu:.2f} J (the line's {fric_line * slip / mu:.1f})")
     print("  a shallow bite past the flap ({:.2f} mm at sin β 0.01 and 4,516 rpm; the cut blade at 0.002): the blade gives by its own length, or bows, and rides over the face whole:".format(
         0.01 * f_break * RADIUS ** 2 / (blade_inertia * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * (4516 / RPM) ** 2)) * 1e3))
     cut = XS[35] + SPAN / 2                             # a blade cut at 114 mm by an earlier pass
@@ -664,7 +674,7 @@ def wall(ff1, long_runs):
               f"{work:.2f} J, push {given:.4f} N·s, {100 * math.sqrt(1 - work / energy):.0f} % of the speed left")
     print("  a steeper face, past the flap, at 7,768 rpm: the face's force bends the blade flatwise too, and breaks it sooner:")
     omega = 7768 / RPM
-    for rm, tilt in ((0.118, 0.3), (0.1, 0.6)):
+    for rm, tilt in ((0.115, 0.3), (0.1, 0.6)):
         new, work, mode, force, given, *_, growth = crush_pass(1.0, rm, omega, tilt, 0.5 * J_ROTOR * omega * omega)
         print(f"    {rm * 1e3:.0f} mm from the hub, sin β {tilt:.1f}: G {growth:5.2f}, {mode} to {new * RADIUS * 1e3:.1f} mm, {work:.2f} J, push {given:.4f} N·s")
     if long_runs:
