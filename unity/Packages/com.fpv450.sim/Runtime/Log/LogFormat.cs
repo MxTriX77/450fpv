@@ -1400,8 +1400,8 @@ namespace Fpv450.Sim.Log
         ///    body for its; one a hard face, or a softer one that is no soil, has come past by a station's span takes its pass where it stands
         ///    (Stands), and a rotor stopped on a hard face is turned out of it (Aside); a blade at rest cuts its dent out of its rotor's
         ///    groove, and one back at rest inside a face that is no soil, where it did not last rest, lies unloaded. A touch of a groove carves
-        ///    no more than the blade's solid holds, and a carve that stops short of a break, in any softer face, stays owed. Logged as
-        ///    ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
+        ///    no more than the blade's solid holds, and a carve that stops short of a break, in any softer face, stays owed. A rotor a
+        ///    soil holds is one RotorJammed until it has run again, a blade's interval over the rest speed. Logged as ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
         ///    without them, and both false fly model 137 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
         ///    rest in one, any rotor is stopped on a hard face, or its tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
         /// </summary>

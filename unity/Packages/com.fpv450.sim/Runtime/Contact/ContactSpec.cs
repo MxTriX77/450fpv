@@ -509,7 +509,8 @@ namespace Fpv450.Sim.Contact
         /// A blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7, PropStrikes.Wade and Stands): on a
         /// rotor too slow for its passes to be counted where its blades cross the face's azimuth (PropStrikes.StandTime), a blade in soil pays
         /// its pass step by step, for the soil it moves into, and one a hard or a non-soil face has come past by a station's span takes its
-        /// pass there; what a blade at rest presses in is cut out of the rotor's groove, and a blade back at rest inside a rigid face it did not
+        /// pass there; a rotor stopped on a hard face stands on it, turned out until its deepest blade is clear (PropStrikes.Aside); a rotor a soil
+        /// holds is logged jammed once a stay (Jams); what a blade at rest presses in is cut out of the rotor's groove, and a blade back at rest inside a rigid face it did not
         /// last rest on lies unloaded (ContactModel.Returned). It acts with all it builds on (Enters). On for every flight; off only for the
         /// known-wrong and the kept audits, where a braking rotor's blades went tens of millimetres into uncarved soil between two passes.
         /// The header records it in its contacts entry, after BladeRestSoil; a log without it flew without it.

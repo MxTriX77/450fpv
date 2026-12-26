@@ -1178,8 +1178,9 @@ namespace Fpv450.Sim.Contact
         // takes its overlap, as any slot pair does. In a soil that holds while it still lies over the dent it left (InItsDent); a blade
         // whose rotor turned it out of there lies unloaded where it stopped (w27-pilot-flight 1.6c: a tipping drone carried its braking
         // props' blades 34-73 mm into the ground between two passes, and all of it read as the turn's pressing: 0 to 420 N in a step). With
-        // the entry rule (1.9d) so does one on a rigid face: past the rest speed a face comes at most a station's span past a blade before the
-        // strikes stop it (PropStrikes.Stands), and what is left of that is no spring's.
+        // the entry rule (1.9d) so does one on a rigid face: a rotor that slows while a face comes past it is met within a span and stood on it
+        // (PropStrikes.Stands, Aside), and what is left is no spring's. A rotor whose hub the body drives on into a wall may still come to rest with
+        // its blades tens of millimetres in: nothing yet holds a hub off a wall (the hub's give), and that overlap is no spring's either.
         double Returned(int i, in Pair p, in FlightState now)
         {
             double d = DetMath.Max(p.Depth, 0);
