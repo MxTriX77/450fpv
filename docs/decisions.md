@@ -1497,3 +1497,19 @@ The approved design pushed a stone against a blade's leading edge at its full cr
 - **A grind on the dirt track** fed at 25 mm/s now runs its full 10 s on blades of 117–127 mm (17–80 mm before); at 0.1 m/s and faster the soil stops the rotor within a second, stones or not.
 - **Named and not built, each its own unit:** how much of the jump a stone of finite mass keeps (it lowers mid-span hits), and the root's break after a tip strike (the beams load the root past its strength from about 5,700–7,200 rpm for an 11 mm stone). They are built together, after the pilot's build, with corrections from their design review (`docs/reviews/w27-root.md`). Until then a fast blade may break at the hit where a real one may snap at its root.
 - **The break test ignores the blade's pitch** (found by the same review): a separate unit, before the pilot's build, on the prop's real root (`docs/reviews/prop-root-sheet.md`).
+
+## D-193 The sim's blade is the prop as measured, and a blade is judged on its sections' own axes · Accepted
+**Date:** 2026-12-26 · **Supersedes:** D-174's blade sheet (the chord and thickness read from one side view, the pitch of a pure helix); the strike design's break test where it judges a force in the disc against the edgewise strength alone · **Change:** `w27-pilot-flight` 1.9h (two model steps, both before the pilot's next build)
+
+Two faults were found while the strike units were reviewed, and they are fixed together.
+
+- **The blade sheet was not the prop.** Measured from the maker's photos and the pilot's photo T (`docs/reviews/prop-root-sheet.md`), the real blade is 29 mm at its widest where the sheet had 23, about a tenth of its chord thick where the sheet was 25–53 % thicker, ends blunt and nearly square where the sheet came to a point, and washes its pitch out to about 20° at the hub where the sheet's pure helix stood at 55°.
+- **The break test ignored the blade's pitch.** A force in the rotor's disc bends a pitched section partly across its thin direction. On the measured root a held force at the tip breaks the blade at about 190 N; the code said 320 N.
+
+**What is decided:**
+- **The whole span is corrected once** (1.9h-1), so the goldens are re-recorded once and the drawn prop has no step. Thickness is closed by the published 23.3 g a prop; what stays open is the moulding's fill (0.685 to 0.75), carried as a value and a bound and never as a draw.
+- **The outer pitch is the measured one** (about 18° at 75 mm, near 6 inches), with the published 5 inches as the bound's low edge. The published pitch stays the prop's name.
+- **The flight model reads the same sheet:** the flapping takes the sheet's own section angles, refitted to the same tabled static thrust and torque. Thrust and torque do not move, so the hover's throttle and the lift-off band (D-191) do not move.
+- **The break test resolves every force on the section's own axes** (1.9h-2), the two shares joined as the root of their squares (within 2 % of the fully plastic section for every foil tried; on the strong side by 6–34 % against first yield, which is carried as a bound). A carving blade that rides on its tip takes its drag along its chord.
+- **Named and not built:** the stress concentration at the hub's corner (the law takes none; a bound of 1.0 to 1.5 is carried: from about 1.2 a held break moves to the hub); the maker's thrust table, under which the sim reads about 7 % and 13 % high at two speeds (a propulsion check after the build); the root's break after a tip strike (D-192).
+- **For the pilot at a gate, their own kit:** the name and numbers printed on a prop, and a ruler on one (edge heights at 75 mm, calipers on the root), which would settle the pitch and the thickness.
