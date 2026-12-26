@@ -125,6 +125,10 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # (48 degC). A rotor mills some 10 ms an entry: the drone drops its disc in, the first pass or two take all it holds, and the start's
 # 4-5 A cannot turn the held blade. So what is left is that entry and the ESC's start limit (D-183). Over seeds 2 and 3 one winding
 # reached 216 degC, at 0.6: whole blades in the slot they had cut, clear of the soil, the command at full for want of an answer.
+# With 1.9d's entry rule (model 139, on 1.9h-1's measured blade) it is still red: no motor fails by heat. No ESC stops its rotor either, where on
+# model 138 nine of the twelve do, after 4.6-14.8 s: a slow blade now carves on through the soil as its motor turns it, so each rotor loses its run
+# 20 to 25 times in the 30 s and is started again, one start failed at most. 6.1-12.5 A mean, the windings at 42 degC at most (65 on 138), the
+# blades cut to 17-127 mm, the gaps take 11 mg at most and none binds. Restated by w27-pilot-flight 1.10f, the ESC's rule set (D-195).
 Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
 # By w27-pilot-flight 1.10 that wall touch begins at its hover and is the touch its scenario asks (on the face at 0.08 m/s, a few passes,
