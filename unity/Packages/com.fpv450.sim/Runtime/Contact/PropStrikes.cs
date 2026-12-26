@@ -149,6 +149,8 @@ namespace Fpv450.Sim.Contact
         readonly Double3[] _dents;                 // per blade: its tip where its dent was last cut out of the groove, m
         readonly Stay[] _stays;                    // per blade: its stay in a face, on a slow rotor
         int _rested;                               // the rotors that were at rest at the last Apply (bit 1 << corner)
+        int _jammed;                               // the rotors a soil has stopped that have not run since (bit 1 << corner), logged once (Wade)
+        readonly double[] _running = new double[4]; // each rotor's turn since it was last under the rest speed, rad
         SeedStream _cohesionStream;                // "soil.cohesion": one draw a groove (12 uniforms, DrawNormal's sum), in the order they open
         readonly int[] _discOf = { -1, -1, -1, -1 }; // each corner's disc shape
         readonly double[] _restPeak;
@@ -394,6 +396,10 @@ namespace Fpv450.Sim.Contact
                 Double3 before = impulse;
                 double start = from[c], sweep = now.RotorAngle[c] - start;
                 if (sweep < 0) sweep += TwoPi;
+                // Jammed no more once it has turned a blade's interval without falling under the rest speed: every blade has been past the place where
+                // one was held.
+                _running[c] = now.RotorSpeed[c] > _spec.BladeRestSpeed ? _running[c] + sweep : 0;
+                if (_running[c] * _blades >= TwoPi) _jammed &= ~(1 << c);
                 // The stems the disc turns in (PropStems), before its pairs.
                 if (Stems(i, d, c, ref now, body, axis, start, sweep, events, ref impulse, ref angular)) changed |= 1 << c;
                 if (pairs == 0)
@@ -464,7 +470,7 @@ namespace Fpv450.Sim.Contact
                         if (obj == skipObject && shape == skipShape && b == skipBlade) continue;
                         double ahead = Wrap(psi - (start + TwoPi * b / _blades));
                         bool crosses = ahead > sweep * lo && ahead <= sweep * hi;
-                        if (slow && !crossed && Stands(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, m, crosses, events,
+                        if (slow && !crossed && Stands(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, m, psi, crosses, events,
                             ref impulse, ref angular, ref stood, ref changed)) continue;
                         if (!crosses) continue;
                         passed |= 1 << c;
@@ -1337,12 +1343,16 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public const double StandTime = 0.005;
 
+        /// <summary>How far past blade b's tip on rotor c its passes have paid for a face that is no soil, m (Stands), for a test.</summary>
+        public double Paid(int c, int b) => _stays[c * _blades + b].Past;
+
         /// <summary>A slow rotor's blade's stay in a face: how far past its tip a face that is no soil had come when the blade last met it, less what the tip
         /// has come out by since (m: what its passes have paid for); in soil, how far it
         /// bends flatwise behind its hub's way along the axis and by its own pitch (m), and what the sand has worn off it so far (m³) and from
         /// where (r/R), put on the blade as it leaves, with where that was, as a grind's is at its end.</summary>
         struct Stay
         {
+            public bool Stood; // a standing pass has met it there
             public double Past, Lag, Lift, Worn, From;
             public int Object, Shape;
             public ushort Material;
@@ -1508,9 +1518,12 @@ namespace Fpv450.Sim.Contact
             }
             _contacts.Health?.Carve(c, row.Density * volume, rc, row.CrushStrength / BearingFactor, row.KineticFriction, row.Density);
             Strike(i, d, b, obj, shape, material, surface, rec, events);
-            if (rec.Jammed)
+            if (rec.Jammed) _running[c] = 0;
+            if (rec.Jammed && (_jammed & (1 << c)) == 0)
             {
-                // The soil has stopped it: its blades are parts at rest from the next step.
+                // The soil has stopped it: its blades are parts at rest from the next step. One jam a stay: a motor that drives on lifts it back over the
+                // rest speed within a step, and it creeps on through the soil, stopped again every millisecond.
+                _jammed |= 1 << c;
                 FlightEvent e = Of(EventKind.RotorJammed, d, obj, shape, material, surface, point);
                 e.Index = (byte)c;
                 e.A = rec.Work;
@@ -1547,11 +1560,11 @@ namespace Fpv450.Sim.Contact
         }
 
         // A slow blade and a face that is not a groove's soil (a hard one, or a softer one that is no soil, which keeps no groove), section 7: the
-        // blade that stands past it, with the face a station's span further past it than at its last pass there (by the next step, as its
-        // tip goes), takes its pass now, where it is; true then. One that crosses the azimuth takes the line's (crosses). A blade that was at
-        // rest a step ago stood where it did.
+        // blade that stands past it, with the face now or by the next step a station's span further past it than its passes there have paid
+        // for, takes its pass now, where it is; true then. One that crosses the azimuth takes the line's (crosses), as deep as it is there,
+        // unless a standing pass has met it on its way in, within a span of that: a passage over the face is paid once (true, no pass).
         bool Stands(int i, in ContactShape d, int c, int b, ref FlightState now, in MassProperties body, int obj, int shape, ushort material, byte surface,
-            in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis, in BladeCut.Meeting m, bool crosses, StepEvents events,
+            in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis, in BladeCut.Meeting m, double azimuth, bool crosses, StepEvents events,
             ref Double3 impulse, ref Double3 angular, ref int stood, ref int changed)
         {
             double rtip = _propulsion.Rotor(c).Blade(b).TipRadius * _radius, psi = now.RotorAngle[c] + TwoPi * b / _blades;
@@ -1562,17 +1575,29 @@ namespace Fpv450.Sim.Contact
             double slope = -Double3.Dot(own.Normal, own.Direction), past = own.Radius > 0 ? (rtip - own.Radius) * slope : m.Depth + rtip * slope;
             if (!(past > 0)) return false;
             stood |= 1 << b;
-            ref double met = ref _stays[c * _blades + b].Past;
+            ref Stay stay = ref _stays[c * _blades + b];
             // What its passes have paid for falls as its tip comes out, by its turn or by what a pass cut off it: kept at the depth of a pass that
             // broke 26 mm off, the shorter blade went 6.8 mm into asphalt unmet. One that crosses the azimuth now meets the face as deep as it
             // is; one at rest a step ago lay on it, pressed that deep by its load.
-            met = crosses || (_rested & (1 << c)) != 0 ? past : DetMath.Min(met, past);
+            double met = DetMath.Min(stay.Past, past);
+            if (crosses && stay.Stood && past <= met + _span * _radius)
+            {
+                stay.Past = met;
+                return true;
+            }
+            stay.Past = crosses || (_rested & (1 << c)) != 0 ? past : met;
             if (crosses) return false;
-            // How fast its tip goes into the face, by its own turn and by the hub's motion.
-            double omega = now.RotorSpeed[c], turn = Double3.Dot(own.Normal, Double3.Cross(axis, own.Direction)) * _spin[c] * omega * rtip;
-            double fall = -Double3.Dot(own.Normal, PointVelocity(now, hub + own.Direction * rtip));
-            if (!(past + DetMath.Max(0, turn + fall) * FlightCore.Dt > met + _span * _radius)) return false;
-            met = past;
+            // How deep it is, or by the next step will be, along its tip's own arc and by the hub's way; one that crosses the azimuth by then is met there.
+            double deep = past, by = now.RotorSpeed[c] * FlightCore.Dt;
+            if (Wrap(azimuth - psi) > by)
+            {
+                DetMath.SinCos(by, out double sin, out double cos);
+                deep += DetMath.Max(0, rtip * (Double3.Dot(own.Normal, Double3.Cross(axis, own.Direction)) * _spin[c] * sin - slope * (1 - cos))
+                    - Double3.Dot(own.Normal, PointVelocity(now, hub + own.Direction * rtip)) * FlightCore.Dt);
+            }
+            if (!(deep > stay.Past + _span * _radius)) return false;
+            stay.Past = past;
+            stay.Stood = true;
             if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, own, psi, events, ref impulse, ref angular, standing: true)) changed |= 1 << c;
             Aside(d, c, ref now, obj, material, surface, g, chain, hub, axis);
             return true;
@@ -1586,7 +1611,7 @@ namespace Fpv450.Sim.Contact
         void Aside(in ContactShape d, int c, ref FlightState now, int obj, ushort material, byte surface, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub,
             Double3 axis)
         {
-            if (now.RotorSpeed[c] > 0 || _pending[c].Active || !Face(obj, material, surface, out MaterialRow row) || !(row.Hardness > _b.Hardness)) return;
+            if (now.RotorSpeed[c] > 0 || !Face(obj, material, surface, out MaterialRow row) || !(row.Hardness > _b.Hardness)) return; // a softer one holds what it stops (Pending)
             double at = now.RotorAngle[c], most = 0;
             int b = -1;
             Double3 n = default;
