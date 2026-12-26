@@ -74,8 +74,8 @@ namespace Fpv450.Sim.Tests
         // 4,476 rpm and 62.1 A in dry crust, 4,919 rpm and 57.1 A in sod (its soil taken pass by pass). A stone weighs 0.06 g and sits anywhere along the blade
         // in the soil (1.9b): it nicks the edge where it strikes and breaks nothing, at any speed the rotor turns (w27_strikes.py section 5;
         // model 126's pointed apex went at 72 m/s). So every blade keeps its length. Green since 1.9a (ContactSpec.StrikeReach).
-        // The known-wrong, model 132's strike, takes the load as steady along the whole blade: the first stones snap blades off at the
-        // root and the rotor turns free.
+        // The known-wrong, model 132's strike, takes the load as steady along the whole blade: the first stones snap blades off, 6 to 10 mm inboard of
+        // where they hit, so at 119.9 mm at the most.
         [TestCase("dry_crust", 4476, 62.1)]
         [TestCase("meadow_sod", 4919, 57.1)]
         public void AGrindOutlivesTheSoilsStones(string ground, double rpm, double amps)
@@ -101,7 +101,7 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(shortest, Is.EqualTo(127.0).Within(0.0501), "the shortest blade 20 mm deep is whole, mm");
-                c.That(wrong, Is.LessThan(0.8 * spec.Props.Diameter / 2 * 1e3), "the known-wrong's, mm");
+                c.That(wrong, Is.LessThan(119.9 + 0.0501), "the known-wrong's, mm");
                 foreach (GrindScenarios.Corner end in ends)
                 {
                     c.That(end.Rpm, Is.EqualTo(rpm).Within(10).Percent, "it turns at the hand's speed, rpm");

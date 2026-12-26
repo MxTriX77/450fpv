@@ -221,14 +221,15 @@ namespace Fpv450.Sim.Tests
         // "Grazing a wall trims the tip and pushes the drone off": the lead disc drifts at 0.3 m/s into a hard face until its rim
         // is 1 mm in, the disc level, then holds. On steel (μ 0.28) and on H01_D's south wall (masonry, μ 0.55) the face's push along each
         // blade folds it on its first touch, and it snaps inside the face (w27-pilot-flight 1.9c, WallTests). A blade too stiff to fold
-        // (ContactSpec.FoldGrowth out of reach) is crushed back to a steel face pass by pass, each to within 1 µm of it. The rotor dips by
+        // (ContactSpec.FoldGrowth out of reach) is crushed back to a steel face pass by pass, each to within 1 µm of it: drone.json's, for this fixture's stands at
+        // 52 degrees at its root and breaks there under steel's drag (1.03 of its strength, w27-pilot-flight 1.9h-2). The rotor dips by
         // √(ω² − 2E/J) and the face pushes the drone off in each. The known-wrong, model 29's strike that carries no force, pushes nothing.
         [TestCase("steel", true)]
         [TestCase("H01_D", true)]
         [TestCase("steel", false)]
         public void GrazingAWallTrimsTheTipAndPushesTheDroneOff(string wall, bool folds)
         {
-            DroneSpec spec = Spec;
+            DroneSpec spec = folds ? Spec : RepositoryDrone.Spec();
             Double3 face, n = South;
             RuntimeObject[] objects = null;
             double y;
@@ -993,7 +994,7 @@ namespace Fpv450.Sim.Tests
                                 for (int b = 0; b < spec.Props.Blades; b++) jam = Math.Max(jam, core.Propulsion.Rotor(3).Blade(b).TipRadius * R);
                                 continue;
                             }
-                            if (p.TipAfter * R > p.Radius + station) past++;
+                            if (p.TipAfter * R > p.Radius + station && !WallTests.Slid(p)) past++; // a stub may flap over it within its flap
                             if (p.TipBefore * R > 0.025) work = Math.Max(work, p.Work); // a stub's passes aside
                         }
                         core.Strikes.Record.Clear();
@@ -1009,7 +1010,7 @@ namespace Fpv450.Sim.Tests
                         return;
                     }
                     c.That(Array.TrueForAll(seeds, s => s.Passes >= 8), Is.True, "the blades meet the wall again and again");
-                    c.That(Array.TrueForAll(seeds, s => s.Past == 0), Is.True, "no pass leaves a blade past the face by more than a station");
+                    c.That(Array.TrueForAll(seeds, s => s.Past == 0), Is.True, "no pass that stops a blade leaves it past the face by more than a station");
                     c.That(Array.TrueForAll(seeds, s => s.Work <= 7), Is.True, "no pass takes more than 7 J");
                     c.That(Array.TrueForAll(seeds, s => s.Jam < 0.026), Is.True, "the wall never stops the rotor but on its stubs");
                 });

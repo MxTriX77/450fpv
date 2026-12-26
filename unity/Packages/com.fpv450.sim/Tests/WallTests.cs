@@ -370,7 +370,7 @@ namespace Fpv450.Sim.Tests
 
         // Whether a pass slid over its face: its load is then a slap's, a quarter of the tip's flap period long at its speed, √(ω₀² + (K_s − 1)·Ω²)
         // (the flap's frequency and Southwell's factor the contacts', as the hand's FLAP_HZ and SOUTHWELL).
-        static bool Slid(in PropStrikes.PassRecord p)
+        internal static bool Slid(in PropStrikes.PassRecord p)
         {
             double w0 = 2 * Math.PI * Contacts.FlapFrequency;
             return Math.Abs(p.LoadTime - Math.PI / (2 * Math.Sqrt(w0 * w0 + (Contacts.FlapSouthwell - 1) * p.SpeedBefore * p.SpeedBefore))) < 1e-12;

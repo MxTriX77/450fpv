@@ -105,7 +105,8 @@ namespace Fpv450.Sim.Tests
         // The drone set down on its left side on dry sod stands on its two low props, two tips each (three blades: the prop turns until
         // two share the load), and on its left legs' tips. The hub lies R·sin 30° up the disc's lean, and the 3.4 mm a tip's lowest corner
         // hangs under its blade's middle line, over the tips' sink and their own bend (66.9 mm less both for a disc on edge; the sheet's thin
-        // end gives 2.2 mm a newton flatwise, 1.8 mm on the blade whose leading edge is down), the bells clear of the ground. Each tip carries what its dent bears and no more: under 15 N, sunk past the hand's 11.1 mm at 15 N by the drop. The
+        // end gives 2.2 mm a newton flatwise, 1.8 mm on the blade whose leading edge is down) and the set the drop left in them along the shaft (4 mm on a tip that took
+        // 125 N, most of it along its chord: w27-pilot-flight 1.9h-2), the bells clear of the ground. Each tip carries what its dent bears and no more: under 15 N, sunk past the hand's 11.1 mm at 15 N by the drop. The
         // known-wrong falls through its props onto its motors' bells, the discs 106 mm in.
         [Test]
         public void APropOnEdgeStandsOnTwoTips()
@@ -141,7 +142,8 @@ namespace Fpv450.Sim.Tests
                         if (!(l.Force.Y > 0)) continue;
                         bear++;
                         share += l.Force.Y;
-                        sunk += (l.Sink + l.Deflection) / 2;
+                        double[] set = core.Propulsion.Rotor(c).Blade(b).FlapSet;
+                        sunk += (l.Sink + l.Deflection + set[set.Length - 1] * axis.Y) / 2;
                         TestContext.Out.WriteLine($"  {GrindScenarios.Ids[c]} blade {b}: {l.Force.Y:F2} N up, sunk {l.Sink * 1e3:F1} mm");
                         Assert.That(l.Force.Y, Is.LessThan(15), "within what its dent bears");
                         Assert.That(l.Sink, Is.GreaterThan(0.0111), "past the hand's depth at 15 N, from the drop");
