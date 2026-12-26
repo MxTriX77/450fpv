@@ -1329,7 +1329,7 @@ namespace Fpv450.Sim.Contact
                 FlightEvent e = Of(EventKind.RotorJammed, d, obj, shape, material, surface, point);
                 e.Index = (byte)c;
                 e.A = rec.Work;
-                e.B = used;
+                e.B = 0.5 * J * omega * omega;
                 e.C = rec.Work > used ? used / rec.Work : 1;
                 events.Add(e);
             }
