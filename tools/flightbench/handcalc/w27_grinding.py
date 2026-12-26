@@ -605,6 +605,37 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4, slow=0.0)
     return {m: (x[0] / x[2], x[1] / x[2]) for m, x in read.items()}, None, work
 
 
+def handover(name, depth, rpm, slices=300, lines=400):
+    """The drone's push along the face for a unit of the momentum the soil takes from a rotor held at rpm as its disc sinks from the face to
+    depth (m), N·s a N·m·s: (each blade along its way, by whole passes). A soil point gains its blade's height where its station steps up
+    (groove_sums), so on the line at θ from the nearest point a sink dz brings in Σ step·hi·cos θ of volume and Σ step·hi³·cos θ of ∫r²dV on the
+    circles in the soil there. Along its way a blade loses that line's work over ω, at its soil's centroid √(∫r²dV/V) and square to the line (cos θ
+    of it along the face); a pass its whole work over ω at the middle of the blade in the soil, by the mean of its directions, sin α/α."""
+    s = soil(name)
+    q, rho, w = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"], rpm / RPM
+    lo, hi, h = sections()
+    way = whole = lost = 0.0
+    for i in range(slices):
+        z = (i + 0.5) * depth / slices
+        rm, run, steps = RADIUS - z, 0.0, []
+        for k in range(len(h) - 1, -1, -1):
+            step = max(h[k] - run, 0.0)
+            run = max(run, h[k])
+            if hi[k] > rm and step > 0:
+                steps.append((step, hi[k]))
+        sx, sxr, _, _ = groove_sums(z)
+        taken, a = (q * sx + rho * w * w * sxr) / w, math.acos(rm / RADIUS)
+        lost += taken
+        whole += taken * math.sin(a) / a / (0.5 * (rm + RADIUS))
+        for j in range(lines):
+            c = math.cos((j + 0.5) * a / lines)
+            v = sum(step * r * c for step, r in steps if r * c > rm)
+            m = sum(step * r ** 3 * c for step, r in steps if r * c > rm)
+            if v > 0:
+                way += 2 * (q * v + rho * w * w * m) / w * c / math.sqrt(m / v) * a / lines
+    return way / lost, whole / lost
+
+
 CELL = 0.0025                                      # D: GrooveMemory.Cell, the lattice's pitch, m
 
 
@@ -711,6 +742,8 @@ def groove():
                              (0.020, 0.005, "5 mm along the axis")):
         print(f"      {depth * 1e3:.0f} mm deep, {what}: {lump(depth, run) * 1e6:.3f} cm³")
     print(f"      a cm³ of soil at the rim asks q + ρ·ω²·R² = {(q + rho * w * w * RADIUS ** 2) * 1e-6:.1f} J at the hover's speed")
+    way, whole = handover("dry_crust", 0.030, 3950)
+    print(f"  held at 3,950 rpm and let 30 mm into dry crust, the push along the face for the momentum taken, N·s a N·m·s: each blade along its way {way:.2f}, by whole passes {whole:.2f}")
     duty = hover()[0]
     e, r = bus_at_rest()
     others = 3 * duty * hover()[2]

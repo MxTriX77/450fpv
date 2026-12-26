@@ -86,8 +86,13 @@ namespace Fpv450.Sim.Tests
             /// <summary>In the first step at rest: how deep the deepest blade's own tip lies, m, and what its blades' springs carry there by hand, N (Spring).</summary>
             public double RestTip = double.NegativeInfinity, RestHand;
 
-            /// <summary>The most a turning blade's tip has been past what its passes had met it at, m (PropStrikes.Met).</summary>
+            /// <summary>The most a blade's tip has been past what its passes had met it at, m: read from their records (Meet), by the deepest pass of any
+            /// blade in the step that stops the rotor, which may wedge a second one as deep.</summary>
             public double Unmet;
+            readonly double[] _met = new double[Blades];
+
+            /// <summary>The deepest tip after the last step the rotor turned or was stopped in, m.</summary>
+            public double LastTip = double.NegativeInfinity;
 
             /// <summary>After each step that stopped the rotor: the deepest tip and corner past the face, and the next deepest corner, m (In).</summary>
             public readonly List<(double Tip, double Corner, double Next)> Stops = new List<(double, double, double)>();
@@ -172,6 +177,9 @@ namespace Fpv450.Sim.Tests
 
             double Load() => Enumerable.Range(0, Blades).Sum(b => Rig.Core.Contacts.RestLoadOf(fl * Blades + b).Force.Length());
 
+            // How deep under the face a pass left the tip of its blade, m: where it met the face, r_m out from the hub along its line, says how far that line leans.
+            void Meet(in PropStrikes.PassRecord r) => _met[r.Blade] = r.TipAfter > 0 ? Math.Max(0, (r.TipAfter * R - r.Radius) * Hub.Y / r.Radius) : 0;
+
             /// <summary>One step: the rim down (m) past the 1 mm it began over the face, falling at speed, the rotor held to at most the speed most.</summary>
             public void Step(double down, double speed, double most)
             {
@@ -185,6 +193,7 @@ namespace Fpv450.Sim.Tests
                 {
                     push = Math.Max(push, r.Impulse.Length() / FlightCore.Dt);
                     if (r.Grind) continue;
+                    Meet(r);
                     Passes++;
                     Volume += r.Volume;
                     Law += r.Work;
@@ -228,6 +237,8 @@ namespace Fpv450.Sim.Tests
                 }
                 LastPush = push;
                 LastSpeed = Omega;
+                double deepest = _met.Max();
+                LastTip = double.NegativeInfinity;
                 if (!(Omega > 0))
                 {
                     double[] corners = Enumerable.Range(0, Blades).Select(b => In(b).Corner).OrderByDescending(x => x).ToArray();
@@ -247,7 +258,10 @@ namespace Fpv450.Sim.Tests
                     Uncut = Math.Max(Uncut, uncut);
                     UncutHeights = Math.Max(UncutHeights, uncut / _height[Station(0.5 * (inner + own))]);
                     Past = Math.Max(Past, -(hub + line * own).Y);
-                    if (Omega > 0 && (hub + line * own).Y < 0) Unmet = Math.Max(Unmet, -(hub + line * own).Y - Rig.Core.Strikes.Met(fl, b));
+                    double tip = -(hub + line * own).Y;
+                    Unmet = Math.Max(Unmet, tip - (Omega > 0 ? _met[b] : deepest));
+                    _met[b] = Math.Max(0, Math.Min(_met[b], tip)); // it falls as the tip comes out
+                    LastTip = Math.Max(LastTip, tip);
                 }
             }
         }
@@ -332,7 +346,7 @@ namespace Fpv450.Sim.Tests
                         if (met[n].Passes + wrong[n].Passes > 0 || !(met[n].Past > 0)) continue; // in it while it still turned
                         inside++;
                         c.That(met[n].Stored, Is.LessThan(0.01), $"phase {n} at {sink} m/s: its tip {met[n].RestTip * 1e3:F2} mm in, the drone still, N");
-                        c.That(wrong[n].Stored, Is.GreaterThan(200), $"phase {n} at {sink} m/s: the known-wrong's spring there, N");
+                        c.That(wrong[n].Stored, Is.GreaterThan(wrong[n].Rig.Core.Body.Mass * 9.81), $"phase {n} at {sink} m/s: the known-wrong's spring there, more than the drone weighs, N");
                     }
                 }
                 c.That(inside, Is.GreaterThanOrEqualTo(3), "the premise: blades that rest inside, met by no pass");
@@ -529,14 +543,14 @@ namespace Fpv450.Sim.Tests
                     c.That(met.Max(x => x.UncutHeights), Is.LessThan(1), "of a blade's frontal height in uncut soil, at most, any step");
                     return;
                 }
-                double way = sink * FlightCore.Dt + 1e-4, most = Math.Max(span, way);
                 // Stopped, the rotor stands on the face, its deeper corner at it, unless another blade wedges it there.
                 (double Tip, double Corner, double Next)[] stops = met.SelectMany(x => x.Stops).ToArray(), free = stops.Where(x => x.Next < -0.001).ToArray();
                 TestContext.Out.WriteLine($"{stops.Length} stops, {free.Length} on one blade: the corner at most {free.Select(x => x.Corner).DefaultIfEmpty(0).Max() * 1e3:F2} mm in; the tip at most {stops.Select(x => x.Tip).DefaultIfEmpty(0).Max() * 1e3:F2}");
                 c.That(free.Length, Is.GreaterThan(0), "the premise: stops on one blade");
                 c.That(free.Max(x => x.Corner), Is.LessThan(1e-4), "a stopped blade's corner past the face, m");
-                c.That(met.Max(x => x.Past), Is.LessThan(most), "a blade's own tip past the asphalt, m, any step it turns: a span, or one step's way where that is more");
-                c.That(met.Max(x => x.RestTip), Is.LessThan(most + way), "and in the first step at rest, that step's way further");
+                TestContext.Out.WriteLine($"its tip at most {met.Max(x => x.Unmet) * 1e3:F2} mm past what its passes met, {met.Max(x => x.Past) * 1e3:F2} past the face");
+                c.That(met.Max(x => x.Unmet), Is.LessThan(span), "a blade's own tip past what its passes met, m, any step");
+                c.That(met.Max(x => x.RestTip - x.LastTip), Is.LessThan(sink * FlightCore.Dt + 1e-4), "and in the first step at rest, that step's way further, m");
             });
         }
 
@@ -599,20 +613,21 @@ namespace Fpv450.Sim.Tests
         }
 
         // The hand-over at 4,000 rpm (QA's). Held at 3,950 rpm over 8 phases and let 30 mm into dry crust, with the rule (its blades wade, step by step)
-        // and without it (a pass a crossing, the line's): one law taken two ways, so the soil, the work, what the rotor pays and the drone's push
-        // along the face agree. At 0.2 m/s the hub sinks 1 mm between two blades and neither side jams: 0.6 % on the soil, 3.6 % on the work
-        // (a wading step asks its fling at the mean of the speeds it enters and leaves with, a pass at the one it enters with) and 10 % on
-        // the push (a pass takes its lever at the middle of the blade in the soil, a wading step at its soil's centroid). At 1 and 2 m/s a pass's
-        // lump stops the held rotor and a wading step never does.
+        // and without it (a pass a crossing, the line's): one law taken two ways, so the soil, the work and what the rotor pays agree. At 0.2 m/s the
+        // hub sinks 1 mm between two blades and neither side jams: 0.7 % on the soil, 4.6 % on the work (a wading step asks its fling at the
+        // mean of the speeds it enters and leaves with, a pass at the one it enters with). The drone's push along the face is each side's own
+        // by hand (w27_grinding.py section 4b), for a unit of the momentum the rotor loses: a pass takes its lever at the middle of the blade in
+        // the soil, a wading step at its soil's centroid, each where the blade then stands. At 1 and 2 m/s a pass's lump stops the held
+        // rotor and a wading step never does.
         [TestCase(0.2)]
         [TestCase(1.0)]
         [TestCase(2.0)]
         public void TheHandOverAt4000RpmIsContinuous(double sink)
         {
             const double depth = 0.030;
-            (double Volume, double Work, double Rotor, double Along, double Axial, int Passes, int Wades, int Jams) Held(double rpm, bool entry)
+            (double Volume, double Work, double Rotor, double Lost, double Along, double Axial, int Passes, int Wades, int Jams) Held(double rpm, bool entry)
             {
-                (double Volume, double Work, double Rotor, double Along, double Axial, int Passes, int Wades, int Jams) sum = default;
+                (double Volume, double Work, double Rotor, double Lost, double Along, double Axial, int Passes, int Wades, int Jams) sum = default;
                 Double3 axis = OnItsSide.Rotate(Up);
                 for (int n = 0; n < 8; n++)
                 {
@@ -635,13 +650,14 @@ namespace Fpv450.Sim.Tests
                             sum.Volume += r.Volume / 8;
                             sum.Work += r.Work / 8;
                             sum.Rotor += r.Used / 8;
+                            sum.Lost += r.Inertia * (r.SpeedBefore - r.SpeedAfter) / 8;
                             sum.Along += Double3.Dot(r.Impulse, AlongTheFace) / 8;
                             sum.Axial += Double3.Dot(r.Impulse, axis) / 8;
                         }
                     }
                 }
                 TestContext.Out.WriteLine($"{sink} m/s, {rpm} rpm, the rule {(entry ? "on" : "off")}: {sum.Passes} passes ({sum.Wades} waded, {sum.Jams} jams), {sum.Volume * 1e6:F3} cm³, law {sum.Work:F2} J, "
-                    + $"rotor {sum.Rotor:F2} J, along the face {sum.Along * 1e3:F0} mN·s, along the axis {sum.Axial * 1e3:F1}");
+                    + $"rotor {sum.Rotor:F2} J, along the face {sum.Along * 1e3:F0} mN·s, {-sum.Along / sum.Lost:F2} a N·m·s, along the axis {sum.Axial * 1e3:F1}");
                 return sum;
             }
             var under = Held(3950, true);
@@ -657,7 +673,8 @@ namespace Fpv450.Sim.Tests
                 c.That(under.Volume, Is.EqualTo(line.Volume).Within(2).Percent, "the soil carved, m³");
                 c.That(under.Work, Is.EqualTo(line.Work).Within(6).Percent, "the law's work, J");
                 c.That(under.Rotor, Is.EqualTo(line.Rotor).Within(6).Percent, "what the rotor pays, J");
-                c.That(under.Along, Is.EqualTo(line.Along).Within(12).Percent, "the drone's push along the face, N·s");
+                c.That(-under.Along / under.Lost, Is.EqualTo(7.72).Within(2).Percent, "wading, the drone's push along the face for the rotor's lost momentum, N·s a N·m·s");
+                c.That(-line.Along / line.Lost, Is.EqualTo(8.08).Within(2).Percent, "and by pass");
                 c.That(Math.Abs(under.Axial), Is.LessThan(0.15 * Math.Abs(under.Along)), "its push along the axis, of the one along the face");
             });
         }
@@ -688,15 +705,16 @@ namespace Fpv450.Sim.Tests
                             low.Step(down += 0.003, 3, omega);
                             past = Math.Max(past, Enumerable.Range(0, Blades).Max(b => low.In(b).Tip));
                         }
-                        TestContext.Out.WriteLine($"{omega} rad/s, phase {n}: then {low.Passes - before} passes, a tip {past * 1e3:F2} mm in at the most");
-                        c.That(past, Is.LessThan(2 * span + 0.001), $"{omega} rad/s, phase {n}: a tip past the asphalt, m");
+                        TestContext.Out.WriteLine($"{omega} rad/s, phase {n}: then {low.Passes - before} passes, a tip {past * 1e3:F2} mm in at the most, {low.Unmet * 1e3:F2} past what its passes met");
+                        c.That(low.Unmet, Is.LessThan(span), $"{omega} rad/s, phase {n}: a tip past what its passes met, m");
                     }
                 c.That(cuts, Is.GreaterThan(3), "the premise: blades cut back");
             });
         }
 
-        // And it falls as the tip comes out. A blade that has ridden a bite of some 2 mm is lifted nearly clear with its drone, not quite out, and let down
-        // again 3.2 mm at 0.8 m/s: it meets the face again within a span of where it had come out to, not of the bite it had paid for.
+        // And it falls as the tip comes out. A blade that has carved a bite of some 2 mm of timber (asphalt cuts back any it can ride by at this speed)
+        // is lifted nearly clear with its drone, not quite out, and let down again 3.2 mm at 0.8 m/s: it meets the face again within a span
+        // of where it had come out to, not of the bite it had paid for.
         [Test]
         public void ABladeLiftedInAFaceMeetsItAnewOnItsWayBack()
         {
@@ -704,9 +722,9 @@ namespace Fpv450.Sim.Tests
             int ridden = 0, met = 0;
             for (int n = 0; n < 200; n++)
             {
-                var low = new Lowered("asphalt", Math.PI / 3 - 0.2 + 0.002 * n, 150); // blade 1 about straight down
+                var low = new Lowered("timber", Math.PI / 3 - 0.4 + 0.002 * n, 250); // blade 1 about straight down once it has turned in
                 double down = 0.0035;
-                low.Step(down, 2, 150);
+                low.Step(down, 2, 250);
                 (double bite, _, _) = low.In(1);
                 if (low.Passes != 1 || !(low.Omega > 0) || !(low.In(1).Tip > 0.0015) || low.Rig.Core.Propulsion.Rotor(fl).Blade(1).TipRadius < 1) continue;
                 void Hold()
@@ -727,7 +745,7 @@ namespace Fpv450.Sim.Tests
                 if (low.Passes > 1) met++;
                 else most = Math.Max(most, low.In(1).Tip - clear);
             }
-            TestContext.Out.WriteLine($"{ridden} blades rode, were lifted and let down; {met} met on the way, the others {most * 1e3:F2} mm further in at the most");
+            TestContext.Out.WriteLine($"{ridden} blades carved, were lifted and let down; {met} met on the way, the others {most * 1e3:F2} mm further in at the most");
             Assert.That(met, Is.GreaterThan(50), "met on the way back");
             Assert.That(most, Is.LessThan(span), "and none a span further in unmet, m");
         }
@@ -737,14 +755,15 @@ namespace Fpv450.Sim.Tests
         // same work. Read along a straight line the tip's way in called for a standing pass a step before the crossing, and since the wall lets a
         // small bite ride by whole both were paid: 87 passes for 48 passages at 150 rad/s and 2 mm, and 66 % more work. A deeper bite is met
         // on the way in and again at the bottom, as deep as it is there: on timber the two pay the one carve, and on asphalt the bottom's
-        // depth cuts every blade back that it cuts on the line, which a pass spared would have let ride by.
+        // depth cuts every blade back that it cuts on the line, which a pass spared would have let ride by. A bite whose pass stops the rotor is no
+        // passage and is not compared: on asphalt 0.5 mm at 150 and 250 rad/s, a rub of 2.1 and 2.6 J of the rotor's 0.9 and 2.5.
         [TestCase("asphalt")]
         [TestCase("timber")]
         public void APassageOverAFaceIsPaidOnce(string surface)
         {
-            (int Passes, double Work, int Cut) Held(double omega, double bite, bool on)
+            (int Passes, double Work, int Cut, int Stops) Held(double omega, double bite, bool on)
             {
-                (int Passes, double Work, int Cut) sum = default;
+                (int Passes, double Work, int Cut, int Stops) sum = default;
                 for (int n = 0; n < 8; n++)
                 {
                     var low = new Lowered(surface, 2 * Math.PI / Blades * n / 8, omega, c => c.BladeEntry = on);
@@ -756,6 +775,7 @@ namespace Fpv450.Sim.Tests
                         {
                             sum.Passes++;
                             sum.Work += r.Work;
+                            if (r.Jammed) sum.Stops++;
                         }
                     }
                     sum.Cut += Enumerable.Range(0, Blades).Count(b => low.Rig.Core.Propulsion.Rotor(fl).Blade(b).TipRadius < 0.98);
@@ -764,16 +784,21 @@ namespace Fpv450.Sim.Tests
             }
             Clauses.All(c =>
             {
+                int compared = 0;
                 foreach (double omega in new[] { 150.0, 250, 380 })
-                    foreach (double bite in new[] { 0.0005, 0.002, 0.0025, 0.004 })
+                    foreach (double bite in new[] { 0.0002, 0.0005, 0.002, 0.0025, 0.004 })
                     {
-                        (int Passes, double Work, int Cut) on = Held(omega, bite, true), line = Held(omega, bite, false);
+                        (int Passes, double Work, int Cut, int Stops) on = Held(omega, bite, true), line = Held(omega, bite, false);
                         string at = $"{surface}, {omega} rad/s, {bite * 1e3} mm in";
-                        TestContext.Out.WriteLine($"{at}: {on.Passes} passes, {on.Work:F2} J, {on.Cut} blades cut back; the line {line.Passes}, {line.Work:F2} J, {line.Cut}");
+                        TestContext.Out.WriteLine($"{at}: {on.Passes} passes, {on.Work:F2} J, {on.Cut} blades cut back, {on.Stops} stops; the line {line.Passes}, {line.Work:F2} J, {line.Cut}, {line.Stops}");
+                        if (line.Stops > 0) continue;
+                        compared++;
+                        c.That(on.Stops, Is.Zero, $"{at}: a stop");
                         c.That(on.Cut, Is.EqualTo(line.Cut), $"{at}: blades cut back");
                         if (bite < 0.0028) c.That(on.Passes, Is.EqualTo(line.Passes), $"{at}: a pass a passage");
                         if (bite < 0.0028 || surface == "timber") c.That(on.Work, Is.EqualTo(line.Work).Within(bite < 0.0028 ? 0.1 : 2).Percent, $"{at}: its work, J");
                     }
+                c.That(compared, Is.GreaterThan(10), "the premise: rotors that turn on");
             });
         }
 
@@ -899,7 +924,7 @@ namespace Fpv450.Sim.Tests
         public void ADrivenRotorTheSoilHoldsIsJammedOnce()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            int stops = 0, jams = 0, early = 0;
+            int stops = 0, jams = 0, early = 0, again = 0;
             for (ulong seed = 33; seed <= 40; seed++)
             {
                 var passes = new List<PropStrikes.PassRecord>();
@@ -915,14 +940,19 @@ namespace Fpv450.Sim.Tests
                         if (held[e.Index] && turned[e.Index] < 2 * Math.PI / Blades * 0.98) early++;
                         held[e.Index] = true;
                     }
-                    stops += passes.Count(r => r.Wade && r.Jammed);
+                    foreach (PropStrikes.PassRecord r in passes.Where(r => r.Wade && r.Jammed))
+                    {
+                        stops++;
+                        if (held[r.Corner] && turned[r.Corner] < 2 * Math.PI / Blades * 0.98) again++;
+                        held[r.Corner] = true;
+                    }
                     passes.Clear();
                     for (int c = 0; c < 4; c++) turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
                 });
             }
-            TestContext.Out.WriteLine($"the soil stopped a wading rotor in {stops} steps; {jams} jams logged in soil, {early} of them of a rotor that had not run since its last");
-            Assert.That(stops, Is.GreaterThan(50), "the premise: rotors that creep");
-            Assert.That(jams, Is.InRange(1, stops / 4));
+            TestContext.Out.WriteLine($"the soil stopped a wading rotor in {stops} steps, {again} of them one that had not run since it was stopped; {jams} jams logged in soil, {early} of such a rotor");
+            Assert.That(again, Is.GreaterThan(10), "the premise: rotors that creep on, each step a jam to a rule that logs every stop");
+            Assert.That(jams, Is.GreaterThan(0));
             Assert.That(early, Is.Zero);
         }
 

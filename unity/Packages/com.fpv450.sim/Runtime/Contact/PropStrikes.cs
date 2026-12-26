@@ -1360,9 +1360,6 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public const double StandTime = 0.005;
 
-        /// <summary>How far past blade b's tip on rotor c its passes have met a face that is no soil, m (Stands), for a test.</summary>
-        public double Met(int c, int b) => _stays[c * _blades + b].Past;
-
         /// <summary>A slow rotor's blade's stay in a face: how far past its tip its passes have met a face that is no soil, less what the tip has come out by since
         /// (Past, m), and what they have paid for there (Paid, J: Owed); in soil, how far it bends flatwise behind its hub's way along the axis and by its own
         /// pitch (m), and what the sand has worn off it so far (m³) and from where (r/R), put on the blade as it leaves, with where that was, as
@@ -1645,6 +1642,7 @@ namespace Fpv450.Sim.Contact
             Double3 n = default;
             for (int j = 0; j < _blades; j++)
             {
+                _stays[c * _blades + j].Past = 0; // set down anew: at rest it lies on the face (Stands), driven on at once it meets it as deep as it then is
                 double p = Into(d, c, j, 1, now.Attitude, at, g, chain, hub, axis, out Double3 face);
                 if (!(p > most)) continue;
                 most = p;
