@@ -846,6 +846,22 @@ namespace Fpv450.Sim.Tests
         public const ulong Model130PoweredHash = 0x525B96FFD803DEB8UL, Model130RainPoweredHash = 0xA647CDB6F76BEBEAUL, Model130StormPoweredHash = 0x69A71493F5A1BDC3UL,
             Model130ContactHash = 0x5E0A5585F6E7E249UL, Model130RangeHash = 0xAE6B5E2350E7DF17UL, Model130TetherHash = 0x44775B65CCD064C3UL, Model130TumbleHash = 0xE7B7D9EF96AE0464UL;
 
+        /// <summary>The line's goldens before the measured blade (w27-pilot-flight 1.9h-1), over the whole 4000-byte record: with model 126's blade
+        /// (WithModel126sBlade) each is the line's own run (`fb --golden` on the line, whose current pins stay held for w26-contact-step 1.12's
+        /// re-record; the storm's and the tumble's by the same flights), every record and event. GoldenFlightTests.WithModel126sBladeEachGoldenIsTheLines.
+        /// Audited case by case with drone.json's blade, the sheet the whole move: the thrust and the torque are the props' tables', so what moves is
+        /// the flapping's hub moments (by hand on the powered golden's first step the tilt away from the wind × 1.28, the roll × 1.03), the thrust an
+        /// edgewise flow adds (6.8 % for 6.0 % in 6.5 m/s across the disc) and, with the factory's pitch draws, the blades' shares:
+        /// - powered (0x059A54E2D489C89A), rain (0x5DA3FC002109013E), storm (0x7FB72F61DEF5D46C): from the first step, in proportion to their wind: at
+        ///   2 s 0.25, 0.08 and 0.42 m and 0.8, 0.2 and 1.1° apart, at the same duty and within 14 rpm; they climb 0.06, 0.01 and 0.12 m/s faster, and
+        ///   end 4.1, 4.1 and 5.0 m apart, 2.9, 2.9 and 2.6 m higher.
+        /// - contact (0x205D002A75B18139), range (0x033025A2D7FCF2C0), tether (0xE6C778E4F819BBDE): from step 108, when the rotors first turn; at most
+        ///   1.4 mm and 0.02° apart in the first 2 s, 16, 2 and 16 mm and 0.7, 0.1 and 0.7° in all, the same rest.
+        /// - the tumble flies no rotor and keeps its run.</summary>
+        public const ulong Model138PoweredHash = 0xF297E698E9EA0EB8UL, Model138RainPoweredHash = 0x02582DDCC196CAEAUL,
+            Model138StormPoweredHash = 0x801DB53D19CD50C3UL, Model138ContactHash = 0x781C815DA55CE749UL, Model138RangeHash = 0x469DBCDE2569C317UL,
+            Model138TetherHash = 0x36A44E35817A99C3UL, Model138TumbleHash = 0xAB0D6A6C3F80F064UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
