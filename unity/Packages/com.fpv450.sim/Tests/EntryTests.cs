@@ -86,6 +86,9 @@ namespace Fpv450.Sim.Tests
             /// <summary>In the first step at rest: how deep the deepest blade's own tip lies, m, and what its blades' springs carry there by hand, N (Spring).</summary>
             public double RestTip = double.NegativeInfinity, RestHand;
 
+            /// <summary>The most a turning blade's tip has been past what its passes had met it at, m (PropStrikes.Met).</summary>
+            public double Unmet;
+
             /// <summary>After each step that stopped the rotor: the deepest tip and corner past the face, and the next deepest corner, m (In).</summary>
             public readonly List<(double Tip, double Corner, double Next)> Stops = new List<(double, double, double)>();
 
@@ -244,6 +247,7 @@ namespace Fpv450.Sim.Tests
                     Uncut = Math.Max(Uncut, uncut);
                     UncutHeights = Math.Max(UncutHeights, uncut / _height[Station(0.5 * (inner + own))]);
                     Past = Math.Max(Past, -(hub + line * own).Y);
+                    if (Omega > 0 && (hub + line * own).Y < 0) Unmet = Math.Max(Unmet, -(hub + line * own).Y - Rig.Core.Strikes.Met(fl, b));
                 }
             }
         }
@@ -394,6 +398,32 @@ namespace Fpv450.Sim.Tests
             Assert.That(deepest, Is.LessThan(1e-4));
         }
 
+        // What holds at every sink is what the passes have met: a turning tip is never a station's span further in than that. The tip itself may be, by the
+        // bite the wall let it ride over whole (2.4 to 2.8 mm): some 4 to 5 mm at 0.2 to 1 m/s, where a rotor turns on over the same bite.
+        [Test]
+        public void ATurningTipIsNeverASpanPastWhatItsPassesMet()
+        {
+            double span = RepositoryDrone.Spec().Blade.Span * R, tip = 0;
+            Clauses.All(c =>
+            {
+                foreach (double sink in new[] { 0.05, 0.2, 0.5, 1, 2 })
+                {
+                    double most = 0, unmet = 0;
+                    foreach (double from in new[] { 100.0, 200, 400 })
+                        foreach (int ms in new[] { 10, 40, 60 })
+                            foreach (Lowered x in Braked("asphalt", true, from, sink, ms))
+                            {
+                                most = Math.Max(most, x.Past);
+                                unmet = Math.Max(unmet, x.Unmet);
+                            }
+                    TestContext.Out.WriteLine($"MET {sink} m/s: a turning tip {most * 1e3:F2} mm in at the most, {unmet * 1e3:F2} past what its passes met");
+                    c.That(unmet, Is.LessThan(span), $"{sink} m/s: past what its passes met, m");
+                    tip = Math.Max(tip, most);
+                }
+                c.That(tip, Is.GreaterThan(span), "the premise: a ride among them");
+            });
+        }
+
         // Too low for one blade to come out without another going in, a stopped rotor is wedged and shares the face between two tips: three blades of
         // 51 mm with the hub h over the face stand no better than L·cos 60° − h deep, both at 60°, and so no deeper. Turned out by its
         // deepest blade alone, the other is swung in.
@@ -463,7 +493,6 @@ namespace Fpv450.Sim.Tests
         [TestCase("asphalt", 400, 4, 40)]
         [TestCase("asphalt", 200, 4, 40)]
         [TestCase("asphalt", 50, 4, 40)]
-        [TestCase("asphalt", 100, 0.2, 40)]
         public void OverTheSlowRangeNoBladeStandsUnmet(string surface, double from, double sink, int ms)
         {
             double span = RepositoryDrone.Spec().Blade.Span * R;
@@ -677,6 +706,51 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"{ridden} blades rode, were lifted and let down; {met} met on the way, the others {most * 1e3:F2} mm further in at the most");
             Assert.That(met, Is.GreaterThan(50), "met on the way back");
             Assert.That(most, Is.LessThan(span), "and none a span further in unmet, m");
+        }
+
+        // A blade's passage over a face is paid once (QA's second review). fl's rotor held at its speed, its rim a fixed bite past asphalt or timber, two
+        // turns from 8 phases, with the rule and without. Under a station's span of bite each passage takes the one pass the line takes, for the
+        // same work. Read along a straight line the tip's way in called for a standing pass a step before the crossing, and since the wall lets a
+        // small bite ride by whole both were paid: 87 passes for 48 passages at 150 rad/s and 2 mm, and 66 % more work. A deeper bite is met
+        // on the way in and again at the bottom, as deep as it is there: on timber the two pay the one carve, and on asphalt the bottom's
+        // depth cuts every blade back that it cuts on the line, which a pass spared would have let ride by.
+        [TestCase("asphalt")]
+        [TestCase("timber")]
+        public void APassageOverAFaceIsPaidOnce(string surface)
+        {
+            (int Passes, double Work, int Cut) Held(double omega, double bite, bool on)
+            {
+                (int Passes, double Work, int Cut) sum = default;
+                for (int n = 0; n < 8; n++)
+                {
+                    var low = new Lowered(surface, 2 * Math.PI / Blades * n / 8, omega, c => c.BladeEntry = on);
+                    for (int k = 1; k <= (int)(4 * Math.PI / omega / FlightCore.Dt); k++)
+                    {
+                        low.Rig.Now.RotorSpeed[fl] = omega;
+                        low.Step(0.001 + bite, 0, omega);
+                        foreach (PropStrikes.PassRecord r in low.Rig.Core.Strikes.Record.Where(r => r.Corner == fl && !r.Grind))
+                        {
+                            sum.Passes++;
+                            sum.Work += r.Work;
+                        }
+                    }
+                    sum.Cut += Enumerable.Range(0, Blades).Count(b => low.Rig.Core.Propulsion.Rotor(fl).Blade(b).TipRadius < 0.98);
+                }
+                return sum;
+            }
+            Clauses.All(c =>
+            {
+                foreach (double omega in new[] { 150.0, 250, 380 })
+                    foreach (double bite in new[] { 0.0005, 0.002, 0.0025, 0.004 })
+                    {
+                        (int Passes, double Work, int Cut) on = Held(omega, bite, true), line = Held(omega, bite, false);
+                        string at = $"{surface}, {omega} rad/s, {bite * 1e3} mm in";
+                        TestContext.Out.WriteLine($"{at}: {on.Passes} passes, {on.Work:F2} J, {on.Cut} blades cut back; the line {line.Passes}, {line.Work:F2} J, {line.Cut}");
+                        c.That(on.Cut, Is.EqualTo(line.Cut), $"{at}: blades cut back");
+                        if (bite < 0.0028) c.That(on.Passes, Is.EqualTo(line.Passes), $"{at}: a pass a passage");
+                        if (bite < 0.0028 || surface == "timber") c.That(on.Work, Is.EqualTo(line.Work).Within(bite < 0.0028 ? 0.1 : 2).Percent, $"{at}: its work, J");
+                    }
+            });
         }
 
         // A blade its load has pressed 4 mm on its spring into asphalt, its rotor then turned loose at 12 rad/s, has met the face already: no pass is
@@ -1057,9 +1131,10 @@ namespace Fpv450.Sim.Tests
             return all;
         }
 
-        // Logs of models 136 and 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, and
-        // 135's, without the wall's entry (53), the wall's two as well. They are this build's own, the number set back and those bytes cut, and that
-        // is each model's own to the byte: the digests are the line's pins.
+        // Logs of models 137 to 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, 136's,
+        // without the shaft's entry (59), the shaft's too, and 135's, without the wall's (53), the wall's two as well. They are this build's
+        // own, the number set back and those bytes cut, and that is each model's own to the byte: the digests are the line's pins.
+        [TestCase(137, 96583, 0x0D919FB4A0F9699AUL)]
         [TestCase(136, 96575, 0x48292EE6BDC5E912UL)]
         [TestCase(135, 96558, 0x6AB74E14F9A83AB9UL)]
         public void AnOlderHeaderReadsBothOff(int model, int length, ulong digest)
@@ -1071,7 +1146,7 @@ namespace Fpv450.Sim.Tests
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
                 int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
-                if (tag != 53 || model > 135)
+                if ((tag != 53 || model > 135) && (tag != 59 || model > 136))
                 {
                     old.AddRange(BitConverter.GetBytes((ushort)tag));
                     old.AddRange(BitConverter.GetBytes((uint)kept));
@@ -1084,7 +1159,7 @@ namespace Fpv450.Sim.Tests
             Assert.That((bytes.Length, GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length)), Is.EqualTo((length, digest)), "the model's own header, by its pin");
             LogHeader read = LogHeader.Read(new MemoryStream(bytes));
             Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
-            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold), Is.EqualTo((model > 135, model > 135)));
+            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow), Is.EqualTo((model > 135, model > 135, model > 136)));
             Assert.That(read.Unknown, Is.Empty);
         }
 
