@@ -497,7 +497,7 @@ def grind():
 PASS = 2 * math.pi / BLADES                        # rad between two blades
 
 
-SLOW = 2 * math.pi / (BLADES * 5e-3)               # D: PropStrikes.StandSteps, a blade every 5 steps of 1 ms: 4,000 rpm on three (w27 1.9d)
+SLOW = 2 * math.pi / (BLADES * 5e-3)               # D: PropStrikes.StandTime, a blade every 5 ms: 4,000 rpm on three (w27 1.9d)
 RAYS = 180                                        # the numbers' own: the half turn past the nearest point, in degrees
 
 
