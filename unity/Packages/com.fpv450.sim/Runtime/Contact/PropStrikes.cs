@@ -1164,7 +1164,7 @@ namespace Fpv450.Sim.Contact
         ///   and at most the blade's own in the soil, h·L. The rotor's speed after it is the one at which the push is taken, so it stops a
         ///   blade in the soil and never throws it back (implicit: J·Δω = I_t·r_c).
         /// - End-on, what else of V the hub's motion brought in along the blade, p over the end that met it.
-        /// - Flatwise the blade is its flap's spring, k = K_β/r², far softer than soil under its face (1.6 N/mm against 100 N and more): it bends
+        /// - Flatwise the blade is its flap's spring, k = K_β/r², far softer than soil under its face (1.7 N/mm at 0.9 R against 100 N and more): it bends
         ///   behind its hub's way along the axis, and ahead by its own pitch as it slices, until that carries p on its face c·L; only
         ///   then does it cut flatwise. What it is bent by is its push on the hub, and what its hub bends it by rubs the soil (μ_k).
         /// Rotor and body pay for V by what each moved. Nothing is owed: a rotor that stops here comes to rest in the next step, its blades
@@ -1281,7 +1281,7 @@ namespace Fpv450.Sim.Contact
                 Corner = c, Blade = b, Mode = StrikeMode.Carve, Radius = rin, Exit = far, Work = carve + rub * u, Friction = rub * u, Used = used, SpeedBefore = omega, SpeedAfter = after, Inertia = J,
                 TipBefore = tip, TipAfter = tip, SpeedIn = DetMath.Max(0, -Double3.Dot(m.Normal, moving + motion * (omega * rc))), Tilt = DetMath.Abs(Double3.Dot(m.Normal, axis)),
                 PeakForce = DetMath.Abs(lost) / rc / FlightCore.Dt, BendForce = DetMath.Abs(press), Fling = row.Density * u * u * volume, Stones = stones, Volume = volume,
-                Strength = _groove[c].Strength, LoadTime = 2 * (m.Radius > 0 ? DetMath.Acos(m.Radius / rtip) : Pi) / omega, Jammed = !(after > _spec.BladeRestSpeed),
+                Strength = _groove[c].Strength, LoadTime = 2 * (m.Radius > 0 ? DetMath.Acos(m.Radius / rtip) : Pi) / omega, Jammed = omega > _spec.BladeRestSpeed && !(after > _spec.BladeRestSpeed),
                 Point = point, Normal = m.Normal, Motion = motion, Body = moving, Wade = true,
             };
             // The blade bends under both for its whole way through, as a pass's does.
