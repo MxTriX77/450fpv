@@ -639,8 +639,13 @@ namespace Fpv450.Tests.Session
         /// Model 138 (w27-pilot-flight 1.9h-1, the blade sheet as the prop is measured, on the shaft's 137, which keeps 131's records; was
         /// 0xDECD3E5CBDF8C05A): 0x6E135FE91FDE2F35 (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary edit
         /// (not kept): with model 126's blade in drone.json and the flapping on its helix the records are 0xDECD3E5CBDF8C05A, the line's own
-        /// flight, so the sheet is the whole move; both logs replay headless bit for bit.</summary>
-        const ulong SessionFlightRecords = 0x6E135FE91FDE2F35;
+        /// flight, so the sheet is the whole move; both logs replay headless bit for bit.
+        /// Model 140 (w27-pilot-flight 1.10f, the ESC's start from before Bluejay 0.21, D-195, no record change, on the blade's 138; was
+        /// 0x6E135FE91FDE2F35): 0x60BC9DDE85660295 (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary edit
+        /// (not kept): with drone.json's esc_disarm set back to bluejay the records are 0x6E135FE91FDE2F35, the line's own flight, so the
+        /// start is the whole move; both logs replay headless bit for bit. The stick is up at the arm and the motors are at their idle
+        /// 0.3 s after it where the line's took 0.76 s, so the drone leaves the straw sooner.</summary>
+        const ulong SessionFlightRecords = 0x60BC9DDE85660295;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
@@ -2618,8 +2623,9 @@ namespace Fpv450.Tests.Session
             }
 
             /// <summary>ms from the arm to the first throttle of a script that needs the drone to lift at once: the flown ESC's own time from
-            /// the arm to the idle on drone.json's motors (EscProtectionTests.ArmToIdle: 0.75 s since w27-pilot-flight 1.6a, its power off
-            /// for 0.1 s and its start at 2 % of duty; about 0.2 s before) and 0.1 s of margin, for the motors' own spread.</summary>
+            /// the arm to the idle on drone.json's motors (EscProtectionTests.ArmToIdle: 0.30 s since w27-pilot-flight 1.10f, on Bluejay
+            /// 0.19.2's start; 0.75 s from 1.6a to it, its power off for 0.1 s and its start at 2 % of duty; about 0.2 s before) and 0.1 s
+            /// of margin, for the motors' own spread.</summary>
             static readonly int IdleWait = (int)Math.Ceiling(1000 * (EscProtectionTests.ArmToIdle() + 0.1));
 
             // The published poses' path, step by step.
