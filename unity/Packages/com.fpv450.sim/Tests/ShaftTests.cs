@@ -314,7 +314,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // A header's bytes without one entry (each a u16 tag, a u32 length and its bytes after the prologue, which holds their length).
-        static byte[] Without(byte[] file, int tag)
+        internal static byte[] Without(byte[] file, int tag)
         {
             int at = LogHeader.PrologueSize;
             while (BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at)) != tag) at += 6 + (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 2));

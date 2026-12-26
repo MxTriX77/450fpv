@@ -321,9 +321,10 @@ namespace Fpv450.Sim.Tests
         }
 
         // The first pass at a face that meets the blade at rm (m) from the hub, the blade cut to tip (r/R).
-        static PropStrikes.PassRecord Meet(double rm, double tilt, double rpm, double tip = 1, Action<ContactSpec> edit = null, string face = "masonry")
+        // Its normal leans to the thrust's side, or to the other for a tilt under 0.
+        internal static PropStrikes.PassRecord Meet(double rm, double tilt, double rpm, double tip = 1, Action<ContactSpec> edit = null, string face = "masonry")
         {
-            PropStrikes.PassRecord p = First(tilt, rm * Math.Sqrt(1 - tilt * tilt) + Disc.HalfThickness * tilt, rpm, edit ?? (c => { }), tip, face).Item1;
+            PropStrikes.PassRecord p = First(tilt, rm * Math.Sqrt(1 - tilt * tilt) + Disc.HalfThickness * Math.Abs(tilt), rpm, edit ?? (c => { }), tip, face).Item1;
             TestContext.Out.WriteLine($"{StrikeScenarios.Line(p)}, growth {p.Growth:F1}, push {Double3.Dot(p.Impulse, p.Normal):F4} N·s, {p.SpeedAfter / p.SpeedBefore * 100:F1} % of the speed left");
             return p;
         }

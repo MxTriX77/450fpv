@@ -134,12 +134,13 @@ namespace Fpv450.Sim.Tests
 
         // A resting blade's sections take its load by design 5's laws: dropped onto the block, the corner's share on the blade's
         // span passes a section's proportional limit or its strength and the blade sets or breaks there; passing through (the
-        // known-wrong), nothing happens to it.
+        // known-wrong), nothing happens to it. (From 0.3 m since w27-pilot-flight 1.9h-2, 0.1 before: this fixture's blade stands at 55 degrees at its
+        // root, and a push along the shaft bends it there across its chord by the cosine alone.)
         [Test]
         public void ADroppedDroneBendsOrBreaksTheBladeItLandsOn()
         {
-            RestScenarios.Result r = RestScenarios.Block(Spec, seconds: 1, drop: 0.1), wrong = RestScenarios.Block(Spec, rest: false, seconds: 1, drop: 0.1);
-            TestContext.Out.WriteLine("dropped 0.1 m onto the blade: " + r.Describe());
+            RestScenarios.Result r = RestScenarios.Block(Spec, seconds: 1, drop: 0.3), wrong = RestScenarios.Block(Spec, rest: false, seconds: 1, drop: 0.3);
+            TestContext.Out.WriteLine("dropped 0.3 m onto the blade: " + r.Describe());
             TestContext.Out.WriteLine("passing through:              " + wrong.Describe());
             Assert.That(r.Broken + r.Bent, Is.GreaterThan(0), "the landing's load bends or breaks the blade");
             Assert.That(r.Tunnels, Is.EqualTo(0));

@@ -77,8 +77,8 @@ namespace Fpv450.Sim.Tests
         // ---- each strike kind's own time, through its own pass ----------------------------------------------------------------
 
         // Every kind of pass gives Breaks its load's own time, its crush the strength at that rate, and breaks by both: the time by the
-        // note's section 1.4 from the pass's own speeds, then the first station inward past its strength and its share, by the hand's law
-        // written again here (Judge). On the known-wrong the same passes are judged by the whole arm at the sheet's strength.
+        // note's section 1.4 from the pass's own speeds, then the first station inward past its strength and its share on the sections' own axes
+        // (w27-pitch 4.2, and a carve's ride 5.2), by the hand's law written again here (Judge). On the known-wrong the same passes are judged by the whole arm at the sheet's strength.
         [TestCase("crush")]
         [TestCase("slap")]
         [TestCase("rod")]
@@ -101,7 +101,7 @@ namespace Fpv450.Sim.Tests
                     (int other, double wrong) = Judge(l, strength, p.TipBefore, !reach);
                     if (at != other || Math.Abs(share - wrong) > 0.02 * share) parted++;
                     if (seen <= 4)
-                        TestContext.Out.WriteLine($"{kind}, the reach {(reach ? "on" : "off")}: {l.Time * 1e6:F1} µs, {l.Edge:F1} N edgewise and {l.Flat:F1} N flatwise at {l.At * 1e3:F1} mm: "
+                        TestContext.Out.WriteLine($"{kind}, the reach {(reach ? "on" : "off")}: {l.Time * 1e6:F1} µs, {l.Along:F1} N along the motion and {l.Shaft:F1} N along the shaft at {l.At * 1e3:F1} mm: "
                             + $"{(at < 0 ? "holds" : $"breaks at {Blade.Stations[at] * R * 1e3:F1} mm")}, {share:F3} of the strength; the other law {(other < 0 ? "holds" : $"breaks at {Blade.Stations[other] * R * 1e3:F1} mm")}, {wrong:F3}");
                     Clauses.All(c =>
                     {
@@ -145,19 +145,21 @@ namespace Fpv450.Sim.Tests
                 foreach (PropStrikes.PassRecord p in rig.Core.Strikes.Record)
                 {
                     if (!met.Add(p.Corner * 3 + p.Blade) || p.Mode != StrikeMode.Bend) continue;
-                    double strength = rig.Core.Strikes.Strength(p.Corner, p.Blade), tip = p.TipBefore * R, m = 0, limit = 0, worst = 0, hinge = 0;
+                    double strength = rig.Core.Strikes.Strength(p.Corner, p.Blade), tip = p.TipBefore * R, m = 0, limit = 0, worst = 0, hinge = 0, most = 0;
                     for (int j = 0; j < b.Stations.Length; j++)
                     {
                         if (!(b.Stations[j] * R < tip)) continue;
                         double mf = 0.7 * b.FlexuralStrength * b.Chord[j] * b.Thickness[j] * b.Thickness[j] / 6 * strength * Rate(p.LoadTime);
-                        double at = p.PeakForce * (tip - b.Stations[j] * R);
+                        double at = p.PeakForce * Math.Cos(b.SectionAngle[j]) * (tip - b.Stations[j] * R), chordwise = p.PeakForce * Math.Sin(b.SectionAngle[j]) * (tip - b.Stations[j] * R);
+                        double edge = mf * b.Chord[j] / b.Thickness[j];
+                        most = Math.Max(most, Math.Sqrt(at / mf * (at / mf) + chordwise / edge * (chordwise / edge)));
                         if (at / mf <= worst) continue;
                         (worst, m, limit) = (at / mf, at, b.ProportionalLimit * mf);
                         hinge = 0.1 * 0.7 * b.FlexuralModulus * b.Chord[j] * Math.Pow(b.Thickness[j], 3) / 12 / (b.Span * R);
                     }
                     double plastic = 0.5 * (m + limit) * (m - limit) / hinge;
                     TestContext.Out.WriteLine($"{p.PeakForce:F2} N for {p.LoadTime * 1e6:F0} µs: {m:F4} N·m past {limit:F4}, {worst:F3} of the strength; the hinge's work {p.Work - p.Friction:E3} J, by hand {plastic:E3}");
-                    Assert.That(p.Margin, Is.EqualTo(worst).Within(1e-9).Percent, "the share of the strength");
+                    Assert.That(p.Margin, Is.EqualTo(most).Within(1e-9).Percent, "the share of the strength");
                     Assert.That(p.Work - p.Friction, Is.EqualTo(plastic).Within(1e-6).Percent, "the hinge's work, J");
                     sets++;
                 }
@@ -165,7 +167,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(sets, Is.GreaterThan(0), "a slap sets a blade");
         }
 
-        // A held load is steady: a resting blade's (the skids drone dropped 0.1 m on it, as RestTests drops it) and a held blade's plough (a rotor
+        // A held load is steady: a resting blade's (the skids drone dropped 0.3 m on it, as RestTests drops it) and a held blade's plough (a rotor
         // stopped in dry crust without its stones and dragged through it) bend, set and break the blade with the reach on exactly as with it off.
         [Test]
         public void AHeldLoadBendsTheWholeArmAtTheSheetsStrength()
@@ -174,7 +176,7 @@ namespace Fpv450.Sim.Tests
             (RestScenarios.Result Result, PropStrikes.RestRecord Last) Rest(bool reach)
             {
                 PropStrikes.RestRecord last = default;
-                RestScenarios.Result r = RestScenarios.Block(SkidsDrone.Spec(), seconds: 1, drop: 0.1, edit: s => s.Contacts.StrikeReach = reach, stepped: core => last = core.Strikes.LastRest);
+                RestScenarios.Result r = RestScenarios.Block(SkidsDrone.Spec(), seconds: 1, drop: 0.3, edit: s => s.Contacts.StrikeReach = reach, stepped: core => last = core.Strikes.LastRest);
                 return (r, last);
             }
             List<PropStrikes.PassRecord> Plough(bool reach)
@@ -217,12 +219,13 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             StemHit first = Weeds(spec, true, -1, thin, 1);
             double force = first.Cut / first.Diameter;
-            var load = new Load { Edge = force, At = first.Radius, From = first.Radius, Time = first.Diameter / (first.Speed * first.Radius) };
+            var load = new Load { Along = -force, At = first.Radius, From = first.Radius, Time = first.Diameter / (first.Speed * first.Radius) };
             double share = StationShare(load, thin, first.Strength, true), steady = StationShare(load, thin, first.Strength, false);
             TestContext.Out.WriteLine($"step {first.Step}: a {first.Diameter * 1e3:F2} mm stem at {first.Radius * 1e3:F1} mm, {first.Cut * 1e3:F1} mJ, {force:F1} N for {load.Time * 1e6:F1} µs: "
                 + $"{share:F5} of station {thin}'s strength, {steady:F5} steady");
-            StemHit holds = Weeds(spec, true, first.Blade, thin, Math.Sqrt(share / 0.98), first.Step), breaks = Weeds(spec, true, first.Blade, thin, Math.Sqrt(share / 1.02), first.Step);
-            StemHit wrong = Weeds(spec, false, first.Blade, thin, Math.Sqrt(share / 0.98), first.Step);
+            double at98 = Thinned(load, thin, first.Strength, 0.98), at102 = Thinned(load, thin, first.Strength, 1.02);
+            StemHit holds = Weeds(spec, true, first.Blade, thin, at98, first.Step), breaks = Weeds(spec, true, first.Blade, thin, at102, first.Step);
+            StemHit wrong = Weeds(spec, false, first.Blade, thin, at98, first.Step);
             Clauses.All(c =>
             {
                 c.That((holds.Diameter, holds.Radius, holds.Cut), Is.EqualTo((first.Diameter, first.Radius, first.Cut)), "the same stem");
@@ -265,11 +268,26 @@ namespace Fpv450.Sim.Tests
             throw new InvalidOperationException("no stem was cut");
         }
 
-        static double StationShare(Load l, int k, double strength, bool reach)
+        // Station k's share of its strength at a share chi of its chord: along the chord the strength falls as chi squared, across it as chi.
+        static double StationShare(Load l, int k, double strength, bool reach, double chi = 1)
         {
-            PropBlade b = Blade;
-            double arm = l.At - b.Stations[k] * R, edge = 0.7 * b.FlexuralStrength * b.Thickness[k] * b.Chord[k] * b.Chord[k] / 6;
-            return l.Edge * (reach ? Reach(l, k, true) : arm) / (edge * strength * (reach ? Rate(l.Time) : 1));
+            (double edge, double flat) = OnAxes(l, k, reach);
+            double phi = strength * (reach ? Rate(l.Time) : 1);
+            (edge, flat) = (edge / (Edgewise(k) * phi * chi * chi), flat / (Flatwise(k) * phi * chi));
+            return Math.Sqrt(edge * edge + flat * flat);
+        }
+
+        // The chord share at which station k is loaded to share of its strength.
+        static double Thinned(Load l, int k, double strength, double share)
+        {
+            double lo = 0, hi = 1;
+            for (int i = 0; i < 60; i++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (StationShare(l, k, strength, true, mid) > share) lo = mid;
+                else hi = mid;
+            }
+            return hi;
         }
 
         // The header's entry 52 carries the switch and the law's values.
@@ -348,12 +366,13 @@ namespace Fpv450.Sim.Tests
 
         static readonly PropBlade Blade = RepositoryDrone.Spec().Blade;
 
-        /// <summary>A pass's load by hand: its forces edgewise and flatwise (N), where it acts and from where inward the stations bend (m),
-        /// its time (s) and, where the blade's own dynamics or crush sets it, that force (N), for a slap whether it is the tip's crush, and
-        /// for a crush its work (J).</summary>
+        /// <summary>A pass's load by hand: its force's parts along the blade's motion and along the shaft (N, signed), where it acts and from where
+        /// inward the stations bend (m), its time (s) and, where the blade's own dynamics or crush sets it, that force (N), for a slap whether
+        /// it is the tip's crush, and for a crush its work (J); of a carve, the push at its tip that makes it ride its pitch (N) and the
+        /// flatwise moment of the jump to that speed, over its station's Z (0 elsewhere).</summary>
         struct Load
         {
-            public double Edge, Flat, At, From, Time, Force, Work;
+            public double Along, Shaft, At, From, Time, Force, Work, Tip, Held, Jump;
             public bool Capped;
         }
 
@@ -484,7 +503,7 @@ namespace Fpv450.Sim.Tests
                         volume += Area(k) * (hi - lo);
                         rub += Area(k) * 0.5 * (lo + hi) * (Math.Acos(p.Radius / hi) - Math.Acos(p.Radius / lo));
                     }
-                    return new Load { Edge = mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f, Work = crush * Phi(t) * (volume + mu * rub) };
+                    return new Load { Along = -mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f, Work = crush * Phi(t) * (volume + mu * rub) };
                 }
                 case "slap":
                 {
@@ -492,17 +511,33 @@ namespace Fpv450.Sim.Tests
                     // speed, u·√(k_f·m_tip) = u·(I_b/R²)·√(…), at most the tip's crush over 1 mm of span at that time's strength.
                     double w0 = 2 * Math.PI * 150, flap = Math.Sqrt(w0 * w0 + 0.193 * p.SpeedBefore * p.SpeedBefore), t = Math.PI / (2 * flap);
                     double modal = p.SpeedIn / p.Tilt * b.BladeInertia(R) / (R * R) * flap, cap = crush * Phi(t) * b.Chord[At(tip)] * 0.001;
-                    return new Load { Flat = Math.Min(modal, cap), At = tip, From = tip, Time = t, Force = Math.Min(modal, cap), Capped = cap < modal };
+                    return new Load { Shaft = Math.Min(modal, cap), At = tip, From = tip, Time = t, Force = Math.Min(modal, cap), Capped = cap < modal };
                 }
                 case "rod":
                 {
                     // The chord's crossing at the blade's speed into it; the rod's width crushed through the thickness.
                     double rc = 0.5 * (p.Radius + p.Exit), t = b.Chord[At(rc)] / p.SpeedIn, f = crush * Phi(t) * b.Thickness[At(rc)] * (p.Exit - p.Radius);
-                    return new Load { Edge = f, At = rc, From = p.Radius, Time = t, Force = f };
+                    return new Load { Along = -f, At = rc, From = p.Radius, Time = t, Force = f };
                 }
                 case "carve":
-                    // Its whole arc over ω.
-                    return new Load { Edge = p.PeakForce, At = 0.5 * (p.Radius + tip), From = p.Radius, Time = 2 * Math.Acos(p.Radius / tip) / p.SpeedBefore };
+                {
+                    // Its whole arc over ω. The drag as the pass has it; its crush's share from the drag and the fling, and the crush's push on the
+                    // lower face (c·sin of the attack) and the edge (t·cos), the fling against the motion, at the blade's own speed through the soil.
+                    double rc = 0.5 * (p.Radius + tip), t = 2 * Math.Acos(p.Radius / tip) / p.SpeedBefore, turned = Double3.Dot(p.Body, p.Motion);
+                    int k = At(rc), kt = At(tip - 1e-9);
+                    double theta = b.SectionAngle[k], u = p.SpeedBefore * rc + turned, lifted = u * Math.Tan(theta - p.Attack), speed = Math.Sqrt(u * u + lifted * lifted);
+                    double face = b.Chord[k] * Math.Sin(p.Attack), edge = b.Thickness[k] * Math.Cos(p.Attack), path = rc * p.SpeedBefore * t * p.Ratio;
+                    double along = (Math.Sin(theta) * b.Chord[k] * Math.Sign(face) + edge * u / speed) / (Math.Abs(face) + edge);
+                    double shaft = (Math.Cos(theta) * b.Chord[k] * Math.Sign(face) - edge * lifted / speed) / (Math.Abs(face) + edge);
+                    double crushing = (p.PeakForce * path - p.Fling * u / speed) / along;
+                    // The ride (w27-pitch 5.2): the tip's spring along the shaft, wound by what its pitch climbs over the pass, and the jump's moment.
+                    double climb = Math.Abs((p.SpeedBefore * tip + turned) * Math.Tan(b.SectionAngle[kt]) - lifted) * t;
+                    return new Load
+                    {
+                        Along = -p.PeakForce, Shaft = (crushing * shaft - p.Fling * lifted / speed) / path, At = rc, From = p.Radius, Time = t, Tip = tip, Held = Spring(tip, p.SpeedBefore) * climb,
+                        Jump = speed * Math.Abs(Math.Sin(p.Attack)) * Math.Sqrt(Stiff(k, false) * Line(k)) / Wave(k, false),
+                    };
+                }
                 case "stone":
                 {
                     // m·u/F at the crush F = σ_c·φ·t·w (φ at the static crush's time, the section's shear time at least); a slow blade's stone
@@ -511,11 +546,11 @@ namespace Fpv450.Sim.Tests
                     double w = p.Exit, m = 2650 * Math.PI * w * w * w / 6, slow = crush * b.Thickness[k] * w, bounce = p.SpeedIn * Math.Sqrt(b.FlexuralModulus * w * m);
                     double f = slow * Phi(Math.Max(m * p.SpeedIn / slow, b.Chord[k] / Shear));
                     return bounce < f
-                        ? new Load { Edge = bounce, At = p.Radius, From = p.Radius, Time = Math.PI * Math.Sqrt(m / (b.FlexuralModulus * w)), Force = bounce }
-                        : new Load { Edge = f, At = p.Radius, From = p.Radius, Time = m * p.SpeedIn / f, Force = f };
+                        ? new Load { Along = -bounce, At = p.Radius, From = p.Radius, Time = Math.PI * Math.Sqrt(m / (b.FlexuralModulus * w)), Force = bounce }
+                        : new Load { Along = -f, At = p.Radius, From = p.Radius, Time = m * p.SpeedIn / f, Force = f };
                 }
                 default: // a twig: its diameter over the blade's speed
-                    return new Load { Edge = p.PeakForce, At = p.Radius, From = p.Radius, Time = p.Exit / p.SpeedIn };
+                    return new Load { Along = -p.PeakForce, At = p.Radius, From = p.Radius, Time = p.Exit / p.SpeedIn };
             }
         }
 
@@ -524,29 +559,63 @@ namespace Fpv450.Sim.Tests
 
         static double Rate(double time) => Math.Max(1, Math.Min(2, 1 + 0.11 * Math.Log10(Blade.FlexuralStrength / Blade.FlexuralModulus / time / (0.01 / 60))));
 
-        // The hand's reach(), and the arm it leaves station k: min(x, ℓ), ℓ = √(2a/π)·τ/√max(τ, c/c_s) at the struck station, times Z_k/Z_s.
-        static double Reach(Load l, int k, bool edge)
+        // A station's EI and strength each way, its mass a metre, and its bending wave's Z.
+        static double Stiff(int k, bool edge) => 0.7 * Blade.FlexuralModulus * (edge ? Blade.Thickness[k] * Math.Pow(Blade.Chord[k], 3) : Blade.Chord[k] * Math.Pow(Blade.Thickness[k], 3)) / 12;
+        static double Edgewise(int k) => 0.7 * Blade.FlexuralStrength * Blade.Thickness[k] * Blade.Chord[k] * Blade.Chord[k] / 6;
+        static double Flatwise(int k) => 0.7 * Blade.FlexuralStrength * Blade.Chord[k] * Blade.Thickness[k] * Blade.Thickness[k] / 6;
+        static double Line(int k) => Blade.Density * Blade.Fill[k] * Blade.Chord[k] * Blade.Thickness[k];
+        static double Wave(int k, bool edge) => Math.Pow(Stiff(k, edge), 0.375) * Math.Pow(Line(k), 0.125);
+
+        // The hand's reach(), and the arm it leaves station k from a load at (m; the load's own place unless given): min(x, ℓ), ℓ = √(2a/π)·τ/√max(τ, c/c_s)
+        // at the struck station, times Z_k/Z_s.
+        static double Reach(Load l, int k, bool edge, double at = 0)
         {
             PropBlade b = Blade;
-            int s = Math.Min(b.Stations.Length - 1, (int)((l.At / R - (b.Stations[0] - 0.5 * b.Span)) / b.Span));
-            double Stiff(int i) => 0.7 * b.FlexuralModulus * (edge ? b.Thickness[i] * Math.Pow(b.Chord[i], 3) : b.Chord[i] * Math.Pow(b.Thickness[i], 3)) / 12;
-            double Line(int i) => b.Density * b.Fill[i] * b.Chord[i] * b.Thickness[i];
-            double Wave(int i) => Math.Pow(Stiff(i), 0.375) * Math.Pow(Line(i), 0.125);
-            double a = Math.Sqrt(Stiff(s) / Line(s)), cross = (edge ? b.Chord[s] : b.Thickness[s]) / Shear;
-            return Math.Min(l.At - b.Stations[k] * R, Math.Sqrt(2 * a / Math.PI) * l.Time / Math.Sqrt(Math.Max(l.Time, cross)) * Wave(k) / Wave(s));
+            if (at == 0) at = l.At;
+            int s = Math.Min(b.Stations.Length - 1, (int)(((at - 1e-9) / R - (b.Stations[0] - 0.5 * b.Span)) / b.Span));
+            double a = Math.Sqrt(Stiff(s, edge) / Line(s)), cross = (edge ? b.Chord[s] : b.Thickness[s]) / Shear;
+            return Math.Min(at - b.Stations[k] * R, Math.Sqrt(2 * a / Math.PI) * l.Time / Math.Sqrt(Math.Max(l.Time, cross)) * Wave(k, edge) / Wave(s, edge));
+        }
+
+        // The hand's spring(): the clamped blade's stiffness along its shaft at r (N/m), each section on its pitch, and its pull on that shape.
+        static double Spring(double r, double omega)
+        {
+            PropBlade b = Blade;
+            double dx = b.Span * R, give = 0, slope = 0, from = (b.Stations[0] - 0.5 * b.Span) * R, pulled = 0;
+            for (int k = 0; k < b.Stations.Length && b.Stations[k] * R < r; k++)
+            {
+                double x = b.Stations[k] * R, bend = Math.Pow(Math.Sin(b.SectionAngle[k]), 2) / Stiff(k, true) + Math.Pow(Math.Cos(b.SectionAngle[k]), 2) / Stiff(k, false), pull = 0;
+                give += (r - x) * (r - x) * bend * dx;
+                slope += (r - x) * bend * (x - from);
+                for (int j = k; j < b.Stations.Length; j++) pull += Line(j) * dx * b.Stations[j] * R;
+                pulled += pull * slope * slope * dx;
+                from = x;
+            }
+            return 1 / give + omega * omega * pulled / (give * give);
+        }
+
+        // A load's moments on station k's own axes, along its chord and across it (N·m); a carving blade past its ride's carries the ride's, its
+        // drag along its chord.
+        static (double, double) OnAxes(Load l, int k, bool reach)
+        {
+            PropBlade b = Blade;
+            double st = Math.Sin(b.SectionAngle[k]), ct = Math.Cos(b.SectionAngle[k]), arm = l.At - b.Stations[k] * R;
+            double ae = reach ? Reach(l, k, true) : arm, af = reach ? Reach(l, k, false) : arm;
+            double edge = Math.Abs(l.Along * ct + l.Shaft * st) * ae, flat = Math.Abs(l.Shaft * ct - l.Along * st) * af;
+            if (!(l.Tip > 0)) return (edge, flat);
+            double ride = Math.Max(l.Held * ct * (reach ? Reach(l, k, false, l.Tip) : l.Tip - b.Stations[k] * R), l.Jump * Wave(k, false));
+            return ride < flat ? (Math.Abs(l.Along) / ct * ae, ride) : (edge, flat);
         }
 
         // The hand's breaks(): the first station inward whose moment passes its strength, and its share; else −1 and the largest share.
         static (int, double) Judge(Load l, double strength, double tip, bool reach)
         {
             PropBlade b = Blade;
-            double phi = reach ? Rate(l.Time) : 1, most = 0;
-            double Arm(int k, bool edge) => reach ? Reach(l, k, edge) : l.At - b.Stations[k] * R;
+            double most = 0;
             for (int k = b.Stations.Length - 1; k >= 0; k--)
             {
                 if (!(b.Stations[k] * R < l.From) || !(b.Stations[k] < tip)) continue;
-                double edge = 0.7 * b.FlexuralStrength * b.Thickness[k] * b.Chord[k] * b.Chord[k] / 6, flat = 0.7 * b.FlexuralStrength * b.Chord[k] * b.Thickness[k] * b.Thickness[k] / 6;
-                double share = Math.Max(l.Edge * Arm(k, true) / edge, l.Flat * Arm(k, false) / flat) / (strength * phi);
+                double share = StationShare(l, k, strength, reach);
                 if (share > 1) return (k, share);
                 most = Math.Max(most, share);
             }
