@@ -6,7 +6,7 @@ namespace Fpv450.Sim.Contact
     /// <summary>What a latched pair reads on its member (RoundMember.Read).</summary>
     public enum MemberReading : byte
     {
-        /// <summary>No round member there (a box, a plane, a cylinder's cap or rim): the latched plane is its face.</summary>
+        /// <summary>No round member there (a plane, a cylinder's cap or rim, a box under its face): the latched plane is its face.</summary>
         Face,
 
         /// <summary>The line along the latched normal meets the member: the depth is its exit.</summary>
@@ -116,6 +116,72 @@ namespace Fpv450.Sim.Contact
                 default:
                     return MemberReading.Face;
             }
+        }
+
+        /// <summary>
+        /// A part's core point c (radius r), latched with unit normal n on box g, past the edge of the face it was latched on
+        /// (w27-pilot-flight 1.13, ContactSpec.FaceLatch). While the line c + s·n meets the box, the part lies under its face along
+        /// n: Face, the latched plane's reading untouched. Past that the box meets the part by its edges and corners, round members
+        /// of radius 0: the box grown by r is its three slabs, each r thicker along one axis, its twelve edges' capsules of radius
+        /// r and their end balls, and the line's exit from their union is the depth (Along: √(r² − e²) − h for a core e past an
+        /// edge and h over the face's plane, the plane's r − h at the edge, and what is left under the plane, −h, where the part
+        /// drops off it at e = r). A line that misses the grown box leaves the part beside it (Beside), clear of it by its
+        /// distance to the box less r. Only + − × ÷ √; no allocation.
+        /// </summary>
+        public static MemberReading Box(in ShapeGeometry g, Double3 c, double r, Double3 n, ref double depth, ref Double3 point)
+        {
+            Double3 d = c - g.Center, h = g.HalfExtents;
+            var x = new Double3(Double3.Dot(d, g.AxisX), Double3.Dot(d, g.AxisY), Double3.Dot(d, g.AxisZ));
+            var m = new Double3(Double3.Dot(n, g.AxisX), Double3.Dot(n, g.AxisY), Double3.Dot(n, g.AxisZ));
+            double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+            Block(x, m, h.X, h.Y, h.Z, ref lo, ref hi);
+            if (hi >= lo) return MemberReading.Face;
+            Block(x, m, h.X + r, h.Y, h.Z, ref lo, ref hi);
+            Block(x, m, h.X, h.Y + r, h.Z, ref lo, ref hi);
+            Block(x, m, h.X, h.Y, h.Z + r, ref lo, ref hi);
+            for (int a = -1; a <= 1; a += 2)
+                for (int b = -1; b <= 1; b += 2)
+                {
+                    Rod(x, m, new Double3(-h.X, a * h.Y, b * h.Z), new Double3(h.X, a * h.Y, b * h.Z), r, ref lo, ref hi);
+                    Rod(x, m, new Double3(a * h.X, -h.Y, b * h.Z), new Double3(a * h.X, h.Y, b * h.Z), r, ref lo, ref hi);
+                    Rod(x, m, new Double3(a * h.X, b * h.Y, -h.Z), new Double3(a * h.X, b * h.Y, h.Z), r, ref lo, ref hi);
+                }
+            // The box's point nearest c: the member's core point, of radius 0.
+            double qx = x.X < -h.X ? -h.X : x.X > h.X ? h.X : x.X, qy = x.Y < -h.Y ? -h.Y : x.Y > h.Y ? h.Y : x.Y, qz = x.Z < -h.Z ? -h.Z : x.Z > h.Z ? h.Z : x.Z;
+            return Result(c, n, r, lo, hi, g.Center + g.AxisX * qx + g.AxisY * qy + g.AxisZ * qz, 0, ref depth, ref point);
+        }
+
+        /// <summary>The line through c along n meets box g itself: the part's core lies under the box's face along n (Box).</summary>
+        public static bool Under(in ShapeGeometry g, Double3 c, Double3 n)
+        {
+            Double3 d = c - g.Center, h = g.HalfExtents;
+            double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
+            Block(new Double3(Double3.Dot(d, g.AxisX), Double3.Dot(d, g.AxisY), Double3.Dot(d, g.AxisZ)),
+                new Double3(Double3.Dot(n, g.AxisX), Double3.Dot(n, g.AxisY), Double3.Dot(n, g.AxisZ)), h.X, h.Y, h.Z, ref lo, ref hi);
+            return hi >= lo;
+        }
+
+        // The line x + s·m against the block of half extents hx, hy, hz about the origin (the slabs' method): its span joined to [lo, hi].
+        static void Block(Double3 x, Double3 m, double hx, double hy, double hz, ref double lo, ref double hi)
+        {
+            double s0 = double.NegativeInfinity, s1 = double.PositiveInfinity;
+            if (Slab(x.X, m.X, hx, ref s0, ref s1) && Slab(x.Y, m.Y, hy, ref s0, ref s1) && Slab(x.Z, m.Z, hz, ref s0, ref s1)) Join(s0, s1, ref lo, ref hi);
+        }
+
+        // The line's span within |q + s·v| ≤ h, cut into [s0, s1]; false when nothing is left.
+        static bool Slab(double q, double v, double h, ref double s0, ref double s1)
+        {
+            if (v == 0) return q >= -h && q <= h;
+            double a = (-h - q) / v, b = (h - q) / v;
+            if (a > b)
+            {
+                double t = a;
+                a = b;
+                b = t;
+            }
+            if (a > s0) s0 = a;
+            if (b < s1) s1 = b;
+            return s1 >= s0;
         }
 
         // The line's exit, or beside the member: its clearance from the core point m (radius R) as a negative depth.
