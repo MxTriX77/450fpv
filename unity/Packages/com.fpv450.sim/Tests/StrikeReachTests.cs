@@ -185,7 +185,7 @@ namespace Fpv450.Sim.Tests
                 setup.Contacts.StrikeReach = reach;
                 var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
                 rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
-                for (int c = 0; c < 4; c++) rig.Now.RotorSpeed[c] = 50; // slow: its first pass stops it
+                for (int c = 0; c < 4; c++) rig.Now.RotorSpeed[c] = 450; // its first pass stops it (a slower one's blades wade: EntryTests)
                 var along = new Double3(0, 0, 1);
                 for (int k = 1; k <= 60; k++) rig.Step(at + along * (0.001 * k), along);
                 return rig.Core.Strikes.Record.FindAll(p => p.Corner == fl && p.Grind);

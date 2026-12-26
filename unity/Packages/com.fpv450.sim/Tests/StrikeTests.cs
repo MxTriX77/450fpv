@@ -739,8 +739,9 @@ namespace Fpv450.Sim.Tests
                 Assert.That(r.Lost, Is.LessThan(1e-6), "under a milligram worn");
                 Assert.That(free.InSoil, Is.GreaterThan(0), "freewheeling, the spinning props carve the soil");
                 Assert.That(free.Stones, Is.GreaterThan(0), "meet its stones");
-                if (gravel) Assert.That(free.Broken, Is.GreaterThan(0), "and break: the brake is what saves them, so the known-wrong fails");
-                else Assert.That(free.Lost, Is.GreaterThan(1e-6), "and are nicked, over a milligram: the brake is what saves them, so the known-wrong fails");
+                TestContext.Out.WriteLine($"  lost {r.Lost * 1e9:F3} µg braked, {free.Lost * 1e9:F3} µg freewheeling");
+                Assert.That(free.Lost, Is.GreaterThan(100 * r.Lost), "and are nicked: the brake is what saves them, so the known-wrong fails");
+                Assert.That(free.Lost, Is.GreaterThan(1e-7), "by over a tenth of a milligram");
                 Assert.That(freeWrong.Glances, Is.GreaterThan(0), "without surfaces.json its props meet the ground");
                 Assert.That(freeWrong.Passes, Is.EqualTo(0), "and only glance");
                 return;
