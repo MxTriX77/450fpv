@@ -5,9 +5,9 @@ Two things made this note necessary.
 1. **The break test ignores the blade's pitch.** `PropStrikes.Breaks` puts a force in the rotor's disc against a section's edgewise strength alone and a force along the shaft against its flatwise strength alone. A pitched section takes part of each the other way. The review of `w27-root.md` found it caller by caller.
 2. **The sim's blade was not the prop's.** Models 126 to 137 flew letter T's edge-on reading: 23 mm at its widest, a pointed tip, the 5-inch helix to the hub (16.3 × 5.5 mm at 55°). `docs/reviews/prop-root-sheet.md` measures the real HQProp 10x5x3 from hub to tip: 29 mm at its widest, a blunt tip, 21 × 4.5 mm at 21° at the root.
 
-**Where it stands.** The sheet is built: **1.9h-1** puts the whole measured blade in `drone.json` and the flapping on its angles (§1 to §3, §7). The law is designed and not built: **1.9h-2** judges a break on the section's own axes (§4, §5). Until it lands the sim flies the measured blade under the law as built, which this note calls "as built".
+**Where it stands.** Both steps are built. **1.9h-1** puts the whole measured blade in `drone.json` and the flapping on its angles (§1 to §3, §7). **1.9h-2** judges a break on the section's own axes (§4, §5), behind `ContactSpec.SectionAxes`. "As built" in this note is the law of models 126 to 140, now the known-wrong.
 
-- **The hand numbers:** `python tools/flightbench/handcalc/w27_pitch.py` prints every number here, `blade_sheet3.py` the sheet, its fit and its mass. They read `drone.json`, the reference sheet's CSV block, `surfaces.json` and `physics_materials.json`.
+- **The hand numbers:** `python tools/flightbench/handcalc/w27_pitch.py` prints every number here, `blade_sheet3.py` the sheet, its fit and its mass, and `w27_strikes.py` the strike tests' literals on the sections' axes. They read `drone.json`, the reference sheet's CSV block, `surfaces.json` and `physics_materials.json`.
 - **"The old sheet"** is model 126's blade, kept in `blade_sheet3.py` (`letter_t`) and in `GoldenFlights.WithModel126sBlade`.
 - **Numbers in [..] are the bound's:** the same blade with its mass closed at a section fill of 0.75 in place of 0.685 (§3).
 - **Rewritten on the whole blade** after the design's review. The first version measured only the 11 stations inboard of 45 mm; its numbers are in this file's history.
@@ -23,13 +23,13 @@ Two things made this note necessary.
 | M | Mass, pull, bearings | **closed at the published 23.3 g** | The thickness past 45 mm is the reference's times 1.026, with the 0.96 g of root inside the first span counted. A blade lost at its root pulls 228 N at 7,768 rpm [219] (243 before). |
 | T | What the sheet does not know | **values and bounds; no draw** | The fill the mass leaves open moves the force in the disc from 189 to 134 N. The root's thickness, the pitch's band and the corner at the hub are printed beside it (§3). |
 | X | Two moments on one section | **the root of the squares** | It is within 2 % of the fully plastic section (*handed*), which is the strength the sheet carries. Against first yield it is 2–34 % on the strong side under a drag, the more the section is cambered: a bound for a cold, dry or fast break. |
-| B | `Breaks` on the section's axes | **the law as built is 1.3 to 2.5 times too strong on this blade** | A held force in the disc at 124.1 mm breaks it at 189 N at 71.3 mm [134]; as built it holds to 433 N. The two steps have to land together in the pilot's build. |
-| A | The carve's axial push | **judged, held by the blade's flap give; a riding blade's drag lies along its chord** (the review's change) | Bare, the push breaks a blade on 10 mm of timber (1.60 of the strength). Riding it carries 0.34. |
+| B | `Breaks` on the section's axes | **built, 1.9h-2: the law before it was 1.3 to 2.5 times too strong on this blade** | A held force in the disc at 124.1 mm breaks it at 189 N at 71.3 mm [134]; before, it held to 433 N. The two steps have to land together in the pilot's build. |
+| A | The carve's axial push | **judged, held by the blade's flap give; a blade rides where its whole flatwise load passes what the ride takes, and its drag then lies along its chord** | Bare, the push breaks a blade on 10 mm of timber (1.60 of the strength). Riding it carries 0.34. The design let the push alone decide: in soil at speed that read up to 12 times what a blade flown by hand carries (§5.3). |
 | St | The stones (1.9b) | **the law's step does not move them; the sheet's does** | An 11 mm stone at 5,315 rpm loads the blade 0.89, 0.89 and 0.82 where it was 0.83, 0.83 and 0.80. A 3.5 mm stone no longer takes the apex: the tip is blunt. |
 | W | The wall (1.9c) | **a graze cuts the tip from a shallower bite** | As built, 1 mm of masonry at the hover's speed folds the tip to 114.1 mm where the old sheet's pointed apex rode over it. On the axes 14 of 24 grazes break it: every one where the face leans to the thrust's side. |
 | Sf | The shafts the wall unit breaks | **the measured blade does not change it** | A stub's crush is 11–12 kN on either sheet, against 1,953 N that breaks the shaft. |
-| G | Tip-in grinds | **no carve in a groove lands between the two laws** | Over 180 cells of five soils the largest share is 0.24 as built on the old sheet and 0.51 by the unit. |
-| L | A tipped landing at the idle | **blades whole** | Through uncut soil to 60 mm deep the unit reads 0.04–0.27 [0.06–0.34]. |
+| G | Tip-in grinds | **no carve in a groove lands between the two laws** | Over 180 cells of five soils the largest share is 0.27 as built on the old sheet and 0.44 by the unit. |
+| L | A tipped landing at the idle | **blades whole** | Through uncut soil to 60 mm deep the unit reads 0.04–0.28 [0.06–0.26]. |
 | R | A blade at rest pressed into soil | **weaker where the load sits mid-span** | The least push falls from 98.9 to 63.7 N at 117 mm [44.7]: the outer blade is thinner. |
 
 **In short.** The measured blade is wider and thinner than the one the sim flew. It is a third stronger in the disc at the hub, 0.57 to 0.79 as strong flatwise from 60 to 106 mm, and blunt at the tip, where the old apex was a tenth as strong. Judged on its own axes it breaks in its outer half, at about 0.6 of the force the old line asked.
@@ -125,7 +125,8 @@ Three blades and the hub turn 7.13·10⁻⁵ kg·m² about the shaft (7.46). `ro
 | The measured blade | 163 Hz | 1,239 Hz | 4,003 N/m | 607 N/m (1,187) |
 | The bound, a fill of 0.75 | 148 Hz | 1,264 Hz | 2,911 N/m | 404 N/m (937) |
 
-- **The first flap mode falls to 163 Hz** (148–171 over the fill's and the root's bounds). `ContactSpec.FlapFrequency` and `RotorFlappingSpec.BendingFrequency` fly 150 Hz (*assumed*): inside that range now, so neither is changed here. Its owner is `ContactSpec`'s next unit.
+- **The first flap mode falls to 163 Hz** (148–171 over the fill's and the root's bounds). `ContactSpec.FlapFrequency` and `RotorFlappingSpec.BendingFrequency` fly 150 Hz (*assumed*): inside that range now, so neither is changed here.
+- **An open mismatch, for the flapping's owner:** 150 Hz is not settled, it stands for want of the pair it belongs to. The strikes read the frequency with the blade's rigid flap mass, k_f = I_b·ω₀²/R², and at 150 Hz that spring is already 1,306 N/m at the tip where the sheet's own is 607 at rest. A clamped blade bends mostly at its end, so its first mode moves less mass than I_b/R². Raising the frequency alone to the sheet's 163 Hz would make the spring 1,542 N/m, further off. The frequency and the mass have to be drawn from the sheet together. The value is also the flapping's (`RotorFlappingSpec.BendingFrequency`, which `DroneSpec.BuildContacts` hands to the strikes), so the change moves every powered golden: a unit of its own.
 - **1.9g's spring** (`w27-root.md`, not built) is this in-disc stiffness: 4,003 N/m where its note has 4,914.
 
 ### 2.7 The other readers
@@ -185,7 +186,7 @@ The line breaks a station by the larger of its two shares, not their sum. Which 
 - **Against first yield it is on the strong side under a drag,** by 2–10 % without camber (measured against the nose's own limit; the first version used the tail's and read under 4 %) and 7–34 % with it. That is the bound for a cold, dry or fast break, in which the plastic does not flow.
 - **Where it is over:** when the edgewise bending pulls the trailing edge (the body driving a blade forward through soil). Rare, and on the breaking side.
 
-### 4.2 The law (*derived*)
+### 4.2 The law (*derived*, built)
 
 A caller gives `Breaks` the force's two parts in the rotor's axes with their signs, f_t along the blade's motion and f_a along the shaft, at r_c for τ. At station k, pitched θ_k (the sheet's angle, the blade's factory pitch and its set):
 
@@ -193,7 +194,7 @@ A caller gives `Breaks` the force's two parts in the rotor's axes with their sig
 - **flatwise** b_f = |f_a·cos θ_k − f_t·sin θ_k| · min(arm, the flatwise reach);
 - **the share** √((b_e/M_e)² + (b_f/M_f)²), the strengths at the load's rate with the blade's drawn factor and the chord left, as now. The first station inward past 1 breaks, as now.
 
-Nothing is drawn and no constant is new. `Worst`, which finds a flap set's station, takes the same flatwise part.
+Nothing is drawn and no constant is new. `Worst`, which finds a flap set's station, takes the same flatwise part, and the set's side is that part's sign. With `ContactSpec.SectionAxes` off a section has no pitch and the larger share breaks it: the law as built, bit for bit.
 
 | A force in the disc at an arm | θ | c/t | M_e, N·m | M_f, N·m | Flatwise share over edgewise |
 |---|---|---|---|---|---|
@@ -224,9 +225,9 @@ Nothing is drawn and no constant is new. `Worst`, which finds a flap set's stati
 
 ### 4.4 Each caller (*derived*; the last column the least force that breaks a station on the measured blade, as built over the unit)
 
-| Caller | What it gives `Breaks` now | The force's parts, with their signs | On the section | Its time | Line over unit |
+| Caller | What it gave `Breaks` as built | The force's parts, with their signs | On the section | Its time | Line over unit |
 |---|---|---|---|---|---|
-| A resting blade (`RestDamage`) | the sizes of the pair's force along the loaded station's chord and across it, used at every station | f_t = Edge·cos θ_s − Flat·sin θ_s, f_a = Edge·sin θ_s + Flat·cos θ_s, the signs kept | exact at the loaded station already; inboard the twist between the two stations was missing (15° at most on this blade) | held | §6.5 |
+| A resting blade (`RestDamage`) | the sizes of the pair's force along the loaded station's chord and across it, used at every station | f_t and f_a of the contact's whole force on the blade (`RestLoad.Force`, the review's change), the signs kept | exact at the loaded station already; inboard the twist between the two stations was missing (15° at most on this blade) | held | §6.5 |
 | A carve, its drag | the drag's size against M_e | f_t = the pass's drag along its motion, negative (positive when the body drives the blade) | cos θ edgewise, sin θ flatwise | the whole arc, 2α/ω | 2.22 |
 | A carve, its axial push | **nothing** | f_a to the thrust's side when the lower face leads, held by the flap give (§5) | flatwise | the same | §5 |
 | The slap over a pitched face | the peak along the shaft against M_f | f_a = ± the peak, away from the face | cos θ flatwise, sin θ edgewise | a quarter of the tip's flap period | 0.97 |
@@ -253,86 +254,102 @@ The numbers behind the last column, a force in the disc:
 
 Long loads reach the root over the whole arm, where the flatwise share is two to four times the edgewise: they move most.
 
-## 5. The carve's axial push
-
-> **For 1.9h-2's builder: the design's review made two changes to this section's law.** Both are in `w27_pitch.py` (`judged`, the push "ride"; §5.5 of its output).
-> 1. **A riding blade's drag lies along its chord.** Where the ride governs, the blade moves along its own chord line, so its cutting force is edgewise only, D/cos θ, and has no flatwise part. The law as first designed (§5.2's rule) adds the drag's flatwise part to a riding blade and over-reads up to 2.5 times in wood.
-> 2. **A soil's fling at speed makes the tip-in verdicts upper figures.** §5.5: at flying speed the soil a pass throws presses the lower face harder than the soil's bearing does, so the blade rides in soil too, and the whole band's drag resolved on the axes is too much. Neither the fling's own push nor the ride in soil is designed; settle them on a beam.
+## 5. The carve's axial push (built)
 
 ### 5.1 The load (*derived*)
 
-`PropStrikes` presses a carving blade's lower face along its normal at the face's crush strength and gives the body that push's part along the shaft. At 0.9 R (chord 13.66 mm at 11.79°, frontal height 4.27 mm) that is 3.13 times the drag, and the face's whole push is 3.20 times the drag. It is normal to the chord, so all of it bends the blade flatwise, where the section is 9.0 times weaker than edgewise. `Breaks` never sees it.
+`PropStrikes` presses a carving blade's lower face along its normal at the face's crush strength and gives the body that push's part along the shaft. At 0.9 R (chord 13.66 mm at 11.79°, frontal height 4.27 mm) that is 3.13 times the drag, and the face's whole push is 3.20 times the drag. It is normal to the chord, so all of it bends the blade flatwise, where the section is 9.0 times weaker than edgewise. `Breaks` never saw it.
 
-### 5.2 Bare, it over-breaks. What the blade's flap give does to it (*derived*)
+### 5.2 The ride (*derived*)
 
-The push exists only while the face cuts. A section whose own flatwise speed reaches u·sin θ moves along its own chord line: the face cuts nothing, the leading edge slits a kerf, and the push is gone. The face does not follow a blade that bends away: a soil or a timber that has yielded stays yielded.
+The push exists only while the face cuts. A section whose own flatwise speed reaches the one the face comes at it with, u·sin θ, moves along its own chord line: the face cuts nothing, the leading edge slits a kerf, and the push is gone. The face does not follow a blade that bends away: a soil or a timber that has yielded stays yielded. So the blade and the face are in series, and a blade carries the lesser of two flatwise loads:
 
-So the blade and the face are in series, and the push is the lesser of two:
+1. **its whole load as if it stood stiff:** the face's push and the drag, at the carve's centroid, each with its part across the chord;
+2. **what it takes to make the blade ride its own pitch.** The tip is longest in the face, 2α of its turn, and must rise along the shaft by what its pitch climbs in that time, r_tip·2α·tan θ with the body at rest. The blade's spring along the shaft is wound by that rise: k_a·rise, **at the tip**. k_a is the pitched blade's give from the sheet, Σ arm²·(sin²θ/EI_e + cos²θ/EI_f)·Δx, with the turning blade's tension on that shape (540 N/m at the idle to 1,028 N/m at 7,768 rpm). Under it lies the jump: a section thrown to u·sin θ at once is bent flatwise by u·sin θ·√(EI_f·ρA), carried inboard by Z_f. The sheet's strength is reached at 40.2 m/s of that speed on either axis, and a blade's tip makes 3–19 m/s of it.
 
-1. **the face's bearing** on the lower face, the bare push, at the carve's centroid;
-2. **what it takes to make the blade ride its own pitch.** The tip is longest in the face, 2α of its turn, and must rise r_tip·2α·tan θ along the shaft. The blade carries its own spring along the shaft at the tip, wound by that rise: k_a·r_tip·2α·tan θ, **at the tip**. k_a is the pitched blade's give from the sheet, Σ arm²·(sin²θ/EI_e + cos²θ/EI_f)·Δx, with the turning blade's tension on that shape (540 N/m at the idle to 1,028 N/m at 7,768 rpm). Under it lies the jump: a section thrown to u·sin θ at once is bent flatwise by u·sin θ·√(EI_f·ρA), carried inboard by Z_f. The sheet's strength is reached at 40.2 m/s of that speed on either axis, and a blade's tip makes 3–19 m/s of it.
+**The rule:** at station k, with the drag D, the push along the shaft P and the arms each at most its reach,
 
-**The rule:** at station k the push's flatwise moment is min(bare·cos θ_k·(r_c − x), max(held·cos θ_k·(r_tip − x), the jump's)), each arm at most its reach, added to the drag's flatwise part with its sign while the face's bearing governs; where the ride governs, the drag is edgewise only (the review's change). The drag's size stays the pass's own.
+- the ride's moment is max(k_a·rise·cos θ_k·(r_tip − x), the jump's);
+- where |P·cos θ_k + D·sin θ_k|·(r_c − x) passes it, **the blade rides**: it carries the ride's moment flatwise, and its drag lies along its own chord, edgewise only, D/cos θ_k (the design review's change);
+- elsewhere the face bears, and both parts of both forces count as §4.2 has them.
+
+**What the build changed.** The design compared the ride with the face's push alone. In wood the two agree, since the push alone is 3 to 160 times the ride. In soil at speed the push is the bearing's few newtons, so the design never let the blade ride there, and it put the whole of the thrown soil's drag across the chord. The soil a pitched face throws presses that same face, and it stops as the face stops cutting. §5.3 is the check. There is no new constant, and the flatwise load no longer jumps where the ride takes over.
+
+With the body moving, the rise is |(ω·r_tip + v_t)·tan θ − v_a|·2α/ω and the jump's speed the pass's own normal one. A shape inside the rim holds the blade at its middle, and the ride is taken there.
 
 A whole frontal band carved in one pass, shares of the strength at the pass's rate:
 
-| The face | rpm | Bite | Drag | Bare push | The tip's spring, rise, held push | As built, the old sheet | With the bare push | With the held push, as designed | **Riding, the drag along the chord** [bound] |
+| The face | rpm | Bite | Drag | Bare push | The tip's spring, rise, held push | As built, to model 140 | With the bare push | The design's rule | **Built** [bound] |
 |---|---|---|---|---|---|---|---|---|---|
-| timber (4.1 MPa) | 7,768 | 3 mm | 47 N | 63 N | 1,028 N/m, 10.7 mm, 10.9 N | 0.04 | 0.85 | 0.27 | **0.22** [0.23] |
-| timber | 7,768 | 10 mm | 205 N | 296 N | 1,028 N/m, 19.5 mm, 20.1 N | 0.24 | 1.60: breaks at 117.0 mm | 0.85 | **0.34** [0.38] |
-| timber | 4,516 | 20 mm | 316 N | 722 N | 698 N/m, 27.8 mm, 19.4 N | 0.46 | 5.34: breaks | 1.03: breaks at 91.3 mm | **0.49** [0.46] |
-| timber | 1,094 | 40 mm | 597 N | 1,783 N | 540 N/m, 39.9 mm, 21.5 N | 0.94 | 12.6: breaks | 1.43: breaks at 85.6 mm | **0.87** [0.82] |
-| bark (8 MPa) | 7,768 | 10 mm | 390 N | 578 N | 20.1 N | 0.46 | 3.11: breaks | 1.06: breaks | **0.61** [0.57] |
-| bark | 4,516 | 20 mm | 609 N | 1,409 N | 19.4 N | 0.89 | 10.4: breaks | 1.26: breaks | **0.93** [0.87] |
-| bark | 1,094 | 40 mm | 1,164 N | 3,478 N | 21.5 N | 1.06: breaks at 37.0 mm | 24.5: breaks | 2.54: breaks | **1.01: breaks at 31.3 mm** |
-| deadwood (2 MPa) | 4,516 | 20 mm | 199 N | 352 N | 19.4 N | 0.29 | 2.68: breaks | 0.78 | **0.33** [0.33] |
-| dirt track (154 kPa) | 4,516 | 20 mm | 282 N | 27.2 N | 19.4 N | 0.41 | 1.01: breaks | 1.00: breaks | **0.91** [0.41] |
-| dirt track | 1,094 | 40 mm | 56 N | 67 N | 21.5 N | 0.09 | 0.60 | 0.37 | **0.27** [0.26] |
-| dry crust (103 kPa) | 4,516 | 20 mm | 253 N | 18.1 N | 19.4 N | 0.37 | 0.91 | 0.91 | **0.91** [1.03: breaks at 94.1 mm] |
+| timber (4.1 MPa) | 7,768 | 3 mm | 47 N | 63 N | 1,028 N/m, 10.7 mm, 10.9 N | 0.07 | 0.85 | 0.22 | **0.22** [0.23] |
+| timber | 7,768 | 10 mm | 207 N | 296 N | 1,028 N/m, 19.5 mm, 20.1 N | 0.30 | 1.60: breaks at 117.0 mm | 0.34 | **0.34** [0.38] |
+| timber | 4,516 | 20 mm | 320 N | 722 N | 698 N/m, 27.8 mm, 19.4 N | 0.45 | 5.35: breaks | 0.50 | **0.50** [0.46] |
+| timber | 1,094 | 40 mm | 598 N | 1,783 N | 540 N/m, 39.9 mm, 21.5 N | 0.80 | 12.6: breaks | 0.87 | **0.87** [0.82] |
+| bark (8 MPa) | 7,768 | 10 mm | 394 N | 578 N | 20.1 N | 0.56 | 3.12: breaks | 0.62 | **0.62** [0.58] |
+| bark | 7,768 | 20 mm | 948 N | 1,409 N | 28.6 N | 1.05: breaks at 19.8 mm | 10.8: breaks | 1.05: breaks | **1.05: breaks at 22.7 mm** |
+| bark | 4,516 | 20 mm | 616 N | 1,409 N | 19.4 N | 0.87 | 10.4: breaks | 0.94 | **0.94** [0.88] |
+| deadwood (2 MPa) | 4,516 | 20 mm | 203 N | 352 N | 19.4 N | 0.28 | 2.68: breaks | 0.33 | **0.33** [0.33] |
+| dirt track (154 kPa) | 7,768 | 10 mm | 362 N | 11 N | 20.1 N | 0.52 | 1.02: breaks | 1.02: breaks at 102.7 mm | **0.57** [0.53] |
+| dirt track | 7,768 | 20 mm | 848 N | 27 N | 28.6 N | 1.05: breaks at 17.0 mm | 1.58: breaks | 1.58: breaks at 105.6 mm | **1.03: breaks at 19.8 mm** |
+| dirt track | 4,516 | 20 mm | 292 N | 27 N | 19.4 N | 0.41 | 1.00: breaks | 0.93 | **0.46** [0.42] |
+| dirt track | 1,094 | 40 mm | 60 N | 67 N | 21.5 N | 0.08 | 0.61 | 0.27 | **0.27** [0.26] |
+| dry crust (103 kPa) | 7,768 | 10 mm | 327 N | 7 N | 20.1 N | 0.47 | 1.02: breaks | 1.02: breaks at 94.1 mm | **0.52** [0.49] |
+| dry crust | 4,516 | 20 mm | 263 N | 18 N | 19.4 N | 0.37 | 0.93 | 0.93 | **0.42** [0.38] |
+| meadow sod (31 kPa) | 1,094 | 20 mm | 14 N | 5 N | 15.0 N | 0.02 | 0.09 | 0.09 | **0.09** [0.13] |
 
-- **In timber, bark and deadwood the ride governs.** The bare push is 31 to 3,478 N where the blade carries 11 to 22 N. Bare, every bite of 10 mm into timber breaks the blade; riding, a 10 mm bite at the hover's speed loads it to 0.34.
-- **In soil the bearing governs** where the soil is weaker than the blade's spring asks: then the face yields and the bare push is the true load. In the dirt track 20 mm deep the two are close, and the bound's softer blade rides.
-- **The drag is most of a riding share,** edgewise: the push itself is 0.13–0.27 of the strength.
+- **In wood the blade always rides.** The bare push is 31 to 3,478 N where the blade carries 11 to 29 N. Bare, every bite of 10 mm into timber breaks the blade; riding, a 10 mm bite at the hover's speed loads it to 0.34.
+- **In soil it rides at speed and bears at a crawl.** At the idle 20 mm of sod are softer than the ride, and the true load is the soil's; at the hover's speed the thrown soil makes the blade ride in every soil.
+- **The drag is most of a riding share,** edgewise: the ride's own part is 0.15–0.36 of the strength.
 
 ### 5.3 The same passes flown by hand (*derived*)
 
-The flat blade's flatwise bending, 40 lumped masses on the sheet's sections, clamped, explicit. Each station past the face is pressed along its normal by at most the face's strength over its chord, for as long as it is inside the face and its own flatwise speed is under u·sin θ. No drag.
+`ridden` in `w27_pitch.py`: the flat blade's flatwise bending, 40 lumped masses on the sheet's sections, clamped, explicit. Each station past the face is pressed for as long as it is inside it and its own flatwise speed v is under u·sin θ:
 
-| The face | rpm | Bite | The beam: worst flatwise share, where | The face's mean push | The law at that station: the spring's share, the jump's | The beam over the law |
-|---|---|---|---|---|---|---|
-| timber, bark | 7,768 | 3 mm | 0.20 at 108.4 mm | 11.6 N | 0.13, 0.15 | 1.32 |
-| timber, bark | 7,768 | 10 mm | 0.23 at 85.6 mm | 14.5 N | 0.23, 0.14 | 0.99 |
-| timber | 4,516 | 20 mm | 0.18 at 14.1 mm | 9.7 N | 0.13, 0.06 | 1.35 |
-| timber | 1,094 | 20 mm | 0.27 at 102.7 mm | 10.3 N | 0.20, 0.03 | 1.34 |
-| timber | 1,094 | 40 mm | 0.47 at 85.6 mm | 31.8 N | 0.27, 0.03 | 1.77 |
-| dirt track | 4,516 | 20 mm | 0.16 at 14.1 mm | 9.0 N | 0.13, 0.06 | 1.23 |
-| dirt track | 1,094 | 40 mm | 0.32 at 85.6 mm | 23.6 N | 0.27, 0.03 | 1.18 |
+- along its normal, by the face's strength and the soil it throws, p + ρ·(u·sin θ − v)², over its chord;
+- by its edge's force, (p + ρ·u²)·t, against its motion through the face, which has (u·sin θ − v)/u of itself across the chord.
 
-- **The blade rides.** The beam's mean push on 10 mm of timber is 14.5 N where the bare push is 296 N, and the law's held push is 20 N.
-- **The law is the low side, by up to 1.8.** It is the overshoot of a load put on at once, which 1.9a's law leaves out for every caller (`w27-strikes.md` §11: up to twice). A blade held up along a length and not at a point adds to it. Neither is built here.
-- **Timber and bark are the same beam:** the face's strength no longer enters once the blade rides.
-- **With the drag flown too** (*handed*, the review's beam): in a kerf that holds the blade from both sides the flatwise share stays 0.23–0.50 on three timber passes. With nothing above the blade the drag throws the tip 19–128 mm: a real blade has left the face.
+Nothing of the law is in it: no reach, no ride, no rate but the strength's.
+
+| The face | rpm | Bite | The beam: worst flatwise share, where | Its mean push | Built: the largest flatwise share | The design's rule | The beam over built, over the design's |
+|---|---|---|---|---|---|---|---|
+| timber, bark, deadwood | 7,768 | 10 mm | 0.23 at 85.6 mm | 14.5 N | 0.25 | 0.25 | 0.91, 0.91 |
+| timber | 4,516 | 20 mm | 0.18 at 14.1 mm | 9.7 N | 0.25 | 0.25 | 0.72, 0.72 |
+| timber | 1,094 | 40 mm | 0.47 at 85.6 mm | 31.5 N | 0.27 | 0.27 | 1.74, 1.74 |
+| dirt track | 7,768 | 10 mm | 0.18 at 85.6 mm | 12.6 N | 0.25 | **1.22** | 0.71, 0.15 |
+| dirt track | 7,768 | 20 mm | 0.23 at 97.0 mm | 19.8 N | 0.36 | **2.71** | 0.63, 0.08 |
+| dirt track | 4,516 | 20 mm | 0.17 at 14.1 mm | 9.1 N | 0.25 | **0.90** | 0.67, 0.18 |
+| dirt track | 1,094 | 40 mm | 0.32 at 85.6 mm | 24.3 N | 0.27 | 0.27 | 1.20, 1.20 |
+| dry crust | 7,768 | 10 mm | 0.16 at 82.7 mm | 11.5 N | 0.25 | **1.08** | 0.65, 0.15 |
+| dry crust | 4,516 | 40 mm | 0.25 at 74.1 mm | 21.0 N | 0.33 | **1.60** | 0.76, 0.16 |
+| meadow sod | 4,516 | 20 mm | 0.14 at 14.1 mm | 7.5 N | 0.25 | **0.69** | 0.55, 0.20 |
+| meadow sod | 1,094 | 20 mm | 0.09 at 88.4 mm | 5.7 N | 0.09 | 0.09 | 1.05, 1.05 |
+
+- **Built, the law stands 0.5 to 1.2 of the beam's way in soil and 0.7 to 1.7 in wood.** By the design's rule soil at speed read up to 12 times the beam, and a blade broke on 10 mm of dirt track that it takes at a fifth of its flatwise strength. `PitchTests.ACarvesPushIsHeldByTheBladesFlap` holds the built rule against it.
+- **The low side is at the idle,** by up to 1.7: the overshoot of a load put on at once, which 1.9a's law leaves out for every caller (`w27-strikes.md` §11: up to twice). A blade held up along a length and not at a point adds to it. Neither is built here.
+- **The kerf holds the blade from both sides.** The beam presses it only from below. With nothing above the blade the review's beam threw the tip 19–128 mm under a drag of fixed direction; this one's edge force turns with the blade's own motion.
 
 ### 5.4 What the unit does not change
 
-- **The body's push and the rotor's work stay the carve's.** A blade that rides sweeps its edge's kerf, t·cos θ of the band's height: 35 % at 0.9 R. `PropStrikes` charges the rotor the whole band and gives the body the bare push. So in timber, bark and deadwood the drag the unit judges, and the push the body feels, are a riding blade's upper figures. That is the carve's energy law, a unit of its own (§9).
+- **The body's push and the rotor's work stay the carve's.** A blade that rides sweeps its edge's kerf, t·cos θ of the band's height: 36 % at 117 mm. `PropStrikes` charges the rotor the whole band and gives the body the bare push. So the drag the unit judges, and the push the body feels, are a riding blade's upper figures, now in soil at speed as in wood. That is the carve's energy law, a unit of its own (§9).
 - **The plough** (a held blade the body drags through soil) keeps its bare push. It is held: the body's travel winds the blade's spring up to the soil's bearing within centimetres, and then the bearing is the load.
 
-### 5.5 The soil a pass flings (*derived*, order of size; the review's finding)
+### 5.5 First passes into uncut soil: upper figures (*derived*)
 
-A pitched face moving at u throws the soil in front of it off along its normal, at u·sin θ, and is pressed by ρ·(u·sin θ)². 20 mm deep, against the soil's bearing c·N_c; and the drag's flatwise part at the carve's centroid, against the bare and the held push:
+The rotor's speed from which a first pass, the whole band at once, breaks a blade 20 mm deep:
 
-| Soil (bearing) | 1,094 rpm | 4,516 rpm | 7,768 rpm |
-|---|---|---|---|
-| dirt track (154 kPa) | 11 kPa; 5 N for 27 and 15 | 195 kPa; 56 N for 27 and 19 | 576 kPa; 163 N for 27 and 29 |
-| dry crust (103 kPa) | 10 kPa; 4 N for 18 and 15 | 176 kPa; 50 N for 18 and 19 | 522 kPa; 147 N for 18 and 29 |
-| meadow sod (31 kPa) | 9 kPa; 3 N for 5 and 15 | 146 kPa; 41 N for 5 and 19 | 432 kPa; 121 N for 5 and 29 |
+| Soil | As built, to model 140 | The design's rule | **Built** [bound] | With the drag at the kerf's share |
+|---|---|---|---|---|
+| dry crust | 7,543 rpm | 4,699 | **7,225** [7,473] | 12,328 |
+| dirt track | 7,161 | 4,608 | **6,862** [7,098] | 11,719 |
+| meadow sod | 8,328 | 5,450 | **7,965** [8,240] | 13,586 |
+| crater spoil | 8,713 | 5,796 | **8,326** [8,614] | 14,205 |
 
-At the idle the bearing is the load and the law stands. At the hover's speed the blade would ride in soil too, on the soil it throws. So every first pass into soil at speed (§6.4) is an upper figure.
+- **They rest on an upper figure of the load,** so a real blade would break at a higher speed than these. At them the blade rides, and what breaks it is its drag along the chord, 663 N. That drag is the whole frontal band's crush and fling. A blade that rides cuts only its edge's kerf, 36 % of that band.
+- **The carve's energy unit would move them** to about the last column, 1.7 times the speed: past the hover's rpm in every soil. It would also take less work from the rotor and give the body less push.
 
 ## 6. What moves, by hand
 
-Two steps move these numbers. "As built" on the measured blade is what the sim flies between 1.9h-1 and 1.9h-2.
+Two steps move these numbers. "As built" on the measured blade is what the sim flew between 1.9h-1 and 1.9h-2 (models 138 to 140).
 
 ### 6.1 The stones (1.9b, ported; its tests' literals)
 
@@ -400,24 +417,24 @@ As built the blade lets go at its root, since the root's edgewise strength alone
 
 ### 6.4 Soil (*derived*)
 
-**A milling rotor in its groove** carves only what the sink brought in since the last pass. Over 36 cells a soil the largest share is 0.17–0.24 as built on the old sheet and 0.33–0.51 by the unit. No carve that holds as built breaks by the unit. The taller frontal band carves a quarter more soil at 20 mm, so the rotor turns slower for the same feed (§6.6).
+**A milling rotor in its groove** carves only what the sink brought in since the last pass. Over 36 cells a soil the largest share is 0.18–0.27 as built on the old sheet and 0.32–0.44 by the unit. No carve that holds as built breaks by the unit. The taller frontal band carves a quarter more soil at 20 mm, so the rotor turns slower for the same feed (§6.6).
 
-**A first pass into uncut soil** carves the whole band at once. The rotor's speed from which that breaks a blade, the old sheet as built → by the unit, **upper figures** (§5.5):
+**A first pass into uncut soil** carves the whole band at once. The rotor's speed from which that breaks a blade, as built on the measured blade → by the unit, **upper figures** (§5.5):
 
 | Soil | 5 mm deep | 10 mm | 20 mm | 40 mm |
 |---|---|---|---|---|
-| dry crust | 24,800 → 12,100 rpm | 12,800 → 7,400 | 7,500 → 4,800 | 5,000 → 3,300 |
-| meadow sod | 27,300 → 13,400 | 14,100 → 8,300 | 8,300 → 5,600 | 5,600 → 3,900 |
-| dirt track | 23,600 → 11,400 | 12,100 → 6,900 | 7,200 → 4,400 | 4,700 → 3,100 |
-| crater spoil | 28,600 → 14,100 | 14,700 → 8,800 | 8,700 → 5,900 | 5,800 → 4,300 |
+| dry crust | 18,600 → 17,600 rpm | 11,400 → 10,900 | 7,500 → 7,200 | 5,200 → 5,000 |
+| meadow sod | 20,400 → 19,200 | 12,600 → 12,000 | 8,300 → 8,000 | 5,700 → 5,500 |
+| dirt track | 17,600 → 16,800 | 10,900 → 10,400 | 7,200 → 6,900 | 4,900 → 4,700 |
+| crater spoil | 21,400 → 20,000 | 13,200 → 12,500 | 8,700 → 8,300 | 6,000 → 5,700 |
 
 **A tipped landing at the idle** (1,094 rpm, 18 mm of uncut soil a pass at 1 m/s of sink):
 
 | Soil | Depth | Drag | Bare push | Held push | The old sheet, as built | The unit [bound] |
 |---|---|---|---|---|---|---|
-| meadow sod | 20 / 60 mm | 13.7 / 52 N | 5.4 / 25 N | 15.0 / 26.8 N | 0.02 / 0.07 | 0.09 / 0.26 [0.12 / 0.34] |
-| dry crust | 20 / 60 mm | 20.3 / 82 N | 18.1 / 84 N | 15.0 / 26.8 N | 0.03 / 0.12 | 0.22 / 0.27 [0.23 / 0.26] |
-| dirt track | 20 / 60 mm | 24.6 / 103 N | 27.2 / 126 N | 15.0 / 26.8 N | 0.04 / 0.15 | 0.23 / 0.27 [0.19 / 0.26] |
+| meadow sod | 20 / 60 mm | 14.2 / 60 N | 5.4 / 25 N | 15.0 / 26.8 N | 0.02 / 0.09 | 0.09 / 0.25 [0.13 / 0.26] |
+| dry crust | 20 / 60 mm | 20.8 / 92 N | 18.1 / 84 N | 15.0 / 26.8 N | 0.03 / 0.13 | 0.20 / 0.27 [0.19 / 0.26] |
+| dirt track | 20 / 60 mm | 25.2 / 113 N | 27.2 / 126 N | 15.0 / 26.8 N | 0.04 / 0.16 | 0.20 / 0.28 [0.19 / 0.26] |
 
 - **Blades whole,** on every soil, to 60 mm deep.
 - **The slap of a tip over asphalt** loads the blade 0.02, 0.05 and 0.11 at a flatwise approach of 1, 3 and 6 m/s (0.07, 0.20 and 0.41 on the old apex).
@@ -457,7 +474,7 @@ Every hand script that reads the blade was run on the old sheet and on this one.
 | Step | Files | Model, tag, format |
 |---|---|---|
 | **1.9h-1 The measured blade** (built) | `blade_sheet3.py` and its test, `drone.json` (by `--write`), `Flight/DroneSpec.cs`, `Flight/RotorFlapping.cs`, `Log/LogHeader.cs`, the tests that pin a hand's blade literal | model 138; header tag 60 (the flapping's switch, the root's mass); no format step |
-| **1.9h-2 The section's axes** | `Contact/PropStrikes.cs` (`Breaks`, `Worst`, each caller's signed parts, the carve's push and its ride, `Meet`'s two caps, `Wound`, the pitched give and its tension built once in the constructor), `Contact/PropStems.cs` (one call), `Contact/ContactSpec.cs` (the switch `SectionAxes`), `Log/LogHeader.cs` (a tag of its own), `Log/LogFormat.cs`, `Tests/PitchTests.cs` (new) and the strike tests' literals | model +1; no format step: a break is logged as now |
+| **1.9h-2 The section's axes** (built) | `Contact/PropStrikes.cs` (`Breaks`, `Worst`, each caller's signed parts, the carve's push and its ride (`Riding`, `Spring`), `Meet`'s two caps, `Wound`), `Contact/PropStems.cs` (one call), `Contact/ContactSpec.cs` (the switch `SectionAxes`), `Log/LogHeader.cs`, `Log/LogFormat.cs`, `Tests/PitchTests.cs` (new) and the strike tests' literals; beside it the sheet's edge columns (`blade_sheet3.py`, `drone.json`, `Flight/DroneSpec.cs`) | model MODEL; header tag 58; no format step: a break is logged as before |
 
 **The known-wrongs.** `ContactSpec.SectionAxes` off flies the law as built. `GoldenFlights.WithModel126sBlade` puts model 126's blade and the flapping's helix back in a setup, and every golden is then the line's bit for bit.
 
@@ -465,11 +482,12 @@ Every hand script that reads the blade was run on the old sheet and on this one.
 
 - `AForceIsJudgedOnTheSectionsAxes`: a held drag at 124.1 mm breaks at 189.4 N at 71.3 mm (the known-wrong 432.6 N at 14.1 mm); a push along the shaft there at 57.0 N at 97.0 mm (55.3 N); a drag at 87.0 mm at 333.6 N at 28.4 mm (652.8 N at 14.1 mm).
 - `TwoMomentsJoinAsTheRootOfTheirSquares`: 100 N in the disc at 124.1 mm loads the root station 0.2160 edgewise and 0.3899 flatwise, 0.4458 of its strength.
-- `TheSignsCount`: a 100 N drag with 50 N along the shaft to the thrust's side, 0.1749 and 0.9017, 0.9185; to the other side, 0.2572 and 0.1218, 0.2846.
-- `ACarvesPushIsHeldByTheBladesFlap`, riding with its drag along its chord: 10 mm of timber at 7,768 rpm, drag 205.20 N at 122.0 mm, the tip's spring 1,027.5 N/m, its rise 19.540 mm, held 20.078 N: 0.3420 (0.8518 with the drag's flatwise part kept; bare, 1.6015 and a break at 117.0 mm). 3 mm of timber: 0.2180. 10 mm of bark: 0.6129. The dirt track 40 mm deep at the idle: 0.2707.
+- In the same test the signs count: a 100 N drag with 50 N along the shaft to the thrust's side, 0.1749 and 0.9017, 0.9185; to the other side, 0.2572 and 0.1218, 0.2846.
+- `ACarvesPushIsHeldByTheBladesFlap`, flown: 3 and 10 mm of timber, 10 mm of bark, the dirt track, dry crust and sod, each pass's drag, push, ride and share of the strength (§5.2). 10 mm of timber at 7,768 rpm: drag 207.18 N, push 296.03 N, held at 20.078 N, 0.3448 (bare, 1.6035 and a break at 117.0 mm). 10 mm of dirt track there: 0.5715 (the design's rule 1.0233 and a break at 102.7 mm).
 - `AStonesSpeedIsItsWholeJump`: 11 mm at 118.0 mm, 0.8855 at 5,315 rpm (the known-wrong 0.8854) and 1.0226 with a break at 114.1 mm at 7,768 rpm (1.0080).
-- `AGrazeOnTheSectionsAxes`: at 4,516 rpm 3, 8 and 13 mm bites break at 114.1, 105.6 and 99.9 mm, where the known-wrong folds to 108.4, 99.9 and 91.3 mm.
-- The switch's header entry; a strike flight replayed bit for bit at 0 B a step; the switch-off probe against the line.
+- `AGrazeOnTheSectionsAxes`: at 4,516 rpm 3, 8 and 13 mm bites break at 114.1, 105.6 and 99.9 mm; with the face leaning the other way, and on the known-wrong, they fold to 108.4, 99.9 and 91.3 mm.
+- `ARestingBladesLoadIsTheWholeForceOnIt`: a drone dropped on one blade, its share written again from the contact's own force.
+- The switch's header entry, and a log without it. `StrikeReachTests.EachStrikeActsForItsOwnTime` writes the whole law again and holds every kind of pass to it at 1e-9 %, a carve with the body moving among them.
 
 **1.9h-2's `fb` proof, before and after:** `--golden` unmoved; the gentle touch first (`--damage`), then `--strike-one wall 10 1`, `--strike-rates` and the 100 hard hits with the shafts counted; `--grind tip-in 3 --seconds 10` on dry crust, sod and the dirt track; the upturned drone's readings; `--contact-cost` (a sine and a cosine a station in each `Breaks`).
 
@@ -479,7 +497,7 @@ Every hand script that reads the blade was run on the old sheet and on this one.
 
 - **The root's dynamic break after a tip strike, and the reach at mid-span** (unit 1.9g, `w27-root.md` and its review; after the build). Its spring and its literals are redone on this sheet: the tip's stiffness in the disc is 4,003 N/m for its 4,914.
 - **The maker's own thrust table.** The sim reads about 7 % and 13 % over it at two speeds. It is a propulsion check of its own, with its hold-outs, after the build: the thrust and torque tables did not move here.
-- **`ContactSpec.FlapFrequency`,** 150 Hz against the sheet's 163 (§2.6).
+- **`ContactSpec.FlapFrequency`,** 150 Hz against the sheet's 163: an open mismatch, the flapping's owner's (§2.6).
 - **Which mould the drone carries.** This is the present mould; §3 has the older one's numbers.
 
 ## 9. Assumptions, and what is not built
@@ -497,9 +515,8 @@ Every hand script that reads the blade was run on the old sheet and on this one.
 
 **Not built, with its size:**
 
-- **The overshoot of a load put on at once,** and a blade held up along a length: the beam is 1.0–1.8 times the carve's held push (§5.3). 1.9a's own gap, for every caller.
-- **The carve's work and drag when the blade rides** (§5.4): the kerf's 35 % of the band at 0.9 R, in timber, bark and deadwood. A unit of the carve's.
-- **The push of the soil a pass flings, and the ride in soil** (§5.5).
+- **The overshoot of a load put on at once,** and a blade held up along a length: the beam is up to 1.7 times the carve's ride (§5.3). 1.9a's own gap, for every caller.
+- **The carve's work and drag when the blade rides** (§5.4, §5.5): the kerf's 36 % of the band, in wood and in soil at speed. A unit of the carve's.
 - **`MotorShaft`'s cap on the blade's own bending:** the first station's flatwise strength alone.
 - **A stub's shear** (§6.3), and the hub's give.
 - **The edgewise bending pulling the trailing edge:** the rule reads high there (§4.1).
@@ -517,28 +534,6 @@ python tools/flightbench/handcalc/blade_sheet3.py             # the sheet, the f
 python tools/flightbench/handcalc/w27_pitch.py                # exit 0; every other number here
 ```
 
-## 11. 1.9h-2's spec scenarios (text only; put in the spec by its builder)
+## 11. The spec
 
-```
-### Requirement: A blade is judged on its sections' own axes
-
-#### Scenario: A force in the disc bends a pitched section both ways
-- **WHEN** a held force in the disc acts at 124.1 mm
-- **THEN** the blade breaks at 189 N at 71.3 mm, its flatwise and edgewise shares joined as the root of their squares. With the law off it holds to 433 N, which is the known-wrong
-
-#### Scenario: The signs of a force's two parts count
-- **WHEN** a 100 N drag at 124.1 mm comes with 50 N along the shaft
-- **THEN** the root station carries 0.92 of its strength when the push is to the thrust's side and 0.28 when it is to the other
-
-#### Scenario: A carving blade rides its own pitch
-- **WHEN** a blade takes a 10 mm bite of timber at 7,768 rpm
-- **THEN** it carries its drag along its chord and 20 N of push at its tip, 0.34 of its strength, and holds. Judged with the face's bare push, 296 N, it would break at 117.0 mm
-
-#### Scenario: A stone's speed is its whole jump on any pitch
-- **WHEN** an 11 mm stone is met at 118.0 mm at 5,315 and at 7,768 rpm
-- **THEN** the blade holds at 0.89 and breaks at 114.1 mm, as before the law
-
-#### Scenario: A graze on the sections' axes
-- **WHEN** a whole blade's rim bites 3, 8 and 13 mm into masonry at 4,516 rpm, the face leaning to the thrust's side
-- **THEN** it breaks at 114.1, 105.6 and 99.9 mm; leaning the other way it folds to 108.4, 99.9 and 91.3 mm
-```
+The law's scenarios are in the change's spec, `openspec/changes/w27-pilot-flight/specs/pilot-flight-w27/spec.md`, "A blade is judged on its sections' own axes".
