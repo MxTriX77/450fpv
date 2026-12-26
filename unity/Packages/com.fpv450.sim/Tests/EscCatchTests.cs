@@ -13,7 +13,9 @@ namespace Fpv450.Sim.Tests
     // w27-pilot-flight 1.9e (docs/reviews/w27-strikes.md section 5, D-186): the ESC catches or loses a rotor by its own clock, the firmware's
     // period register (EscFirmware.PeriodRegister, Propulsion's EscTiming). Every literal is the hand's (`python
     // tools/flightbench/handcalc/w27_strikes.py`, its section 7: Bluejay 0.21's integers on this motor, a stopped rotor's turn from rest on a
-    // 23 V bus). The known-wrong is 1.6a's ESC, the register off: a running rotor lost the instant it stops.
+    // 23 V bus). The known-wrong is 1.6a's ESC, the register off: a running rotor lost the instant it stops. The bench flies the firmware
+    // drone.json names. Bluejay 0.19.2's timing, register and run (EscDisarm.Bluejay019, w27-pilot-flight 1.10f) are 0.21's line for line, the
+    // two sources compared routine by routine, so every literal of the run holds on either, and a test of the start names its family.
     public sealed class EscCatchTests
     {
         const double Rpm = 60 / (2 * Math.PI), H = FlightController.LoopDt, Tick = 0.5e-6, Bus = 23, Ohms = 0.096;
@@ -21,7 +23,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly double Sector = MotorAsymmetry.Sector(14);
 
-        /// <summary>drone.json's propulsion, its ESCs on family's clock (register false: 1.6a's), its loaded rotor's magnets clocked at clocking; on
+        /// <summary>drone.json's propulsion, its ESCs on family's clock (null: the file's own; register false: 1.6a's), its loaded rotor's magnets clocked at clocking; on
         /// the cells' full pack at 15 °C, or on the hand's 23 V (volts) behind nothing (stiff); no lag on the command, as the hand has none; heavy, a
         /// rotor no torque speeds up, so a held speed is held through each sub-step; inertia, kg·m², another rotor's.</summary>
         sealed class Bench
@@ -34,11 +36,11 @@ namespace Fpv450.Sim.Tests
             public double Time;
             bool _begun;
 
-            public Bench(bool register = true, double clocking = 0, bool stiff = true, bool heavy = false, EscDisarm family = EscDisarm.Bluejay,
+            public Bench(bool register = true, double clocking = 0, bool stiff = true, bool heavy = false, EscDisarm? family = null,
                 double volts = Bus, double inertia = double.NaN)
             {
                 PropulsionSpec spec = RepositoryDrone.Spec().BuildPropulsion();
-                spec.Esc = EscFirmware.Of(family);
+                spec.Esc = EscFirmware.Of(family ?? spec.Motors[Loaded].EscDisarm);
                 spec.Esc.PeriodRegister = register;
                 for (int i = 0; i < 4; i++)
                 {
@@ -158,6 +160,7 @@ namespace Fpv450.Sim.Tests
         // free rotor's first commutations, 26.10 and 11.81 ms: the second's register is 59,454, the two together in 16 bits (twice the last would
         // have read 65,535).
         [TestCase(EscDisarm.Bluejay, 15277, 11056, 7930, 7623)]
+        [TestCase(EscDisarm.Bluejay019, 15277, 11056, 7930, 7623)]
         [TestCase(EscDisarm.BlheliS, 7617, 7617, 7617, 7617)]
         public void TheRegisterThroughAStart(EscDisarm family, int startup, int after30, int after48, int run)
         {
@@ -166,12 +169,14 @@ namespace Fpv450.Sim.Tests
             for (int k = 0; k < 4; k++) b.Step(0); // from rest: a start
             for (int n = 0; b.Mode != EscMode.Run && b.Time < 1;)
             {
-                // The start's first sub-step can meet a zero cross too: less than the sub-step waited.
+                // The start's first sub-step can meet a zero cross too: less than the sub-step waited, or, met within the sub-step's first
+                // tick (Bluejay 0.19.2's pause of 0.101 s ends so), the register moved off the start's own.
                 double before = b.Mode == EscMode.Pause ? H - Tick : b.Waited;
+                bool paused = b.Mode == EscMode.Pause;
                 b.Step(1500);
-                if (b.Mode != EscMode.Pause && b.Waited < before) read[++n] = b.Register;
+                if (b.Mode != EscMode.Pause && (b.Waited < before || paused && b.Register != EscFirmware.SlowestHigh << 8)) read[++n] = b.Register;
             }
-            var free = new Bench(stiff: false) { Duty = new Corners { RearRight = 0.055 } };
+            var free = new Bench(stiff: false, family: EscDisarm.Bluejay) { Duty = new Corners { RearRight = 0.055 } };
             var first = new List<int>();
             while (first.Count < 3)
             {
@@ -456,15 +461,17 @@ namespace Fpv450.Sim.Tests
         }
 
         // "The punch lags by the register": a full command from the idle at the hover's speed takes 54.8 to 56.2 ms by where it finds the
-        // revolution, 55.4 on average; 47.3 on the known-wrong, whose limit follows the speed itself. The drone's start is over at 0.568 s and at the
-        // idle at 0.763 s (EscProtectionTests), its limit the initial run's own, 5 of 255 on this motor, until the run's second zero cross, and from it
-        // the run's, 9.
-        [Test]
-        public void APunchFromTheIdleLagsByTheRegister()
+        // revolution, 55.4 on average; 47.3 on the known-wrong, whose limit follows the speed itself. The run's first limit is the initial run's
+        // own until its second zero cross, and from it the run's, here at a full command from rest: on Bluejay 0.21, which the drone flies, 5 of
+        // 255 and then 9 (its start over at 0.568 s, at the idle at 0.763 s: EscProtectionTests); on Bluejay 0.19.2 54 and then 126 (25 and
+        // 45 at the idle's command; 0.280 s and 0.296 s).
+        [TestCase(EscDisarm.Bluejay019, 54.0, 126.0)]
+        [TestCase(EscDisarm.Bluejay, 5.0, 9.0)]
+        public void APunchFromTheIdleLagsByTheRegister(EscDisarm family, double first, double second)
         {
             double Punch(bool register, int wait)
             {
-                var b = new Bench(register: register, stiff: false) { Duty = new Corners { RearRight = 0.055 } };
+                var b = new Bench(register: register, stiff: false, family: family) { Duty = new Corners { RearRight = 0.055 } };
                 while (b.Time < 2 + wait * 0.0017) b.Step();
                 b.Duty[Loaded] = 1;
                 double from = b.Time;
@@ -473,7 +480,7 @@ namespace Fpv450.Sim.Tests
             }
             double[] punches = Enumerable.Range(0, 12).Select(k => Punch(true, k)).ToArray();
             double wrong = Punch(false, 0);
-            (double least, double most, double then) = FirstLimits();
+            (double least, double most, double then) = FirstLimits(family);
             TestContext.Out.WriteLine($"idle to the hover's speed in {F(punches.Average())} ms ({F(punches.Min())} to {F(punches.Max())}), {F(wrong)} by the speed itself; "
                 + $"the run's limit before its second zero cross {F(least)} to {F(most)} of 255, then {F(then)}");
             Clauses.All(c =>
@@ -482,15 +489,15 @@ namespace Fpv450.Sim.Tests
                 c.That(punches.Min(), Is.GreaterThan(53.8), "the quickest");
                 c.That(punches.Max(), Is.LessThan(57.2), "the slowest");
                 c.That(wrong, Is.EqualTo(47.3).Within(1), "the known-wrong's");
-                c.That((least, most), Is.EqualTo((5.0, 5.0)), "the run's first limit");
-                c.That(then, Is.EqualTo(9.0).Within(1e-3), "from its second zero cross");
+                c.That((least, most), Is.EqualTo((first, first)), "the run's first limit");
+                c.That(then, Is.EqualTo(second).Within(1e-3), "from its second zero cross");
             });
         }
 
         // The duty of a full command, of 255, over a start's run before its second zero cross, and in the sub-step after it.
-        static (double least, double most, double then) FirstLimits()
+        static (double least, double most, double then) FirstLimits(EscDisarm family)
         {
-            var b = new Bench(stiff: false) { Duty = new Corners { RearRight = 1 } };
+            var b = new Bench(stiff: false, family: family) { Duty = new Corners { RearRight = 1 } };
             while (b.Mode != EscMode.Run && b.Time < 2) b.Step();
             double least = double.PositiveInfinity, most = 0;
             for (int met = 0; met < 2;)

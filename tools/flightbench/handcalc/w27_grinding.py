@@ -69,6 +69,11 @@ FIRMWARES = {
     "BLHeli_S 16.7": dict(beg=25, slope=9, init=(255, 5), stalls=4, pause=0.100 + 0.010 + 0.100, arm=0.005 + 0.100, ramp=True),
     "Bluejay 0.20": dict(beg=25, slope=9, init=(127, 9), stalls=3, pause=0.100, arm=0.100, ramp=False),
     "Bluejay 0.21": dict(beg=5, slope=9, init=(127, 9), stalls=3, pause=0.100, arm=0.100, ramp=False),
+    # Bluejay 0.19.2 (0.17.0 to 0.19.2 alike; bird-sanctuary/bluejay at v0.19.2, its one Bluejay.asm): startup power 25 (163), 4 stalls
+    # (4617-4620), wait100ms (4622, 4290) and motor_start's own wait1ms (4312); lift: the startup's end sets Pwm_Limit and
+    # Pwm_Limit_By_Rpm to 255 (4471-4476) until run 2 next sets the limit by speed (4396), two commutations at the command; boost: 40 of
+    # 2,047 on the command a failed start in a row (932-945). The third rule set, built and not flown (w27-pilot-flight 1.10f).
+    "Bluejay 0.19": dict(beg=25, slope=9, init=(127, 9), stalls=4, pause=0.100 + 0.001, arm=0.100 + 0.001, ramp=False, lift=True, boost=40),
 }
 FLOWN = "Bluejay 0.21"   # the note's verdict (section 3.1); the orchestrator's D-entry decides
 
@@ -137,7 +142,38 @@ def firmware():
         print(f"    {name}: start duty {d * 100:.1f} %, a held rotor draws {amps:.1f} A ({KT * amps:.3f} N·m, {KT * (amps - I0):.3f} past Kt·I0); "
               f"{f['stalls']} failed starts, {f['pause']:.2f} s apart: stopped at {t:.2f} s, {f['arm'] + t:.2f} s from the arm, {heat:.1f} J in the winding "
               f"(+{heat / CW:.1f} K with no path out)")
+        if f.get("lift"):
+            held_lifted(name, s + i + n, heat / f["stalls"])
     starts()
+
+
+def held_lifted(name, attempt, start_heat):
+    """A held rotor on a firmware that lifts its start's limit at the startup's end: the two blind commutations to run 2 (the initial
+    run's timeout each) are driven at the command; and at the idle's command, under the start's limit, each failed start adds its boost."""
+    f = FIRMWARES[name]
+    e, r = bus_at_rest()
+    p = 0xFFFF * TICK
+    lifted = 2 * (p / 4 + p / 16 + p / 32 + p / 16)
+    rw = RW20 * (1 + ALPHA * (T_AIR - 20))
+    print(f"      the startup's end lifts the limit for two commutations, {lifted * 1e3:.1f} ms of each attempt at the command; a held rotor then:")
+    for command in (0.405, 0.60, 0.80, 1.00):
+        each = []
+        for k in range(f["stalls"]):               # each failed start adds its boost to the command, lifted or not
+            d = min(1.0, command + k * f["boost"] / 2047)
+            amps = d * e / R
+            for _ in range(30):
+                amps = d * (e - r * d * amps) / R
+            each.append(amps)
+        joules = [a * a * rw * lifted for a in each]
+        total = f["stalls"] * (start_heat - (f["beg"] / 255 * e / R) ** 2 * rw * lifted) + sum(joules)
+        print(f"        command {command:5.3f}: " + ", ".join(f"{a:.1f}" for a in each) + f" A ({KT * (each[0] - I0):.2f} N·m past Kt·I0 the first), "
+              + ", ".join(f"{j:.1f}" for j in joules) + f" J; {f['stalls']} attempts {total:6.1f} J in the winding (+{total / CW:.0f} K with no path out)")
+    tries = [min(f["beg"] / 255, A.IDLE + k * f["boost"] / 2047) for k in range(f["stalls"])]
+    amps = [d * e / R for d in tries]
+    amps = [d * (e - r * d * a) / R for d, a in zip(tries, amps)]
+    print(f"      at the idle's command ({A.IDLE * 2047:.0f} of 2,047) each failed start adds {f['boost']} of 2,047: the starts are tried at "
+          + ", ".join(f"{d * 100:.2f} %" for d in tries) + " of duty, " + ", ".join(f"{a:.1f}" for a in amps) + " A, "
+          + ", ".join(f"{KT * (a - I0):.3f}" for a in amps) + " N·m past Kt·I0")
 
 
 def free_start(fw, command, to_rpm, e, r, w0=0.0):
@@ -159,6 +195,8 @@ def free_start(fw, command, to_rpm, e, r, w0=0.0):
                 done = t
             ramp = f["beg"] + 16 * int((angle - startup) / (rev / POLE_PAIRS)) if f["ramp"] else f["beg"]
             limit = min(ramp, run_limit(fw, w * RPM, True))
+            if f.get("lift"):   # no Pwm_Limit after the startup, and full for the two commutations before run 2 sets the limit by speed
+                limit = 255 if angle < startup + 2 * first else run_limit(fw, w * RPM, True)
         else:
             limit = run_limit(fw, w * RPM)
         d = min(command, limit / 255)

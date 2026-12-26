@@ -807,11 +807,15 @@ namespace Fpv450.Sim.Tests
         public void TheHeaderCarriesTheEscsFirmware()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            foreach (EscDisarm family in new[] { EscDisarm.Bluejay, EscDisarm.BlheliS })
+            foreach (EscDisarm family in new[] { EscDisarm.Bluejay, EscDisarm.BlheliS, EscDisarm.Bluejay019 })
             {
                 FlightSetup setup = Setup(spec);
                 setup.Propulsion.Esc = EscFirmware.Of(family);
-                LogHeader back = LogHeader.Read(new MemoryStream(Header(setup, new FlightCore(setup), spec).Encode()));
+                byte[] head = Header(setup, new FlightCore(setup), spec).Encode();
+                // 1.10f's entry 61 (a start that lifts its limit, a boost after a failed one) is written only for a firmware that has either.
+                if (family == EscDisarm.Bluejay019) Assert.That(WithoutEntry(head, 61).Length, Is.LessThan(head.Length), "Bluejay 0.19.2's start entry");
+                else Assert.Throws<ArgumentException>(() => WithoutEntry(head, 61), family + " writes no start entry");
+                LogHeader back = LogHeader.Read(new MemoryStream(head));
                 Assert.That(back.Unknown, Is.Empty);
                 Assert.That(back.Propulsion.Esc, Is.Not.Null.And.Not.SameAs(setup.Propulsion.Esc), family.ToString());
                 foreach (string f in LogHeader.EscFieldsLogged)
