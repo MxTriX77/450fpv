@@ -356,8 +356,8 @@ Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
 # in GoldenFlightTests.WithModel126sBladeEachGoldenIsTheLines: with model 126's blade each is the line's own run bit for bit; on the measured one
 # powered 0x059A54E2D489C89A, rain 0x5DA3FC002109013E, storm 0x7FB72F61DEF5D46C, contact 0x205D002A75B18139, range 0x033025A2D7FCF2C0,
 # tether 0xE6C778E4F819BBDE over the 4000-byte record, the tumble unmoved. Red before it and read again on the sheet: the axial ratio of
-# EdgewiseThrustTests.TheBladeElementsAxialRatioIsThePropsPublishedTable, 0.9041 at J 0.087 and 0.6810 at 0.258 (0.9180 and 0.7269: a blade
-# wider and at its measured pitch needs a lower zero-lift angle for the same static point, and its loading falls faster with the climb;
+# EdgewiseThrustTests.TheBladeElementsAxialRatioIsThePropsPublishedTable, 0.9041 at J 0.087 and 0.6810 at 0.258 (0.9180 and 0.7269: the
+# wider blade makes the same static thrust at less angle over its zero-lift line, a_L0 -3.16 deg for -7.37, so a climb takes a larger share of it;
 # w26-aero-validation 1.5); GustTests.AnUpdraftLiftsAsBladeElementMomentumSays, 0.116 against the sheet's 0.417 (0.262);
 # FloorTests.PinnedAtFullThrottleAMotorFailsByHeat, 43.1 s; the light hover's margin 4.59 dB and peak 3.52, the 0.8 kg descent's 6.86 dB.
 # Red by its paths, two tests of the contacts, each for its owner:
