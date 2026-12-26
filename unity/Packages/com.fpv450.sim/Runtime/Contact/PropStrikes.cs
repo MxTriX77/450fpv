@@ -1385,9 +1385,17 @@ namespace Fpv450.Sim.Contact
             if (!(past + DetMath.Max(0, turn + fall) * FlightCore.Dt > met + _span * _radius)) return false;
             met = past;
             if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, own, psi, events, ref impulse, ref angular, standing: true)) changed |= 1 << c;
-            // Stopped on a face its own turn took it into, it stands where it met it: back by that turn since.
-            if (!(now.RotorSpeed[c] > 0) && !_pending[c].Active && turn > 0 && turn + fall > 0)
-                now.RotorAngle[c] = Wrap(now.RotorAngle[c] - omega * DetMath.Min(FlightCore.Dt, past / (turn + fall)));
+            // Stopped on a face its turn goes into, it stands where its leading corner meets it, half a width ahead of its line: turned back by the
+            // arc from there, as a crossing's stop leaves it (Pass). Left where it stopped, that corner lay up to half a chord inside
+            // the masonry, unloaded, and slid along in it: a tunnel.
+            if (!(now.RotorSpeed[c] > 0) && !_pending[c].Active && turn > 0)
+            {
+                BladeState blade = _propulsion.Rotor(c).Blade(b);
+                Heights(blade);
+                double left = blade.TipRadius * _radius, across = turn / (omega * rtip), whole = DetMath.Sqrt(slope * slope + across * across);
+                double back = DetMath.Acos(DetMath.Max(-1, DetMath.Min(1, (rtip * slope - past) / (left * whole)))) - DetMath.Acos(DetMath.Max(-1, slope / whole));
+                now.RotorAngle[c] = Wrap(now.RotorAngle[c] - DetMath.Max(0, back + _halves[Station(blade.TipRadius)] / left));
+            }
             return true;
         }
 
