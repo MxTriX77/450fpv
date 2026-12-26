@@ -550,7 +550,7 @@ namespace Fpv450.Sim.Tests
         // leading rotor's blades back until the drone falls (w27-pilot-flight 1.9c, StrikeTests.AHardHitCutsTheLeadingRotorBackToTheWall), and its
         // rotors jam on their stubs and on what they fall on, mostly held there: a held rotor is lost by any rule, and what the ESC
         // decides is the jam that lets go. On its clock about one jam of a running motor in eight keeps its run 20 ms on. On 1.6a's rules,
-        // the known-wrong, a stop is a lost run: one or two in a hundred, a rotor stopped and driven on inside its step. (To model 133 the wall
+        // the known-wrong, a stop is a lost run: one or two in a hundred, a rotor stopped and driven on inside its step. (To model 135 the wall
         // stopped whole blades again and again, and this counted the crashes.)
         [Test]
         public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
@@ -574,7 +574,7 @@ namespace Fpv450.Sim.Tests
             Clauses.All(c =>
             {
                 c.That(Math.Min(on.jams, off.jams), Is.GreaterThan(100), "running motors jam");
-                c.That(share, Is.GreaterThan(0.05), "the clock's share");
+                c.That(share, Is.GreaterThan(0.05), "the clock's share"); // measured, 37 of 268 (0.14) on model 136: no hand gives how long a wall holds a rotor
                 c.That(wrong, Is.LessThan(share / 3), "the known-wrong's");
             });
         }

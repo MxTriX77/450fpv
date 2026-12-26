@@ -1862,7 +1862,7 @@ namespace Fpv450.Tests.Session
         // the summary lists each blade's damage, worded by FlightSummary.Describe. (Pressed 1 mm into the face from rest, the
         // idle's spin-up grinds and jams the rotor instead. Since model 136 a blade folds on its first touch and clears the face, three
         // pushes of hundredths of a newton second, and the corner's lost thrust leans the drone some 10 mm towards the wall in the 400 ms:
-        // to model 133 the blades were crushed back turn after turn, each pass at the face's whole force, and the push won by 12 to 31 mm.)
+        // to model 135 the blades were crushed back turn after turn, each pass at the face's whole force, and the push won by 12 to 31 mm.)
         // The log replays bit for bit with the repository's files
         // (tools/replay's defaults), and R's restart flies whole props on its own draws.
         [Test]

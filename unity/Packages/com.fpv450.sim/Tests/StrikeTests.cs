@@ -967,7 +967,8 @@ namespace Fpv450.Sim.Tests
         // drone closes 4 mm between two passes, each folds or breaks its blade inside the face, 1 to 6 J of the 24 J the rotor holds, and the
         // motor gives most of it back: nothing stops the rotor until its blades are stubs at the hub, a corner without thrust, and the
         // drone goes down. That is what flies (none of the 23 flew on before either: the test asked it to until 1.9c). The known-wrong, model
-        // 133's wall, stops the rotor on its second pass, 4 ms in, its blades whole.
+        // 135's wall, stops the rotor on its second pass, 4 ms in, its blades whole. The bounds of 7 J a pass and 25 mm of stub are measured, a
+        // little over what the 23 seeds fly (6.0 J and 23 mm), not derived.
         [Test]
         public void AHardHitCutsTheLeadingRotorBackToTheWall()
         {
