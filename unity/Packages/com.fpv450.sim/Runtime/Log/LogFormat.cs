@@ -1361,8 +1361,17 @@ namespace Fpv450.Sim.Log
         ///    its own τ (PropStrikes: a carve its whole arc's, longer than a step or not); a resting blade's load and a held blade's plough stay steady. No record changes; the switch and the
         ///    law's values are in the header's entry 52, and ContactSpec.StrikeReach false flies 132 bit for bit. A flight whose blades
         ///    neither break, crush nor bend steps as 132 did.
+        /// 137: a blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7; provisional until it lands).
+        ///    A pass was counted where a blade crosses the azimuth of the face's nearest point; on a rotor whose blades come five steps apart or
+        ///    more (under 4,000 rpm on three) that left the others in the soil unmet, up to half a metre of fall at the rest speed. There a
+        ///    blade in soil now pays its pass step by step, for the soil it moves into (PropStrikes.Wade), the rotor for its own way and the
+        ///    body for its; one a hard face, or a softer one that is no soil, has come past by a station's span takes its pass where it stands
+        ///    (Stands); a blade at rest cuts its dent out of its rotor's groove, and one back at rest inside a rigid face it did not last
+        ///    rest on lies unloaded. A touch of a groove carves no more than the blade's solid holds, and a carve that stops short of a break stays
+        ///    owed. Logged as ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log
+        ///    without them flew without them, and both false fly the line bit for bit. A flight whose slow rotors meet no face steps as it did.
         /// </summary>
-        public const int ModelVersion = 133;
+        public const int ModelVersion = 137;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

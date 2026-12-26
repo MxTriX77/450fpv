@@ -1177,11 +1177,13 @@ namespace Fpv450.Sim.Contact
         // pressed in, the depth at its placement now past the depth at its last, both at the body's pose now. A blade in its slot
         // takes its overlap, as any slot pair does. In a soil that holds while it still lies over the dent it left (InItsDent); a blade
         // whose rotor turned it out of there lies unloaded where it stopped (w27-pilot-flight 1.6c: a tipping drone carried its braking
-        // props' blades 34-73 mm into the ground between two passes, and all of it read as the turn's pressing: 0 to 420 N in a step).
+        // props' blades 34-73 mm into the ground between two passes, and all of it read as the turn's pressing: 0 to 420 N in a step). With
+        // the entry rule (1.9d) so does one on a rigid face: past the rest speed a face comes at most a station's span past a blade before the
+        // strikes stop it (PropStrikes.Stands), and what is left of that is no spring's.
         double Returned(int i, in Pair p, in FlightState now)
         {
             double d = DetMath.Max(p.Depth, 0);
-            if (double.IsPositiveInfinity(p.Slack) || Bears(p.Surface) && !InItsDent(i)) return d;
+            if (double.IsPositiveInfinity(p.Slack) || (Bears(p.Surface) || _spec.Enters) && !InItsDent(i)) return d;
             Pair last = p;
             var part = new Capsule(World(now, _offA[i]), World(now, _offB[i]), _shapes[i].Radius);
             Depth(ref last, part);

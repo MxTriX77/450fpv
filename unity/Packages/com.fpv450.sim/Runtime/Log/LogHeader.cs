@@ -214,8 +214,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
-            // w27-pilot-flight 1.6c, last in the contacts entry
-            "BladeRestSoil",
+            // w27-pilot-flight 1.6c and 1.9d, last in the contacts entry, in this order
+            "BladeRestSoil", "BladeEntry", "GrooveEnds",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
@@ -1223,7 +1223,9 @@ namespace Fpv450.Sim.Log
                 e.Write(c.Legs != null);
                 if (c.Legs == null)
                 {
-                    e.Write(c.BladeRestSoil); // the entry's last field, below
+                    e.Write(c.BladeRestSoil); // the entry's last fields, below
+                    e.Write(c.BladeEntry);
+                    e.Write(c.GrooveEnds);
                     return;
                 }
                 LegDamageSpec l = c.Legs;
@@ -1259,9 +1261,13 @@ namespace Fpv450.Sim.Log
                 e.Write(l.FrameTopShare); // p7g-legs (format 44): the skid's frame in the law
                 e.Write(l.FrameJointShare);
                 e.Write(l.FrameSelfStiffness);
-                // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. The entry's last field, after the legs' block, and no
-                // format change: an entry that ends before it is a log of a blade that bore nothing.
+                // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. After the legs' block, and no format change: an entry
+                // that ends before it is a log of a blade that bore nothing.
                 e.Write(c.BladeRestSoil);
+                // w27-pilot-flight 1.9d (model 137): a blade meets a face that comes to it, and a groove's pass ends as it is. The entry's
+                // last fields, and no format change: an entry that ends before one is a log that flew without it.
+                e.Write(c.BladeEntry);
+                e.Write(c.GrooveEnds);
             });
             Entry(w, TagRain, e =>
             {
@@ -2505,7 +2511,12 @@ namespace Fpv450.Sim.Log
                         break;
                     case TagContacts:
                         Contacts = r.ReadBoolean() ? ReadContacts(r) : null;
-                        if (Contacts != null) Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
+                        if (Contacts != null)
+                        {
+                            Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.BladeEntry = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.GrooveEnds = r.BaseStream.Position < end && r.ReadBoolean();
+                        }
                         break;
                     case TagRain:
                         Rain = (RainLevel)r.ReadByte();
