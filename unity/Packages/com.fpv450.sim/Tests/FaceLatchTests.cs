@@ -62,6 +62,16 @@ namespace Fpv450.Sim.Tests
                 Model.Sense(S, ref S, _events);
             }
 
+            /// <summary>The contacts' force on the body where it stands, with no new Sense (world, N): a made pair's first step.</summary>
+            public Double3 Force()
+            {
+                Double3 f = default, moment = default;
+                var trace = new StepTrace();
+                _events.Clear();
+                Model.Forces(ref S, _body, ref f, ref moment, ref trace, _events);
+                return f;
+            }
+
             /// <summary>The body put at position: the contacts' force on it there (world, N).</summary>
             public Double3 Step(Double3 position)
             {
@@ -274,7 +284,7 @@ namespace Fpv450.Sim.Tests
         public void ACapsulesLatchedPairIsReadWhereItIsDeepest()
         {
             const double tilt = Math.PI / 6, depth = 0.007;
-            double[] Slide(bool faceLatch, double thick, bool setDown, out double k, string material = "steel")
+            double[] Slide(bool faceLatch, double thick, bool setDown, out double k, string material = "steel", Action<Bench> made = null)
             {
                 Double3 u = new Double3(1, 0, 1) * (1 / Math.Sqrt(2)), axis = new Double3(-1, 0, 1) * (1 / Math.Sqrt(2));
                 var q = new Quat(axis.X * Math.Sin(-tilt / 2), 0, axis.Z * Math.Sin(-tilt / 2), Math.Cos(tilt / 2));
@@ -284,6 +294,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(q.Rotate(arm.B - arm.A).Y / (arm.B - arm.A).Length(), Is.EqualTo(-0.5).Within(1e-12), "the premise: the edge slopes 30° down to its outer end");
                 double top = end.Y - arm.Radius - 0.010;
                 var bench = new Bench(faceLatch, "arm_fr_a", q, setDown ? pressed : Origin, material, (new Double3(end.X, top - thick / 2, end.Z), new Double3(1, thick / 2, 1)));
+                made?.Invoke(bench);
                 Double3 n = q.InverseRotate(Y);
                 k = 1 / (n.Y * n.Y / arm.StiffnessUp + (1 - n.Y * n.Y) / arm.Stiffness);
                 int down = (int)Math.Round((0.010 + depth) * 1000);
@@ -308,40 +319,42 @@ namespace Fpv450.Sim.Tests
             Assert.That(down, Is.LessThan(0.9 * hand), "the known-wrong: set down there, read up the slope too");
 
             // The same end in a block of straw (a layer: no face is taken from the body's side, so a pair found with its core in the
-            // straw starts unlatched): set down there it carries what it carries lowered there.
-            double lowered = Slide(true, 0.5, false, out _, "straw")[0], set = Slide(true, 0.5, true, out _, "straw")[0];
-            Print($"in straw: {lowered:F3} N lowered, {set:F3} N set down");
+            // straw starts unlatched): set down there it carries what it carries lowered there, from the step the pair is made in.
+            double first = 0, lowered = Slide(true, 0.5, false, out _, "straw")[0];
+            double set = Slide(true, 0.5, true, out _, "straw", b => first = Double3.Dot(b.Force(), Y))[0];
+            Print($"in straw: {lowered:F3} N lowered, {set:F3} N set down, {first:F3} N in the step its pair is made");
             Assert.That(lowered, Is.GreaterThan(0), "the premise: the straw bears the end");
-            Assert.That(set, Is.EqualTo(lowered).Within(1e-9 * lowered), "a new pair found in the straw is read at the end too");
+            Assert.That(set, Is.EqualTo(lowered).Within(1e-9 * lowered), "set down in the straw it is read at the end too");
+            Assert.That(first, Is.EqualTo(lowered).Within(1e-9 * lowered), "a new pair found with its core in the straw is read at the end at once");
         }
 
-        // What the rule leaves alone: the can brought down onto the box's edge itself, slantwise (1 mm down and 0.25 mm out a step,
-        // its centre from 5 mm past the edge: a first touch on the edge, its normal the edge's, and past that touch's line at once),
-        // on to 6.7 mm of overlap, then carried along +x until it is clear. Its core never was in the box, so it is the query's
-        // ordinary contact at every step: the forces with the rule and without are the same, to the bit.
+        // What the rule leaves alone: the can brought down slantwise onto the top's face, 1 mm down and 1.95 mm out a step, so that it
+        // first touches the face half a millimetre short of the edge (latched on the face for that step, as every first touch is)
+        // and is past the edge in the next, its core over the face's plane, and on until it is clear. Its core never was in the
+        // box, so from that step it is the query's ordinary contact on the edge: the forces with the rule and without are the same,
+        // to the bit.
         [Test]
-        public void AFirstTouchOnAnEdgeIsAnOrdinaryContactStill()
+        public void AFirstTouchCarriedPastTheEdgeIsAnOrdinaryContactStill()
         {
             Double3[] Touch(bool faceLatch)
             {
-                (Double3 centre, Double3 half) = Box(0.2, "motor_fr", out Double3 start);
-                var bench = new Bench(faceLatch, "motor_fr", Quat.Identity, (centre - X * (In + 0.005), half));
-                var forces = new Double3[40];
-                int k = 0;
-                for (int j = 1; j <= 24; j++) forces[k++] = bench.Step(start - Y * (0.001 * j) + X * (0.00025 * j));
-                for (int j = 1; j <= 16; j++) forces[k++] = bench.Step(start - Y * 0.024 + X * (0.006 + 0.001 * j));
+                var bench = new Bench(faceLatch, "motor_fr", Quat.Identity, Box(0.2, "motor_fr", out Double3 start));
+                var forces = new Double3[30];
+                for (int j = 1; j <= 30; j++) forces[j - 1] = bench.Step(start - Y * (0.0005 + 0.001 * j) + X * (0.00195 * j));
                 Assert.That((bench.Tunnels, bench.Breaks), Is.EqualTo((0, 1)));
                 return forces;
             }
             Double3[] right = Touch(true), wrong = Touch(false);
             double most = 0;
+            int touched = 0;
             for (int j = 0; j < right.Length; j++)
             {
                 most = Math.Max(most, right[j].Length());
-                Assert.That((right[j].X, right[j].Y, right[j].Z), Is.EqualTo((wrong[j].X, wrong[j].Y, wrong[j].Z)), $"step {j}");
+                if (right[j].Length() > 0) touched++;
+                Assert.That((right[j].X, right[j].Y, right[j].Z), Is.EqualTo((wrong[j].X, wrong[j].Y, wrong[j].Z)), $"step {j + 1}");
             }
-            Print($"a can lowered onto an edge and carried off it: {most:F1} N at most, the same with the rule and without");
-            Assert.That(most, Is.GreaterThan(100), "the premise: the edge bears the can");
+            Print($"a can brought down by an edge and carried past it: borne in {touched} steps, {most:F1} N at most, the same with the rule and without");
+            Assert.That(touched, Is.GreaterThan(3), "the premise: the face and then the edge bear the can");
         }
 
         // The flights that found it: H01_D's wall met side-on (StrikeScenarios.HardHit), 100 hits on the skids' drone and 100 on the
