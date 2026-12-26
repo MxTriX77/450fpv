@@ -251,6 +251,35 @@ Above the rest speed a blade that stands inside a face's region SHALL take its p
 - **WHEN** a rotor braking from 50 to 7 rad/s is lowered into dry crust at 2 m/s
 - **THEN** no blade is deeper in uncarved soil than its frontal height at any step, and the first step under the rest speed raises no force over the step before's. On the groove's model a blade is carried 34 to 73 mm in unmet, which is the known-wrong
 
+### Requirement: A latched pair holds a face, not a plane
+A pair latched on a rigid box SHALL be pressed by the face it is latched on only where that face is (`docs/reviews/w27-contacts.md` sections 1 and 2): under the part along the latched normal, by the plane; past the face's edge, by the box's edges and corners along that normal, the box grown by the part's radius; beside the box, not at all, its latch let go as an ordinary break. How thick the box is SHALL play no part. A capsule's latched pair, and a new one found with its core in the shape, SHALL be read at its deepest core point under the face. A pair lost while its part lies under the face it presses SHALL be logged as a Tunnel, and one lost beside its box SHALL log none.
+
+A cylinder's cap and rim and a box that carries a soil surface MAY keep the plane.
+
+#### Scenario: A part carried off a box's edge
+- **WHEN** a motor's can (18.6 mm, 12 kN/m out of its arm's plane) pressed 23 mm onto a steel box is carried past the box's edge
+- **THEN** it bears 276.0 N over the face, 275.7 N 1 mm past the edge, 109.0 N at 18 mm and nothing from 19 mm on, with one break and no Tunnel. On model 138 the plane presses 276 N beside the box until the box leaves the margin and a Tunnel is logged, which is the known-wrong
+
+#### Scenario: A thin box
+- **WHEN** the same can is pressed 23 mm onto a 2 mm plate and carried off its edge
+- **THEN** it bears at every step what it bears on a 0.2 m block
+
+#### Scenario: A part on an edge that rises
+- **WHEN** the can, 10 mm past the edge, is raised until it is clear
+- **THEN** it bears 241.0 N at the start and 181.0 N 5 mm up, along the normal it was pressed by, and nothing from 21 mm up. On model 138 the corner takes it 1,622 N sideways as its core crosses the face's plane, which is the known-wrong
+
+#### Scenario: Beside the box and back
+- **WHEN** the can has slid 25 mm past the edge and is brought back 3 mm into the box's side
+- **THEN** the side bears it 600 N and nothing presses it along the top's normal. On model 138 the plane presses it up all the way, which is the known-wrong
+
+#### Scenario: A capsule that goes on
+- **WHEN** an arm's edge sloping 30° has its end 7 mm in a block and is carried 40 mm on, level
+- **THEN** it bears 164.8 N at every step, through a 2 mm plate and set down there too. On model 138 it bears 141.3 N at once and nothing from 14 mm on, which is the known-wrong
+
+#### Scenario: A hard wall hit
+- **WHEN** the hard hit on masonry is flown on 100 seeds, on the skids' drone and on the pilot's
+- **THEN** no flight logs a Tunnel. On model 138 4 and 6 flights log one, which is the known-wrong
+
 ### Requirement: A stopped blade bears along its span as a column
 The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).
 
