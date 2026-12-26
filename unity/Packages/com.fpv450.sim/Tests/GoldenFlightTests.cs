@@ -820,7 +820,12 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const int at = GoldenFlights.EscClockLayout, now = GoldenFlights.GrooveLayout;
-            Action<FlightSetup> blade = GoldenFlights.WithModel126sBlade; // both on model 126's blade, so the groove alone could move them
+            // both on model 126's blade and on the ESC's start of models 127 to 139 (1.10f), so the groove alone could move them
+            Action<FlightSetup> blade = s =>
+            {
+                GoldenFlights.WithModel126sBlade(s);
+                GoldenFlights.WithBluejay021(s);
+            };
             var goldens = new System.Collections.Generic.List<(string Name, ulong Line, Func<int, Action<byte[]>, ulong> Fly)>();
             foreach (bool flying in new[] { true, false })
             {
@@ -863,7 +868,8 @@ namespace Fpv450.Sim.Tests
         // run before the sheet, every record and event, so the sheet is the whole move; with drone.json's each powered golden flies another
         // flight, and the tumble, which flies no rotor, keeps its own. The current pins stay held until w26-contact-step 1.12 re-records them.
         // Prints where each pair parts, how far apart it flies, and the duty, rpm and bus current before and after (the thrust and the torque
-        // are the props' tables', which do not move).
+        // are the props' tables', which do not move). Both of each pair fly the ESC's start the line flew then (GoldenFlights.WithBluejay021,
+        // 1.10f), so the blade alone parts them.
         [Test]
         public void WithModel126sBladeEachGoldenIsTheLines()
         {
@@ -871,7 +877,11 @@ namespace Fpv450.Sim.Tests
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "model 126's blade";
             const int at = LogFormat.StepSize;
-            Action<FlightSetup> Blade(bool old) => old ? GoldenFlights.WithModel126sBlade : (Action<FlightSetup>)(s => { });
+            Action<FlightSetup> Blade(bool old) => s =>
+            {
+                if (old) GoldenFlights.WithModel126sBlade(s);
+                GoldenFlights.WithBluejay021(s);
+            };
             Audit("powered", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Blade(old)), c),
                 GoldenFlights.Model137PoweredHash, null, sw, plant: true);
             Audit("rain", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
@@ -886,6 +896,36 @@ namespace Fpv450.Sim.Tests
                 beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Blade(old)), c),
                 GoldenFlights.Model137TetherHash, null, sw, plant: true);
             Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model137TumbleHash), "tumble: the line's, its body the same props");
+        }
+
+        // w27-pilot-flight 1.10f's audit (model 140, the ESC's start from before Bluejay 0.21, D-195): with Bluejay 0.21's start
+        // (GoldenFlights.WithBluejay021: 5 of 255 held to the start's end, three failed starts) each golden over the whole record is the
+        // line's own run before the unit, every record and event, so the start is the whole move. The powered three begin flying, each ESC
+        // in its run, and lose no run, and the tumble flies no rotor: with drone.json's start none of them moves a bit. The three that arm
+        // on the ground fly another flight from their first start (GoldenFlights.WithBluejay021's note has each). The current pins stay
+        // held until w26-contact-step 1.12 re-records them.
+        [Test]
+        public void WithBluejay021sStartEachGoldenIsTheLines()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            WindSetup calm = WindSetup.Of(WindLevel.Calm);
+            const string sw = "Bluejay 0.21's start";
+            const int at = LogFormat.StepSize;
+            Action<FlightSetup> Start(bool old) => old ? GoldenFlights.WithBluejay021 : (Action<FlightSetup>)(s => { });
+            Audit("powered", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Start(old)), c),
+                GoldenFlights.Model138PoweredHash, GoldenFlights.Model138PoweredHash, sw);
+            Audit("rain", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
+                layout: at, edit: Start(old)), c), GoldenFlights.Model138RainPoweredHash, GoldenFlights.Model138RainPoweredHash, sw);
+            Audit("storm", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
+                onRecord: keep, layout: at, edit: Start(old)), c), GoldenFlights.Model138StormPoweredHash, GoldenFlights.Model138StormPoweredHash, sw);
+            Audit("contact", "the line", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Start(old)), c),
+                GoldenFlights.Model138ContactHash, null, sw);
+            Audit("range", "the line", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Start(old)), c),
+                GoldenFlights.Model138RangeHash, null, sw);
+            Audit("tether", "the line", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
+                beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Start(old)), c),
+                GoldenFlights.Model138TetherHash, null, sw);
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model138TumbleHash), "tumble: the line's, it flies no rotor");
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned
