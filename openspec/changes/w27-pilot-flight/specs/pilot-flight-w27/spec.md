@@ -103,6 +103,18 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
 - **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until 0.304 s of zero throttle, so a disarm of 0.300 s leaves it stopped (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
 
+#### Scenario: A held rotor on the start from before Bluejay 0.21
+- **WHEN** a rotor is held from the arm at 0.4 of stick, and at the idle's command, on Bluejay 0.19.2's constants, the third rule set behind `esc_disarm` (`bluejay_0_19`, 1.10f)
+- **THEN** at 0.4 of stick it draws 25.7 A through each startup and its command's current for the 26.6 ms after it (103.9, 108.7, 113.4 and 118.1 A), through 4 failed starts of 1.54 s, 0.101 s apart, and is stopped 6.55 s from the arm with 239 J in its winding; at the idle's command the four are tried at 14.4, 19.5, 24.7 and 25.7 A. Bluejay 0.21 lifts no limit and stops after 3
+
+#### Scenario: A given-up ESC comes back only by a disarm
+- **WHEN** an ESC has given its held rotor up after its failed starts, the rotor is let go, and the stick is held at zero, armed, for 5 s; then the drone is disarmed for 0.300 s, and for 0.306 s, and armed again
+- **THEN** armed, the idle's command brings nothing back and no current flows; a disarm of 0.300 s leaves it stopped and one of 0.304 s clears it, on every rule set; armed again, the rotor is at 95 % of its idle 0.296 s (Bluejay 0.19.2), 0.763 s (Bluejay 0.21) and 0.300 s (BLHeli_S 16.7) after the arm
+
+#### Scenario: A free rotor's start by its firmware's release
+- **WHEN** a free rotor is armed at the idle's command on Bluejay 0.19.2, on Bluejay 0.21 and on BLHeli_S 16.7
+- **THEN** it turns 95 % of the idle's 1,094 rpm 0.296 s, 0.763 s and 0.300 s after the arm, its start over at 0.280 s, 0.568 s and 0.284 s. Model 124 has no start and takes 0.195 s, which is the known-wrong
+
 #### Scenario: The low-rpm limit by speed
 - **WHEN** a rotor in run mode turns 1,000, 2,000, 3,000 and 4,961 rpm
 - **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 55 ms, the limit read from its register once a revolution (47 ms read from the speed itself, model 127's). Model 124 limits nothing and takes 31 ms, which is the known-wrong
@@ -318,4 +330,4 @@ Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves
 
 #### Scenario: A plastic soil holds a stopped rotor
 - **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track
-- **THEN** the sod enters and drags 0.041 N·m while the bell bears, and the track does not enter. A stopped rotor whose gap is full of saturated burnt-field soil (0.068 N·m) is not turned by Bluejay 0.21's start and is turned by BLHeli_S 16.7's
+- **THEN** the sod enters and drags 0.041 N·m while the bell bears, and the track does not enter. A stopped rotor whose gap is full of saturated burnt-field soil (0.068 N·m) is not turned by Bluejay 0.21's start and is turned by BLHeli_S 16.7's and Bluejay 0.19.2's
