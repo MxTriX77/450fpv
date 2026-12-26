@@ -65,7 +65,17 @@ An undamped spring's peak under a half sine of time τ, over the load's own peak
 
 It is continuous at both seams, 4τ/T for a short pulse (the impulse alone) and 1 for a long one (the held load).
 
-**Assumed:** no damping, and the hub at rest before each pass. The next blade comes 1–2 ms later, two or three swings on.
+**The hub's damping (*assumed*): about 2 % of critical or more,** a rotor in greased bearings on a bolted mount. The law takes each pass alone, as if the ring of the last one had died. The response itself needs no damping, but this does: passes on one corner come a median 3 ms apart, 6 % of them within 1 ms.
+
+- **It is the one assumption that errs away from the damage.** On the pass trains of 100 hard hits, with the phases drawn at random, these passes would go over the yield only with the ring's help (*derived*, 13,319 passes; the review's own count beside it):
+
+| Damping | 0 | 1 % | 2 % | 5 % |
+|---|---|---|---|---|
+| Extra passes over the yield | 833 | 31 | 19 | 4 |
+| The review's | 865 | 53 | 18 | 5 |
+
+- **It touches bends only.** The same flights log 117 bends by a pass. No extra shaft breaks at any damping, because a break takes 6.6 J of the hinge.
+- **Where it would show first:** three blades meet the ring in step at 1,502 and 1,001 rad/s, every second and third swing of the hub's 1,434 Hz.
 
 ## 3. Past the yield (*derived*)
 
