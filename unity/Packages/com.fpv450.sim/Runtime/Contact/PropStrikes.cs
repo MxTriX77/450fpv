@@ -149,7 +149,7 @@ namespace Fpv450.Sim.Contact
         readonly Double3[] _dents;                 // per blade: its tip where its dent was last cut out of the groove, m
         readonly Stay[] _stays;                    // per blade: its stay in a face, on a slow rotor
         int _rested;                               // the rotors that were at rest at the last Apply (bit 1 << corner)
-        int _jammed;                               // the rotors a soil has stopped that have not run since (bit 1 << corner), logged once (Wade)
+        int _jammed;                               // the rotors a soil has stopped that have not run since (bit 1 << corner; Jams)
         readonly double[] _running = new double[4]; // each rotor's turn since it was last under the rest speed, rad
         SeedStream _cohesionStream;                // "soil.cohesion": one draw a groove (12 uniforms, DrawNormal's sum), in the order they open
         readonly int[] _discOf = { -1, -1, -1, -1 }; // each corner's disc shape
@@ -1102,7 +1102,7 @@ namespace Fpv450.Sim.Contact
             rec.Impulse = external;
             rec.Reaction = reaction;
             Strike(i, d, b, obj, shape, material, surface, rec, events);
-            if (jam)
+            if (jam && Jams(c, soil && !hard))
             {
                 FlightEvent e = Of(EventKind.RotorJammed, d, obj, shape, material, surface, m.Point);
                 e.Index = (byte)c;
@@ -1534,12 +1534,9 @@ namespace Fpv450.Sim.Contact
             }
             _contacts.Health?.Carve(c, row.Density * volume, rc, row.CrushStrength / BearingFactor, row.KineticFriction, row.Density);
             Strike(i, d, b, obj, shape, material, surface, rec, events);
-            if (rec.Jammed) _running[c] = 0;
-            if (rec.Jammed && (_jammed & (1 << c)) == 0)
+            if (rec.Jammed && Jams(c, true))
             {
-                // The soil has stopped it: its blades are parts at rest from the next step. One jam a stay: a motor that drives on lifts it back over the
-                // rest speed within a step, and it creeps on through the soil, stopped again every millisecond.
-                _jammed |= 1 << c;
+                // The soil has stopped it: its blades are parts at rest from the next step.
                 FlightEvent e = Of(EventKind.RotorJammed, d, obj, shape, material, surface, point);
                 e.Index = (byte)c;
                 e.A = rec.Work;
@@ -1555,6 +1552,18 @@ namespace Fpv450.Sim.Contact
             Record?.Add(rec);
             Passes++;
             return changed;
+        }
+
+        // Whether a stop of rotor c is a jam to log. In soil one a stay (1.9d): a motor that drives on lifts a stopped rotor back over the rest speed
+        // within a step, and it creeps on through the soil, stopped again every millisecond; it is one jam until the rotor has run (Apply:
+        // a blade's interval turned without falling under the rest speed). A face stops it blow by blow, each its own.
+        bool Jams(int c, bool soil)
+        {
+            if (!_enters || !soil) return true;
+            bool first = (_jammed & (1 << c)) == 0;
+            _jammed |= 1 << c;
+            _running[c] = 0;
+            return first;
         }
 
         /// <summary>The halvings that find a wading rotor's speed after a step's soil (numerical: 1e-7 of the most it could change by), and a wedged one's
@@ -1868,7 +1877,7 @@ namespace Fpv450.Sim.Contact
             e.B = w;
             e.C = u;
             events.Add(e);
-            if (jam)
+            if (jam && Jams(c, true))
             {
                 FlightEvent j = Of(EventKind.RotorJammed, d, obj, shape, material, surface, point);
                 j.Index = (byte)c;
