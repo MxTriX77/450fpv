@@ -373,7 +373,7 @@ namespace Fpv450.Sim.Tests
         // picometre, a meganewton over a microradian. What such a pass is: its blade's own solid under the face, (2/3)·h·R²·α³ and so on up its stations (GrooveSoil.Solid),
         // whose push is under (p + ρ·u²)·h·d: millinewtons at a micrometre. No pass carves more. What it leaves it pays later: slid on, all it
         // carves is its first solid and the kerf it goes through, h·d·s, within 15 %. The hub takes a pass over its section's shear crossing at the least (1.9a, 2.6-17 µs):
-        // that still bounds the time of a touch under 0.2 µm, but no force that matters.
+        // that still stretches a touch under 0.07 µm, but no force that matters.
         [Test]
         public void ATouchCarvesNoMoreThanItsBladeHolds()
         {
