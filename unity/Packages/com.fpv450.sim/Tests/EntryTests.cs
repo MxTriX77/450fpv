@@ -424,8 +424,9 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // A lost blade holds nothing out of a face: with its hub 3 mm off asphalt, one blade gone and another just turning in, the rotor is turned out by
-        // the blade that is there. The root the lost one had, 8 mm wide, would be the deepest corner and turn it by an angle of its own.
+        // A lost blade holds nothing out of a face: with its hub 1 mm off asphalt (nothing yet holds a hub off a wall), one blade gone and another just
+        // turning in, the rotor is turned out by the blade that is there. The width the lost one had at its root would be the deepest corner,
+        // a quarter turn off its line, and turn it by an angle of its own.
         [Test]
         public void ALostBladeTurnsNoRotor()
         {
@@ -434,10 +435,10 @@ namespace Fpv450.Sim.Tests
             for (int side = -1; side <= 1; side += 2)
                 for (int n = 0; n <= 40; n++)
                 {
-                    var low = new Lowered("asphalt", Math.PI / 3 + side * (1.42 + 0.004 * n), 15); // blade 1 from 81 to 91 degrees off straight down
+                    var low = new Lowered("asphalt", Math.PI / 3 + side * (1.50 + 0.002 * n), 15); // blade 1 from 86 to 91 degrees off straight down
                     low.Rig.Core.Propulsion.Rotor(fl).Blade(side > 0 ? 0 : 2).Trim(0); // the one that would point into the face
                     low.Rig.Core.Propulsion.Rebuild(fl);
-                    low.Step(R + 0.001 - 0.003, 1, 15);
+                    low.Step(R + 0.001 - 0.001, 1, 15);
                     if (low.Stops.Count == 0) continue;
                     stops++;
                     deepest = Math.Max(deepest, Enumerable.Range(0, Blades).Where(b => b != (side > 0 ? 0 : 2)).Max(b => low.In(b).Corner));
