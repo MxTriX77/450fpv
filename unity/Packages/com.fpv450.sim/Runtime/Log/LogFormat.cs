@@ -1401,8 +1401,19 @@ namespace Fpv450.Sim.Log
         ///    angles' switch and the roots' mass are in the header's entry 60, and a log without it flew the helix; a drone.json with
         ///    model 126's blade flies 137 bit for bit. Every flight whose rotors turn moves: the flapping's hub moments (the tilt away from an
         ///    edgewise wind × 1.28 on the powered golden), and every strike, carve, wear and rest that reads the sheet.
+        /// 139: a blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7, on 138).
+        ///    A pass was counted where a blade crosses the azimuth of the face's nearest point; on a rotor whose blades come 5 ms apart or more
+        ///    (under 4,000 rpm on three) that left the others in the soil unmet, up to half a metre of fall at the rest speed. There a
+        ///    blade in soil now pays its pass step by step, for the soil it moves into (PropStrikes.Wade), the rotor for its own way and the
+        ///    body for its; one a hard face, or a softer one that is no soil, has come past by a station's span takes its pass where it stands
+        ///    (Stands), and a rotor stopped on a hard face is turned out of it (Aside); a blade at rest cuts its dent out of its rotor's
+        ///    groove, and one back at rest inside a face that is no soil, where it did not last rest, lies unloaded. A touch of a groove carves
+        ///    no more than the blade's solid holds, and a carve that stops short of a break, in any softer face, stays owed. A rotor a
+        ///    soil holds is one RotorJammed until it has run again, a blade's interval over the rest speed. Logged as ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
+        ///    without them, and both false fly model 138 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
+        ///    rest in one, any rotor is stopped on a hard face, or its tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
         /// </summary>
-        public const int ModelVersion = 138;
+        public const int ModelVersion = 139;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

@@ -387,10 +387,10 @@ namespace Fpv450.Sim.Tests
 
         public static TipResult TippedLanding(DroneSpec spec, FlightWorld world, Double3 at, RainLevel rain, SurfaceTable table, bool disarm,
             double lateral = 2.5, System.Action<FlightSetup, FlightCore> started = null, System.Action<FlightCore, StickSample> stepped = null,
-            bool tipSlide = true, bool rigidAcross = true, System.Func<ContactSpec, ContactSpec> edit = null, bool? airmode = null, bool flownEsc = true)
+            bool tipSlide = true, bool rigidAcross = true, System.Func<ContactSpec, ContactSpec> edit = null, bool? airmode = null, bool flownEsc = true, ulong seed = 0x450F)
         {
             double stand = SoilScenarios.Standing(spec);
-            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, table: table,
+            FlightSetup setup = CrosswindScenario.InTheAir(SoilScenarios.Setup(spec, world, at + new Double3(0, stand + 1, 0), rain, seed, table: table,
                 rigid: table == null)); // 1 m up
             // flownEsc false: model 124's ESC (w27-pilot-flight 1.6a's known-wrong switch), for a law or a known-wrong found on rotors
             // that a pass in the soil does not stop: the pilot's ESC catches or loses a jammed rotor by its clock (1.9e) and stops

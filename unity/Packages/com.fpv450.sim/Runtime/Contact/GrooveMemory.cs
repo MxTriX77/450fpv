@@ -20,6 +20,8 @@ namespace Fpv450.Sim.Contact
     /// - The lattice is a window of Side cells that follows the disc's cut by the least shift; what leaves it is forgotten, and so is
     ///   everything but the slot the disc stands in once it has turned past Lean from its frame's axis, where a new frame opens (a
     ///   column there would run along the disc's own plane).
+    /// - One blade alone (Sweep.Half, w27-pilot-flight 1.9d): a slow blade's sweep in a step, or a resting blade's dent, is the part of the
+    ///   same solid that blade covers, so what a blade presses in and what the passes carve are one hole.
     /// Only + − × ÷ √ and comparisons; no allocation after the constructor.
     /// </summary>
     public sealed class GrooveMemory
@@ -57,6 +59,12 @@ namespace Fpv450.Sim.Contact
             public Double3 Hub, Axis, Along, Dir, Point, Normal;
             public double Root, Span, Tip, Near, Far;
             public bool Inside;
+
+            /// <summary>One blade alone when Half is set: of the solid, what it covers going from Was to Blade (its unit directions in the disc's
+            /// plane, less than a quarter turn apart along Along's sense; the same for one that stands), each station Half its width across
+            /// the blade, in that plane, either side of its line (m).</summary>
+            public Double3 Blade, Was;
+            public double[] Half;
         }
 
         readonly double[] _cells = new double[Side * Side * Runs];
@@ -75,9 +83,13 @@ namespace Fpv450.Sim.Contact
         double _hu, _hv, _ha, _gu, _gv, _inv, _g, _w, _cu, _cv, _c0, _edge, _eu, _ev, _ea, _mid, _half, _far;
         bool _inside, _bounded;
         int _va, _vb, _ua, _ub;
+        double _boxU0, _boxU1, _boxV0, _boxV1; // one blade's reach in the frame (Box)
 
         /// <summary>True when the last Cut's soil lies apart from all that was cut before it: a new groove.</summary>
         public bool Apart { get; private set; }
+
+        /// <summary>Where the last Cut of one blade alone (Sweep.Half) found its soil: its centroid from the hub, m (world).</summary>
+        public Double3 Centre { get; private set; }
 
         /// <param name="stations">the blade sheet's stations</param>
         /// <param name="radius">the prop's radius, m: the window must hold its disc</param>
@@ -111,10 +123,12 @@ namespace Fpv450.Sim.Contact
                 {
                     Profile(was, _seen);
                     Scan(was, 1, false, out _, out _);
+                    _kept = true;
                 }
             }
             Profile(s, height);
             Scan(s, whole ? 1 : share, undoable, out volume, out moment);
+            if (s.Half != null) return; // one blade: the last whole solid is still cut where it was
             _kept = whole;
             if (!whole) return;
             for (int k = 0; k < _seen.Length; k++) _seen[k] = same ? DetMath.Max(_seen[k], height[k]) : height[k];
@@ -202,12 +216,19 @@ namespace Fpv450.Sim.Contact
             _eu = Double3.Dot(s.Dir, _along);
             _ev = Double3.Dot(s.Dir, _dir);
             _ea = Double3.Dot(s.Dir, _axis);
-            int first = (int)DetMath.Ceiling((_hv - _tip) / _cell - 0.5 - Set), last = (int)DetMath.Floor((_hv + _tip) / _cell - 0.5);
+            double v0 = _hv - _tip, v1 = _hv + _tip;
+            if (s.Half != null)
+            {
+                Box(s);
+                v0 = DetMath.Max(v0, _boxV0);
+                v1 = DetMath.Min(v1, _boxV1);
+            }
+            int first = (int)DetMath.Ceiling(v0 / _cell - 0.5 - Set), last = (int)DetMath.Floor(v1 / _cell - 0.5);
             _va = _ua = int.MaxValue;
             _vb = _ub = int.MinValue;
             for (int iv = first; iv <= last; iv++)
             {
-                bool some = Row(iv, out int ia, out int ib);
+                bool some = Row(iv, s.Half != null, out int ia, out int ib);
                 if (_va == int.MaxValue)
                 {
                     if (!some) continue;
@@ -223,9 +244,29 @@ namespace Fpv450.Sim.Contact
             return _va != int.MaxValue;
         }
 
+        // The rectangle in the frame about one blade's sweep: its line's two ends before and now, its widest station either side and the
+        // arc's bulge past the chord between them.
+        void Box(in Sweep s)
+        {
+            double wide = 0;
+            foreach (double x in s.Half) wide = DetMath.Max(wide, x);
+            double margin = wide + s.Tip * (1 - 0.5 * (s.Blade + s.Was).Length());
+            _boxU0 = _boxV0 = double.PositiveInfinity;
+            _boxU1 = _boxV1 = double.NegativeInfinity;
+            for (int k = 0; k < 4; k++)
+            {
+                Double3 e = (k < 2 ? s.Blade : s.Was) * ((k & 1) == 0 ? s.Root : s.Tip);
+                double u = _hu + Double3.Dot(e, _along), v = _hv + Double3.Dot(e, _dir);
+                _boxU0 = DetMath.Min(_boxU0, u - margin);
+                _boxU1 = DetMath.Max(_boxU1, u + margin);
+                _boxV0 = DetMath.Min(_boxV0, v - margin);
+                _boxV1 = DetMath.Max(_boxV1, v + margin);
+            }
+        }
+
         // A row's cells that can hold soil: inside the disc's reach, on the soil's side of where the disc's plane leaves the face. The
         // row's cells lie between v and v + Set·Cell along the meeting direction (Offset).
-        bool Row(int iv, out int ia, out int ib)
+        bool Row(int iv, bool alone, out int ia, out int ib)
         {
             ia = 0;
             ib = -1;
@@ -238,6 +279,11 @@ namespace Fpv450.Sim.Contact
                 if (_cu > Level) ua = DetMath.Max(ua, -soil / _cu);
                 else if (_cu < -Level) ub = DetMath.Min(ub, -soil / _cu);
                 else if (!(soil > 0)) return false;
+            }
+            if (alone)
+            {
+                ua = DetMath.Max(ua, _boxU0);
+                ub = DetMath.Min(ub, _boxU1);
             }
             if (!(ua <= ub)) return false;
             ia = (int)DetMath.Ceiling(ua / _cell - 0.5);
@@ -300,6 +346,16 @@ namespace Fpv450.Sim.Contact
             int last = h.Length - 1;
             bool bounded = _bounded, inside = _inside;
             bool wrote = false;
+            // One blade: across it (its motion's way) now and before, and the way it points between the two, in the frame.
+            bool alone = s.Half != null;
+            double nu = 0, nv = 0, na = 0, wu = 0, wv = 0, wa = 0, pu = 0, pv = 0, pa = 0, sumU = 0, sumV = 0, sumA = 0;
+            if (alone)
+            {
+                double sense = Double3.Dot(Double3.Cross(s.Axis, s.Dir), s.Along) < 0 ? -1 : 1;
+                InFrame(Double3.Cross(s.Axis, s.Blade) * sense, out nu, out nv, out na);
+                InFrame(Double3.Cross(s.Axis, s.Was) * sense, out wu, out wv, out wa);
+                InFrame(s.Blade + s.Was, out pu, out pv, out pa);
+            }
             for (int iv = _va; iv <= _vb; iv++)
             {
                 int ia = _from[iv - _va], ib = _to[iv - _va];
@@ -313,6 +369,11 @@ namespace Fpv450.Sim.Contact
                     int k = (int)((DetMath.Sqrt(r2) - root) * perSpan);
                     double hh = h[k < last ? k : last] * inv;
                     if (!(hh > 0)) continue;
+                    if (alone)
+                    {
+                        double half = s.Half[k < last ? k : last];
+                        if (!(du * nu + dv * nv + da * na < half) || !(du * wu + dv * wv + da * wa > -half) || !(du * pu + dv * pv + da * pa > 0)) continue;
+                    }
                     if (bounded)
                     {
                         // A face's far side, or a shape inside the rim: the circle between its two sides.
@@ -339,6 +400,12 @@ namespace Fpv450.Sim.Contact
                     }
                     volume += soil;
                     moment += soil * r2;
+                    if (alone)
+                    {
+                        sumU += soil * du;
+                        sumV += soil * dv;
+                        sumA += soil * da;
+                    }
                     if (undoable)
                     {
                         _undoAt[_undone] = at;
@@ -409,6 +476,7 @@ namespace Fpv450.Sim.Contact
                     wrote = true;
                 }
             }
+            if (alone && volume > 0) Centre = (_along * sumU + _dir * sumV + _axis * sumA) * (1 / volume);
             volume *= cell * cell;
             moment *= cell * cell;
             if (!wrote) return;
@@ -426,6 +494,13 @@ namespace Fpv450.Sim.Contact
             if (_ub > _uhi) _uhi = _ub;
             if (_va < _vlo) _vlo = _va;
             if (_vb > _vhi) _vhi = _vb;
+        }
+
+        void InFrame(Double3 x, out double u, out double v, out double a)
+        {
+            u = Double3.Dot(x, _along);
+            v = Double3.Dot(x, _dir);
+            a = Double3.Dot(x, _axis);
         }
 
         // The soil along a column from a to b (from the disc's plane, m), whose depth under the face is t + g·x at x, the face spread

@@ -506,6 +506,33 @@ namespace Fpv450.Sim.Contact
         public bool BladeRestSoil = true;
 
         /// <summary>
+        /// A blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7, PropStrikes.Wade and Stands): on a
+        /// rotor too slow for its passes to be counted where its blades cross the face's azimuth (PropStrikes.StandTime), a blade in soil pays
+        /// its pass step by step, for the soil it moves into, and one a hard or a non-soil face has come past by a station's span takes its
+        /// pass there; a rotor stopped on a hard face stands on it, turned out until its deepest blade is clear (PropStrikes.Aside); a rotor a soil
+        /// holds is logged jammed once a stay (Jams); what a blade at rest presses in is cut out of the rotor's groove, and a blade back at rest inside a rigid face it did not
+        /// last rest on lies unloaded (ContactModel.Returned). It acts with all it builds on (Enters). On for every flight; off only for the
+        /// known-wrong and the kept audits, where a braking rotor's blades went tens of millimetres into uncarved soil between two passes.
+        /// The header records it in its contacts entry, after BladeRestSoil; a log without it flew without it.
+        /// </summary>
+        public bool BladeEntry = true;
+
+        /// <summary>
+        /// The two ends of a carving pass (w27-pilot-flight 1.9d, PropStrikes.Carves and Pass), with Groove: a pass whose blade reaches less than a
+        /// lattice's cell past a soil's face carves no more soil than the blade's own solid holds there, and a carve in any softer face, soil
+        /// or timber, that stops the rotor short of breaking its blade stays a carve, the rest of its work owed: the blade stands in what it
+        /// carved, whatever that is. On for every flight; off only for the known-wrong and the
+        /// kept audits, where a touch of a micrometre carved a whole cell of soil at meganewtons and a held break left its groove
+        /// neither carved nor owed. The header records it last in its contacts entry; a log without it flew without it.
+        /// </summary>
+        public bool GrooveEnds = true;
+
+        /// <summary>Whether the entry rule acts: the switches' order. BladeEntry is read last, and only with the turning blade's laws it pays by
+        /// (BladeStrikes, surfaces.json, TipSlide, Groove) and the resting blade's it hands over to (BladeRest, BladeRestSoil) on, so each older
+        /// known-wrong flies as it did before the rule.</summary>
+        public bool Enters => BladeEntry && BladeStrikes && Surfaces != null && TipSlide && Groove && BladeRest && BladeRestSoil;
+
+        /// <summary>
         /// The motors' bells (p7f-damage 1.5, design 8, MotorBell): a contact on a motor's turning band slides on the bell's moving
         /// surface (its kinetic friction slows the rotor and pushes the drone), presses the magnets onto the stator past the gap,
         /// and dents the band's ring past its collapse load; a dent narrows the gap (Kt) and past it rubs and wears in. On for
