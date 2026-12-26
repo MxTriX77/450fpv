@@ -291,7 +291,7 @@ def test_primitives_form_a_union_and_soft_tops_are_held_to_5cm(k01_params, repo_
     assert [p.split(" at ")[0] for p in problems] == ["collision[1] sphere: near gaps/landable 30.000 mm"]
 
 
-def test_clipping_by_boxes_finds_the_same_maxima(k01_params):
+def test_clipping_by_boxes_finds_the_same_maxima(k01_params, monkeypatch):
     """p1-e01-trench: with clip_boxes, a cell partly inside other boxes is bounded by its parts outside them, clipped
     exactly, so the search stops early along a box's face running on under another; the maxima are the default
     search's within its precision (two boxes making a slab, the second's top 10 mm low)."""
@@ -303,11 +303,13 @@ def test_clipping_by_boxes_finds_the_same_maxima(k01_params):
         {"shape": "box", "center": [0.4, -0.105, 0.0], "size": [1.2, 0.19, 2.0], "rotation": [0.0, 0.0, 0.0, 1.0],
          "material": "masonry", "landable": False},
     ]
-    plain = audit.run(data, lod0)
-    clipped = audit.run(data, lod0, clip_boxes=True)
-    assert plain[0] == clipped[0] == []
-    assert [measured_mm(line) for line in clipped[1]] == pytest.approx([measured_mm(line) for line in plain[1]],
-                                                                       abs=audit.PRECISION_M * 1000)
+    with monkeypatch.context() as unclipped:
+        unclipped.setattr(audit._Covering, "boxes", lambda self, cell: [])
+        plain = audit.run(data, lod0)
+    for clipped in (audit.run(data, lod0), audit.run(data, lod0, clip_boxes=True)):
+        assert plain[0] == clipped[0] == []
+        assert [measured_mm(line) for line in clipped[1]] == pytest.approx([measured_mm(line) for line in plain[1]],
+                                                                           abs=audit.PRECISION_M * 1000)
     assert measured_mm(clipped[1][1]) == pytest.approx(10.0, abs=0.1)
 
 
