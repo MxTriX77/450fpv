@@ -36,7 +36,11 @@ namespace Fpv450.Sim.Tests
             readonly StepEvents _events = new StepEvents();
             readonly MassProperties _body;
 
-            public Bench(bool faceLatch, string shape, Quat attitude, params (Double3 Centre, Double3 Half)[] boxes)
+            public Bench(bool faceLatch, string shape, Quat attitude, params (Double3 Centre, Double3 Half)[] boxes) : this(faceLatch, shape, attitude, Origin, boxes)
+            {
+            }
+
+            public Bench(bool faceLatch, string shape, Quat attitude, Double3 start, params (Double3 Centre, Double3 Half)[] boxes)
             {
                 DroneSpec spec = RepositoryDrone.Spec();
                 MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong h);
@@ -55,7 +59,7 @@ namespace Fpv450.Sim.Tests
                 Shape = contacts.Shapes[index];
                 Model.Reuse(mass, new[] { index }, 1, new[] { Shape });
                 _body.Mass = mass;
-                S = new FlightState { Attitude = attitude, Position = Origin };
+                S = new FlightState { Attitude = attitude, Position = start };
                 Model.Sense(S, ref S, _events);
             }
 
@@ -233,42 +237,75 @@ namespace Fpv450.Sim.Tests
         // arm_fr_a's edge (a capsule of 3 mm, 18 kN/m out of the arm's plane and 310 kN/m in it), the drone tilted so that it slopes
         // 30° down to its outer end, over a steel block 2 m across: lowered until that end is 7 mm in the top (its core 4 mm in),
         // then carried 40 mm level, the way the end points, in steps of 1 mm. The end stays 7 mm in, so by hand the pair carries
-        // k·7 mm along the top's normal with k = 1/(cos²30°/18,000 + sin²30°/310,000) = 23,544 N/m: 164.8 N at every step. The
-        // known-wrong reads the capsule over the place it was latched at: 6 mm at once (the end's 4 mm of core by cos² 30°), then a
-        // point the end leaves behind, 0.43 mm higher with each millimetre. It loses the block after 14 mm and carries nothing from
-        // there, the end still 7 mm in.
+        // k·7 mm along the top's normal with k = 1/(cos²30°/18,000 + sin²30°/310,000) = 23,544 N/m: 164.8 N at every step. The same
+        // through a 2 mm plate, which the edge crosses (the end's core 2 mm past its far face), and the same set down there with no
+        // first touch, from its first step. The known-wrong reads the capsule over the place the plane was taken at: 6 mm at once
+        // (the end's 4 mm of core by cos² 30°), then a point the end leaves behind, 0.43 mm higher with each millimetre. It loses
+        // the block after 14 mm and carries nothing from there, the end still 7 mm in.
         [Test]
         public void ACapsulesLatchedPairIsReadWhereItIsDeepest()
         {
             const double tilt = Math.PI / 6, depth = 0.007;
-            double[] Slide(bool faceLatch, out double k)
+            double[] Slide(bool faceLatch, double thick, bool setDown, out double k)
             {
                 Double3 u = new Double3(1, 0, 1) * (1 / Math.Sqrt(2)), axis = new Double3(-1, 0, 1) * (1 / Math.Sqrt(2));
                 var q = new Quat(axis.X * Math.Sin(-tilt / 2), 0, axis.Z * Math.Sin(-tilt / 2), Math.Cos(tilt / 2));
                 DroneSpec spec = RepositoryDrone.Spec();
                 ContactShape arm = Array.Find(spec.BuildContacts(spec.Nominal, ContactScenarios.RepositoryMaterials(out ulong h), h).Shapes, x => x.Name == "arm_fr_a");
-                Double3 end = Origin + q.Rotate(arm.B);
+                Double3 end = Origin + q.Rotate(arm.B), pressed = Origin - Y * (0.010 + depth);
                 Assert.That(q.Rotate(arm.B - arm.A).Y / (arm.B - arm.A).Length(), Is.EqualTo(-0.5).Within(1e-12), "the premise: the edge slopes 30° down to its outer end");
                 double top = end.Y - arm.Radius - 0.010;
-                var bench = new Bench(faceLatch, "arm_fr_a", q, (new Double3(end.X, top - 0.25, end.Z), new Double3(1, 0.25, 1)));
+                var bench = new Bench(faceLatch, "arm_fr_a", q, setDown ? pressed : Origin, (new Double3(end.X, top - thick / 2, end.Z), new Double3(1, thick / 2, 1)));
                 Double3 n = q.InverseRotate(Y);
                 k = 1 / (n.Y * n.Y / arm.StiffnessUp + (1 - n.Y * n.Y) / arm.Stiffness);
                 int down = (int)Math.Round((0.010 + depth) * 1000);
-                for (int j = 1; j <= down; j++) bench.Step(Origin - Y * (0.001 * j));
+                for (int j = 1; !setDown && j <= down; j++) bench.Step(Origin - Y * (0.001 * j));
                 var along = new double[41];
-                for (int j = 0; j <= 40; j++) along[j] = Double3.Dot(bench.Step(Origin - Y * (0.010 + depth) + u * (0.001 * j)), Y);
+                for (int j = 0; j <= 40; j++) along[j] = Double3.Dot(bench.Step(pressed + u * (0.001 * j)), Y);
                 Assert.That(bench.Tunnels, Is.Zero);
                 return along;
             }
-            double[] right = Slide(true, out double stiffness), wrong = Slide(false, out _);
+            double[] right = Slide(true, 0.5, false, out double stiffness), wrong = Slide(false, 0.5, false, out _);
             double hand = stiffness * depth, most = 0;
-            foreach (double f in right) most = Math.Max(most, Math.Abs(f - hand));
+            foreach (double[] run in new[] { right, Slide(true, 0.002, false, out _), Slide(true, 0.5, true, out _), Slide(true, 0.002, true, out _) })
+                foreach (double f in run) most = Math.Max(most, Math.Abs(f - hand));
+            double down = Slide(false, 0.5, true, out _)[0];
             Print($"an arm's edge 30° down, its end 7 mm in a block and carried 40 mm on: {right[0]:F1} N at the start, {right[40]:F1} N at the end "
-                + $"(by hand {hand:F1} N on {stiffness:F0} N/m); read over its latch's place: {wrong[0]:F1} N, {wrong[6]:F1} N after 6 mm, {wrong[40]:F1} N at the end");
+                + $"(by hand {hand:F1} N on {stiffness:F0} N/m); read over its plane's place: {wrong[0]:F1} N, {wrong[6]:F1} N after 6 mm, {wrong[40]:F1} N at the end, "
+                + $"{down:F1} N set down there");
             Assert.That(stiffness, Is.EqualTo(23544).Within(1), "the premise: the edge's stiffness along the top's normal");
-            Assert.That(most, Is.LessThan(1e-9 * hand), "the end's 7 mm at every step");
+            Assert.That(most, Is.LessThan(1e-9 * hand), "the end's 7 mm at every step: on the block, through the plate, lowered or set down");
             Assert.That(wrong[0], Is.LessThan(0.9 * hand), "the known-wrong: read up the slope from the end it stands on");
             Assert.That(wrong[40], Is.Zero, "the known-wrong: nothing carries the end, 7 mm in the block");
+            Assert.That(down, Is.LessThan(0.9 * hand), "the known-wrong: set down there, read up the slope too");
+        }
+
+        // What the rule leaves alone: the can lowered onto the box's edge itself, its centre 5 mm past it (a first touch on the edge,
+        // its normal the edge's), lowered on to 11.8 mm of overlap and carried along +x until it is clear. Its core never was in the
+        // box, so it is the query's ordinary contact at every step: the forces with the rule and without are the same, to the bit.
+        [Test]
+        public void AFirstTouchOnAnEdgeIsAnOrdinaryContactStill()
+        {
+            Double3[] Touch(bool faceLatch)
+            {
+                (Double3 centre, Double3 half) = Box(0.2, "motor_fr", out Double3 start);
+                var bench = new Bench(faceLatch, "motor_fr", Quat.Identity, (centre - X * (In + 0.005), half));
+                var forces = new Double3[40];
+                int k = 0;
+                for (int j = 1; j <= 24; j++) forces[k++] = bench.Step(start - Y * (0.001 * j));
+                for (int j = 1; j <= 16; j++) forces[k++] = bench.Step(start - Y * 0.024 + X * (0.001 * j));
+                Assert.That((bench.Tunnels, bench.Breaks), Is.EqualTo((0, 1)));
+                return forces;
+            }
+            Double3[] right = Touch(true), wrong = Touch(false);
+            double most = 0;
+            for (int j = 0; j < right.Length; j++)
+            {
+                most = Math.Max(most, right[j].Length());
+                Assert.That((right[j].X, right[j].Y, right[j].Z), Is.EqualTo((wrong[j].X, wrong[j].Y, wrong[j].Z)), $"step {j}");
+            }
+            Print($"a can lowered onto an edge and carried off it: {most:F1} N at most, the same with the rule and without");
+            Assert.That(most, Is.GreaterThan(100), "the premise: the edge bears the can");
         }
 
         // ---- The law on made states, by hand ------------------------------------------------------------------------------
