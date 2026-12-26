@@ -368,6 +368,32 @@ namespace Fpv450.Sim.Tests
             Assert.That(stops, Is.GreaterThan(200));
         }
 
+        // A rotor faster than the rule's 4,000 rpm that one pass stops stands on the face too, its corner at it: the pass is the line's, which sets the
+        // blade back by its line and leaves that corner in. It takes blades broken short, light and stiff enough to be crushed and not to break: 35 of
+        // 995 stops in 60 hard hits and 120 grazes, from 4,000 to 17,600 rpm.
+        [Test]
+        public void AFastRotorAHardFaceStopsStandsOnIt()
+        {
+            int stops = 0;
+            double deepest = 0;
+            foreach (double left in new[] { 0.34, 0.5, 0.65, 0.85 })
+                foreach (double omega in new[] { 430.0, 500, 600 })
+                    foreach (double bite in new[] { 0.002, 0.004, 0.008 })
+                        for (int n = 0; n < 16; n++)
+                        {
+                            var low = new Lowered("asphalt", 2 * Math.PI / Blades * n / 16, omega);
+                            for (int b = 0; b < Blades; b++) low.Rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(left);
+                            low.Rig.Core.Propulsion.Rebuild(fl);
+                            low.Step(R - left * R + 0.001 + bite, 2, omega);
+                            if (low.Stops.Count == 0 || low.Stops[0].Next > -0.001) continue;
+                            stops++;
+                            deepest = Math.Max(deepest, low.Stops[0].Corner);
+                        }
+            TestContext.Out.WriteLine($"{stops} stopped by one pass, the corner at most {deepest * 1e3:F2} mm in");
+            Assert.That(stops, Is.GreaterThan(5), "the premise: fast rotors one pass stops");
+            Assert.That(deepest, Is.LessThan(1e-4));
+        }
+
         // Too low for one blade to come out without another going in, a stopped rotor is wedged and shares the face between two tips: three blades of
         // 51 mm with the hub h over the face stand no better than L·cos 60° − h deep, both at 60°, and so no deeper. Turned out by its
         // deepest blade alone, the other is swung in.
