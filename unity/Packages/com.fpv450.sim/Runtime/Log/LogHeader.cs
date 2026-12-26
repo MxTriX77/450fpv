@@ -1280,7 +1280,7 @@ namespace Fpv450.Sim.Log
                 // w27-pilot-flight 1.9b: a soil's stones' own law. No format change: an
                 // entry that ends before it is a log whose stones sat at the carve's centroid.
                 e.Write(c.StoneLaw);
-                // w27-pilot-flight 1.9d (model 137): a blade meets a face that comes to it, and a groove's pass ends as it is. The entry's
+                // w27-pilot-flight 1.9d (model 138): a blade meets a face that comes to it, and a groove's pass ends as it is. The entry's
                 // last fields, and no format change: an entry that ends before one is a log that flew without it.
                 e.Write(c.BladeEntry);
                 e.Write(c.GrooveEnds);
