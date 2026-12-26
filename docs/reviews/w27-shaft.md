@@ -67,7 +67,7 @@ It is continuous at both seams, 4τ/T for a short pulse (the impulse alone) and 
 
 **The hub's damping (*assumed*): about 2 % of critical or more,** a rotor in greased bearings on a bolted mount. The law takes each pass alone, as if the ring of the last one had died. The response itself needs no damping, but this does: passes on one corner come a median 3 ms apart, 6 % of them within 1 ms.
 
-- **It is the one assumption that errs away from the damage.** On the pass trains of 100 hard hits, with the phases drawn at random, these passes would go over the yield only with the ring's help (*derived*, 13,319 passes; the review's own count beside it):
+- **It errs away from the damage,** as only the boss's sleeve does beside it (section 1). On the pass trains of 100 hard hits, with the phases drawn at random, these passes would go over the yield only with the ring's help (*derived*, 13,319 passes; the review's own count beside it):
 
 | Damping | 0 | 1 % | 2 % | 5 % |
 |---|---|---|---|---|
