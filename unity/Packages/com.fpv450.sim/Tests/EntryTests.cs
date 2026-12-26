@@ -337,6 +337,7 @@ namespace Fpv450.Sim.Tests
         [TestCase("asphalt", 200, 2, 60)]
         [TestCase("asphalt", 100, 2, 60)]
         [TestCase("asphalt", 50, 2, 40)]
+        [TestCase("asphalt", 400, 4, 40)]
         [TestCase("asphalt", 200, 4, 40)]
         [TestCase("asphalt", 50, 4, 40)]
         [TestCase("asphalt", 100, 0.2, 40)]
