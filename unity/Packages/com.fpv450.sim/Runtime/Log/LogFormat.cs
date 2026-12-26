@@ -1376,7 +1376,17 @@ namespace Fpv450.Sim.Log
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
         ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
         ///    134 did.
-        /// 137: a blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7, on 135; provisional until it lands).
+        /// 136: a wall folds, breaks or crushes back a blade it stops, and pushes the drone by what that took from the rotor (w27-pilot-flight
+        ///    1.9c, docs/reviews/w27-strikes.md section 3, on 135). A blade flaps over a hard face past its tip only while its tip's force is
+        ///    under the one that breaks a station flatwise; past that the face's push along it grows its bow by e^G over the pass and
+        ///    folds it past G 4, it breaks where the face's force passes a section's strength, it rides over a bite too shallow for
+        ///    either, or it is crushed back with its friction paid on the section under crush. To 135 it flapped however far that swung
+        ///    it, and a wall met edge-on chipped a station off a pass. The face's drag is the rotor's lost momentum over the radius its
+        ///    force acts at, never inside the blade's root, its push at most the one whose friction is that momentum, and the drone gets no moment about the
+        ///    rotor's axis: to 135 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
+        ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 135 bit for bit.
+        ///    A flight whose blades meet no hard face past their tips steps as 135 did.
+        /// 137: a blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7, on 136; provisional until it lands).
         ///    A pass was counted where a blade crosses the azimuth of the face's nearest point; on a rotor whose blades come 5 ms apart or more
         ///    (under 4,000 rpm on three) that left the others in the soil unmet, up to half a metre of fall at the rest speed. There a
         ///    blade in soil now pays its pass step by step, for the soil it moves into (PropStrikes.Wade), the rotor for its own way and the
@@ -1385,7 +1395,7 @@ namespace Fpv450.Sim.Log
         ///    groove, and one back at rest inside a face that is no soil, where it did not last rest, lies unloaded. A touch of a groove carves
         ///    no more than the blade's solid holds, and a carve that stops short of a break, in any softer face, stays owed. Logged as
         ///    ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
-        ///    without them, and both false fly model 135 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
+        ///    without them, and both false fly model 136 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
         ///    rest in one, or any rotor's tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
         /// </summary>
         public const int ModelVersion = 137;

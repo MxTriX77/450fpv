@@ -20,14 +20,23 @@ namespace Fpv450.Sim.Contact
     ///   surface (asphalt, a concrete slab) is a face by its own hardness. Without surfaces.json the ground and the soil, a thin
     ///   compliant row (no crush strength: p7a's elements and p7d's fabric and mesh), and a material the table lacks take no
     ///   blade damage here: the pass is logged (Glance) and does no work.
-    /// - A hard face past the tip: the blade either bends flatwise over it, k_f·p·cot β (p its tip's depth past the face along
-    ///   n, k_f = K_β/R² the rotating flap stiffness, K_β = I_b·(ω₀² + (K_s − 1)·Ω²) as the flapping's), or crushes back to it,
-    ///   σ_c·A(r_m); the smaller wins (assumed: the path of least resistance).
-    ///   - Crush: the blade beyond r_m is crushed back to it, work σ_c·V plus the friction μ·F_n over the tip's slide r_tip·α
-    ///     (cos α = r_m/r_tip, DetMath.Acos), F_n = σ_c·A(r_m) on the hub along n for t_c = α/ω (the step's at most: a slowly
-    ///     turning blade presses the face only for the step it is in). The face's force on the blade
-    ///     (F_n along n and μ·F_n against its slide) bends every inner station, M = F·(r_m − x·R): the first station inward whose
-    ///     moment passes its edgewise or flatwise strength breaks instead, its work the fracture G_c·A(x).
+    /// - A hard face past the tip: the blade bends flatwise over it, by k_f·p/sin β at its tip (p its tip's depth past the face along
+    ///   n, k_f = K_β/R² the rotating flap stiffness, K_β = I_b·(ω₀² + (K_s − 1)·Ω²) as the flapping's), while that is under both the
+    ///   force that breaks a station flatwise (Flaps) and the face's crush of its section there, σ_c·A(r_m); else the face stops it
+    ///   (ContactSpec.WallFold, w27-pilot-flight 1.9c; without it the smaller of the two wins, whatever the swing).
+    ///   - Stopped: the face pushes it along n with up to F = σ_c·A(r_m), rising from nothing over the pass's half-arc α (cos α =
+    ///     r_m/r_tip, DetMath.Acos), τ = α/ω, and drags it with μ·F.
+    ///     - The fold: that push along the span, less the blade's own pull past the face, grows the blade's bow by e^G over the pass, G =
+    ///       P·τ/(4·√(EI·ρA)) (pulse buckling); past ContactSpec.FoldGrowth it folds at the share √(FoldGrowth/G) of the pass, under the
+    ///       force it had reached then.
+    ///     - The break: that force (F_n along n and μ·F_n against its slide) bends every inner station, M = F·(r_m − x·R): the first station
+    ///       inward whose moment passes its edgewise or flatwise strength breaks there. A blade that folds and holds everywhere snaps
+    ///       half a wave inside the face, π·√(2EI/P). Either way the work is the fracture G_c·A(x) and the friction of the push until
+    ///       then, at most what winds the blade up to its strength (Wound); that push is the drone's along n.
+    ///     - The ride: a shallow bite the blade takes in its own length, shortening by it under less than its crush (Shortening), or bowing
+    ///       under a push too short to do the fracture's work, slides by whole: the push's friction over the whole arc, at most Wound's.
+    ///     - The crush: a blade that neither folds nor breaks nor rides is crushed back to the face, work σ_c·V plus the friction paid on the
+    ///       section under crush as it runs from the tip to r_m (Rubbed).
     ///   - Bend: an elastic slap at the blade's flatwise speed u_n/sin β against the tip's flap stiffness and modal mass, F =
     ///     u·√(k_f·m_tip) (m_tip = I_b/R²), capped by the tip's local crush σ_c·c·w (w SlapWidth); its moment from the tip breaks a
     ///     section past M_f, or past the proportional limit leaves a flap set (M − M_p)/k_p there; then the blade slides over the
@@ -68,7 +77,10 @@ namespace Fpv450.Sim.Contact
     /// - The body takes the rotor's lost angular momentum ΔL = J·(ω − ω') as the reaction −s·ΔL about its axis (s Propulsion's
     ///   reaction sign), the face's tangential impulse ΔL/r_c at the meeting point against the blade's motion, and the face's
     ///   push: along n for a hard face (F_n·t_c), along the axis for a carve (the tangential impulse × cot θ: the pitched face's
-    ///   pressure). A broken piece leaves with its own momentum: the rotor's J falls by its share at the next step
+    ///   pressure). At a hard face past the tip (ContactSpec.StrikeLever, w27-pilot-flight 1.9c) r_c is where the face's force is: r_m for a
+    ///   blade it stops, never inside the root, and r_tip for one that slides over it; its push is held to the one whose friction at r_c
+    ///   is ΔL, and the reaction is what leaves the body no moment about the rotor's axis. A broken piece leaves with its own
+    ///   momentum: the rotor's J falls by its share at the next step
     ///   (Propulsion.Rebuild) and its speed does not, so its kinetic energy is not taken twice.
     /// - The step's strikes go to FlightState.BladeStrikes (kind Shape) and the log (BladeStrike, BladeDamaged, RotorJammed);
     ///   the damaged rotors are rebuilt, so their coefficients change from the next step.
@@ -163,14 +175,15 @@ namespace Fpv450.Sim.Contact
         /// blade); for a carve, the body's velocity at its centroid and the blade's direction of motion (world), its speed
         /// through the face over its own (Ratio) and its attack there (rad), and in soil the stones it was expected to meet, λ;
         /// Stone for a stone the pass met (Radius where, Exit its diameter); in a groove, the soil carved (Volume, m³) and its strength
-        /// over the table's (Strength); LoadTime the seconds its load on the blade acts for (Breaks; +∞ held); Wade for a slow blade's step in
-        /// soil (its Work the soil's, Used what the rotor paid).</summary>
+        /// over the table's (Strength); LoadTime the seconds its load on the blade acts for (Breaks; +∞ held); Growth G where a wall
+        /// stopped the blade: its push along the span grows the blade's bow e^G times (past ContactSpec.FoldGrowth it folds; 0 elsewhere);
+        /// Wade for a slow blade's step in soil (its Work the soil's, Used what the rotor paid).</summary>
         public struct PassRecord
         {
             public int Corner, Blade;
             public StrikeMode Mode;
             public double Radius, Exit, Work, Used, SpeedBefore, SpeedAfter, Inertia, TipBefore, TipAfter, SpeedIn, Tilt;
-            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength, LoadTime;
+            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength, LoadTime, Growth;
             public int Station;
             public bool Jammed, Grind, Stone, Wade;
             public Double3 Impulse, Point, Normal, Reaction, Body, Motion;
@@ -617,6 +630,8 @@ namespace Fpv450.Sim.Contact
             int broke = -1, set = -1;
             double phi = 0, wear = 0;
             bool crushPast = false; // a crush back to a face past the tip: its push acts over α, every other pass's over 2α
+            bool lever = _spec.StrikeLever && hard && !inside; // the face pushes by what the pass takes from the rotor (the impulses, below)
+            double crushed = double.NaN, risen = 0; // a blade a wall stops: the work to crush it back to the face, J; the force its push rose to, N
             // A face past the tip (design 11's addendum): the slab's depth past it at the hub along n, d0 (−r_m·sin γ while the hub's
             // slab is clear of it, BladeCut's depth once it is in), and its in-plane slope sin γ along the meeting's direction: the
             // slab is past the face beyond the chord x_m = −d0/sin γ (r_m; −∞ for a face parallel to the disc, clamped at the far rim).
@@ -778,6 +793,7 @@ namespace Fpv450.Sim.Contact
             else if (!inside)
             {
                 // A hard face past the tip: bend over it or crush back to it.
+                if (lever && !(_b.Stations[0] < tip)) return false; // broken at its root the blade is lost (BladeLost): the hub meets it, not a blade
                 alpha = faces ? Half(rm, d0, slope, rtip) : DetMath.Acos(rm / rtip);
                 DetMath.SinCos(alpha, out double sa, out double ca);
                 double along = slope, tilt = rec.Tilt, depth = faces && !(rm > 0) ? d0 + rtip * along : (rtip - rm) * along;
@@ -794,10 +810,12 @@ namespace Fpv450.Sim.Contact
                 rec.BendForce = fbend;
                 Double3 entry = motion * ca + dir * sa;
                 rec.SpeedIn = DetMath.Max(0, -Double3.Dot(nrm, entry * (omega * rtip) + at));
-                if (fbend < fcrush)
+                bool wall = _spec.WallFold;
+                if (fbend < fcrush && (!wall || Flaps(blade, f, rtip, fbend, fbend / kf)))
                 {
                     // Bend: the slap, then the slide and its wear.
                     mode = StrikeMode.Wear;
+                    if (lever) rc = rtip;
                     int kt = Station(DetMath.Max(rin, rtip - 1e-9) / R);
                     // The slap rises over a quarter of the tip's flap period, π/(2·√(k_f/m_tip)).
                     rec.LoadTime = Pi / (2 * DetMath.Sqrt(kf / mtip));
@@ -835,23 +853,81 @@ namespace Fpv450.Sim.Contact
                     // Crush back to the face; the face's force on the blade breaks a section first where it can.
                     mode = StrikeMode.Crush;
                     crushPast = true;
-                    double slide = rtip * alpha;
-                    work = pressed * Volume(blade, rin, rtip) + mu * fcrush * slide;
-                    rec.Friction = mu * fcrush * slide;
-                    pushN = fcrush * Contact(alpha, omega);
+                    if (lever) rc = rin;
+                    double slide = rtip * alpha, acts = 1; // the share of the pass the face's push acts for
+                    int fold = -1;
+                    bool rides = false; // it gives way along its span and slides by whole
+                    if (!wall)
+                    {
+                        rec.Friction = mu * fcrush * slide;
+                        pushN = fcrush * Contact(alpha, omega);
+                    }
+                    else
+                    {
+                        // The section under crush runs back from the tip to the face as the blade turns in, and its friction is paid on it.
+                        rec.Friction = mu * Rubbed(blade, pressed, rin, rtip, rm, d0, slope, out double turned);
+                        pushN = turned / omega;
+                        // A shallow bite the blade takes in its own length: it shortens by it under less than its section's crush.
+                        double bite = rtip - rin, give = bite / (Shortening(blade, rin) * slope);
+                        rides = give < fcrush;
+                        if (rides) fcrush = give;
+                        // The fold: the push along the span rises from nothing as the tip enters, less the pull of the blade past the face,
+                        // and grows the blade's bow e^G times over the pass, G = P·τ/(4·√(EI·ρA)).
+                        double chi = blade.ChordShare[km], stiff = _stiff[km] * chi * _span * R, span = fcrush * slope - omega * omega * Pull(blade, km);
+                        rec.Growth = span > 0 ? span * rec.LoadTime / (4 * DetMath.Sqrt(stiff * _b.Density * _area[km] * chi)) : 0;
+                        if (rec.Growth > _spec.FoldGrowth)
+                        {
+                            // It folds at that share e of the pass, under the force it had reached, and snaps half a wave inside the face. It
+                            // holds no more than that force over the rest of the bite p: a push whose whole work, F·p·(1 − (1 − e)³)/3, falls
+                            // short of the fracture's only bows it.
+                            acts = DetMath.Sqrt(_spec.FoldGrowth / rec.Growth);
+                            double half = Pi * DetMath.Sqrt(2 * stiff / (span * acts)), left = 1 - acts;
+                            fold = km;
+                            while (fold > 0 && !(_b.Stations[fold] * R < rin - half)) fold--;
+                            rides = fcrush * slope * bite * (1 - left * left * left) / 3 < _b.FractureEnergy * f * _area[fold] * blade.ChordShare[fold];
+                            if (rides) fold = -1;
+                            rec.LoadTime *= acts;
+                        }
+                    }
+                    crushed = work = pressed * Volume(blade, rin, rtip) + rec.Friction;
+                    double reached = fcrush * acts;
                     Double3 across = motion - nrm * Double3.Dot(nrm, motion);
                     double al = across.Length();
-                    Double3 force = nrm * fcrush - (al > 0 ? across * (mu * fcrush / al) : default);
-                    rec.PeakForce = fcrush;
+                    Double3 force = nrm * reached - (al > 0 ? across * (mu * reached / al) : default);
+                    rec.PeakForce = reached;
                     broke = Breaks(blade, f, rin, rin, DetMath.Abs(Double3.Dot(force, motion)), DetMath.Abs(Double3.Dot(force, axis)), rec.LoadTime,
                         out rec.PeakMoment, out rec.Margin);
+                    if (broke >= 0 && wall) acts /= rec.Margin; // the force its section failed at came sooner
+                    if (broke < 0) broke = fold;
                     if (broke >= 0)
                     {
                         mode = StrikeMode.Break;
                         newTip = _b.Stations[broke];
                         work = _b.FractureEnergy * f * _area[broke] * blade.ChordShare[broke];
+                        if (wall)
+                        {
+                            // Until then its end rubs along the face: the push of a force rising in time, its friction at r_in paid by the rotor
+                            // up to what winds the blade up to its strength (Wound), where it lets go.
+                            double rub = 0.5 * mu * fcrush * rin * alpha, most = Wound(blade, f * Rate(rec.LoadTime), rin);
+                            if (rub * acts * acts > most) acts = DetMath.Sqrt(most / rub);
+                            pushN = 0.5 * fcrush * acts * acts * alpha / omega;
+                            rec.Friction = rub * acts * acts;
+                            work += rec.Friction;
+                        }
+                    }
+                    else if (rides)
+                    {
+                        // It slides by on its end, pushed in and let out again over the whole arc 2α, at the force it had reached: its friction, up
+                        // to what winds it up, and its wear.
+                        mode = StrikeMode.Wear;
+                        double turn = fcrush * acts * (2 - acts) * alpha, most = Wound(blade, f * Rate(rec.LoadTime), rin);
+                        if (mu * rin * turn > most) turn = most / (mu * rin);
+                        pushN = turn / omega;
+                        rec.Friction = work = mu * rin * turn;
+                        rec.Wear = wear = _spec.WearCoefficient * rin * turn / _b.Hardness;
                     }
                     else newTip = rin / R;
+                    if (wall) risen = fcrush * acts;
                 }
             }
             else
@@ -894,10 +970,11 @@ namespace Fpv450.Sim.Contact
                 if (mode == StrikeMode.Crush && !(hard && inside)) newTip = tip - share * (tip - newTip);
                 if (mode == StrikeMode.Break)
                 {
-                    // Short of the fracture's work the section holds: the blade presses the face, crushing that share of its depth; in a
-                    // carve it stands in what it carved, the rest of it owed as any stopped carve's (GrooveEnds).
+                    // Short of the fracture's work the section holds: the blade presses the face, crushing that share of its depth (of a wall's
+                    // that stopped it, the share of the work to crush it back); in a carve it stands in what it carved, the rest of it owed as
+                    // any stopped carve's (GrooveEnds).
                     mode = _ends && !hard ? StrikeMode.Carve : StrikeMode.Crush;
-                    newTip = hard && !inside ? tip - share * (tip - rin / R) : tip;
+                    newTip = hard && !inside ? tip - (crushPast && _spec.WallFold ? DetMath.Min(1, energy / crushed) : share) * (tip - rin / R) : tip;
                     broke = -1;
                 }
                 if (hard && inside)
@@ -939,12 +1016,22 @@ namespace Fpv450.Sim.Contact
                 DetMath.SinCos(alpha, out double sk, out _);
                 kappa = sk / alpha;
             }
-            double lost = J * (omega - after), tangential = rc > 0 ? lost * kappa / rc : 0;
-            Double3 external = motion * -tangential + nrm * (pushN * share)
+            double lost = J * (omega - after), tangential = rc > 0 ? lost * kappa / rc : 0, push = pushN * share;
+            Double3 where = m.Point;
+            if (lever)
+            {
+                // The rotor drives its blade into a hard face: the push along n is one whose friction, μ·push at r_c, the rotor's lost momentum
+                // pays for. A blade sliding over the face has it at its tip, sin α/α of r_tip out along the meeting on the arc's mean.
+                if (mu * push * rc > lost) push = lost / (mu * rc);
+                if (!crushPast) where = where + dir * (rtip * kappa - rm);
+            }
+            Double3 external = motion * -tangential + nrm * push
                 + axis * (double.IsNaN(cot) ? axial * share : tangential * cot);
             Double3 reaction = new Double3(0, -s * lost, 0);
+            // The shaft's bearing passes the body no moment about its axis: whatever the impulse has there turned the rotor.
+            if (lever) reaction = new Double3(0, -Double3.Cross(now.Attitude.InverseRotate(where - hub), now.Attitude.InverseRotate(external)).Y, 0);
             impulse = impulse + external;
-            angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(m.Point - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
+            angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(where - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
             now.RotorSpeed[c] = after;
             if (jam && !standing)
                 Hold(ref now, c, b, mode == StrikeMode.Carve ? psi - alpha + alpha * share
@@ -1006,13 +1093,14 @@ namespace Fpv450.Sim.Contact
             // pass's peak force (a break's at the force its section failed at, the peak over its margin), along the span at most the blade's column
             // (MotorShaft.ColumnLoad) and across it at most what turns the rotor, its lost angular momentum over the contact time
             // and its motor's stalled drive, over the radius.
+            // A wall that stops a blade (ContactSpec.WallFold) loads the hub with the force its push rose to, for the time that gives the push.
             MotorShaft shafts = _contacts.Shafts;
             if (shafts != null && omega > 0)
             {
                 FlightEvent cause = new FlightEvent { Object = obj, Shape = shape, Material = material, Surface = surface, Point = m.Point };
-                double peak = broke >= 0 && rec.Margin > 1 ? rec.PeakForce / rec.Margin : rec.PeakForce, crossing = _spec.StrikeReach ? _shearEdge[Station(rc / R)] : 0;
-                shafts.Strike(c, now.Attitude.InverseRotate(m.Point - now.Position), now.Attitude.InverseRotate(external),
-                    DetMath.Max(Contact(crushPast ? alpha : 2 * alpha, omega), crossing), peak, DetMath.Abs(lost), Wrap(psi - TwoPi * b / _blades), omega, events, cause);
+                double peak = risen > 0 ? risen : broke >= 0 && rec.Margin > 1 ? rec.PeakForce / rec.Margin : rec.PeakForce, crossing = _spec.StrikeReach ? _shearEdge[Station(rc / R)] : 0;
+                shafts.Strike(c, now.Attitude.InverseRotate(where - now.Position), now.Attitude.InverseRotate(external),
+                    DetMath.Max(risen > 0 ? push / risen : Contact(crushPast ? alpha : 2 * alpha, omega), crossing), peak, DetMath.Abs(lost), Wrap(psi - TwoPi * b / _blades), omega, events, cause);
             }
             Slot(ref now, c, b, material, used, external.Length(), rin);
             Last = rec;
@@ -1546,9 +1634,10 @@ namespace Fpv450.Sim.Contact
             out Double3 normal)
         {
             BladeState blade = _propulsion.Rotor(c).Blade(b);
+            normal = default;
+            if (!(blade.TipRadius > _b.Stations[0])) return 0; // lost
             Heights(blade);
             double left = blade.TipRadius * _radius, half = width * _halves[Station(blade.TipRadius)] / left, deep = 0;
-            normal = default;
             for (int s = -width; s <= width; s += 2)
             {
                 Double3 dir = Radial(attitude, angle + TwoPi * b / _blades + s * half, c);
@@ -2393,6 +2482,65 @@ namespace Fpv450.Sim.Contact
                 moment = DetMath.Max(be, bf);
             }
             return -1;
+        }
+
+        // Whether a blade can flap over a face: the force at its tip that swings it clear is under the one that breaks a station flatwise
+        // (at the sheet's strength), and it swings no farther than the blade is long past its root.
+        bool Flaps(BladeState blade, double f, double rtip, double force, double swing) =>
+            swing < rtip - (_b.Stations[0] - 0.5 * _span) * _radius
+            && Breaks(blade, f, _b.Stations[Station(rtip / _radius)] * _radius, rtip, 0, force, Steady, out _, out _) < 0;
+
+        // The blade's first moment of mass from station from out to its tip, kg·m: its pull there at 1 rad/s.
+        double Pull(BladeState blade, int from)
+        {
+            double sum = 0;
+            for (int k = from; k < _stations; k++) sum += _mass[k] * blade.ChordShare[k] * blade.Inside(_b.Stations[k], _span) * _b.Stations[k] * _radius;
+            return sum;
+        }
+
+        // A blade crushed back from r2 to r1 (m) under the pressure p as it turns into a face past its tip: the friction's work over μ,
+        // Σ p·A·r·Δφ over its stations, Δφ the turn in which the face runs across each (Half), and turned Σ p·A·Δφ, the push's impulse at 1 rad/s.
+        double Rubbed(BladeState blade, double p, double r1, double r2, double rm, double d0, double slope, out double turned)
+        {
+            double sum = turned = 0;
+            for (int k = 0; k < _stations; k++)
+            {
+                double a = (_b.Stations[k] - 0.5 * _span) * _radius, lo = DetMath.Max(a, r1), hi = DetMath.Min(a + _span * _radius, r2);
+                if (!(hi > lo)) continue;
+                double push = p * _area[k] * blade.ChordShare[k] * DetMath.Abs(Half(rm, d0, slope, hi) - Half(rm, d0, slope, lo));
+                turned += push;
+                sum += push * 0.5 * (lo + hi);
+            }
+            return sum;
+        }
+
+        // A blade's shortening under a push of 1 N along its span at rc (m/N): Σ dx/EA from its root out.
+        double Shortening(BladeState blade, double rc)
+        {
+            double sum = 0;
+            for (int k = 0; k < _stations; k++)
+            {
+                double a = (_b.Stations[k] - 0.5 * _span) * _radius, dx = DetMath.Min(a + _span * _radius, rc) - a;
+                if (dx > 0) sum += dx / (_b.FlexuralModulus * _area[k] * blade.ChordShare[k]);
+            }
+            return sum;
+        }
+
+        // The most bending energy a blade of strength f holds under a drag at rc (J): ½·F²·Σ x²·dx/EI edgewise, F the drag that breaks its
+        // first station and x each station's arm.
+        double Wound(BladeState blade, double f, double rc)
+        {
+            double most = double.PositiveInfinity, give = 0;
+            for (int k = 0; k < _stations; k++)
+            {
+                double arm = rc - _b.Stations[k] * _radius, chi = blade.ChordShare[k];
+                if (!(arm > 0)) break;
+                if (!(chi > 0)) return 0;
+                most = DetMath.Min(most, _edge[k] * f * chi * chi / arm);
+                // EI = M_e·E·c/(2·σ_f), the edgewise section's by its strength's moment.
+                give += arm * arm * 2 * _b.FlexuralStrength * _span * _radius / (_edge[k] * _b.FlexuralModulus * _b.Chord[k] * chi * chi * chi);
+            }
+            return give > 0 ? 0.5 * most * most * give : 0;
         }
 
         // The station whose flatwise moment under a force at rtip is the largest share of its strength; its moment and its
