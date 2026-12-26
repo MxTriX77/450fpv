@@ -1589,29 +1589,26 @@ namespace Fpv450.Sim.Contact
             if (now.RotorSpeed[c] > 0 || _pending[c].Active || !Face(obj, material, surface, out MaterialRow row) || !(row.Hardness > _b.Hardness)) return;
             double at = now.RotorAngle[c], most = 0;
             int b = -1;
-            bool corner = false; // the deepest tip, or with every tip out the deepest corner
             Double3 n = default;
-            for (int width = 0; width < 2 && b < 0; width++)
-                for (int j = 0; j < _blades; j++)
-                {
-                    double p = Into(d, c, j, width, now.Attitude, at, g, chain, hub, axis, out Double3 face);
-                    if (!(p > most)) continue;
-                    most = p;
-                    b = j;
-                    n = face;
-                    corner = width > 0;
-                }
+            for (int j = 0; j < _blades; j++)
+            {
+                double p = Into(d, c, j, 1, now.Attitude, at, g, chain, hub, axis, out Double3 face);
+                if (!(p > most)) continue;
+                most = p;
+                b = j;
+                n = face;
+            }
             if (b < 0) return;
-            // Its line stands a from the bottom and its deeper corner, reach from the axis and off its line by the angle half, |a − half|. The one of
-            // them that lies most past the face's plane gives the plane's height from the hub, and that corner is level with it at
-            // acos(height/reach) from the bottom, its line half further. (A stub that stands straight down may have its tip alone in.)
+            // Its line stands a from the bottom and its deeper corner, reach from the axis and off its line by the angle half, |a − half|, most past the
+            // face's plane: that gives the plane's height from the hub, and the corner is level with it at acos(height/reach) from the
+            // bottom, its line half further.
             Double3 dir = Radial(now.Attitude, at + TwoPi * b / _blades, c);
             BladeState blade = _propulsion.Rotor(c).Blade(b);
             Heights(blade);
             double left = blade.TipRadius * _radius, wide = _halves[Station(blade.TipRadius)], reach = DetMath.Sqrt(left * left + wide * wide), half = DetMath.Atan2(wide, left);
             double slope = -Double3.Dot(n, dir), across = Double3.Dot(n, Double3.Cross(axis, dir)) * _spin[c], whole = DetMath.Sqrt(slope * slope + across * across);
             double a = DetMath.Acos(slope / whole), side = across < 0 ? 1 : -1;
-            double height = (corner ? reach * DetMath.Cos(DetMath.Abs(a - half)) : left * DetMath.Cos(a)) - most / whole, turn = DetMath.Acos(height / reach) + half - a;
+            double height = reach * DetMath.Cos(DetMath.Abs(a - half)) - most / whole, turn = DetMath.Acos(height / reach) + half - a;
             if (Wedged(d, c, b, now.Attitude, at + side * turn, g, chain, hub, axis))
             {
                 double lo = 0, hi = turn;
