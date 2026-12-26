@@ -132,8 +132,7 @@ namespace Fpv450.Sim.Contact
         readonly double[] _halves;                 // a blade's stations' half widths in the disc's plane, m (Heights)
         readonly double _widest;                   // the widest of a new blade's, m
         readonly Double3[] _dents;                 // per blade: its tip where its dent was last cut out of the groove, m
-        readonly double[] _past;                   // per blade: how far a face had come past its tip at its last pass there, m; 0 clear of it
-        readonly double[] _lag, _lift;             // per blade in soil: how far it bends flatwise behind its hub's way along the axis, and by its own pitch, m
+        readonly Stay[] _stays;                    // per blade: its stay in a face, on a slow rotor
         int _rested;                               // the rotors that were at rest at the last Apply (bit 1 << corner)
         SeedStream _cohesionStream;                // "soil.cohesion": one draw a groove (12 uniforms, DrawNormal's sum), in the order they open
         readonly int[] _discOf = { -1, -1, -1, -1 }; // each corner's disc shape
@@ -281,9 +280,7 @@ namespace Fpv450.Sim.Contact
             _halves = new double[_stations];
             foreach (double c in _b.Chord) _widest = DetMath.Max(_widest, 0.5 * c);
             _dents = new Double3[4 * _blades];
-            _past = new double[4 * _blades];
-            _lag = new double[4 * _blades];
-            _lift = new double[4 * _blades];
+            _stays = new Stay[4 * _blades];
             if (_grooves)
             {
                 _cohesionStream = random.Open("soil.cohesion");
@@ -364,7 +361,11 @@ namespace Fpv450.Sim.Contact
                 {
                     // A resting rotor's blades are the contact model's parts (1.3b): no pass, no carve; what they press into a soil is cut
                     // out of the rotor's groove (1.9d).
-                    if (_enters && pairs > 0) Dents(i, d, c, pairs, now, axis);
+                    if (_enters)
+                    {
+                        if (Leave(i, d, c, 0, events)) changed |= 1 << c;
+                        if (pairs > 0) Dents(i, d, c, pairs, now, axis);
+                    }
                     _rested |= 1 << c;
                     Immerse(c, double.PositiveInfinity);
                     continue;
@@ -377,7 +378,7 @@ namespace Fpv450.Sim.Contact
                 if (pairs == 0)
                 {
                     if (_pending[c].Active && Finish(i, d, ref _pending[c], events)) changed |= 1 << c;
-                    if (_enters) Clear(c, 0);
+                    if (_enters && Leave(i, d, c, 0, events)) changed |= 1 << c;
                     Immerse(c, double.PositiveInfinity);
                     _tip[c] = Double3.Dot(impulse - before, axis);
                     continue;
@@ -457,7 +458,7 @@ namespace Fpv450.Sim.Contact
                         changed |= 1 << c;
                     if (now.RotorSpeed[c] > 0) Leaves(i, d, c, ref now, body, hub, axis, crown, crownObj, crownShape, crownMaterial, events, ref impulse, ref angular);
                 }
-                if (_enters) Clear(c, stood);
+                if (_enters && Leave(i, d, c, stood, events)) changed |= 1 << c;
                 Immerse(c, chord);
                 _tip[c] = Double3.Dot(impulse - before, axis); // every strike's push along the rotor's axis on its arm (G8)
             }
@@ -1156,6 +1157,18 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public const int StandSteps = 5;
 
+        /// <summary>A slow rotor's blade's stay in a face: how far a hard face had come past its tip at its last pass there (m); in soil, how far it
+        /// bends flatwise behind its hub's way along the axis and by its own pitch (m), and what the sand has worn off it so far (m³) and from
+        /// where (r/R), put on the blade as it leaves, with where that was, as a grind's is at its end.</summary>
+        struct Stay
+        {
+            public double Past, Lag, Lift, Worn, From;
+            public int Object, Shape;
+            public ushort Material;
+            public byte Surface;
+            public Double3 Point;
+        }
+
         /// <summary>
         /// A slow rotor's blades in soil (w27-strikes 7): each pays its pass step by step, for what it moved into. In a step a blade covers the
         /// solid between where it stood and where it stands, its width across it (GrooveMemory.Sweep.Half), and the part of that no pass, no
@@ -1217,12 +1230,11 @@ namespace Fpv450.Sim.Contact
             double rc = 0.5 * (rin + rtip), omega = now.RotorSpeed[c], pressure = row.CrushStrength * _groove[c].Strength;
             double spring = _bladeInertia * (_flapFrequency * _flapFrequency + (_spec.FlapSouthwell - 1) * omega * omega) / (rc * rc);
             double most = pressure * 2 * _halves[Station(rc / R)] * (rtip - rin) / spring;
-            ref double lag = ref _lag[c * _blades + b];
-            ref double lift = ref _lift[c * _blades + b];
-            double along = Double3.Dot(PointVelocity(now, hub + dir * rc), axis) * FlightCore.Dt, was = lag, stones = 0;
-            lag = DetMath.Max(-most, DetMath.Min(most, lag + along));
-            double yielded = DetMath.Abs(along - (lag - was));
-            swath.Hub = hub - axis * lag;
+            ref Stay stay = ref _stays[c * _blades + b];
+            double along = Double3.Dot(PointVelocity(now, hub + dir * rc), axis) * FlightCore.Dt, was = stay.Lag, stones = 0;
+            stay.Lag = DetMath.Max(-most, DetMath.Min(most, stay.Lag + along));
+            double yielded = DetMath.Abs(along - (stay.Lag - was));
+            swath.Hub = hub - axis * stay.Lag;
             bool changed = false, cuts;
             for (bool drawn = false; ; drawn = true)
             {
@@ -1255,7 +1267,7 @@ namespace Fpv450.Sim.Contact
             omega = now.RotorSpeed[c];
             int k = Station(rc / R);
             double J = _propulsion.Inertia(c), f = _strength[c * _blades + b], length = rtip - rin, front = _heights[k] * length * FlightCore.Dt;
-            double rub = row.KineticFriction * spring * DetMath.Abs(lag) * FlightCore.Dt;
+            double rub = row.KineticFriction * spring * DetMath.Abs(stay.Lag) * FlightCore.Dt;
             Double3 point = hub + dir * rc, moving = PointVelocity(now, point);
             double drift = Double3.Dot(moving, motion);
             // The speed it leaves the rotor with: J·(ω' − ω) = I_t(ω')·r_c, whose two sides cross once.
@@ -1270,12 +1282,12 @@ namespace Fpv450.Sim.Contact
             Drag(after, omega, rc, drift, volume, front, pressure, row.Density, rub, out u, out met);
             DetMath.SinCos(_b.SectionAngle[k] + blade.FactoryPitch + blade.PitchSet[k], out double st, out double ct);
             double wound = most * met / front;
-            lift = DetMath.Max(-wound, DetMath.Min(wound, lift + (after * rc + drift) * FlightCore.Dt * st / ct));
+            stay.Lift = DetMath.Max(-wound, DetMath.Min(wound, stay.Lift + (after * rc + drift) * FlightCore.Dt * st / ct));
             // What else came in: flatwise where the soil yielded, which the blade's push pays, and the rest along the blade, at most over its end.
             double inward = Double3.Dot(moving, dir), end = 2 * _halves[k] * _heights[k] * FlightCore.Dt;
             double rest = DetMath.Max(0, volume - met * u - 2 * _halves[k] * length * yielded);
             end = pressure * (rest < end * DetMath.Abs(inward) ? rest / DetMath.Abs(inward) : inward != 0 ? end : 0) * (inward < 0 ? 1 : -1);
-            double lost = J * (omega - after), used = 0.5 * J * (omega * omega - after * after), press = spring * (lift - lag), carve = (pressure + row.Density * u * u) * volume;
+            double lost = J * (omega - after), used = 0.5 * J * (omega * omega - after * after), press = spring * (stay.Lift - stay.Lag), carve = (pressure + row.Density * u * u) * volume;
             var rec = new PassRecord
             {
                 Corner = c, Blade = b, Mode = StrikeMode.Carve, Radius = rin, Exit = far, Work = carve + rub * u, Friction = rub * u, Used = used, SpeedBefore = omega, SpeedAfter = after, Inertia = J,
@@ -1293,22 +1305,21 @@ namespace Fpv450.Sim.Contact
             rec.Impulse = external;
             rec.Reaction = reaction;
 
-            double before = Mass(blade);
             rec.Wear = _sand[surface] * carve;
+            stay = new Stay
+            {
+                Past = stay.Past, Lag = stay.Lag, Lift = stay.Lift, Worn = stay.Worn + rec.Wear, From = stay.Worn > 0 ? DetMath.Min(stay.From, rin / R) : rin / R,
+                Object = obj, Shape = shape, Material = material, Surface = surface, Point = point,
+            };
             if (rec.Station >= 0)
             {
                 // Snapped where its section fails, as a held blade's plough snaps it (Grind).
+                double before = Mass(blade);
                 rec.Mode = StrikeMode.Break;
                 blade.Trim(_b.Stations[rec.Station]);
                 rec.TipAfter = blade.TipRadius;
                 changed = true;
                 Damaged(i, d, b, StrikeMode.Break, obj, shape, material, surface, point, blade.TipRadius, before - Mass(blade), blade.TipRadius, events);
-                before = Mass(blade);
-            }
-            if (rec.Wear > 0 && Wear(blade, rin / R, rec.Wear))
-            {
-                changed = true;
-                Damaged(i, d, b, StrikeMode.Wear, obj, shape, material, surface, point, blade.TipRadius, before - Mass(blade), rin / R, events);
             }
             _contacts.Health?.Carve(c, row.Density * volume, rc, row.CrushStrength / BearingFactor, row.KineticFriction, row.Density);
             Strike(i, d, b, obj, shape, material, surface, rec, events);
@@ -1365,7 +1376,7 @@ namespace Fpv450.Sim.Contact
             double slope = -Double3.Dot(own.Normal, own.Direction), past = own.Radius > 0 ? (rtip - own.Radius) * slope : m.Depth + rtip * slope;
             if (!(past > 0)) return false;
             stood |= 1 << b;
-            ref double met = ref _past[c * _blades + b];
+            ref double met = ref _stays[c * _blades + b].Past;
             if (crosses || (_rested & (1 << c)) != 0) met = DetMath.Max(met, past);
             if (crosses) return false;
             // How fast its tip goes into the face, by its own turn and by the hub's motion.
@@ -1380,12 +1391,25 @@ namespace Fpv450.Sim.Contact
             return true;
         }
 
-        // Rotor c turns: the blades no face lies past (all but stood's bits) are clear of one.
-        void Clear(int c, int stood)
+        // Rotor c's blades that no face lies past (all but stood's bits) have left it: the wear of their stay in a soil goes on them, one BladeDamaged
+        // each. True when that changed one.
+        bool Leave(int i, in ContactShape d, int c, int stood, StepEvents events)
         {
+            bool changed = false;
             _rested &= ~(1 << c);
             for (int b = 0; b < _blades; b++)
-                if ((stood & (1 << b)) == 0) _past[c * _blades + b] = _lag[c * _blades + b] = _lift[c * _blades + b] = 0;
+            {
+                if ((stood & (1 << b)) != 0) continue;
+                Stay s = _stays[c * _blades + b];
+                _stays[c * _blades + b] = default;
+                if (!(s.Worn > 0)) continue;
+                BladeState blade = _propulsion.Rotor(c).Blade(b);
+                double before = Mass(blade);
+                if (!Wear(blade, s.From, s.Worn)) continue;
+                changed = true;
+                Damaged(i, d, b, StrikeMode.Wear, s.Object, s.Shape, s.Material, s.Surface, s.Point, blade.TipRadius, before - Mass(blade), s.From, events);
+            }
+            return changed;
         }
 
         // What a resting rotor's blades lie in is cut out of its groove (one hole: the dent a load pressed and what the passes carved), once each has
