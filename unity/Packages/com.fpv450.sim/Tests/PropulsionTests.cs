@@ -726,6 +726,48 @@ namespace Fpv450.Sim.Tests
             Assert.That(bluejayBrake[400], Is.LessThan(1e-6), "Bluejay's rotor stopped");
         }
 
+        // ---- A rotor all but stopped (w27-pilot-flight 1.10c) ----
+
+        // Every speed from the least a double holds to 1e-10 rad/s has a thrust and a torque, in air through the disc and the ring's added
+        // inflow each way, on a sound rotor and a damaged one: none where the speed's square is 0 in a double. Without Aero's and
+        // RotorAero's guards both are non-numbers at 1e-306 rad/s and under, with the air down through the disc and the added inflow up:
+        // an infinity less an infinity in the advance ratio.
+        [Test]
+        public void ARotorAllButStoppedHasNumbersForItsThrustAndTorque()
+        {
+            DroneSpec d = Drone;
+            var bad = new List<string>();
+            foreach (bool damaged in new[] { false, true })
+            {
+                var prop = new Propulsion(d.BuildPropulsion(), null, d.BuildVortexRing(), default) { Flapping = d.BuildFlapping() };
+                if (damaged)
+                {
+                    prop.Rotor(0).Blade(0).Trim(0.85);
+                    prop.Rebuild(0);
+                }
+                for (int e = -323; e <= -10; e++)
+                {
+                    double w = double.Parse("1e" + e, CultureInfo.InvariantCulture);
+                    foreach (double through in new[] { -30.0, -1, 0, 1, 30 })
+                        foreach (double across in new[] { 0.0, 10 })
+                            foreach (double ring in new[] { -8.0, 0, 8 })
+                            {
+                                var s = new FlightState { Attitude = Quat.Identity, Velocity = new Double3(across, through, 0), PackCharge0 = 1, PackCharge1 = 1 };
+                                s.RotorSpeed.RearRight = w;
+                                s.RingInflow.RearRight = ring;
+                                prop.BeginStep(s);
+                                prop.Aero(w, through, across, out double t, out double q);
+                                double sum = prop.Thrust(0) + prop.Torque(0) + t + q;
+                                bool none = prop.Thrust(0) == 0 && prop.Torque(0) == 0 && t == 0 && q == 0;
+                                if (double.IsNaN(sum) || double.IsInfinity(sum) || w * w == 0 && !none)
+                                    bad.Add($"1e{e} rad/s, {through} and {across} m/s, the ring's {ring}{(damaged ? ", damaged" : "")}: "
+                                        + $"{prop.Thrust(0)} N, {prop.Torque(0)} N·m; Aero {t}, {q}");
+                            }
+                }
+            }
+            Assert.That(bad, Is.Empty);
+        }
+
         // Disarmed 400 ms from the hover's duty on a body held at rest (every ESC past its run loop by then), then every rotor
         // spun to kick rad/s as the air would spin a windmilling prop: the rear right rotor's speed after each 1 ms step from the kick.
         static List<double> KickAfterTheDisarm(EscDisarm rule, double kick, int steps)
