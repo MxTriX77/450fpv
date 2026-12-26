@@ -271,6 +271,105 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // fl's rotor held at omega (rad/s) and its drone moved by v (m/s) from depth past a floor, for steps: its passes, and the rig after them.
+        static List<PropStrikes.PassRecord> Moved(string surface, Quat attitude, double depth, double omega, Double3 v, int steps, out StrikeScenarios.Rig rig, SurfaceTable table = null, ulong seed = 1)
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = StrikeScenarios.Setup(spec, StrikeScenarios.RimInto(spec, attitude, fl, default, Up, depth, 0), attitude, null, seed, true, SoilScenarios.Floor(surface),
+                table ?? Stoneless());
+            setup.Contacts.SoilCohesionSigma = 0;
+            setup.Asymmetry = null;
+            rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
+            rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+            for (int k = 1; k <= steps; k++)
+            {
+                rig.Now.RotorSpeed[fl] = omega;
+                rig.Step(setup.StartPosition + v * (k * FlightCore.Dt), v);
+            }
+            return rig.Core.Strikes.Record.FindAll(r => r.Corner == fl);
+        }
+
+        // Flatwise a blade is its flap's spring, and soil under its face is hard to it: the upturned drone's flat disc comes down on dry crust at
+        // 2 m/s, its rotor turning at 12 rad/s. The blade that touches bends by the hub's way down since, so its push on the hub grows by k·v·Dt a
+        // step, k = I_b·(ω₀² + (K_s − 1)·ω²)/r_c², 9.1 N by hand, and the soil is not cut flatwise till that is p·c·L, 205 N. Taken rigid it met
+        // those 205 N in the step it touched.
+        [Test]
+        public void ASlowBladeLaidFlatOnSoilBendsOnIt()
+        {
+            const double fall = 2, turn = 12;
+            PropBlade b = RepositoryDrone.Spec().Blade;
+            List<PropStrikes.PassRecord> passes = Moved("dry_crust", new Quat(1, 0, 0, 0), -0.008, turn, Up * -fall, 12, out _);
+            double inertia = 0, face = 0;
+            for (int k = 0; k < b.Stations.Length; k++)
+            {
+                double r = b.Stations[k] * R, dr = b.Span * R;
+                inertia += b.Density * b.Fill[k] * b.Chord[k] * b.Thickness[k] * dr * r * r;
+                face += b.Chord[k] * dr;
+            }
+            face *= 20000 * PropStrikes.BearingFactor;
+            int seen = 0;
+            Clauses.All(c =>
+            {
+                foreach (IGrouping<int, PropStrikes.PassRecord> blade in passes.Where(r => r.Wade).GroupBy(r => r.Blade))
+                {
+                    int n = 0;
+                    foreach (PropStrikes.PassRecord r in blade)
+                    {
+                        double mid = 0.5 * (r.Radius + R), spring = inertia * (Math.Pow(2 * Math.PI * 150, 2) + 0.193 * r.SpeedBefore * r.SpeedBefore) / (mid * mid);
+                        double hand = ++n * spring * fall * FlightCore.Dt;
+                        TestContext.Out.WriteLine($"blade {r.Blade}, step {n}: {r.BendForce:F2} N flatwise, by hand {hand:F2}; its face bears {face:F0}; {r.Volume * 1e9:F0} mm³");
+                        if (n > 6) continue;
+                        seen++;
+                        c.That(r.BendForce, Is.EqualTo(hand).Within(3).Percent, "N flatwise");
+                        c.That(r.BendForce, Is.LessThan(0.3 * face), "under what its face bears");
+                    }
+                }
+                c.That(seen, Is.GreaterThan(5), "steps read");
+            });
+        }
+
+        // A wading blade meets the soil's stones and is worn by its sand as a pass's is. On the dirt track (3.5 % of 11 mm) over 40 seeds, 100 rad/s
+        // sunk at 0.2 m/s from 10 to 30 mm: the stones met are the odds its steps give, within 4 σ, and each step's odds at least its soil's own
+        // share of them. Without stones, its blades lose what Archard gives on the steps' work, once they have left the soil.
+        [Test]
+        public void AWadingBladeMeetsTheStonesAndTheSand()
+        {
+            SoilSet track = Array.Find(SoilScenarios.Table().Surfaces, x => x.Name == "dirt_track").Dry;
+            double stone = Math.PI * Math.Pow(track.StoneDiameter, 3) / 6, expected = 0, variance = 0;
+            int met = 0, steps = 0, short0 = 0;
+            for (ulong seed = 1; seed <= 40; seed++)
+            {
+                PropStrikes.PassRecord last = default;
+                foreach (PropStrikes.PassRecord r in Moved("dirt_track", OnItsSide, 0.01, 100, Up * -0.2, 100, out _, SoilScenarios.Table(), seed))
+                {
+                    bool after = last.Stone && last.Blade == r.Blade && last.Stones == r.Stones; // the step that carves on after its stone
+                    last = r;
+                    if (!(r.Stones > 0) || after) continue;
+                    double odds = 1 - Math.Exp(-r.Stones);
+                    expected += odds;
+                    variance += odds * (1 - odds);
+                    steps++;
+                    if (r.Stone) met++;
+                    else if (r.Stones < track.StoneFraction * r.Volume / stone) short0++;
+                }
+            }
+            List<PropStrikes.PassRecord> dry = Moved("dry_crust", OnItsSide, 0.01, 100, Up * -0.2, 100, out StrikeScenarios.Rig rig);
+            double Material() => Enumerable.Range(0, Blades).Sum(b => GrindScenarios.BladeMass(RepositoryDrone.Spec().Blade, rig.Core.Propulsion.Rotor(fl).Blade(b), R));
+            for (int k = 0; k < 40; k++) rig.Step(rig.Now.Position + Up * 0.002, Up * 2); // out
+            double whole = Blades * GrindScenarios.BladeMass(RepositoryDrone.Spec().Blade, new BladeState(RepositoryDrone.Spec().Blade.Stations.Length), R);
+            double worn = (whole - Material()) / RepositoryDrone.Spec().Blade.Density, wear = dry.Sum(r => r.Wear), work = dry.Sum(r => r.Work);
+            TestContext.Out.WriteLine($"{steps} steps, {met} stones met, {expected:F1} ± {Math.Sqrt(variance):F1} expected; {work:F2} J of crust wears {wear * 1e9:F4} mm³, {worn * 1e9:F4} off the blades");
+            Clauses.All(c =>
+            {
+                c.That(met, Is.EqualTo(expected).Within(4 * Math.Sqrt(variance)), "stones met");
+                c.That(met, Is.GreaterThan(20), "enough of them");
+                c.That(short0, Is.Zero, "steps with less than their soil's share");
+                c.That(dry.All(r => r.Wade), Is.True, "the premise: it wades");
+                c.That(worn, Is.EqualTo(wear).Within(1).Percent, "m³ off the blades");
+                c.That(wear, Is.EqualTo(3e-3 * 0.20 / 165e6 * work).Within(3).Percent, "Archard's on the work, m³");
+            });
+        }
+
         // One hole: what a resting blade presses in and what the passes carve. A stopped rotor's blade is let 40 mm into dry crust, then the rotor is
         // held turning at 40 rad/s there (the review's rotor thrown loose by its load): each step pays for the soil its blade turns into, by hand
         // ∫h·r dr over the angle it turns, and not for its own dent, 2.3 cm³, let alone for a whole first pass (the known-wrong's at its next
