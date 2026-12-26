@@ -1986,7 +1986,7 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts != null);
                 if (Contacts != null) e.Write(Contacts.ShaftBlow);
             });
-            // The blade sheet is the prop as measured since w27-pilot-flight 1.9h-1 (model 139), an entry of its own (no format change): whether
+            // The blade sheet is the prop as measured since w27-pilot-flight 1.9h-1 (model 138), an entry of its own (no format change): whether
             // the flapping's angles are the sheet's, and a blade's root mass on the rotors' sheet and on drone.json's. A log without it flew the
             // published pitch's helix, its roots in nobody's mass.
             Entry(w, TagBladeSheet, e =>

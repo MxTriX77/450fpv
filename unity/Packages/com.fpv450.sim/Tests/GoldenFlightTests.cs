@@ -873,19 +873,19 @@ namespace Fpv450.Sim.Tests
             const int at = LogFormat.StepSize;
             Action<FlightSetup> Blade(bool old) => old ? GoldenFlights.WithModel126sBlade : (Action<FlightSetup>)(s => { });
             Audit("powered", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Blade(old)), c),
-                GoldenFlights.Model138PoweredHash, null, sw, plant: true);
+                GoldenFlights.Model137PoweredHash, null, sw, plant: true);
             Audit("rain", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
-                layout: at, edit: Blade(old)), c), GoldenFlights.Model138RainPoweredHash, null, sw, plant: true);
+                layout: at, edit: Blade(old)), c), GoldenFlights.Model137RainPoweredHash, null, sw, plant: true);
             Audit("storm", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true,
-                onRecord: keep, layout: at, edit: Blade(old)), c), GoldenFlights.Model138StormPoweredHash, null, sw, plant: true);
+                onRecord: keep, layout: at, edit: Blade(old)), c), GoldenFlights.Model137StormPoweredHash, null, sw, plant: true);
             Audit("contact", "the line", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, onRecord: keep, layout: at, edit: Blade(old)), c),
-                GoldenFlights.Model138ContactHash, null, sw, plant: true);
+                GoldenFlights.Model137ContactHash, null, sw, plant: true);
             Audit("range", "the line", (old, keep) => (GoldenFlights.FlyRange(spec, out FlightCore c, onRecord: keep, layout: at, edit: Blade(old)), c),
-                GoldenFlights.Model138RangeHash, null, sw, plant: true);
+                GoldenFlights.Model137RangeHash, null, sw, plant: true);
             Audit("tether", "the line", (old, keep) => (GoldenFlights.FlyContact(spec, out FlightCore c, tether: true, beforeDesign25: false, slidingTrail: false,
                 beforeDesign18: false, wakeReach4R: false, airlessTrail: false, beforeDesign21: false, onRecord: keep, layout: at, edit: Blade(old)), c),
-                GoldenFlights.Model138TetherHash, null, sw, plant: true);
-            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model138TumbleHash), "tumble: the line's, its body the same props");
+                GoldenFlights.Model137TetherHash, null, sw, plant: true);
+            Assert.That(GoldenFlights.FlyTumble(spec, out _, out _, layout: at), Is.EqualTo(GoldenFlights.Model137TumbleHash), "tumble: the line's, its body the same props");
         }
 
         // The merge of p7c-wind and unity/main (model 17), its audit against unity/main, kept: on drone.json with main's tuned

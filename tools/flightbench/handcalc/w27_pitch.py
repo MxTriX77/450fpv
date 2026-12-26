@@ -118,7 +118,7 @@ def blade(name, column="thickness_mm", chord=0.0, pitch=0.0, mould=1.0, fill=FIL
     return s
 
 
-OLD = Sheet("the old sheet", *zip(*[B.letter_t(x) for x in XS]), root=0.0)      # models 126 to 138's: letter T's edge-on blade on the helix
+OLD = Sheet("the old sheet", *zip(*[B.letter_t(x) for x in XS]), root=0.0)      # models 126 to 137's: letter T's edge-on blade on the helix
 NEW = Sheet("the measured blade", BL["chord_m"], BL["thickness_m"], BL["section_angle_rad"])
 BOUND = blade("the bound, a fill of 0.75", fill=B.FILL_BOUND)
 THIN, THICK = blade("the root at its thinnest", "thickness_lo_mm"), blade("the root at its thickest", "thickness_hi_mm")
@@ -391,7 +391,7 @@ def readers():
     print(f"2.1 The flapping's elements (19 stations, the chord by ChordAt, the angle by AngleAt, a {LIFT_SLOPE}/rad) and the static fit "
           f"({THRUST:.2f} N, κ {TORQUE / THRUST:.5f} m at {REF_RPM} rpm)")
     in_cells = range(5)                         # 0.10 to 0.35 R
-    for label, s, pitch in ((f"the old sheet on the {PROPS['pitch_m'] / 0.0254:.0f}-inch helix (models 126 to 138)", OLD, hx), ("the measured chord, the helix kept", NEW, hx),
+    for label, s, pitch in ((f"the old sheet on the {PROPS['pitch_m'] / 0.0254:.0f}-inch helix (models 126 to 137)", OLD, hx), ("the measured chord, the helix kept", NEW, hx),
                             ("the measured chord and pitch (flown since 1.9h-1)", NEW, sheet_angles)):
         f0, fd = fit(s, pitch)
         ct, cq, lam = uniform(s, f0, fd, pitch)

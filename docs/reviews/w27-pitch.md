@@ -3,7 +3,7 @@
 Two things made this note necessary.
 
 1. **The break test ignores the blade's pitch.** `PropStrikes.Breaks` puts a force in the rotor's disc against a section's edgewise strength alone and a force along the shaft against its flatwise strength alone. A pitched section takes part of each the other way. The review of `w27-root.md` found it caller by caller.
-2. **The sim's blade was not the prop's.** Models 126 to 138 flew letter T's edge-on reading: 23 mm at its widest, a pointed tip, the 5-inch helix to the hub (16.3 × 5.5 mm at 55°). `docs/reviews/prop-root-sheet.md` measures the real HQProp 10x5x3 from hub to tip: 29 mm at its widest, a blunt tip, 21 × 4.5 mm at 21° at the root.
+2. **The sim's blade was not the prop's.** Models 126 to 137 flew letter T's edge-on reading: 23 mm at its widest, a pointed tip, the 5-inch helix to the hub (16.3 × 5.5 mm at 55°). `docs/reviews/prop-root-sheet.md` measures the real HQProp 10x5x3 from hub to tip: 29 mm at its widest, a blunt tip, 21 × 4.5 mm at 21° at the root.
 
 **Where it stands.** The sheet is built: **1.9h-1** puts the whole measured blade in `drone.json` and the flapping on its angles (§1 to §3, §7). The law is designed and not built: **1.9h-2** judges a break on the section's own axes (§4, §5). Until it lands the sim flies the measured blade under the law as built, which this note calls "as built".
 
@@ -456,7 +456,7 @@ Every hand script that reads the blade was run on the old sheet and on this one.
 
 | Step | Files | Model, tag, format |
 |---|---|---|
-| **1.9h-1 The measured blade** (built) | `blade_sheet3.py` and its test, `drone.json` (by `--write`), `Flight/DroneSpec.cs`, `Flight/RotorFlapping.cs`, `Log/LogHeader.cs`, the tests that pin a hand's blade literal | model 139; header tag 60 (the flapping's switch, the root's mass); no format step |
+| **1.9h-1 The measured blade** (built) | `blade_sheet3.py` and its test, `drone.json` (by `--write`), `Flight/DroneSpec.cs`, `Flight/RotorFlapping.cs`, `Log/LogHeader.cs`, the tests that pin a hand's blade literal | model 138; header tag 60 (the flapping's switch, the root's mass); no format step |
 | **1.9h-2 The section's axes** | `Contact/PropStrikes.cs` (`Breaks`, `Worst`, each caller's signed parts, the carve's push and its ride, `Meet`'s two caps, `Wound`, the pitched give and its tension built once in the constructor), `Contact/PropStems.cs` (one call), `Contact/ContactSpec.cs` (the switch `SectionAxes`), `Log/LogHeader.cs` (a tag of its own), `Log/LogFormat.cs`, `Tests/PitchTests.cs` (new) and the strike tests' literals | model +1; no format step: a break is logged as now |
 
 **The known-wrongs.** `ContactSpec.SectionAxes` off flies the law as built. `GoldenFlights.WithModel126sBlade` puts model 126's blade and the flapping's helix back in a setup, and every golden is then the line's bit for bit.

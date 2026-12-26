@@ -858,9 +858,9 @@ namespace Fpv450.Sim.Tests
         /// - contact (0x205D002A75B18139), range (0x033025A2D7FCF2C0), tether (0xE6C778E4F819BBDE): from step 108, when the rotors first turn; at most
         ///   1.4 mm and 0.02° apart in the first 2 s, 16, 2 and 16 mm and 0.7, 0.1 and 0.7° in all, the same rest.
         /// - the tumble flies no rotor and keeps its run.</summary>
-        public const ulong Model138PoweredHash = 0xF297E698E9EA0EB8UL, Model138RainPoweredHash = 0x02582DDCC196CAEAUL,
-            Model138StormPoweredHash = 0x801DB53D19CD50C3UL, Model138ContactHash = 0x781C815DA55CE749UL, Model138RangeHash = 0x469DBCDE2569C317UL,
-            Model138TetherHash = 0x36A44E35817A99C3UL, Model138TumbleHash = 0xAB0D6A6C3F80F064UL;
+        public const ulong Model137PoweredHash = 0xF297E698E9EA0EB8UL, Model137RainPoweredHash = 0x02582DDCC196CAEAUL,
+            Model137StormPoweredHash = 0x801DB53D19CD50C3UL, Model137ContactHash = 0x781C815DA55CE749UL, Model137RangeHash = 0x469DBCDE2569C317UL,
+            Model137TetherHash = 0x36A44E35817A99C3UL, Model137TumbleHash = 0xAB0D6A6C3F80F064UL;
 
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
@@ -3258,10 +3258,10 @@ namespace Fpv450.Sim.Tests
             if (layout < GrooveLayout) WithModel126sBlade(setup);
         }
 
-        /// <summary>Models 126 to 138's blade in place of drone.json's measured one (the known-wrong of model 139): letter T's edge-on
+        /// <summary>Models 126 to 137's blade in place of drone.json's measured one (the known-wrong of model 138): letter T's edge-on
         /// planform, its thickness and the 5-inch helix (its literals are drone.json's at e665e4ef), its fit
         /// of α_L0 and c_d0, no root mass, in the damaged rotor, the strikes, the resting blades, the shafts, the flapping and the interference.
-        /// The flapping of any drone goes back on its pitch's helix, which every model to 138 flew.</summary>
+        /// The flapping of any drone goes back on its pitch's helix, which every model to 137 flew.</summary>
         public static void WithModel126sBlade(FlightSetup setup)
         {
             PropulsionSpec propulsion = setup.Propulsion;
