@@ -495,9 +495,10 @@ namespace Fpv450.Sim.Contact
         public bool BladeEntry = true;
 
         /// <summary>
-        /// The two ends of a groove's pass (w27-pilot-flight 1.9d, PropStrikes.Carves and Pass), with Groove: a pass whose blade reaches less than a
-        /// lattice's cell past the face carves no more soil than the blade's own solid holds there, and a carve that stops the rotor
-        /// short of breaking its blade stays a carve, the rest of its work owed. On for every flight; off only for the known-wrong and the
+        /// The two ends of a carving pass (w27-pilot-flight 1.9d, PropStrikes.Carves and Pass), with Groove: a pass whose blade reaches less than a
+        /// lattice's cell past a soil's face carves no more soil than the blade's own solid holds there, and a carve in any softer face, soil
+        /// or timber, that stops the rotor short of breaking its blade stays a carve, the rest of its work owed: the blade stands in what it
+        /// carved, whatever that is. On for every flight; off only for the known-wrong and the
         /// kept audits, where a touch of a micrometre carved a whole cell of soil at meganewtons and a held break left its groove
         /// neither carved nor owed. The header records it last in its contacts entry; a log without it flew without it.
         /// </summary>

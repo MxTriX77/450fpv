@@ -1491,25 +1491,25 @@ namespace Fpv450.Sim.Contact
 
         // A rotor stopped on a rigid face stands on it and not in it: the face's push turns its deepest blade out on the side of the bottom that blade
         // stands on, back the way it came where its turn went in, on where its turn had begun to take it out, until its corner on the
-        // bottom's side, half a width off its line, is at the face; or until another blade would go in, the rotor wedged between the two. So no blade
-        // goes further past a face than it was when it was met.
-        // Left where it stopped, that corner lay up to a span and half a chord inside the masonry, unloaded, and slid along in it: a tunnel.
+        // bottom's side, half a width off its line, is at the face; or until another blade's tip would lie as deep as its own, the rotor
+        // wedged between the two. So no tip ends deeper than the deepest was. Left where it stopped, that corner lay up to a span
+        // and half a chord inside the masonry, unloaded, and slid along in it: a tunnel.
         void Aside(in ContactShape d, int c, ref FlightState now, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis)
         {
             double at = now.RotorAngle[c], most = 0;
             int b = -1;
-            Double3 n = default;
-            for (int j = 0; j < _blades; j++)
-            {
-                double p = Into(d, c, j, now.Attitude, at, g, chain, hub, axis, out Double3 face);
-                if (!(p > most)) continue;
-                most = p;
-                b = j;
-                n = face;
-            }
+            for (int width = 0; width < 2 && b < 0; width++) // the deepest tip, or with every tip out the deepest corner
+                for (int j = 0; j < _blades; j++)
+                {
+                    double p = Into(d, c, j, width, now.Attitude, at, g, chain, hub, axis, out _);
+                    if (!(p > most)) continue;
+                    most = p;
+                    b = j;
+                }
             if (b < 0) return;
             // Its line stands a from the bottom and its deeper corner |a − half|, most past the face's plane there: that corner is level with the
             // face at acos(cos|a − half| − most/(left·whole)) from the bottom, its line half a width further.
+            most = Into(d, c, b, 1, now.Attitude, at, g, chain, hub, axis, out Double3 n);
             Double3 dir = Radial(now.Attitude, at + TwoPi * b / _blades, c);
             BladeState blade = _propulsion.Rotor(c).Blade(b);
             Heights(blade);
@@ -1517,14 +1517,13 @@ namespace Fpv450.Sim.Contact
             double slope = -Double3.Dot(n, dir), across = Double3.Dot(n, Double3.Cross(axis, dir)) * _spin[c], whole = DetMath.Sqrt(slope * slope + across * across);
             double a = DetMath.Acos(slope / whole), side = across < 0 ? 1 : -1;
             double turn = DetMath.Acos(DetMath.Cos(DetMath.Abs(a - half)) - most / (left * whole)) + half - a;
-            double others = Deepest(d, c, b, now.Attitude, at, g, chain, hub, axis);
-            if (Deepest(d, c, b, now.Attitude, at + side * turn, g, chain, hub, axis) > others)
+            if (Wedged(d, c, b, now.Attitude, at + side * turn, g, chain, hub, axis))
             {
                 double lo = 0, hi = turn;
                 for (int k = 0; k < SpeedSteps; k++)
                 {
                     turn = 0.5 * (lo + hi);
-                    if (Deepest(d, c, b, now.Attitude, at + side * turn, g, chain, hub, axis) > others) hi = turn;
+                    if (Wedged(d, c, b, now.Attitude, at + side * turn, g, chain, hub, axis)) hi = turn;
                     else lo = turn;
                 }
                 turn = lo;
@@ -1532,24 +1531,25 @@ namespace Fpv450.Sim.Contact
             now.RotorAngle[c] = Wrap(at + side * turn);
         }
 
-        // The deepest of rotor c's blades but b in a shape, with the rotor at an angle (Into), m.
-        double Deepest(in ContactShape d, int c, int b, in Quat attitude, double angle, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis)
+        // Whether, with rotor c at an angle, another blade's tip lies in a shape, and deeper than b's.
+        bool Wedged(in ContactShape d, int c, int b, in Quat attitude, double angle, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis)
         {
-            double deep = 0;
+            double own = Into(d, c, b, 0, attitude, angle, g, chain, hub, axis, out _);
             for (int j = 0; j < _blades; j++)
-                if (j != b) deep = DetMath.Max(deep, Into(d, c, j, attitude, angle, g, chain, hub, axis, out _));
-            return deep;
+                if (j != b && Into(d, c, j, 0, attitude, angle, g, chain, hub, axis, out _) > own) return true;
+            return false;
         }
 
-        // How deep blade b's tip lies in a shape at its deeper corner, half a width either side of its line, with its rotor at an angle, m, and the
-        // face's normal there; 0 clear of it, or where the shape ends inside the tip.
-        double Into(in ContactShape d, int c, int b, in Quat attitude, double angle, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis, out Double3 normal)
+        // How deep blade b's tip lies in a shape with its rotor at an angle, m, and the face's normal there; 0 clear of it, or where the shape ends
+        // inside the tip. width 0 on its line, 1 at its deeper corner, half a width either side of it.
+        double Into(in ContactShape d, int c, int b, int width, in Quat attitude, double angle, in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis,
+            out Double3 normal)
         {
             BladeState blade = _propulsion.Rotor(c).Blade(b);
             Heights(blade);
-            double left = blade.TipRadius * _radius, half = _halves[Station(blade.TipRadius)] / left, deep = 0;
+            double left = blade.TipRadius * _radius, half = width * _halves[Station(blade.TipRadius)] / left, deep = 0;
             normal = default;
-            for (int s = -1; s <= 1; s += 2)
+            for (int s = -width; s <= width; s += 2)
             {
                 Double3 dir = Radial(attitude, angle + TwoPi * b / _blades + s * half, c);
                 if (!BladeCut.Along(g, chain, hub, axis, dir, d.HalfThickness, _radius, out double rin, out double rout, out _, out Double3 n) || !(rin < left)

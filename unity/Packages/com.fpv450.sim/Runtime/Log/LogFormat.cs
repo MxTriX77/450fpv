@@ -1376,15 +1376,17 @@ namespace Fpv450.Sim.Log
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
         ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
         ///    134 did.
-        /// 137: a blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7; provisional until it lands).
-        ///    A pass was counted where a blade crosses the azimuth of the face's nearest point; on a rotor whose blades come five steps apart or
-        ///    more (under 4,000 rpm on three) that left the others in the soil unmet, up to half a metre of fall at the rest speed. There a
+        /// 137: a blade meets a face that comes to it (w27-pilot-flight 1.9d, docs/reviews/w27-strikes.md section 7, on 135; provisional until it lands).
+        ///    A pass was counted where a blade crosses the azimuth of the face's nearest point; on a rotor whose blades come 5 ms apart or more
+        ///    (under 4,000 rpm on three) that left the others in the soil unmet, up to half a metre of fall at the rest speed. There a
         ///    blade in soil now pays its pass step by step, for the soil it moves into (PropStrikes.Wade), the rotor for its own way and the
         ///    body for its; one a hard face, or a softer one that is no soil, has come past by a station's span takes its pass where it stands
-        ///    (Stands); a blade at rest cuts its dent out of its rotor's groove, and one back at rest inside a rigid face it did not last
-        ///    rest on lies unloaded. A touch of a groove carves no more than the blade's solid holds, and a carve that stops short of a break stays
-        ///    owed. Logged as ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log
-        ///    without them flew without them, and both false fly the line bit for bit. A flight whose slow rotors meet no face steps as it did.
+        ///    (Stands), and a rotor stopped on a hard face is turned out of it (Aside); a blade at rest cuts its dent out of its rotor's
+        ///    groove, and one back at rest inside a face that is no soil, where it did not last rest, lies unloaded. A touch of a groove carves
+        ///    no more than the blade's solid holds, and a carve that stops short of a break, in any softer face, stays owed. Logged as
+        ///    ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
+        ///    without them, and both false fly model 135 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
+        ///    rest in one, or any rotor's tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
         /// </summary>
         public const int ModelVersion = 137;
 
