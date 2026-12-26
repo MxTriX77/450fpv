@@ -33,7 +33,7 @@ Two things made this note necessary. The groove (unit 1.6d) lets a rotor mill so
 
 **Corrected 2026-12-25 (`docs/reviews/w27-dirt.md`).** Where this note says the motor's heat ends a grind on a field soil (the verdict G, §2.4, §2.5, §6), it does not count the gap. As flown on the line (model 128) the gap's dirt packs after 69 g of carved crust, 0.64–1.34 s into a grind at 0.1 m/s, and stops the rotor cold before any heat. Heat ends the grind once unit 1.11a replaces the dirt law. The heat's times quoted here are the two-blade sheet's: on three blades `w27_grinding.py` prints 66–73 s for 77–85 s, 13.5–14.9 s for 16–17 s and 1.9–2.0 s for 2.0–2.2 s.
 
-**Corrected 2026-12-26, as 1.9b was built (§2).** This note first let a stone push at its full crush force until it had the blade's speed, as if the blade did not give, and so had an 11 mm stone cut a grinding blade wherever it hit and spend the track's props in 0.6 s. A blade gives: a stone bends it no harder than its speed imposes and its energy pays. The verdicts St and G, §2.1, §2.4 and §2.5 are restated by that.
+**Corrected 2026-12-26, as 1.9b was built (§2).** This note first let a stone push at its full crush force until it had the blade's speed, as if the blade did not give, and so had an 11 mm stone cut a grinding blade wherever it hit and spend the track's props in 0.6 s. A blade gives: a stone bends it no harder than its speed imposes. The verdicts St and G, §2.1, §2.4 and §2.5 are restated by that.
 
 ## 1. The principle: how far a load reaches in the time it acts
 
@@ -106,15 +106,14 @@ Two corrections make it this blade's:
 
 **A blade gives.** An 11 mm stone weighs 1.85 g, and the blade it can move in those microseconds a few tenths of a gram: the section is thrown back long before the stone has its speed. The full force over all of τ, which this section first had, bends the blade near a grinding hit 2.8 to 4.5 times as hard as a beam flown by hand does (below). The review of 1.9a met the result far inboard: 9 of 176 breaks 22–56 mm in from the hit, one of them by a bounce at 21.6 m/s that brings 0.43 J. Its cause: near the hit the arm itself limits the moment; past the reach nothing in the law makes it fall, and from there inward the wave's moment and the section's strength keep nearly one ratio. So a stone held near its hit at 0.9-odd of the strength passes 1 anywhere further in, up to the root.
 
-**Two bounds hold it, both the stone's own, neither with a new constant. The lesser counts.**
+**Its speed holds it, with no new constant:** M ≤ **u·√(EI·ρA)** at the section it strikes, carried inboard by the taper's Z_k/Z_s as the reach is.
 
-- **Its speed:** M ≤ **u·√(EI·ρA)** at the section it strikes, carried inboard by the taper's Z_k/Z_s as the reach is.
-  - *Derived:* drive one point of a long uniform beam at u from t = 0. Euler-Bernoulli's transform gives w̄″(0) = −(s/a)·u/s², so the moment there is EI·u/a = u·√(EI·ρA), at once and for good. No striker imposes more than its speed, however heavy; one that slows, or that hits near the free end, bends the blade less.
-  - *Published:* the critical velocity of a beam struck across (Duwez, Clark and Bohnenblust 1950, recalled, not read here).
-  - The bound and the strength both grow as t·c², so every section meets its mean strength at one speed, **69.2 m/s**.
-- **Its energy:** the bending from the hit inward, ½·M²/EI a metre, is at most the stone's ½·m_s·u².
-  - *Derived:* in the blade's own frame that is all the energy there is. At the first bound it comes to ½·ρA·u² a metre, so a stone's bending stops about where the blade it has moved weighs what it does: 4 mm for a 3.5 mm stone at 0.90 R, 115 mm for an 11 mm one.
-  - It acts on fast hits at mid-span: 72.6 mm out at 9,250 rpm, the speed alone would break the weakest blade at its root (1.02 of the strength); with the energy it holds (0.95).
+- *Derived:* drive one point of a long uniform beam at u from t = 0. Euler-Bernoulli's transform gives w̄″(0) = −(s/a)·u/s², so the moment there is EI·u/a = u·√(EI·ρA), at once and for good. No striker imposes more than its speed, however heavy; one that slows, or that hits near the free end, bends the blade less.
+- *Published:* the critical velocity of a beam struck across (Duwez, Clark and Bohnenblust 1950, recalled, not read here). `w27-root.md` §2.1 checks the form and the constant against a second beam.
+- The limit and the strength both grow as t·c², so every section meets its mean strength at one speed, **69.2 m/s**.
+
+The stone's energy was considered as a second bound and is not one: ½·m_s·u² bounds the whole blade's bending, not a section's moment, and the root reaches its strength for 2.2–4.1 J of it.
+Summed along the reach's own bending it stopped root breaks that a beam makes (`w27-root.md` §2.4).
 
 **The nick ends as soon as the edge gives.** The same beam under a point force moves at v = F·√t/(ρA·√(2πa)) (*derived*), so the crush lasts until F·(t/m_s + √t/(ρA·√(2πa))) = u and is F·t·(t/2m_s + √t/(3·ρA·√(2πa))) deep. A rigid blade's would be ½·m_s·u²/F.
 
@@ -133,9 +132,9 @@ Two corrections make it this blade's:
 | 0.876 R | 91 m/s | breaks at 108.4 mm | breaks at 108.4 mm | breaks at 108.4 mm, 1.08 | | |
 | 0.606 R | 63 m/s | breaks at 68.4 mm | breaks at 68.4 mm | holds, 0.81 | 0.180 mm | 0.543 mm |
 
-- **A 3.5 mm stone never breaks a blade inboard of its apex.** It takes the last 1.4 mm (0.002 g) past 72 m/s, 5,432 rpm at the tip, and 63.5 m/s on the weakest blade.
+- **A 3.5 mm stone never breaks a whole blade inboard of its apex** (a nicked one can go at its nick: once, at 126 m/s, in a slide on the range). It takes the last 1.4 mm (0.002 g) past 72 m/s, 5,432 rpm at the tip, and 63.5 m/s on the weakest blade.
 - **An 11 mm stone breaks a fast blade where it hits and nicks a slow one.** The least speed is 69.0 m/s at 124 mm (5,326 rpm) and 78–80 m/s from 118 mm inboard (6,393 rpm there, 7,433 rpm at 101 mm); on the weakest blade, 0.88 of the mean, 60.5 and 68.5–70 m/s. At an exact 5,315 rpm the last two stations sit on the threshold (1.05 and 1.00).
-- **"Where it hits" holds to the hover's speed:** over every hit from 14.6 to 126.6 mm and every strength the farthest break is 9.6 mm inboard (63.5 mm by the reach alone). Past it a mid-span hit on the weakest blade can break up to 36 mm in.
+- **"Where it hits" holds to the hover's speed:** over every hit from 14.6 to 126.6 mm and every strength the farthest break is 9.6 mm inboard (63.5 mm by the reach alone). Past it the taper carries a mid-span hit's moment to the root's narrower stations, and one on the weakest blade can break there (75.6 mm out at 9,500 rpm, 61.5 mm in).
 - A cut blade is slower at its new tip, so a rotor's first stones trim it until it holds.
 
 **Checked against a beam flown by hand** (`python tools/flightbench/handcalc/w27_stone_beam.py`: a Timoshenko blade on the sheet's sections, its root in the rest of the rotor's inertia, the stone a free mass on the crushing edge; nothing of the law's in it). Shares of the edgewise strength for an 11 mm stone:
@@ -151,7 +150,7 @@ Two corrections make it this blade's:
 
 - Near the hit the law is the beam's upper envelope, 1.0 to 1.6 times it, and its nicks are the beam's within 0.2 mm (0.06 for 0.09 mm at 118 mm and 5,315 rpm, 0.19 for 0.26 at the hover's speed).
 - A finer mesh, a clamped root and half the crush force move the beam's shares near the hit by at most 0.11 and at the root by at most 0.14.
-- **Not built: the root.** For hits from 101 mm out the beam's most loaded place is the root, 0.8–1.1 of the strength at 5,315 rpm and 1.1–1.6 at 7,768, some 0.2–0.4 ms after the hit, when the whole blade swings against the hub. The law leaves that out (§11), so it may break a fast blade where it was hit where a real one snaps at the root.
+- **Not built: the root.** For hits from 101 mm out the beam's most loaded place is the root, 0.8–1.1 of the strength at 5,315 rpm and 1.1–1.6 at 7,768, some 0.2–0.4 ms after the hit, when the whole blade swings against the hub. The law leaves that out, so it may break a fast blade where it was hit where a real one snaps at the root: 1.9g's, designed in `w27-root.md`.
 
 ### 2.2 Where a stone sits
 
@@ -479,20 +478,20 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 
 ### 1.9b The stones
 
-- **The law:** §2.1–§2.3: the stone's radius drawn; its force, time and impulse; its bending through 1.9a's `Breaks`, held to its speed and its energy; the nick until the edge gives; a station nicked or worn through severs the blade.
+- **The law:** §2.1–§2.3: the stone's radius drawn; its force, time and impulse; its bending through 1.9a's `Breaks`, held to what its speed imposes; the nick until the edge gives; a station nicked or worn through severs the blade.
 - **Tests** (`StoneTests`, literals from the hand's §5; the known-wrong is model 133's stone):
   - `AFieldStoneNicksTheEdgeAndChipsOnlyTheApex`: 3.5 mm at 5,315 rpm holds at 0.98 of the strength at the apex and leaves nicks of 0.030, 0.080, 0.084, 0.079 and 0.067 mm at 0.989, 0.966, 0.944, 0.921 and 0.876 R; at 7,768 rpm it chips the apex at 125.6 mm.
   - `ATrackStoneNicksAGrindingBladeAndBreaksAFastOne`: 11 mm at 5,315 rpm holds at 0.83, 0.83, 0.80, 0.75 and 0.56 from 0.944 to 0.606 R; at 7,768 rpm it breaks at 122.7, 117.0, 114.1, 108.4 and 94.1 mm, and holds at 0.606 R.
   - `ATrackStoneBreaksTheBladeWhereItHitsPastItsSpeed`: whole 0.5 m/s under the least speed, broken within 10 mm of the hit at it (69.0, 79.0 and 78.5 m/s at 124, 118 and 101 mm; 60.5, 69.5 and 69.0 on the weakest blade). The known-wrong breaks at half of it.
-  - `AStubHitMidSpanBreaksWhereItIsHit`: 9.6 mm inboard at the most to the hover's speed (63.5 mm), and the 21.6 m/s bounce at 0.28–0.32 of the strength.
-  - `AStonesEnergyDoesNotReachTheRoot`, `AStoneBendsNoHarderThanItsSpeedAndItsEnergy`, `AWornBladeIsBentByWhatIsLeftOfIt`: each bound alone, and on 0.9 of the chord.
+  - `AStubHitMidSpanBreaksWhereItIsHit`: 9.6 mm inboard at the most to the hover's speed (63.5 mm), and the 21.6 m/s bounce at 0.30–0.35 of the strength.
+  - `AStoneBendsNoHarderThanItsSpeed` and `AWornBladeIsBentByWhatIsLeftOfIt`: the limit over every hit, and on 0.9 of the chord.
   - `TheStonesPlaceFollowsTheSegmentsArea`: 10,000 draws at 20 mm deep against the area's shares.
   - `AFlightsStonesAreTheLaws`: the stones a sunk disc meets sit off the centroid and do what the law says.
   - `AStationNickedThroughSeversTheBlade`; the header; a flight with stones replayed bit for bit at 0 B a step.
 - **`fb` proof:** `--grind tip-in` on dry crust, sod and the dirt track, with the stones counted by what they did.
 - **Goldens:** those whose discs meet a soil with stones, by the audit.
 - **As built** (model 135; the switch `ContactSpec.StoneLaw`, last in the header's contacts entry; no format step and no new tag; with the reach, so `StrikeReach` off still flies model 132):
-  - **Two bounds the design did not have** (§2.1), and with them the restated track: an 11 mm stone nicks a blade at grinding speed. The design's "the track's blades are cut within a second" is gone.
+  - **A limit the design did not have**, the stone's speed (§2.1), and with it the restated track: an 11 mm stone nicks a blade at grinding speed. The design's "the track's blades are cut within a second" is gone.
   - **The rates' two times** stay as 1.9a has them (§2.1).
   - **Flown**, `fb --grind tip-in 3 --seconds 10`, three duties by four feeds on three seeds, before (model 133) and after:
 
@@ -552,7 +551,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - The blade's plastic is PA66-GF30 (the maker says only glass-reinforced nylon), and PA6-GF30's 11 % a decade is its rate rule, capped at twice.
 - ν 0.35, in the shear time of a section.
 - The fold's 4 e-folds, and the force rising linearly through a pass.
-- A stone is crushed across its whole diameter (the line's rule), so its force is an upper bound, and a sharp point's nick would be deeper and narrower than §2.1's. Its two bounds take the blade as long and uniform about the hit, the plastic's modulus at the sheet's rate (a stiffer one at a strike's rate would raise the first by its root).
+- A stone is crushed across its whole diameter (the line's rule), so its force is an upper bound, and a sharp point's nick would be deeper and narrower than §2.1's. Its speed's limit takes the blade as long and uniform about the hit, the plastic's modulus at the sheet's rate (a stiffer one at a strike's rate would raise it by its root).
 - The stone's place by the segment's area, though the groove feeds the soil in at the chord.
 - A stopped rotor's comparator reads true (no demag), and a start's torque is the DC model's.
 - The held column's 8.2 times, a uniform column's.
@@ -560,9 +559,9 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 
 **Not built, with its size:**
 
-- **A stone's swing of the whole blade against its root** (§2.1's beam). An 11 mm stone met from 101 mm out loads the root to 0.8–1.1 of its strength at 5,315 rpm and 1.1–1.6 at the hover's 7,768, 0.2–0.4 ms after the hit; the section it hits, 0.60–0.81 and 0.91–1.18. So the built law may break a fast blade where it was hit where a real one snaps at the root, and holds a grinding one that the root puts on its threshold. It needs the wave's reflection at the clamp and the hub's give (the beam's root clamped: +0.11 to +0.14), and the section's pitch, which bends a real root flatwise too. A unit of its own.
+- **The root under a fast stone** (§2.1's beam: 0.8–1.1 of its strength at 5,315 rpm and 1.1–1.6 at the hover's 7,768, for an 11 mm stone met from 101 mm out). The built law may break a fast blade where it was hit where a real one snaps at the root. Checked by a second beam and designed as 1.9g in `w27-root.md`, with what a stone keeps of its jump as it slows.
 - **The whip of the blade outboard of a mid-span hit:** 0.7–1.0 of the strength near the tip in the same beam; `Breaks` looks inboard only.
-- **The two bounds on a twig, a stem and a rod:** the blade gives under them too. Their pushes last 43–117 µs; not measured.
+- **The same limit on a twig, a stem and a rod:** the blade gives under them too. Their pushes last 43–117 µs; not measured.
 - **The overshoot of a suddenly applied load:** up to twice the steady moment where the load outlasts half the mode's period (§1.2's beam: 2.06–2.26). The laws cap at the steady arm. The loads that ramp (a wall, a carve) overshoot less; a rod met head-on at full speed is the case it matters for.
 - **`ContactSpec.FlapFrequency`** flies 150 Hz where the sheet's sections give 276 Hz at rest. It sets k_f, so the flap's limit in §3.2 would fall to about a third. A suggestion: derive it from the sheet.
 - **The punch and the chop after a root break on three blades** (§4): `fb --blade-break` flies neither. By hand both break the arm.
@@ -583,7 +582,7 @@ python tools/flightbench/handcalc/w27_strikes.py --beam     # exit 0; key lines:
     edgewise, τ    30 µs: 6 mm 0.55/0.57, 11 mm 0.84/1.14, 20 mm 1.34/2.00, 31 mm 2.20/2.94, 51 mm 2.73/4.25, 71 mm 3.57/4.72, 100 mm 3.84/3.57; the beam over the law ×0.64 to ×1.08
     edgewise, τ  1000 µs: ... 100 mm 22.64/10.00; the beam over the law ×1.00 to ×2.26
    5 µs ×1.83, 30 µs ×1.75, 300 µs ×1.64, 1 ms ×1.58, 10 ms ×1.47, 100 ms ×1.36, 1 s ×1.25, held ×1.00
-  the speed's reaches the blade's mean strength (φ at 50 µs) at 69.2–69.2 m/s, whatever the section; the energy's: a stone moves as much blade as it weighs, 3.5 mm 4 mm of it at 0.90 R, 11.0 mm 115 mm of it at 0.90 R
+  it reaches the blade's mean strength (φ at 50 µs) at 69.2–69.2 m/s, whatever the section
      5315  0.966  123.7   68.9    656    6.2     breaks at  17.0     holds, 0.77    holds, 0.61 (0.61, the force's)    0.080     0.215
      5315  0.921  118.0   65.7   3003   40.4     breaks at 114.1     breaks at 114.1    holds, 0.83 (0.83, the speed's)    0.064     1.326
      7768  0.921  118.0   96.0   2971   59.7     breaks at 114.1     breaks at 114.1 breaks at 114.1 (1.23, the speed's)    0.194     2.863

@@ -7,8 +7,8 @@ physics_materials.json as they are, and from Bluejay 0.21.0's timing (the note's
   2. the reach law, M(x) = F * min(x, l(tau)), against a beam flown by hand (explicit finite differences);
   3. the strength at a strike's rate;
   4. each strike kind's contact time, reach and regime, and the moment the line's steady law puts on the root;
-  5. the stones: what one does at each station and speed, held to its speed and its energy (w27_stone_beam.py flies the same
-     stones against a beam), how often a grind meets one, what ten seconds leave of a blade;
+  5. the stones: what one does at each station and speed, held to what its speed imposes (w27_stone_beam.py flies the
+     same stones against a beam), how often a grind meets one, what ten seconds leave of a blade;
   6. the wall: the elastic flap's limit, the passes at 10 m/s and the graze, the thrust left;
   7. a jam against the firmware's zero-cross timeout: the register, the wait, the rotor's turn from rest.
 
@@ -263,12 +263,12 @@ def stone_push(k, w_stone, u, f=1.0):
     return ms, crush, ms * u / crush, False, crush, crush0
 
 
-def stone_bends(r, u, ms, force, tau, f=1.0, tip=1.0, unpaid=False, chi=1.0):
-    """The stone's bending on a whole blade, inward of a hit at r: PropStrikes.Breaks held to the stone's speed and energy (unpaid: its speed alone),
+def stone_bends(r, u, ms, force, tau, f=1.0, tip=1.0, chi=1.0):
+    """The stone's bending on a whole blade, inward of a hit at r: PropStrikes.Breaks held to what the stone's speed imposes,
     on a blade worn to chi of its chord all along (its EI falls as chi cubed, its ρA as chi, its strength as chi squared).
     (the first station past its strength or -1, its share, or the largest met; that bound's name)."""
     ks = station(r)
-    phi, energy = rate(tau) * f, float("inf") if unpaid else 0.5 * ms * u * u
+    phi = rate(tau) * f
     worst, by = 0.0, "force"
     for k in range(ks, -1, -1):
         x = XS[k] * RADIUS
@@ -276,14 +276,9 @@ def stone_bends(r, u, ms, force, tau, f=1.0, tip=1.0, unpaid=False, chi=1.0):
             continue
         push, speed = force * min(r - x, reach(k, tau, True, ks)), u * GIVE[ks] * chi ** 2 * WAVE_EDGE[k] / WAVE_EDGE[ks]
         m = min(push, speed)
-        half = 0.25 * m * m / (EI_EDGE[k] * chi ** 3) * DX
-        if not half < energy:
-            return -1, worst, by
-        energy -= half
         share = m / (M_EDGE[k] * phi * chi ** 2)
         if share > 1:
             return k, share, "speed" if speed < push else "force"
-        energy -= half
         if share > worst:
             worst, by = share, "speed" if speed < push else "force"
     return -1, worst, by
@@ -313,15 +308,13 @@ def stones():
     print("\n5. The stones (surfaces.json: stone_fraction, stone_diameter_m; quartz 2,650 kg/m³)")
     speeds = [(3070, "milling at 0.3 m/s"), (5315, "milling at 0.1 m/s"), (7768, "the hover"), (11912, "full throttle")]
     unit = [GIVE[k] / (M_EDGE[k] * rate(50e-6)) for k in range(N)]
-    print("  its two bounds: the moment u·√(EI·ρA) at the struck section, its speed's, and ½·m·u² of bending, ½·M²/EI a metre from the hit inward, its energy's")
-    print(f"  the speed's reaches the blade's mean strength (φ at 50 µs) at {1 / max(unit):.1f}–{1 / min(unit):.1f} m/s, whatever the section; "
-          "the energy's: a stone moves as much blade as it weighs, " + ", ".join(
-              f"{w * 1e3:.1f} mm {PARTICLE * math.pi * w ** 3 / 6 / (RHO * AREA[35]) * 1e3:.0f} mm of it at 0.90 R" for w in (0.0035, 0.011)))
+    print("  the most its speed imposes: the moment u·√(EI·ρA) at the struck section, carried inboard by the taper's Z")
+    print(f"  it reaches the blade's mean strength (φ at 50 µs) at {1 / max(unit):.1f}–{1 / min(unit):.1f} m/s, whatever the section")
     for w_stone in (0.0035, 0.011):
         ms = PARTICLE * math.pi * w_stone ** 3 / 6
         print(f"  a {w_stone * 1e3:.1f} mm stone, {ms * 1e3:.3f} g, met 1 mm outboard of a station's middle, on a blade of mean strength:")
         print(f"    {'rpm':>6} {'r/R':>6} {'r mm':>6} {'u m/s':>6} {'F N':>6} {'τ µs':>6} {'model 132: steady':>20} {'model 133: the reach':>22} "
-              f"{'as built: the bounds too':>34} {'nick mm':>8} {'rigid mm':>9}")
+              f"{'as built: its speed too':>34} {'nick mm':>8} {'rigid mm':>9}")
         for rpm, label in speeds:
             omega = rpm / RPM
             for k in (39, 38, 37, 36, 34, 30, 22):
@@ -363,12 +356,7 @@ def stones():
             print(f"    {w_stone * 1e3:4.1f} mm {label:<22}" + "; ".join(
                 f"{name} {d * 1e3:.1f} mm (at {r * 1e3:.1f} mm, {rpm} rpm, strength {f:.2f}, {sh:.2f} of it)" for name, (d, r, rpm, f, sh) in zip(("as built", "model 133"), far)))
 
-    print("  what the energy holds past the speed, an 11 mm stone at mid-span, fast: " + "; ".join(
-        f"at {r * 1e3:.1f} mm, {rpm} rpm, strength {f:.2f}, " + (lambda a, b: f"the speed alone breaks it at {XS[b[0]] * RADIUS * 1e3:.1f} mm ({b[1]:.2f}), both {'break it at ' + format(XS[a[0]] * RADIUS * 1e3, '.1f') + ' mm' if a[0] >= 0 else 'hold it'} ({a[1]:.2f})")(
-            stone_bends(r, u, *push[:3], f), stone_bends(r, u, *push[:3], f, unpaid=True))
-        for r, rpm, f in ((0.0726, 9250, 0.88), (0.0526, 11750, 1.0)) for u in [rpm / RPM * r] for push in [stone_push(station(r), 0.011, u, f)]))
-
-    print("  a blade worn to 0.9 of its chord all along, an 11 mm stone (its bound and its strength fall alike, so its share does not; the edge gives sooner): " + "; ".join(
+    print("  a blade worn to 0.9 of its chord all along, an 11 mm stone (its limit and its strength fall alike, so its share does not; the edge gives sooner): " + "; ".join(
         f"at {r * 1e3:.1f} mm, {rpm} rpm, strength {f:.2f}, " + (lambda a: f"{'breaks at ' + format(XS[a[0]] * RADIUS * 1e3, '.1f') + ' mm' if a[0] >= 0 else 'holds'}, {a[1]:.2f}, nick {a[3] * 1e3:.3f} mm")(
             meet(r, rpm / RPM * r, 0.011, f, 0.9))
         for r, rpm, f in ((XS[36] * RADIUS + 0.001, 5315, 1.0), (XS[36] * RADIUS + 0.001, 7768, 1.0), (0.0726, 9250, 0.88))))
