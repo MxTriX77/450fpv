@@ -100,7 +100,7 @@ namespace Fpv450.Sim.Flight
     ///   the run loop's minimum speed, or a start that never turns it, has every FET off for the restart's pause and a new start;
     ///   the failed starts its firmware allows stop it until a disarm. So a held motor draws the start's few amps and is given up,
     ///   and a load past the torque's peak under the limit stops its rotor. Null (PropulsionSpec.Esc), model 124's ESC bit for bit.
-    ///   Bluejay 0.19.2 (EscDisarm.Bluejay019, w27-pilot-flight 1.10f: the third rule set) starts at 25 of 255 where 0.21 starts at 5, lifts
+    ///   Bluejay 0.19.2 (EscDisarm.Bluejay019, w27-pilot-flight 1.10f, D-195: drone.json's since model 140) starts at 25 of 255 where 0.21 starts at 5, lifts
     ///   that limit when the startup's 24 commutations are done, and adds to the command after each failed start (EscFirmware.StartLifted,
     ///   StallBoost): a free rotor is at its idle 0.3 s after the arm (0.76 s on 0.21), and a lost one is back as soon.
     /// - the ESC's clock (EscTiming, w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5): the zero crosses it commutates on sit at fixed

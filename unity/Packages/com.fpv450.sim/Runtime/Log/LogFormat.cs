@@ -1401,8 +1401,18 @@ namespace Fpv450.Sim.Log
         ///    angles' switch and the roots' mass are in the header's entry 60, and a log without it flew the helix; a drone.json with
         ///    model 126's blade flies 137 bit for bit. Every flight whose rotors turn moves: the flapping's hub moments (the tilt away from an
         ///    edgewise wind × 1.28 on the powered golden), and every strike, carve, wear and rest that reads the sheet.
+        /// 140: the ESC flies Bluejay's start from before 0.21 (w27-pilot-flight 1.10f, D-195, docs/reviews/w27-upturned.md; 139 is the line's
+        ///    other unit's). drone.json's esc_disarm names Bluejay 0.19.2 (EscDisarm.Bluejay019; 0.17.0 to 0.19.2 are alike in all the sim
+        ///    flies): a start at no more than 25 of 255 where 0.21 has 5; both limits lifted as the startup's 24 commutations end, so the two
+        ///    to run 2 are driven at the command, and the initial run after them held by its limit by speed alone, 9 x (127 div
+        ///    Comm_Period4x_H) and never under 25; 0.101 s of power off before a start; each failed start in a row adds 40 of 2,047 to the next
+        ///    one's command, and four stop the ESC (0.21: three). So a free rotor turns its idle 0.296 s after the arm (0.763 s), a lost one is
+        ///    back in its run in about 0.3 s, and a held one draws 25.7 A, and its command's current for 26.6 ms of each try (5.1 A). The run,
+        ///    its register and its loss are 0.21's. No record changes; the two new values (EscFirmware.StartLifted, StallBoost) are in the
+        ///    header's entry 61, written only for a firmware that has either, and esc_disarm bluejay flies 138 bit for bit. A flight that
+        ///    neither arms from rest nor loses a run steps as 138 did.
         /// </summary>
-        public const int ModelVersion = 138;
+        public const int ModelVersion = 140;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

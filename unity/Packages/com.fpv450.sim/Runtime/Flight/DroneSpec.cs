@@ -34,8 +34,7 @@ namespace Fpv450.Sim.Flight
         BluejayBrakeOnStop = 4,
 
         /// <summary>Bluejay 0.19.2 at its defaults, the last release before 0.20 (0.17.0 to 0.19.2 are alike in all the sim flies;
-        /// w27-pilot-flight 1.10f): on a disarm as Bluejay. Its start differs (EscFirmware.Of). The third rule set, compared and not
-        /// drone.json's until the kit's release is ruled.</summary>
+        /// w27-pilot-flight 1.10f): on a disarm as Bluejay. Its start differs (EscFirmware.Of). drone.json's since model 140 (D-195).</summary>
         Bluejay019 = 5,
     }
 
