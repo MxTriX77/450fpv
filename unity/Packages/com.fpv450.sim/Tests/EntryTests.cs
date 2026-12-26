@@ -137,11 +137,11 @@ namespace Fpv450.Sim.Tests
             }
 
             /// <summary>Blade b's own tip and its deeper corner, half a width off its line, past the face, m, and its angle from straight down, rad.</summary>
-            public (double Tip, double Corner, double Angle) In(int b)
+            public (double Tip, double Corner, double Angle) In(int b, double turned = 0)
             {
-                Double3 line = Line(Azimuth(b)), hub = Hub;
+                Double3 line = Line(Azimuth(b) + turned), hub = Hub;
                 double own = Own(b), half = _half[Station(own)];
-                return (-(hub + line * own).Y, -(hub + line * own).Y + half * Math.Abs(Line(Azimuth(b) + Math.PI / 2).Y), Math.Acos(Math.Max(-1, Math.Min(1, -line.Y))));
+                return (-(hub + line * own).Y, -(hub + line * own).Y + half * Math.Abs(Line(Azimuth(b) + turned + Math.PI / 2).Y), Math.Acos(Math.Max(-1, Math.Min(1, -line.Y))));
             }
 
             int Station(double r) => Math.Max(0, Math.Min(_height.Length - 1, (int)((r - _root) / _span)));
@@ -421,6 +421,34 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // Wherever a hard face stops a rotor, whatever is left of its blades, it stands where no small turn would take its deepest tip further out: a stub,
+        // broad for its length, may have the deepest corner while a whole blade beside it has the deepest tip.
+        [Test]
+        public void AStoppedRotorStandsWhereNoTurnWouldFreeIt()
+        {
+            int stops = 0, wedged = 0;
+            double worst = 0;
+            foreach (double[] left in new[] { new[] { 0.22, 1, 1 }, new[] { 0.22, 0.6, 1 }, new[] { 0.4, 0.8, 0.5 }, new[] { 1.0, 1, 1 } })
+                foreach (double hub in new[] { 0.012, 0.018, 0.024, 0.040, 0.060 })
+                    for (int n = 0; n < 20; n++)
+                    {
+                        var low = new Lowered("asphalt", 2 * Math.PI * n / 20, 15);
+                        for (int b = 0; b < Blades; b++) low.Rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(left[b]);
+                        low.Rig.Core.Propulsion.Rebuild(fl);
+                        low.Step(R + 0.001 - hub, 1, 15);
+                        if (low.Stops.Count == 0) continue;
+                        stops++;
+                        double Deepest(double turned) => Enumerable.Range(0, Blades).Max(b => low.In(b, turned).Tip);
+                        double tip = Deepest(0);
+                        if (!(tip > 1e-5)) continue;
+                        wedged++;
+                        worst = Math.Max(worst, tip - Math.Min(Deepest(0.002), Deepest(-0.002)));
+                    }
+            TestContext.Out.WriteLine($"{stops} stops, {wedged} of them wedged with a tip in; a turn of 2 mrad would free {worst * 1e3:F3} mm more at the most");
+            Assert.That(wedged, Is.GreaterThan(20), "the premise");
+            Assert.That(worst, Is.LessThan(1e-5), "m");
+        }
+
         // Over the whole slow range (400 rad/s is 3,820 rpm, under StandTime's 4,000), and at 4 m/s: the two bounds at every step, down to rest. Three faults of the first build, all on asphalt (QA's
         // review and this one): a blade a pass had broken back to 99.9 mm went on 6.8 mm in unmet, since the face was still counted from the
         // pass before the break; a blade stopped as its turn took it out stayed 3.0 mm in; and turning one blade out swung another in, 26 mm
@@ -582,7 +610,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // What a pass has paid for ends with what it cuts off. A blade 12 mm into asphalt is broken back by the pass that meets it there; the shorter
-        // blade, its rotor held turning as the drone sinks on at 1 m/s, meets the face again within a span. Counted on from the first pass's 12 mm
+        // blade, its rotor held turning as the drone falls on at 3 m/s, faster than its turn takes the tip out, meets the face again within a span. Counted on from the first pass's 12 mm
         // it went 6.8 mm in unmet (QA's review, a brake from 400 rad/s on model 134's strikes).
         [Test]
         public void ABladeAPassCutBackMeetsTheFaceAnew()
@@ -601,10 +629,10 @@ namespace Fpv450.Sim.Tests
                         if (!cut) continue;
                         cuts++;
                         int before = low.Passes;
-                        for (int k = 0; k < 40; k++)
+                        for (int k = 0; k < 8; k++)
                         {
                             low.Rig.Now.RotorSpeed[fl] = omega;
-                            low.Step(down += 0.001, 1, omega);
+                            low.Step(down += 0.003, 3, omega);
                             past = Math.Max(past, Enumerable.Range(0, Blades).Max(b => low.In(b).Tip));
                         }
                         TestContext.Out.WriteLine($"{omega} rad/s, phase {n}: then {low.Passes - before} passes, a tip {past * 1e3:F2} mm in at the most");
@@ -612,6 +640,39 @@ namespace Fpv450.Sim.Tests
                     }
                 c.That(cuts, Is.GreaterThan(3), "the premise: blades cut back");
             });
+        }
+
+        // And it falls as the tip comes out. A blade that has ridden a bite of some 2 mm is lifted nearly clear with its drone, not quite out, and let down
+        // again 4 mm: it meets the face again within a span of where it had come out to, not of the bite it had paid for.
+        [Test]
+        public void ABladeLiftedInAFaceMeetsItAnewOnItsWayBack()
+        {
+            int ridden = 0, met = 0;
+            for (int n = 0; n < 200; n++)
+            {
+                var low = new Lowered("asphalt", Math.PI / 3 - 0.2 + 0.002 * n, 150); // blade 1 about straight down
+                double down = 0.0035;
+                low.Step(down, 2, 150);
+                (double bite, _, _) = low.In(1);
+                if (low.Passes != 1 || !(low.Omega > 0) || !(low.In(1).Tip > 0.0015) || low.Rig.Core.Propulsion.Rotor(fl).Blade(1).TipRadius < 1) continue;
+                void Hold()
+                {
+                    low.Rig.Now.RotorSpeed[fl] = 12;
+                    low.Rig.Core.Propulsion.SetShaftLoad(fl, 0, 0, 0, 0);
+                }
+                Hold();
+                low.Step(down -= bite - 0.0004, 0, 12);
+                if (!(low.In(1).Tip > 0) || low.Passes != 1) continue;
+                double clear = low.In(1).Tip;
+                ridden++;
+                Hold();
+                low.Step(down += 0.004, 4, 12);
+                if (low.Passes > 1) met++;
+                else TestContext.Out.WriteLine($"{n}: rode {bite * 1e3:F2} mm, came out to {clear * 1e3:F2}, went back to {low.In(1).Tip * 1e3:F2} unmet");
+            }
+            TestContext.Out.WriteLine($"{ridden} blades rode, were lifted and let down; {met} met on the way");
+            Assert.That(ridden, Is.GreaterThan(5), "the premise");
+            Assert.That(met, Is.EqualTo(ridden));
         }
 
         // A blade its load has pressed 4 mm on its spring into asphalt, its rotor then turned loose at 12 rad/s, has met the face already: no pass is
