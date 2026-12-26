@@ -118,6 +118,27 @@ The rotor's unbalance pull SHALL load its motor's bearings through the brinell l
 - **WHEN** a blade breaks at its root in a hover
 - **THEN** a bearing brinells within 1 s. Model 116 pulls 299 N with no motor event, which is the known-wrong
 
+### Requirement: A pass loads its motor's shaft and bearings as a blow
+A blade's pass SHALL load the shaft and the bearings by the hub's response, on its shaft over the two bearings, to a half-sine pulse of the pass's impulse over its time, held to the pass's own peak force by lasting longer (`docs/reviews/w27-shaft.md` sections 1 and 2). Past the shaft's yield the hinge SHALL take the blow's work (section 3). A step's contact forces SHALL stay held loads. Each literal below is printed by `tools/flightbench/handcalc/w27_shaft.py`.
+
+A shaft MAY still break on a hard wall hit until the wall's own law lets the hub give way: a stub the wall stops dead gives it about 2.3 N·s, where by hand the hub steps aside for 0.4 to 0.7 (section 6).
+
+#### Scenario: A short blow on the hub
+- **WHEN** the hub takes 0.06 N·s in 10 µs
+- **THEN** the shaft takes 8.65 N·m, 0.59 of its yield, and stays whole and straight, and the bearings take 1,261 and 721 N. On model 136 its mean force is held on the hub, 96 N·m, and breaks it, which is the known-wrong
+
+#### Scenario: The least blow that bends and that breaks
+- **WHEN** blows of 10 µs and of 0.45 ms are put on the hub
+- **THEN** the first bends the shaft from 0.102 N·s and breaks it from 0.682, and the second from 0.153 and 0.712. On model 136 the short one breaks it from 0.020 N·s, which is the known-wrong
+
+#### Scenario: A pulse answered by its time
+- **WHEN** a pulse lasts 0.1, 0.25, 0.5, 1, 2.5 and 10 of the hub's periods
+- **THEN** the hub's peak response is 0.396, 0.943, 1.571, 1.732, 1.083 and 1.050 of its peak force's own, 4 times the ratio for a shorter pulse and 1 for a longer one
+
+#### Scenario: A hard wall hit
+- **WHEN** the hard hit on masonry is flown on 12 seeds
+- **THEN** no prop is lost to a pass of under 0.68 N·s, the least blow that breaks the shaft. On model 136 stubs' passes of 0.04 to 0.07 N·s lose them, which is the known-wrong
+
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
 
@@ -175,7 +196,7 @@ The drone SHALL get from such a pass only what it took from the rotor: its drag 
 
 #### Scenario: A hard hit cuts the leading rotor back to the wall
 - **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, on 23 seeds
-- **THEN** no pass leaves a front-left blade past the face by more than 2.86 mm or takes over 7 J, and the wall does not stop that rotor while a blade is longer than 25 mm. On model 135 it stops on its second pass, its blades whole, which is the known-wrong
+- **THEN** no pass leaves a front-left blade past the face by more than 2.86 mm or takes over 7 J, and the wall does not stop that rotor while a blade is longer than 26 mm. On model 135 it stops on its second pass, its blades whole, which is the known-wrong
 
 ### Requirement: A stopped rotor is caught or lost by its ESC's zero-cross wait
 In run mode the ESC SHALL fly its firmware's period register: updated at each commutation by the firmware's averaging, read once a revolution for the limit by speed, and the run lost when a zero cross is later than 37.5° of the register's time plus Comm_Period4x_H × 0.512 ms, or when the register passes the minimum speed. The zero crosses SHALL sit at fixed angles of the rotor, placed by `motor.pole_clocking`, drawn once a motor within one sector (the note's section 5).

@@ -569,6 +569,15 @@ namespace Fpv450.Sim.Contact
         /// (assumed, design 9: a hardening steel's bilinear tangent share).</summary>
         public double ShaftHingeShare = 0.05;
 
+        /// <summary>
+        /// A blade's pass is a blow on the hub, not a load held on it (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md, MotorShaft): the hub
+        /// rocks on its shaft in 0.70 ms and a pass lasts 5–500 µs, so the shaft's peak moment and the bearings' loads are the hub's
+        /// response to the pass's impulse, and past the yield the hinge takes its work. On for every flight; off only for the
+        /// known-wrong and the kept audits against model 136, whose shaft and bearings read a pass's mean force as if it were held:
+        /// 0.06 N·s in 10 µs broke the shaft. The header records it in its own entry (tag 59); a log without it flew model 136's.
+        /// </summary>
+        public bool ShaftBlow = true;
+
         /// <summary>A deep-groove ball bearing's friction coefficient in SKF's constant-coefficient model, M = ½·μ·P·d, 0.0015
         /// (published, SKF's rolling bearings catalogue), and a brinelled bearing's added share of it at ISO 76's dent, 1e-4·D_w,
         /// growing with the dent's depth (assumed, design 9: a dent of that depth doubles it).</summary>

@@ -160,7 +160,7 @@ Fpv450.Sim.Tests.RangeContactTests.InSeveresFieldNoTunnelOnTheWiresBandOnItsOthe
 # in a crown. Their 5,592 glances pull the front rotors 79 % down, and the drone ends on the ground (0.15 m up). Model 124's ESC in the
 # known-wrong arm alone (GoldenFlights.WithModel124sEsc) gives it its teeth back.
 Fpv450.Sim.Tests.ObjectContactTests.ADroneInACrownPaysForItsTwigsAndDoesNotHang
-# Off the list by w27-pilot-flight 1.9d (model 137): SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot. Red on model 135 by the
+# Off the list by w27-pilot-flight 1.9d (model 138; on 137 1.10c had moved its path off the kick): SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot. Red on model 135 by the
 # range's #86 Slide: rl fell from 369 to 27 rpm, under the rest speed, 1.07 rad after it last rested, its blades 24-86 mm inside a block, and
 # ContactModel.Returned read all of that as pressed by the turn: 34,108 N in the next step. With the entry rule on for that one step (5480), the
 # rest of the flight model 135's to the bit, the next step pushes 403 N. EntryTests.ABladeBrakedInsideAHardFaceRestsUnloaded holds the case
