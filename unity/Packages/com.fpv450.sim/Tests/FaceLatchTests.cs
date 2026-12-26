@@ -24,8 +24,8 @@ namespace Fpv450.Sim.Tests
         static readonly Double3 X = new Double3(1, 0, 0), Y = new Double3(0, 1, 0), Z = new Double3(0, 0, 1);
         static readonly Double3 Origin = new Double3(0, 3, 0);
 
-        // One shape of the pilot's drone over a floor's runtime boxes of steel (rigid: the part's own spring is the pair's), moved pose
-        // by pose at no speed, so a step's force is its springs' alone.
+        // One shape of the pilot's drone over a floor's runtime boxes of steel (rigid: the part's own spring is the pair's; or of
+        // another material), moved pose by pose at no speed, so a step's force is its springs' alone.
         sealed class Bench
         {
             public readonly ContactModel Model;
@@ -36,22 +36,21 @@ namespace Fpv450.Sim.Tests
             readonly StepEvents _events = new StepEvents();
             readonly MassProperties _body;
 
-            public Bench(bool faceLatch, string shape, Quat attitude, params (Double3 Centre, Double3 Half)[] boxes) : this(faceLatch, shape, attitude, Origin, boxes)
+            public Bench(bool faceLatch, string shape, Quat attitude, params (Double3 Centre, Double3 Half)[] boxes) : this(faceLatch, shape, attitude, Origin, "steel", boxes)
             {
             }
 
-            public Bench(bool faceLatch, string shape, Quat attitude, Double3 start, params (Double3 Centre, Double3 Half)[] boxes)
+            public Bench(bool faceLatch, string shape, Quat attitude, Double3 start, string material, params (Double3 Centre, Double3 Half)[] boxes)
             {
                 DroneSpec spec = RepositoryDrone.Spec();
                 MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong h);
                 ContactSpec contacts = spec.BuildContacts(spec.Nominal, m, h);
                 contacts.FaceLatch = faceLatch;
-                FlightWorld world = FlightWorld.Floor();
-                world.Query.ResetRuntimeObjects();
+                var world = new FlightWorld(new FloorWorld(0, "belt_bare", "steel", "straw"));
                 var shapes = new ShapeGeometry[boxes.Length];
                 for (int i = 0; i < boxes.Length; i++)
                     shapes[i] = new ShapeGeometry { Kind = ShapeKind.Box, Center = boxes[i].Centre, AxisX = X, AxisY = Y, AxisZ = Z, HalfExtents = boxes[i].Half,
-                        Material = world.Query.MaterialId("steel") };
+                        Material = world.Query.MaterialId(material) };
                 world.Query.AddObject("block", shapes);
                 double mass = spec.BuildMass(spec.Nominal).Properties.Mass;
                 Model = new ContactModel(contacts, world, mass, random: new FlightRandom(0x450F));
@@ -150,6 +149,35 @@ namespace Fpv450.Sim.Tests
             Assert.That(old.Tunnels, Is.EqualTo(1), "the known-wrong: the box's leaving the margin is logged as a Tunnel");
         }
 
+        // The can pressed 23 mm, carried 25 mm past the edge (beside the box and clear of it: its latch let go), then brought back
+        // at that height until it is 3 mm into the box's side. It meets the side as any part outside the box does: by hand 3 mm on the
+        // arm's 200 kN/m in its plane, 600 N out of the side, and nothing along the top's normal. The known-wrong presses it up with
+        // the plane's 276 N all the way, and has no touch of the side.
+        [Test]
+        public void BesideTheBoxAPartMeetsItsSideAfresh()
+        {
+            Double3 Back(bool faceLatch, out double across)
+            {
+                var bench = new Bench(faceLatch, "motor_fr", Quat.Identity, Box(0.2, "motor_fr", out Double3 start));
+                across = bench.Shape.Stiffness;
+                int down = (int)Math.Round((0.010 + Press) * 1000);
+                for (int k = 1; k <= down; k++) bench.Step(start - Y * (0.001 * k));
+                Double3 pressed = start - Y * (0.010 + Press);
+                for (int k = 1; k <= 45; k++) bench.Step(pressed + X * (0.001 * k));
+                Double3 f = default;
+                for (int k = 1; k <= 10; k++) f = bench.Step(pressed + X * (0.045 - 0.001 * k + (k == 10 ? 0.0006 : 0)));
+                Assert.That(bench.Tunnels, Is.Zero);
+                return f;
+            }
+            Double3 right = Back(true, out double stiffness), wrong = Back(false, out _);
+            Print($"a can slid off its box and brought back 3 mm into its side: {right.X:F1} N out of the side, {right.Y:F1} N along the top's normal; "
+                + $"model 138's plane: {wrong.X:F1} N and {wrong.Y:F1} N");
+            Assert.That(stiffness, Is.EqualTo(200000.0), "the premise: the arm's stiffness in its plane (drone.json)");
+            Assert.That(right.X, Is.EqualTo(stiffness * 0.003).Within(1e-9 * stiffness * 0.003), "the side bears it by its own overlap");
+            Assert.That(right.Y, Is.EqualTo(0).Within(1e-6), "nothing along the top's normal");
+            Assert.That(wrong.Y, Is.GreaterThan(200), "the known-wrong: the plane presses it still");
+        }
+
         // The same can on a 2 mm steel plate: pressed 23 mm its core is 2.4 mm past the plate's far face, out of the box, and the
         // latch holds it (through, under its face). The plate is rigid and the 23 mm are the arm's give, so the plate bears the can as
         // the 0.2 m block does, step for step: over the face, on its edge and beside it.
@@ -246,7 +274,7 @@ namespace Fpv450.Sim.Tests
         public void ACapsulesLatchedPairIsReadWhereItIsDeepest()
         {
             const double tilt = Math.PI / 6, depth = 0.007;
-            double[] Slide(bool faceLatch, double thick, bool setDown, out double k)
+            double[] Slide(bool faceLatch, double thick, bool setDown, out double k, string material = "steel")
             {
                 Double3 u = new Double3(1, 0, 1) * (1 / Math.Sqrt(2)), axis = new Double3(-1, 0, 1) * (1 / Math.Sqrt(2));
                 var q = new Quat(axis.X * Math.Sin(-tilt / 2), 0, axis.Z * Math.Sin(-tilt / 2), Math.Cos(tilt / 2));
@@ -255,7 +283,7 @@ namespace Fpv450.Sim.Tests
                 Double3 end = Origin + q.Rotate(arm.B), pressed = Origin - Y * (0.010 + depth);
                 Assert.That(q.Rotate(arm.B - arm.A).Y / (arm.B - arm.A).Length(), Is.EqualTo(-0.5).Within(1e-12), "the premise: the edge slopes 30° down to its outer end");
                 double top = end.Y - arm.Radius - 0.010;
-                var bench = new Bench(faceLatch, "arm_fr_a", q, setDown ? pressed : Origin, (new Double3(end.X, top - thick / 2, end.Z), new Double3(1, thick / 2, 1)));
+                var bench = new Bench(faceLatch, "arm_fr_a", q, setDown ? pressed : Origin, material, (new Double3(end.X, top - thick / 2, end.Z), new Double3(1, thick / 2, 1)));
                 Double3 n = q.InverseRotate(Y);
                 k = 1 / (n.Y * n.Y / arm.StiffnessUp + (1 - n.Y * n.Y) / arm.Stiffness);
                 int down = (int)Math.Round((0.010 + depth) * 1000);
@@ -278,11 +306,19 @@ namespace Fpv450.Sim.Tests
             Assert.That(wrong[0], Is.LessThan(0.9 * hand), "the known-wrong: read up the slope from the end it stands on");
             Assert.That(wrong[40], Is.Zero, "the known-wrong: nothing carries the end, 7 mm in the block");
             Assert.That(down, Is.LessThan(0.9 * hand), "the known-wrong: set down there, read up the slope too");
+
+            // The same end in a block of straw (a layer: no face is taken from the body's side, so a pair found with its core in the
+            // straw starts unlatched): set down there it carries what it carries lowered there.
+            double lowered = Slide(true, 0.5, false, out _, "straw")[0], set = Slide(true, 0.5, true, out _, "straw")[0];
+            Print($"in straw: {lowered:F3} N lowered, {set:F3} N set down");
+            Assert.That(lowered, Is.GreaterThan(0), "the premise: the straw bears the end");
+            Assert.That(set, Is.EqualTo(lowered).Within(1e-9 * lowered), "a new pair found in the straw is read at the end too");
         }
 
-        // What the rule leaves alone: the can lowered onto the box's edge itself, its centre 5 mm past it (a first touch on the edge,
-        // its normal the edge's), lowered on to 11.8 mm of overlap and carried along +x until it is clear. Its core never was in the
-        // box, so it is the query's ordinary contact at every step: the forces with the rule and without are the same, to the bit.
+        // What the rule leaves alone: the can brought down onto the box's edge itself, slantwise (1 mm down and 0.25 mm out a step,
+        // its centre from 5 mm past the edge: a first touch on the edge, its normal the edge's, and past that touch's line at once),
+        // on to 6.7 mm of overlap, then carried along +x until it is clear. Its core never was in the box, so it is the query's
+        // ordinary contact at every step: the forces with the rule and without are the same, to the bit.
         [Test]
         public void AFirstTouchOnAnEdgeIsAnOrdinaryContactStill()
         {
@@ -292,8 +328,8 @@ namespace Fpv450.Sim.Tests
                 var bench = new Bench(faceLatch, "motor_fr", Quat.Identity, (centre - X * (In + 0.005), half));
                 var forces = new Double3[40];
                 int k = 0;
-                for (int j = 1; j <= 24; j++) forces[k++] = bench.Step(start - Y * (0.001 * j));
-                for (int j = 1; j <= 16; j++) forces[k++] = bench.Step(start - Y * 0.024 + X * (0.001 * j));
+                for (int j = 1; j <= 24; j++) forces[k++] = bench.Step(start - Y * (0.001 * j) + X * (0.00025 * j));
+                for (int j = 1; j <= 16; j++) forces[k++] = bench.Step(start - Y * 0.024 + X * (0.006 + 0.001 * j));
                 Assert.That((bench.Tunnels, bench.Breaks), Is.EqualTo((0, 1)));
                 return forces;
             }
@@ -306,6 +342,29 @@ namespace Fpv450.Sim.Tests
             }
             Print($"a can lowered onto an edge and carried off it: {most:F1} N at most, the same with the rule and without");
             Assert.That(most, Is.GreaterThan(100), "the premise: the edge bears the can");
+        }
+
+        // The flights that found it: H01_D's wall met side-on (StrikeScenarios.HardHit), 100 hits on the skids' drone and 100 on the
+        // pilot's. No flight logs a Tunnel. On model 138 4 and 6 of them did, each a part or a resting blade pressed beside a box it
+        // had slid off, until the box left the margin; which flights, and how many, turned on their paths, so the known-wrong is
+        // held on the made states above.
+        [Test]
+        public void OnAHardWallHitNoPartTunnels()
+        {
+            foreach ((string name, DroneSpec spec) in new[] { ("the skids' drone", SkidsDrone.Spec()), ("drone.json", RepositoryDrone.Spec()) })
+            {
+                StrikeScenarios.GrazeResult[] hits = StrikeScenarios.HardHits(spec, 100, true);
+                int tunnelled = 0;
+                string first = null;
+                for (int k = 0; k < hits.Length; k++)
+                {
+                    if (hits[k].Tunnels == 0) continue;
+                    tunnelled++;
+                    first ??= $"hit {k}: {hits[k].TunnelBy}";
+                }
+                Print($"100 hard hits, {name}: {tunnelled} flights log a tunnel{(first != null ? " (" + first + ")" : "")}");
+                Assert.That(tunnelled, Is.Zero, name + ": " + first);
+            }
         }
 
         // ---- The law on made states, by hand ------------------------------------------------------------------------------
@@ -340,6 +399,13 @@ namespace Fpv450.Sim.Tests
             Assert.That(Read(box, new Double3(0.103, 0.046, 0), Y, out d, out at), Is.EqualTo(MemberReading.Along));
             Assert.That(d, Is.EqualTo(0.008).Within(1e-15), "on the edge: √(r² − e²) − h");
             Assert.That((at - new Double3(0.103, 0.049, 0)).Length(), Is.LessThan(1e-15), "its point under the core, r short of the exit");
+
+            Assert.That(Read(box, new Double3(0, 0.046, 0.203), Y, out d, out _), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(0.008).Within(1e-15), "on the top's edge along x");
+            Assert.That(Read(box, new Double3(0.096, 0, 0.203), X, out d, out _), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(0.008).Within(1e-15), "latched on the side: its edge along y");
+            Assert.That(Read(box, new Double3(0.096, 0.053, 0), X, out d, out _), Is.EqualTo(MemberReading.Along));
+            Assert.That(d, Is.EqualTo(0.008).Within(1e-15), "latched on the side: its edge along z");
 
             Assert.That(Read(box, new Double3(0.103, 0.046, 0.203), Y, out d, out _), Is.EqualTo(MemberReading.Along));
             Assert.That(d, Is.EqualTo(Math.Sqrt(7e-6) + 0.004).Within(1e-15), "on the corner: √(r² − e_x² − e_z²) − h");
