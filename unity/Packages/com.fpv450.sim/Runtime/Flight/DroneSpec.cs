@@ -705,6 +705,11 @@ namespace Fpv450.Sim.Flight
         /// file without them: RotorFlappingSpec's, p7c-wind 1.6's fit to APC's two-blade 10x4.5MR.</summary>
         public double? ZeroLiftAngle, ProfileDrag;
 
+        /// <summary>Where the blade's leading and trailing edges run at Blade's stations, m ahead of its radial line towards its motion, seen from above
+        /// (props.blade's leading_edge_m and trailing_edge_m, w27-pilot-flight 1.9h-2): for the drawn blade. No law reads them, so no log carries
+        /// them; null for a file without.</summary>
+        public double[] BladeLeadingEdge, BladeTrailingEdge;
+
         /// <summary>The motors' internals (motors[].internals, p7f-damage design 8 and 9), in Motors' order; null for a file
         /// without them.</summary>
         public MotorInternals[] Internals;
@@ -1592,7 +1597,7 @@ namespace Fpv450.Sim.Flight
                 int before = Problems.Count;
                 Members(n, at, "stations_r_over_r", "chord_m", "thickness_m", "section_angle_rad", "fill", "root_mass_kg", "hub_diameter_m",
                     "hub_thickness_m", "hub_bore_m", "moisture", "density_kg_m3", "flexural_modulus_pa", "flexural_strength_pa", "crush_strength_pa",
-                    "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa", "zero_lift_angle_rad", "profile_drag");
+                    "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa", "zero_lift_angle_rad", "profile_drag", "leading_edge_m", "trailing_edge_m");
                 b.Stations = Numbers(n, "stations_r_over_r", at, 2);
                 b.Chord = Numbers(n, "chord_m", at, 2);
                 b.Thickness = Numbers(n, "thickness_m", at, 2);
@@ -1614,6 +1619,15 @@ namespace Fpv450.Sim.Flight
                         if (!(DetMath.Abs(b.Stations[k] - b.Stations[k - 1] - span) <= 1e-9)) Fail(at + ".stations_r_over_r", "the spans must be equal and increase");
                     if (!(b.Stations[0] - span / 2 > 0)) Fail(at + ".stations_r_over_r", "the root is outside the shaft, above 0");
                     if (!(DetMath.Abs(b.Stations[count - 1] + span / 2 - 1) <= 1e-9)) Fail(at + ".stations_r_over_r", "the last span ends at the tip, 1");
+                }
+                if (n.Member("leading_edge_m") != null || n.Member("trailing_edge_m") != null)
+                {
+                    spec.BladeLeadingEdge = Numbers(n, "leading_edge_m", at, 2);
+                    spec.BladeTrailingEdge = Numbers(n, "trailing_edge_m", at, 2);
+                    if (spec.BladeLeadingEdge.Length != count || spec.BladeTrailingEdge.Length != count) Fail(at + ".leading_edge_m", "the edges need one value per station");
+                    else
+                        for (int k = 0; k < count; k++)
+                            if (!(spec.BladeLeadingEdge[k] > spec.BladeTrailingEdge[k])) Fail(at + ".leading_edge_m", "station " + k + "'s leading edge is not ahead of its trailing edge");
                 }
                 if (n.Member("root_mass_kg") != null) b.RootMass = Positive(n, "root_mass_kg", at);
                 b.HubDiameter = Positive(n, "hub_diameter_m", at);

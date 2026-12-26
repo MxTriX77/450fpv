@@ -305,7 +305,11 @@ namespace Fpv450.Sim.Tests
                 double x = b.Stations[k];
                 Assert.That(b.Chord[k], Is.EqualTo(DamageTests.Reference("chord_mm", x) * 1e-3).Within(1e-7), "the measured chord at station " + k);
                 Assert.That(b.SectionAngle[k], Is.EqualTo(DamageTests.Reference("pitch_deg", x) * Math.PI / 180).Within(1e-6), "the measured pitch, no set, at station " + k);
+                Assert.That(spec.BladeLeadingEdge[k], Is.EqualTo(DamageTests.Reference("le_mm", x) * 1e-3).Within(1e-7), "the measured leading edge at station " + k);
+                Assert.That(spec.BladeTrailingEdge[k], Is.EqualTo(DamageTests.Reference("te_mm", x) * 1e-3).Within(1e-7), "the measured trailing edge at station " + k);
             }
+            // By hand (blade_sheet3.py, its section 4), the roots at 11 mm left out: with them it would be 2.3745e-5.
+            Assert.That(b.BladeInertia(0.127), Is.EqualTo(2.37061e-5).Within(0.02).Percent, "a blade's moment of inertia about the shaft, kg·m²");
             Assert.That(spec.Props.Pitch, Is.EqualTo(0.127), "the flown prop's 5 inches");
             Assert.That(f.SheetAngles, Is.True);
             for (int k = 0; k < f.Stations.Length - 1; k++)
