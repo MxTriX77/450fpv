@@ -240,10 +240,9 @@ def pass_work(material, lean, w, depth=0.001):
     return row["crush_strength_pa"]["value"] * volume * dx + row["density_kg_m3"]["value"] * w * w * turned * dx
 
 
-def slap(lean, w, depth=0.001):
-    """The slap of a tip meeting a hard face leaned lean (deg) at w (rad/s), as a share of its last station's flatwise strength:
-    its flatwise speed u against the tip's flap stiffness and modal mass, u sqrt(k_f m_tip), m_tip = I_b/R^2, at most the tip's
-    crush sigma_c c SLAP_WIDTH, on the arm from that station to the tip; over PROPORTIONAL it leaves a set, over 1 it breaks."""
+def slap_force(lean, w, depth=0.001):
+    """The slap of a tip meeting a hard face leaned lean (deg) at w (rad/s), N: its flatwise speed u against the tip's flap stiffness and
+    modal mass, u sqrt(k_f m_tip), m_tip = I_b/R^2, at most the tip's crush sigma_c c SLAP_WIDTH."""
     a = math.radians(lean)
     if a == 0:
         return 0.0
@@ -251,8 +250,13 @@ def slap(lean, w, depth=0.001):
     u = w * R * math.sin(arc) * math.sin(a) / math.cos(a)     # the approach along the face's normal, over sin(beta) = cos a
     inertia = lost(0)[2]
     kf = inertia * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * w * w) / R ** 2
-    force = min(u * math.sqrt(kf * inertia / R ** 2), BLADE["crush_strength_pa"] * C[-1] * SLAP_WIDTH)
-    return force * (1 - X[-1]) * R / (SECTION_FORM * BLADE["flexural_strength_pa"] * C[-1] * T[-1] ** 2 / 6)
+    return min(u * math.sqrt(kf * inertia / R ** 2), BLADE["crush_strength_pa"] * C[-1] * SLAP_WIDTH)
+
+
+def slap(lean, w):
+    """That slap as a share of the flatwise strength of the station it loads most, held: over the proportional limit it leaves a set, over 1 it
+    breaks (letter T's pointed tip took it on its last station; the blunt one takes it 27 mm inboard)."""
+    return max(slap_force(lean, w) * (1 - x) * R / (SECTION_FORM * BLADE["flexural_strength_pa"] * c * t * t / 6) for x, c, t in zip(X, C, T))
 
 
 def pressed(material=None, lean=0.0):
@@ -468,7 +472,7 @@ def main():
         p(f"   {name}: {pull:.0f} N [{thin[1] * w * w:.0f}]; upper {loads[0]:.0f} N, {dents[0] * 1e6:.2f} um; lower {loads[1]:.0f} N, {dents[1] * 1e6:.2f} um")
 
     p(f"\n5. The lead disc at full duty, its rim 1 mm in a face, {N} passes a turn (FloorTests); free it turns {pressed():.0f} rad/s")
-    p(f"   the slap on the last station ({T[-1] * 1e3:.2f} mm thick), of its strength (a set over {BLADE['proportional_limit']}, a break over 1): "
+    p(f"   the slap on the station it loads most, of its strength (a set over {BLADE['proportional_limit']}, a break over 1): "
       + ", ".join(f"{x} deg {slap(x, 1321):.3f} [{bound(lambda: slap(x, 1321)):.3f}]" for x in (1, 2, 5, 15)))
     for material, leans in (("concrete", (0, 1, 2, 5, 15)), ("timber", (10, 15, 20))):
         p(f"   {material}: " + "; ".join(f"{x} deg {pass_work(material, x, 1321):.3f} [{bound(lambda: pass_work(material, x, 1321)):.3f}] J a pass at 1321 rad/s, {pressed(material, x):.0f} rad/s" for x in leans))

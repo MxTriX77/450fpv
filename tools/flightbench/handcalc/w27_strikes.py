@@ -356,8 +356,8 @@ def kinds():
     print(f"  the slap's quarter flap period, {quarter(7768) * 1e6:.0f} µs at 7,768 rpm and {quarter(14000) * 1e6:.0f} at 14,000, reaches the root from any tip: ×{least:.2f} of the arm at the least, so only φ acts on it")
     import blade_sheet3 as B   # its section 5: the lead disc at full duty, its rim 1 mm in a hard face (FloorTests)
     full = 1321.0              # rad/s, that section's full duty
-    print(f"  that slap at 1,321 rad/s (φ {rate(quarter(full * RPM)):.3f}), over the last station's strength at its rate (the sheet's in brackets): "
-          + ", ".join(f"{x}° {B.slap(x, full) / rate(quarter(full * RPM)):.3f} ({B.slap(x, full):.3f})" for x in (1, 2, 5, 15)))
+    print(f"  that slap at 1,321 rad/s (φ {rate(quarter(full * RPM)):.3f}), over the most loaded station's strength at its rate (held at the sheet's in brackets): "
+          + ", ".join(f"{x}° {breaks(1.0, RADIUS, 0, B.slap_force(x, full), quarter(full * RPM))[1]:.3f} ({B.slap(x, full):.3f})" for x in (1, 2, 5, 15)))
 
 
 GIVE = [math.sqrt(EI_EDGE[k] * RHO * AREA[k]) for k in range(N)]                 # a section struck at u is bent by u*sqrt(EI rho A) at most
@@ -653,9 +653,10 @@ def wall(ff1, long_runs):
                         for k in range(station(rm), N) if (XS[k] + SPAN / 2) * RADIUS > rm)
             after = math.sqrt(max(0.0, 1 - work / energy))
             print(f"    {rpm:6d} {p * 1e3:5.0f} {energy:8.1f} {crush:8.2f} {whole - crush:11.2f} {fric_line:11.1f} {growth:6.2f} {force:6.0f} {mode:>8} {new * RADIUS * 1e3:13.1f} {work:7.2f} {given:9.3f} {after * 100:10.0f} %")
-    print("  a shallow bite past the flap (0.2 mm at sin β 0.01; the cut blade at 0.002): the blade gives by its own length, or bows, and rides over the face whole:")
+    print("  a shallow bite past the flap ({:.2f} mm at sin β 0.01 and 4,516 rpm; the cut blade at 0.002): the blade gives by its own length, or bows, and rides over the face whole:".format(
+        0.01 * f_break * RADIUS ** 2 / (blade_inertia * ((2 * math.pi * FLAP_HZ) ** 2 + (SOUTHWELL - 1) * (4516 / RPM) ** 2)) * 1e3))
     cut = XS[35] + SPAN / 2                             # a blade cut at 114 mm by an earlier pass
-    for rpm, p, tip in ((4516, 0.0003, 1.0), (4516, 0.001, 1.0), (4516, 0.002, 1.0), (7768, 0.001, 1.0), (4516, 0.0003, cut), (7768, 0.0003, cut), (7768, 0.0005, cut)):
+    for rpm, p, tip in ((4516, 0.0004, 1.0), (4516, 0.0005, 1.0), (4516, 0.0006, 1.0), (7768, 0.0005, 1.0), (4516, 0.001, 1.0), (4516, 0.0003, cut), (7768, 0.0003, cut), (7768, 0.0005, cut)):
         omega = rpm / RPM
         energy = 0.5 * J_ROTOR * omega * omega
         new, work, mode, force, given, *_, growth = crush_pass(tip, tip * RADIUS - p, omega, 0.01 if tip == 1 else 0.002, energy)
