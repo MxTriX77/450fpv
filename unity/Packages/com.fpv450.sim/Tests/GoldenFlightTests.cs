@@ -820,20 +820,21 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const int at = GoldenFlights.EscClockLayout, now = GoldenFlights.GrooveLayout;
+            Action<FlightSetup> blade = GoldenFlights.WithModel126sBlade; // both on model 126's blade, so the groove alone could move them
             var goldens = new System.Collections.Generic.List<(string Name, ulong Line, Func<int, Action<byte[]>, ulong> Fly)>();
             foreach (bool flying in new[] { true, false })
             {
                 string start = flying ? "" : " from rest";
                 goldens.Add(("powered" + start, flying ? GoldenFlights.Model130PoweredHash : GoldenFlights.Model129PoweredHash,
-                    (l, keep) => GoldenFlights.FlyPowered(spec, out _, layout: l, onRecord: keep, flying: flying)));
+                    (l, keep) => GoldenFlights.FlyPowered(spec, out _, layout: l, onRecord: keep, edit: blade, flying: flying)));
                 goldens.Add(("rain" + start, flying ? GoldenFlights.Model130RainPoweredHash : GoldenFlights.Model129RainPoweredHash,
-                    (l, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: l, onRecord: keep, flying: flying)));
+                    (l, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, layout: l, onRecord: keep, edit: blade, flying: flying)));
                 goldens.Add(("storm" + start, flying ? GoldenFlights.Model130StormPoweredHash : GoldenFlights.Model129StormPoweredHash,
-                    (l, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: l, onRecord: keep, flying: flying)));
+                    (l, keep) => GoldenFlights.FlyPowered(spec, out _, wind: calm, rain: RainLevel.SevereThunderstorm, storm: true, layout: l, onRecord: keep, edit: blade, flying: flying)));
             }
-            goldens.Add(("contact", GoldenFlights.Model130ContactHash, (l, keep) => GoldenFlights.FlyContact(spec, out _, layout: l, onRecord: keep)));
-            goldens.Add(("range", GoldenFlights.Model130RangeHash, (l, keep) => GoldenFlights.FlyRange(spec, out _, layout: l, onRecord: keep)));
-            goldens.Add(("tether", GoldenFlights.Model130TetherHash, (l, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: l, onRecord: keep)));
+            goldens.Add(("contact", GoldenFlights.Model130ContactHash, (l, keep) => GoldenFlights.FlyContact(spec, out _, layout: l, onRecord: keep, edit: blade)));
+            goldens.Add(("range", GoldenFlights.Model130RangeHash, (l, keep) => GoldenFlights.FlyRange(spec, out _, layout: l, onRecord: keep, edit: blade)));
+            goldens.Add(("tether", GoldenFlights.Model130TetherHash, (l, keep) => GoldenFlights.FlyContact(spec, out _, tether: true, beforeDesign25: false, layout: l, onRecord: keep, edit: blade)));
             Clauses.All(c =>
             {
                 foreach ((string name, ulong line, Func<int, Action<byte[]>, ulong> fly) in goldens)

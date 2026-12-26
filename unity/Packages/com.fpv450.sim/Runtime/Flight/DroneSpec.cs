@@ -244,11 +244,16 @@ namespace Fpv450.Sim.Flight
         public double Span => Stations[1] - Stations[0];
 
         /// <summary>The chord at x = r/R, m: linear between the stations, and along the first and the last segment past them.</summary>
-        public double ChordAt(double x)
+        public double ChordAt(double x) => At(Chord, x);
+
+        /// <summary>The section angle at x = r/R, rad, read as the chord is.</summary>
+        public double AngleAt(double x) => At(SectionAngle, x);
+
+        double At(double[] column, double x)
         {
             int k = 0;
             while (k < Stations.Length - 2 && x >= Stations[k + 1]) k++;
-            return Chord[k] + (x - Stations[k]) * (Chord[k + 1] - Chord[k]) / (Stations[k + 1] - Stations[k]);
+            return column[k] + (x - Stations[k]) * (column[k + 1] - column[k]) / (Stations[k + 1] - Stations[k]);
         }
 
         /// <summary>One blade's mass, kg, on a prop of this radius: density × fill × chord × thickness over the spans, and its
@@ -902,8 +907,10 @@ namespace Fpv450.Sim.Flight
                 double x = 0.1 + 0.05 * k;
                 f.Stations[k] = x;
                 f.Chords[k] = Blade != null ? Blade.ChordAt(x) : x < 0.3 ? 0.018 + (x - 0.1) / 0.2 * 0.008 : 0.026 - (x - 0.3) / 0.7 * 0.018;
-                f.Angles[k] = f.HelixAngle(Props.Pitch, x);
+                if (Blade != null) f.Angles[k] = Blade.AngleAt(x) - f.ZeroLiftAngle;
             }
+            f.SheetAngles = Blade != null;
+            if (Blade == null) f.OnTheHelix(Props.Pitch);
             return f;
         }
 

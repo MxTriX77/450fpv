@@ -177,7 +177,7 @@ namespace Fpv450.Sim.Log
         public static readonly string[] FlappingFieldsLogged =
         {
             "LiftSlope", "ZeroLiftAngle", "BendingFrequency", "Southwell", "SkewGain", "Radius", "Blades", "BladeInertia",
-            "Stations", "Chords", "Angles", "AirDensity", "EdgewiseThrust", "ProfileDrag",
+            "Stations", "Chords", "Angles", "AirDensity", "EdgewiseThrust", "ProfileDrag", "SheetAngles",
         };
 
         /// <summary>The wake's fields the header records, checked against RotorInterferenceSpec by the suite.</summary>
@@ -339,7 +339,7 @@ namespace Fpv450.Sim.Log
         public static readonly string[] BladeFieldsLogged =
         {
             "Stations", "Chord", "Thickness", "SectionAngle", "Fill", "HubDiameter", "HubThickness", "HubBore", "Conditioned", "Density",
-            "FlexuralModulus", "FlexuralStrength", "CrushStrength", "FractureEnergy", "ProportionalLimit", "Hardness",
+            "FlexuralModulus", "FlexuralStrength", "CrushStrength", "FractureEnergy", "ProportionalLimit", "Hardness", "RootMass",
         };
         public static readonly string[] InternalsFieldsLogged =
         {
@@ -504,6 +504,8 @@ namespace Fpv450.Sim.Log
         const ushort TagGroove = 51;
 
         const ushort TagStrikeReach = 52;
+        // w27-pilot-flight 1.9h-1: the blade sheet is the prop as measured: the flapping on its angles, the blades' roots in the prop's mass.
+        const ushort TagBladeSheet = 60;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
         // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
@@ -1959,6 +1961,15 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.RateSlope);
                 e.Write(Contacts.RateCap);
             });
+            // The blade sheet is the prop as measured since w27-pilot-flight 1.9h-1 (model 139), an entry of its own (no format change): whether
+            // the flapping's angles are the sheet's, and a blade's root mass on the rotors' sheet and on drone.json's. A log without it flew the
+            // published pitch's helix, its roots in nobody's mass.
+            Entry(w, TagBladeSheet, e =>
+            {
+                e.Write(Flapping != null && Flapping.SheetAngles);
+                e.Write(Propulsion?.Rotor?.Blade.RootMass ?? 0);
+                e.Write(Blade?.RootMass ?? 0);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -2318,6 +2329,13 @@ namespace Fpv450.Sim.Log
                                 Contacts.SoilCohesionBound = bound;
                             }
                         }
+                        break;
+                    case TagBladeSheet:
+                        bool sheetAngles = r.ReadBoolean();
+                        double rotorRoot = r.ReadDouble(), root = r.ReadDouble();
+                        if (Flapping != null) Flapping.SheetAngles = sheetAngles;
+                        if (Propulsion?.Rotor != null) Propulsion.Rotor.Blade.RootMass = rotorRoot;
+                        if (Blade != null) Blade.RootMass = root;
                         break;
                     case TagStrikeReach:
                         sawStrikeReach = true;

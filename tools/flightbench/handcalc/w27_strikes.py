@@ -326,7 +326,8 @@ def grind(rm, w_stone, rpm, f):
             deep += weight * hit[3]
             lost += weight * hit[3] / CHORD[station(r)]
     total = segment(RADIUS, rm)
-    return cut / total, deep / (total - cut), lost / (total - cut)
+    held = total - cut or math.nan      # every hit breaks a weak blade at the hover's speed on some soils
+    return cut / total, deep / held, lost / held
 
 
 def stones():
