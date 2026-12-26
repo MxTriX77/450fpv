@@ -1,8 +1,11 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
 using NUnit.Framework;
 
 namespace Fpv450.Sim.Tests
@@ -290,6 +293,35 @@ namespace Fpv450.Sim.Tests
             stub.Contacts.Shafts.Strike(0, stub.Propulsion.Hub(0) + new Double3(0, 0, r), new Double3(0.3, 0, 0), 1e-4, 0, 0.3 * r, stub.State.RotorAngle[0],
                 stub.State.RotorSpeed[0], new StepEvents(16), default);
             Assert.That(Moment(stub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3), "the drag that stops a rotor passes its hub");
+        }
+
+        // The header's entry 59 carries the switch, and a log without the entry flew model 136's held load or older: it reads as off.
+        [Test]
+        public void TheHeaderCarriesTheBlow()
+        {
+            FlightSetup setup = ShaftScenarios.Setup(Spec, 1);
+            var core = new FlightCore(setup);
+            foreach (bool on in new[] { true, false })
+            {
+                setup.Contacts.ShaftBlow = on;
+                byte[] log = LogHeader.For(setup, core).Encode(), older = Without(log, 59);
+                Assert.That(older.Length, Is.EqualTo(log.Length - 8), "the entry's tag, its length and two bytes");
+                Assert.That(LogHeader.Read(new MemoryStream(log)).Contacts.ShaftBlow, Is.EqualTo(on));
+                Assert.That(LogHeader.Read(new MemoryStream(older)).Contacts.ShaftBlow, Is.False, "a log without the entry");
+            }
+        }
+
+        // A header's bytes without one entry (each a u16 tag, a u32 length and its bytes after the prologue, which holds their length).
+        static byte[] Without(byte[] file, int tag)
+        {
+            int at = LogHeader.PrologueSize;
+            while (BinaryPrimitives.ReadUInt16LittleEndian(file.AsSpan(at)) != tag) at += 6 + (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 2));
+            int size = 6 + (int)BinaryPrimitives.ReadUInt32LittleEndian(file.AsSpan(at + 2));
+            var cut = new byte[file.Length - size];
+            Array.Copy(file, cut, at);
+            Array.Copy(file, at + size, cut, at, cut.Length - at);
+            BinaryPrimitives.WriteUInt32LittleEndian(cut.AsSpan(12), (uint)(cut.Length - LogHeader.PrologueSize));
+            return cut;
         }
 
         // "A hard wall hit", on 12 of its seeds (StrikeScenarios.HardHit): a prop lost to a pass is lost to 0.68 N·s or more, the hand's least
