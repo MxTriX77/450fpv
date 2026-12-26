@@ -124,7 +124,7 @@ namespace Fpv450.Sim.Contact
         readonly double[] _waveEdge, _waveFlat;     // per station: a bending wave's moment there, Z = EI^⅜·(ρA)^⅛ (Reach)
         readonly double[] _spreadEdge, _spreadFlat; // per struck station: √(2a/π)/Z, a = √(EI/ρA)
         readonly double[] _shearEdge, _shearFlat;   // per struck station: a shear wave's crossing of the section, chord or thickness, s
-        readonly double[] _bend, _give, _recoil;    // per station edgewise, the whole chord: EI; √(EI·ρA); ρA·√(2πa) (Meet)
+        readonly double[] _give, _recoil;           // per station edgewise, the whole chord: √(EI·ρA); ρA·√(2πa) (Meet)
         readonly bool _stoneLaw;                    // the stones' own law (ContactSpec.StoneLaw, with the reach)
         readonly Pending[] _pending = new Pending[4];
         readonly Groove[] _groove = new Groove[4]; // each rotor's groove in soil (w27-pilot-flight 1.6d)
@@ -294,7 +294,6 @@ namespace Fpv450.Sim.Contact
             _spreadFlat = new double[_stations];
             _shearEdge = new double[_stations];
             _shearFlat = new double[_stations];
-            _bend = new double[_stations];
             _give = new double[_stations];
             _recoil = new double[_stations];
             double form = _spec.SectionForm, shear = DetMath.Sqrt(_b.FlexuralModulus / (2 * (1 + _spec.BladePoisson)) / _b.Density);
@@ -314,7 +313,6 @@ namespace Fpv450.Sim.Contact
                 _spreadFlat[k] = DetMath.Sqrt(2 * DetMath.Sqrt(ef / line) / Pi) / _waveFlat[k];
                 _shearEdge[k] = c / shear;
                 _shearFlat[k] = t / shear;
-                _bend[k] = ee;
                 _give[k] = DetMath.Sqrt(ee * line);
                 _recoil[k] = DetMath.Sqrt(TwoPi * line * _give[k]);
             }
@@ -1131,14 +1129,12 @@ namespace Fpv450.Sim.Contact
         /// What a free stone of diameter w does to a blade that meets it at radius rc and speed u (w27-pilot-flight 1.9a and 1.9b, w27-strikes 2.1).
         /// The edge crushes across it at F = σ_c·φ·t·w until the stone has the blade's speed, m_s·u/F (φ the rate's at that time, the
         /// section's own crossing at least), or, slow, it bounces on the edge's stiffness, F = u·√(k·m_s) for half the contact's period. That
-        /// takes the blade as rigid, so its bending (F over the reach) is held to the lesser of two bounds of the stone's own (derived):
-        /// - its speed: the section gives way, and a point of a long beam struck at u is bent by u·√(EI·ρA) at the most, however heavy the
-        ///   striker (at a hit, exactly that for one that does not slow); inboard it grows by the taper's Z, as the reach does;
-        /// - its energy: the bending from the hit inward holds ½·M²/EI a metre, and the stone brings ½·m_s·u²: past the station
-        ///   where that is spent nothing bends (a stone's bending stops about where the blade it has moved weighs what it does).
+        /// takes the blade as rigid, so its bending (F over the reach) is held to what the stone's speed imposes (derived): the section gives
+        /// way, and a point of a long beam struck at u is bent by u·√(EI·ρA) at the most, however heavy the striker (at a hit, exactly that
+        /// for one that does not slow); inboard it grows by the taper's Z, as the reach does.
         /// The nick ends sooner too: the edge gives at v = F·√t/(ρA·√(2πa)) (a point load on a long beam), so the crush lasts until
         /// F·(t/m_s + √t/(ρA·√(2πa))) = u, and is F·t·(t/(2·m_s) + √t/(3·ρA·√(2πa))) deep; a blade that did not give, ½·m_s·u²/F.
-        /// Without ContactSpec.StoneLaw neither bound acts and the nick is the rigid blade's (model 133).
+        /// Without ContactSpec.StoneLaw the speed holds nothing and the nick is the rigid blade's (model 133).
         /// </summary>
         public StoneHit Meet(BladeState blade, double f, double rc, double u, double w)
         {
@@ -1155,7 +1151,7 @@ namespace Fpv450.Sim.Contact
                 return hit;
             }
             double chi = blade.ChordShare[k];
-            hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin, u * _give[k] * chi * chi / _waveEdge[k], 0.5 * ms * u * u);
+            hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin, u * _give[k] * chi * chi / _waveEdge[k]);
             if (hit.Bounce) return hit;
             double recoil = _recoil[k] * chi * DetMath.Sqrt(chi), half = 0.5 * ms / recoil, root = DetMath.Sqrt(half * half + ms * u / crush) - half, t = root * root;
             hit.Nick = crush * t * (0.5 * t / ms + root / (3 * recoil));
@@ -1907,10 +1903,9 @@ namespace Fpv450.Sim.Contact
         // at that time's rate (Rate; the blade's drawn factor f, the chord share left): design 5's "first passes", searched from the
         // struck span inward, as the load's bending reaches the sections from the contact inward. −1 for none. moment and ratio: the
         // breaking station's moment and its share of its strength, or the most loaded station's when none breaks (the margin printed).
-        // A stone's edgewise moment is held to its bounds (Meet): most, its speed's over the struck station's Z, and energy, the bending the
-        // stone can pay for from the hit inward (J), a station counted to its middle.
+        // most holds a stone's edgewise moment to what its speed imposes, over the struck station's Z (Meet).
         int Breaks(BladeState blade, double f, double rm, double rc, double fe, double ff, double time, out double moment, out double ratio,
-            double most = double.PositiveInfinity, double energy = double.PositiveInfinity)
+            double most = double.PositiveInfinity)
         {
             moment = ratio = 0;
             int s = Station(rc / _radius);
@@ -1923,14 +1918,7 @@ namespace Fpv450.Sim.Contact
                 if (!(x < rm) || !(_b.Stations[k] < blade.TipRadius)) continue;
                 double chi = blade.ChordShare[k], arm = rc - x;
                 double be = fe * DetMath.Min(arm, edge * _waveEdge[k]), bf = ff * DetMath.Min(arm, flat * _waveFlat[k]);
-                double stored = 0;
-                if (most < double.PositiveInfinity)
-                {
-                    be = DetMath.Min(be, most * _waveEdge[k]);
-                    stored = 0.25 * be * be / (_bend[k] * chi * chi * chi) * _span * _radius;
-                    if (!(stored < energy)) break;
-                    energy -= stored;
-                }
+                be = DetMath.Min(be, most * _waveEdge[k]);
                 double me = _edge[k] * f * chi * chi, mf = _flat[k] * f * chi;
                 double share = DetMath.Max(me > 0 ? be / me : 0, mf > 0 ? bf / mf : 0);
                 if (share > 1)
@@ -1939,7 +1927,6 @@ namespace Fpv450.Sim.Contact
                     moment = DetMath.Max(be, bf);
                     return k;
                 }
-                energy -= stored;
                 if (!(share > ratio)) continue;
                 ratio = share;
                 moment = DetMath.Max(be, bf);

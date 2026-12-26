@@ -10,8 +10,7 @@ using NUnit.Framework;
 namespace Fpv450.Sim.Tests
 {
     // w27-pilot-flight 1.9b: a soil's stones (docs/reviews/w27-strikes.md section 2). A free stone bends the blade no harder than its speed
-    // imposes on the section it strikes, u·√(EI·ρA), and no farther inboard than its ½·m·u² pays for; it nicks the edge only until the edge gives
-    // way; it sits where it is drawn along the blade; and a station nicked or worn through severs the blade. Every literal is printed by
+    // imposes on the section it strikes, u·√(EI·ρA); it nicks the edge only until the edge gives way; it sits where it is drawn along the blade; and a station nicked or worn through severs the blade. Every literal is printed by
     // tools/flightbench/handcalc/w27_strikes.py (its section 5), which w27_stone_beam.py checks against a beam. The known-wrong, model 133's stone
     // (ContactSpec.StoneLaw off), strikes a blade that does not give, at the carve's centroid.
     public sealed class StoneTests
@@ -108,7 +107,7 @@ namespace Fpv450.Sim.Tests
 
         // To the hover's speed a stone breaks the blade where it hits, wherever that is and whatever the blade's strength: every millimetre from 14.6
         // to 126.6 mm, every 250 rpm, at 0.88, 1 and 1.12 of the strength, the farthest break is 9.6 mm inboard of the hit. The known-wrong's
-        // is 63.5 mm. The slow bounce the review of 1.9a met, 21.6 m/s and 0.43 J, puts 0.28 to 0.32 of the strength on a mid-span section; the
+        // is 63.5 mm. The slow bounce the review of 1.9a met, 21.6 m/s and 0.43 J, puts 0.30 to 0.35 of the strength on a mid-span section; the
         // known-wrong breaks it 11 to 15 mm inboard.
         [Test]
         public void AStubHitMidSpanBreaksWhereItIsHit()
@@ -133,7 +132,7 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(far, Is.EqualTo(9.6).Within(0.0501), "the farthest break inboard of its hit, mm");
                 c.That(wrong, Is.EqualTo(63.5).Within(0.0501), "the known-wrong's, mm");
-                foreach ((double r, double share, double tip) in new[] { (0.045, 0.32, 34.1), (0.055, 0.32, 39.8), (0.065, 0.28, 51.3) })
+                foreach ((double r, double share, double tip) in new[] { (0.045, 0.35, 34.1), (0.055, 0.34, 39.8), (0.065, 0.30, 51.3) })
                 {
                     PropStrikes.StoneHit slow = law.Meet(new BladeState(Blade.Stations.Length), 1, r, 21.6, 0.011), broke = old.Meet(new BladeState(Blade.Stations.Length), 1, r, 21.6, 0.011);
                     c.That(slow.Bounce, Is.True, "a slow stone bounces");
@@ -143,25 +142,11 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // What a stone's energy holds past its speed: an 11 mm stone at mid-span, fast, is bent toward the root by the taper until its ½·m·u² is spent. By its
-        // speed alone it would break the blade at the root, 14.1 mm, at 1.02 of the strength; by both it holds at 0.95. The known-wrong breaks it.
-        [TestCase(0.0726, 9250, 0.88)]
-        [TestCase(0.0526, 11750, 1.0)]
-        public void AStonesEnergyDoesNotReachTheRoot(double r, double rpm, double strength)
-        {
-            PropStrikes.StoneHit On(bool law) => Strikes(law).Meet(new BladeState(Blade.Stations.Length), strength, r, rpm * Rpm * r, 0.011);
-            PropStrikes.StoneHit hit = On(true);
-            TestContext.Out.WriteLine($"{r * 1e3} mm, {rpm} rpm: {hit.Margin:F4} of the strength, station {hit.Broke}");
-            Assert.That(hit.Broke, Is.EqualTo(-1), "the blade holds");
-            Assert.That(hit.Margin, Is.EqualTo(0.95).Within(0.005001), "the share of the strength");
-            Assert.That(On(false).Broke, Is.GreaterThanOrEqualTo(0), "the known-wrong breaks it");
-        }
-
         // A nicked or worn blade: at 0.9 of its chord all along, the moment its speed imposes falls with its strength, so it holds or breaks as the whole blade
-        // does; it nicks less, its edge giving sooner; and the lighter blade lets the stone's energy reach further (0.99 of the strength at mid-span for 0.95).
+        // does (at mid-span, past the hover's speed, the weakest one at its root); it nicks less, its edge giving sooner.
         [TestCase(0.11799875, Milling, 1.0, 0, 0.83, 0.048)]
         [TestCase(0.11799875, Hover, 1.0, 114.1, 1.23, 0.147)]
-        [TestCase(0.0726, 9250, 0.88, 0, 0.99, 0.251)]
+        [TestCase(0.0726, 9250, 0.88, 14.1, 1.02, 0.251)]
         public void AWornBladeIsBentByWhatIsLeftOfIt(double r, double rpm, double strength, double tip, double share, double nick)
         {
             var worn = new BladeState(Blade.Stations.Length);
@@ -176,50 +161,34 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The bounds are the lesser each time: over every hit above, the stone's moment is at most u·√(EI·ρA) at the struck section carried by the
-        // taper's Z, and the bending it leaves from the hit to the station it is judged at holds at most its ½·m·u². Written again here from the
-        // sheet's sections. The known-wrong passes both by far.
+        // Over every hit, a stone's moment is at most what its speed imposes, u·√(EI·ρA) at the struck section carried by the taper's Z to the
+        // station it is judged at. Written again here from the sheet's sections. The known-wrong passes it by far.
         [Test]
-        public void AStoneBendsNoHarderThanItsSpeedAndItsEnergy()
+        public void AStoneBendsNoHarderThanItsSpeed()
         {
             double Stiff(int i) => 0.7 * Blade.FlexuralModulus * Blade.Thickness[i] * Math.Pow(Blade.Chord[i], 3) / 12;
             double Line(int i) => Blade.Density * Blade.Fill[i] * Blade.Chord[i] * Blade.Thickness[i];
             double Wave(int i) => Math.Pow(Stiff(i), 0.375) * Math.Pow(Line(i), 0.125);
-            (double speed, double energy) Most(PropStrikes s)
+            double Most(PropStrikes s)
             {
-                double speed = 0, energy = 0;
+                double most = 0;
                 foreach (double w in new[] { 0.0035, 0.011 })
                     for (int k = 8; k < 40; k++)
                         for (int rpm = 1000; rpm <= 12000; rpm += 500)
                         {
-                            double u = rpm * Rpm * At(k), m = 2650 * Math.PI * w * w * w / 6;
+                            double u = rpm * Rpm * At(k);
                             PropStrikes.StoneHit hit = s.Meet(new BladeState(Blade.Stations.Length), 1, At(k), u, w);
-                            // Where the moment is judged: the broken station, else no nearer than the least Z inboard makes it.
+                            // Where the moment is judged: the broken station, else the one inboard whose Z is the largest.
                             double z = 0;
                             for (int j = hit.Broke >= 0 ? hit.Broke : 0; j <= (hit.Broke >= 0 ? hit.Broke : k); j++) z = Math.Max(z, Wave(j) / Wave(k));
-                            speed = Math.Max(speed, hit.Moment / (u * Math.Sqrt(Stiff(k) * Line(k)) * z));
-                            if (hit.Broke < 0) continue;
-                            // The least bending that carries that moment there from the hit: rising straight from nothing.
-                            double span = At(k) - Blade.Stations[hit.Broke] * R, held = 0;
-                            for (int j = hit.Broke + 1; j <= k; j++)
-                            {
-                                double part = hit.Moment * (At(k) - Blade.Stations[j] * R) / span;
-                                if (part > 0) held += 0.5 * part * part / Stiff(j) * Blade.Span * R;
-                            }
-                            energy = Math.Max(energy, held / (0.5 * m * u * u));
+                            most = Math.Max(most, hit.Moment / (u * Math.Sqrt(Stiff(k) * Line(k)) * z));
                         }
-                return (speed, energy);
+                return most;
             }
-            (double speed, double energy) = Most(Strikes(true));
-            (double fast, double rich) = Most(Strikes(false));
-            TestContext.Out.WriteLine($"of its speed's moment {speed:F4}, of its energy {energy:F4}; the known-wrong {fast:F2} and {rich:F2}");
-            Clauses.All(c =>
-            {
-                c.That(speed, Is.InRange(0.99, 1 + 1e-9), "the moment over its speed's, at the most (and some reach it)");
-                c.That(energy, Is.LessThan(1), "the bending over its energy, at the most");
-                c.That(fast, Is.GreaterThan(2), "the known-wrong's moment over its speed's");
-                c.That(rich, Is.GreaterThan(1), "the known-wrong's bending over its energy");
-            });
+            double law = Most(Strikes(true)), wrong = Most(Strikes(false));
+            TestContext.Out.WriteLine($"of its speed's moment {law:F4}; the known-wrong {wrong:F2}");
+            Assert.That(law, Is.InRange(0.99, 1 + 1e-9), "the moment over its speed's, at the most (and some reach it)");
+            Assert.That(wrong, Is.GreaterThan(2), "the known-wrong's");
         }
 
         // A stone sits anywhere in the soil the blade sweeps: 10,000 draws of its own stream over a disc 20 mm deep fall in each 2 mm of the
@@ -322,6 +291,7 @@ namespace Fpv450.Sim.Tests
         public void AStationNickedThroughSeversTheBlade(string ground, bool stones)
         {
             const int thin = 37;
+            DroneSpec spec = RepositoryDrone.Spec();
             double edge = Blade.Stations[thin] - 0.5 * Blade.Span;
             foreach (bool law in new[] { true, false })
             {
@@ -334,6 +304,9 @@ namespace Fpv450.Sim.Tests
                         {
                             BladeState blade = rig.Core.Propulsion.Rotor(c).Blade(b);
                             if (blade.ChordShare[thin] > 0) continue;
+                            // One a load outboard snapped at the thin station first is a break, not this test's cut.
+                            string prop = "prop_" + GrindScenarios.Ids[c];
+                            if (rig.Log.Exists(e => e.Kind == EventKind.BladeDamaged && e.Index == (byte)(b | ((int)StrikeMode.Break << 4)) && spec.Parts[e.Part].Name == prop)) continue;
                             if (blade.TipRadius == 1) left++;
                             if (blade.TipRadius != edge) continue;
                             cut++;

@@ -1363,8 +1363,8 @@ namespace Fpv450.Sim.Log
         ///    neither break, crush nor bend steps as 132 did.
         /// 135: a soil's stones strike a blade that gives (w27-pilot-flight 1.9b, docs/reviews/w27-strikes.md section 2, on 133; 134 is the
         ///    stems' cache's). A stone sits where it is drawn along the blade, by the area the blade sweeps in the soil (a second draw of
-        ///    soil.stones); it bends the blade no harder than its speed imposes on the section, u·√(EI·ρA), and no further inboard than its
-        ///    ½·m·u² pays for, and nicks the edge only until the edge has its speed; a bounce takes 2·m·u; a station nicked or worn
+        ///    soil.stones); it bends the blade no harder than its speed imposes on the section, u·√(EI·ρA), and nicks
+        ///    the edge only until the edge has its speed; a bounce takes 2·m·u; a station nicked or worn
         ///    through severs the blade. To 133 every stone sat at the carve's centroid and struck a blade that did not give, so an 11 mm
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
         ///    ContactSpec.StoneLaw false flies 133 bit for bit. A flight whose discs meet no stone and wear no station through steps as
