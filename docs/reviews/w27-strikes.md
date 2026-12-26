@@ -362,6 +362,40 @@ So a sound rotor from the idle up never outruns its register, though the margin 
 
 So no speed is left where a blade is a ghost: under the rest speed the resting pairs, above it the passes, by crossing or by entry.
 
+**As built (1.9d, model 137; `PropStrikes.Wade`, `Stands`, `Dents`).** The entry holds. Taken with whole passes it does not: a pass is the blade's whole arc at once, so a blade that stands in the soil would pay for the arc before and behind it, 10 mm deep at 50 rad/s 1.2 cm³ for the 0.1 to 0.2 it moves through in the step, and be thrown back to the arc's start when that stops it. What is built is the pass itself, taken as long as it lasts.
+
+- **Which rotors.** One whose blades come five steps apart or more: under 4,000 rpm on three blades, the bound this section gives at 2 m/s for a frontal height of 10 mm (`StandSteps`, *numerical*). On this sheet a blade is 10 mm tall only near its root and 1 to 4 mm in the outer third, so the height itself is no bound: at the hover's speed a drone falling at 2 m/s sinks 5.2 mm between two blades, and nothing is wrong with those passes. A faster rotor's are the line's bit for bit (`AFastRotorsPassesAreTheLines`).
+- **In soil a slow blade wades.** Each step it pays for the soil it moved into: the part of its solid between where it stood and where it stands, its own width across it, that no pass, blade or dent has cut (*derived*; the groove's memory, asked for one blade: `GrooveMemory.Sweep.Half`). No threshold is needed, since in its own slot that is nothing. The law is the carve's over the step:
+  - edgewise p + ρ·u² on the frontal area that met it, at most h·L; the rotor's speed after it is the one the push is taken at, so soil stops a blade and never throws it back;
+  - end-on, what else the hub's fall brought in, p over the end that met it: the body pays;
+  - flatwise the blade is its flap's spring, K_β/r², 1.7 N/mm at 0.9 R against the 100 N and more that soil under its face can bear: it bends behind its hub's way until that yields. Taken rigid, a drone falling on its slow props met 250 N a blade in one step, and one blade of the braked tumble snapped at its root.
+- **Nothing is owed.** A rotor the soil stops comes to rest in the next step, its blades unloaded in their own holes, and bears from there by the tip law (`w27-grinding.md` 2.1).
+- **One hole.** A resting blade's dent is cut out of its rotor's memory as it is pressed in (`Dents`, each half cell it moves). A rotor its load throws loose then pays for the soil it turns into, 3.4 cm³ over 0.2 rad with a blade 40 mm deep, and not for the 2.3 cm³ the blade lies in, nor for a first pass's 18.4 cm³. The bend of the pressed blade, under 1.5 mm, is left out.
+- **A hard face, or a softer one that is no soil,** keeps no groove. A slow blade whose tip would be a station's span further past it by the next step than at its last pass there takes its pass where it stands. If that stops it on a hard face its own turn brought it into, it stands where it met it.
+- **At the rest speed** a pair on a rigid face the blade did not last rest on begins with its overlap as its slack, as soil's has since 1.6c. One over the place it last rested keeps its load, as before, so a rack's motor cannot work a blade into the rail a step at a time.
+
+*Measured* (`EntryTests`; a rotor braking from 50 rad/s to rest, lowered at 2 m/s, 16 phases of its blades):
+
+| | The rule | The known-wrong |
+|---|---|---|
+| Dry crust: a turning blade in uncut soil, at most | 0.5 mm, 0.2 of its height | 9 to 77 mm; past 34 mm in 13 phases |
+| the soil cut, against a grid of the blades' outlines | within 2 % in all | |
+| who pays | rotor and body, 0.86 of the law (the rest is the last step's, cut whole as the rotor stops) | |
+| the first step at rest, the drone held still | 0 N | 0 N (since 1.6c) |
+| Asphalt: a tip past the face, at most | 2.7 mm of the span's 2.86 | 64 mm |
+| the first step at rest, the drone held still | 0 N, once 31 N (that step's own 2 mm) | up to 20 kN |
+
+At rest and still sinking at 2 m/s the blades carry the soil's strength against it, 4 to 23 N, where the last wading step pushed 2 to 10 N: the note's "no force over the step before's" holds for a stored force, not for the soil's.
+
+**What it moves.** A slow rotor digs deeper before it stops: it pays its fling as it slows and not at the speed it enters with (w27-grinding 2.2, "Near the hump"). In a flight every rotor that slows in soil under 4,000 rpm moves; a hover's, a wall's touch and a fast mill's do not.
+
+**The switches' order.** `Groove` is read first, then `BladeRestSoil`, then `BladeEntry`, which acts only with both (and with the strikes, the tip slide and the resting blades: `ContactSpec.Enters`), and `GrooveEnds`, which acts with the groove. So each older known-wrong flies as it did before the rule (`TheSwitchesAreReadInOrder`: the 16 combinations through the header, the rule's effect only where it may).
+
+**Beside it, on the groove's state** (`GrooveEnds`):
+
+- **The sliver.** A tip a nanometre in the soil is over it for 0.25 mrad, and the memory's lattice still gave it up to 4 mm³, its cells being counted by their middles: 2 kN a nanometre in, 67 kN a picometre, meganewtons over the microradian 1.9a met. What such a pass is, is its blade's own solid under the face, (2/3)·h·R²·α³ and on up its stations (*derived*, `Holds`): so a pass that reaches less than a cell past the face carves no more than that, the rest of the cells left for later passes. Its push is then under (p + ρ·u²)·h·d, 0.01 N at a micrometre. 1.9a's floor on the hub's time still stretches the touches under 0.07 µm, the ones shorter than their section's shear crossing; none of them asks over a millinewton, so it bounds nothing. It stays.
+- **A carve stopped short of a break.** Design 6 lets the section hold when the rotor has less than the fracture's work. The line then logged a crush, and the blade in the soil was held by nothing and owed nothing. It is a stopped carve like any other: the rest of its crush stays owed (`ACarveStoppedShortOfABreakStaysOwed`).
+
 ## 8. A stopped blade driven end-on
 
 **The fact** (from 1.6c's builder): `Breaks` judges a resting blade in bending only, flatwise and edgewise apart. The force along the blade enters no check.
@@ -466,6 +500,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - **The law:** §7.
 - **Tests** (`EntryTests`): a rotor braking from 50 to 7 rad/s lowered into dry crust at 2 m/s has no blade deeper in uncarved soil than its frontal height at any step; into asphalt, none deeper than a station's span; the first step under the rest speed raises no force over the step before's; a hover-speed rotor's flight is the line's bit for bit. The known-wrong (the switch off): 34–73 mm.
 - **Goldens:** the tumble's, by the audit.
+- **As built** (model 137, no format step, no tag; `ContactSpec.BladeEntry` and `GrooveEnds`, last in the header's contacts entry; both off, the line's bit for bit over 116 flights): section 7's "As built". `GrooveMemory` cuts one blade alone, which the dent needed: recorded as a pass, a blade 40 mm deep would have freed 18.4 cm³ round it.
 
 ### 1.9e The ESC catches or loses a rotor
 
@@ -505,6 +540,9 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - **The overshoot of a suddenly applied load:** up to twice the steady moment where the load outlasts half the mode's period (§1.2's beam: 2.06–2.26). The laws cap at the steady arm. The loads that ramp (a wall, a carve) overshoot less; a rod met head-on at full speed is the case it matters for.
 - **`ContactSpec.FlapFrequency`** flies 150 Hz where the sheet's sections give 276 Hz at rest. It sets k_f, so the flap's limit in §3.2 would fall to about a third. A suggestion: derive it from the sheet.
 - **The punch and the chop after a root break on three blades** (§4): `fb --blade-break` flies neither. By hand both break the arm.
+- **A held rotor's other blades** (§7): a carve that stops a fast rotor holds one blade, and the plough is that blade's. Another in the same soil meets nothing until the rotor turns; it takes a disc half its radius deep at the least (63 mm), or one lying flat in the soil. The plough's own way is not cut out of the groove either (0.4–0.7 cm³ a blade's width at 20 mm).
+- **A slow blade on a rod, a wire or a branch inside the rim** still meets it only by crossing its azimuth: §7's rule is for faces.
+- **A blade pressed steeply on a rigid face reads its pair too shallow** (`ContactModel.Depth`, the core's point nearest the plane's own): straight down on asphalt 1.5 mm at 6.4 mm in, 2.9 at 24; 15° off it 2.3 at 6.6. In soil it reads its deepest end (`AtEnd`) and is right. For 1.9f, whose column is that blade's load.
 - **The feed's shake** after a break: the tech artist's, as before.
 - **The strike tests' drone:** `StrikeTests` fly the skids drone on BLHeli_S's rules and the old two-blade sheet. The units' new tests fly `drone.json`'s.
 - **The ESC's period scatter** (the 15 V hang), **demag**, and **BLHeli_S's `Pwm_Limit` flicker** (§5.5).
