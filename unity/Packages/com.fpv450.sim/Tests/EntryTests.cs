@@ -302,6 +302,30 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // A rotor its ESC brakes under the rest speed with a blade already inside a face that is no soil, not yet a span past its tip, so no pass has met
+        // it: the blade rests there unloaded, but for that step's own way (ContactModel.Returned). Read as pressed by the turn, as the line reads
+        // it, the whole overlap was a spring: 34 kN in one step of the range's #86 Slide (SweepTests), whose rl went from 369 to 27 rpm so.
+        [Test]
+        public void ABladeBrakedInsideAHardFaceRestsUnloaded()
+        {
+            int inside = 0;
+            Clauses.All(c =>
+            {
+                foreach (double sink in new[] { 0.3, 0.5, 0.8, 1 })
+                {
+                    Lowered[] met = Braked("asphalt", true, 50, sink, 10), wrong = Braked("asphalt", false, 50, sink, 10);
+                    for (int n = 0; n < met.Length; n++)
+                    {
+                        if (met[n].Passes + wrong[n].Passes > 0 || !(met[n].Past > 0)) continue; // in it while it still turned
+                        inside++;
+                        c.That(met[n].Stored, Is.LessThan(0.01), $"phase {n} at {sink} m/s: its tip {met[n].RestTip * 1e3:F2} mm in, the drone still, N");
+                        c.That(wrong[n].Stored, Is.GreaterThan(200), $"phase {n} at {sink} m/s: the known-wrong's spring there, N");
+                    }
+                }
+                c.That(inside, Is.GreaterThanOrEqualTo(3), "the premise: blades that rest inside, met by no pass");
+            });
+        }
+
         // Over the whole slow range (400 rad/s is 3,820 rpm, under StandTime's 4,000), and at 4 m/s: the two bounds at every step, down to rest. Three faults of the first build, all on asphalt (QA's
         // review and this one): a blade a pass had broken back to 99.9 mm went on 6.8 mm in unmet, since the face was still counted from the
         // pass before the break; a blade stopped as its turn took it out stayed 3.0 mm in; and turning one blade out swung another in, 26 mm
