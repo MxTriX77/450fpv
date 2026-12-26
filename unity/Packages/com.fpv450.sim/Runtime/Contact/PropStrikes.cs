@@ -474,8 +474,10 @@ namespace Fpv450.Sim.Contact
                             ref impulse, ref angular, ref stood, ref changed)) continue;
                         if (!crosses) continue;
                         passed |= 1 << c;
-                        if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, at, axis, m, psi, events, ref impulse, ref angular))
-                            changed |= 1 << c;
+                        long passes = Passes;
+                        if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, at, axis, m, psi, events, ref impulse, ref angular,
+                            paid: slow ? _stays[c * _blades + b].Paid : 0)) changed |= 1 << c;
+                        if (slow && Passes > passes) _stays[c * _blades + b].Paid += Owed(Last);
                         if (_enters && !crossed) Aside(d, c, ref now, obj, material, surface, g, chain, hub, axis);
                     }
                 }
@@ -582,9 +584,10 @@ namespace Fpv450.Sim.Contact
         // One blade's pass across a pair; true when it changed the blade.
         bool Pass(int i, in ContactShape d, int c, int b, ref FlightState now, in MassProperties body, int obj, int shape, ushort material, byte surface,
             in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis, in BladeCut.Meeting m, double psi, StepEvents events,
-            ref Double3 impulse, ref Double3 angular, bool drawn = false, double stones = 0, bool standing = false)
+            ref Double3 impulse, ref Double3 angular, bool drawn = false, double stones = 0, bool standing = false, double paid = 0)
         {
-            // standing: the face came to the blade where it is, at azimuth psi, m its own meeting (Stands); a stop then holds it there.
+            // standing: the face came to the blade where it is, at azimuth psi, m its own meeting (Stands); a stop then holds it there. paid: what the
+            // blade's earlier passes in the same passage over the face have paid for, J (Stay.Paid).
             BladeState blade = _propulsion.Rotor(c).Blade(b);
             double R = _radius, tip = blade.TipRadius, rtip = tip * R, rm = m.Radius;
             if (!(rm < rtip)) return false; // the blade, cut back, no longer reaches it
@@ -965,6 +968,20 @@ namespace Fpv450.Sim.Contact
             }
             rec.Station = broke >= 0 ? broke : set;
             if (double.IsNaN(rotorWork)) rotorWork = work;
+            if (paid > 0 && rotorWork > 0)
+            {
+                // A pass is the whole arc's at its depth, so one that meets the same passage deeper owes only the rest: of a hard face's rub, of a
+                // softer one's carve. What the depth does to the blade is its own.
+                double whole = hard ? rec.Friction : rotorWork, due = DetMath.Min(paid, whole), keep = whole > 0 ? 1 - due / whole : 1;
+                work -= due;
+                rotorWork -= due;
+                rec.Friction *= keep;
+                rec.Wear *= keep;
+                wear *= keep;
+                pushN *= keep;
+                axial *= keep;
+                carveCrush *= keep;
+            }
 
             // The rotor's energy: a dip, or a stop on the face with the damage cut short (design 6). A carve's body share is the
             // body's (its impulse, below); a body moving through the soil faster than its blades screw can even drive the rotor.
@@ -1343,17 +1360,16 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public const double StandTime = 0.005;
 
-        /// <summary>How far past blade b's tip on rotor c its passes have paid for a face that is no soil, m (Stands), for a test.</summary>
-        public double Paid(int c, int b) => _stays[c * _blades + b].Past;
+        /// <summary>How far past blade b's tip on rotor c its passes have met a face that is no soil, m (Stands), for a test.</summary>
+        public double Met(int c, int b) => _stays[c * _blades + b].Past;
 
-        /// <summary>A slow rotor's blade's stay in a face: how far past its tip a face that is no soil had come when the blade last met it, less what the tip
-        /// has come out by since (m: what its passes have paid for); in soil, how far it
-        /// bends flatwise behind its hub's way along the axis and by its own pitch (m), and what the sand has worn off it so far (m³) and from
-        /// where (r/R), put on the blade as it leaves, with where that was, as a grind's is at its end.</summary>
+        /// <summary>A slow rotor's blade's stay in a face: how far past its tip its passes have met a face that is no soil, less what the tip has come out by since
+        /// (Past, m), and what they have paid for there (Paid, J: Owed); in soil, how far it bends flatwise behind its hub's way along the axis and by its own
+        /// pitch (m), and what the sand has worn off it so far (m³) and from where (r/R), put on the blade as it leaves, with where that was, as
+        /// a grind's is at its end.</summary>
         struct Stay
         {
-            public bool Stood; // a standing pass has met it there
-            public double Past, Lag, Lift, Worn, From;
+            public double Past, Paid, Lag, Lift, Worn, From;
             public int Object, Shape;
             public ushort Material;
             public byte Surface;
@@ -1503,7 +1519,7 @@ namespace Fpv450.Sim.Contact
             rec.Wear = _sand[surface] * carve;
             stay = new Stay
             {
-                Past = stay.Past, Lag = stay.Lag, Lift = stay.Lift, Worn = stay.Worn + rec.Wear, From = stay.Worn > 0 ? DetMath.Min(stay.From, rin / R) : rin / R,
+                Past = stay.Past, Paid = stay.Paid, Lag = stay.Lag, Lift = stay.Lift, Worn = stay.Worn + rec.Wear, From = stay.Worn > 0 ? DetMath.Min(stay.From, rin / R) : rin / R,
                 Object = obj, Shape = shape, Material = material, Surface = surface, Point = point,
             };
             if (rec.Station >= 0)
@@ -1560,33 +1576,30 @@ namespace Fpv450.Sim.Contact
         }
 
         // A slow blade and a face that is not a groove's soil (a hard one, or a softer one that is no soil, which keeps no groove), section 7: the
-        // blade that stands past it, with the face now or by the next step a station's span further past it than its passes there have paid
-        // for, takes its pass now, where it is; true then. One that crosses the azimuth takes the line's (crosses), as deep as it is there,
-        // unless a standing pass has met it on its way in, within a span of that: a passage over the face is paid once (true, no pass).
+        // blade that stands past it, with the face now or by the next step a station's span further past it than its passes there have met,
+        // takes its pass now, where it is; true then. One that crosses the azimuth takes the line's (crosses), as deep as it is there: its
+        // depth says what becomes of the blade, and of the rub or the carve it owes what its standing passes have not paid for (Stay.Paid). One they
+        // have met as deep as that has paid (true, no pass). So a passage over the face is paid once.
         bool Stands(int i, in ContactShape d, int c, int b, ref FlightState now, in MassProperties body, int obj, int shape, ushort material, byte surface,
             in ShapeGeometry g, ReadOnlySpan<Double3> chain, Double3 hub, Double3 axis, in BladeCut.Meeting m, double azimuth, bool crosses, StepEvents events,
             ref Double3 impulse, ref Double3 angular, ref int stood, ref int changed)
         {
             double rtip = _propulsion.Rotor(c).Blade(b).TipRadius * _radius, psi = now.RotorAngle[c] + TwoPi * b / _blades;
             var own = new BladeCut.Meeting { Direction = Radial(now.Attitude, psi, c), Depth = m.Depth };
-            if (!(m.Radius < rtip) || !Face(obj, material, surface, out _)
-                || !BladeCut.Along(g, chain, hub, axis, own.Direction, d.HalfThickness, _radius, out own.Radius, out double rout, out own.Point, out own.Normal)
-                || !(own.Radius < rtip) || rout < rtip && !BladeCut.Wide(g, chain, hub, axis, own.Direction, d.HalfThickness, own.Radius, rout, rtip)) return false;
-            double slope = -Double3.Dot(own.Normal, own.Direction), past = own.Radius > 0 ? (rtip - own.Radius) * slope : m.Depth + rtip * slope;
-            if (!(past > 0)) return false;
-            stood |= 1 << b;
+            if (!(m.Radius < rtip) || !Face(obj, material, surface, out MaterialRow row)) return false;
             ref Stay stay = ref _stays[c * _blades + b];
-            // What its passes have paid for falls as its tip comes out, by its turn or by what a pass cut off it: kept at the depth of a pass that
-            // broke 26 mm off, the shorter blade went 6.8 mm into asphalt unmet. One that crosses the azimuth now meets the face as deep as it
+            double at = -Double3.Dot(m.Normal, m.Direction), bottom = m.Radius > 0 ? (rtip - m.Radius) * at : m.Depth + rtip * at;
+            bool met = crosses && stay.Paid > 0 && bottom <= stay.Past;
+            if (!BladeCut.Along(g, chain, hub, axis, own.Direction, d.HalfThickness, _radius, out own.Radius, out double rout, out own.Point, out own.Normal)
+                || !(own.Radius < rtip) || rout < rtip && !BladeCut.Wide(g, chain, hub, axis, own.Direction, d.HalfThickness, own.Radius, rout, rtip)) return met;
+            double slope = -Double3.Dot(own.Normal, own.Direction), past = own.Radius > 0 ? (rtip - own.Radius) * slope : m.Depth + rtip * slope;
+            if (!(past > 0)) return met;
+            stood |= 1 << b;
+            // How deep its passes have met it falls as its tip comes out, by its turn or by what a pass cut off it: kept at the depth of a pass that
+            // broke 26 mm off, the shorter blade went 6.8 mm into asphalt unmet. One that crosses the azimuth now is met as deep as it
             // is; one at rest a step ago lay on it, pressed that deep by its load.
-            double met = DetMath.Min(stay.Past, past);
-            if (crosses && stay.Stood && past <= met + _span * _radius)
-            {
-                stay.Past = met;
-                return true;
-            }
-            stay.Past = crosses || (_rested & (1 << c)) != 0 ? past : met;
-            if (crosses) return false;
+            stay.Past = crosses && !met || (_rested & (1 << c)) != 0 ? past : DetMath.Min(stay.Past, past);
+            if (crosses) return met;
             // How deep it is, or by the next step will be, along its tip's own arc and by the hub's way; one that crosses the azimuth by then is met there.
             double deep = past, by = now.RotorSpeed[c] * FlightCore.Dt;
             if (Wrap(azimuth - psi) > by)
@@ -1597,11 +1610,17 @@ namespace Fpv450.Sim.Contact
             }
             if (!(deep > stay.Past + _span * _radius)) return false;
             stay.Past = past;
-            stay.Stood = true;
-            if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, own, psi, events, ref impulse, ref angular, standing: true)) changed |= 1 << c;
+            long before = Passes;
+            if (Pass(i, d, c, b, ref now, body, obj, shape, material, surface, g, chain, hub, axis, own, psi, events, ref impulse, ref angular, standing: true, paid: stay.Paid))
+                changed |= 1 << c;
+            if (Passes > before) stay.Paid += Owed(Last);
             Aside(d, c, ref now, obj, material, surface, g, chain, hub, axis);
             return true;
         }
+
+        // What a pass over a face that is no soil has paid for its passage, J: the rub on a hard one, as far as the rotor had it; a softer one's carve,
+        // whose rest a stop owes (Pending).
+        static double Owed(in PassRecord r) => r.Mode == StrikeMode.Carve ? r.Work : DetMath.Min(r.Friction, r.Used);
 
         // A rotor a pass has stopped on a hard face, whatever speed it came with, stands on it and not in it: the face's push turns its deepest blade out on the side of the bottom that blade
         // stands on, back the way it came where its turn went in, on where its turn had begun to take it out, until its corner on the
