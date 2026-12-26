@@ -370,6 +370,43 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // Soil stops a blade in it and never throws it back: fl's disc 30 mm in dry crust, slid along the face at 1.5 m/s either way, its rotor let turn
+        // from 12 rad/s. However the soil's push, 18 rad/s a step on so light a rotor, comes out, a step leaves the blade going through the soil
+        // the way it went, or still; and the slide that drags it back turns the rotor with it, the blade standing in the soil at ω·r_c = 1.5 m/s.
+        [Test]
+        public void TheSoilNeverThrowsABladeBack()
+        {
+            Clauses.All(c =>
+            {
+                foreach (double way in new[] { 1.5, -1.5 })
+                {
+                    FlightSetup setup = OnTheRig("dry_crust", 0.03);
+                    var rig = new StrikeScenarios.Rig(setup, 0);
+                    rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+                    rig.Now.RotorSpeed[fl] = 12;
+                    rig.Now.RotorAngle[fl] = Math.PI / 3; // blade 1 straight down
+                    double through = double.NaN;
+                    int steps = 0;
+                    for (int k = 1; k <= 25; k++)
+                    {
+                        rig.Step(setup.StartPosition + AlongTheFace * (0.001 * way * k), AlongTheFace * way);
+                        foreach (PropStrikes.PassRecord r in rig.Core.Strikes.Record.Where(r => r.Corner == fl && r.Wade))
+                        {
+                            double rc = (r.Point - rig.Now.Position - rig.Attitude.Rotate(RepositoryDrone.Spec().Motors[fl].Position)).Length();
+                            double drift = Double3.Dot(r.Body, r.Motion), before = r.SpeedBefore * rc + drift;
+                            through = r.SpeedAfter * rc + drift;
+                            steps++;
+                            c.That(through * Math.Sign(before), Is.GreaterThan(-1e-3), $"step {k} at {way} m/s: through the soil at {before:F3} m/s, then, m/s");
+                        }
+                        rig.Core.Strikes.Record.Clear();
+                    }
+                    TestContext.Out.WriteLine($"slid at {way} m/s: {steps} steps in the soil, {rig.Now.RotorSpeed[fl]:F1} rad/s, its blade at {through:F3} m/s through it");
+                    c.That(steps, Is.GreaterThan(0), "it waded");
+                    if (way < 0) c.That(Math.Abs(through), Is.LessThan(0.05), "dragged back, it stands in the soil, m/s");
+                }
+            });
+        }
+
         // One hole: what a resting blade presses in and what the passes carve. A stopped rotor's blade is let 40 mm into dry crust, then the rotor is
         // held turning at 40 rad/s there (the review's rotor thrown loose by its load): each step pays for the soil its blade turns into, by hand
         // ∫h·r dr over the angle it turns, and not for its own dent, 2.3 cm³, let alone for a whole first pass (the known-wrong's at its next
@@ -453,8 +490,9 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // fl's rim held depth (m) in dry crust at the hover's speed and slid along it at 0.3 m/s for 0.3 s: its passes.
-        static List<PropStrikes.PassRecord> Slid(double depth, bool ends)
+        // fl's rim held depth (m) in dry crust at the hover's speed and slid along it at 0.3 m/s for 0.3 s: its passes; or, then set, let down to that
+        // depth where it slid: the passes of that.
+        static List<PropStrikes.PassRecord> Slid(double depth, bool ends, double then = double.NaN)
         {
             FlightSetup setup = OnTheRig("dry_crust", depth, c => c.GrooveEnds = ends);
             var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(RepositoryDrone.Spec()));
@@ -463,6 +501,12 @@ namespace Fpv450.Sim.Tests
             {
                 rig.Now.RotorSpeed[fl] = Hover;
                 rig.Step(setup.StartPosition + AlongTheFace * (0.0003 * k), AlongTheFace * 0.3);
+            }
+            if (then > 0) rig.Core.Strikes.Record.Clear();
+            for (int k = 0; k < 20 && then > 0; k++)
+            {
+                rig.Now.RotorSpeed[fl] = Hover;
+                rig.Step(setup.StartPosition + AlongTheFace * 0.05 + Up * (depth - then), default);
             }
             return rig.Core.Strikes.Record.FindAll(r => r.Corner == fl);
         }
@@ -498,6 +542,9 @@ namespace Fpv450.Sim.Tests
                         worst = Math.Max(worst, r.PeakForce);
                     }
                 }
+                double after = Slid(1e-5, true, 0.002).Sum(r => r.Volume), first = GrooveSoil.Solid(spec, 0.002).Volume;
+                TestContext.Out.WriteLine($"let down to 2 mm where it slid 10 µm deep it carves {after * 1e9:F1} mm³ of a first pass's {first * 1e9:F1}");
+                c.That(after, Is.EqualTo(first).Within(15).Percent, "what the touches left uncut is paid by the pass that reaches it, m³");
                 TestContext.Out.WriteLine($"{under} passes shorter than the section's crossing, {crossing * 1e6:F1} µs; the most of their pushes {worst:G2} N");
                 c.That(under, Is.GreaterThan(0), "passes the hub's floor still stretches");
                 c.That(worst, Is.LessThan(0.01), "over their own time, N: nothing there to bound");
