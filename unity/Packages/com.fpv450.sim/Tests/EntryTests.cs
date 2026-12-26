@@ -112,6 +112,7 @@ namespace Fpv450.Sim.Tests
 
             public double Omega => Rig.Now.RotorSpeed[fl];
             public bool Resting => Rig.Core.Contacts.Resting(fl);
+            public double HubHeight => Hub.Y;
             Double3 Hub => Rig.Now.Position + Rig.Attitude.Rotate(_spec.Motors[fl].Position);
             Double3 Line(double azimuth) => Rig.Attitude.Rotate(new Double3(Math.Cos(azimuth), 0, (_spec.Motors[fl].Clockwise ? -1 : 1) * Math.Sin(azimuth)));
             double Azimuth(int blade) => Rig.Now.RotorAngle[fl] + 2 * Math.PI * blade / Blades;
@@ -365,6 +366,33 @@ namespace Fpv450.Sim.Tests
             Assert.That(deepest, Is.LessThan(1e-4), "a stopped stub past the face, m");
             Assert.That(bad, Is.Empty, string.Join("\n", bad.Take(5)));
             Assert.That(stops, Is.GreaterThan(200));
+        }
+
+        // Too low for one blade to come out without another going in, a stopped rotor is wedged and shares the face between two tips: three blades of
+        // 51 mm with the hub h over the face stand no better than L·cos 60° − h deep, both at 60°, and so no deeper. Turned out by its
+        // deepest blade alone, the other is swung in.
+        [Test]
+        public void AWedgedRotorSharesTheFaceBetweenTwoTips()
+        {
+            const double left = 0.4;
+            int wedged = 0;
+            Clauses.All(c =>
+            {
+                for (int n = 0; n < 48; n++)
+                {
+                    var low = new Lowered("asphalt", 2 * Math.PI / Blades * n / 48, 15);
+                    for (int b = 0; b < Blades; b++) low.Rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(left);
+                    double lowered = R + 0.001 - left * R / 2 + 0.002; // the hub 2 mm under where two of them can stand clear
+                    low.Step(lowered, 1, 15);
+                    if (low.Stops.Count == 0) continue;
+                    if (Enumerable.Range(0, Blades).Any(b => low.Rig.Core.Propulsion.Rotor(fl).Blade(b).TipRadius * R < left * R - 1e-4)) continue; // cut: no longer three alike
+                    wedged++;
+                    double best = left * R * 0.5 - low.HubHeight;
+                    TestContext.Out.WriteLine($"phase {n}: the deepest tip {low.Stops[0].Tip * 1e3:F2} mm in; two at 60° {best * 1e3:F2}");
+                    c.That(low.Stops[0].Tip, Is.EqualTo(best).Within(2e-4), $"phase {n}: the deepest tip, m");
+                }
+                c.That(wedged, Is.GreaterThan(5), "the premise: wedged rotors");
+            });
         }
 
         // Over the whole slow range (400 rad/s is 3,820 rpm, under StandTime's 4,000), and at 4 m/s: the two bounds at every step, down to rest. Three faults of the first build, all on asphalt (QA's
