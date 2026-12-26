@@ -118,6 +118,27 @@ The rotor's unbalance pull SHALL load its motor's bearings through the brinell l
 - **WHEN** a blade breaks at its root in a hover
 - **THEN** a bearing brinells within 1 s. Model 116 pulls 299 N with no motor event, which is the known-wrong
 
+### Requirement: A pass loads its motor's shaft and bearings as a blow
+A blade's pass SHALL load the shaft and the bearings by the hub's response, on its shaft over the two bearings, to a half-sine pulse of the pass's impulse over its time, held to the pass's own peak force by lasting longer (`docs/reviews/w27-shaft.md` sections 1 and 2). Past the shaft's yield the hinge SHALL take the blow's work (section 3). A step's contact forces SHALL stay held loads. Each literal below is printed by `tools/flightbench/handcalc/w27_shaft.py`.
+
+A shaft MAY still break on a hard wall hit until the wall's own law lets the hub give way: a stub the wall stops dead gives it about 2.3 N·s, where by hand the hub steps aside for 0.4 to 0.7 (section 6).
+
+#### Scenario: A short blow on the hub
+- **WHEN** the hub takes 0.06 N·s in 10 µs
+- **THEN** the shaft takes 8.65 N·m, 0.59 of its yield, and stays whole and straight, and the bearings take 1,261 and 721 N. On model 135 its mean force is held on the hub, 96 N·m, and breaks it, which is the known-wrong
+
+#### Scenario: The least blow that bends and that breaks
+- **WHEN** blows of 10 µs and of 0.45 ms are put on the hub
+- **THEN** the first bends the shaft from 0.102 N·s and breaks it from 0.682, and the second from 0.153 and 0.712. On model 135 the short one breaks it from 0.020 N·s, which is the known-wrong
+
+#### Scenario: A pulse answered by its time
+- **WHEN** a pulse lasts 0.1, 0.25, 0.5, 1, 2.5 and 10 of the hub's periods
+- **THEN** the hub's peak response is 0.396, 0.943, 1.571, 1.732, 1.083 and 1.050 of its peak force's own, 4 times the ratio for a shorter pulse and 1 for a longer one
+
+#### Scenario: A hard wall hit
+- **WHEN** 100 hard hits on masonry are flown
+- **THEN** no prop is lost to a pass under the least breaking blow. On the wall's model 56 of the 85 flights that lose one lose the first to a pass that did not stop the rotor, 0.06 N·s in the median, which is the known-wrong
+
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
 
