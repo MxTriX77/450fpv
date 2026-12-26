@@ -1216,13 +1216,15 @@ namespace Fpv450.Sim.Tests
             return all;
         }
 
-        // Logs of models 137 to 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, 136's,
-        // without the shaft's entry (59), the shaft's too, and 135's, without the wall's (53), the wall's two as well. They are this build's
-        // own, the number set back and those bytes cut, and that is each model's own to the byte: the digests are the line's pins.
-        [TestCase(137, 96583, 0x0D919FB4A0F9699AUL)]
-        [TestCase(136, 96575, 0x48292EE6BDC5E912UL)]
-        [TestCase(135, 96558, 0x6AB74E14F9A83AB9UL)]
-        public void AnOlderHeaderReadsBothOff(int model, int length, ulong digest)
+        // Logs of models 138 to 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, 137's,
+        // without the blade sheet's entry (60), its angles off, 136's, without the shaft's (59), the shaft's too, and 135's, without the wall's (53),
+        // the wall's two as well. They are this build's own, the number set back and those bytes cut: 138's is that model's own to the byte
+        // (the line's pin), the older three have their models' own length, with the measured blade's numbers where theirs had model 126's.
+        [TestCase(138, 96606)]
+        [TestCase(137, 96583)]
+        [TestCase(136, 96575)]
+        [TestCase(135, 96558)]
+        public void AnOlderHeaderReadsBothOff(int model, int length)
         {
             LogHeader header = LogHeaderPinTests.Header("golden powered");
             header.ModelVersion = model;
@@ -1231,7 +1233,7 @@ namespace Fpv450.Sim.Tests
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
                 int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
-                if ((tag != 53 || model > 135) && (tag != 59 || model > 136))
+                if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137))
                 {
                     old.AddRange(BitConverter.GetBytes((ushort)tag));
                     old.AddRange(BitConverter.GetBytes((uint)kept));
@@ -1241,10 +1243,12 @@ namespace Fpv450.Sim.Tests
             }
             byte[] bytes = old.ToArray();
             BitConverter.GetBytes((uint)(bytes.Length - LogHeader.PrologueSize)).CopyTo(bytes, 12);
-            Assert.That((bytes.Length, GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length)), Is.EqualTo((length, digest)), "the model's own header, by its pin");
+            Assert.That(bytes.Length, Is.EqualTo(length), "the model's own length");
+            if (model == 138) Assert.That(GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length), Is.EqualTo(0x8F6C02FE11B40BD0UL), "model 138's own header, by its pin");
             LogHeader read = LogHeader.Read(new MemoryStream(bytes));
             Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
-            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow), Is.EqualTo((model > 135, model > 135, model > 136)));
+            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow, read.Flapping.SheetAngles),
+                Is.EqualTo((model > 135, model > 135, model > 136, model > 137)));
             Assert.That(read.Unknown, Is.Empty);
         }
 

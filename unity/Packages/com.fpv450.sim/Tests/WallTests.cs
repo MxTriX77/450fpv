@@ -107,13 +107,13 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A blade bends over a face only within its flap": at 7,768 rpm it flaps over a face of sin β 0.05, 0.07, 0.20, 0.50 and 1 with its tip up to
-        // 1.0, 1.4, 4.1, 10.2 and 20.4 mm past it, where the flap's force is the one that breaks a station (31.9 N); 7 % past each the
+        // 1.7, 2.3, 6.7, 16.6 and 33.3 mm past it, where the flap's force is the one that breaks a station (49.7 N); 7 % past each the
         // face stops it. The known-wrong, model 135's (ContactSpec.WallFold off), bends over three times the bite.
-        [TestCase(0.05, 1.0)]
-        [TestCase(0.07, 1.4)]
-        [TestCase(0.20, 4.1)]
-        [TestCase(0.50, 10.2)]
-        [TestCase(1.00, 20.4)]
+        [TestCase(0.05, 1.7)]
+        [TestCase(0.07, 2.3)]
+        [TestCase(0.20, 6.7)]
+        [TestCase(0.50, 16.6)]
+        [TestCase(1.00, 33.3)]
         public void ABladeBendsOverAFaceOnlyWithinItsFlap(double tilt, double bite)
         {
             PropStrikes.PassRecord Pass(double p, bool wall) =>
@@ -142,16 +142,16 @@ namespace Fpv450.Sim.Tests
             Assert.That(Slid(p), Is.False, "the face stops it");
         }
 
-        // A shallow bite is ridden over: at sin β 0.01, past the flap's 0.2 mm (0.002 for the cut blade), a blade 0.3 to 2 mm into the face bows under a push too short to
-        // snap it, and one cut at 115.6 mm, too thick to bow, gives 0.3 mm by its own length under 710 N. It slides by whole; the rotor pays its
-        // friction and the drone is pushed off. The known-wrong chips each.
-        [TestCase(4516, 0.3, 1.0, 16.11, 0.77, 0.0235, 96)]
-        [TestCase(4516, 1.0, 1.0, 28.92, 1.12, 0.0341, 94)]
-        [TestCase(4516, 2.0, 1.0, 40.51, 1.36, 0.0418, 92)]
-        [TestCase(7768, 1.0, 1.0, 17.06, 1.38, 0.0244, 97)]
-        [TestCase(4516, 0.3, 0.91, 1.65, 3.24, 0.1082, 80)]
-        [TestCase(7768, 0.3, 0.91, 0.96, 3.24, 0.0629, 94)]
-        [TestCase(7768, 0.5, 0.91, 2.08, 5.07, 0.0985, 90)] // its rub held to what winds the blade up to its strength
+        // A shallow bite is ridden over: at sin β 0.01, past the flap's 0.36 mm (0.002 for the cut blade), a blade 0.4 to 0.6 mm into the face bows under a push too short to
+        // snap it, and one cut at 115.6 mm, too thick to bow, gives 0.3 mm by its own length under 677 N. It slides by whole; the rotor pays its
+        // friction and the drone is pushed off. The known-wrong chips each. (Model 126's pointed tip gave more by its own length: it rode 2 mm.)
+        [TestCase(4516, 0.4, 1.0, 5.63, 3.38, 0.1026, 79)]
+        [TestCase(4516, 0.5, 1.0, 7.91, 4.45, 0.1353, 71)]
+        [TestCase(4516, 0.6, 1.0, 10.44, 5.48, 0.1666, 62)]
+        [TestCase(7768, 0.5, 1.0, 4.59, 4.84, 0.0854, 90)]
+        [TestCase(4516, 0.3, 0.91, 1.38, 3.09, 0.1031, 81)]
+        [TestCase(7768, 0.3, 0.91, 0.80, 3.09, 0.0600, 94)]
+        [TestCase(7768, 0.5, 0.91, 1.73, 5.62, 0.1092, 89)] // its rub held to what winds the blade up to its strength
         public void AShallowBiteIsRiddenOver(double rpm, double bite, double cut, double growth, double work, double push, double speed)
         {
             double tip = cut < 1 ? Spec.Blade.Stations[35] + 0.5 * Spec.Blade.Span : 1, tilt = cut < 1 ? 0.002 : 0.01;
@@ -168,8 +168,8 @@ namespace Fpv450.Sim.Tests
 
         // A steeper face past the flap bends the blade flatwise too, and breaks it sooner: at 7,768 rpm 118 mm from the hub at sin β 0.3, and
         // 100 mm at 0.6.
-        [TestCase(118, 0.3, 16.14, 111.3, 3.80, 0.0685)]
-        [TestCase(100, 0.6, 14.48, 97.0, 4.15, 0.0854)]
+        [TestCase(115, 0.3, 17.47, 108.4, 3.67, 0.0671)]
+        [TestCase(100, 0.6, 18.35, 97.0, 4.37, 0.0909)]
         public void ASteeperFaceBreaksTheBladeFlatwiseToo(double face, double tilt, double growth, double tip, double work, double push)
         {
             PropStrikes.PassRecord p = Meet(face * 1e-3, tilt, 7768);
@@ -181,12 +181,12 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A graze folds the tips and the rotor turns on": the rim 3, 5, 8 and 13 mm into masonry at 4,516 rpm. The face's push along the blade
-        // folds it, and it snaps half a wave inside the face; the rotor pays the fracture and the rub until then and keeps 72 % of its speed
+        // folds it, and it snaps half a wave inside the face; the rotor pays the fracture and the rub until then and keeps 68 % of its speed
         // at least. The known-wrong chips one station off, wherever the face is.
-        [TestCase(3, 25.67, 111.3, 1.07, 0.027, 94)]
-        [TestCase(5, 32.93, 108.4, 1.09, 0.027, 94)]
-        [TestCase(8, 30.92, 99.9, 2.31, 0.065, 86)]
-        [TestCase(13, 30.83, 91.3, 4.27, 0.131, 72)]
+        [TestCase(3, 19.39, 108.4, 2.75, 0.079, 83)]
+        [TestCase(5, 24.87, 105.6, 2.73, 0.079, 83)]
+        [TestCase(8, 28.41, 99.9, 3.60, 0.107, 77)]
+        [TestCase(13, 32.34, 91.3, 4.79, 0.150, 68)]
         public void AGrazeFoldsTheTipsAndTheRotorTurnsOn(double bite, double growth, double tip, double work, double push, double speed)
         {
             PropStrikes.PassRecord p = Meet(R - bite * 1e-3, 0.05, 4516), wrong = Meet(R - bite * 1e-3, 0.05, 4516, edit: c => c.WallFold = false);
@@ -201,14 +201,15 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A wall at speed leaves stubs": at 7,300 rpm the faces of a drone driven into masonry at 10 m/s, 119.9, 91.7, 64.3 and 38.6 mm from the
-        // hub, meet a whole blade, two more and the first again: the first folds, the others break by the face's drag, for 2.3 to 4.3 J each.
-        [TestCase(119.9, 127.0, 18.25, 105.6, 3.53, 0.065, true)]
-        [TestCase(91.7, 127.0, 18.98, 34.1, 4.26, 0.089, false)]
-        [TestCase(64.3, 127.0, 18.34, 31.3, 3.24, 0.089, false)]
-        [TestCase(38.6, 105.6, 18.45, 17.0, 2.27, 0.089, false)]
+        // hub, meet a whole blade, two more and the first again: the first pass folds the blade and the last does, the others break it at its root by the
+        // face's drag, for 2.3 to 5.7 J each.
+        [TestCase(119.9, 127.0, 16.76, 102.7, 5.68, 0.108, true)]
+        [TestCase(91.7, 127.0, 25.42, 14.1, 4.42, 0.093, false)]
+        [TestCase(64.3, 127.0, 26.49, 14.1, 3.19, 0.087, false)]
+        [TestCase(38.6, 102.7, 23.93, 14.1, 2.26, 0.087, true)]
         public void AWallAtSpeedLeavesStubs(double face, double from, double growth, double tip, double work, double push, bool folds)
         {
-            // A blade cut at a station holds half that station: the hand's 105.6 mm.
+            // A blade cut at a station holds half that station: the hand's 102.7 mm.
             double cut = from < 127 ? Spec.Blade.Stations.OrderBy(x => Math.Abs(x * 127 - from)).First() : 1;
             PropStrikes.PassRecord p = Meet(face * 1e-3, 0.07, 7300, cut), wrong = Meet(face * 1e-3, 0.07, 7300, cut, c => c.WallFold = false);
             Clauses.All(c =>
@@ -220,21 +221,22 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // "The crush pays its friction on the section under it": with no fold a 3 mm bite at 4,516 rpm is crushed back to the face for 0.71 J
-        // of crush and 4.94 J of friction. The known-wrong pays the face's whole force over the tip's whole arc, 11.6 J; it is met by the
-        // same crush, its blade too stiff to flap over the face (150 Hz to 15 kHz).
+        // "The crush pays its friction on the section under it": with no fold a 3 mm bite into steel at 7,768 rpm is crushed back to the face for
+        // 3.04 J of crush and 8.65 J of friction. (Masonry's drag, twice steel's, breaks the sheet's blade there: 1.014 of its strength.) The
+        // known-wrong pays the face's whole force over the tip's whole arc, 13.0 J; it is met by the same crush, its blade too stiff to flap
+        // over the face (150 Hz to 15 kHz).
         [Test]
         public void TheCrushPaysItsFrictionOnTheSectionUnderIt()
         {
-            PropStrikes.PassRecord p = Meet(R - 0.003, 0.05, 4516, edit: c => c.FoldGrowth = 1e9);
-            PropStrikes.PassRecord wrong = Meet(R - 0.003, 0.05, 4516, edit: c => (c.WallFold, c.FlapFrequency) = (false, 15000));
+            PropStrikes.PassRecord p = Meet(R - 0.003, 0.05, 7768, edit: c => c.FoldGrowth = 1e9, face: "steel");
+            PropStrikes.PassRecord wrong = Meet(R - 0.003, 0.05, 7768, edit: c => (c.WallFold, c.FlapFrequency) = (false, 15000), face: "steel");
             Clauses.All(c =>
             {
                 c.That(p.Mode, Is.EqualTo(StrikeMode.Crush), "crushed back");
                 c.That(p.TipAfter * R * 1e3, Is.EqualTo(124.0).Within(0.06), "to the face, mm");
-                c.That(p.Friction, Is.EqualTo(4.94).Within(1).Percent, "its friction, J");
-                c.That(p.Work - p.Friction, Is.EqualTo(0.71).Within(1).Percent, "its crush, J");
-                c.That(wrong.Friction, Is.EqualTo(11.6).Within(1).Percent, "the known-wrong's friction, J");
+                c.That(p.Friction, Is.EqualTo(8.65).Within(1).Percent, "its friction, J");
+                c.That(p.Work - p.Friction, Is.EqualTo(3.04).Within(1).Percent, "its crush, J");
+                c.That(wrong.Friction, Is.EqualTo(13.0).Within(1).Percent, "the known-wrong's friction, J");
             });
         }
 
@@ -319,9 +321,9 @@ namespace Fpv450.Sim.Tests
         }
 
         // The first pass at a face that meets the blade at rm (m) from the hub, the blade cut to tip (r/R).
-        static PropStrikes.PassRecord Meet(double rm, double tilt, double rpm, double tip = 1, Action<ContactSpec> edit = null)
+        static PropStrikes.PassRecord Meet(double rm, double tilt, double rpm, double tip = 1, Action<ContactSpec> edit = null, string face = "masonry")
         {
-            PropStrikes.PassRecord p = First(tilt, rm * Math.Sqrt(1 - tilt * tilt) + Disc.HalfThickness * tilt, rpm, edit ?? (c => { }), tip).Item1;
+            PropStrikes.PassRecord p = First(tilt, rm * Math.Sqrt(1 - tilt * tilt) + Disc.HalfThickness * tilt, rpm, edit ?? (c => { }), tip, face).Item1;
             TestContext.Out.WriteLine($"{StrikeScenarios.Line(p)}, growth {p.Growth:F1}, push {Double3.Dot(p.Impulse, p.Normal):F4} N·s, {p.SpeedAfter / p.SpeedBefore * 100:F1} % of the speed left");
             return p;
         }
@@ -334,15 +336,15 @@ namespace Fpv450.Sim.Tests
             return Math.Abs(p.LoadTime - Math.PI / (2 * Math.Sqrt(w0 * w0 + (Contacts.FlapSouthwell - 1) * p.SpeedBefore * p.SpeedBefore))) < 1e-12;
         }
 
-        // The first pass of fl's blades at a masonry face tilted sin β to its disc whose plane lies off m from the hub along its
+        // The first pass of fl's blades at a face (masonry unless named) tilted sin β to its disc whose plane lies off m from the hub along its
         // own normal, the blades cut to tip (r/R) first and every blade at the table's strength; and the rig.
-        static (PropStrikes.PassRecord, StrikeScenarios.Rig) First(double tilt, double off, double rpm, Action<ContactSpec> edit, double tip = 1)
+        static (PropStrikes.PassRecord, StrikeScenarios.Rig) First(double tilt, double off, double rpm, Action<ContactSpec> edit, double tip = 1, string material = "masonry")
         {
             double speed = rpm * 2 * Math.PI / 60, set = speed;
             StrikeScenarios.Rig rig = null;
             for (int round = 0; round < 3; round++) // the step's drive turns the rotor on before the pass: set so that it meets the face at rpm
             {
-                rig = Against(tilt, off, edit);
+                rig = Against(tilt, off, edit, material);
                 for (int b = 0; b < 3; b++)
                     if (tip < 1) rig.Core.Propulsion.Rotor(fl).Blade(b).Trim(tip);
                 for (int k = 0; k < 200 && !rig.Core.Strikes.Record.Exists(r => r.Corner == fl); k++)
@@ -356,13 +358,13 @@ namespace Fpv450.Sim.Tests
         }
 
         // The rig 1 m over that face.
-        static StrikeScenarios.Rig Against(double tilt, double off, Action<ContactSpec> edit)
+        static StrikeScenarios.Rig Against(double tilt, double off, Action<ContactSpec> edit, string material = "masonry")
         {
             Double3 n = Up * tilt - Out * Math.Sqrt(1 - tilt * tilt), along = Double3.Cross(n, Double3.Cross(Up, Out)), hub = StrikeScenarios.Sky + Disc.A;
             var face = new ShapeGeometry
             {
                 Kind = ShapeKind.Box, Center = hub - n * (off + 0.1), AxisX = Double3.Cross(Up, Out), AxisY = along, AxisZ = n, HalfExtents = new Double3(0.128, 0.128, 0.1), // clear of the other discs
-                Material = RangeScenarios.World.MaterialId("masonry"),
+                Material = RangeScenarios.World.MaterialId(material),
             };
             FlightSetup setup = StrikeScenarios.Setup(Spec, StrikeScenarios.Sky + Up, Quat.Identity, StrikeScenarios.One(face));
             setup.Contacts.StrengthSigma = 0;

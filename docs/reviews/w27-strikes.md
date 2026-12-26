@@ -453,7 +453,7 @@ So a sound rotor from the idle up never outruns its register, though the margin 
 
 So no speed is left where a blade is a ghost: under the rest speed the resting pairs, above it the passes, by crossing or by entry.
 
-**As built (1.9d, model 138; `PropStrikes.Wade`, `Stands`, `Dents`).** The entry holds. Taken with whole passes it does not: a pass is the blade's whole arc at once, so a blade that stands in the soil would pay for the arc before and behind it, 10 mm deep at 50 rad/s 1.2 cm³ for the 0.1 to 0.2 it moves through in the step, and be thrown back to the arc's start when that stops it. What is built is the pass itself, taken as long as it lasts.
+**As built (1.9d, model 139; `PropStrikes.Wade`, `Stands`, `Dents`).** The entry holds. Taken with whole passes it does not: a pass is the blade's whole arc at once, so a blade that stands in the soil would pay for the arc before and behind it, 10 mm deep at 50 rad/s 1.2 cm³ for the 0.1 to 0.2 it moves through in the step, and be thrown back to the arc's start when that stops it. What is built is the pass itself, taken as long as it lasts.
 
 - **Which rotors.** One whose blades come 5 ms apart or more: under 4,000 rpm on three blades (`StandTime`, *numerical*). It is this section's bound h/v at one height and one speed, 10 mm at 2 m/s, and no property of the blade: at 3 mm, the outer third's, it would be 13,000 rpm, and at 5 m/s 10,000. It switches between two ways of taking one law, and they agree where they meet: held at 3,950 rpm and let 30 mm into dry crust at 0.2 m/s, wading and passes cut the same soil within 0.6 %, for the same work within 3.6 and the same push within 10 (`TheHandOverAt4000RpmIsContinuous`). Faster in, a pass's lump stops a held rotor and a wading step does not. A faster rotor's passes are the line's bit for bit (`AFastRotorsPassesAreTheLines`).
 - **In soil a slow blade wades.** Each step it pays for the soil it moved into: the part of its solid between where it stood and where it stands, its own width across it, that no pass, blade or dent has cut (*derived*; the groove's memory, asked for one blade: `GrooveMemory.Sweep.Half`). No threshold is needed, since in its own slot that is nothing. The law is the carve's over the step:
@@ -636,7 +636,7 @@ Model numbers are the line's next at landing. Each unit re-runs `w27_strikes.py`
 - **The law:** §7.
 - **Tests** (`EntryTests`): a rotor braking from 50 to 7 rad/s lowered into dry crust at 2 m/s has no blade deeper in uncarved soil than its frontal height at any step; into asphalt, none deeper than a station's span; the first step under the rest speed raises no force over the step before's; a hover-speed rotor's flight is the line's bit for bit. The known-wrong (the switch off): 34–73 mm.
 - **Goldens:** the tumble's, by the audit.
-- **As built** (model 138, no format step, no tag; `ContactSpec.BladeEntry` and `GrooveEnds`, last in the header's contacts entry; both off, the line's bit for bit over 116 flights): section 7's "As built". `GrooveMemory` cuts one blade alone, which the dent needed: recorded as a pass, a blade 40 mm deep would have freed 18.4 cm³ round it.
+- **As built** (model 139, no format step, no tag; `ContactSpec.BladeEntry` and `GrooveEnds`, last in the header's contacts entry; both off, the line's bit for bit over 116 flights): section 7's "As built". `GrooveMemory` cuts one blade alone, which the dent needed: recorded as a pass, a blade 40 mm deep would have freed 18.4 cm³ round it.
 
 ### 1.9e The ESC catches or loses a rotor
 

@@ -27,10 +27,10 @@ namespace Fpv450.Sim.Tests
         // 100 N at 0.90 R for 30 µs bends the stations 31, 51 and 100 mm inboard with 2.94, 4.25 and 3.57 N·m, where the steady law puts
         // 3.14, 5.14 and 10.00; for 1 ms every station takes the steady moment, edgewise and flatwise. 5 µs is under the section's 8.2 µs
         // shear crossing, over which the impulse then counts.
-        [TestCase(5e-6, true, new[] { 0.50, 0.60, 0.75, 0.94, 1.36, 1.51, 1.14 })]
-        [TestCase(30e-6, true, new[] { 0.57, 1.14, 2.00, 2.94, 4.25, 4.72, 3.57 })]
-        [TestCase(100e-6, true, new[] { 0.57, 1.14, 2.00, 3.14, 5.14, 7.14, 6.52 })]
-        [TestCase(100e-6, false, new[] { 0.57, 1.14, 1.74, 2.25, 3.42, 3.99, 4.68 })]
+        [TestCase(5e-6, true, new[] { 0.43, 0.50, 0.62, 0.78, 1.10, 1.34, 1.08 })]
+        [TestCase(30e-6, true, new[] { 0.57, 1.14, 2.00, 2.75, 3.87, 4.73, 3.81 })]
+        [TestCase(100e-6, true, new[] { 0.57, 1.14, 2.00, 3.14, 5.14, 7.14, 6.96 })]
+        [TestCase(100e-6, false, new[] { 0.57, 1.03, 1.24, 1.53, 2.15, 2.79, 3.75 })]
         [TestCase(1e-3, true, new[] { 0.57, 1.14, 2.00, 3.14, 5.14, 7.14, 10.00 })]
         [TestCase(1e-3, false, new[] { 0.57, 1.14, 2.00, 3.14, 5.14, 7.14, 10.00 })]
         [TestCase(double.PositiveInfinity, true, new[] { 0.57, 1.14, 2.00, 3.14, 5.14, 7.14, 10.00 })]
@@ -372,9 +372,9 @@ namespace Fpv450.Sim.Tests
                 switch (kind)
                 {
                     case "crush": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, level, 0.001, face.Y); break;
-                    case "slap": // pitched 20° and 1 mm in; then 1.1° and 0.3 mm in within two steps, inside its flap (WallTests), where the slap crushes the tip
-                        rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, seed == 1 ? pitched : StrikeScenarios.Heading(0, 1.1 * StrikeScenarios.DegToRad),
-                            seed == 1 ? 0.001 : 0.0003, face.Y, speed: seed == 1 ? 0.3 : 5);
+                    case "slap": // pitched 20° and 1 mm in; then 0.6° and 0.2 mm in within two steps, inside its flap (WallTests), where the slap crushes the blunt tip (1.4 kN)
+                        rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, seed == 1 ? pitched : StrikeScenarios.Heading(0, 0.6 * StrikeScenarios.DegToRad),
+                            seed == 1 ? 0.001 : 0.0002, face.Y, speed: seed == 1 ? 0.3 : 9.9);
                         break;
                     case "twig": rig = Crown(spec, reach); break;
                     case "stone": // odd seeds 4 mm in; even ones 20 mm in within two steps, where a stone's push is shorter than the wider section's crossing

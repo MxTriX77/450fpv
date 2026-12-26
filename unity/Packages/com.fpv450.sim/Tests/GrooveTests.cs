@@ -25,9 +25,9 @@ namespace Fpv450.Sim.Tests
 
         // Per millimetre at 20 mm: the soil, cm³, its crush and its fling, J; then a first pass's in uncut soil, and the older carve's
         // every pass (the centroid station's height over the whole segment).
-        const double Sink = 0.462, SinkCrush = 0.0475, SinkFling = 6.61, Slide = 0.0581, SlideFling = 0.844;
-        const double First = 4.72, FirstCrush = 0.485, FirstFling = 62.2, WholeFling = 78.0;
-        const double Inside = 0.0803; // of a millimetre of sink at 20 mm, the soil cut on the circles inside 0.92 R, cm³
+        const double Sink = 0.578, SinkCrush = 0.0595, SinkFling = 8.56, Slide = 0.0776, SlideFling = 1.160;
+        const double First = 6.70, FirstCrush = 0.689, FirstFling = 89.8, WholeFling = 101.2;
+        const double Inside = 0.0604; // of a millimetre of sink at 20 mm, the soil cut on the circles inside 0.92 R, cm³
 
         static readonly Double3 Up = new Double3(0, 1, 0), Down = new Double3(0, -1, 0), AlongTheFace = new Double3(0, 0, 1), AlongTheAxis = new Double3(1, 0, 0);
         static readonly Quat OnItsSide = new Quat(0, 0, Math.Sqrt(0.5), Math.Sqrt(0.5)); // body up along world −x: the disc upright
@@ -204,7 +204,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // A disc sinking from 15 to 25 mm pays per millimetre what the hand gives at 20 mm (its mean over them is within 0.4 % of it), and
-        // its blades wear by that work: Archard's k·s/H_b = 3e-3 × 0.20 / 165 MPa = 3.64e-3 mm³ a joule, 0.0242 mm³ a millimetre.
+        // its blades wear by that work: Archard's k·s/H_b = 3e-3 × 0.20 / 165 MPa = 3.64e-3 mm³ a joule, 0.0313 mm³ a millimetre.
         [Test]
         public void ASinkingDiscPaysForTheSoilItBringsIn()
         {
@@ -216,7 +216,7 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine($"{worn:F4} mm³ off the blades");
             Clauses.All(c =>
             {
-                c.That(worn / 10, Is.EqualTo(0.0242).Within(5).Percent, "the blades' wear, mm³ a millimetre");
+                c.That(worn / 10, Is.EqualTo(0.0313).Within(5).Percent, "the blades' wear, mm³ a millimetre");
                 c.That(soil / 10, Is.EqualTo(Sink).Within(5).Percent, "cm³ a millimetre");
                 c.That(crush / 10, Is.EqualTo(SinkCrush).Within(5).Percent, "its crush, J a millimetre");
                 c.That(fling / 10, Is.EqualTo(SinkFling).Within(5).Percent, "its fling, J a millimetre");
@@ -270,7 +270,7 @@ namespace Fpv450.Sim.Tests
 
         // A thin skin of soil ends at its far side: a disc put 20 mm past the near face of a 10 mm skin carves its blade's solid between the
         // skin's two faces, the whole one 20 mm deep less the one 10 mm deep past the far side (GrooveSoil.Solid, the hand's cut), and
-        // its fling is that soil's. A pass that took the soil to go on past the far side would carve the whole 4.72 cm³.
+        // its fling is that soil's. A pass that took the soil to go on past the far side would carve the whole 6.70 cm³.
         [Test]
         public void AThinSkinsSoilEndsAtItsFarSide()
         {
@@ -402,9 +402,9 @@ namespace Fpv450.Sim.Tests
         }
 
         // A blade cuts only inside its own reach: one cut back to 0.92 R takes none of the soil the two whole ones' tips cut beyond it, and
-        // of the slot's widening inside its reach a third, its turn among the three. By the hand, of a millimetre's 0.462 cm³ at 20 mm
-        // 0.0803 lie on the circles inside 0.92 R, so the shortened blade cuts 0.0268 of it and the rotor still the whole kerf. A blade
-        // read at the rotor's radius would cut a third of the whole kerf, 0.154.
+        // of the slot's widening inside its reach a third, its turn among the three. By the hand, of a millimetre's 0.578 cm³ at 20 mm
+        // 0.0604 lie on the circles inside 0.92 R, so the shortened blade cuts 0.0201 of it and the rotor still the whole kerf. A blade
+        // read at the rotor's radius would cut a third of the whole kerf, 0.193.
         [Test]
         public void AShortenedBladeCutsOnlyInsideItsReach()
         {
@@ -660,8 +660,8 @@ namespace Fpv450.Sim.Tests
 
         // The same pass on the pilot's ESC: its start's 0.040 N·m cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor
         // stays held and the soil it did not reach stays uncut. Lifted clear and set back turning, its first pass pays that soil: the
-        // blade's whole solid there less the share the jam's energy paid, 0.40 of it here (and 0.15 of the crush left, the start's 0.04 J). A
-        // jam that cut all it reached for would meet nothing, one that cut nothing the whole 4.72 cm³.
+        // blade's whole solid there less the share the jam's energy paid, 0.27 J of the pass's 1.62 J here (and the start's 0.003 J). A
+        // jam that cut all it reached for would meet nothing, one that cut nothing the whole 6.70 cm³.
         [Test]
         public void OnThePilotsEscAJammedPassStaysOwed()
         {
@@ -755,15 +755,15 @@ namespace Fpv450.Sim.Tests
 
         // The operating points (w27-grinding 2.3): fl's disc fed into dry crust at the hover's duty (GrindScenarios.TipIn), against the hand's
         // rotor on its way down (w27_grinding.py section 4b: J·dω/dt from the free rotor, its soil taken pass by pass, each pass paying its
-        // own bite's crush and fling, the fling at the speed it enters with, p7f-damage design 6). The 10 % is a motor's drawn spread, not
-        // the law's error: seed 1's front left winds 106-108 mΩ against the table's 96, and it turns slower than the hand's motor by that.
+        // own bite's crush and fling, the fling at the speed it enters with, p7f-damage design 6). The motors are the table's, no spread drawn
+        // (seed 1's front left would wind 106-108 mΩ against its 96, and turn up to 13 % slower than the hand's on the measured blade's load).
         // Under 4,000 rpm each blade pays along its way (w27-pilot-flight 1.9d, PropStrikes.Wade), in the hand line by line. A metre a second no
-        // speed holds: over 200 phases of its first pass the hand's rotor stops at 41.3 to 56.4 mm (5 to 95 %, half by 48.8), and the sim's stop
-        // lies among them; taken pass by pass to the end, each pass's whole fling at the speed it enters with, it stopped at 18.3 to 35.2,
-        // and evenly at 34.2. The ESC runs on its own clock in both: its limit by speed, read from its register once an electrical
+        // speed holds: over 200 phases of its first pass the hand's rotor stops at 14.2 to 52.6 mm (5 to 95 %, half by 41.7), and the sim's stop
+        // lies among them; taken pass by pass to the end, each pass's whole fling at the speed it enters with, it stopped by 26.7 (95 %),
+        // and evenly at 28.5. The ESC runs on its own clock in both: its limit by speed, read from its register once an electrical
         // revolution, cuts the hover's duty only under 2,240 rpm.
-        [TestCase(0.1, 5116, 55.0)]
-        [TestCase(0.3, 3603, 72.0)]
+        [TestCase(0.1, 4476, 62.1)]
+        [TestCase(0.3, 2864, 80.3)]
         [TestCase(1.0, 0, 0)]
         public void AMillingRotorTurnsAtTheHandsSpeed(double feed, double rpm, double amps)
         {
@@ -773,18 +773,18 @@ namespace Fpv450.Sim.Tests
                 Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
                 Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
             }
-            else Assert.That(dig.Stopped, Is.InRange(41.3, 56.4), "the depth it stops at, mm: the hand's, nine in ten of its phases");
+            else Assert.That(dig.Stopped, Is.InRange(14.2, 52.6), "the depth it stops at, mm: the hand's, nine in ten of its phases");
         }
 
         // A prop that digs in bogs down (prop-motor-damage's "Props that touch the ground bog down", as flown since the groove:
         // StrikeTests.PropsThatTouchTheGroundBogDown keeps the older carve's). At the hover's duty, fed at 0.1 m/s, fl turns 7,760 rpm on
-        // 25.2 A free; by the hand (section 4b, its soil taken as built) it is down to 6,500 rpm on 39.4 A 10 mm deep, 0.1 s in, 5,116 on
-        // 55.0 at 20 mm, 0.2 s in, and 3,744 on 70.4 at 40 mm, 0.4 s in: 48 % of its speed on 2.8 times its current, still turning. The known-wrong,
+        // 25.2 A free; by the hand (section 4b, its soil taken as built) it is down to 5,840 rpm on 46.8 A 10 mm deep, 0.1 s in, 4,476 on
+        // 62.1 at 20 mm, 0.2 s in, and 3,314 on 75.3 at 40 mm, 0.4 s in: 43 % of its speed on three times its current, still turning. The known-wrong,
         // the older carve, has stopped it before 20 mm.
         [Test]
         public void APropThatDigsInBogsDown()
         {
-            double[] rpm = { 7760, 6500, 5116, 3744 }, amps = { 25.2, 39.4, 55.0, 70.4 };
+            double[] rpm = { 7760, 5840, 4476, 3314 }, amps = { 25.2, 46.8, 62.1, 75.3 };
             Dig dig = Fed(0.1, true, 0, 10, 20, 40), wrong = Fed(0.1, false, 0, 10, 20, 40);
             Clauses.All(c =>
             {
@@ -813,7 +813,7 @@ namespace Fpv450.Sim.Tests
             var n = new int[depths.Length];
             double end = depths[depths.Length - 1] / 1e3 / feed + 0.01;
             GrindScenarios.Run run = GrindScenarios.TipIn(RepositoryDrone.Spec(), "dry_crust", GrindScenarios.HoverDuty, feed, 1, Math.Max(end, 0.1), stones: false,
-                edit: x => x.Contacts.Groove = groove, stepped: (core, s, t) =>
+                edit: x => (x.Contacts.Groove, x.Asymmetry) = (groove, null), stepped: (core, s, t) =>
                 {
                     if (t > 0 && s.RotorSpeed[fl] < 10 && double.IsNaN(dig.Stopped)) dig.Stopped = t * feed * 1e3;
                     for (int k = 0; k < depths.Length; k++)

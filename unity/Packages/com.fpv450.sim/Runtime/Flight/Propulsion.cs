@@ -2025,7 +2025,9 @@ namespace Fpv450.Sim.Flight
         /// <summary>A rotor's thrust, N, and drag torque, N·m, at speed w (rad/s) with axial inflow va (m/s).</summary>
         public void Aero(double w, double va, out double thrust, out double torque)
         {
-            if (!(w > 0))
+            // At rest, or where the speed's square is already 0 in a double (under 1.6e-162 rad/s) and the loads with it, so no other speed's
+            // move; from 1e-306 rad/s down the advance ratio is past a double, and they were non-numbers.
+            if (!(w * w > 0))
             {
                 thrust = 0;
                 torque = 0;
@@ -2056,6 +2058,7 @@ namespace Fpv450.Sim.Flight
                 _meanThrust[i] = 0;
                 return;
             }
+            if (!(w * w > 0)) w = 0; // as in Aero: only where the speed's square is already 0 in a double
             if ((_ring == null && _ground == null && _wake == null) || !(w > 0))
             {
                 Aero(w, _inflow[i], out thrust, out torque);
