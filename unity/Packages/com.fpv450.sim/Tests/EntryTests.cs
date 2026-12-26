@@ -285,7 +285,7 @@ namespace Fpv450.Sim.Tests
         // Into dry crust: at no step does a turning blade stand in soil nothing has carved further than its own frontal height, down through the
         // rest speed; what the passes cut is what the blades' outlines swept, by a grid that knows nothing of the memory; the rotor and the body
         // between them pay for it; and the blades back at rest find no force stored: with the drone still they carry nothing (what they carry
-        // at 2 m/s is the soil's strength against it, 4-23 N). The known-wrong's blades stand 9-77 mm in uncut soil.
+        // at 2 m/s is the soil's strength against it, 8-25 N). The known-wrong's blades stand 14-79 mm in uncut soil.
         [Test]
         public void ABrakingRotorCarvesWhatItsBladesStandIn()
         {
@@ -313,7 +313,7 @@ namespace Fpv450.Sim.Tests
 
         // Into asphalt: the tip is stopped before the face has come a station's span (2.86 mm) past it, and turned out of it to where it meets it: back at
         // rest all it carries is what that step's 2 mm press, the blade's own spring in series with its mount's by hand (Spring). The
-        // known-wrong's blades are up to 64 mm in the asphalt, and at the rest speed that overlap was a pressed spring of up to 20 kN.
+        // known-wrong's blades are up to 66 mm in the asphalt, and at the rest speed that overlap was a pressed spring of up to 20 kN.
         [Test]
         public void ABrakingRotorIsStoppedByAHardFace()
         {
@@ -413,7 +413,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // What holds at every sink is what the passes have met: a turning tip is never a station's span further in than that. The tip itself may be, by the
-        // bite the wall let it ride over whole (2.4 to 2.8 mm): some 4 to 5 mm at 0.2 to 1 m/s, where a rotor turns on over the same bite.
+        // bite the wall let it ride over whole (under 0.6 mm of asphalt), or by what a second blade is wedged in as the first is stopped: 3.45 mm at 2 m/s.
         [Test]
         public void ATurningTipIsNeverASpanPastWhatItsPassesMet()
         {
@@ -434,7 +434,7 @@ namespace Fpv450.Sim.Tests
                     c.That(unmet, Is.LessThan(span), $"{sink} m/s: past what its passes met, m");
                     tip = Math.Max(tip, most);
                 }
-                c.That(tip, Is.GreaterThan(span), "the premise: a ride among them");
+                c.That(tip, Is.GreaterThan(span), "the premise: a tip itself deeper than that");
             });
         }
 
@@ -918,14 +918,14 @@ namespace Fpv450.Sim.Tests
 
         // One jam a stay (QA's second review). The soil stops a driven rotor's blade in it every millisecond, and its motor lifts it back over the rest speed
         // in the next: it creeps on through the soil at some 10 to 20 rad/s, stopped time and again, and it is one jam until it has run, a
-        // blade's interval turned without falling under the rest speed. Eight grazes along the wall at 4 m/s, some of whose drones end on the
+        // blade's interval turned without falling under the rest speed. Sixteen grazes along the wall at 4 m/s, some of whose drones end on the
         // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself.
         [Test]
         public void ADrivenRotorTheSoilHoldsIsJammedOnce()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             int stops = 0, jams = 0, early = 0, again = 0;
-            for (ulong seed = 33; seed <= 40; seed++)
+            for (ulong seed = 33; seed <= 48; seed++)
             {
                 var passes = new List<PropStrikes.PassRecord>();
                 var turned = new double[4];
@@ -1137,8 +1137,8 @@ namespace Fpv450.Sim.Tests
 
         // One hole: what a resting blade presses in and what the passes carve. A stopped rotor's blade is let 40 mm into dry crust, then the rotor is
         // held turning at 40 rad/s there (the review's rotor thrown loose by its load): each step pays for the soil its blade turns into, by hand
-        // ∫h·r dr over the angle it turns, and not for its own dent, 2.3 cm³, let alone for a whole first pass (the known-wrong's at its next
-        // crossing, 18.4 cm³).
+        // ∫h·r dr over the angle it turns, and not for its own dent, 3.3 cm³, let alone for a whole first pass (the known-wrong's at its next
+        // crossing, 23.2 cm³).
         [Test]
         public void ADentIsPartOfTheGroove()
         {
@@ -1304,11 +1304,11 @@ namespace Fpv450.Sim.Tests
         }
 
         // The groove's sliver (1.9a's review): a tip a nanometre to a millimetre in the soil is a touch, over an arc 2·√(2d/R). The memory counts a
-        // cell of 6 mm³ by its middle however shallow the blade, so a pass carved up to 4 mm³ over any arc: 2 kN a nanometre in, 67 kN a
+        // cell of 6 mm³ by its middle however shallow the blade, so a pass carved up to 10 mm³ over any arc: 5 kN a nanometre in, 160 kN a
         // picometre, a meganewton over a microradian. What such a pass is: its blade's own solid under the face, (2/3)·h·R²·α³ and so on up its stations (GrooveSoil.Solid),
         // whose push is under (p + ρ·u²)·h·d: millinewtons at a micrometre. No pass carves more. What it leaves it pays later: slid on, all it
-        // carves is its first solid and the kerf it goes through, h·d·s, within 15 %. The hub takes a pass over its section's shear crossing at the least (1.9a, 2.6-17 µs):
-        // that still stretches a touch under 0.07 µm, but no force that matters.
+        // carves is its first solid and the kerf it goes through, h·d·s, within 15 %. The hub takes a pass over its section's shear crossing at the least (1.9a, 5.8 µs at the tip):
+        // that still stretches a touch under 0.4 µm, but no force that matters.
         [Test]
         public void ATouchCarvesNoMoreThanItsBladeHolds()
         {
