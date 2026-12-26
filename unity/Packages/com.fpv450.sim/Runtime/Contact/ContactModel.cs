@@ -210,7 +210,7 @@ namespace Fpv450.Sim.Contact
             public bool Latched, Flipped, Seen, Touching, Suppressed;
             public bool Beside;         // its part's core left a round member's side this step (RollOff): not pressed, its latch let go
             public bool Carried;        // a capsule's touch a sphere of its part carries whole at a pass's pose (Redepth): held aside
-            public bool Held;           // a capsule's latched pair is read Along its core, where the query last found it deepest (FaceLatch)
+            public bool Held;           // a capsule's pair read at a held point Along its core: its deepest under the face (Hold, FaceLatch)
             public double Along;        // that core point, 0 at the capsule's A to 1 at its B
             public double Depth;        // at the pose Sense last saw, m (a carried capsule's touch: past its Carry)
             public double Slack;        // a blade's overlap its spring does not read: what it came back to rest in, as it shrinks since, m
