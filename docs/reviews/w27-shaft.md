@@ -158,4 +158,5 @@ The jams here count every stop a pass logs on any corner. The bench drone is `dr
 - `MotorShaft.Strike` takes the pass's time and peak force as it did, so nothing changed on the caller's side. `Response` is section 2, `Blow` section 3, the periods are built once from `drone.json`'s internals and the blade's sheet.
 - **The known-wrong:** `ContactSpec.ShaftBlow` false flies model 136's held load bit for bit. In the header's entry 59. No record changes, no format step.
 - **Goldens:** none moves. None holds a strike that loads a shaft past a rating.
+- **An older fault met on the way.** A tree snag's crash left its last rotor winding down on a resting blade to 8·10⁻²²⁸ rad/s, where `RotorFlapping.Solve` squared the air over the tip's speed past what a double holds, and the flight aborted. It now takes a rotor under 10⁻¹⁵⁰ rad/s as stopped. No other flight moves.
 - `ShaftScenarios.HubHit`, which gives the bent-shaft tests their exact moments, now holds its load for a step as a contact does; its numbers are unmoved. `HubBlow` is the blow.

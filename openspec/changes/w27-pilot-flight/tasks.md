@@ -166,7 +166,8 @@ Every agent runs on Opus at xhigh until 2026-12-15 (Fable is limited). Model num
     - the bar is met: the least pass that loses a prop gives 1.16 N·s, over the hand's 0.68, and 3 first losses follow a pass that did not stop the rotor, 56 before;
     - **a hard wall hit can still show a broken shaft:** 129 props lost in 90 flights of 100, 114 in 85 before. A stub whose shaft now outlives the short passes spins on to a stop the wall's law makes dead, 2.3 N·s;
     - by hand that stop is not real: the hub, 32 g on its shaft, gives way, the rotor keeps 0.6 to 0.85 of its speed on the hard hits' drone and the shaft bends. **It wants its own unit in `PropStrikes.Pass`, "the hub gives way to a wall", before the pilot's build;** the note's section 6 holds its numbers;
-    - no golden moves.
+    - no golden moves. `SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsNot` is off `known-red.txt` by its slide's path alone;
+    - an older fault met and mended: a rotor winding down on a resting blade to 8e-228 rad/s made `RotorFlapping.Solve` a non-number and aborted the flight.
 - [ ] 1.10d [physics-engineer] **The hub gives way to a wall** (`docs/reviews/w27-shaft.md` section 6, `tools/flightbench/handcalc/w27_hub_give.py`). After 1.9c and 1.9d; before the pilot's build.
   - The push, the rotor's loss and the stub's crush of a hard face past the tip are the ones a hub on its shaft takes, one set for the drone, the rotor and the shaft.
 - [ ] 1.11 [physics-engineer] **The dirt in a motor's gap, re-derived** (D-083, D-186; P26, P47). Complex. `docs/reviews/w27-dirt.md` holds each unit's law, files, tests and proof (its section 10). Every unit re-runs `tools/flightbench/handcalc/w27_dirt.py` and pins its tests to what it prints.
