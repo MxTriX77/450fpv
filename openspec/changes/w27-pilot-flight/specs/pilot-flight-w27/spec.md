@@ -140,11 +140,11 @@ A shaft MAY still break on a hard wall hit until the wall's own law lets the hub
 - **THEN** no prop is lost to a pass of under 0.68 N·s, the least blow that breaks the shaft. On model 136 stubs' passes of 0.04 to 0.07 N·s lose them, which is the known-wrong
 
 ### Requirement: The blade sheet is the prop as measured
-`drone.json`'s blade sheet SHALL be the flown prop's blade as `docs/reviews/prop-root-sheet.md` measures it, hub to tip: at each of its stations the reference's chord and pitch, and its thickness closed by the published 23.3 g with the blades' roots between the hub's rim and the first span counted. The fill the mass leaves open SHALL be carried as a value and a bound, and no draw. The flapping's and the damaged rotor's elements SHALL read the sheet's own angles, their zero-lift angle and profile drag fitted to the tabled static thrust and torque, which do not move. The published pitch SHALL name the prop and set no section (`tools/flightbench/handcalc/blade_sheet3.py`; `docs/reviews/w27-pitch.md` sections 1 to 3).
+`drone.json`'s blade sheet SHALL be the flown prop's blade as `docs/reviews/prop-root-sheet.md` measures it, hub to tip: at each of its stations the reference's chord and pitch, and its thickness closed by the published 23.3 g with the blades' roots between the hub's rim and the first span counted. The fill the mass leaves open SHALL be carried as a value and a bound, and no draw. The flapping's and the damaged rotor's elements SHALL read the sheet's own angles, their zero-lift angle and profile drag fitted to the tabled static thrust and torque, which do not move. The published pitch SHALL name the prop and set no section. The sheet SHALL carry where each station's leading and trailing edges run, for the drawn blade, and no law SHALL read them (`tools/flightbench/handcalc/blade_sheet3.py`; `docs/reviews/w27-pitch.md` sections 1 to 3).
 
 #### Scenario: The sheet is held to its measurement
 - **WHEN** `blade_sheet3.py --check` reads `drone.json`
-- **THEN** its chord and angle are the reference's at all 40 stations, its three blades, their roots and its hub weigh 23.30 g, and its elements give 18.97 N and κ 0.01787 m at 9,000 rpm. The measured root joined to the old outer blade, a mass not closed, the old fit, and a chord shifted one station each fail, which are the known-wrongs
+- **THEN** its chord, angle and edges are the reference's at all 40 stations, its three blades, their roots and its hub weigh 23.30 g, and its elements give 18.97 N and κ 0.01787 m at 9,000 rpm. The measured root joined to the old outer blade, a mass not closed, the old fit, a chord shifted one station, the roots in nobody's mass, and the edges shifted one station each fail, which are the known-wrongs
 
 #### Scenario: The flapping reads the sheet's angles
 - **WHEN** the flapping is built from `drone.json`
@@ -157,6 +157,35 @@ A shaft MAY still break on a hard wall hit until the wall's own law lets the hub
 #### Scenario: The hover and the lift-off stay the pilot's
 - **WHEN** the lift-off is flown at 1, 2 and 3 kg of cargo on the player default's curve
 - **THEN** the OSD reads 23, 27 and 32, as before the sheet
+
+### Requirement: A blade is judged on its sections' own axes
+A force on a blade SHALL be judged at each station by its parts along the blade's motion and along the shaft, with their signs, turned by the section's pitch into an edgewise and a flatwise one, each over its own reach and against its own strength, the two shares joined as the root of their squares. Every caller of the break test SHALL give it the load it really applies: a carve its drag and its face's push along the shaft, a wall its push and its friction, a stone its push held to its speed on each axis, a resting blade the ground's whole force (`docs/reviews/w27-pitch.md` section 4; `tools/flightbench/handcalc/w27_pitch.py` and `w27_strikes.py`).
+
+A carving blade whose whole flatwise load, its push's and its drag's, passes what makes it ride its own pitch SHALL carry only that, its drag then along its chord. What makes it ride is the tip's spring along the shaft wound by what its pitch climbs over the pass, or the jump to that speed where that is more (the note's section 5.2). `ContactSpec.SectionAxes` off SHALL fly model 140 bit for bit.
+
+#### Scenario: A force in the disc bends a pitched section both ways
+- **WHEN** a held force in the disc acts at 124.1 mm
+- **THEN** the blade breaks at 189 N at 71.3 mm. With the law off it holds to 433 N, which is the known-wrong
+
+#### Scenario: The signs of a force's two parts count
+- **WHEN** a 100 N drag at 124.1 mm comes with 50 N along the shaft
+- **THEN** the root station carries 0.92 of its strength when the push is to the thrust's side and 0.28 when it is to the other. With the law off it carries 0.55 for either, which is the known-wrong
+
+#### Scenario: A carving blade rides its own pitch
+- **WHEN** a blade takes a 10 mm bite of timber at 7,768 rpm
+- **THEN** it carries its drag along its chord and 20 N of push at its tip, 0.34 of its strength, and holds. Judged with the face's bare push, 296 N, it would break at 117.0 mm
+
+#### Scenario: A blade rides in the soil it throws
+- **WHEN** a blade's first pass is 10 mm deep in the dirt track, and in dry crust, at 7,768 rpm
+- **THEN** it holds at 0.57 and 0.52 of its strength, 0.25 of it flatwise where a blade flown by hand carries 0.18 and 0.16. Riding only where the push alone passes the ride, it would break at 102.7 and 94.1 mm, which is the known-wrong
+
+#### Scenario: A stone's speed is its whole jump on any pitch
+- **WHEN** an 11 mm stone is met at 118.0 mm at 5,315 and at 7,768 rpm
+- **THEN** the blade holds at 0.89 and breaks at 114.1 mm, as before the law
+
+#### Scenario: A graze on the sections' axes
+- **WHEN** a whole blade's rim bites 3, 8 and 13 mm into masonry at 4,516 rpm, the face leaning to the thrust's side
+- **THEN** it breaks at 114.1, 105.6 and 99.9 mm; leaning the other way it folds to 108.4, 99.9 and 91.3 mm
 
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
@@ -174,15 +203,15 @@ A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swep
 
 #### Scenario: A field's stone nicks the edge
 - **WHEN** a 3.5 mm stone is met at 5,315 rpm at 0.989, 0.966, 0.921 and 0.876 R
-- **THEN** the blade is whole, its tip at 0.54 of its mean strength, with nicks of 0.098, 0.105, 0.091 and 0.081 mm; at 7,768 rpm it is whole still, its tip at 0.71. On the groove's model the last three break the blade at 17.0, 17.0 and 19.8 mm, and on model 133 the nicks are 0.21, 0.16, 0.13 and 0.11 mm, which are the known-wrongs. (To model 137 the first chipped a pointed apex the prop does not have.)
+- **THEN** the blade is whole, its tip at 0.55 of its mean strength, with nicks of 0.098, 0.105, 0.091 and 0.081 mm; at 7,768 rpm it is whole still, its tip at 0.72. On the groove's model the last three break the blade at 17.0, 17.0 and 19.8 mm, and on model 133 the nicks are 0.21, 0.16, 0.13 and 0.11 mm, which are the known-wrongs. (To model 137 the first chipped a pointed apex the prop does not have.)
 
 #### Scenario: A track's stone nicks a grinding blade and breaks a fast one where it hits
 - **WHEN** an 11 mm stone is met at 0.944, 0.921 and 0.876 R, at 5,315 rpm and at 7,768 rpm
-- **THEN** at 5,315 rpm the blade holds at 0.89, 0.89 and 0.82 of its mean strength with nicks of 0.12 to 0.14 mm, and at 7,768 rpm it breaks at 117.0, 114.1 and 105.6 mm. The least speed that breaks it at 118 mm is 74.0 m/s, and to 7,768 rpm no hit breaks it more than 12.7 mm inboard. On model 133 it breaks at both speeds, at half of the least speed, and up to 58.5 mm inboard, which is the known-wrong
+- **THEN** at 5,315 rpm the blade holds at 0.89, 0.89 and 0.82 of its mean strength with nicks of 0.12 to 0.14 mm, and at 7,768 rpm it breaks at 117.0, 114.1 and 105.6 mm. The least speed that breaks it at 118 mm is 74.0 m/s, and to 7,768 rpm no hit breaks it more than 12.7 mm inboard. Without the stones' law it breaks at both speeds, at half of the least speed, and up to 16.9 mm inboard, which is the known-wrong
 
 #### Scenario: A slow stone breaks nothing
 - **WHEN** an 11 mm stone is met by a mid-span section, 45 to 65 mm from the hub, at 21.6 m/s
-- **THEN** it bends the blade to 0.27–0.29 of its mean strength. On model 133 it bends it to as much as 0.36, and it broke the blade of the sheet before 11 to 15 mm inboard, which is the known-wrong
+- **THEN** it bends the blade to 0.27–0.29 of its mean strength. Without the stones' law it bends it to 0.68–0.78, and it broke the blade of the sheet before 11 to 15 mm inboard, which is the known-wrong
 
 #### Scenario: A grind outlives a field's stones
 - **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
@@ -195,19 +224,19 @@ The drone SHALL get from such a pass only what it took from the rotor: its drag 
 
 #### Scenario: A near-level drone into masonry at 10 m/s
 - **WHEN** the edge-on passes of `--strike-one wall 10 1` are flown
-- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm leave tips at 102.7, 14.1, 14.1 and 14.1 mm for 5.68, 4.42, 3.19 and 2.26 J. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
+- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm, leaning to the thrust's side, leave tips at 111.3, 79.9, 54.1 and 28.4 mm for 4.00, 9.36, 5.83 and 3.03 J. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
 
 #### Scenario: A blade bends over a face only within its flap
 - **WHEN** a face stands 0.05, 0.07, 0.20, 0.50 and 1 of sin β to the disc at 7,768 rpm
-- **THEN** the blade bends over it to 1.7, 2.3, 6.7, 16.6 and 33.3 mm of bite and no further
+- **THEN** the blade bends over it to 1.7, 2.4, 6.8, 17.1 and 34.2 mm of bite and no further
 
-#### Scenario: A graze folds the tips and the rotor turns on
+#### Scenario: A graze cuts the tips and the rotor turns on
 - **WHEN** the rim is 3, 5, 8 and 13 mm into masonry at 4,516 rpm
-- **THEN** the pass leaves the tip at 108.4, 105.6, 99.9 and 91.3 mm and the rotor at 83, 83, 77 and 68 % of its speed. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
+- **THEN** a face leaning to the thrust's side breaks the blade at 114.1, 108.4, 105.6 and 99.9 mm and leaves the rotor 84, 84, 79 and 73 % of its speed, and one leaning the other way folds it to 108.4, 105.6, 99.9 and 91.3 mm at 83, 83, 77 and 68 %. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
 
 #### Scenario: A shallow bite is ridden over
 - **WHEN** a whole blade is 0.4, 0.5 and 0.6 mm into masonry at sin β 0.01 and 4,516 rpm, and one cut at 115.6 mm is 0.3 mm in
-- **THEN** each passes whole, for 3.38, 4.45, 5.48 and 3.09 J, and the rotor keeps 79, 71, 62 and 81 % of its speed; 1 mm in, the whole blade folds to 114.1 mm. On model 135 each is chipped, which is the known-wrong
+- **THEN** each passes whole, for 3.38, 4.45, 5.48 and 3.09 J, and the rotor keeps 79, 71, 62 and 81 % of its speed; 1 mm in, the whole blade folds to 114.1 mm. At 7,768 rpm a whole blade rides over 0.43 mm of a face leaning to the thrust's side and breaks at 111.3 mm past it, and over 0.56 mm of one leaning the other way. On model 135 each is chipped, which is the known-wrong
 
 #### Scenario: A face inside the blade's root pushes by the root's lever
 - **WHEN** a blade meets a hard face 0.09 mm from the rotor's axis, and one the hub is 4 mm in
