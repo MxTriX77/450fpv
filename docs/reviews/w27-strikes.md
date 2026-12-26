@@ -476,7 +476,7 @@ So no speed is left where a blade is a ghost: under the rest speed the resting p
 | who pays | rotor and body, 0.86 of the law (the rest is the last step's, cut whole as the rotor stops) | |
 | the first step at rest, the drone held still | 0 N | 0 N (since 1.6c) |
 | Asphalt: a blade's own tip past the face, at most | 2.7 mm of the span's 2.86; sunk at 0.05 to 1.5 m/s, 4.3 after a ride | 64 mm |
-| the first step at rest, the drone held still | 0 to 52 N: at most 0.60 of what that step's way presses by hand | up to 20 kN |
+| the first step at rest, the drone held still | up to 320 N, on a blade within 10° of straight down: that step's own 2 mm, at most 0.72 of it by hand | up to 20 kN |
 
 At rest and still sinking at 2 m/s the blades carry the soil's strength against it, 4 to 23 N, where the last wading step pushed 2 to 10 N: the note's "no force over the step before's" holds for a stored force, not for the soil's.
 
@@ -486,10 +486,10 @@ At rest and still sinking at 2 m/s the blades carry the soil's strength against 
 |---|---|---|
 | Timber branch, 30 mm: fly on of 40 at 3, 6, 10 m/s | 9, 5, 2 | 2, 16, 4 |
 | Masonry wall | 0, 0, 0 | 0, 0, 0 |
-| Steel pole, 80 mm | 1, 0, 0 | 3, 0, 0 |
+| Steel pole, 80 mm | 1, 0, 0 | 4, 0, 0 |
 | Dry crust, a 20° descent: a blade broken on, of 40 | 3, 33, 38 | 4, 36, 40 |
-| 360 grazes along masonry: jams, crashes, flights with a tunnel | 1,044, 77, 3 | 3,987, 84, 1 |
-| 100 hard hits: jams, flights that crash, flights with a tunnel | 959, 68, 6 | 2,260, 65, 5 |
+| 360 grazes along masonry: jams, crashes, flights with a tunnel | 1,044, 77, 3 | 3,599, 85, 1 |
+| 100 hard hits: jams, flights that crash, flights with a tunnel | 959, 68, 6 | 2,426, 64, 7 |
 
 - The branch's rows are `Stands`' alone. In the one flight traced, 3 m/s and seed 1 on model 135, the first difference is a stopping blade that pays 0.025 J where it stands in the wood. No source says which rate is right; by QA's hand the rule is nearer in what it does, as no restart gets a blade through 30 mm of wood while the disc overlaps it.
 - A jam is a restart met by the wall. The rule logs each; model 136 let most of them through the masonry unmet.
