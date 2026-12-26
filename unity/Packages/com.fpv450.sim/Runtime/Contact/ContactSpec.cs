@@ -413,6 +413,16 @@ namespace Fpv450.Sim.Contact
         /// 1987): 4, 55 times (assumed; a blade flown by hand into the wall loses as much momentum as this gives, w27-strikes 3.3).</summary>
         public double FoldGrowth = 4;
 
+        /// <summary>
+        /// A load bends a blade's sections on their own axes (w27-pilot-flight 1.9h-2, docs/reviews/w27-pitch.md sections 4 and 5, D-193,
+        /// PropStrikes.Breaks): its parts along the blade's motion and along the shaft turned by each section's pitch, the two shares of the
+        /// strength joined as the root of their squares; and a carving blade feels its face's push until it rides its own pitch. On for every
+        /// flight; off only for the known-wrong and the kept audits against model 140, where a force in the disc met the edgewise strength
+        /// alone, one along the shaft the flatwise alone, the larger share broke and a carve's push bent nothing: a held drag at the tip broke the
+        /// blade at 433 N, not 189. The header records it in its own entry (tag 58); a log without it flew model 140's.
+        /// </summary>
+        public bool SectionAxes = true;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>

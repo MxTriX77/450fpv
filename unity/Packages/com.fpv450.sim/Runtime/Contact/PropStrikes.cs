@@ -69,6 +69,10 @@ namespace Fpv450.Sim.Contact
     ///   crush strength above. τ is a carve's whole arc over ω, however many steps it lasts, a slap's quarter of the tip's flap period, a crush's α/ω,
     ///   the chord's crossing of a shape inside the rim, a stone's own push, a twig's or a stem's diameter over the blade's speed; a
     ///   resting blade's load and a held blade's plough are held (the whole arm, φ 1).
+    /// - Every load bends a section on the section's own axes (ContactSpec.SectionAxes, w27-pilot-flight 1.9h-2, docs/reviews/w27-pitch.md 4,
+    ///   Breaks): a force's parts along the blade's motion and along the shaft, with their signs, turned by the section's pitch, the edgewise
+    ///   and flatwise shares of the strength joined as the root of their squares. A carve's comes with its face's push along the shaft,
+    ///   until the blade gives way to them: then it rides its own pitch (Riding).
     /// - Each pass's work E leaves the rotor in the step, ω' = √(ω² − 2E/J); with E ≥ ½Jω² the rotor stops on the face
     ///   (RotorJammed), held at the face's entry, its damage cut short by the energy it had: a crush reaches that share of its
     ///   depth, a break does not happen, a carve keeps the rest of its crush (a stopped blade flings nothing), which the
@@ -137,6 +141,8 @@ namespace Fpv450.Sim.Contact
         readonly double[] _spreadEdge, _spreadFlat; // per struck station: √(2a/π)/Z, a = √(EI/ρA)
         readonly double[] _shearEdge, _shearFlat;   // per struck station: a shear wave's crossing of the section, chord or thickness, s
         readonly double[] _give, _recoil;           // per station edgewise, the whole chord: √(EI·ρA); ρA·√(2πa) (Meet)
+        readonly bool _axes;                        // a section is bent on its own axes (ContactSpec.SectionAxes)
+        readonly double[] _giveFlat, _bend;         // per station, the whole chord: √(EI_f·ρA); the bend along the shaft a moment about the disc makes, 1/(N·m²) (Spring)
         readonly bool _stoneLaw;                    // the stones' own law (ContactSpec.StoneLaw, with the reach)
         readonly Pending[] _pending = new Pending[4];
         readonly Groove[] _groove = new Groove[4]; // each rotor's groove in soil (w27-pilot-flight 1.6d)
@@ -170,13 +176,15 @@ namespace Fpv450.Sim.Contact
         /// through the face over its own (Ratio) and its attack there (rad), and in soil the stones it was expected to meet, λ;
         /// Stone for a stone the pass met (Radius where, Exit its diameter); in a groove, the soil carved (Volume, m³) and its strength
         /// over the table's (Strength); LoadTime the seconds its load on the blade acts for (Breaks; +∞ held); Growth G where a wall
-        /// stopped the blade: its push along the span grows the blade's bow e^G times (past ContactSpec.FoldGrowth it folds; 0 elsewhere).</summary>
+        /// stopped the blade: its push along the span grows the blade's bow e^G times (past ContactSpec.FoldGrowth it folds; 0 elsewhere). Of a carve
+        /// on the sections' axes, Push the force along the shaft beside its drag, PeakForce (N, to the thrust's side), and Held the push at its
+        /// tip that makes it ride its pitch (Riding).</summary>
         public struct PassRecord
         {
             public int Corner, Blade;
             public StrikeMode Mode;
             public double Radius, Exit, Work, Used, SpeedBefore, SpeedAfter, Inertia, TipBefore, TipAfter, SpeedIn, Tilt;
-            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength, LoadTime, Growth;
+            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength, LoadTime, Growth, Push, Held;
             public int Station;
             public bool Jammed, Grind, Stone;
             public Double3 Impulse, Point, Normal, Reaction, Body, Motion;
@@ -283,6 +291,7 @@ namespace Fpv450.Sim.Contact
                 _stoneStream = random.Open("soil.stones");
             }
             _stoneLaw = _spec.StoneLaw && _spec.StrikeReach;
+            _axes = _spec.SectionAxes;
             _grooves = table != null && _spec.Groove && _spec.TipSlide;
             _heights = new double[_stations];
             if (_grooves)
@@ -309,6 +318,8 @@ namespace Fpv450.Sim.Contact
             _shearFlat = new double[_stations];
             _give = new double[_stations];
             _recoil = new double[_stations];
+            _giveFlat = new double[_stations];
+            _bend = new double[_stations];
             double form = _spec.SectionForm, shear = DetMath.Sqrt(_b.FlexuralModulus / (2 * (1 + _spec.BladePoisson)) / _b.Density);
             for (int k = 0; k < _stations; k++)
             {
@@ -328,6 +339,9 @@ namespace Fpv450.Sim.Contact
                 _shearFlat[k] = t / shear;
                 _give[k] = DetMath.Sqrt(ee * line);
                 _recoil[k] = DetMath.Sqrt(TwoPi * line * _give[k]);
+                _giveFlat[k] = DetMath.Sqrt(ef * line);
+                DetMath.SinCos(_b.SectionAngle[k], out double st, out double ct);
+                _bend[k] = st * st / ee + ct * ct / ef;
             }
 
             // Each blade's strength factor (design 12).
@@ -457,7 +471,7 @@ namespace Fpv450.Sim.Contact
                 now.Velocity = now.Velocity + impulse * body.InverseMass;
                 now.BodyRate = now.BodyRate + body.InverseInertia * angular;
             }
-            changed |= RestDamage(events);
+            changed |= RestDamage(from, now, events);
             int held = 0;
             for (int c = 0; c < 4; c++)
                 if (_pending[c].Active) held |= 1 << c;
@@ -482,13 +496,14 @@ namespace Fpv450.Sim.Contact
 
         public RestRecord LastRest;
 
-        // The step's resting blades (p7f-damage 1.3b, design 16): each one's load from the contact model's Forces, its section
-        // forces at their force-weighted radius, against its sections by design 5's laws as a strike's: the first station inward
+        // The step's resting blades (p7f-damage 1.3b, design 16): each one's load from the contact model's Forces (at the step's start: the
+        // rotors at from), its parts along the blade's motion and along the shaft (without ContactSpec.SectionAxes, along and across the loaded
+        // station's chord) at their force-weighted radius, against its sections by design 5's laws as a strike's: the first station inward
         // whose moment passes its edgewise or flatwise strength (the blade's drawn factor, its chord share) breaks there, the
         // blade beyond it lost; else a flatwise moment past the proportional limit and past the blade's largest so far leaves a
         // flap set, (M − max(M_p, M_peak))/k_p at the worst station (a static load held step after step sets once: the
         // plastic hinge's memory, assumed without hardening). The bits of the rotors it changed.
-        int RestDamage(StepEvents events)
+        int RestDamage(in Corners from, in FlightState now, StepEvents events)
         {
             int changed = 0;
             for (int c = 0; c < 4; c++)
@@ -504,9 +519,15 @@ namespace Fpv450.Sim.Contact
                     BladeState blade = _propulsion.Rotor(c).Blade(b);
                     // The load acts on the blade's material, so at its tip at most: a pair deep in a face (a blade inside a crown's
                     // twig shell) has its point on the face's plane, up to the shell's depth past the tip (w9-village-physics 2.7).
-                    double f = _strength[c * _blades + b], rc = DetMath.Min(l.Radius, blade.TipRadius * _radius), ff = DetMath.Abs(l.Flat),
-                        fe = DetMath.Abs(l.Edge);
-                    int broke = Breaks(blade, f, rc, rc, fe, ff, Steady, out double moment, out double margin);
+                    double f = _strength[c * _blades + b], rc = DetMath.Min(l.Radius, blade.TipRadius * _radius), ft = l.Edge, fa = l.Flat;
+                    if (_axes)
+                    {
+                        Double3 load = now.Attitude.InverseRotate(l.Force);
+                        DetMath.SinCos(from[c] + TwoPi * b / _blades, out double sp, out double cp);
+                        ft = _spin[c] * cp * load.Z - sp * load.X;
+                        fa = load.Y;
+                    }
+                    int broke = Breaks(blade, f, rc, rc, ft, fa, Steady, out double moment, out double margin);
                     var rec = new RestRecord { Corner = c, Blade = b, Flat = l.Flat, Edge = l.Edge, Radius = rc, Moment = moment, Margin = margin, Station = broke };
                     double before = Mass(blade);
                     if (broke >= 0)
@@ -519,13 +540,14 @@ namespace Fpv450.Sim.Contact
                         changed |= 1 << c;
                         continue;
                     }
-                    int set = Worst(blade, f, rc, ff, out double mf, out double limit);
+                    int set = Worst(blade, f, rc, ft, fa, out double mf, out double limit);
                     ref double peak = ref _restPeak[c * _blades + b];
-                    double from = DetMath.Max(limit, peak);
-                    if (set < 0 || !(mf > from)) continue;
-                    double phi = (mf - from) / (_spec.PlasticShare * _stiff[set] * blade.ChordShare[set]);
+                    double past = DetMath.Max(limit, peak);
+                    if (set < 0 || !(mf > past)) continue;
+                    double phi = (mf - past) / (_spec.PlasticShare * _stiff[set] * blade.ChordShare[set]);
                     peak = mf;
-                    double sign = l.Flat < 0 ? -1 : 1;
+                    Pitch(blade, set, out double st, out double ct);
+                    double sign = fa * ct - ft * st < 0 ? -1 : 1;
                     for (int j = set + 1; j < _stations; j++)
                         blade.FlapSet[j] += sign * phi * (_b.Stations[j] - _b.Stations[set]) * _radius;
                     rec.Station = set;
@@ -743,7 +765,16 @@ namespace Fpv450.Sim.Contact
                 double cut = path > 0 ? DetMath.Abs(along) / (path * ratio) : 0;
                 rec.PeakForce = cut;
                 rec.LoadTime = 2 * alpha / omega; // the whole arc: how long it bends the blade is not the step's to say
-                broke = Breaks(blade, f, rin, rc, cut, 0, rec.LoadTime, out rec.PeakMoment, out rec.Margin);
+                Ride ride = default;
+                if (_axes && path > 0)
+                {
+                    // On the sections' axes the drag comes with its push along the shaft, until the blade gives way to both and rides its pitch.
+                    rec.Push = (crushing * ga - fling * sb) / (path * ratio);
+                    DetMath.SinCos(attack, out double sn, out _);
+                    ride = Riding(blade, inside ? rc : rtip, k, speed * DetMath.Abs(sn), omega, Double3.Dot(moving, motion), ua, rec.LoadTime);
+                    rec.Held = ride.Held;
+                }
+                broke = Breaks(blade, f, rin, rc, along < 0 ? -cut : cut, rec.Push, rec.LoadTime, out rec.PeakMoment, out rec.Margin, ride: ride);
                 rotorWork = _spec.TipSlide ? work * rotorShare : work;
                 if (rotorWork < 0) rotorWork *= hold;
                 if (broke >= 0)
@@ -798,7 +829,7 @@ namespace Fpv450.Sim.Contact
                     else
                     {
                         // By the whole arm, as Breaks has it: a quarter of the flap's period reaches the root from any tip (the taper).
-                        set = Worst(blade, f * Rate(rec.LoadTime), rtip, peak, out double moment, out double limit);
+                        set = Worst(blade, f * Rate(rec.LoadTime), rtip, 0, peak, out double moment, out double limit);
                         if (set >= 0 && moment > limit)
                         {
                             phi = (moment - limit) / (_spec.PlasticShare * _stiff[set] * blade.ChordShare[set]);
@@ -861,8 +892,7 @@ namespace Fpv450.Sim.Contact
                     double al = across.Length();
                     Double3 force = nrm * reached - (al > 0 ? across * (mu * reached / al) : default);
                     rec.PeakForce = reached;
-                    broke = Breaks(blade, f, rin, rin, DetMath.Abs(Double3.Dot(force, motion)), DetMath.Abs(Double3.Dot(force, axis)), rec.LoadTime,
-                        out rec.PeakMoment, out rec.Margin);
+                    broke = Breaks(blade, f, rin, rin, Double3.Dot(force, motion), Double3.Dot(force, axis), rec.LoadTime, out rec.PeakMoment, out rec.Margin);
                     if (broke >= 0 && wall) acts /= rec.Margin; // the force its section failed at came sooner
                     if (broke < 0) broke = fold;
                     if (broke >= 0)
@@ -908,7 +938,7 @@ namespace Fpv450.Sim.Contact
                 rec.LoadTime = _b.Chord[k] * blade.ChordShare[k] / rec.SpeedIn;
                 double force = crush * Rate(rec.LoadTime) * _b.Thickness[k] * w;
                 rec.CrushForce = rec.PeakForce = force;
-                broke = Breaks(blade, f, rm, rc, force, 0, rec.LoadTime, out rec.PeakMoment, out rec.Margin);
+                broke = Breaks(blade, f, rm, rc, -force, 0, rec.LoadTime, out rec.PeakMoment, out rec.Margin);
                 if (broke >= 0)
                 {
                     mode = StrikeMode.Break;
@@ -1219,7 +1249,8 @@ namespace Fpv450.Sim.Contact
         /// section's own crossing at least), or, slow, it bounces on the edge's stiffness, F = u·√(k·m_s) for half the contact's period. That
         /// takes the blade as rigid, so its bending (F over the reach) is held to what the stone's speed imposes (derived): the section gives
         /// way, and a point of a long beam struck at u is bent by u·√(EI·ρA) at the most, however heavy the striker (at a hit, exactly that
-        /// for one that does not slow); inboard it grows by the taper's Z, as the reach does.
+        /// for one that does not slow); inboard it grows by the taper's Z, as the reach does. On a pitched section that speed is u·cos θ along
+        /// its chord and u·sin θ across it, each held so on its own axis.
         /// The nick ends sooner too: the edge gives at v = F·√t/(ρA·√(2πa)) (a point load on a long beam), so the crush lasts until
         /// F·(t/m_s + √t/(ρA·√(2πa))) = u, and is F·t·(t/(2·m_s) + √t/(3·ρA·√(2πa))) deep; a blade that did not give, ½·m_s·u²/F.
         /// Without ContactSpec.StoneLaw the speed holds nothing and the nick is the rigid blade's (model 133).
@@ -1234,12 +1265,13 @@ namespace Fpv450.Sim.Contact
             hit.Time = hit.Bounce ? Pi * DetMath.Sqrt(ms / (_b.FlexuralModulus * w)) : ms * u / crush;
             if (!_stoneLaw)
             {
-                hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin);
+                hit.Broke = Breaks(blade, f, rc, rc, -hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin);
                 hit.Nick = 0.5 * ms * u * u / crush; // model 133's: a bounce leaves it too where its break stops the rotor (Stone)
                 return hit;
             }
             double chi = blade.ChordShare[k];
-            hit.Broke = Breaks(blade, f, rc, rc, hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin, u * _give[k] * chi * chi / _waveEdge[k]);
+            hit.Broke = Breaks(blade, f, rc, rc, -hit.Force, 0, hit.Time, out hit.Moment, out hit.Margin, u * _give[k] * chi * chi / _waveEdge[k],
+                u * _giveFlat[k] * chi / _waveFlat[k]);
             if (hit.Bounce) return hit;
             double recoil = _recoil[k] * chi * DetMath.Sqrt(chi), half = 0.5 * ms / recoil, root = DetMath.Sqrt(half * half + ms * u / crush) - half, t = root * root;
             hit.Nick = crush * t * (0.5 * t / ms + root / (3 * recoil));
@@ -1453,7 +1485,7 @@ namespace Fpv450.Sim.Contact
                     plough = lead * -jn + along * -jd;
                     ploughed = jn * speed * DetMath.Abs(sa) + jd * speed;
                     double ft = Double3.Dot(plough, motionP) / FlightCore.Dt, fa = Double3.Dot(plough, axis) / FlightCore.Dt; // the soil's force on the blade, N
-                    broke = Breaks(blade, _strength[c * _blades + p.Blade], rin, rp, DetMath.Abs(ft), DetMath.Abs(fa), Steady, out moment, out margin);
+                    broke = Breaks(blade, _strength[c * _blades + p.Blade], rin, rp, ft, fa, Steady, out moment, out margin);
                 }
             }
             impulse = impulse + external;
@@ -1592,7 +1624,7 @@ namespace Fpv450.Sim.Contact
             double twig = _crown[material].TwigDiameter, section = Pi * twig * twig / 4, chord = _b.Chord[k] * blade.ChordShare[k];
             double cut = _twig.CutEnergy * section, speed = omega * rc, fling = _twig.Density * section * chord * speed * speed;
             double force = cut / twig, work = cut + fling, time = twig / speed; // the edge's way through the twig
-            int broke = Breaks(blade, f, rc, rc, force, 0, time, out double moment, out double margin);
+            int broke = Breaks(blade, f, rc, rc, -force, 0, time, out double moment, out double margin);
             double newTip = tip;
             if (broke >= 0)
             {
@@ -1986,18 +2018,74 @@ namespace Fpv450.Sim.Contact
             return DetMath.Max(1, DetMath.Min(_spec.RateCap, 1 + _spec.RateSlope * decades));
         }
 
-        // The first station inward from rm (m, the meeting radius) whose bending by an edgewise force fe and a flatwise force ff
-        // at the arm rc − x·R (rc the struck span's radius), at most their reach in the time s they act (Reach), passes its strength
-        // at that time's rate (Rate; the blade's drawn factor f, the chord share left): design 5's "first passes", searched from the
+        // Station k's section's pitch on a blade, its chord line's from the disc, the leading edge to the thrust's side: its built angle, the
+        // factory's and the bend it kept. Without ContactSpec.SectionAxes 0: a force along the motion is then edgewise and one along the shaft
+        // flatwise, model 140's.
+        void Pitch(BladeState blade, int k, out double st, out double ct)
+        {
+            (st, ct) = (0, 1);
+            if (_axes) DetMath.SinCos(_b.SectionAngle[k] + blade.FactoryPitch + blade.PitchSet[k], out st, out ct);
+        }
+
+        // What makes a carving blade ride its own pitch (Riding): where the blade is held up (m from the hub), the push there along the
+        // shaft that bends it so far (N), and the flatwise moment of a section thrown to that speed at once, over its station's Z. At 0: none.
+        struct Ride
+        {
+            public double At, Held, Jump;
+        }
+
+        /// <summary>
+        /// The most a carved face bends a blade flatwise (w27-pilot-flight 1.9h-2, docs/reviews/w27-pitch.md 5.2, derived). The face presses a blade
+        /// only while it cuts. A section whose own flatwise speed reaches the one the face comes at it with moves along its chord line, and its
+        /// edge slits a kerf; a face that has yielded does not follow it. To ride so through the pass the blade at the radius at (its tip, the
+        /// longest in the face; a shape's middle inside the rim) rises by what its pitch climbs in the time, and winds its own spring along the
+        /// shaft (Spring) by that much; and the section thrown to the speed normal at once is bent by normal·√(EI_f·ρA), carried inboard by Z.
+        /// turned and lifted: the body's own speed there along the blade's motion and along the shaft.
+        /// </summary>
+        Ride Riding(BladeState blade, double at, int struck, double normal, double omega, double turned, double lifted, double time)
+        {
+            Pitch(blade, Station((at - 1e-9) / _radius), out double st, out double ct);
+            double rise = DetMath.Abs((omega * at + turned) * st / ct - lifted) * time;
+            return new Ride { At = at, Held = Spring(blade, at, omega) * rise, Jump = normal * _giveFlat[struck] * blade.ChordShare[struck] / _waveFlat[struck] };
+        }
+
+        // A blade's spring along its shaft at r (m), N/m, the disc's direction free: a clamped beam on the sheet's sections, each on its pitch,
+        // 1/Σ (r − x)²·Δx·(sin²θ/EI_e + cos²θ/EI_f), and its own pull on that shape, ω²·∫T·w'²dx (Rayleigh's; assumed: the sheet's angles and whole
+        // chords). +∞ inside its first station.
+        double Spring(BladeState blade, double r, double omega)
+        {
+            double give = 0, slope = 0, pull = Pull(blade, 0), stretched = 0, from = (_b.Stations[0] - 0.5 * _span) * _radius, dx = _span * _radius;
+            for (int k = 0; k < _stations; k++)
+            {
+                double x = _b.Stations[k] * _radius, arm = r - x;
+                if (!(arm > 0)) break;
+                give += arm * arm * _bend[k] * dx;
+                slope += arm * _bend[k] * (x - from);
+                stretched += pull * slope * slope * dx;
+                pull -= _mass[k] * blade.ChordShare[k] * blade.Inside(_b.Stations[k], _span) * x;
+                from = x;
+            }
+            return give > 0 ? 1 / give + omega * omega * stretched / (give * give) : double.PositiveInfinity;
+        }
+
+        // The first station inward from rm (m, the meeting radius) that a force on the blade breaks, ft along the blade's motion and fa along the
+        // shaft to the thrust's side (N, their signs count), at the arm rc − x·R (rc the struck span's radius). On the station's own axes it is
+        // ft·cos θ + fa·sin θ along the chord and fa·cos θ − ft·sin θ across it (Pitch), each bending it over at most its reach in the time s
+        // it acts (Reach), against its strength at that time's rate (Rate; the blade's drawn factor f, the chord share left); the two shares
+        // join as the root of their squares (derived: the elliptic section's, within 2 % of the fully plastic one's), without
+        // ContactSpec.SectionAxes as the larger. Design 5's "first passes", searched from the
         // struck span inward, as the load's bending reaches the sections from the contact inward. −1 for none. moment and ratio: the
         // breaking station's moment and its share of its strength, or the most loaded station's when none breaks (the margin printed).
-        // most holds a stone's edgewise moment to what its speed imposes, over the struck station's Z (Meet).
-        int Breaks(BladeState blade, double f, double rm, double rc, double fe, double ff, double time, out double moment, out double ratio,
-            double most = double.PositiveInfinity)
+        // most and mostFlat hold a stone's moments to what its speed imposes along the chord and across it, over the struck station's Z (Meet).
+        // ride: a carving blade whose whole flatwise load would bend it past what makes it ride its pitch carries only that, and cuts along its
+        // own chord: its drag is edgewise, ft/cos θ (Riding).
+        int Breaks(BladeState blade, double f, double rm, double rc, double ft, double fa, double time, out double moment, out double ratio,
+            double most = double.PositiveInfinity, double mostFlat = double.PositiveInfinity, in Ride ride = default)
         {
             moment = ratio = 0;
             int s = Station(rc / _radius);
             double edge = Reach(s, time, _spreadEdge, _shearEdge), flat = Reach(s, time, _spreadFlat, _shearFlat);
+            double lift = ride.At > 0 ? Reach(Station((ride.At - 1e-9) / _radius), time, _spreadFlat, _shearFlat) : 0;
             f *= Rate(time);
             for (int k = _stations - 1; k >= 0; k--)
             {
@@ -2005,10 +2093,21 @@ namespace Fpv450.Sim.Contact
                 // A station at the blade's tip (a break leaves the tip at its station) holds nothing beyond it: no break there.
                 if (!(x < rm) || !(_b.Stations[k] < blade.TipRadius)) continue;
                 double chi = blade.ChordShare[k], arm = rc - x;
-                double be = fe * DetMath.Min(arm, edge * _waveEdge[k]), bf = ff * DetMath.Min(arm, flat * _waveFlat[k]);
-                be = DetMath.Min(be, most * _waveEdge[k]);
+                Pitch(blade, k, out double st, out double ct);
+                double reach = DetMath.Min(arm, edge * _waveEdge[k]);
+                double be = DetMath.Abs(ft * ct + fa * st) * reach, bf = DetMath.Abs(fa * ct - ft * st) * DetMath.Min(arm, flat * _waveFlat[k]);
+                if (most < double.PositiveInfinity)
+                {
+                    be = DetMath.Min(be, most * ct * _waveEdge[k]);
+                    bf = DetMath.Min(bf, mostFlat * DetMath.Abs(st) * _waveFlat[k]);
+                }
+                if (ride.At > 0)
+                {
+                    double held = DetMath.Max(ride.Held * ct * DetMath.Min(ride.At - x, lift * _waveFlat[k]), ride.Jump * _waveFlat[k]);
+                    if (held < bf) (be, bf) = (DetMath.Abs(ft) / ct * reach, held);
+                }
                 double me = _edge[k] * f * chi * chi, mf = _flat[k] * f * chi;
-                double share = DetMath.Max(me > 0 ? be / me : 0, mf > 0 ? bf / mf : 0);
+                double se = me > 0 ? be / me : 0, sf = mf > 0 ? bf / mf : 0, share = _axes ? DetMath.Sqrt(se * se + sf * sf) : DetMath.Max(se, sf);
                 if (share > 1)
                 {
                     ratio = share;
@@ -2021,6 +2120,11 @@ namespace Fpv450.Sim.Contact
             }
             return -1;
         }
+
+        /// <summary>What a force on a blade of strength f at r (m) does for time s (Breaks), ft along the blade's motion and fa along the shaft (N): the
+        /// first station inward of from (m) that breaks, or -1, and its share of its strength, or the largest. For a test.</summary>
+        public int Bends(BladeState blade, double f, double from, double r, double ft, double fa, double time, out double share) =>
+            Breaks(blade, f, from, r, ft, fa, time, out _, out share);
 
         // Whether a blade can flap over a face: the force at its tip that swings it clear is under the one that breaks a station flatwise
         // (at the sheet's strength), and it swings no farther than the blade is long past its root.
@@ -2064,8 +2168,8 @@ namespace Fpv450.Sim.Contact
             return sum;
         }
 
-        // The most bending energy a blade of strength f holds under a drag at rc (J): ½·F²·Σ x²·dx/EI edgewise, F the drag that breaks its
-        // first station and x each station's arm.
+        // The most bending energy a blade of strength f holds under a drag at rc (J): ½·F²·Σ x²·dx·(cos²θ/EI_e + sin²θ/EI_f), F the drag that breaks
+        // its first station and x each station's arm (edgewise alone without ContactSpec.SectionAxes).
         double Wound(BladeState blade, double f, double rc)
         {
             double most = double.PositiveInfinity, give = 0;
@@ -2074,16 +2178,19 @@ namespace Fpv450.Sim.Contact
                 double arm = rc - _b.Stations[k] * _radius, chi = blade.ChordShare[k];
                 if (!(arm > 0)) break;
                 if (!(chi > 0)) return 0;
-                most = DetMath.Min(most, _edge[k] * f * chi * chi / arm);
-                // EI = M_e·E·c/(2·σ_f), the edgewise section's by its strength's moment.
-                give += arm * arm * 2 * _b.FlexuralStrength * _span * _radius / (_edge[k] * _b.FlexuralModulus * _b.Chord[k] * chi * chi * chi);
+                Pitch(blade, k, out double st, out double ct);
+                double se = ct / (_edge[k] * chi * chi), sf = st / (_flat[k] * chi);
+                most = DetMath.Min(most, _axes ? f / (arm * DetMath.Sqrt(se * se + sf * sf)) : _edge[k] * f * chi * chi / arm);
+                // EI = M·E·h/(2·σ_f), each way by its strength's moment: h the chord edgewise, the thickness flatwise.
+                give += arm * arm * 2 * _b.FlexuralStrength * _span * _radius / (_edge[k] * _b.FlexuralModulus * _b.Chord[k] * chi * chi * chi) * (ct * ct)
+                    + arm * arm * 2 * _b.FlexuralStrength * _span * _radius / (_flat[k] * _b.FlexuralModulus * _b.Thickness[k] * chi) * (st * st);
             }
             return give > 0 ? 0.5 * most * most * give : 0;
         }
 
-        // The station whose flatwise moment under a force at rtip is the largest share of its strength; its moment and its
-        // proportional limit's moment.
-        int Worst(BladeState blade, double f, double rtip, double force, out double moment, out double limit)
+        // The station whose flatwise moment under a force at rtip, ft along the blade's motion and fa along the shaft, is the largest share of
+        // its strength; its moment and its proportional limit's moment.
+        int Worst(BladeState blade, double f, double rtip, double ft, double fa, out double moment, out double limit)
         {
             int at = -1;
             double worst = 0;
@@ -2092,7 +2199,8 @@ namespace Fpv450.Sim.Contact
             {
                 double x = _b.Stations[k] * _radius;
                 if (!(x < rtip) || !(blade.Inside(_b.Stations[k], _span) > 0)) continue;
-                double mf = _flat[k] * f * blade.ChordShare[k], mk = force * (rtip - x);
+                Pitch(blade, k, out double st, out double ct);
+                double mf = _flat[k] * f * blade.ChordShare[k], mk = DetMath.Abs(fa * ct - ft * st) * (rtip - x);
                 if (!(mf > 0) || !(mk / mf > worst)) continue;
                 worst = mk / mf;
                 at = k;
