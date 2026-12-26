@@ -1,4 +1,4 @@
-"""w27-pilot-flight 1.9h, design: the blade's pitch in the break test, on the prop as measured. Hand numbers only.
+"""w27-pilot-flight 1.9h: the blade's pitch in the break test, on the prop as measured (built, 1.9h-2). Hand numbers only.
 
 docs/reviews/w27-pitch.md states nothing this script does not print. It reads drone.json (props.blade: the measured blade, hub to tip,
 since 1.9h-1), docs/reviews/prop-root-sheet.md's CSV block and blade_sheet3.py (how the sheet closes its mass, and model 126's blade, "the
@@ -10,11 +10,12 @@ old sheet"), surfaces.json and physics_materials.json, and is written from the f
   chord's errors, the corner at the hub;
 - 4: the break test on the section's axes: the interaction rule by the stress on the section's outline, the static
   thresholds, each caller's load;
-- 5: the carve's axial push: the soil's bearing against the blade's flap give, with a blade flown by hand; and the two changes the
-  design's review made to it (a riding blade's drag lies along its chord; a soil's fling at speed is an upper figure);
+- 5: the carve's axial push: a carving blade rides its own pitch where its whole flatwise load passes what the ride takes, its drag then
+  along its chord; against a blade flown by hand in wood and in soil, the thrown soil's push on it; the design's rule, which let the
+  push alone decide, beside it as the known-wrong;
 - 6: what moves: the stones, the wall's passes and grazes, the stubs and the shaft, tip-in grinds, a tipped landing at
   the idle, a blade at rest;
-- 7: 1.9h-2's test literals.
+- 7: PitchTests' literals.
 Numbers in [..] are the bound's: the mass closed at a fill of 0.75. Mirrors of laws in PropStrikes (1.9b's Meet, 1.9c's wall pass) are
 ported from their hands and print their own check against them. Labels: published (P), measured (M), derived (D), assumed (A).
 
@@ -574,8 +575,10 @@ def rule():
 
 # --- 5. the carve's axial push -----------------------------------------------------------------------------------------------
 def segment(rm, rtip):
+    """The disc's part past a chord rm from its hub: its area, its half-arc, and its polar moment over its area, the mean r²."""
     a = math.acos(rm / rtip)
-    return rtip * rtip * (a - math.sin(a) * math.cos(a)), a
+    area, t = rtip * rtip * (a - math.sin(a) * math.cos(a)), math.tan(a)
+    return area, a, (rtip ** 4 * a - rm ** 4 * (t + t ** 3 / 3)) / 2 / area
 
 
 def carve(s, row_p, rho, rm, omega, full=True, feed=0.0, tip=1.0):
@@ -585,13 +588,13 @@ def carve(s, row_p, rho, rm, omega, full=True, feed=0.0, tip=1.0):
     (N), the bare axial push (N, at r_c), the held push (N, at the tip: the blade rides on its tip), the tip's spring (N/m) and
     rise (m), the flatwise jump (m/s, at r_c)."""
     rtip = tip * RADIUS
-    area, alpha = segment(rm, rtip)
+    area, alpha, square = segment(rm, rtip)
     rc = 0.5 * (rm + rtip)
     k, kt = station(rc), station(rtip - 1e-9)
     h = s.c[k] * s.sn[k] + s.t[k] * s.cs[k]
     path = rc * 2 * alpha
     volume = h * area if full else min(h * area, feed / (BLADES * omega / (2 * math.pi)) * h * 2 * math.sqrt(rtip * rtip - rm * rm))
-    crushing, fling = row_p * volume, rho * volume * (omega * rc) ** 2
+    crushing, fling = row_p * volume, rho * volume * omega ** 2 * square      # each bit of soil flung at the speed it is met at
     # The ride: to pass with its face cutting nothing a section must rise along its own pitch. The tip is longest in the face,
     # 2α of its turn, and rises r_tip·2α·tan θ; the blade's spring along the shaft there is wound by that much at the most.
     stiff, rise = spring(s, rtip, True, omega), rtip * 2 * alpha * s.sn[kt] / s.cs[kt]
@@ -599,37 +602,56 @@ def carve(s, row_p, rho, rm, omega, full=True, feed=0.0, tip=1.0):
             "bare": crushing * (s.c[k] * s.cs[k] / h) / path, "held": stiff * rise, "spring": stiff, "rise": rise, "un": omega * rc * s.sn[k]}
 
 
-def judged(s, c, rule_, push="held"):
-    """A carve's judgement inward of its face. line: PropStrikes as built, the drag against M_e. axes: the drag at r_c on each
-    station's axes and the face's push, flatwise: the bare push at r_c (push "bare"), or held: the lesser of it and what the
-    ride raises, the larger of the tip's spring wound by its rise (at the tip) and the flatwise jump's moment (carried inboard
-    by Z_f); "none": the drag alone; "ride": held, and where the ride governs the blade cuts along its own chord, so its drag is
-    edgewise only, D/cos θ (the design review's change). (station or -1, the share)."""
-    phi, worst = rate(c["tau"]), 0.0
+def judged(s, c, rule_, push="ride"):
+    """A carve's judgement inward of its face. line: model 140's, the drag against M_e. axes: the drag and the face's push along the shaft, at
+    r_c, on each station's axes. push "ride" (built): where their whole flatwise moment passes what the ride takes the blade rides its own
+    pitch: it carries that alone, the larger of the tip's spring wound by its rise (at the tip) and the flatwise jump's moment (carried
+    inboard by Z_f), and its drag lies along its chord, D/cos θ, edgewise. "note": the design's rule, the known-wrong: it rides only where the
+    push alone passes that. "bare": it never rides; "none": the drag alone. (station or -1, the share, the flatwise share there)."""
+    phi, worst = rate(c["tau"]), (0.0, 0.0)
     for k in range(N - 1, -1, -1):
         x = XS[k] * RADIUS
         if not x < c["rm"]:
             continue
         arm = c["rc"] - x
         ae, af = min(arm, reach(s, k, c["tau"], True, c["k"])), min(arm, reach(s, k, c["tau"], False, c["k"]))
+        fa = 0.0 if push == "none" else c["bare"]
         if rule_ == "line":
-            sh = c["drag"] * ae / (s.me[k] * phi)
+            edge, flat = c["drag"] * ae, 0.0
         else:
-            bare = c["bare"] * s.cs[k] * af
+            edge, flat = abs(fa * s.sn[k] - c["drag"] * s.cs[k]) * ae, (fa * s.cs[k] + c["drag"] * s.sn[k]) * af
             ride = max(c["held"] * s.cs[k] * min(c["rtip"] - x, reach(s, k, c["tau"], False, c["kt"])), c["un"] * s.gf[c["k"]] * s.zf[k] / s.zf[c["k"]])
-            p = 0.0 if push == "none" else bare if push == "bare" else min(bare, ride)
-            sh = math.hypot(c["drag"] / s.cs[k] * ae / s.me[k], p / s.mf[k]) / phi if push == "ride" and ride < bare else math.hypot((-c["drag"] * s.cs[k] * ae + p * s.sn[k] / s.cs[k]) / s.me[k], (c["drag"] * s.sn[k] * af + p) / s.mf[k]) / phi
+            if push in ("ride", "note") and ride < (flat if push == "ride" else fa * s.cs[k] * af):
+                edge, flat = c["drag"] / s.cs[k] * ae, ride
+        sh = math.hypot(edge / s.me[k], flat / s.mf[k]) / phi
         if sh > 1:
-            return k, sh
-        worst = max(worst, sh)
-    return -1, worst
+            return k, sh, flat / s.mf[k] / phi
+        worst = max(worst, (sh, flat / s.mf[k] / phi))
+    return -1, *worst
 
 
-def ridden(s, row_p, rm, omega, tip=1.0, dt=2e-7):
-    """A blade flown by hand through a face that yields at row_p and does not follow: the flat blade's flatwise bending (40
-    lumped masses, clamped root, explicit), each station past rm pressed along its normal by at most row_p·c·Δx for as long
-    as its own flatwise speed is under the face's approach ω·x·sin θ. (the largest flatwise share inboard of the face at the
-    pass's rate and its station, the face's mean push N, the centroid's rise mm)."""
+def flatwise(s, c, push):
+    """The largest flatwise share a rule puts on the blade inboard of the face, whether or not a station breaks, and its station."""
+    phi, worst = rate(c["tau"]), (0.0, -1)
+    for k in range(N):
+        x = XS[k] * RADIUS
+        if not x < c["rm"]:
+            break
+        af = min(c["rc"] - x, reach(s, k, c["tau"], False, c["k"]))
+        flat = (c["bare"] * s.cs[k] + c["drag"] * s.sn[k]) * af
+        ride = max(c["held"] * s.cs[k] * min(c["rtip"] - x, reach(s, k, c["tau"], False, c["kt"])), c["un"] * s.gf[c["k"]] * s.zf[k] / s.zf[c["k"]])
+        if ride < (flat if push == "ride" else c["bare"] * s.cs[k] * af):
+            flat = ride
+        worst = max(worst, (flat / s.mf[k] / phi, k))
+    return worst
+
+
+def ridden(s, row_p, rho, rm, omega, tip=1.0, dt=2e-7):
+    """A blade flown by hand through a face that yields at row_p and does not follow: the flat blade's flatwise bending (40 lumped masses,
+    clamped root, explicit). Each station past rm, for as long as its own flatwise speed v is under the one the face comes at it with,
+    u_n = ω·x·sin θ, is pressed along its normal by the face's strength and by the soil it throws, (row_p + ρ·(u_n − v)²)·c·Δx, and its
+    edge's force, (row_p + ρ·(ω·x)²)·t·Δx against its motion through the face, has (u_n − v)/(ω·x) of itself across the chord. (the largest
+    flatwise share inboard of the face at the pass's rate and its station, the mean push N, the tip's rise mm)."""
     rtip = tip * RADIUS
     alpha = math.acos(rm / rtip)
     tau = 2 * alpha / omega
@@ -637,8 +659,9 @@ def ridden(s, row_p, rm, omega, tip=1.0, dt=2e-7):
     w, v, m = [0.0] * (n + 2), [0.0] * (n + 2), [0.0] * (n + 2)
     eis = [s.eif[0]] + s.eif[:n]
     masses = [0.0] + [s.mass[k] * (0.5 if k == n - 1 else 1) for k in range(n)]
-    cap = [0.0] + [row_p * s.c[k] * DX if XS[k] * RADIUS > rm else 0.0 for k in range(n)]
-    un = [0.0] + [omega * XS[k] * RADIUS * s.sn[k] for k in range(n)]
+    past = [False] + [XS[k] * RADIUS > rm for k in range(n)]
+    u = [1.0] + [omega * XS[k] * RADIUS for k in range(n)]
+    un = [0.0] + [u[k + 1] * s.sn[k] for k in range(n)]
     # A station is in the face only over its own half-arc about the pass's middle, acos(r_m/x)/ω either side.
     half = [0.0] + [math.acos(min(1.0, rm / (XS[k] * RADIUS))) / omega for k in range(n)]
     peak = [0.0] * n
@@ -651,8 +674,11 @@ def ridden(s, row_p, rm, omega, tip=1.0, dt=2e-7):
         m[n] = m[n + 1] = 0.0
         for i in range(1, n + 1):
             f = -(m[i - 1] - 2 * m[i] + m[i + 1]) / DX
-            if cap[i] > 0 and abs(now) < half[i]:
-                push = min(cap[i], max(0.0, masses[i] * (un[i] - v[i]) / dt - f))
+            left = un[i] - v[i]
+            if past[i] and left > 0 and abs(now) < half[i]:
+                k = i - 1
+                most = ((row_p + rho * left * left) * s.c[k] + (row_p + rho * u[i] ** 2) * s.t[k] * left / u[i]) * DX
+                push = min(most, max(0.0, masses[i] * left / dt - f))
                 f += push
                 impulse += push * dt
             v[i] += f / masses[i] * dt
@@ -663,7 +689,7 @@ def ridden(s, row_p, rm, omega, tip=1.0, dt=2e-7):
                 peak[k] = abs(m[k + 1])
     phi = rate(tau)
     worst = max((peak[k] / (s.mf[k] * phi), k) for k in range(n) if XS[k] * RADIUS < rm)
-    return worst[0], worst[1], impulse / tau, w[station(0.5 * (rm + rtip)) + 1] * 1e3
+    return worst[0], worst[1], impulse / tau, w[n] * 1e3
 
 
 def soil(name, moisture="dry"):
@@ -677,43 +703,37 @@ def axial(long_runs):
     print(f"   at 0.9 R: chord {NEW.c[k] * 1e3:.2f} mm, θ {math.degrees(NEW.th[k]):.2f}°, frontal height {h * 1e3:.2f} mm: the axial push is {NEW.c[k] * NEW.cs[k] / h:.2f} times the face's and the edge's drag, "
           f"the face's whole push {NEW.c[k] / h:.2f} times, flatwise; M_e over M_f there {NEW.me[k] / NEW.mf[k]:.2f}")
     print(f"   the flatwise speed that bends a section to its strength, M_f/√(EI_f·ρA): {NEW.mf[k] / NEW.gf[k]:.1f} m/s at the sheet's strength, the same at every station and on both axes")
+    faces = [(name, mat(name, "crush_strength_pa"), mat(name, "density_kg_m3")) for name in ("timber", "bark", "deadwood")]
+    faces += [(name.replace("_", " "), soil(name)["cohesion_pa"] * N_C, soil(name)["bulk_density_kg_m3"]) for name in ("dirt_track", "dry_crust", "meadow_sod")]
     print("5.1 A whole frontal band carved in one pass (a face that keeps no groove, or a first pass), the measured blade; shares of the strength at the pass's rate, and the station that breaks:")
-    print("      the face          rpm   bite mm | τ ms  drag N | bare push N | the tip's spring N/m, rise mm, held push N | jump m/s | as built | the drag on its axes | with the bare push | with the held push (as designed) | riding: held, the drag along the chord [the fill's bound]")
-    cases = []
-    for name, p, rho in (("timber", mat("timber", "crush_strength_pa"), mat("timber", "density_kg_m3")), ("bark", mat("bark", "crush_strength_pa"), mat("bark", "density_kg_m3")),
-                         ("deadwood", mat("deadwood", "crush_strength_pa"), mat("deadwood", "density_kg_m3")),
-                         ("dirt track", soil("dirt_track")["cohesion_pa"] * N_C, soil("dirt_track")["bulk_density_kg_m3"]),
-                         ("dry crust", soil("dry_crust")["cohesion_pa"] * N_C, soil("dry_crust")["bulk_density_kg_m3"])):
-        for rpm, bite in ((7768, 0.003), (7768, 0.010), (4516, 0.020), (1094, 0.020), (1094, 0.040)):
+    print("      the face          rpm   bite mm | τ ms  drag N | bare push N | the tip's spring N/m, rise mm, held push N | jump m/s | as built to model 140 | with the bare push | the design's rule: the push alone decides (the known-wrong) | built: the whole flatwise load decides [the fill's bound]")
+    cell = lambda z: f"{z[1]:5.2f} {mm(z[0]) if z[0] >= 0 else '':>8s}"
+    for name, p, rho in faces:
+        for rpm, bite in ((7768, 0.003), (7768, 0.010), (7768, 0.020), (4516, 0.020), (1094, 0.020), (1094, 0.040)):
             omega, rm = rpm / RPM, RADIUS - bite
             c = carve(NEW, p, rho, rm, omega)
-            line, alone, b, hd = judged(OLD, carve(OLD, p, rho, rm, omega), "line"), judged(NEW, c, "axes", "none"), judged(NEW, c, "axes", "bare"), judged(NEW, c, "axes")
-            rd, rb = judged(NEW, c, "axes", "ride"), judged(BOUND, carve(BOUND, p, rho, rm, omega), "axes", "ride")
-            cases.append((name, p, rpm, rm, omega, c))
-            cell = lambda z: f"{z[1]:5.2f} {mm(z[0]) if z[0] >= 0 else '':>8s}"
             print(f"      {name:11s} {rpm:6d} {bite * 1e3:6.0f}    | {c['tau'] * 1e3:5.2f} {c['drag']:6.1f} | {c['bare']:9.1f}   | {c['spring']:6.0f} {c['rise'] * 1e3:6.1f} {c['held']:8.1f}"
-                  f"                   | {c['un']:6.1f}   | {cell(line)} | {cell(alone)}       | {cell(b)}     | {cell(hd)} | {cell(rd)} [{cell(rb).strip()}]")
+                  f"                   | {c['un']:6.1f}   | {cell(judged(NEW, c, 'line'))} | {cell(judged(NEW, c, 'axes', 'bare'))}     | {cell(judged(NEW, c, 'axes', 'note'))}"
+                  f"     | {cell(judged(NEW, c, 'axes'))} [{cell(judged(BOUND, carve(BOUND, p, rho, rm, omega), 'axes')).strip()}]")
     if long_runs:
-        print("5.2 The same passes flown by hand (the flat blade's flatwise bending against a face that yields at its strength and does not follow; no drag):")
-        print("      the face          rpm   bite mm | the beam: worst flatwise share, where, the face's mean push N, the centroid's rise mm | the law at that station: the held push's share, the jump's | the beam over the law")
+        print("5.2 The same passes flown by hand: the flat blade's flatwise bending against a face that yields and does not follow, the soil it throws and its edge's force by its own motion through the face")
+        print("      the face          rpm   bite mm | the beam: worst flatwise share, where, the mean push N, the tip's rise mm | the largest flatwise share: built, where | the design's rule, where | the beam over the built law, over the design's")
         ratios = []
-        for name, p, rpm, rm, omega, c in cases:
-            if name not in ("timber", "dirt track") and (name, rpm) != ("bark", 7768):
-                continue
-            sh, kk, push, rise = ridden(NEW, p, rm, omega)
-            x, phi = XS[kk] * RADIUS, rate(c["tau"])
-            bare = c["bare"] * NEW.cs[kk] * (c["rc"] - x) / (NEW.mf[kk] * phi)
-            spr = c["held"] * NEW.cs[kk] * (c["rtip"] - x) / (NEW.mf[kk] * phi)
-            jmp = c["un"] * NEW.gf[c["k"]] * NEW.zf[kk] / NEW.zf[c["k"]] / (NEW.mf[kk] * phi)
-            law = min(bare, max(spr, jmp))
-            ratios.append((sh / law, name))
-            print(f"      {name:11s} {rpm:6d} {(RADIUS - rm) * 1e3:6.0f}    | {sh:.2f} at {mm(kk):>8s}, {push:7.1f} N, {rise:6.1f} mm"
-                  f"                                        | {spr:.2f}, {jmp:.2f}{' (the bare push governs: ' + format(bare, '.2f') + ')' if bare < max(spr, jmp) else ''}"
-                  f"                       | ×{sh / law:.2f}")
-        hard = [r for r, n in ratios if n != "dirt track"]
-        print(f"      the beam over the law where the ride governs: ×{min(hard):.2f} to ×{max(hard):.2f}; in soil, where the bare push does: ×{min(r for r, n in ratios if n == 'dirt track'):.2f} to ×{max(r for r, n in ratios if n == 'dirt track'):.2f}")
+        for name, p, rho in faces:
+            for rpm, bite in ((7768, 0.003), (7768, 0.010), (7768, 0.020), (4516, 0.010), (4516, 0.020), (4516, 0.040), (1094, 0.020), (1094, 0.040)):
+                if name in ("bark", "deadwood") and (rpm, bite) != (7768, 0.010):
+                    continue
+                omega, rm = rpm / RPM, RADIUS - bite
+                c = carve(NEW, p, rho, rm, omega)
+                sh, kk, push, rise = ridden(NEW, p, rho, rm, omega)
+                (built, kb), (note, kn) = flatwise(NEW, c, "ride"), flatwise(NEW, c, "note")
+                ratios.append((name in ("timber", "bark", "deadwood"), sh / built, sh / note))
+                print(f"      {name:11s} {rpm:6d} {bite * 1e3:6.0f}    | {sh:.2f} at {mm(kk):>8s}, {push:6.1f} N, {rise:5.1f} mm | {built:.2f} at {mm(kb):>8s} | {note:.2f} at {mm(kn):>8s} | ×{sh / built:.2f}, ×{sh / note:.2f}")
+        for wood, label in ((True, "wood"), (False, "soil")):
+            rows = [z for z in ratios if z[0] == wood]
+            print(f"      in {label} the beam over the built law: ×{min(z[1] for z in rows):.2f} to ×{max(z[1] for z in rows):.2f}; over the design's rule ×{min(z[2] for z in rows):.2f} to ×{max(z[2] for z in rows):.2f}")
     print("5.3 A milling rotor in its groove (only the soil the sink brought in since the last pass; the band's height over the rim's chord: an upper figure)")
-    print("      soil         rpm   depth mm  sink m/s | drag N | bare push N | held push N | as built: share | the unit: share (the drag and the lesser push on the measured blade's axes)")
+    print("      soil         rpm   depth mm  sink m/s | drag N | bare push N | held push N | the old sheet as built: share | the unit: share")
     worst = {}
     for name in ("dry_crust", "meadow_sod", "dirt_track", "yard_litter", "crater_spoil"):
         sl = soil(name)
@@ -723,27 +743,31 @@ def axial(long_runs):
                 for feed in (0.025, 0.1, 0.3, 1.0):
                     omega, rm = rpm / RPM, RADIUS - depth
                     c = carve(NEW, p, rho, rm, omega, False, feed)
-                    line, unit = judged(OLD, carve(OLD, p, rho, rm, omega, False, feed), "line"), judged(NEW, c, "axes", "ride")
+                    line, unit = judged(OLD, carve(OLD, p, rho, rm, omega, False, feed), "line"), judged(NEW, c, "axes")
                     w = worst.setdefault(name, [0.0, 0.0, 0, 0])
                     w[0], w[1] = max(w[0], line[1]), max(w[1], unit[1])
                     w[2] += line[0] < 0 <= unit[0]
                     w[3] += 1
                     if (rpm, depth) == (5315, 0.020):
                         print(f"      {name:12s} {rpm:5d} {depth * 1e3:6.0f} {feed:9.3f}    | {c['drag']:6.2f} | {c['bare']:8.2f}    | {c['held']:8.2f}    | {line[1]:.4f}          | {unit[1]:.4f}")
-    print("5.4 A first pass into uncut soil (the whole band, the body at rest): the rotor's speed from which it breaks a blade, rpm, the old sheet as built → by the unit (and its drag there, N); upper figures: the soil the pass flings pushes the lower face too")
+    for name, w in worst.items():
+        print(f"      {name:12s} over {w[3]} cells (3,070, 5,315 and 7,768 rpm; 10, 20 and 40 mm; 0.025 to 1 m/s): the largest share as built {w[0]:.3f}, by the unit {w[1]:.3f}; "
+              f"carves that hold as built and break by the unit: {w[2]}")
+    print("5.4 A first pass into uncut soil (the whole band, the body at rest): the rotor's speed from which it breaks a blade, rpm: the old sheet as built | the measured blade: as built (138 to 140), the design's rule, built [the fill's bound] (its drag there, N)")
+    print("      upper figures: the drag is the whole frontal band's, and a blade that rides slits its edge's kerf alone (5.6)")
     for name in ("dry_crust", "meadow_sod", "dirt_track", "crater_spoil"):
         sl = soil(name)
         p, rho = sl["cohesion_pa"] * N_C, sl["bulk_density_kg_m3"]
         cols = []
         for depth in (0.005, 0.010, 0.020, 0.040):
             out = []
-            for z, rl in ((OLD, "line"), (NEW, "axes")):
+            for z, rl, push in ((OLD, "line", ""), (NEW, "line", ""), (NEW, "axes", "note"), (NEW, "axes", "ride"), (BOUND, "axes", "ride")):
                 lo, hi = 500.0, 30000.0
                 for _ in range(40):
                     mid = 0.5 * (lo + hi)
-                    lo, hi = (lo, mid) if judged(z, carve(z, p, rho, RADIUS - depth, mid / RPM), rl)[0] >= 0 else (mid, hi)
+                    lo, hi = (lo, mid) if judged(z, carve(z, p, rho, RADIUS - depth, mid / RPM), rl, push)[0] >= 0 else (mid, hi)
                 out.append((hi, carve(z, p, rho, RADIUS - depth, hi / RPM)["drag"]))
-            cols.append(f"{depth * 1e3:.0f} mm {out[0][0]:.0f} → {out[1][0]:.0f} ({out[0][1]:.0f} → {out[1][1]:.0f} N)")
+            cols.append(f"{depth * 1e3:.0f} mm {out[0][0]:.0f} | {out[1][0]:.0f}, {out[2][0]:.0f}, {out[3][0]:.0f} [{out[4][0]:.0f}] ({out[3][1]:.0f} N)")
         print(f"      {name:12s}: " + "; ".join(cols))
     print("5.5 The soil's inertia on the lower face, ρ·(u·sin θ)², against its bearing c·N_c, and what the drag, resolved on the pitch, puts flatwise at r_c against the bare push and the held push (20 mm deep)")
     for name in ("dry_crust", "meadow_sod", "dirt_track", "crater_spoil"):
@@ -753,9 +777,24 @@ def axial(long_runs):
             c = carve(NEW, p, rho, RADIUS - 0.020, rpm / RPM)
             cols.append(f"{rpm} rpm {rho * c['un'] ** 2 / 1e3:.0f} kPa, {c['drag'] * NEW.sn[c['k']]:.0f} N against {c['bare']:.0f} and {c['held']:.0f}")
         print(f"      {name:12s} ({p / 1e3:.0f} kPa): " + "; ".join(cols))
-    for name, w in worst.items():
-        print(f"      {name:12s} over {w[3]} cells (3,070, 5,315 and 7,768 rpm; 10, 20 and 40 mm; 0.025 to 1 m/s): the largest share as built {w[0]:.3f}, by the unit {w[1]:.3f}; "
-              f"carves that hold as built and break by the unit: {w[2]}")
+    print("5.6 What the carve's energy unit would move: a riding blade slits its edge's kerf, t·cos θ of the band's height, where the pass charges the whole band's drag. With the drag at that share, the rotor's speed from which a first pass 20 mm deep breaks a blade, rpm:")
+    k = station(RADIUS - 0.010)
+    kerf = NEW.t[k] * NEW.cs[k] / (NEW.c[k] * NEW.sn[k] + NEW.t[k] * NEW.cs[k])
+    cols = []
+    for name in ("dry_crust", "meadow_sod", "dirt_track", "crater_spoil"):
+        sl = soil(name)
+        lo, hi = 500.0, 60000.0
+        for _ in range(40):
+            mid = 0.5 * (lo + hi)
+            c = carve(NEW, sl["cohesion_pa"] * N_C, sl["bulk_density_kg_m3"], RADIUS - 0.020, mid / RPM)
+            whole = flatwise(NEW, c, "ride")            # it rides by its whole load; riding, its edge's kerf is all it cuts
+            c["drag"] *= kerf
+            phi = rate(c["tau"])
+            share_ = max(math.hypot(c["drag"] / NEW.cs[j] * min(c["rc"] - XS[j] * RADIUS, reach(NEW, j, c["tau"], True, c["k"])) / NEW.me[j] / phi, whole[0] if j == whole[1] else 0.0)
+                         for j in range(N) if XS[j] * RADIUS < c["rm"])
+            lo, hi = (lo, mid) if share_ > 1 else (mid, hi)
+        cols.append(f"{name} {hi:.0f}")
+    print(f"      at {XS[k] * RADIUS * 1e3:.1f} mm the kerf is {100 * kerf:.0f} % of the band: " + ", ".join(cols))
 
 
 # --- 6. what moves -----------------------------------------------------------------------------------------------------------
@@ -987,8 +1026,8 @@ def landing():
         for depth in (0.010, 0.020, 0.040, 0.060):
             rm = RADIUS - depth
             c = carve(NEW, p, rho, rm, omega)
-            line, unit = judged(OLD, carve(OLD, p, rho, rm, omega), "line"), judged(NEW, c, "axes", "ride")
-            band = [f"{judged(z, carve(z, p, rho, rm, omega), 'axes', 'ride')[1]:.2f}" for z in (BOUND,)]
+            line, unit = judged(OLD, carve(OLD, p, rho, rm, omega), "line"), judged(NEW, c, "axes")
+            band = [f"{judged(z, carve(z, p, rho, rm, omega), 'axes')[1]:.2f}" for z in (BOUND,)]
             print(f"      {name:12s} {depth * 1e3:5.0f}    | {c['tau'] * 1e3:5.1f} {c['drag']:6.1f} {c['bare']:9.1f} {c['held']:11.1f}     | {line[1]:.3f}                             | {unit[1]:.3f} {mm(unit[0]) if unit[0] >= 0 else '(holds)'} [{'–'.join(band)}]")
     # the slap on a hard face (asphalt): the tip's flap spring and modal mass (the line's law), judged along the shaft
     print("   the slap of a tip over asphalt at the idle (PropStrikes' bend branch: u·√(k_f·m_tip), u the tip's speed along the shaft's side of the face), share of the strength:")
@@ -1048,13 +1087,14 @@ def literals():
     for sg, label in ((1, "to the thrust's side"), (-1, "to the other side")):
         e, f = abs(-100 * NEW.cs[k] + sg * 50 * NEW.sn[k]) * arm / NEW.me[k], abs(sg * 50 * NEW.cs[k] + 100 * NEW.sn[k]) * arm / NEW.mf[k]
         print(f"   TheSignsCount, a 100 N drag with 50 N along the shaft {label}: edgewise {e:.4f}, flatwise {f:.4f}: {math.hypot(e, f):.4f}")
-    for name, key, rpm, bite in (("timber", None, 7768, 0.003), ("timber", None, 7768, 0.010), ("bark", None, 7768, 0.010), ("dirt track", "dirt_track", 1094, 0.040)):
+    for name, key, rpm, bite in (("timber", None, 7768, 0.003), ("timber", None, 7768, 0.010), ("bark", None, 7768, 0.010), ("dirt track", "dirt_track", 1094, 0.040), ("dirt track", "dirt_track", 4516, 0.020),
+                                 ("dirt track", "dirt_track", 7768, 0.010), ("dry crust", "dry_crust", 7768, 0.010), ("sod", "meadow_sod", 1094, 0.020)):
         p, rho = (soil(key)["cohesion_pa"] * N_C, soil(key)["bulk_density_kg_m3"]) if key else (mat(name, "crush_strength_pa"), mat(name, "density_kg_m3"))
         c = carve(NEW, p, rho, RADIUS - bite, rpm / RPM)
-        hd, br, al, rd = judged(NEW, c, "axes"), judged(NEW, c, "axes", "bare"), judged(NEW, c, "axes", "none"), judged(NEW, c, "axes", "ride")
+        rd, br, al, nt = (judged(NEW, c, "axes", z) for z in ("ride", "bare", "none", "note"))
         tail = lambda z: f"{z[1]:.4f}" + (" breaks at " + mm(z[0]) if z[0] >= 0 else "")
         print(f"   ACarvesPushIsHeldByTheBladesFlap, {name} {bite * 1e3:.0f} mm at {rpm} rpm: drag {c['drag']:.2f} N at {c['rc'] * 1e3:.1f} mm, bare push {c['bare']:.2f} N, the tip's spring {c['spring']:.1f} N/m, "
-              f"its rise {c['rise'] * 1e3:.3f} mm, held {c['held']:.3f} N, jump {c['un']:.3f} m/s: share {tail(rd)} riding, its drag along its chord ({tail(hd)} with the drag's flatwise part kept); the drag alone {tail(al)}; with the bare push {tail(br)}")
+              f"its rise {c['rise'] * 1e3:.3f} mm, held {c['held']:.3f} N, jump {c['un']:.3f} m/s: share {tail(rd)}; the known-wrongs: model 140's {tail(judged(NEW, c, 'line'))}, the design's rule {tail(nt)}, the drag alone {tail(al)}, with the bare push {tail(br)}")
     for rpm, r in ((5315, XS[36] * RADIUS + 0.001), (7768, XS[36] * RADIUS + 0.001), (7768, XS[22] * RADIUS + 0.001)):
         a, b = meet(NEW, r, rpm / RPM * r, 0.011, "axes"), meet(NEW, r, rpm / RPM * r, 0.011, "line")
         print(f"   AStonesSpeedIsItsWholeJump, 11 mm at {rpm} rpm at {r * 1e3:.1f} mm: {a[1]:.4f}{' breaks at ' + mm(a[0]) if a[0] >= 0 else ''}; the known-wrong {b[1]:.4f}{' breaks at ' + mm(b[0]) if b[0] >= 0 else ''}")
