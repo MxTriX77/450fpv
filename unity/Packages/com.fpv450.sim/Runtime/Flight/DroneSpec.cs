@@ -226,6 +226,10 @@ namespace Fpv450.Sim.Flight
         /// <summary>Per station: x = r/R, the chord (m), the thickness (m), the section angle (rad) and the fill.</summary>
         public double[] Stations, Chord, Thickness, SectionAngle, Fill;
 
+        /// <summary>One blade between the hub's rim and the first span, kg, in no station's span and not in the hub (root_mass_kg,
+        /// w27-pilot-flight 1.9h-1); 0 for a file without the line.</summary>
+        public double RootMass;
+
         /// <summary>The hub's diameter, its thickness along the shaft and its bore, m.</summary>
         public double HubDiameter, HubThickness, HubBore;
 
@@ -240,19 +244,25 @@ namespace Fpv450.Sim.Flight
         public double Span => Stations[1] - Stations[0];
 
         /// <summary>The chord at x = r/R, m: linear between the stations, and along the first and the last segment past them.</summary>
-        public double ChordAt(double x)
+        public double ChordAt(double x) => At(Chord, x);
+
+        /// <summary>The section angle at x = r/R, rad, read as the chord is.</summary>
+        public double AngleAt(double x) => At(SectionAngle, x);
+
+        double At(double[] column, double x)
         {
             int k = 0;
             while (k < Stations.Length - 2 && x >= Stations[k + 1]) k++;
-            return Chord[k] + (x - Stations[k]) * (Chord[k + 1] - Chord[k]) / (Stations[k + 1] - Stations[k]);
+            return column[k] + (x - Stations[k]) * (column[k + 1] - column[k]) / (Stations[k + 1] - Stations[k]);
         }
 
-        /// <summary>One blade's mass, kg, on a prop of this radius: density × fill × chord × thickness over the spans.</summary>
+        /// <summary>One blade's mass, kg, on a prop of this radius: density × fill × chord × thickness over the spans, and its
+        /// root's inside them.</summary>
         public double BladeMass(double radius)
         {
             double sum = 0;
             for (int k = 0; k < Stations.Length; k++) sum += Fill[k] * Chord[k] * Thickness[k];
-            return Density * radius * Span * sum;
+            return Density * radius * Span * sum + RootMass;
         }
 
         /// <summary>The hub's mass, kg.</summary>
@@ -266,7 +276,7 @@ namespace Fpv450.Sim.Flight
         }
 
         /// <summary>One blade's moment of inertia about the shaft, kg·m², on a prop of this radius: its flap inertia about
-        /// the hub's centre too (RotorFlappingSpec.BladeInertia), Σ ρ·fill·c·t·r²·dr over the spans.</summary>
+        /// the hub's centre too (RotorFlappingSpec.BladeInertia), Σ ρ·fill·c·t·r²·dr over the spans (RootMass's 0.2 % left out).</summary>
         public double BladeInertia(double radius)
         {
             double sum = 0;
@@ -897,8 +907,10 @@ namespace Fpv450.Sim.Flight
                 double x = 0.1 + 0.05 * k;
                 f.Stations[k] = x;
                 f.Chords[k] = Blade != null ? Blade.ChordAt(x) : x < 0.3 ? 0.018 + (x - 0.1) / 0.2 * 0.008 : 0.026 - (x - 0.3) / 0.7 * 0.018;
-                f.Angles[k] = f.HelixAngle(Props.Pitch, x);
+                if (Blade != null) f.Angles[k] = Blade.AngleAt(x) - f.ZeroLiftAngle;
             }
+            f.SheetAngles = Blade != null;
+            if (Blade == null) f.OnTheHelix(Props.Pitch);
             return f;
         }
 
@@ -1578,8 +1590,8 @@ namespace Fpv450.Sim.Flight
                 if (!IsObject(n, at)) return b;
                 _noted = true;
                 int before = Problems.Count;
-                Members(n, at, "stations_r_over_r", "chord_m", "thickness_m", "section_angle_rad", "fill", "hub_diameter_m", "hub_thickness_m",
-                    "hub_bore_m", "moisture", "density_kg_m3", "flexural_modulus_pa", "flexural_strength_pa", "crush_strength_pa",
+                Members(n, at, "stations_r_over_r", "chord_m", "thickness_m", "section_angle_rad", "fill", "root_mass_kg", "hub_diameter_m",
+                    "hub_thickness_m", "hub_bore_m", "moisture", "density_kg_m3", "flexural_modulus_pa", "flexural_strength_pa", "crush_strength_pa",
                     "fracture_energy_j_per_m2", "proportional_limit", "hardness_pa", "zero_lift_angle_rad", "profile_drag");
                 b.Stations = Numbers(n, "stations_r_over_r", at, 2);
                 b.Chord = Numbers(n, "chord_m", at, 2);
@@ -1603,6 +1615,7 @@ namespace Fpv450.Sim.Flight
                     if (!(b.Stations[0] - span / 2 > 0)) Fail(at + ".stations_r_over_r", "the root is outside the shaft, above 0");
                     if (!(DetMath.Abs(b.Stations[count - 1] + span / 2 - 1) <= 1e-9)) Fail(at + ".stations_r_over_r", "the last span ends at the tip, 1");
                 }
+                if (n.Member("root_mass_kg") != null) b.RootMass = Positive(n, "root_mass_kg", at);
                 b.HubDiameter = Positive(n, "hub_diameter_m", at);
                 b.HubThickness = Positive(n, "hub_thickness_m", at);
                 b.HubBore = Positive(n, "hub_bore_m", at);

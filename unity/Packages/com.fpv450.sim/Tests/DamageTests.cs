@@ -88,7 +88,7 @@ namespace Fpv450.Sim.Tests
         static double Bemt(double[] tips, double[][] shares, double[] pitches, double[] x, double[] c, double[] th, double h, double radius,
             double lambdaC, out double cq, double[] bladeCt, double[] bladeCtx)
         {
-            const double a = 5.7, cd0 = 0.066; // props.blade's profile_drag (blade_sheet3.py's fit)
+            const double a = 5.7, cd0 = 0.052; // props.blade's profile_drag (blade_sheet3.py's fit)
             int nb = tips.Length;
             double ct = 0;
             cq = 0;
@@ -128,13 +128,11 @@ namespace Fpv450.Sim.Tests
             return ct;
         }
 
-        // The sheet's blade at n stations from 0.1 R to the tip (the middles of equal spans): the chord law (letter T's planform, linear
-        // between its points, then its pointed tip: docs/object-sheets/drone.md, prop.planform) and the 5-inch helix over the zero-lift
-        // line, from the laws themselves.
+        // The measured blade at n stations from 0.1 R to the tip (the middles of equal spans): the reference sheet's own chord and pitch
+        // (docs/reviews/prop-root-sheet.md, linear between its rows) over the zero-lift line, not the file's stations.
         static void Sheet(int n, out double[] x, out double[] c, out double[] th, out double h)
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            RotorFlappingSpec f = spec.BuildFlapping();
             h = 0.9 / n;
             x = new double[n];
             c = new double[n];
@@ -143,24 +141,29 @@ namespace Fpv450.Sim.Tests
             {
                 double r = 0.1 + (k + 0.5) * h;
                 x[k] = r;
-                c[k] = Planform(r);
-                th[k] = f.HelixAngle(spec.Props.Pitch, r);
+                c[k] = Reference("chord_mm", r) * 1e-3;
+                th[k] = Reference("pitch_deg", r) * Math.PI / 180 - spec.ZeroLiftAngle.Value;
             }
         }
 
-        // Letter T's planform: chord (m) at r/R; past 0.94 R the trailing edge straight into the apex, the leading edge a quarter ellipse.
-        internal static double Planform(double r)
+        // The measured prop's column (docs/reviews/prop-root-sheet.md's CSV block: chord_mm, thickness_mm, pitch_deg) at r/R, linear
+        // between its rows.
+        internal static double Reference(string column, double r)
         {
-            double[] x = { 0.10, 0.35, 0.45, 0.55, 0.72, 0.85, 0.94 }, c = { 0.016, 0.023, 0.023, 0.020, 0.0165, 0.013, 0.009 };
-            if (r > 0.94)
-            {
-                double u = (r - 0.94) / 0.06;
-                return 0.0045 * (Math.Sqrt(1 - u * u) + 1 - u);
-            }
-            int k = 0;
-            while (r > x[k + 1]) k++;
-            return c[k] + (r - x[k]) * (c[k + 1] - c[k]) / (x[k + 1] - x[k]);
+            string[] lines = ReferenceCsv.Value;
+            int at = Array.IndexOf(lines[0].Split(','), column), k = 1;
+            double Cell(int row, int col) => double.Parse(lines[row].Split(',')[col], System.Globalization.CultureInfo.InvariantCulture);
+            double mm = r * 127;
+            while (mm > Cell(k + 1, 0)) k++;
+            return Cell(k, at) + (mm - Cell(k, 0)) * (Cell(k + 1, at) - Cell(k, at)) / (Cell(k + 1, 0) - Cell(k, 0));
         }
+
+        static readonly Lazy<string[]> ReferenceCsv = new Lazy<string[]>(() =>
+        {
+            string text = System.IO.File.ReadAllText(ContactScenarios.RepositoryFile("docs/reviews/prop-root-sheet.md")).Replace("\r\n", "\n");
+            int from = text.IndexOf("```csv\n", StringComparison.Ordinal) + 7;
+            return text.Substring(from, text.IndexOf("\n```", from, StringComparison.Ordinal) - from).Split('\n');
+        });
 
         // The file's 40 stations, their chord and their angle over the zero-lift line.
         static void Table(out double[] x, out double[] c, out double[] th, out double h)
@@ -176,9 +179,9 @@ namespace Fpv450.Sim.Tests
         // "A trimmed blade loses thrust from its outer span": one blade trimmed by 5, 12.7 and 25 mm and all three by 5 mm, at 9000
         // rpm in still air: the rotor's thrust ratio is the BEMT's integral within 1e-9 relative, the loss passes the span's
         // removed share, a 5 mm one-blade trim costs 1.3–3.3 % (one blade of three: two thirds of the two-blade prop's 2–5 %; the
-        // hand's 1.75 %, blade_sheet3.py section 3), and 160 stations agree with the 40-station tables within 0.5 % of
+        // hand's 1.71 %, blade_sheet3.py section 3), and 160 stations agree with the 40-station tables within 0.5 % of
         // the thrust at 6000, 9000 and 13 000 rpm (the BEMT's ratios have no Reynolds number, so the design's 9000 rpm reference
-        // holds at every speed; the 160 stations are the sheet's laws themselves, not the table). The known-wrong, a loss in
+        // holds at every speed; the 160 stations are the reference's rows themselves, not the table). The known-wrong, a loss in
         // proportion to the span removed, fails "more than the span's share" by construction.
         [Test]
         public void ATrimmedBladeLosesThrustFromItsOuterSpan()
@@ -230,7 +233,7 @@ namespace Fpv450.Sim.Tests
         // "The intact blade is the published table": a rotor with its blades as elements, sound and without pitch offsets, is
         // the published table bit for bit at every speed and inflow (it skips the blades' path); the powered golden flown so keeps
         // model 26's bits (GoldenFlightTests.WithThePitchOffAndTheRodsInertiaEachGoldenIsModel26s). The known-wrong, the blade
-        // elements' own thrust in place of the table, misses the tables' 18.97 N at 9000 rpm by 8.8 % (the hand's 17.31 N,
+        // elements' own thrust in place of the table, misses the tables' 18.97 N at 9000 rpm by 9.5 % (the hand's 17.17 N,
         // blade_sheet3.py section 3: the BEMT's tip loss and annular inflow on sections fitted with a uniform inflow).
         [Test]
         public void TheIntactBladeIsThePublishedTable()
@@ -263,8 +266,8 @@ namespace Fpv450.Sim.Tests
         // 10-inch blade's wider tip. The 9-inch, derived for three blades: no maker's three-blade 9-inch of the pitch has a static
         // table, so it is the 10-inch's thrust by the diameter's own effect in one family of one pitch, published: APC's 9x4.5MR over
         // its 10x4.5MR at the same rpm (PER3_9x45MR.dat's and PER3_10x45MR.dat's static rows, two blades), 3.859/5.473, 8.746/12.431
-        // and 15.706/22.391 N, times 1.0032, the blade count's part in that ratio (the pitch per diameter the smaller prop gains lifts
-        // three blades 8.82 % and two 8.47 %; blade_sheet3.py section 3). The hand's trim is 0.8363 of the whole prop's thrust. The
+        // and 15.706/22.391 N, times 1.0046, the blade count's part in that ratio (the pitch per diameter the smaller prop gains lifts
+        // three blades 11.63 % and two 11.11 %; blade_sheet3.py section 3). The hand's trim is 0.8375 of the whole prop's thrust. The
         // known-wrong, the trimmed prop scaled to 9 inches by the affinity law (thrust ∝ D⁴ at the same C_T, 0.6561), falls below it.
         [Test]
         public void TheTrimmedPropIsBracketedByThePublishedDiameters()
@@ -275,9 +278,9 @@ namespace Fpv450.Sim.Tests
             foreach ((double rpm, double apc9, double apc10) in new[] { (6000.0, 3.859, 5.473), (9000.0, 8.746, 12.431), (12000.0, 15.706, 22.391) })
             {
                 At(p, rpm * TwoPi / 60, out Corners t, out _);
-                double ten = t[1], nine = ten * apc9 / apc10 * 1.0032, trimmed = t[0], affinity = 0.9 * 0.9 * 0.9 * 0.9 * ten;
+                double ten = t[1], nine = ten * apc9 / apc10 * 1.0046, trimmed = t[0], affinity = 0.9 * 0.9 * 0.9 * 0.9 * ten;
                 TestContext.Out.WriteLine($"{rpm:F0} rpm: 0.9 R trim {trimmed:F3} N between a 9-inch's {nine:F3} and the 10-inch's {ten:F3} (η {trimmed / ten:F4}); the known-wrong D⁴ scaling {affinity:F3} N");
-                Assert.That(trimmed / ten, Is.EqualTo(0.8363).Within(0.001), "the hand's trim at " + rpm + " rpm");
+                Assert.That(trimmed / ten, Is.EqualTo(0.8375).Within(0.001), "the hand's trim at " + rpm + " rpm");
                 Assert.That(trimmed, Is.InRange(nine, ten), rpm + " rpm");
                 Assert.That(affinity, Is.LessThan(nine), "the known-wrong falls out of the bracket at " + rpm + " rpm");
             }

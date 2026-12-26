@@ -85,7 +85,7 @@ namespace Fpv450.Sim.Tests
         // The gap it closes: the lead disc clamped at full duty under a timber face, its slab's deepest point 1 mm in, from flat to
         // leaned. Model 108 made no pass under 1° (the face met at radius 0, inside the blade's root); now every angle carves, the
         // first pass's work falls as the face leans away (575 J flat, 0.83 J at 20°) and the rotor's speed after 1 s rises with
-        // it, stalled flat and near free at 20°. By hand for three blades (w27-pilot-flight 1.3d; tools/flightbench/handcalc/
+        // it, stalled flat and near free at 20°. By hand for three blades (tools/flightbench/handcalc/
         // blade_sheet3.py section 5): at 20° a pass carves 0.830 J, three passes a turn 0.40 N·m, and the motor at full duty on the
         // rig's 90 % packs turns against it and the air's torque at 1154 rad/s, 1308 free (model 119's two blades: 1334, and
         // over 1200 asked).
@@ -134,28 +134,28 @@ namespace Fpv450.Sim.Tests
             Assert.That(FloorScenarios.Pressed(spec, 2, 0.0041, 0.05, faces: false).Passes, Is.Zero, "model 108's gap past the root");
         }
 
-        // A hard face flat on the disc: the blades bend over it by the slab's depth (k_f·p/sin β, 1.89 N a millimetre) and slide and
+        // A hard face flat on the disc: the blades bend over it by the slab's depth (k_f·p/sin β, 1.80 N a millimetre) and slide and
         // wear, at 0° as at 15° (model 108's k_f·p·cot β was nothing flat); concrete never jams the rotor, it only slows it. By hand
-        // for three blades (w27-pilot-flight 1.3d; blade_sheet3.py section 5): a flat pass rubs 0.753 J round the whole turn, three
-        // a turn 0.33 N·m on each of the four motors (the level slab lies over all four discs), so 1121 rad/s against 1308 free; leaned,
-        // the lead rotor alone rubs an arc of its turn, 1257 to 1295 rad/s. Model 119's two blades stood at 1250-1520. The tip's slap
-        // on the face loads the sheet's last station (letter T's point, 0.49 mm thick there) to 0.195, 0.295, 0.485 and 0.876 of its strength
-        // at its rate (w27_strikes.py section 4: a quarter of the flap's period, φ 1.564; 1.9a, model 133) at 1, 2, 5 and 15°: past 0.7 it
-        // leaves a set, past 1 it would snap. To model 132, at the sheet's strength, 0.31, 0.46, 0.76 and 1.37: a set at 5° and the point off at 15°.
+        // for three blades (w27-pilot-flight 1.9h-1; blade_sheet3.py section 5): a flat pass rubs 0.719 J round the whole turn, three
+        // a turn 0.32 N·m on each of the four motors (the level slab lies over all four discs), so 1129 rad/s against 1308 free; leaned,
+        // the lead rotor alone rubs an arc of its turn, 1259 to 1295 rad/s. Model 119's two blades stood at 1250-1520. The tip's slap
+        // on the face loads the blade most 27 mm inboard, to 0.051, 0.078, 0.128 and 0.231 of its strength there at its rate (w27_strikes.py
+        // section 4: a quarter of the flap's period, φ 1.564; 1.9a, model 133) at 1, 2, 5 and 15°: past 0.7 it would leave a set. Model 126's
+        // pointed tip took it on its last station, 0.49 mm thick, 0.195 to 0.876: a set at 15°.
         [Test]
         public void FlatOnConcreteTheBladesSlideAndWear()
         {
             DroneSpec spec = RepositoryDrone.Spec();
             foreach ((double a, double hand, double slap, StrikeMode mode) in new[]
                      {
-                         (0.0, 1121.0, 0.0, StrikeMode.Wear), (1, 1257, 0.195, StrikeMode.Wear), (2, 1273, 0.295, StrikeMode.Wear),
-                         (5, 1286, 0.485, StrikeMode.Wear), (15, 1295, 0.876, StrikeMode.Bend),
+                         (0.0, 1129.0, 0.0, StrikeMode.Wear), (1, 1259, 0.051, StrikeMode.Wear), (2, 1274, 0.078, StrikeMode.Wear),
+                         (5, 1287, 0.128, StrikeMode.Wear), (15, 1295, 0.231, StrikeMode.Wear),
                      })
             {
                 FloorScenarios.Press r = FloorScenarios.Pressed(spec, a, 0.001, 1, "concrete");
                 TestContext.Out.WriteLine($"{a:F0}°: " + r.Describe());
-                Assert.That(r.First.Mode, Is.EqualTo(mode), a + "°: it bends over the face and slides, its point set by a harder slap");
-                Assert.That(r.First.Margin, Is.EqualTo(slap).Within(0.02), a + "°: the slap over the last station's strength");
+                Assert.That(r.First.Mode, Is.EqualTo(mode), a + "°: it bends over the face and slides");
+                Assert.That(r.First.Margin, Is.EqualTo(slap).Within(0.02), a + "°: the slap over the strength of the station it loads most");
                 Assert.That(r.First.BendForce, Is.InRange(1.5, 2.1), a + "°: the tip bent by its millimetre against k_f");
                 Assert.That(r.Jams, Is.Zero, a + "°");
                 Assert.That(r.Damaged, Is.GreaterThan(100), a + "°: worn every pass");

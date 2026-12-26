@@ -101,6 +101,16 @@ namespace Fpv450.Sim.Tests
             c.That(x.M, Is.EqualTo(x.RefM).Within(share * x.RefM + lump * R * R * 1e4), what + ", its moment, cm⁵");
         }
 
+        // What a roll cuts past the rim in a frame the disc leans lean from, m³ a radian (derived): the memory reads a column's run by the
+        // station at its middle, so at the rim a run's end stands h/2·tan(lean) outside the disc, h the tip's height across it; over the rim's
+        // arc in the soil that skin is h/2·tan(lean)·R²·(α + sin α·cos α), α = acos((R − depth)/(R·cos tilt)), tilt the disc's from upright.
+        // Model 126's pointed tip was 1.1 mm tall there, the measured one is 2.5.
+        static double Skin(double tall, double depth, double lean, double tilt)
+        {
+            double a = Math.Acos(Math.Min(1, (R - depth) / (R * Math.Cos(tilt))));
+            return 0.5 * tall * Math.Tan(lean) * R * R * (a + Math.Sin(a) * Math.Cos(a));
+        }
+
         // A phase that cuts nothing: none in the voxels (a few of them at most), none in the memory.
         static void Free(Clauses c, (double V, double M, double RefV, double RefM) x, string what)
         {
@@ -116,8 +126,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // The lattice's own error. The hand's section 4b emulates the same rule against the solid's integrals over 200 placements: 20 mm
-        // deep a first cut is off by 0.32 % rms, the cut's area by 0.69 %, its ∫y dA by 0.71 % and its ∫|x| dA by 1.23 %; 5 mm deep, two
-        // rows of cells, by 4.37, 3.38, 3.38 and 5.73 %. Here a disc is set into the ground at 60 placements on the lattice, the frame
+        // deep a first cut is off by 0.45 % rms, the cut's area by 0.69 %, its ∫y dA by 0.71 % and its ∫|x| dA by 1.23 %; 5 mm deep, two
+        // rows of cells, by 3.54, 3.38, 3.38 and 5.73 %. Here a disc is set into the ground at 60 placements on the lattice, the frame
         // opened by a graze 0.15 m off, then moved a little along its axis, rolled over the face and turned about the meeting direction,
         // each from the same cut: each rms within the hand's and half as much again (60 placements against 200). Cells in plain rows
         // and not laid like bricks read a 5 mm cut's area 10 % off, a row at a time.
@@ -129,7 +139,7 @@ namespace Fpv450.Sim.Tests
             string[] names = { "a first cut", "the cut's area (a move along the axis)", "its ∫y dA (a roll over the face)", "its ∫|x| dA (a turn about the meeting direction)" };
             Clauses.All(c =>
             {
-                foreach ((double depth, double[] hand) in new[] { (0.02, new[] { 0.32, 0.69, 0.71, 1.23 }), (0.005, new[] { 4.37, 3.38, 3.38, 5.73 }) })
+                foreach ((double depth, double[] hand) in new[] { (0.02, new[] { 0.45, 0.69, 0.71, 1.23 }), (0.005, new[] { 3.54, 3.38, 3.38, 5.73 }) })
                 {
                     var rng = new Random(7);
                     double[] rms = new double[4];
@@ -260,7 +270,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // Rolled about its hub until its rim leaves the soil (at 0.28 rad from 5 mm deep, 0.57 from 20 mm) and back the same way: the way
-        // out pays the wedge, the way back and every later cycle nothing.
+        // out pays the wedge (and the skin a leaned frame reads past the rim, 0.3 and 2.4 cm³), the way back and every later cycle nothing.
         [Test]
         public void RolledOutOfTheSoilAndBackItPaysOnce()
         {
@@ -269,7 +279,13 @@ namespace Fpv450.Sim.Tests
                 foreach ((double mm, double angle) in new[] { (5.0, 0.35), (20.0, 0.65) })
                 {
                     Mill m = Sunk(mm, 0.11, 0.04);
-                    Held(c, m.Turn(Face, angle).Read($"{mm} mm deep, rolled {angle} rad"), mm / 1e3, Rolled(0.1), $"{mm} mm deep: the way out");
+                    var rolled = m.Turn(Face, angle).Read($"{mm} mm deep, rolled {angle} rad");
+                    double skin = 0;
+                    for (double lean = 0.0005; lean < angle; lean += 0.001) skin += Skin(m.Height[m.Height.Length - 1], mm / 1e3, lean, lean) * 0.001 * 1e6;
+                    TestContext.Out.WriteLine($"  the skin past the rim, by hand {skin:F2} cm³");
+                    rolled.RefV += skin;
+                    rolled.RefM += skin * R * R * 1e4;
+                    Held(c, rolled, mm / 1e3, Rolled(0.1), $"{mm} mm deep: the way out");
                     Free(c, m.Turn(Face, -angle).Read("back"), $"{mm} mm deep: the way back");
                     Free(c, m.Turn(Face, angle).Turn(Face, -angle).Read("out and back again"), $"{mm} mm deep: the second cycle");
                 }
@@ -579,7 +595,8 @@ namespace Fpv450.Sim.Tests
         //   and so does every later swing as wide.
         // - Two runs a column: set down again 10 mm along its axis and back in its first slot, both are held; a third slot between them
         //   joins the nearer as its first cells are cut, and the soil between those two then reads as cut: the third slot's own
-        //   widening on that side as it sinks in (it pays 3.3 of its 4.7 cm³ here), and the 4.6 cm³ between it and that run; the
+        //   widening on that side as it sinks in (it pays 5.6 of its 6.7 cm³ here), and the 2.6 cm³ between it and that run (by hand 5 mm
+        //   of the segment's 1.855 cm³ a millimetre less the blade's own 6.70); the
         //   soil toward the other run is still paid.
         [Test, Timeout(600000)] // 181 s in Unity on a loaded machine
         public void WhatTheMemoryForgetsIsNamed()
@@ -615,16 +632,17 @@ namespace Fpv450.Sim.Tests
                 var toSecond = m.Move(Axis * 0.005).Read("through the soil to the second");
                 Free(c, m.Move(Axis * -0.005).Read("back to the third"), "back in the third");
                 var toFirst = m.Move(Axis * -0.005).Read("through the soil to the first");
-                c.That(Math.Min(toFirst.RefV, toSecond.RefV), Is.GreaterThan(4), "the voxels: the soil between the third and each neighbour, cm³");
+                foreach (double between in new[] { toFirst.RefV, toSecond.RefV })
+                    c.That(between, Is.EqualTo(5 * 1.855 - 6.70).Within(2).Percent, "the voxels: the soil between the third and each neighbour, by hand, cm³");
                 c.That(Math.Min(toFirst.V / toFirst.RefV, toSecond.V / toSecond.RefV), Is.LessThan(0.1), "the soil toward the run it joined reads as cut");
                 c.That(Math.Max(toFirst.V / toFirst.RefV, toSecond.V / toSecond.RefV), Is.EqualTo(1).Within(0.1), "the soil toward the other is paid");
             });
         }
 
         // The nearer of its two runs is the one a third joins: slots at 0 and 12 mm along the axis, and a third set down at 3 mm. It joins
-        // the first, so only its widening toward that one and the 3 mm between them read as cut: 15.1 of the voxels' 17.5 cm³ are paid
-        // over the third slot and the ways through to both neighbours. Joined to the farther, the 9 mm toward the second would be free
-        // too, and 4.1 paid.
+        // the first, so only what is left between those two reads as cut: the blade is 4 mm tall there, so the slots overlap and that is
+        // 0.22 of the voxels' 15.56 cm³ over the third slot and the ways through to both neighbours. Joined to the farther, the 9 mm toward
+        // the second would be free too, and 5.3 paid.
         [Test]
         public void AThirdRunJoinsTheNearer()
         {
@@ -639,16 +657,16 @@ namespace Fpv450.Sim.Tests
                 var far = m.Move(Axis * 0.009).Read("9 mm through to the second");
                 c.That(far.RefV, Is.GreaterThan(10), "the soil toward the farther slot, the voxels, cm³");
                 Held(c, far, 0.02, 0.009, "the soil toward the farther slot is paid");
-                c.That((third.V + near.V + far.V) / (third.RefV + near.RefV + far.RefV), Is.EqualTo(0.863).Within(0.03), "the share paid in all");
+                c.That((third.V + near.V + far.V) / (third.RefV + near.RefV + far.RefV), Is.EqualTo(1 - 0.22 / 15.56).Within(0.03), "the share paid in all");
             });
         }
 
         // A frame keeps the cells it was opened with: a disc 20° from flat opens one of 5 mm cells, and stood up by 55° about its lowest rim
         // point (75° from flat, inside the frame's 60°) it is still read on them, its cut a row or two of cells deep. Where the disc falls
-        // on the lattice then moves a small phase either way: over 40 placements a 3 mm sink (0.46 cm³) reads 0.54 to 1.14 of the voxels',
-        // 24 % rms (on 2.5 mm cells the same would read 0.76 to 0.89, 18 %, the leaned frame's own); from 27°, on 2.5 mm cells, 0.79 to
-        // 0.97, 13 %. The lump does not add up: the five phases after the disc stands sum to 1.05-1.07 of the voxels' at every placement,
-        // on either cells, over by the rolls' in a leaned frame.
+        // on the lattice then moves a small phase either way: over 40 placements a 3 mm sink (0.84 cm³) reads 0.50 to 1.21 of the voxels',
+        // 26 % rms; from 27°, on 2.5 mm cells, 0.81 to 1.05, 10 %. The lump does not add up: the five phases after the disc stands sum to
+        // 1.12-1.14 of the voxels' at every placement, on either cells, over by the skin the rolls cut past the rim in a leaned frame (Skin:
+        // 55° from its axis, over the 0.1 rad they sweep, 2.5 cm³ of the 17.4).
         [Test]
         public void AFrameKeepsTheCellsItWasOpenedWith()
         {
@@ -717,7 +735,8 @@ namespace Fpv450.Sim.Tests
                     c.That(soil.Clipped, Is.False, "the voxels' box held every pose");
                     c.That(Math.Sqrt(square), Is.InRange(least, most), $"opened {fromFlat}° from flat: a 3 mm sink's rms off the voxels'");
                     c.That(lowSum, Is.GreaterThan(0.92), $"opened {fromFlat}° from flat: the five phases, the least placement");
-                    c.That(highSum, Is.LessThan(1.08), $"opened {fromFlat}° from flat: the five phases, the most");
+                    double skin = Skin(height[height.Length - 1], 0.018, 55 * Math.PI / 180, 35 * Math.PI / 180 - f) * 0.1;
+                    c.That(highSum, Is.LessThan(1.02 + skin / sum), $"opened {fromFlat}° from flat: the five phases, the most: the rolls' skin past the rim over the voxels', and the lattice's 2 %");
                 }
             });
         }

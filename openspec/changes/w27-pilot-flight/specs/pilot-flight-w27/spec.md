@@ -69,11 +69,11 @@ The wind field's small scales SHALL be intermittent, keeping the field's varianc
 - **THEN** its kurtosis is at least 3.3 (model 116: 2.819, the known-wrong), and the variance is within 5 % of model 116's
 
 ### Requirement: A prop in the ground grinds, and its ESC protects a stall
-A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor SHALL carve only the soil its motion brought in since its last pass: the part of its blade's swept solid that lies in the soil and that no pass of that rotor has cut, each bit of it flung from the radius it is cut at (`docs/reviews/w27-grinding.md` designs G1 and G2). What a rotor has cut SHALL be remembered so that no motion cuts soil for free or pays for it twice, but for the limits the note names with their numbers. The ESC SHALL fly its firmware's start, low-rpm duty limit, stall restarts and stop, as its source sets them (design E). A winding SHALL fail at its enamel's cut-through, not at its class rating (the note's section 5.2). Each literal below is the note's hand number on model 124's blade sheet, re-printed by `tools/flightbench/handcalc/w27_grinding.py` when the sheet takes three blades.
+A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor SHALL carve only the soil its motion brought in since its last pass: the part of its blade's swept solid that lies in the soil and that no pass of that rotor has cut, each bit of it flung from the radius it is cut at (`docs/reviews/w27-grinding.md` designs G1 and G2). What a rotor has cut SHALL be remembered so that no motion cuts soil for free or pays for it twice, but for the limits the note names with their numbers. The ESC SHALL fly its firmware's start, low-rpm duty limit, stall restarts and stop, as its source sets them (design E). A winding SHALL fail at its enamel's cut-through, not at its class rating (the note's section 5.2). Each literal below is printed by `tools/flightbench/handcalc/w27_grinding.py` on the measured blade sheet (model 138); the note's tables are on the sheet before it.
 
 #### Scenario: A turning rotor mills its groove
 - **WHEN** a rotor at the hover's command sinks its disc's rim into dry crust at 0.1 m/s, 20 mm deep, with 1.7 kg of cargo
-- **THEN** its passes carve 0.462 cm³ a millimetre of sink within 5 % (the three-blade sheet), with 6.61 J of fling a millimetre at the hover's speed, and the rotor keeps turning: by hand at 5,116 rpm and 55.0 A as it passes 20 mm, its soil taken pass by pass, within 10 %. The 10 % is a motor's drawn spread: seed 1's front-left motor winds 106–108 mΩ against the table's 96. A first pass in uncut soil 20 mm deep carves its blade's solid there, 4.72 cm³. Without the groove's memory every pass 20 mm deep carves 5.71 cm³ and stops the rotor, which is the known-wrong (model 130)
+- **THEN** its passes carve 0.578 cm³ a millimetre of sink within 5 %, with 8.56 J of fling a millimetre at the hover's speed, and the rotor keeps turning: by hand at 4,476 rpm and 62.1 A as it passes 20 mm, its soil taken pass by pass, within 10 %, its motor the table's (as seed 1 draws it the front-left one winds 106–108 mΩ for 96, and turns slower). A first pass in uncut soil 20 mm deep carves its blade's solid there, 6.70 cm³. Without the groove's memory every pass 20 mm deep carves 7.42 cm³ and stops the rotor, which is the known-wrong (model 130)
 
 #### Scenario: A disc that tilts pays for its wedge once
 - **WHEN** a rotor held at 7,768 rpm 20 mm deep in dry crust is rolled over the face, or turned about the meeting direction, by 0.1 rad at 1 rad/s, and another is rocked ±0.05 rad in its slot
@@ -85,11 +85,11 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 
 #### Scenario: What the memory forgets is named
 - **WHEN** a disc slides 0.25 m and back; rolls past 60° from where its frame opened, back and out again; is set down a third time between two slots 10 mm apart, or 3 mm from one and 9 mm from the other; and is stood up 55° in a frame it opened 20° from flat
-- **THEN** it pays again only what left its 0.32 m window (the slide's own kerf at most) and, on each swing past 60°, what lay behind its new frame (the wedge and its first slot at most). The third slot joins the nearer of the two and reads the soil toward it as cut (3.3 of its 4.7 cm³ paid half way between them; 15.1 of 17.5 cm³ over the slot and both ways through at 3 and 9 mm). Two slots side by side are both held, and are one once the soil between them is cut or a pass reaches both. In a frame the disc leans 0.8 rad from after a roll, a move of 3 mm along the frame's axis is within 10 % and the lump (7.25 cm³ against the voxels' 7.50), and 1 mm along the disc's own axis pays its leading face's area in the soil within 5 %. A disc stood up on the 5 mm cells its frame was opened with reads a 3 mm sink 21 to 27 % rms off over its placements on the lattice, and its phases' sum within 8 % at each
+- **THEN** it pays again only what left its 0.32 m window (the slide's own kerf at most) and, on each swing past 60°, what lay behind its new frame (the wedge and its first slot at most). The third slot joins the nearer of the two and reads the soil toward it as cut (5.6 of its 6.7 cm³ paid half way between them; 15.1 of 15.6 cm³ over the slot and both ways through at 3 and 9 mm). Two slots side by side are both held, and are one once the soil between them is cut or a pass reaches both. In a frame the disc leans 0.8 rad from after a roll, a move of 3 mm along the frame's axis is within 10 % and the lump (7.26 cm³ against the voxels' 7.75), and 1 mm along the disc's own axis pays its leading face's area in the soil within 5 %. A disc stood up on the 5 mm cells its frame was opened with reads a 3 mm sink 10 to 27 % rms off over its placements on the lattice, and its phases' sum over by no more than 2 % and the skin its rolls cut past the rim there, h/2·tan of the lean with h the tip's 2.5 mm (12 to 14 %). A disc rolled 0.65 rad out of the soil pays 3 % over by the same skin
 
 #### Scenario: A stopped pass's soil stays owed
 - **WHEN** a pass asks more than its rotor holds 20 mm into uncut dry crust
-- **THEN** it cuts the share its energy paid. On an ESC that drives the rotor on, the crush left is paid and then the rest is cut; on the pilot's the start cannot pay it, the rotor stays held, and set back turning after a lift its first pass pays the soil the jam left, between half and 95 % of the 4.72 cm³
+- **THEN** it cuts the share its energy paid. On an ESC that drives the rotor on, the crush left is paid and then the rest is cut; on the pilot's the start cannot pay it, the rotor stays held, and set back turning after a lift its first pass pays the soil the jam left, between half and 95 % of the 6.70 cm³
 
 #### Scenario: A feed past the hump stops the rotor
 - **WHEN** a held load on one rotor's shaft at a command of 0.405 passes 0.810 N·m
@@ -139,12 +139,31 @@ A shaft MAY still break on a hard wall hit until the wall's own law lets the hub
 - **WHEN** the hard hit on masonry is flown on 12 seeds
 - **THEN** no prop is lost to a pass of under 0.68 N·s, the least blow that breaks the shaft. On model 136 stubs' passes of 0.04 to 0.07 N·s lose them, which is the known-wrong
 
+### Requirement: The blade sheet is the prop as measured
+`drone.json`'s blade sheet SHALL be the flown prop's blade as `docs/reviews/prop-root-sheet.md` measures it, hub to tip: at each of its stations the reference's chord and pitch, and its thickness closed by the published 23.3 g with the blades' roots between the hub's rim and the first span counted. The fill the mass leaves open SHALL be carried as a value and a bound, and no draw. The flapping's and the damaged rotor's elements SHALL read the sheet's own angles, their zero-lift angle and profile drag fitted to the tabled static thrust and torque, which do not move. The published pitch SHALL name the prop and set no section (`tools/flightbench/handcalc/blade_sheet3.py`; `docs/reviews/w27-pitch.md` sections 1 to 3).
+
+#### Scenario: The sheet is held to its measurement
+- **WHEN** `blade_sheet3.py --check` reads `drone.json`
+- **THEN** its chord and angle are the reference's at all 40 stations, its three blades, their roots and its hub weigh 23.30 g, and its elements give 18.97 N and κ 0.01787 m at 9,000 rpm. The measured root joined to the old outer blade, a mass not closed, the old fit, and a chord shifted one station each fail, which are the known-wrongs
+
+#### Scenario: The flapping reads the sheet's angles
+- **WHEN** the flapping is built from `drone.json`
+- **THEN** its 19 stations carry the sheet's chord and its angles less −3.16° of zero lift. The published 5 inches' helix, which every model before flew, stands 34° steeper at the root station and 2.9° flatter at 75 mm, which is the known-wrong; the log's header says which flew
+
+#### Scenario: The sheet alone moves the goldens
+- **WHEN** each golden is flown with model 126's blade and the flapping on its helix, and with `drone.json`'s
+- **THEN** the first is the line's own run before the sheet, bit for bit, and the second parts from it where the rotors first turn
+
+#### Scenario: The hover and the lift-off stay the pilot's
+- **WHEN** the lift-off is flown at 1, 2 and 3 kg of cargo on the player default's curve
+- **THEN** the OSD reads 23, 27 and 32, as before the sheet
+
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
 
 #### Scenario: A short load bends only its reach
 - **WHEN** 100 N acts edgewise at 0.90 R for 30 µs, and for 1 ms
-- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.94, 4.25 and 3.57 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On every model to 132 each load is steady, which is the known-wrong
+- **THEN** the stations 31, 51 and 100 mm inboard are bent with 2.75, 3.87 and 3.81 N·m, and with the steady 3.1, 5.1 and 10.0 N·m. On every model to 132 each load is steady, which is the known-wrong
 
 #### Scenario: The strength at the strike's rate
 - **WHEN** a load lasts 5 µs, 30 µs, 1 ms, and is held
@@ -155,19 +174,19 @@ A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swep
 
 #### Scenario: A field's stone nicks the edge
 - **WHEN** a 3.5 mm stone is met at 5,315 rpm at 0.989, 0.966, 0.921 and 0.876 R
-- **THEN** the blade is whole, its apex at 0.98 of its mean strength, with nicks of 0.030, 0.080, 0.079 and 0.067 mm. At 7,768 rpm the first chips the apex at 125.6 mm. On the groove's model the last three break the blade at 17.0, 34.1 and 39.8 mm; on model 133 the first chips the apex at 5,315 rpm and the nicks are 0.44, 0.22, 0.13 and 0.09 mm, which are the known-wrongs
+- **THEN** the blade is whole, its tip at 0.54 of its mean strength, with nicks of 0.098, 0.105, 0.091 and 0.081 mm; at 7,768 rpm it is whole still, its tip at 0.71. On the groove's model the last three break the blade at 17.0, 17.0 and 19.8 mm, and on model 133 the nicks are 0.21, 0.16, 0.13 and 0.11 mm, which are the known-wrongs. (To model 137 the first chipped a pointed apex the prop does not have.)
 
 #### Scenario: A track's stone nicks a grinding blade and breaks a fast one where it hits
 - **WHEN** an 11 mm stone is met at 0.944, 0.921 and 0.876 R, at 5,315 rpm and at 7,768 rpm
-- **THEN** at 5,315 rpm the blade holds at 0.83, 0.83 and 0.80 of its mean strength with nicks of 0.05 to 0.09 mm, and at 7,768 rpm it breaks at 117.0, 114.1 and 108.4 mm. The least speed that breaks it at 118 mm is 79.0 m/s, and to 7,768 rpm no hit breaks it more than 9.6 mm inboard. On model 133 it breaks at both speeds, at half of the least speed, and up to 63.5 mm inboard, which is the known-wrong
+- **THEN** at 5,315 rpm the blade holds at 0.89, 0.89 and 0.82 of its mean strength with nicks of 0.12 to 0.14 mm, and at 7,768 rpm it breaks at 117.0, 114.1 and 105.6 mm. The least speed that breaks it at 118 mm is 74.0 m/s, and to 7,768 rpm no hit breaks it more than 12.7 mm inboard. On model 133 it breaks at both speeds, at half of the least speed, and up to 58.5 mm inboard, which is the known-wrong
 
 #### Scenario: A slow stone breaks nothing
-- **WHEN** an 11 mm stone bounces off a mid-span section, 45 to 65 mm from the hub, at 21.6 m/s
-- **THEN** it bends the blade to 0.30–0.35 of its mean strength. On model 133 it breaks it 11 to 15 mm inboard, which is the known-wrong
+- **WHEN** an 11 mm stone is met by a mid-span section, 45 to 65 mm from the hub, at 21.6 m/s
+- **THEN** it bends the blade to 0.27–0.29 of its mean strength. On model 133 it bends it to as much as 0.36, and it broke the blade of the sheet before 11 to 15 mm inboard, which is the known-wrong
 
 #### Scenario: A grind outlives a field's stones
 - **WHEN** a rotor at the hover's duty mills dry crust, and meadow sod, 20 mm deep at 0.1 m/s with the table's stones in
-- **THEN** it turns 5,116 rpm on 55.0 A, and 5,497 rpm on 50.7 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
+- **THEN** it turns 4,476 rpm on 62.1 A, and 4,919 rpm on 57.1 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
 
 ### Requirement: A wall met edge-on cuts the blades back
 A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush. A blade whose bite is within its own shortening under the face's force, or whose fold the push has not the work to snap, SHALL ride over the face whole for the push's friction. A fold and a break SHALL cost the rotor the fracture's work and the rub of the face's push until the blade lets go, at most the bending energy that winds the blade up to its strength (the note's section 3).
@@ -176,19 +195,19 @@ The drone SHALL get from such a pass only what it took from the rotor: its drag 
 
 #### Scenario: A near-level drone into masonry at 10 m/s
 - **WHEN** the edge-on passes of `--strike-one wall 10 1` are flown
-- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm leave tips at 105.6, 34.1, 31.3 and 17.0 mm for 3.53, 4.26, 3.24 and 2.27 J. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
+- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm leave tips at 102.7, 14.1, 14.1 and 14.1 mm for 5.68, 4.42, 3.19 and 2.26 J. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
 
 #### Scenario: A blade bends over a face only within its flap
 - **WHEN** a face stands 0.05, 0.07, 0.20, 0.50 and 1 of sin β to the disc at 7,768 rpm
-- **THEN** the blade bends over it to 1.0, 1.4, 4.1, 10.2 and 20.4 mm of bite and no further
+- **THEN** the blade bends over it to 1.7, 2.3, 6.7, 16.6 and 33.3 mm of bite and no further
 
 #### Scenario: A graze folds the tips and the rotor turns on
 - **WHEN** the rim is 3, 5, 8 and 13 mm into masonry at 4,516 rpm
-- **THEN** the pass leaves the tip at 111.3, 108.4, 99.9 and 91.3 mm and the rotor at 94, 94, 86 and 72 % of its speed. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
+- **THEN** the pass leaves the tip at 108.4, 105.6, 99.9 and 91.3 mm and the rotor at 83, 83, 77 and 68 % of its speed. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
 
 #### Scenario: A shallow bite is ridden over
-- **WHEN** a whole blade is 0.3, 1 and 2 mm into masonry at sin β 0.01 and 4,516 rpm, and one cut at 115.6 mm is 0.3 mm in
-- **THEN** each passes whole, for 0.77, 1.12, 1.36 and 3.24 J, and the rotor keeps 96, 94, 92 and 80 % of its speed. On model 135 each is chipped, which is the known-wrong
+- **WHEN** a whole blade is 0.4, 0.5 and 0.6 mm into masonry at sin β 0.01 and 4,516 rpm, and one cut at 115.6 mm is 0.3 mm in
+- **THEN** each passes whole, for 3.38, 4.45, 5.48 and 3.09 J, and the rotor keeps 79, 71, 62 and 81 % of its speed; 1 mm in, the whole blade folds to 114.1 mm. On model 135 each is chipped, which is the known-wrong
 
 #### Scenario: A face inside the blade's root pushes by the root's lever
 - **WHEN** a blade meets a hard face 0.09 mm from the rotor's axis, and one the hub is 4 mm in
@@ -237,11 +256,11 @@ The force along a resting blade's span SHALL be held to its column's load, the E
 
 #### Scenario: A whole blade pressed end-on on a rigid face
 - **WHEN** a stopped, whole blade is pressed end-on on asphalt
-- **THEN** it carries 31.2 N, loses its apex to 124.1 mm, then carries 60.6 N, and breaks at 122.7 mm once driven 10.9 mm further. On model 126 the span is rigid, which is the known-wrong
+- **THEN** it carries 30.2 N on its tip, and breaks at 94.1 mm once driven 68.7 mm further. On model 126 the span is rigid, which is the known-wrong
 
 #### Scenario: A blade end-on into dry soil
 - **WHEN** a stopped blade is driven end-on into dry crust at 2.5 m/s with 1 kg behind it
-- **THEN** it stops inside 72 mm, whole
+- **THEN** it stops inside 74.5 mm, whole
 
 ### Requirement: A flight may begin with its rotors turning
 A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the stationary state of a drone that has held a throttle stick for long (design 14). The controller SHALL be armed with its throttle's path settled at the stick and its I terms at the trim, each ESC SHALL be in its run at the mixer's duty, each rotor SHALL turn at the speed its duty holds, and the frame's modes SHALL rest under the thrust. With no stick given it SHALL be the hover's, found so that the rotors as drawn carry the weight with no moment about the centre of mass. The start SHALL be a function of the setup alone, never of how it was found, and the header SHALL record it in an entry of its own, so that the flight replays bit for bit whatever its start velocity and body rate; a flight begun at rest SHALL keep its header's bytes and every bit of its run, and the start SHALL take a model number of its own so that a build without it refuses such a log. What the start leaves out SHALL be named with its size (design 14): the wind, the loads of the start's own velocity but the thrusts' moments, a tilt, a surface within 0.6 m, the packs' settling and the motors' heat. An ESC armed on a turning rotor without the start's word SHALL do its whole start.
