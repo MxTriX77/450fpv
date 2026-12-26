@@ -107,7 +107,7 @@ namespace Fpv450.Sim.Tests
                     {
                         c.That(p.LoadTime, Is.EqualTo(l.Time).Within(1e-9).Percent, kind + ": the load's time, s");
                         c.That(p.Margin, Is.EqualTo(share).Within(1e-9).Percent, kind + ": the share of the strength");
-                        if (!p.Jammed) c.That(p.Mode == StrikeMode.Break ? p.Station : -1, Is.EqualTo(at), kind + ": the station that breaks");
+                        if (!p.Jammed && !(at < 0 && p.Growth > 4)) c.That(p.Mode == StrikeMode.Break ? p.Station : -1, Is.EqualTo(at), kind + ": the station that breaks"); // a fold snaps one that holds
                         if (l.Force > 0) c.That(p.PeakForce, Is.EqualTo(l.Force).Within(1e-9).Percent, kind + ": the crush at the rate's strength, N");
                         if (l.Work > 0 && p.Mode == StrikeMode.Crush && !p.Jammed) c.That(p.Work, Is.EqualTo(l.Work).Within(1e-9).Percent, kind + ": the work at the rate's strength, J");
                     });
@@ -372,9 +372,9 @@ namespace Fpv450.Sim.Tests
                 switch (kind)
                 {
                     case "crush": rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, level, 0.001, face.Y); break;
-                    case "slap": // pitched 20° and 1 mm in; then nearly edge-on and 8 mm in within two steps, where the slap crushes the tip
-                        rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, seed == 1 ? pitched : StrikeScenarios.Heading(0, 4 * StrikeScenarios.DegToRad),
-                            seed == 1 ? 0.001 : 0.008, face.Y, speed: seed == 1 ? 0.3 : 5);
+                    case "slap": // pitched 20° and 1 mm in; then 1.1° and 0.3 mm in within two steps, inside its flap (WallTests), where the slap crushes the tip
+                        rig = Drive(spec, reach, StrikeScenarios.One(StrikeScenarios.Box("steel", middle, half)), face, South, seed == 1 ? pitched : StrikeScenarios.Heading(0, 1.1 * StrikeScenarios.DegToRad),
+                            seed == 1 ? 0.001 : 0.0003, face.Y, speed: seed == 1 ? 0.3 : 5);
                         break;
                     case "twig": rig = Crown(spec, reach); break;
                     case "stone": // odd seeds 4 mm in; even ones 20 mm in within two steps, where a stone's push is shorter than the wider section's crossing
@@ -465,14 +465,26 @@ namespace Fpv450.Sim.Tests
             {
                 case "crush":
                 {
-                    // α/ω; the face's force σ_c·φ·A at the meeting radius, its friction edgewise (the disc is level: nothing flatwise).
-                    double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius));
-                    double mu = Array.Find(ContactScenarios.RepositoryMaterials(out _), m => m.Name == "steel").KineticFriction;
-                    // Its work: that strength over the blade's volume past the face, and the friction over the tip's slide r_tip·α.
-                    double volume = 0;
+                    // α/ω; the face's force σ_c·φ·A at the meeting radius, its friction edgewise (the disc is level: nothing flatwise); both to
+                    // the share √(4/G) of the pass where that push has folded the blade (WallTests, from the pass's own growth G).
+                    // A bite the blade can take in its own length raises no more than shortens it so, bite/(Σ dx/EA).
+                    double t = Math.Acos(p.Radius / tip) / p.SpeedBefore, f = crush * Phi(t) * Area(At(p.Radius)), share = p.Growth > 4 ? Math.Sqrt(4 / p.Growth) : 1, give = 0;
                     for (int k = 0; k < b.Stations.Length; k++)
-                        volume += Area(k) * Math.Max(0, Math.Min((b.Stations[k] + 0.5 * b.Span) * R, tip) - Math.Max((b.Stations[k] - 0.5 * b.Span) * R, p.Radius));
-                    return new Load { Edge = mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f, Work = crush * Phi(t) * volume + mu * f * tip * Math.Acos(p.Radius / tip) };
+                        give += Math.Max(0, Math.Min((b.Stations[k] + 0.5 * b.Span) * R, p.Radius) - (b.Stations[k] - 0.5 * b.Span) * R) / (b.FlexuralModulus * Area(k));
+                    f = Math.Min(f, (tip - p.Radius) / give);
+                    (t, f) = (t * share, f * share);
+                    double mu = Array.Find(ContactScenarios.RepositoryMaterials(out _), m => m.Name == "steel").KineticFriction;
+                    // Its work: that strength over the blade's volume past the face, and the friction on the section under crush as the face
+                    // runs from the tip to the meeting radius (w27-pilot-flight 1.9c), A·r·Δφ a station.
+                    double volume = 0, rub = 0;
+                    for (int k = 0; k < b.Stations.Length; k++)
+                    {
+                        double lo = Math.Max((b.Stations[k] - 0.5 * b.Span) * R, p.Radius), hi = Math.Min((b.Stations[k] + 0.5 * b.Span) * R, tip);
+                        if (!(hi > lo)) continue;
+                        volume += Area(k) * (hi - lo);
+                        rub += Area(k) * 0.5 * (lo + hi) * (Math.Acos(p.Radius / hi) - Math.Acos(p.Radius / lo));
+                    }
+                    return new Load { Edge = mu * f, At = p.Radius, From = p.Radius, Time = t, Force = f, Work = crush * Phi(t) * (volume + mu * rub) };
                 }
                 case "slap":
                 {

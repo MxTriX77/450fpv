@@ -224,6 +224,8 @@ namespace Fpv450.Sim.Log
             "GapDust", "DustShare", "VentPassage", "MouthShare",
             // w27-pilot-flight 1.9a, in its own entry (TagStrikeReach)
             "StrikeReach", "BladePoisson", "RateSlope", "RateCap",
+            // w27-pilot-flight 1.9c, in its own entry (TagWall)
+            "StrikeLever", "WallFold", "FoldGrowth",
             // w27-pilot-flight 1.10c, in its own entry (TagShaftBlow)
             "ShaftBlow",
         };
@@ -506,6 +508,8 @@ namespace Fpv450.Sim.Log
         const ushort TagGroove = 51;
 
         const ushort TagStrikeReach = 52;
+        // w27-pilot-flight 1.9c: what a wall gives and takes in a blade's pass.
+        const ushort TagWall = 53;
         // w27-pilot-flight 1.10c: a blade's pass is a blow on the hub, not a load held on it.
         const ushort TagShaftBlow = 59;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
@@ -1963,8 +1967,18 @@ namespace Fpv450.Sim.Log
                 e.Write(Contacts.RateSlope);
                 e.Write(Contacts.RateCap);
             });
+            // What a hard face past a blade's tip does to it and gives the drone since w27-pilot-flight 1.9c, an entry of its own (no format
+            // change): the lever's switch, the wall's, and the growth that folds a blade. A log without it flew model 135's strikes.
+            Entry(w, TagWall, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts == null) return;
+                e.Write(Contacts.StrikeLever);
+                e.Write(Contacts.WallFold);
+                e.Write(Contacts.FoldGrowth);
+            });
             // A blade's pass is a blow on the hub since w27-pilot-flight 1.10c, an entry of its own (no format change): the switch; the
-            // law's numbers are the motors' internals and the blade's sheet, recorded above. A log without it flew model 135's loads.
+            // law's numbers are the motors' internals and the blade's sheet, recorded above. A log without it flew model 136's loads.
             Entry(w, TagShaftBlow, e =>
             {
                 e.Write(Contacts != null);
@@ -2029,7 +2043,7 @@ namespace Fpv450.Sim.Log
 
         void Parse(BinaryReader r, uint length)
         {
-            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false;
+            bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false, sawWall = false;
             bool sawStemsHeld = false, sawShaftBlow = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
@@ -2342,6 +2356,20 @@ namespace Fpv450.Sim.Log
                                 Contacts.BladePoisson = poisson;
                                 Contacts.RateSlope = slope;
                                 Contacts.RateCap = cap;
+                            }
+                        }
+                        break;
+                    case TagWall:
+                        sawWall = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool strikeLever = r.ReadBoolean(), wallFold = r.ReadBoolean();
+                            double foldGrowth = r.ReadDouble();
+                            if (Contacts != null)
+                            {
+                                Contacts.StrikeLever = strikeLever;
+                                Contacts.WallFold = wallFold;
+                                Contacts.FoldGrowth = foldGrowth;
                             }
                         }
                         break;
@@ -2871,6 +2899,9 @@ namespace Fpv450.Sim.Log
             if (!sawGapDust && Contacts != null) Contacts.GapDust = false;
             // Before w27-pilot-flight 1.9a (model 133) a strike's load bent its blade steadily to the root, at the static strength.
             if (!sawStrikeReach && Contacts != null) Contacts.StrikeReach = false;
+            // Before w27-pilot-flight 1.9c a hard face's impulse was taken over the meeting's own radius, wherever that lay, and a blade
+            // flapped over a face however far that swung it.
+            if (!sawWall && Contacts != null) Contacts.StrikeLever = Contacts.WallFold = false;
             // Before w27-pilot-flight 1.10c the shafts and the bearings read a pass's force as if it were held.
             if (!sawShaftBlow && Contacts != null) Contacts.ShaftBlow = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.

@@ -1376,13 +1376,23 @@ namespace Fpv450.Sim.Log
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
         ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
         ///    134 did.
-        /// 138: a blade's pass is a blow on the hub, not a load held on it (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md, on 135; 136
-        ///    and 137 are the wall's and the entry's). The hub rocks on its shaft in 0.70 ms, so a pass of 5–500 µs loads the shaft
+        /// 136: a wall folds, breaks or crushes back a blade it stops, and pushes the drone by what that took from the rotor (w27-pilot-flight
+        ///    1.9c, docs/reviews/w27-strikes.md section 3, on 135). A blade flaps over a hard face past its tip only while its tip's force is
+        ///    under the one that breaks a station flatwise; past that the face's push along it grows its bow by e^G over the pass and
+        ///    folds it past G 4, it breaks where the face's force passes a section's strength, it rides over a bite too shallow for
+        ///    either, or it is crushed back with its friction paid on the section under crush. To 135 it flapped however far that swung
+        ///    it, and a wall met edge-on chipped a station off a pass. The face's drag is the rotor's lost momentum over the radius its
+        ///    force acts at, never inside the blade's root, its push at most the one whose friction is that momentum, and the drone gets no moment about the
+        ///    rotor's axis: to 135 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
+        ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 135 bit for bit.
+        ///    A flight whose blades meet no hard face past their tips steps as 135 did.
+        /// 138: a blade's pass is a blow on the hub, not a load held on it (w27-pilot-flight 1.10c, docs/reviews/w27-shaft.md, on 136;
+        ///    137 is the entry's). The hub rocks on its shaft in 0.70 ms, so a pass of 5–500 µs loads the shaft
         ///    and the bearings by its impulse: the shaft's peak moment is the hub's response to a half-sine pulse of it
-        ///    (Contact.MotorShaft.Response), and past the yield the hinge takes the blow's work. To 135 a pass's mean force was read as
+        ///    (Contact.MotorShaft.Response), and past the yield the hinge takes the blow's work. To 136 a pass's mean force was read as
         ///    held, so 0.06 N·s in 10 µs broke a shaft that takes 0.10 N·s to bend and 0.68 to break. No record changes; the switch is
-        ///    in the header's entry 59, and ContactSpec.ShaftBlow false flies 135 bit for bit. A flight whose blades strike nothing
-        ///    steps as 135 did.
+        ///    in the header's entry 59, and ContactSpec.ShaftBlow false flies 136 bit for bit. A flight whose blades strike nothing
+        ///    steps as 136 did.
         /// </summary>
         public const int ModelVersion = 138;
 

@@ -170,11 +170,13 @@ A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swep
 - **THEN** it turns 5,116 rpm on 55.0 A, and 5,497 rpm on 50.7 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
 
 ### Requirement: A wall met edge-on cuts the blades back
-A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush (the note's section 3).
+A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush. A blade whose bite is within its own shortening under the face's force, or whose fold the push has not the work to snap, SHALL ride over the face whole for the push's friction. A fold and a break SHALL cost the rotor the fracture's work and the rub of the face's push until the blade lets go, at most the bending energy that winds the blade up to its strength (the note's section 3).
+
+The drone SHALL get from such a pass only what it took from the rotor: its drag the rotor's lost momentum over the radius the face's force acts at, never inside the blade's root, its push one whose friction there is at most that momentum, and no moment about the rotor's axis.
 
 #### Scenario: A near-level drone into masonry at 10 m/s
 - **WHEN** the edge-on passes of `--strike-one wall 10 1` are flown
-- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm leave tips at 105.6, 34.1, 31.3 and 17.0 mm for under 1 J a pass. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
+- **THEN** no pass leaves a tip more than 2.86 mm past the face, and by hand the faces at 119.9, 91.7, 64.3 and 38.6 mm leave tips at 105.6, 34.1, 31.3 and 17.0 mm for 3.53, 4.26, 3.24 and 2.27 J. On model 126 the tips stay at 122.7–125.6 mm, which is the known-wrong
 
 #### Scenario: A blade bends over a face only within its flap
 - **WHEN** a face stands 0.05, 0.07, 0.20, 0.50 and 1 of sin β to the disc at 7,768 rpm
@@ -182,7 +184,19 @@ A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/s
 
 #### Scenario: A graze folds the tips and the rotor turns on
 - **WHEN** the rim is 3, 5, 8 and 13 mm into masonry at 4,516 rpm
-- **THEN** the pass leaves the tip at 111.3, 108.4, 99.9 and 91.3 mm and the rotor at 97 % of its speed or more. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
+- **THEN** the pass leaves the tip at 111.3, 108.4, 99.9 and 91.3 mm and the rotor at 94, 94, 86 and 72 % of its speed. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
+
+#### Scenario: A shallow bite is ridden over
+- **WHEN** a whole blade is 0.3, 1 and 2 mm into masonry at sin β 0.01 and 4,516 rpm, and one cut at 115.6 mm is 0.3 mm in
+- **THEN** each passes whole, for 0.77, 1.12, 1.36 and 3.24 J, and the rotor keeps 96, 94, 92 and 80 % of its speed. On model 135 each is chipped, which is the known-wrong
+
+#### Scenario: A face inside the blade's root pushes by the root's lever
+- **WHEN** a blade meets a hard face 0.09 mm from the rotor's axis, and one the hub is 4 mm in
+- **THEN** the drag times 12.7 mm, and the push's friction times 12.7 mm, are at most what the rotor lost, and the drone turns about the rotor's axis by nothing. On model 135 the first gives the drone tens to hundreds of N·s, which is the known-wrong
+
+#### Scenario: A hard hit cuts the leading rotor back to the wall
+- **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, on 23 seeds
+- **THEN** no pass leaves a front-left blade past the face by more than 2.86 mm or takes over 7 J, and the wall does not stop that rotor while a blade is longer than 25 mm. On model 135 it stops on its second pass, its blades whole, which is the known-wrong
 
 ### Requirement: A stopped rotor is caught or lost by its ESC's zero-cross wait
 In run mode the ESC SHALL fly its firmware's period register: updated at each commutation by the firmware's averaging, read once a revolution for the limit by speed, and the run lost when a zero cross is later than 37.5° of the register's time plus Comm_Period4x_H × 0.512 ms, or when the register passes the minimum speed. The zero crosses SHALL sit at fixed angles of the rotor, placed by `motor.pole_clocking`, drawn once a motor within one sector (the note's section 5).
@@ -204,8 +218,8 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **THEN** stopped once it is caught from the same share of positions as above; held back each step it is lost within its wait, and no zero cross it never reached moves its register
 
 #### Scenario: A hard hit on a wall
-- **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal, its front-left rotor stopped again and again, on 23 seeds
-- **THEN** at most 10 of the flights crash on the ESC's clock, and a flight whose jam is caught replays bit for bit. On model 128 all 23 crash, which is the known-wrong
+- **WHEN** a drone falls side-on into a masonry wall at about 1.2 m/s along its normal and its rotors jam on their stubs and on what they fall on, on 100 seeds
+- **THEN** on the ESC's clock over 5 % of the jams of a running motor keep its run 20 ms on, at least three times the share on model 128's rules, which is the known-wrong, and a flight whose jam is caught replays bit for bit
 
 #### Scenario: The clocking is drawn once and logged
 - **WHEN** a flight starts

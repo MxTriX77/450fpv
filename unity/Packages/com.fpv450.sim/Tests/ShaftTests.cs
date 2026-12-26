@@ -172,7 +172,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // w27-pilot-flight 1.10c, "A short blow on the hub". Every literal below is printed by tools/flightbench/handcalc/w27_shaft.py. The
-        // known-wrong, model 135's (ContactSpec.ShaftBlow off), reads a pass's mean force as a load held on the hub.
+        // known-wrong, model 136's (ContactSpec.ShaftBlow off), reads a pass's mean force as a load held on the hub.
         static FlightCore Rig(bool blow = true)
         {
             FlightSetup s = ShaftScenarios.Setup(Spec, 1);
@@ -246,7 +246,7 @@ namespace Fpv450.Sim.Tests
         // The least blow that bends the shaft and that breaks it. In 10 µs, an impulse to the hub: 0.10216 N·s bends it; past that the
         // hinge takes the blow's work, so half way to the break it turns 0.115340 rad (its elastic peak read as a held load would turn it 0.726),
         // the same blow again turns the hardened hinge on to 0.196135, and it breaks from 0.68168. Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
-        // impulse that breaks it held (0.87891, model 135's), so a stop of 2.3 N·s breaks it as it did.
+        // impulse that breaks it held (0.87891, model 136's), so a stop of 2.3 N·s breaks it as it did.
         [TestCase(10e-6, 0.10216, 0.68168)]
         [TestCase(450e-6, 0.15298, 0.71213)]
         public void ABlowBendsAndBreaksTheShaftByItsImpulse(double time, double bends, double breaks)
@@ -268,7 +268,7 @@ namespace Fpv450.Sim.Tests
             }
             else
             {
-                Assert.That(Hit(0.999 * 0.87891, false).Broken, Is.False, "model 135's break");
+                Assert.That(Hit(0.999 * 0.87891, false).Broken, Is.False, "model 136's break");
                 Assert.That(Hit(1.001 * 0.87891, false).Broken, Is.True);
                 Assert.That(Hit(2.3).Broken && Hit(2.3, false).Broken, Is.True, "a rotor stopped dead breaks it on both");
             }
@@ -292,13 +292,13 @@ namespace Fpv450.Sim.Tests
             Assert.That(Moment(stub.Contacts.Shafts), Is.EqualTo(18.6773).Within(1e-3), "the drag that stops a rotor passes its hub");
         }
 
-        // "A brinelled bearing", flown: the lead prop grazes a steel face 4 mm deep (StrikeTests' graze, deeper): each crush's force at the
-        // hub (its impulse over α/ω, at most σ_c·A(r_m), and along the span at most the blade's column, its centrifugal tension at the
-        // root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3 times it, past C0r. Letter T's blade ends in a
-        // point (w27-pilot-flight 1.3d): 1 mm in, the face met on model 124's 8.3 mm tip chord, it holds 1.15 mm² of nylon, 129 N, and
-        // the bearing's 301 N is C0r itself (276 N) before the face's friction; 4 mm in it holds 4.2 mm², 471 N, past the bearing's
-        // 118 N by four times (by hand, the sheet's stations 39 and 38, σ_c 112 MPa). Every dent logged is 1e-4·D_w·(R/C0r)² of its load
-        // within 1e-9; with the shafts off (the known-wrong: rigid bearings, model 63) none is.
+        // "A brinelled bearing", flown: the lead prop driven at 2 m/s until its rim is 4 mm into a steel face (StrikeTests' graze, deeper and
+        // faster): each pass's force at the hub (what the face's push had risen to as it folded the blade, and along the span at most the
+        // blade's column, its centrifugal tension at the root and its Euler load, MotorShaft.ColumnLoad) loads the upper bearing with 2.3
+        // times it, past C0r. Letter T's blade ends in a point (w27-pilot-flight 1.3d): 4 mm in it holds 4.2 mm², 471 N, and folds at half
+        // of that and more (1.9c), past the bearing's 118 N twice. Drifting in at 0.3 m/s it folds on its last 1.15 mm², under 118 N, and
+        // its bearing keeps whole. Every dent logged is 1e-4·D_w·(R/C0r)² of its load within 1e-9; with the shafts off (the known-wrong:
+        // rigid bearings, model 63) none is.
         [Test]
         public void AGrazeBrinellsTheBearings()
         {
@@ -344,7 +344,7 @@ namespace Fpv450.Sim.Tests
             setup.Contacts.MotorShaft = shafts;
             var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
             rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
-            int steps = (int)Math.Ceiling(0.01 / 0.3 * 1000);
+            const int steps = 5;
             Double3 v = (at - start) * (1000.0 / steps);
             for (int k = 1; k <= steps; k++) rig.Step(start + (at - start) * (k / (double)steps), v);
             rig.Hold(at, 300);
