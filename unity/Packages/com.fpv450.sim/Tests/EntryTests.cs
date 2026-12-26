@@ -62,6 +62,9 @@ namespace Fpv450.Sim.Tests
             /// <summary>The passes' soil and the grid's own, m³; the soil's law on it, what the rotor paid and what the body did, J.</summary>
             public double Volume, Reference, Law, Rotor, Body;
 
+            /// <summary>The most a rotor paid for a step over the soil's push on its blade's own front, h·L, along the blade's way (1 on it).</summary>
+            public double Front;
+
             /// <summary>The push on the blades in the last step the rotor turned, its speed after it, and the blades' load in the first at rest, and
             /// what of it is there with the drone still: a spring's.</summary>
             public double LastPush, LastSpeed, FirstRest = double.NaN, Stored, Turned;
@@ -132,6 +135,9 @@ namespace Fpv450.Sim.Tests
                     if (r.Wade)
                     {
                         Wades++;
+                        double rc = (r.Point - Hub).Length(), mean = 0.5 * (r.SpeedBefore + r.SpeedAfter) * rc, u = mean + Double3.Dot(r.Body, r.Motion);
+                        double own = (20000 * PropStrikes.BearingFactor + 1450 * u * u) * _height[(int)((rc - _root) / _span)] * (_tip - r.Radius);
+                        if (r.Used > 0) Front = Math.Max(Front, r.Used / (own * mean * FlightCore.Dt));
                         Reference += Cut(Line(Azimuth(r.Blade) - turned), Line(Azimuth(r.Blade)));
                     }
                     else if (!r.Jammed)
@@ -202,6 +208,7 @@ namespace Fpv450.Sim.Tests
                 c.That(met.Sum(x => x.Volume), Is.EqualTo(met.Sum(x => x.Reference)).Within(5).Percent, "the soil they cut, m³");
                 c.That(met.Sum(x => x.Rotor + x.Body), Is.InRange(0.8 * met.Sum(x => x.Law), 1.02 * met.Sum(x => x.Law)), "who pays for it, J (what is short is the last step's, cut whole as the rotor stops in it)");
                 c.That(met.Min(x => x.Rotor), Is.GreaterThan(0), "the rotor pays in each");
+                c.That(met.Max(x => x.Front), Is.InRange(0.9, 1.01), "and for its blade's own front at the most, not for what the fall brings in end-on");
                 c.That(met.Max(x => x.Stored), Is.LessThan(0.01), "a force the blades come to rest with, N");
                 c.That(wrong.Max(x => x.Uncut), Is.GreaterThan(0.070), "the known-wrong's deepest, m");
                 c.That(wrong.Count(x => x.Uncut > 0.034), Is.GreaterThan(10), "and most of its phases past 34 mm");
