@@ -136,8 +136,8 @@ A shaft MAY still break on a hard wall hit until the wall's own law lets the hub
 - **THEN** the hub's peak response is 0.396, 0.943, 1.571, 1.732, 1.083 and 1.050 of its peak force's own, 4 times the ratio for a shorter pulse and 1 for a longer one
 
 #### Scenario: A hard wall hit
-- **WHEN** 100 hard hits on masonry are flown
-- **THEN** no prop is lost to a pass under the least breaking blow. On model 136 56 of the 85 flights that lose one lose the first to a pass that did not stop the rotor, 0.06 N·s in the median, which is the known-wrong
+- **WHEN** the hard hit on masonry is flown on 12 seeds
+- **THEN** no prop is lost to a pass of under 0.68 N·s, the least blow that breaks the shaft. On model 136 stubs' passes of 0.04 to 0.07 N·s lose them, which is the known-wrong
 
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.

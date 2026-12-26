@@ -248,7 +248,7 @@ namespace Fpv450.Sim.Tests
 
         // The least blow that bends the shaft and that breaks it. In 10 µs, an impulse to the hub: 0.10216 N·s bends it; past that the
         // hinge takes the blow's work, so half way to the break it turns 0.115340 rad (its elastic peak read as a held load would turn it 0.726),
-        // the same blow again turns the hardened hinge on to 0.196135, and it breaks from 0.68168. Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
+        // the same blow again turns the hardened hinge on to 0.196135, and it breaks from 0.68168 (held, model 136's, from 0.01953). Over 0.45 ms, a rotor stopped dead: from 0.15298 and 0.71213, the break at 0.810 of the
         // impulse that breaks it held (0.87891, model 136's), so a stop of 2.3 N·s breaks it as it did.
         [TestCase(10e-6, 0.10216, 0.68168)]
         [TestCase(450e-6, 0.15298, 0.71213)]
@@ -268,6 +268,8 @@ namespace Fpv450.Sim.Tests
             {
                 Assert.That(Hit((bends + breaks) / 2).Bend, Is.EqualTo(0.115340).Within(1e-4), "the hinge takes the blow's work");
                 Assert.That(Hit((bends + breaks) / 2, times: 2).Bend, Is.EqualTo(0.196135).Within(1e-4), "from where the last blow left it");
+                Assert.That(Hit(0.999 * 0.01953, false).Broken, Is.False, "model 136's break in 10 µs");
+                Assert.That(Hit(1.001 * 0.01953, false).Broken, Is.True, "a thirty-fifth of the blow's");
             }
             else
             {
@@ -325,7 +327,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A hard wall hit", on 12 of its seeds (StrikeScenarios.HardHit): a prop lost to a pass is lost to 0.68 N·s or more, the hand's least
-        // breaking blow (over 100 seeds the least is 1.16). The known-wrong loses props to stubs' passes of 0.04 to 0.1 N·s.
+        // breaking blow (over 100 seeds the least is 1.16). The known-wrong loses props to stubs' passes of 0.04 to 0.07 N·s.
         // A stub the wall stops dead still breaks its shaft, about 2.3 N·s, until the hub gives way to a wall (1.10d; w27-shaft.md section 6).
         [Test]
         public void NoPropIsLostToAShortPass()
