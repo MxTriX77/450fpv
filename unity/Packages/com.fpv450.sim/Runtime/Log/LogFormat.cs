@@ -1376,8 +1376,18 @@ namespace Fpv450.Sim.Log
         ///    one cut a grinding blade wherever it hit. No record changes; the switch is the header's contacts entry's last field, and
         ///    ContactSpec.StoneLaw false flies 134 bit for bit. A flight whose discs meet no stone and wear no station through steps as
         ///    134 did.
+        /// 136: a wall folds, breaks or crushes back a blade it stops, and pushes the drone by what that took from the rotor (w27-pilot-flight
+        ///    1.9c, docs/reviews/w27-strikes.md section 3, on 135). A blade flaps over a hard face past its tip only while its tip's force is
+        ///    under the one that breaks a station flatwise; past that the face's push along it grows its bow by e^G over the pass and
+        ///    folds it past G 4, it breaks where the face's force passes a section's strength, it rides over a bite too shallow for
+        ///    either, or it is crushed back with its friction paid on the section under crush. To 135 it flapped however far that swung
+        ///    it, and a wall met edge-on chipped a station off a pass. The face's drag is the rotor's lost momentum over the radius its
+        ///    force acts at, never inside the blade's root, its push at most the one whose friction is that momentum, and the drone gets no moment about the
+        ///    rotor's axis: to 135 a meeting 0.09 mm from the axis gave it 101.9 N·s from 0.67 J. No record changes (a fold is a break); the
+        ///    two switches and the growth are in the header's entry 53, and ContactSpec.StrikeLever and WallFold false fly 135 bit for bit.
+        ///    A flight whose blades meet no hard face past their tips steps as 135 did.
         /// </summary>
-        public const int ModelVersion = 135;
+        public const int ModelVersion = 136;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

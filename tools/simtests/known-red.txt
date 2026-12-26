@@ -129,15 +129,12 @@ Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfte
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
 # By w27-pilot-flight 1.10 that wall touch begins at its hover and is the touch its scenario asks (on the face at 0.08 m/s, a few passes,
 # no jam, so no ESC rule acts); begun at rest it passed 13 mm off the face and struck side-on at the next edge, which is the hard hit below.
-# Waiting for 1.9c (a wall cuts the blades back to its face instead of stopping the rotor): the hard hit, StrikeScenarios.HardHit, the graze's script
-# begun at rest in the air, so it falls and meets the wall side-on at 1.2 m/s along the normal. Its front-left rotor is stopped again and again
-# (three times on the first seed, 0x450F, each caught). 13 of 23 seeds fly on; on the others the ESC loses a rotor and the drone crashes. With
-# the ESC's clock off (EscFirmware.PeriodRegister) all 23 crash: that part is 1.9e's and green, EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit.
-# With 1.9a's reach (model 133) 10 of 23 fly on: the blades no longer snap far inboard, so they meet the masonry again and again (535 jams
-# for 269) until 1.9c folds them back to the face. That turns the two ESCs' comparison over, on the same 23 hits: 13 crash on the clock (10
-# at most expected) and 6 on 1.6a's rules (all 23 expected), where model 132 reads 10 and 23. Owner of both: 1.9c.
-Fpv450.Sim.Tests.StrikeTests.AHardHitOnAWallIsFlownOut
-Fpv450.Sim.Tests.EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit
+# w27-pilot-flight 1.9c (model 136, the wall): off the list, all three it owned.
+# - StrikeTests.AHardHitOnAWallIsFlownOut is AHardHitCutsTheLeadingRotorBackToTheWall now: H01_D's wall met side-on at 1.2 m/s cuts the
+#   front-left blades back pass by pass until they are stubs, and the drone goes down, on all 23 seeds. None flew on before either: the
+#   test counted the flights without a crash event, and those lay on the ground. Model 135's wall stopped the rotor on its second pass.
+# - EscCatchTests.TheClockCatchesWhatTheSpeedLosesOnAHardHit counts the jams that keep their run, on 100 hits: no crash turns on the ESC there.
+# - PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace: no edge-on pass at 10 m/s leaves a tip past the face.
 # Red by 1.9e's move of the start alone (the motors spin up some 45 ms later): FiberContactTests.ALineLaidOverBattensLiesOverThem wedges the line
 # once on model 117's air (0 allowed). It is the line's solver's, not the ESC's: on the test's other seeds 1-9 the flight already wedges on 5 of
 # 9 with the ESC's clock off (EscFirmware.PeriodRegister), as model 128 flies, and on 4 with it on; seed 4 lays a chord 25 mm deep in a batten both
@@ -183,10 +180,6 @@ Fpv450.Sim.Tests.SweepTests.TheBladesPassesAreTheRotorsWork_AnActiveLegDamperIsN
 # w27-pilot-flight 1.7 (model 118, design B): off the list, PropDamageTests.ARootBreakLoadsTheBearings (red on 116 and 117: 299 N
 # pulled, 0 motor events in 1 s). The rotor's own unbalance now loads MotorShaft's bearings, so the root break brinells both in its
 # first step; ContactSpec.BearingPull off, the known-wrong the test flies beside it, still logs none.
-# Red, owner 1.9c: at 10 m/s into masonry all 10 edge-on passes (sin β under 0.2; 0.062-0.070 in the first 8) leave the tip past the face: tips
-# 122.7-125.6 mm in the first 8 where the face met them at 37.6-118.8 mm (none past it by more than a 2.86 mm station expected). The reach
-# (1.9a) moves none of it: a slap's peak is the tip's crush, as strong at its rate as the section it bends.
-Fpv450.Sim.Tests.PropDamageTests.AWallCutsTheLeadingBladesBackToItsFace
 # w27-gusts (the drone's response to gusts, the pilot's P53 and P31; docs/reviews/w27-gusts.md): two laws the wind field lacked;
 # design 2 (the intermittency, model 119) is built and off this list, design 1 is deferred. Model 116, 4 seeds x 600 s at 3 m in Severe:
 # the along-wind integral time reads 0.453 of L(z)/U(z) (0.415-1.142 s against 1.309-2.079 s; band 0.75-1.25): the field carries

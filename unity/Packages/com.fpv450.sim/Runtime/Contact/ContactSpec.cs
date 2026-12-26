@@ -391,6 +391,28 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public bool StoneLaw = true;
 
+        /// <summary>
+        /// A hard face past a blade's tip pushes the drone by what the pass takes from the rotor (w27-pilot-flight 1.9c, PropStrikes.Pass):
+        /// the rotor's lost momentum over the radius the face's force acts at (where it meets a blade it stops, never inside the blade's
+        /// root; the tip of one that slides over it), a push along the face's normal whose friction there is at most that momentum, and
+        /// nothing about the rotor's axis, which its bearing cannot pass. On for every flight; off only for the known-wrong and the kept
+        /// audits against model 135, where a meeting 0.09 mm from the axis took 0.67 J's momentum over that lever: 101.87 N·s into the
+        /// drone. The header records it in the wall's entry (tag 53); a log without it flew model 135's.
+        /// </summary>
+        public bool StrikeLever = true;
+
+        /// <summary>
+        /// A wall stops a blade that cannot flap over it, and folds, breaks or crushes it back, or lets a shallow bite slide by (w27-pilot-flight
+        /// 1.9c, docs/reviews/w27-strikes.md sections 3.2 and 3.3, PropStrikes.Pass). On for every flight; off only for the known-wrong and the kept audits
+        /// against model 135, where a blade flapped over a face however far that swung it, so a wall met edge-on chipped a station off
+        /// its tip a pass, and a blade crushed back paid the face's whole friction over the tip's whole arc. In the header's wall entry.
+        /// </summary>
+        public bool WallFold = true;
+
+        /// <summary>The growth G past which a blade pushed end-on folds, its first bow e^G times larger (pulse buckling: Lindberg and Florence
+        /// 1987): 4, 55 times (assumed; a blade flown by hand into the wall loses as much momentum as this gives, w27-strikes 3.3).</summary>
+        public double FoldGrowth = 4;
+
         /// <summary>A blade meets nothing inside its root, its first section's inner edge (model 64, PropStrikes.Pass): the disc
         /// there is the hub's and the motor bell's. false: a pass at any radius, model 63's (the kept audits; at the axis it took
         /// the rotor's lost momentum over a vanishing lever).</summary>
