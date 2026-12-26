@@ -145,7 +145,7 @@ A stone met by a pass SHALL sit at a radius drawn from `soil.stones` by the swep
 - **THEN** it turns 5,116 rpm on 55.0 A, and 5,497 rpm on 50.7 A, within 10 %, and no blade is shorter than 101.6 mm at 20 mm of sink. On the groove's model the first blade breaks 7 to 96 ms in, which is the known-wrong
 
 ### Requirement: A wall met edge-on cuts the blades back
-A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush. A fold and a break SHALL cost the rotor the fracture's work and the rub of the face's push until the blade lets go, at most the bending energy that winds the blade up to its strength (the note's section 3).
+A blade SHALL bend over a face only while the tip force its flap needs, k_f·p/sin β, is under the force that breaks a station flatwise. Past that the face SHALL stop it: its push along the span folds the blade once its growth passes `ContactSpec.FoldGrowth`, and the blade breaks where the face's force passes a station's strength or half a wave inside the face; a blade that does not fold is crushed back to the face, its friction paid on the section under crush. A blade whose bite is within its own shortening under the face's force, or whose fold the push has not the work to snap, SHALL ride over the face whole for the push's friction. A fold and a break SHALL cost the rotor the fracture's work and the rub of the face's push until the blade lets go, at most the bending energy that winds the blade up to its strength (the note's section 3).
 
 The drone SHALL get from such a pass only what it took from the rotor: its drag the rotor's lost momentum over the radius the face's force acts at, never inside the blade's root, its push one whose friction there is at most that momentum, and no moment about the rotor's axis.
 
@@ -160,6 +160,10 @@ The drone SHALL get from such a pass only what it took from the rotor: its drag 
 #### Scenario: A graze folds the tips and the rotor turns on
 - **WHEN** the rim is 3, 5, 8 and 13 mm into masonry at 4,516 rpm
 - **THEN** the pass leaves the tip at 111.3, 108.4, 99.9 and 91.3 mm and the rotor at 94, 94, 86 and 72 % of its speed. On model 126 the same graze asks up to 35.1 J of a rotor holding 6.9 J, which is the known-wrong
+
+#### Scenario: A shallow bite is ridden over
+- **WHEN** a whole blade is 0.3, 1 and 2 mm into masonry at sin β 0.01 and 4,516 rpm, and one cut at 115.6 mm is 0.3 mm in
+- **THEN** each passes whole, for 0.77, 1.12, 1.36 and 3.24 J, and the rotor keeps 96, 94, 92 and 80 % of its speed. On model 133 each is chipped, which is the known-wrong
 
 #### Scenario: A face inside the blade's root pushes by the root's lever
 - **WHEN** a blade meets a hard face 0.09 mm from the rotor's axis, and one the hub is 4 mm in
