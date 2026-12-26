@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
@@ -353,6 +354,9 @@ namespace Fpv450.Sim.Tests
         // The dust's law recorded and replayed headless (1.11a) on the flown ESC and the groove: the upturned drone on the dry track, its
         // rotors turning as a crash leaves them, at stick 0.6 for 8 s, the three shares raised until its gaps fill inside the flight (the
         // mouth's 40 since 1.9a's reach, model 133; at 20 the rear right gap is then 39 % full at the end). Every step replays bit for bit, the filling and the rub in it, and allocates nothing.
+        // On Bluejay 0.19.2's start (1.10f, model 140) the gaps that fill are the two low rotors', the left ones, and the two high rotors
+        // take no dust (0 % at the end, all four in their runs at 8,400 to 9,600 rpm); on 0.21's all four filled. So the count held is the
+        // flight's own: every gap full at the end logged once, and at least one of them.
         [Test]
         public void ADustyFlightReplaysBitForBitAndAllocatesNothing()
         {
@@ -367,7 +371,7 @@ namespace Fpv450.Sim.Tests
             header.SetDrone(spec, spec.Nominal);
             var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
             long allocated = 0;
-            int filled = 0;
+            int filled = 0, full = 0;
             double rub = 0;
             for (int k = 0; k < 8000; k++)
             {
@@ -381,14 +385,19 @@ namespace Fpv450.Sim.Tests
                 recorder.RecordStep(core.State, stick, core.Trace, core.Events);
             }
             recorder.Close();
+            for (int i = 0; i < 4; i++)
+                if (core.Contacts.Health.DirtVolume(i) >= core.Contacts.Health.GapCapacity(i)) full++;
             ContactScenarios.RepositoryMaterials(out ulong materials);
             ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("dirt_track"), spec.ContentHash, null,
                 SoilScenarios.Table().Hash, materialsHash: materials);
             TestContext.Out.WriteLine($"{filled} gaps full, the most rub {rub:F4} N·m; {allocated} B allocated in the last 7.9 s; replay: {replay.Outcome}, {replay.Steps} steps; {replay.Message}");
+            TestContext.Out.WriteLine("at the end: " + string.Join("; ", new[] { 0, 1, 2, 3 }.Select(i => $"{GrindScenarios.Ids[i]} {(EscMode)(core.Propulsion.EscModes >> (8 * i) & 0xF)}, "
+                + $"{core.State.RotorSpeed[i] * 9.549296585513721:F0} rpm, its gap {100 * core.Contacts.Health.DirtVolume(i) / core.Contacts.Health.GapCapacity(i):F0} % full")));
             Clauses.All(c =>
             {
                 c.That(recorder.Fault, Is.Null, "the recorder");
-                c.That(filled, Is.EqualTo(4), "the four gaps fill, each logged once");
+                c.That(full, Is.AtLeast(1), "a gap fills inside the flight");
+                c.That(filled, Is.EqualTo(full), "each gap that fills is logged once");
                 c.That(rub, Is.GreaterThan(0), "and rubs");
                 c.That(allocated, Is.Zero, AllocProbe.Report());
                 c.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
@@ -451,54 +460,154 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The pilot's case (P26, D-083) as D-186 restates it: a crash leaves the drone on its back on the dirt track with its rotors
-        // turning under the throttle the pilot holds (HeatScenarios.Upside: begun flying, FlightSetup.StartFlying, the lowest point of
-        // all its blades sweep 3 mm up), held at three levels for 30 s. The motors fail by heat, the insulation's breakdown
-        // (MotorDamaged band 7), at different times set by their own loads: at the highest throttle two or more, more than 0.1 s
-        // apart, and a higher throttle's first failure no later. An ESC that has stopped a cold motor has not failed it: only the
-        // breakdown counts, and each ESC's stop is printed beside it with its windings' temperature then. The premise: the low
-        // rotors' blades meet the soil. The known-wrong (a fixed timer: every motor gone a set time after the throttle) fails them
-        // together. To model 126 the case began at rest, armed, with the throttle raised 2 s on; what the pilot's ESC does with a
-        // rotor the ground holds from rest is ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold's.
+        // The pilot's case (P26, D-083) as D-195 restates it (w27-pilot-flight 1.10f, docs/reviews/w27-upturned.md), in its two lies. A crash
+        // leaves the drone on its back on the dirt track with its rotors turning under the throttle the pilot holds (HeatScenarios.Upside:
+        // begun flying, its lowest part 3 mm up). Every literal is the hand's (`python tools/flightbench/handcalc/w27_upturned.py`, section 5).
+        //
+        // The flat lie: 6° off flat on its payload, which holds all four props clear, so every rotor stays in its run and the ESC's rule set
+        // makes no difference until a motor has failed. The hand is MotorHealth's two nodes with the heat's own feedback (the magnets lose
+        // 0.12 % of their flux a kelvin and as much again past 120 °C, so the same duty draws more: 47 A at 30 s and 57 A at the short, at
+        // 0.80), all four on the cells' sagging bus.
+        // - At 0.30, 0.45 and 0.60 of stick for 120 s no coil shorts, and the hottest winding ends within 4 K of the hand's 38, 66 and 113 °C.
+        // - At 0.80 a motor fails between the hand's soonest short and its latest failure over the hot spot's margins, 106.9 to 113.4 s; at
+        //   full throttle between 45.3 and 48.2 s: sooner with more throttle.
+        // - On Bluejay 0.21 the first failure comes at the same step: no rotor was lost before it.
         [Test]
-        public void UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother()
+        public void UpsideDownFlatOnItsPayloadTheMotorsFailByHeatOnlyAtHighThrottle()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            double[] throttles = { 0.3, 0.45, 0.6 };
-            var runs = throttles.Select(t => HeatScenarios.Upside(spec, t)).ToArray();
+            const int seeds = 3;
+            (double throttle, double seconds, double warm, double from, double to)[] levels =
+            {
+                (0.3, 120, 38, double.NaN, double.NaN), (0.45, 120, 66, double.NaN, double.NaN), (0.6, 120, 113, double.NaN, double.NaN),
+                (0.8, 120, double.NaN, 106.9, 113.4), (1.0, 60, double.NaN, 45.3, 48.2),
+            };
+            var runs = new HeatScenarios.Upturned[levels.Length * seeds];
+            var other = new HeatScenarios.Upturned[2];
+            System.Threading.Tasks.Parallel.For(0, runs.Length + other.Length, i =>
+            {
+                if (i < runs.Length) runs[i] = HeatScenarios.Upside(spec, levels[i / seeds].throttle, seconds: levels[i / seeds].seconds, seed: 0x450F + (ulong)(i % seeds), tip: FlatTip);
+                else other[i - runs.Length] = HeatScenarios.Upside(spec, levels[3 + i - runs.Length].throttle, seconds: levels[3 + i - runs.Length].seconds, tip: FlatTip, edit: GoldenFlights.WithBluejay021);
+            });
             foreach (HeatScenarios.Upturned u in runs) TestContext.Out.WriteLine(u.Describe());
-            double First(HeatScenarios.Upturned u) => u.FailAt.Where(x => !double.IsNaN(x)).DefaultIfEmpty(double.PositiveInfinity).Min();
-            HeatScenarios.Upturned top = runs[runs.Length - 1];
-            double[] failed = top.FailAt.Where(x => !double.IsNaN(x)).ToArray();
+            foreach (HeatScenarios.Upturned u in other) TestContext.Out.WriteLine("on Bluejay 0.21: " + u.Describe());
             Clauses.All(c =>
             {
-                foreach (HeatScenarios.Upturned u in runs)
+                for (int i = 0; i < runs.Length; i++)
                 {
-                    c.That(u.InSoil.Sum(), Is.GreaterThan(0), $"the premise at throttle {u.Throttle}: the turning blades meet the soil");
-                    c.That(u.Tunnels, Is.Zero, $"no tunnel at throttle {u.Throttle}");
+                    HeatScenarios.Upturned u = runs[i];
+                    var level = levels[i / seeds];
+                    string flight = $"throttle {u.Throttle}, seed {i % seeds}";
+                    c.That(u.Tunnels, Is.Zero, $"no tunnel at {flight}");
+                    double first = First(u);
+                    if (double.IsNaN(level.from))
+                    {
+                        c.That(u.ShortAt.Count(x => !double.IsNaN(x)), Is.Zero, $"no coil shorts in 120 s at {flight}");
+                        c.That(u.RunsLost.Sum(), Is.Zero, $"every rotor stays in its run at {flight}");
+                        c.That(u.PeakWinding.Max(), Is.EqualTo(level.warm).Within(4), $"the hottest winding at {flight}, °C");
+                        continue;
+                    }
+                    c.That(first, Is.InRange(level.from, level.to), $"a motor fails by heat inside the hand's window at {flight}");
                 }
-                for (int i = 1; i < runs.Length; i++)
-                    c.That(First(runs[i]), Is.LessThanOrEqualTo(First(runs[i - 1])), $"throttle {runs[i].Throttle} fails its first motor no later than {runs[i - 1].Throttle}");
-                c.That(failed.Length, Is.GreaterThanOrEqualTo(2), "at the highest throttle the motors fail by heat");
-                c.That(failed.Length < 2 ? 0 : failed.Max() - failed.Min(), Is.GreaterThan(0.1), "one after another, by their own loads");
+                for (int k = 0; k < other.Length; k++)
+                    c.That(First(other[k]), Is.EqualTo(First(runs[(3 + k) * seeds])), $"the rule set makes no difference before a failure, throttle {other[k].Throttle}");
             });
-            // The known-wrong: a fixed timer, every motor gone the same set time after the throttle (here the physics' median).
-            double timer = failed.OrderBy(x => x).ElementAt(failed.Length / 2);
-            double[] wrong = { timer, timer, timer, timer };
-            TestContext.Out.WriteLine($"the known-wrong fixed timer fails all four at {timer:F3} s at every throttle");
-            Assert.That(wrong.Max() - wrong.Min(), Is.Not.GreaterThan(0.1), "the known-wrong fails them together");
         }
 
-        // The true case of a start at rest (w27-pilot-flight 1.6a's law, D-183, D-186): the same drone fallen on its back, armed, the
-        // throttle left down for 30 s. A rotor the ground holds never runs: its ESC tries it three times at the start's limit
-        // (Bluejay 0.21: 5 of 255, the hand's 5.1 A, every FET off for 0.1 s between, EscProtectionTests) and stops until a disarm,
-        // no later than the hand's 4.91 s after the arm, which is a rotor that never moves (one that turns some commutations in a
-        // try ends that try sooner). By hand 5.1 A through the motor's 53 mΩ for those seconds is 7 J into 60 g of copper, a third
-        // of a kelvin: its windings stay within 1 K of the 15 °C air, nothing shorts and no motor fails. An ESC's stop is not a
-        // motor's failure. Which rotors the ground holds is the fall's (the premise is one or more), and with the throttle up the
-        // free ones lift the others off it, so the throttle stays down. The known-wrong is model 124's ESC (PropulsionSpec.Esc
-        // null), which stops nothing and drives a held rotor at the idle's duty for good: ten times the current or more over the
-        // 30 s (a hundred times the heat), its windings out of that kelvin.
+        /// <summary>The flat lie's tip, degrees: the drone rests on its payload, every prop clear of the ground.</summary>
+        const double FlatTip = 6;
+
+        static double First(HeatScenarios.Upturned u) => u.FailAt.Where(x => !double.IsNaN(x)).DefaultIfEmpty(double.NaN).Min();
+
+        static double Median(IEnumerable<double> x)
+        {
+            double[] sorted = x.OrderBy(v => v).ToArray();
+            return sorted.Length == 0 ? double.NaN : (sorted[(sorted.Length - 1) / 2] + sorted[sorted.Length / 2]) / 2;
+        }
+
+        // The tipped lie: 24° over, on its low props, on the rule set drone.json names, Bluejay's start from before 0.21 (D-195), over 8
+        // seeds a throttle. Its rotors meet the soil, are lost and come back, so the bars are counts over the seeds, each with its bound,
+        // and each rotor's seconds out of its run are printed with each ESC's stop.
+        // - At 0.30, 0.45 and 0.60 for 120 s: no motor fails in the first minute, and in at most one flight of eight after it.
+        // - At 0.80 a motor fails by heat (MotorDamaged band 7) in half the flights or more, and at full throttle in three of four or more,
+        //   inside 240 s; none sooner than the hand's soonest, a rotor at full duty alone on the bus and in its run all the time (21.5 s:
+        //   the rate loop may give any one motor its full duty, whatever the stick); the middle first failure at full comes before the one
+        //   at 0.80. An ESC that has given a cold rotor up has not failed it: only the breakdown counts.
+        // The premise: the blades meet the soil, and no part tunnels. Two known-wrongs. The three laws the case was first written on, set
+        // back (model 124's ESC without its firmware's rules, model 128's dirt that bound a turning rotor, model 130's soil without a
+        // groove), fail two motors or more at 0.60 inside 30 s. And Bluejay 0.21 has no order with the throttle: at 0.80 it fails a motor
+        // in fewer than half the flights, its ESCs giving their rotors up cold.
+        [Test]
+        public void UpsideDownTippedOnItsPropsAMotorFailsByHeatOnlyAtHighThrottle()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            const int seeds = 8;
+            const double soonest = 21.5;
+            (double throttle, double seconds)[] levels = { (0.3, 120), (0.45, 120), (0.6, 120), (0.8, 240), (1.0, 240) };
+            var runs = new HeatScenarios.Upturned[levels.Length * seeds];
+            var newer = new HeatScenarios.Upturned[seeds];
+            HeatScenarios.Upturned old = default;
+            System.Threading.Tasks.Parallel.For(0, runs.Length + newer.Length + 1, i =>
+            {
+                if (i < runs.Length) runs[i] = HeatScenarios.Upside(spec, levels[i / seeds].throttle, seconds: levels[i / seeds].seconds, seed: 0x450F + (ulong)(i % seeds));
+                else if (i < runs.Length + newer.Length) newer[i - runs.Length] = HeatScenarios.Upside(spec, 0.8, seconds: 240, seed: 0x450F + (ulong)(i - runs.Length), edit: GoldenFlights.WithBluejay021);
+                else
+                    old = HeatScenarios.Upside(spec, 0.6, edit: setup =>
+                    {
+                        CrosswindScenario.UnprotectedEsc(setup.Propulsion);
+                        setup.Contacts.GapDust = false;
+                        setup.Contacts.Groove = false;
+                    });
+            });
+            var firsts = new double[levels.Length][];
+            for (int l = 0; l < levels.Length; l++)
+            {
+                HeatScenarios.Upturned[] at = runs.Skip(l * seeds).Take(seeds).ToArray();
+                firsts[l] = at.Select(First).Where(x => !double.IsNaN(x)).OrderBy(x => x).ToArray();
+                double[] outOf = at.SelectMany(u => u.OutOfRun).ToArray();
+                TestContext.Out.WriteLine($"throttle {levels[l].throttle:F2} for {levels[l].seconds:F0} s on {seeds} seeds: a motor fails by heat in {firsts[l].Length} flights"
+                    + (firsts[l].Length == 0 ? "" : $", first at {string.Join(", ", firsts[l].Select(x => x.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)))} s")
+                    + $"; each rotor out of its run {Median(outOf):F1} s in the middle ({outOf.Min():F1} to {outOf.Max():F1}); {at.Sum(u => u.StoppedAt.Count(x => !double.IsNaN(x)))} of {4 * seeds} ESCs give their rotor up, "
+                    + $"all four in {at.Count(u => u.StoppedAt.All(x => !double.IsNaN(x)))} flights; the hottest winding {at.Max(u => u.PeakWinding.Max()):F0} °C");
+                foreach (HeatScenarios.Upturned u in at) TestContext.Out.WriteLine("    " + u.Describe());
+            }
+            double[] newerFirsts = newer.Select(First).Where(x => !double.IsNaN(x)).ToArray();
+            TestContext.Out.WriteLine($"the known-wrong, Bluejay 0.21 at 0.80 for 240 s: a motor fails by heat in {newerFirsts.Length} flights of {seeds}; "
+                + $"{newer.Sum(u => u.StoppedAt.Count(x => !double.IsNaN(x)))} of {4 * seeds} ESCs give their rotor up, the hottest winding {newer.Max(u => u.PeakWinding.Max()):F0} °C");
+            TestContext.Out.WriteLine("the known-wrong, the three old laws at 0.60 for 30 s: " + old.Describe());
+            Clauses.All(c =>
+            {
+                for (int i = 0; i < runs.Length; i++)
+                {
+                    HeatScenarios.Upturned u = runs[i];
+                    string flight = $"throttle {u.Throttle}, seed {i % seeds}";
+                    c.That(u.InSoil.Sum(), Is.GreaterThan(0), $"the premise at {flight}: the turning blades meet the soil");
+                    c.That(u.Tunnels, Is.Zero, $"no tunnel at {flight}");
+                    double first = First(u);
+                    if (double.IsNaN(first)) continue;
+                    c.That(first, Is.GreaterThan(u.Throttle < 0.7 ? 60 : soonest), u.Throttle < 0.7 ? $"no motor fails in the first minute at {flight}" : $"no motor fails sooner than one alone at full duty, {flight}");
+                }
+                for (int l = 0; l < 3; l++) c.That(firsts[l].Length, Is.LessThanOrEqualTo(1), $"at {levels[l].throttle} a motor fails in at most one flight of eight in 120 s");
+                c.That(firsts[3].Length, Is.GreaterThanOrEqualTo(seeds / 2), "at 0.80 a motor fails by heat in half the flights or more");
+                c.That(firsts[4].Length, Is.GreaterThanOrEqualTo(3 * seeds / 4), "at full throttle in three of four or more");
+                c.That(Median(firsts[4]), Is.LessThan(Median(firsts[3])), "sooner with more throttle, by the middle first failure");
+                c.That(newerFirsts.Length, Is.LessThan(seeds / 2), "the known-wrong, Bluejay 0.21, fails a motor at 0.80 in fewer than half the flights");
+                c.That(old.FailAt.Count(x => !double.IsNaN(x) && x < 30), Is.GreaterThanOrEqualTo(2), "the known-wrong, the three old laws, fails two motors or more at 0.60 inside 30 s");
+            });
+        }
+
+        // The true case of a start at rest (w27-pilot-flight 1.6a's law, D-183, D-186; on the start from before Bluejay 0.21 since 1.10f,
+        // D-195): the same drone fallen on its back, armed, the throttle left down for 30 s. A rotor the ground holds never runs: its ESC
+        // tries it four times, at the idle's command and 40 of 2,047 more each time up to the start's limit (Bluejay 0.19.2: 25 of 255; the
+        // hand's 14.4, 19.5, 24.7 and 25.7 A, every FET off for 0.101 s between, EscProtectionTests), and gives it up until a disarm, no
+        // later than the hand's 6.55 s after the arm, which is a rotor that never moves (one that turns some commutations in a try ends
+        // that try sooner). By the hand's two nodes those four tries leave its windings at 24.8 °C at the most, from the air's 15 °C
+        // (`w27_upturned.py`, section 2): nothing shorts and no motor fails. An ESC's stop is not a motor's failure. Which rotors the
+        // ground holds is the fall's (the premise is one or more), and with the throttle up the free ones lift the others off it, so the
+        // throttle stays down. The known-wrong is model 124's ESC (PropulsionSpec.Esc null), which stops nothing and drives a rotor it
+        // holds at the idle's duty for good, the hand's 14.4 A: over the 30 s more than three times the mean current of a rotor given up
+        // (the hand's 4.32 A at the most). Bluejay 0.21, flown to model 139, tried three times at 5.1 A and gave up within 4.91 s, its
+        // windings within 1 K of the air.
         [Test]
         public void ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold()
         {
@@ -515,13 +624,14 @@ namespace Fpv450.Sim.Tests
                 foreach (int i in stopped)
                 {
                     string id = HeatScenarios.Ids[i];
-                    c.That(u.Tries[i], Is.EqualTo(3), $"{id}: tried three times");
-                    c.That(u.StoppedAt[i] + 2 - 0.008, Is.InRange(3.0, 4.95), $"{id}: stopped no later than a rotor that never moves, s after the arm");
-                    c.That(u.PeakWinding[i], Is.LessThan(16), $"{id}: its windings stay cold, °C");
+                    c.That(u.Tries[i], Is.EqualTo(4), $"{id}: tried four times");
+                    c.That(u.StoppedAt[i] + 2 - 0.008, Is.InRange(4.0, 6.6), $"{id}: given up no later than a rotor that never moves, s after the arm");
+                    c.That(u.PeakWinding[i], Is.LessThan(25.3), $"{id}: its windings stay under the hand's 24.8 °C");
                 }
-                // Which rotors the known-wrong ESC holds is its own: its start's 25 of 255 turns a prop the pilot's 5 cannot.
-                c.That(wrong.Amps.Max(), Is.GreaterThan(10 * heldAmps), "the known-wrong ESC drives a rotor it holds for good, A");
-                c.That(wrong.PeakWinding.Max(), Is.GreaterThan(20), "and heats it, °C");
+                // Which rotors the known-wrong ESC holds is its own: it has no start to fail.
+                c.That(heldAmps, Is.LessThan(4.5), "a rotor given up draws the hand's 4.32 A at the most in the mean of the 30 s");
+                c.That(wrong.Amps.Max(), Is.EqualTo(14.4).Within(6).Percent, "the known-wrong ESC drives a rotor it holds at the idle's duty for good, A");
+                c.That(wrong.Amps.Max(), Is.GreaterThan(3 * heldAmps), "over three times the mean current");
                 c.That(u.FailAt.Count(x => !double.IsNaN(x)), Is.Zero, "no motor fails");
                 c.That(u.ShortAt.Count(x => !double.IsNaN(x)), Is.Zero, "and no coil shorts");
                 c.That(u.Tunnels, Is.Zero, "no tunnel");
@@ -534,8 +644,8 @@ namespace Fpv450.Sim.Tests
         // its rotors turning as a crash leaves them. Every step replays bit for bit and allocates nothing. It lies 6° off flat, on its payload,
         // which holds all four props clear, and 56 s of full throttle heat its motors: fl's coil shorts at 44.9 s and it fails at 46.1 s, rl's
         // shorts at 55.7 s; the drone then rolls over and its other props cut grooves in the spoil and take its dust. Tipped 24°, as to model
-        // 137, whether a motor heats turns on the seed, on this blade as on 137's: at full throttle on spoil one seed of three fails a motor
-        // inside 45 s on each, and not the same seed. So the flat lie is the one held here. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
+        // 137, whether a motor heats turns on the seed and on the ESC's start (UpsideDownTippedOnItsPropsAMotorFailsByHeatOnlyAtHighThrottle).
+        // So the flat lie is the one held here, where the start makes no difference before the first failure. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {

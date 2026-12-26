@@ -72,10 +72,10 @@ FIRMWARES = {
     # Bluejay 0.19.2 (0.17.0 to 0.19.2 alike; bird-sanctuary/bluejay at v0.19.2, its one Bluejay.asm): startup power 25 (163), 4 stalls
     # (4617-4620), wait100ms (4622, 4290) and motor_start's own wait1ms (4312); lift: the startup's end sets Pwm_Limit and
     # Pwm_Limit_By_Rpm to 255 (4471-4476) until run 2 next sets the limit by speed (4396), two commutations at the command; boost: 40 of
-    # 2,047 on the command a failed start in a row (932-945). The third rule set, built and not flown (w27-pilot-flight 1.10f).
+    # 2,047 on the command a failed start in a row (932-945). drone.json's rule set since w27-pilot-flight 1.10f (D-195).
     "Bluejay 0.19": dict(beg=25, slope=9, init=(127, 9), stalls=4, pause=0.100 + 0.001, arm=0.100 + 0.001, ramp=False, lift=True, boost=40),
 }
-FLOWN = "Bluejay 0.21"   # the note's verdict (section 3.1); the orchestrator's D-entry decides
+FLOWN = "Bluejay 0.21"   # the run's limit by speed, the same on every rule set above its floor; drone.json flies "Bluejay 0.19" since D-195
 
 
 def period4x(rpm):
