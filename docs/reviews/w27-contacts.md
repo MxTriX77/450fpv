@@ -8,6 +8,8 @@ Several reviews of the strike units parked faults on the contact law (`Contact/C
 
 ## Verdicts
 
+> **Under rework:** the reading of section 2.3 is wrong on an edge's normal, and the verdicts that rest on it are void until flown again (section 5).
+
 | # | Item | Verdict | The numbers |
 |---|---|---|---|
 | 1 | A part pressed into a box slides off its side and "tunnels" | **closed** | A latched plane went on past its box's edge. 4 flights of 100 hard hits logged a tunnel on model 138 and 6 on the entry rule's head; none with the rule on either. |
@@ -156,6 +158,8 @@ Neither is mended. The tunnel is a tube on a round member, 6.6 kN/m against a 4.
 - **A pair through a block by more than any give** (a leg's set moves a skid 80–115 mm through an 87 mm rubble block, hard hit 90) was logged as a Tunnel only if it stayed latched until the block left the margin. With the rule it is let go at the block's edge and logs none. In 100 hard hits on `drone.json` 192 such pair-steps are one start pose: `support_rr` set down 33 mm through a 16 mm plate, in every flight, logged by neither.
 
 ## 5. Tunnels and pushes, before and after (*measured*)
+
+> **Void until flown again (2026-12-26).** Section 2.3's reading takes the capsule's core point *lowest* along the latched normal. On an edge's normal that is wrong: an arm pressed 5 mm across a steel box's edge and rocked 10° about it reads 20.1 mm and 372 N, where the overlap stays 5 mm (91 N on model 138). Every number below that was flown with it is void: this section's columns "with the rule", section 2.4's range #61 trace (163 N) and item 4b, section 3's "with the rule" figures, sections 4.1 and 4.3's flights with the rule, the reds that passed, the mutants and `fb --damage`. The columns of model 138 and of 139's head without the rule stand.
 
 Flights that log a Tunnel (events):
 
