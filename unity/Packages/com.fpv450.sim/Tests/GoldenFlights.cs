@@ -853,10 +853,10 @@ namespace Fpv450.Sim.Tests
         /// the flapping's hub moments (by hand on the powered golden's first step the tilt away from the wind × 1.28, the roll × 1.03), the thrust an
         /// edgewise flow adds (6.8 % for 6.0 % in 6.5 m/s across the disc) and, with the factory's pitch draws, the blades' shares:
         /// - powered (0x059A54E2D489C89A), rain (0x5DA3FC002109013E), storm (0x7FB72F61DEF5D46C): from the first step, in proportion to their wind: at
-        ///   2 s 0.25, 0.08 and 0.42 m and 0.8, 0.2 and 1.1° apart, at the same duty and within 14 rpm; they climb 0.06, 0.01 and 0.12 m/s faster, and
+        ///   2 s 0.25, 0.08 and 0.42 m and 0.5, 0.2 and 0.9° apart, at the same duty and within 14 rpm; they climb 0.06, 0.01 and 0.12 m/s faster, and
         ///   end 4.1, 4.1 and 5.0 m apart, 2.9, 2.9 and 2.6 m higher.
         /// - contact (0x205D002A75B18139), range (0x033025A2D7FCF2C0), tether (0xE6C778E4F819BBDE): from step 108, when the rotors first turn; at most
-        ///   1.4 mm and 0.02° apart in the first 2 s, 16, 2 and 16 mm and 0.7, 0.1 and 0.7° in all, the same rest.
+        ///   1.4 mm and 0.02° apart in the first 2 s, 16, 2 and 16 mm and 0.7, 0.1 and 0.7° in all, the same rest; the tether's line lies 6.46 m paid out for 6.95, one step of it past its solves.
         /// - the tumble flies no rotor and keeps its run.</summary>
         public const ulong Model137PoweredHash = 0xF297E698E9EA0EB8UL, Model137RainPoweredHash = 0x02582DDCC196CAEAUL,
             Model137StormPoweredHash = 0x801DB53D19CD50C3UL, Model137ContactHash = 0x781C815DA55CE749UL, Model137RangeHash = 0x469DBCDE2569C317UL,

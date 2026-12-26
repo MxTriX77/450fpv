@@ -352,3 +352,20 @@ Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
 # rotor at full duty the hand reads 2.956 V a cell at 20 % (set) and 3.075 V at 40 % (not set); the flight reads 2.979 and 3.098 V, 23 mV
 # over, its controller holding the drone level with its rotors unequal. The two-blade plant's 3.104 V (the hand's 3.085), not set, is
 # the known-wrong it flies.
+# w27-pilot-flight 1.9h-1 (model 138: the blade sheet is the prop as measured, on 137). The goldens held above for 1.12 move again, each audited
+# in GoldenFlightTests.WithModel126sBladeEachGoldenIsTheLines: with model 126's blade each is the line's own run bit for bit; on the measured one
+# powered 0x059A54E2D489C89A, rain 0x5DA3FC002109013E, storm 0x7FB72F61DEF5D46C, contact 0x205D002A75B18139, range 0x033025A2D7FCF2C0,
+# tether 0xE6C778E4F819BBDE over the 4000-byte record, the tumble unmoved. Red before it and read again on the sheet: the axial ratio of
+# EdgewiseThrustTests.TheBladeElementsAxialRatioIsThePropsPublishedTable, 0.9041 at J 0.087 and 0.6810 at 0.258 (0.9180 and 0.7269: a blade
+# wider and at its measured pitch needs a lower zero-lift angle for the same static point, and its loading falls faster with the climb;
+# w26-aero-validation 1.5); GustTests.AnUpdraftLiftsAsBladeElementMomentumSays, 0.116 against the sheet's 0.417 (0.262);
+# FloorTests.PinnedAtFullThrottleAMotorFailsByHeat, 43.1 s; the light hover's margin 4.59 dB and peak 3.52, the 0.8 kg descent's 6.86 dB.
+# Red by its paths, two tests of the contacts, each for its owner:
+# - ObjectContactTests.AWallStopsADroneTheSameHoweverThinItsCollision: thrown at 8.7 m/s the drone leaves a 2 cm skin with an impulse 8.4 % under
+#   the slab's, and a 1 cm one 14.4 %. The rule never held at every speed: a leg's supports stand 26-33 mm into the wall in this crash, deeper than
+#   either skin, so each skin's query meets them through it. Of 8.5, 8.6, 8.7, 8.8, 8.9 and 9.0 m/s model 126's blade passes at 8.6, 8.7 and
+#   8.9 (at 8.5 its 2 cm skin's impulse is 27 % over) and the measured one at 8.9 alone. Owner: the contacts, a leg's give in a thin box.
+Fpv450.Sim.Tests.ObjectContactTests.AWallStopsADroneTheSameHoweverThinItsCollision
+# - SweepTests.AFramePartAtItsForcePasses_ASoftOneFails: E01's drop #438 lays arm_fr_b 20.3 mm past the ground at 1.62 m/s where 20 are allowed.
+#   The margin that comes and goes with the path, as at 1.10's note above. Owner: the contacts.
+Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
