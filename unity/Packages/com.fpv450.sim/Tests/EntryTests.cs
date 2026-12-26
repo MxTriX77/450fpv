@@ -86,6 +86,9 @@ namespace Fpv450.Sim.Tests
             /// <summary>In the first step at rest: how deep the deepest blade's own tip lies, m, and what its blades' springs carry there by hand, N (Spring).</summary>
             public double RestTip = double.NegativeInfinity, RestHand;
 
+            /// <summary>After each step that stopped the rotor: the deepest tip and corner past the face, and the next deepest corner, m (In).</summary>
+            public readonly List<(double Tip, double Corner, double Next)> Stops = new List<(double, double, double)>();
+
             /// <summary>The wading steps that stopped the rotor, and the rotor's energy before the last of them, J.</summary>
             public int SoilStops;
             public double StopEnergy;
@@ -221,6 +224,11 @@ namespace Fpv450.Sim.Tests
                 }
                 LastPush = push;
                 LastSpeed = Omega;
+                if (!(Omega > 0))
+                {
+                    double[] corners = Enumerable.Range(0, Blades).Select(b => In(b).Corner).OrderByDescending(x => x).ToArray();
+                    Stops.Add((Enumerable.Range(0, Blades).Max(b => In(b).Tip), corners[0], corners[1]));
+                }
                 for (int b = 0; b < Blades; b++)
                 {
                     Double3 line = Line(Azimuth(b)), hub = Hub;
@@ -333,6 +341,7 @@ namespace Fpv450.Sim.Tests
         public void ARotorWithAStubIsTurnedToAnAngle()
         {
             int stops = 0;
+            double deepest = 0;
             var bad = new List<string>();
             foreach (double left in new[] { 0.22, 0.4 })
                 foreach (double sink in new[] { 3.0, 4 })
@@ -350,8 +359,10 @@ namespace Fpv450.Sim.Tests
                             if (low.Resting || double.IsNaN(low.Rig.Now.RotorAngle[fl])) break;
                         }
                         if (low.Resting) stops++;
+                        deepest = Math.Max(deepest, low.Stops.Where(x => x.Next < -0.001).Select(x => x.Corner).DefaultIfEmpty(0).Max()); // one that can turn
                     }
-            TestContext.Out.WriteLine($"{stops} rotors came to rest");
+            TestContext.Out.WriteLine($"{stops} rotors came to rest; stopped, a stub's corner stood {deepest * 1e3:F2} mm in at the most");
+            Assert.That(deepest, Is.LessThan(1e-4), "a stopped stub past the face, m");
             Assert.That(bad, Is.Empty, string.Join("\n", bad.Take(5)));
             Assert.That(stops, Is.GreaterThan(200));
         }
@@ -384,6 +395,11 @@ namespace Fpv450.Sim.Tests
                     return;
                 }
                 double way = sink * FlightCore.Dt + 1e-4, most = Math.Max(span, way);
+                // Stopped, the rotor stands on the face, its deeper corner at it, unless another blade wedges it there.
+                (double Tip, double Corner, double Next)[] stops = met.SelectMany(x => x.Stops).ToArray(), free = stops.Where(x => x.Next < -0.001).ToArray();
+                TestContext.Out.WriteLine($"{stops.Length} stops, {free.Length} on one blade: the corner at most {free.Select(x => x.Corner).DefaultIfEmpty(0).Max() * 1e3:F2} mm in; the tip at most {stops.Select(x => x.Tip).DefaultIfEmpty(0).Max() * 1e3:F2}");
+                c.That(free.Length, Is.GreaterThan(0), "the premise: stops on one blade");
+                c.That(free.Max(x => x.Corner), Is.LessThan(1e-4), "a stopped blade's corner past the face, m");
                 c.That(met.Max(x => x.Past), Is.LessThan(most), "a blade's own tip past the asphalt, m, any step it turns: a span, or one step's way where that is more");
                 c.That(met.Max(x => x.RestTip), Is.LessThan(most + way), "and in the first step at rest, that step's way further");
             });
@@ -508,6 +524,39 @@ namespace Fpv450.Sim.Tests
                 c.That(under.Rotor, Is.EqualTo(line.Rotor).Within(6).Percent, "what the rotor pays, J");
                 c.That(under.Along, Is.EqualTo(line.Along).Within(12).Percent, "the drone's push along the face, N·s");
                 c.That(Math.Abs(under.Axial), Is.LessThan(0.15 * Math.Abs(under.Along)), "its push along the axis, of the one along the face");
+            });
+        }
+
+        // What a pass has paid for ends with what it cuts off. A blade 12 mm into asphalt is broken back by the pass that meets it there; the shorter
+        // blade, its rotor held turning as the drone sinks on at 1 m/s, meets the face again within a span. Counted on from the first pass's 12 mm
+        // it went 6.8 mm in unmet (QA's review, a brake from 400 rad/s on model 134's strikes).
+        [Test]
+        public void ABladeAPassCutBackMeetsTheFaceAnew()
+        {
+            double span = RepositoryDrone.Spec().Blade.Span * R;
+            int cuts = 0;
+            Clauses.All(c =>
+            {
+                foreach (double omega in new[] { 40.0, 66, 120, 250 })
+                    for (int n = 0; n < 16; n++)
+                    {
+                        var low = new Lowered("asphalt", 2 * Math.PI / Blades * n / 16, omega);
+                        low.Step(0.012, 12, omega);
+                        double down = 0.012, past = 0;
+                        bool cut = low.Rig.Core.Strikes.Record.Any(r => r.Corner == fl && r.TipAfter * R < r.TipBefore * R - 0.004);
+                        if (!cut) continue;
+                        cuts++;
+                        int before = low.Passes;
+                        for (int k = 0; k < 40; k++)
+                        {
+                            low.Rig.Now.RotorSpeed[fl] = omega;
+                            low.Step(down += 0.001, 1, omega);
+                            past = Math.Max(past, Enumerable.Range(0, Blades).Max(b => low.In(b).Tip));
+                        }
+                        TestContext.Out.WriteLine($"{omega} rad/s, phase {n}: then {low.Passes - before} passes, a tip {past * 1e3:F2} mm in at the most");
+                        c.That(past, Is.LessThan(2 * span + 0.001), $"{omega} rad/s, phase {n}: a tip past the asphalt, m");
+                    }
+                c.That(cuts, Is.GreaterThan(3), "the premise: blades cut back");
             });
         }
 
