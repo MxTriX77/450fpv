@@ -326,6 +326,36 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // A blade broken to a stub and stopped as it stands straight down has its tip in the face and both its corners out, by the angle they stand off its
+        // line: it is turned out by its line's depth. By its corners', no depth and no normal, the rotor's angle was no number. Lowered at 3 and 4 m/s
+        // from 64 phases, its blades 28 and 51 mm long.
+        [Test]
+        public void ARotorWithAStubIsTurnedToAnAngle()
+        {
+            int stops = 0;
+            var bad = new List<string>();
+            foreach (double left in new[] { 0.22, 0.4 })
+                foreach (double sink in new[] { 3.0, 4 })
+                    for (int n = 0; n < 64; n++)
+                    {
+                        var low = new Lowered("asphalt", 2 * Math.PI * n / 64, 60);
+                        low.Rig.Core.Propulsion.Rotor(fl).Blade(0).Trim(left);
+                        low.Rig.Core.Propulsion.Rotor(fl).Blade(1).Trim(left);
+                        low.Rig.Core.Propulsion.Rotor(fl).Blade(2).Trim(left);
+                        double reach = R - left * R - 0.004; // from where the stubs' tips are 4 mm over the face
+                        for (int k = 1; k <= 60; k++)
+                        {
+                            low.Step(reach + sink * FlightCore.Dt * k, sink, 60);
+                            if (double.IsNaN(low.Rig.Now.RotorAngle[fl])) bad.Add($"{left} R at {sink} m/s, phase {n}, step {k}");
+                            if (low.Resting || double.IsNaN(low.Rig.Now.RotorAngle[fl])) break;
+                        }
+                        if (low.Resting) stops++;
+                    }
+            TestContext.Out.WriteLine($"{stops} rotors came to rest");
+            Assert.That(bad, Is.Empty, string.Join("\n", bad.Take(5)));
+            Assert.That(stops, Is.GreaterThan(200));
+        }
+
         // Over the whole slow range (400 rad/s is 3,820 rpm, under StandTime's 4,000), and at 4 m/s: the two bounds at every step, down to rest. Three faults of the first build, all on asphalt (QA's
         // review and this one): a blade a pass had broken back to 99.9 mm went on 6.8 mm in unmet, since the face was still counted from the
         // pass before the break; a blade stopped as its turn took it out stayed 3.0 mm in; and turning one blade out swung another in, 26 mm
