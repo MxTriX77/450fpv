@@ -22,7 +22,7 @@ The time is in work the step repeats. The line is 59 % of it: every step it asks
 
 ## Non-goals
 
-- No physics result changes: the model stays 109 and no golden is re-recorded. Every unit is bit-identical or it is not merged.
+- No physics result changes: the model stays 109 and no golden is re-recorded. Every unit is bit-identical or it is not merged. One unit is the exception and says so: 2.56 is a model step that meets the stems the parts' cache could miss, so that the cache can be shown pure.
 - None of the levers the physics audit held back is taken: the node wind sampled every fourth step and held, fewer wind modes, a cap on the line's nodes, a coarser stem pass, SIMD that reorders a sum, fused multiply-add, single precision. Each is a new model and the pilot's decision. The pilot asked for the full physics on every supported device, so they stay held for phones too.
 - No restructuring for its own sake: the step's named phases and the line's remaining cut are `r2-step-phases`.
 - No phone build. The bar is read on this laptop, from the two machines' single-core speeds.

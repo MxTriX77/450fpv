@@ -415,6 +415,16 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public bool PartStems = true;
 
+        /// <summary>
+        /// The parts' stems' cache holds every stem its parts can meet before its next rebuild (r2-step-speed 2.56, model 134,
+        /// PropStrikes' PartStems.PartCache): its reach is the scan's own at the step (a part's farthest corner, a disc's rim) and
+        /// it is rebuilt when that grows as when the drone travels, its depth takes a stem's half thickness, and its slots hold the
+        /// maps' densest cells. false: model 133's (every model's before it), the known-wrong: a stem whose top came within its half thickness of the lowest
+        /// part, a lodged one leaning toward a far corner of the parts, or one past its 4,096th was met late or not at all. The
+        /// header records it in its own entry (tag 57); a log without it flew that one.
+        /// </summary>
+        public bool StemsHeld = true;
+
         /// <summary>Archard's wear coefficient k of the blade sliding on a harder face, V = k·F_n·s/H_b: 3e-3 (assumed, p7f-damage
         /// design 5: inside Lancaster 1969's published 1e-3–1e-2 for polymers abraded by harder asperities, its middle on a log
         /// scale; set by 1.3, which 1.1a left unset).</summary>
