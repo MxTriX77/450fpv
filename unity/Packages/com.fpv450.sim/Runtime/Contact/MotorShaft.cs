@@ -33,10 +33,11 @@ namespace Fpv450.Sim.Contact
     ///   upper one with the prop's hub's (derived; the blades, the bearings' and the mount's give left out, which would all lower the
     ///   peak). So the pass is a half-sine pulse of its impulse P, at its peak π/2 of its mean and at most the pass's own peak
     ///   force, which then lasts longer. The shaft's peak moment, and the bearings' loads with it, is Response(τ/T) of that
-    ///   force's own: P·l·2π/T for a short blow, the force's own for a long one, up to 1.77 of it between (derived, undamped,
-    ///   the hub at rest before each pass: assumed). Past the yield the hinge takes the blow's work and swings softer, T·√(1 + k_θ/k_φ):
+    ///   force's own: P·l·2π/T for a short blow, the force's own for a long one, up to 1.77 of it between (derived; each
+    ///   pass alone, the last one's ring damped away, about 2 % of critical or more: assumed). Past the yield the hinge takes the blow's work and swings softer, T·√(1 + k_θ/k_φ):
     ///   M² = M_y² + (M_e² − M_y²)·(its response over the elastic one)², M_e the elastic peak (derived for a short blow, by energy, and
-    ///   for a long one; between them within 12 % of the integrated spring to 0.65 T and up to a third over it past that). A contact's
+    ///   for a long one; between them within 12 % of the integrated spring to 0.65 T and 0.90 to 1.47 of it past that,
+    ///   a bend's size there up to 25 times over; whether it bends is exact). A contact's
     ///   force (Add) is held for its pass of the step and lasts milliseconds, many T, so it stays the steady load it was.
     /// - The bend: past the yield moment M_y = σ_y·πd³/32 (derived) the shaft takes a plastic hinge at the upper bearing,
     ///   Δφ = (M − M_y)/k_φ along M (k_φ = ShaftHingeShare·3EI/l, assumed), fixed in the rotating frame (the shaft turns with the

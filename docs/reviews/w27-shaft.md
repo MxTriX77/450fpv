@@ -76,7 +76,13 @@ The shaft's peak moment M, from the elastic peak M_e:
 **M² = M_y² + (M_e² − M_y²) · (R(τ/T′)/R(τ/T))²,  T′ = T·√(1 + k_θ/k_φ) = 3.53·T**
 
 - For a short blow this is the energy balance exactly. For a long one it is the held load exactly.
-- Between them it is an interpolation. Against the yielding spring integrated step by step it is within 12 % up to 0.65 T and never under 0.97. Past that it runs up to 1.36 times over, at 1.5–2.5 T with a load just past the yield. That errs toward the damage.
+- Between them it is an interpolation. Against the yielding spring integrated step by step:
+  - **To 0.65 T** the moment is 1.00 to 1.12 of the spring's.
+  - **Past 0.65 T** it is 0.90 to 1.47: the most at 3 T with an elastic peak of 1.35 M_y, the least at 8.8 T and 3 M_y. A break needs less than the spring's (0.71 for 0.81 N·s over 0.45 ms, 0.88 for 1.13 over 1 ms), so losses err toward the damage.
+- **Whether a shaft bends is exact.** Under the yield the law is the closed form of section 2.
+- **How far it bends is overstated past 0.65 T.** Over 1.5–2.5 T the turn is 10 to 25 times the spring's just past the yield (1.05–1.1 M_y) and 1.5 to 2.2 times at 2 M_y. At 0.65 T it is already 2.1 and 1.6 times.
+- **Few of the flown bends lie there.** Of the 117 bends by a pass in 100 hard hits, 17 have pulses over 0.65 T, by the time each pass hands the shaft, stretched to its peak force. The law's bends are a median 1.2 times the spring's, 25 of them over 1.5 times, and 2.9 rad for 1.7 in all. Of the 125 losses one lies past 0.65 T.
+  - The review counts 112 there, from the pass records' `LoadTime`. That is how long the load bends the blade; the shaft is given the contact's own, shorter time. `LoadTime` gives 112 here too.
 - The hinge from M_y to M_u turns 0.287 rad (16°) and takes 6.6 J. Over the 15 mm of shaft that yields, that strains its skin 9.7 %. A tempered steel of 1.5 GPa stretches about 10 % (*published*), so the hinge's assumed hardening and the steel agree.
 
 ## 4. The blows

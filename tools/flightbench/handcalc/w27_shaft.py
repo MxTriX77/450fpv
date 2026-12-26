@@ -4,7 +4,7 @@ It prints every number the note states and every literal ShaftTests asserts for 
 
   1. the hub on its shaft: the stiffness over the two bearings, what rocks, its period, the hinge's softer swing;
   2. the response to a half-sine pulse, the closed form against the integrated spring;
-  3. the law past the yield against the integrated yielding spring;
+  3. the law past the yield against the integrated yielding spring, its moment and its bend;
   4. the blows: 0.06 N·s in 10 µs, the least that bends and that breaks, a rotor stopped dead over 0.45 ms, the bearings;
   5. what the hinge's law asks of the steel; how long a contact's load lasts against the period;
   6. with --beam, what the one spring leaves out: the shaft as a beam on its two bearings, with the bell where it is, the
@@ -12,7 +12,7 @@ It prints every number the note states and every literal ShaftTests asserts for 
 
 It flies nothing and is no part of the sim. Labels: published (P), measured (M), derived (D), assumed (A).
 
-    python tools/flightbench/handcalc/w27_shaft.py [--beam]     # --beam adds about 20 s
+    python tools/flightbench/handcalc/w27_shaft.py [--beam]     # about 10 s; --beam adds about 20 s
 """
 import math
 import sys
@@ -212,20 +212,25 @@ def main():
           f"across ½ {response(0.5 - 1e-9):.9f} {response(0.5):.9f} {response(0.5 + 1e-9):.9f}, across 1.5 {response(1.5 - 1e-9):.9f} {response(1.5):.9f}")
 
     print("\n3. past the yield: the law's peak moment over the integrated spring's, by τ/T and the elastic peak over M_y")
-    times = (0.0143, 0.1, 0.25, 0.5, 0.65, 1.0, 1.5, 2.5, 4.0, 10.0)
-    over = (1.1, 1.5, 2.0, 3.0, 5.0)
-    worst = [9.0, 0.0, 0.0]
-    print("          " + "".join(f"{o:8.1f}" for o in over))
-    for r in times:
-        row = []
-        for o in over:
-            load = o * M_Y / response(r)
-            share = shaft(load, r) / fly(load, r, M_Y)[0]
-            row.append(share)
-            worst[0] = min(worst[0], share)
-            worst[1 if r <= 0.65 else 2] = max(worst[1 if r <= 0.65 else 2], share)
-        print(f"  {r:7.4f} " + "".join(f"{x:8.3f}" for x in row))
-    print(f"  least {worst[0]:.3f}; the most to 0.65 T {worst[1]:.3f}, past it {worst[2]:.3f}")
+    times = (0.0143, 0.1, 0.25, 0.5, 0.65, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 6.0, 8.8, 10.0)
+    over = (1.1, 1.35, 1.5, 2.0, 3.0, 5.0)
+
+    def beside(r, o, steps=800):
+        load = o * M_Y / response(r)
+        peak, turn = fly(load, r, M_Y, steps)
+        return shaft(load, r) / peak, (shaft(load, r) - M_Y) / K_PHI / turn if turn > 0 else math.inf
+    rows = [(r, [beside(r, o) for o in over]) for r in times]
+    print("          " + "".join(f"{o:8.2f}" for o in over))
+    for r, row in rows:
+        print(f"  {r:7.4f} " + "".join(f"{x[0]:8.3f}" for x in row))
+    print("  the hinge's turn, the law's over the spring's")
+    for r, row in rows:
+        print(f"  {r:7.4f} " + "".join(f"{x[1]:8.2f}" for x in row))
+    scan = [(beside(r / 20, o, 400)[0], r / 20, o) for r in range(1, 241) for o in (1.1, 1.35, 1.5, 2.0, 2.5, 3.0, 4.0)]
+    short = [x for x in scan if x[1] <= 0.65]
+    most, least_ = max(scan), min(scan)
+    print(f"  to 0.65 T from {min(short)[0]:.3f} to {max(short)[0]:.3f}; to 12 T the most {most[0]:.3f} at {most[1]:.2f} T and {most[2]:.2f} M_y, the least {least_[0]:.3f} at {least_[1]:.2f} T and {least_[2]:.2f} M_y")
+    print("  three blades meet a ring in step every 1, 2 and 3 swings of the hub at " + ", ".join(f"{OMEGA / 3 / k:.0f}" for k in (1, 2, 3)) + " rad/s")
 
     print("\n4. the blows on the hub")
     short, stop = 10e-6, 450e-6
