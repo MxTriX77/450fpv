@@ -21,13 +21,13 @@
   "lods": [
     {
       "mesh": "T02_north_LOD0",
-      "tris": 19284,
+      "tris": 19134,
       "switch_distance_m": 0.0,
       "thin_wire": false
     },
     {
       "mesh": "T02_north_LOD1",
-      "tris": 5074,
+      "tris": 4866,
       "switch_distance_m": 30.0,
       "thin_wire": false
     },
@@ -3929,13 +3929,34 @@
     {
       "shape": "box",
       "center": [
-        4.474174,
-        5.248869,
+        3.946516,
+        5.613679,
         0.09
       ],
       "size": [
-        2.564,
-        0.07,
+        1.282,
+        0.019832,
+        0.18
+      ],
+      "rotation": [
+        0.0,
+        0.0,
+        -0.316477,
+        0.9486
+      ],
+      "material": "timber",
+      "landable": false
+    },
+    {
+      "shape": "box",
+      "center": [
+        4.977757,
+        4.851993,
+        0.09
+      ],
+      "size": [
+        1.282,
+        0.039971,
         0.18
       ],
       "rotation": [
