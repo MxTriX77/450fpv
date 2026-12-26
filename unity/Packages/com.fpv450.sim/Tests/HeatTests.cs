@@ -397,28 +397,28 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A grind outlasts its dirt" (1.11a on 1.6d's groove; the literals are section 10's of tools/flightbench/handcalc/w27_dirt.py): a rotor
-        // at the hover's command mills dry crust 20 mm deep, slid at the speed that cuts what a sink of 0.1 m/s cuts there, for 10 s. With its
-        // gap full from the start it turns on, slower than the same rotor with a clean gap by the rub's own 86 rpm after 1 s and by 96 after
+        // at the hover's command mills dry crust 20 mm deep, slid at the speed that cuts what a sink of 0.07 m/s cuts there, for 10 s (so it keeps over 4,000 rpm, clear of the slow blades of 1.9d). With its
+        // gap full from the start it turns on, slower than the same rotor with a clean gap by the rub's own 93 rpm after 1 s and by 104 after
         // 10 s, when the rub has warmed the motor too; by the law's own shares the gap does not fill. The known-wrong, model 128's dirt, packs
         // the gap and stops the rotor.
         [Test]
         public void AGrindOutlastsItsDirt()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            const double hover = 0.4491, slide = 0.7948;
+            const double hover = 0.4491, slide = 0.5220;
             HeatScenarios.Mill clean = HeatScenarios.Milled(spec, hover, slide, false), full = HeatScenarios.Milled(spec, hover, slide, true);
             HeatScenarios.Mill wrong = HeatScenarios.Milled(spec, hover, slide, false, dust: false);
             TestContext.Out.WriteLine("a clean gap: " + clean.Describe());
             TestContext.Out.WriteLine("a full gap: " + full.Describe());
             TestContext.Out.WriteLine("model 128's dirt (the known-wrong): " + wrong.Describe());
-            TestContext.Out.WriteLine($"the rub takes {clean.Rpm1 - full.Rpm1:F1} rpm after 1 s (by hand 86) and {clean.Rpm10 - full.Rpm10:F1} after 10 s (96)");
+            TestContext.Out.WriteLine($"the rub takes {clean.Rpm1 - full.Rpm1:F1} rpm after 1 s (by hand 93) and {clean.Rpm10 - full.Rpm10:F1} after 10 s (104)");
             Clauses.All(c =>
             {
-                c.That(clean.Rpm1, Is.EqualTo(4675).Within(5).Percent, "the clean grind's speed after 1 s, rpm");
-                c.That(clean.Rpm10, Is.EqualTo(4374).Within(5).Percent, "and after 10 s");
+                c.That(clean.Rpm1, Is.EqualTo(4784).Within(5).Percent, "the clean grind's speed after 1 s, rpm");
+                c.That(clean.Rpm10, Is.EqualTo(4487).Within(5).Percent, "and after 10 s");
                 c.That(clean.FullAt, Is.NaN, "its dust does not fill the gap");
-                c.That(clean.Rpm1 - full.Rpm1, Is.EqualTo(86).Within(10).Percent, "the rub's part, rpm");
-                c.That(clean.Rpm10 - full.Rpm10, Is.EqualTo(96).Within(10).Percent, "with 10 s of its heat in the motor, rpm");
+                c.That(clean.Rpm1 - full.Rpm1, Is.EqualTo(93).Within(10).Percent, "the rub's part, rpm");
+                c.That(clean.Rpm10 - full.Rpm10, Is.EqualTo(104).Within(10).Percent, "with 10 s of its heat in the motor, rpm");
                 c.That(full.BoundAt, Is.NaN, "the full gap never binds it");
                 c.That(full.StoppedAt, Is.NaN, "nor stops it");
                 c.That(wrong.FullAt, Is.LessThan(10), "the known-wrong packs the gap");
@@ -531,16 +531,16 @@ namespace Fpv450.Sim.Tests
 
         // Motors that heat, short and fail on the flown laws, recorded and replayed headless: the ESC's firmware (1.6a, 1.9e), the groove
         // (1.6d) and the gap's dust (1.11a) at its own shares. The pilot's case at full throttle on crater spoil, the drone on its back with
-        // its rotors turning as a crash leaves them. Every step replays bit for bit and allocates nothing. 56 s of throttle, for the
-        // first motor to heat: rr, one of the high pair, its prop clear of the ground; its magnets pass their maximum at 35.2 s, a coil
-        // shorts at 54.48 s and it fails at 54.84 s; fl's magnets pass theirs at 45.1 s (5 events at band 5 or more). The low pair, rl
-        // and fl, cuts grooves in the spoil and takes its dust. The dirt track holds no such flight since the groove: on this seed, from
-        // rest or turning, no motor passes 110 °C there in 90 s at sticks 0.3 to 1.0. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
+        // its rotors turning as a crash leaves them. Every step replays bit for bit and allocates nothing. It lies 6° off flat, on its payload,
+        // which holds all four props clear, and 56 s of full throttle heat its motors: fl's coil shorts at 44.9 s and it fails at 46.1 s, rl at
+        // 52.6 and 52.8 s; the drone then rolls over and its other props cut grooves in the spoil and take its dust. Tipped 24°, as to model
+        // 137, the measured blades stop or lose their rotors in the spoil 25 times in 30 s and no motor heats: none passes 90 °C in 56 s on
+        // spoil or the dirt track at sticks 0.8 and 1.0 over 4 seeds. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
         [Test]
         public void TheUpturnedMotorsReplayBitForBitAndAllocateNothing()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 1);
+            FlightSetup setup = HeatScenarios.UpsideSetup(spec, turning: 1, tip: 6);
             setup.World = SoilScenarios.Floor("crater_spoil");
             var core = new FlightCore(setup);
             var stream = new System.IO.MemoryStream();
@@ -574,7 +574,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(health, Is.GreaterThan(3), "the motors heat");
             Assert.That(shorts, Is.GreaterThan(0), "a coil shorts");
             Assert.That(failures, Is.GreaterThan(0), "and a motor fails");
-            Assert.That(core.Trace.DirtMass[2] > 0 && core.Trace.DirtMass[3] > 0 && core.Trace.GrooveDepth[2] > 0 && core.Trace.GrooveDepth[3] > 0, Is.True, "the low rotors cut their grooves and take the dust");
+            Assert.That(Enumerable.Range(0, 4).Count(i => core.Trace.DirtMass[i] > 0 && core.Trace.GrooveDepth[i] > 0), Is.GreaterThanOrEqualTo(2), "rotors cut their grooves and take the dust");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
             ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("crater_spoil"), spec.ContentHash, null,
