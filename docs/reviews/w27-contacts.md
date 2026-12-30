@@ -254,3 +254,16 @@ The contacts' largest push in a step, N:
 With both switches off the build is the line at 139 bit for bit: every line of `fb --golden`, and 176 strike flights and hard hits, 1,208,884 steps hashed step by step with their events.
 
 With them on one golden moves, the range flight: the landing on S04's straw. It is the same to step 10541 of 12000, where the canister's nozzle, a slanting capsule with its core in the straw, is read at its end, 13.79 mm for 13.47; from there at most 1.0 mm and 6.5 N apart, and 0.7 mm at rest. The edge release moves none.
+
+## 7. The mutants
+
+Each a change of one line of the rules, built and run against `FaceLatchTests`, `CableTunnelTests` and the straw's rest; all 25 die.
+
+| Rule | Mutants |
+|---|---|
+| The edge release | a box keeps its plane; no edges along x, or along y; the grown block twice the radius; a radius on the box's edge beside it; under the face always; never past its edge; past its edge without the flip; the release by the read point and not the core; the latch kept beside the box |
+| The way out | an edge's plane kept under the box; the query's point; the held point ignored; a new pair not held; the core's lowest point (the first build); a tie to the far end; two axes' spans not met |
+| A found part's face | none; one the body does not see; the first seen and not the soonest; one into the next shape; chosen after the carry is read |
+| The rest | a loose piece at its way out; the header not writing the second switch, or not reading it |
+
+One lived until its test was written: the first face seen, which every seam's part also leaves by (`APartAtALoneTilesEndLeavesByTheEnd`).
