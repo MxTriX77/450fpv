@@ -272,9 +272,12 @@ Before is the line at b657f7c9 (model 139, the entry rule on the measured blade,
 |---|---|---|---|---|
 | Runs lost, starts failed, ESCs stopped | 484, 162, 2 | 618, 140, 0 | 563, 157, 1 | 522, 311, 0 |
 | Jams in soil, on a face | 165, 2,155 | 30, 7,680 | 141, 2,328 | 0, 7,603 |
-| Flights that crash | 60 | 56 | 74 | 22 |
+| Flights with a crash event (over 50 g) | 60 | 56 | 74 | 22 |
+| Flights still flying at the end | | | 15 | 0 |
 | Props lost | 19 in 18 flights | 42 in 36 | 22 in 21 | 18 in 16 |
 | Flights with a tunnel (the line's known fault, not the strikes') | 2 | 1 | 7 | 2 |
+
+**Fewer crash events are not more survivals** (the unit's review, none drawn). On 0.21 all 100 fall for 0.48 s and hit the ground at 4.64 m/s before their motors start; on this start they first touch the wall at 0.42 m/s, 2.2 m up. So the two columns are not the same hit. After it none of the 100 ends flying (15 before): 78 come down under the event's 50 g, and all 100 end with the leading motor bound by strike damage. On the same approach, with the rules switched just before the wall, the crash events are 22 on this start, 15 on 0.21 and 21 on BLHeli_S.
 
 The same 100 on the skids' drone, which flies BLHeli_S, do not move a bit: 2,718 jams, 32 crashes, 97 props lost.
 
