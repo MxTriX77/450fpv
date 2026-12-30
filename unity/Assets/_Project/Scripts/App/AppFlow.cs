@@ -877,19 +877,21 @@ namespace Fpv450.App
                 yield return Hold(KeyboardKeys.ArmToggle, 0.1f);
                 yield return new WaitForSecondsRealtime(0.4f);
                 Check(_flight.Pose.Armed, "armed on House");
+                // ANGLE by its key (D-196), on, off and on again before the climb: its sharp liftoff breaks the fiber more often than not
+                // (D-121), and the failsafe disarms. The climb is flown in ANGLE, and the replay below flies it all.
+                for (int k = 0; k < 3; k++)
+                {
+                    yield return Hold(KeyboardKeys.AngleToggle, 0.1f);
+                    yield return new WaitForSecondsRealtime(0.4f);
+                    string mode = k == 1 ? FlightOsd.ArmedMode : FlightOsd.AngleMode;
+                    Check(_flight.Osd.Row(0).TrimStart().StartsWith(mode + " ", StringComparison.Ordinal), "ANGLE " + (k == 1 ? "off" : "on") + " on House, and the OSD reads '" + _flight.Osd.Row(0).TrimEnd() + "'");
+                    if (k == 0) yield return Shot("angle_house");
+                }
                 Action climb = () => top = Math.Max(top, _flight.Pose.Position.Y);
                 yield return Hold(KeyboardKeys.ThrottleUp, 1.6f, climb);
                 yield return Hold(KeyboardKeys.None, 1.4f, climb);
                 Check(top - rest > 1.0, "climbed " + (top - rest).ToString("0.00") + " m on House");
                 yield return Shot("air_house");
-                // ANGLE by its key in the air, and back to acro (D-196); the replay below flies both switches.
-                yield return Hold(KeyboardKeys.AngleToggle, 0.1f);
-                yield return new WaitForSecondsRealtime(0.5f);
-                Check(_flight.Pose.Armed && _flight.Osd.Row(0).Contains(FlightOsd.AngleMode), "ANGLE on in the air over House, and the OSD reads '" + _flight.Osd.Row(0).TrimEnd() + "'");
-                yield return Shot("angle_house");
-                yield return Hold(KeyboardKeys.AngleToggle, 0.1f);
-                yield return new WaitForSecondsRealtime(0.5f);
-                Check(_flight.Pose.Armed && _flight.Osd.Row(0).Contains(FlightOsd.ArmedMode) && !_flight.Osd.Row(0).Contains(FlightOsd.AngleMode), "ANGLE off again, and the OSD reads '" + _flight.Osd.Row(0).TrimEnd() + "'");
                 host.Pause();
                 session.EndFlight(); // the pause's End flight
                 yield return Until(() => _flight.Summary != null, 30);
