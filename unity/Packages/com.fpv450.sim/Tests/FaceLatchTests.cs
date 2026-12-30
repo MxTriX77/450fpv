@@ -492,6 +492,22 @@ namespace Fpv450.Sim.Tests
             Assert.That(pressed, Is.GreaterThan(along * r), "the known-wrong: pressed along itself by more than its radius");
         }
 
+        // The same part level at the end of one steel tile with nothing beside it, 1.3 mm of its outer end in the tile and 12.6 mm under the top:
+        // by hand it leaves by the tile's end, 3 + 1.3 = 4.3 mm along itself on 310 kN/m, 1,333 N, not by the top, 15.6 mm.
+        [Test]
+        public void APartAtALoneTilesEndLeavesByTheEnd()
+        {
+            const double under = 0.0126, first = 0.0013, thick = 0.125;
+            DroneSpec spec = RepositoryDrone.Spec();
+            ContactShape arm = Array.Find(spec.BuildContacts(spec.Nominal, ContactScenarios.RepositoryMaterials(out ulong h), h).Shapes, x => x.Name == "arm_fl_a");
+            Double3 outer = new Double3(-0.1, -0.05, -0.22), inner = new Double3(-0.1, -0.05, 0), a = Origin + outer; // the part points along +z, in to the body
+            var tile = (new Double3(a.X, a.Y + under - thick / 2, a.Z + first - 0.5), new Double3(0.2, thick / 2, 0.5));
+            Double3 f = new Bench(Latch.WayOut, "arm_fl_a", Quat.Identity, Origin, "steel", Level(new[] { tile }), core: (outer, inner)).Force();
+            double hand = arm.Stiffness * (arm.Radius + first);
+            Print($"a part 1.3 mm in a lone tile's end: {f.Z:F1} N out by the end (by hand {hand:F1}), {f.Y:F1} N up");
+            Assert.That((f - Z * hand).Length(), Is.LessThan(1e-9 * hand), "out by the end, the way it leaves the tile soonest");
+        }
+
         // arm_fr_a's edge (3 mm, level) set down in a 2 mm steel plate under the body, its core 1.6 mm under the top, past the plate's middle:
         // the query's nearest face is the far one, 0.4 mm on. The drone is never inside a rigid shape, so its way out is the body's side's: by
         // hand up, 3 + 1.6 = 4.6 mm on 18 kN/m, 82.8 N, not 61.2 N down.
