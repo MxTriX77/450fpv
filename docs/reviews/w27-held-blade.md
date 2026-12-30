@@ -75,7 +75,7 @@ Model 140 against this law: the same build with the switch off, which is model 1
 | **Dry crust, a 20° descent**, flying on | 36 / 28 / 20 | **36 / 15 / 15** | **worse.** Most of the difference is the false push along the shaft: model 140 without it gives 36 / 19 / 19. How it kept the drone flying was not traced |
 | flights with a blade broken there | 1 / 20 / 19 | 1 / 30 / 30 | |
 | **Masonry wall, steel pole**, flying on | 0 / 0 / 0, 31 / 0 / 0 | the same | no blade is held in either |
-| **100 hard hits:** crash events, tunnels | 22, 2 | **33, 1** | **more, and it holds over 400 seeds** (78 and 125, on this law before its last two terms). Not fewer survivors: one drone in 100 ends upright without a crash under both. The first blade in the timber is held 7 ms and stays whole where it snapped, so the drone tumbles on another way: 20 of the 33 by the canister on the masonry, 18 of the 22 by a motor |
+| **100 hard hits:** crash events, tunnels | 22, 2 | **33, 1** | **more, and it holds over 400 seeds** (78 and 126: 106 more crash, 58 fewer). Not fewer survivors: one drone in 100 ends upright without a crash under both. The first blade in the timber is held 7 ms and stays whole where it snapped, so the drone tumbles on another way: 20 of the 33 by the canister on the masonry, 18 of the 22 by a motor |
 | jams logged in soil, on a face; blades broken | 0, 7,603; 936 | 140, 556; 851 | one a stay |
 | ESCs: runs lost, failed starts, stopped until a disarm | 522, 311, 0 | 605, 260, 0 | |
 | the most a held blade pushed | 226 N | 57 N | |
