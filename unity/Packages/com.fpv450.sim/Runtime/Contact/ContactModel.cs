@@ -4652,6 +4652,9 @@ namespace Fpv450.Sim.Contact
                 if (blade && !soil && (YieldsToBlade(c.Surface) || _soil == null && c.Surface != WorldIds.NoSurface)) continue;
                 int k = 0;
                 while (k < _count[i] && (_pairs[first + k].Object != c.Object || _pairs[first + k].Shape != c.Shape)) k++;
+                // A capsule found in a box with no first touch and no pair: its face, before the rules below read the contact there.
+                bool way = capsule && !blade && k == _count[i] && _spec.FaceLatch && _spec.ExitDepth && !(c.Time > 0 && c.Time < 1)
+                    && c.Distance < -shape.Radius && WayOut(ref c, part, side);
                 Double3 carryAt = default, carryN = default;
                 double carry = capsule ? SameSupport(i, c, out carryAt, out carryN) : 0;
                 bool same = Buried(j, found) || !capsule && Seam(j, found, groundless);
@@ -4663,9 +4666,7 @@ namespace Fpv450.Sim.Contact
                     bool slot = blade && Slot(c, side, shape.Radius, ref at, ref normal);
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
                     _count[i]++; // it fits: at most Buffer pairs came into the step and at most Buffer contacts are here (PairsPerShape)
-                    if (!blade && !(c.Time > 0 && c.Time < 1) && c.Distance < -shape.Radius
-                        && !(capsule && _spec.FaceLatch && _spec.ExitDepth && WayOut(c, part, side, ref at, ref normal)))
-                        BodySide(c, side, shape.Radius, ref at, ref normal);
+                    if (!blade && !way && !(c.Time > 0 && c.Time < 1) && c.Distance < -shape.Radius) BodySide(c, side, shape.Radius, ref at, ref normal);
                     _pairs[first + k] = new Pair
                     {
                         Object = c.Object, Shape = c.Shape, Material = c.Material, Surface = c.Surface, P = at, N = normal, Entry = normal,
@@ -4809,9 +4810,10 @@ namespace Fpv450.Sim.Contact
         // wall's far face is no way out). The query names the face nearest the core's deepest point, and where a core crosses a box's
         // edge that point lies where two faces are equally near (ShapeMath.MinimizeAlong): a skid 12.6 mm under a straw tile's top,
         // 181 mm of it in the tile, was given the tile's end, along the skid. Its give along that normal is 186 mm, up 17.6 mm.
-        // False, the normal as it was, on another shape, where the body's side sees no face, and on a layer, whose face is the one
-        // the part presses the layer on (LayerFace).
-        bool WayOut(in StaticContact c, in Capsule part, Double3 side, ref Double3 point, ref Double3 normal)
+        // The contact becomes that face's, at the core point that leaves by it last, so the rules after it (SameSupport's carry, a new
+        // pair's plane) read the part where it is borne. False, the contact as it was, on another shape, where the body's side sees no
+        // face, and on a layer, whose face is the one the part presses the layer on (LayerFace).
+        bool WayOut(ref StaticContact c, in Capsule part, Double3 side)
         {
             if (c.Object == WorldIds.Ground || !_world.Geometry(c.Object, c.Shape, out ShapeGeometry g) || g.Kind != ShapeKind.Box
                 || _spec.LayerFace && LayerBox(c, out _)) return false;
@@ -4822,14 +4824,15 @@ namespace Fpv450.Sim.Contact
                 double h = k < 2 ? g.HalfExtents.X : k < 4 ? g.HalfExtents.Y : g.HalfExtents.Z;
                 if ((k & 1) != 0) n = -n;
                 if (!(Double3.Dot(n, side - g.Center) > h) || !RoundMember.Exit(g, part.A, part.B, n, SeamTie, out double t)) continue;
-                double way = h - Double3.Dot(n, part.A + (part.B - part.A) * t - g.Center);
+                Double3 core = part.A + (part.B - part.A) * t;
+                double way = h - Double3.Dot(n, core - g.Center);
                 if (!(way < least)) continue;
                 least = way;
-                normal = n;
+                c.Normal = n;
+                c.Point = core + n * way;
+                c.Distance = -way - part.Radius;
             }
-            if (!(least < double.PositiveInfinity)) return false;
-            point = OnFace(g, normal, point);
-            return true;
+            return least < double.PositiveInfinity;
         }
 
         // The core point a pair is read at (Depth).
