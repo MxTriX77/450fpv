@@ -166,7 +166,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // p6-flight-core 1.6c: what the ESC does with its spinning motor on a disarm, a labelled word; a motor that names
-        // none freewheels (the specs before model 42), and the repository's is Bluejay (D-183; BLHeli_S to model 124).
+        // none freewheels (the specs before model 42), and the repository's is Bluejay 0.19.2 (D-195; Bluejay 0.21 to model 139, D-183; BLHeli_S
+        // to model 124).
         [Test]
         public void TheEscsDisarmRuleIsReadFromItsWord()
         {
@@ -181,7 +182,7 @@ namespace Fpv450.Sim.Tests
             string wrong = Valid.Replace(find, "\"esc_disarm\": {\"value\": \"blheli_32\", \"label\": \"published\"}, " + find);
             var e = Assert.Throws<DroneSpecException>(() => DroneSpec.Parse(wrong));
             Assert.That(e.Message, Does.Contain("esc_disarm.value: must be one of freewheel, blheli_s"));
-            foreach (DroneMotor m in RepositoryDrone.Spec().Motors) Assert.That(m.EscDisarm, Is.EqualTo(EscDisarm.Bluejay), "the repository's");
+            foreach (DroneMotor m in RepositoryDrone.Spec().Motors) Assert.That(m.EscDisarm, Is.EqualTo(EscDisarm.Bluejay019), "the repository's");
         }
 
         [Test]

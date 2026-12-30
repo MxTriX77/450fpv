@@ -100,6 +100,9 @@ namespace Fpv450.Sim.Flight
     ///   the run loop's minimum speed, or a start that never turns it, has every FET off for the restart's pause and a new start;
     ///   the failed starts its firmware allows stop it until a disarm. So a held motor draws the start's few amps and is given up,
     ///   and a load past the torque's peak under the limit stops its rotor. Null (PropulsionSpec.Esc), model 124's ESC bit for bit.
+    ///   Bluejay 0.19.2 (EscDisarm.Bluejay019, w27-pilot-flight 1.10f, D-195: drone.json's since model 140) starts at 25 of 255 where 0.21 starts at 5, lifts
+    ///   that limit when the startup's 24 commutations are done, and adds to the command after each failed start (EscFirmware.StartLifted,
+    ///   StallBoost): a free rotor is at its idle 0.3 s after the arm (0.76 s on 0.21), and a lost one is back as soon.
     /// - the ESC's clock (EscTiming, w27-pilot-flight 1.9e, docs/reviews/w27-strikes.md section 5): the zero crosses it commutates on sit at fixed
     ///   angles of the rotor, one a sector (MotorAsymmetry's pole clocking places them), and from each to the next it averages its period
     ///   register, which sets how long it waits for the one after and, once an electrical revolution, its limit by speed. So a rotor a
@@ -219,7 +222,7 @@ namespace Fpv450.Sim.Flight
         // electrical degrees on timer 2's 0.5 µs (both firmwares, calc_next_comm_period), held at 0xFFFF.
         readonly EscFirmware _esc;
         readonly double[] _periodTicks = new double[4], _minimumSpeed = new double[4]; // and its run's minimum speed, rad/s
-        const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255;
+        const double CommutationTick = 0.5e-6, LongestPeriod = 0xFFFF, FullLimit = 255, DshotFull = 2047;
 
         // Each ESC's state under it: its mode, its commutations since the start began, what the rotor has turned of the next one
         // (0-1) and the time in it (in a pause, the time in it, and how long the pause is), s, and its failed starts in a row; each
@@ -1564,6 +1567,7 @@ namespace Fpv450.Sim.Flight
             int n = ++t.Commutations, startup = _esc.StartupCommutations, start = startup + _esc.InitialCommutations, before = t.Register, high = before >> 8;
             if (n > startup && n % 6 == 2)
                 t.Limit = n <= start ? PowerLimit(high, _esc.InitialNumerator, _esc.InitialSlope) : PowerLimit(high, (int)FullLimit, _esc.RunSlope);
+            else if (n == startup && _esc.StartLifted) t.Limit = FullLimit; // startup_phase_done's "remove pwm limits", until run 2 sets it (EscFirmware.StartLifted)
             int ticks = (int)DetMath.Min(LongestPeriod, time / CommutationTick), after;
             if (n <= startup) after = ticks < (int)LongestPeriod ? before - (before >> _esc.StartupShift) + ((ticks + t.Last) & 0xFFFF) : ticks;
             else
@@ -1645,13 +1649,14 @@ namespace Fpv450.Sim.Flight
             if (_mode[i] == EscMode.Startup) return _esc.StartLimit / FullLimit;
             if (_esc.PeriodRegister)
             {
-                // The register's, held in the initial run to Pwm_Limit; the run's first commutations keep the initial run's.
+                // The register's, held in the initial run to Pwm_Limit (not where the startup's end lifted it); the run's first commutations keep the initial run's.
                 double limit = _timing[i].Limit;
-                if (_mode[i] == EscMode.InitialRun) limit = DetMath.Min(limit, _esc.StartLimit + _esc.StartRamp * ((_timing[i].Commutations - _esc.StartupCommutations) / 6));
+                if (_mode[i] == EscMode.InitialRun && !_esc.StartLifted) limit = DetMath.Min(limit, _esc.StartLimit + _esc.StartRamp * ((_timing[i].Commutations - _esc.StartupCommutations) / 6));
                 return limit / FullLimit;
             }
             int initial = _commutations[i] - _esc.StartupCommutations;
             if (initial > _esc.InitialCommutations) return SpeedLimit(i, w, (int)FullLimit, _esc.RunSlope) / FullLimit;
+            if (_esc.StartLifted) return (initial < 2 ? FullLimit : SpeedLimit(i, w, _esc.InitialNumerator, _esc.InitialSlope)) / FullLimit;
             int ramp = _esc.StartLimit + _esc.StartRamp * (initial / 6);
             return DetMath.Min(ramp, SpeedLimit(i, w, _esc.InitialNumerator, _esc.InitialSlope)) / FullLimit;
         }
@@ -1678,6 +1683,9 @@ namespace Fpv450.Sim.Flight
             for (int i = 0; i < 4; i++)
             {
                 double d = s.EscCommand[i], to = driving ? duty[i] : 0;
+                // A start after failed ones is given more: the firmware adds to the command before its limit (EscFirmware.StallBoost).
+                if (_esc != null && _esc.StallBoost != 0 && driving && _failedStarts[i] > 0 && (_mode[i] == EscMode.Startup || _mode[i] == EscMode.InitialRun))
+                    to = DetMath.Min(1, to + _esc.StallBoost * _failedStarts[i] / DshotFull);
                 if (_esc != null) to = DetMath.Min(to, ModeLimit(i, s.RotorSpeed[i]));
                 s.EscCommand[i] = d + (to - d) * h / (_escTau[i] + h);
             }
