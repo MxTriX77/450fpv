@@ -64,6 +64,48 @@ namespace Fpv450.Tests.Osd
             Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "));
         }
 
+        // ANGLE (D-196): Betaflight's "ANGL" while armed in the mode; the switch alone never shows over DISARMED, and nothing
+        // else on the grid moves.
+        [Test]
+        public void TheModeReadsAnglArmedInAngleAndNothingElseMoves()
+        {
+            FlightOsd osd = Osd(), acro = Osd();
+            foreach (FlightOsd o in new[] { osd, acro })
+            {
+                o.Flight(false, 12.4, 250, 75.3);
+                o.Sample(0, 25.2, 30);
+            }
+            osd.Angle(true);
+            osd.Build(0, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "), "the switch on, disarmed");
+
+            osd.Flight(true, 12.4, 250, 75.3);
+            acro.Flight(true, 12.4, 250, 75.3);
+            osd.Build(4, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "), "at the OSD's next refresh, not before");
+            osd.Build(5, NoLinkLoss);
+            acro.Build(5, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("ANGL     "));
+            Assert.That(acro.Row(0).Substring(0, 9), Is.EqualTo("AIR      "));
+            for (int r = 0; r < FeedOsd.Rows; r++)
+                Assert.That(osd.Row(r).Substring(r == 0 ? 8 : 0), Is.EqualTo(acro.Row(r).Substring(r == 0 ? 8 : 0)), "row " + r);
+            foreach (char c in FlightOsd.AngleMode) Assert.That(FeedFont.Has(c), $"'{c}' has no glyph");
+
+            osd.Angle(false);
+            osd.Build(9, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("AIR      "), "back in acro");
+            osd.Angle(true);
+            osd.Flight(false, 12.4, 250, 75.3);
+            osd.Build(13, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "));
+
+            osd.Angle(true);
+            osd.Reset();
+            osd.Flight(true, 0, 0, 0);
+            osd.Build(17, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("AIR      "), "a new flight starts from no mode");
+        }
+
         // ---- The layout and Betaflight's formats ------------------------------------------------------------------------
 
         // Every element in its cell: the footage's layout (StubOsd's) with the mode word, the mAh drawn and Betaflight's

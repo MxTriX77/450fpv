@@ -14,7 +14,8 @@ namespace Fpv450.UI
     /// <remarks>
     /// <para>The elements (row, columns), from the flight (FlightScene) and the physics' FeedSignals:</para>
     /// <list type="bullet">
-    /// <item>0, from 0: the flight mode, "AIR" while armed and "DISARMED" while disarmed (D-057), from the pose's arm state.</item>
+    /// <item>0, from 0: the flight mode, "AIR" while armed and "DISARMED" while disarmed (D-057), from the pose's arm state;
+    /// armed with ANGLE on, "ANGL", Betaflight's word (D-196).</item>
     /// <item>0, to 26: the altitude, "&gt;" and whole metres above the rest pose.</item>
     /// <item>7, 13–15: the reticle.</item>
     /// <item>7, 24–27: the throttle (D-080), Betaflight's element, in the middle right of the picture (the pilot's): on
@@ -67,8 +68,8 @@ namespace Fpv450.UI
 
         /// <summary>The name and the armament label, D-011: never revert either.</summary>
         public const string Name = "Svinoriz 10 Opto", Armament = "! SAFE !";
-        /// <summary>The flight-mode element's two words (D-057).</summary>
-        public const string ArmedMode = "AIR", DisarmedMode = "DISARMED";
+        /// <summary>The flight-mode element's words (D-057, D-196).</summary>
+        public const string ArmedMode = "AIR", AngleMode = "ANGL", DisarmedMode = "DISARMED";
         /// <summary>Betaflight's battery warning text (osd_warnings.c).</summary>
         public const string LowBattery = "LOW BATTERY";
         /// <summary>The mAh unit, spelled out: the ROM has no one-cell mAh mark.</summary>
@@ -98,7 +99,7 @@ namespace Fpv450.UI
         /// <summary>What the OSD shows at its latest refresh: the values behind the text.</summary>
         public struct Readout
         {
-            public bool Armed, LowBattery;
+            public bool Armed, Angle, LowBattery;
             /// <summary>The battery path has its first sample; until then the battery elements are blank.</summary>
             public bool Sampled;
             /// <summary>The filtered pack voltage, 0.01 V, and the average cell's (integer division by the cells).</summary>
@@ -163,6 +164,10 @@ namespace Fpv450.UI
             _now.DistanceM = distanceM;
             _now.ElapsedSeconds = flightSeconds;
         }
+
+        /// <summary>Main thread, once a frame: the controller's ANGLE mode, on by its switch; false while only a failsafe
+        /// forces it. Nothing calls it before the flight has the mode (angle-mode 2.2).</summary>
+        public void Angle(bool on) => _now.Angle = on;
 
         /// <summary>Main thread, once a frame: the stick sample the flight flies (FeedSignals.Sticks).</summary>
         public void Sticks(in StickSample sticks) => _now.Sticks = sticks;
@@ -241,7 +246,7 @@ namespace Fpv450.UI
             bool on = Blink(field);
             Clear();
 
-            Put(RowTop, ColLeft, r.Armed ? ArmedMode : DisarmedMode);
+            Put(RowTop, ColLeft, !r.Armed ? DisarmedMode : r.Angle ? AngleMode : ArmedMode);
             PutRight(RowTop, ColAltEnd, ">" + Math.Max(0, (int)Math.Round(r.AltitudeM)).ToString(Invariant) + "m");
             Put(RowReticle, ColReticle, "{|}");
             Put(RowArmed, ColLeft, Armament);
