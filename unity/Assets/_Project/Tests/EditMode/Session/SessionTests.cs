@@ -120,7 +120,8 @@ namespace Fpv450.Tests.Session
         // w9-village-physics 2.13), a bench's option that neither flies (D-111: StemWash off, compared below). A field
         // FlightSetup gains is compared too, so an effect the golden flies and the app does not fails here.
         // The build's placement (D-066) is a pilot's flight's, as the replay's pilot flies it (ScriptedFlight); the golden
-        // keeps the file's exact build, so the app's is compared with drone.json's own.
+        // keeps the file's exact build, so the app's is compared with drone.json's own. The board's accelerometer (angle-mode 2.2)
+        // likewise: the golden flies acro without one.
         [Test]
         public void TheFlightFliesTheGoldensEffects()
         {
@@ -133,6 +134,7 @@ namespace Fpv450.Tests.Session
                 rig.Session.Start();
                 FlightSetup app = rig.Session.Setup, golden = GoldenFlights.PoweredSetup(_spec);
                 if (golden.Placement == null) golden.Placement = _spec.BuildPlacement();
+                if (golden.Accel == null) golden.Accel = _spec.BuildAccel();
                 var effects = new List<string>();
                 foreach (FieldInfo f in typeof(FlightSetup).GetFields(BindingFlags.Public | BindingFlags.Instance))
                 {
