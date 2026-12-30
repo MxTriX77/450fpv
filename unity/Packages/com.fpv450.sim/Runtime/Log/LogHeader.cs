@@ -228,6 +228,8 @@ namespace Fpv450.Sim.Log
             "StrikeLever", "WallFold", "FoldGrowth",
             // w27-pilot-flight 1.10c, in its own entry (TagShaftBlow)
             "ShaftBlow",
+            // w27-pilot-flight 1.9i, in its own entry (TagFreeShaft)
+            "FreeShaft",
         };
 
         /// <summary>The legs' failure data the header records (in the contacts entry), checked against LegDamageSpec by the suite.</summary>
@@ -515,6 +517,8 @@ namespace Fpv450.Sim.Log
         const ushort TagShaftBlow = 59;
         // w27-pilot-flight 1.9h-1: the blade sheet is the prop as measured: the flapping on its angles, the blades' roots in the prop's mass.
         const ushort TagBladeSheet = 60;
+        // w27-pilot-flight 1.9i: a held blade pushes no harder than its free shaft can carry (58 and 61 are 1.9h-2's and 1.10f's).
+        const ushort TagFreeShaft = 62;
         // w26-contact-step 1.2: the sockets' seats hold the tubes by friction, their kinetic value.
         const ushort TagSocketFriction = 43;
         // w26-contact-step 1.15: a step that touches in the contacts' passes (43: the sockets' friction, 1.2; 46: the bearings' pull).
@@ -2013,6 +2017,13 @@ namespace Fpv450.Sim.Log
                 e.Write(Propulsion?.Rotor?.Blade.RootMass ?? 0);
                 e.Write(Blade?.RootMass ?? 0);
             });
+            // A held blade's rotor is free on its shaft since w27-pilot-flight 1.9i, an entry of its own (no format change): the switch. A log
+            // without it flew a held blade as a part of the drone.
+            Entry(w, TagFreeShaft, e =>
+            {
+                e.Write(Contacts != null);
+                if (Contacts != null) e.Write(Contacts.FreeShaft);
+            });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
             if (Host != null) Entry(w, TagHostState, e => WriteHost(e, Host));
@@ -2073,7 +2084,7 @@ namespace Fpv450.Sim.Log
         void Parse(BinaryReader r, uint length)
         {
             bool sawLayouts = false, sawTables = false, sawStems = false, sawGround = false, sawStemAir = false, sawHanging = false, sawMembers = false, sawPartStems = false, sawFlat = false, sawStorm = false, sawLayerFace = false, sawBearingPull = false, sawPasses = false, sawHotSpot = false, sawGroove = false, sawGapDust = false, sawStrikeReach = false, sawWall = false;
-            bool sawStemsHeld = false, sawShaftBlow = false;
+            bool sawStemsHeld = false, sawShaftBlow = false, sawFreeShaft = false;
             Host = null; // a log without the host state entry (format 72 and 69)
             ulong tablesHash = 0;
             while (r.BaseStream.Position < length)
@@ -2422,6 +2433,14 @@ namespace Fpv450.Sim.Log
                         {
                             bool blow = r.ReadBoolean();
                             if (Contacts != null) Contacts.ShaftBlow = blow;
+                        }
+                        break;
+                    case TagFreeShaft:
+                        sawFreeShaft = true;
+                        if (r.ReadBoolean())
+                        {
+                            bool free = r.ReadBoolean();
+                            if (Contacts != null) Contacts.FreeShaft = free;
                         }
                         break;
                     case TagHotSpot:
@@ -2949,6 +2968,7 @@ namespace Fpv450.Sim.Log
             if (!sawWall && Contacts != null) Contacts.StrikeLever = Contacts.WallFold = false;
             // Before w27-pilot-flight 1.10c the shafts and the bearings read a pass's force as if it were held.
             if (!sawShaftBlow && Contacts != null) Contacts.ShaftBlow = false;
+            if (!sawFreeShaft && Contacts != null) Contacts.FreeShaft = false;
             // Before w23-storm-and-rain 1.2 (model 110) Severe rain was the rain alone: no storm's wind on the chosen wind.
             if (!sawStorm) RainWithoutStorm = true;
             if (sawTables && tablesHash != DroneHash)

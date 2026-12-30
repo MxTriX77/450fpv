@@ -540,7 +540,7 @@ namespace Fpv450.Sim.Tests
         // gives in under one set of seeds in a hundred (0.33 %; 18 in 1.1 %).
         // The premise: the blades meet the soil, and no part tunnels. Two known-wrongs. The three laws the case was first written on, set
         // back (model 124's ESC without its firmware's rules, model 128's dirt that bound a turning rotor, model 130's soil without a
-        // groove), fail two motors or more at 0.60 inside 30 s. And Bluejay 0.21, whose lost rotors take 0.76 s to come back for 0.30, rocks
+        // groove), with the held blade they flew (ContactSpec.FreeShaft off; on 1.9i's they fail none), fail two motors or more at 0.60 inside 30 s. And Bluejay 0.21, whose lost rotors take 0.76 s to come back for 0.30, rocks
         // the drone from side to side for its first half minute, cuts its blades back and lies there with its motors running light: at 0.80
         // it fails a motor in fewer than half the flights.
         [Test]
@@ -564,6 +564,7 @@ namespace Fpv450.Sim.Tests
                         CrosswindScenario.UnprotectedEsc(setup.Propulsion);
                         setup.Contacts.GapDust = false;
                         setup.Contacts.Groove = false;
+                        setup.Contacts.FreeShaft = false;
                     });
             });
             var firsts = new double[levels.Length][];

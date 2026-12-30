@@ -91,8 +91,8 @@ Fpv450.Sim.Tests.StemWashTests.ByDefaultTheStemFlightsAreModel97sAndTheWashChang
 # the frame onto the ground: 2,586 steps in contact for the 10,000 expected (14,295 with ContactSpec.StrikeReach off). Its steps allocate 0 B;
 # 56 of its 162 makes are past a carry, over the one in a hundred steps the first test allows. Owner: the contacts, a lodged pose that
 # does not hang on how the drone flew there.
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheStepsAllocateNothing
+# Off the list again by w27-pilot-flight 1.9i: the timber held fl's blade and its rotor's shaft is free, so the strike no longer throws the
+# drone off the frame: 14,295 steps in contact, 0 B, 3 of 118 makes past a carry. The owner's point above stands.
 Fpv450.Sim.Tests.RuinContactTests.TheWindowFramesBoxesFitTheBuffer
 Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
@@ -341,12 +341,13 @@ Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
 # wider blade makes the same static thrust at less angle over its zero-lift line, a_L0 -3.16 deg for -7.37, so a climb takes a larger share of it;
 # w26-aero-validation 1.5); GustTests.AnUpdraftLiftsAsBladeElementMomentumSays, 0.116 against the sheet's 0.417 (0.262);
 # FloorTests.PinnedAtFullThrottleAMotorFailsByHeat, 43.1 s; the light hover's margin 4.59 dB and peak 3.52, the 0.8 kg descent's 6.86 dB.
-# Red by its paths, two tests of the contacts, each for its owner:
+# Red by its paths, two tests of the contacts, each for its owner (the second off the list since):
 # - ObjectContactTests.AWallStopsADroneTheSameHoweverThinItsCollision: thrown at 8.7 m/s the drone leaves a 2 cm skin with an impulse 8.4 % under
 #   the slab's, and a 1 cm one 14.4 %. The rule never held at every speed: a leg's supports stand 26-33 mm into the wall in this crash, deeper than
 #   either skin, so each skin's query meets them through it. Of 8.5, 8.6, 8.7, 8.8, 8.9 and 9.0 m/s model 126's blade passes at 8.6, 8.7 and
 #   8.9 (at 8.5 its 2 cm skin's impulse is 27 % over) and the measured one at 8.9 alone. Owner: the contacts, a leg's give in a thin box.
 Fpv450.Sim.Tests.ObjectContactTests.AWallStopsADroneTheSameHoweverThinItsCollision
 # - SweepTests.AFramePartAtItsForcePasses_ASoftOneFails: E01's drop #438 lays arm_fr_b 20.3 mm past the ground at 1.62 m/s where 20 are allowed.
-#   The margin that comes and goes with the path, as at 1.10's note above. Owner: the contacts.
-Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
+#   The margin that comes and goes with the path, as at 1.10's note above. Owner: the contacts. Off the list by w27-pilot-flight 1.9i, by its
+#   paths again: a prop the soil holds no longer pushes the tumbling drone by its free shaft, and none of the 36 drops fails (with only
+#   ContactSpec.FreeShaft off one does, 5 of them past 20 mm for 3). The next law that moves a tumble may bring it back.

@@ -1422,8 +1422,16 @@ namespace Fpv450.Sim.Log
         ///    its register and its loss are 0.21's. No record changes; the two new values (EscFirmware.StartLifted, StallBoost) are in the
         ///    header's entry 61, written only for a firmware that has either, and esc_disarm bluejay flies 139 bit for bit. A flight that
         ///    neither arms from rest nor loses a run steps as 139 did.
+        /// 141: a held blade pushes no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md, on 140).
+        ///    A blade that stands in the wood or the soil that stopped its rotor was held still on the drone, and stopped the drone's own mass: up to
+        ///    1,200 N through a rotor free to turn. Now the blade keeps its place in the face and the rotor turns with it as the drone goes by
+        ///    (PropStrikes.Gripped): along the blade's motion the drone gets the motor's push and what turned the rotor, along the shaft the blade's
+        ///    spring up to its strength or the face's, along the span their friction, and no moment about the shaft. A rotor any face
+        ///    stops is one RotorJammed until it has run again. No record changes; the switch is in the header's entry 62, a log without it
+        ///    flew without it, and ContactSpec.FreeShaft false flies 140 bit for bit. A flight steps as it did until a carve in
+        ///    wood or soil stops a rotor.
         /// </summary>
-        public const int ModelVersion = 140;
+        public const int ModelVersion = 141;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
