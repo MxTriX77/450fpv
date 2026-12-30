@@ -4543,6 +4543,9 @@ namespace Fpv450.Sim.Contact
                 {
                     ref Pair p = ref _pairs[i * PairsPerShape + k];
                     if (p.Suppressed && !p.Carried) continue;
+                    // Let go beside its member (Member): clear of it until the next sweep meets it. Its old plane, read here with no latch to end
+                    // it, pressed a blade that lay slack 7 mm deep with 1.3 kN for the step it was let go in (FaceLatch).
+                    if (p.Beside && _spec.FaceLatch) continue;
                     Depth(ref p, part);
                     if (blade && Bears(p.Surface)) AtEnd(ref p, part);
                     Member(ref p, part);
