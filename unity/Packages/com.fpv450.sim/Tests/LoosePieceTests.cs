@@ -332,9 +332,8 @@ namespace Fpv450.Sim.Tests
         // 0.236 J, the skids' 0.568 and 0.187) and the drone's own motion, which no flight here gives a piece more of than 0.25 J.
         const double Bar = 0.79 + 0.25;
 
-        // What a piece may seem to gain over a flight, J: a latched pair is read at the core point nearest its plane's own (w27-contacts), so a
-        // tilting tube's overlap may grow with no motion into it: 1.6 mJ on range #61, 8 mJ at most over the 100 hard hits.
-        const double Gain = 0.01;
+        // What a piece may seem to gain over a flight, J (numerical: 2.4 µJ on range #61, 0.2 µJ at most over 100 hard hits' 263 pieces).
+        const double Gain = 1e-4;
 
         // The named flights of the review of 1.13, each on the known-wrong's drone bit for bit: the skids' piece without bound in S04's straw
         // (4e48 J), the pilot's piece that took its face from the drone's side (23 J on model 141), and a hard hit's (47 J).
