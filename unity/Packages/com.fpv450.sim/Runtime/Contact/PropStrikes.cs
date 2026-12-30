@@ -397,6 +397,7 @@ namespace Fpv450.Sim.Contact
                         if (pairs > 0) Dents(i, d, c, pairs, now, axis);
                     }
                     _rested |= 1 << c;
+                    if (_free) _running[c] = 0; // at rest it has not run (Jams)
                     Immerse(c, double.PositiveInfinity);
                     continue;
                 }
@@ -2013,6 +2014,7 @@ namespace Fpv450.Sim.Contact
             }
             bool through = !(p.Left > 0);
             if (_free) p.Turn = through ? grip.Turn : grip.Turn + after;
+            if (_free && !through) _running[c] = 0; // spun up and stopped again in the step, it has not run (Jams)
             now.RotorSpeed[c] = _free && !through ? 0 : after;
             if (_free)
             {

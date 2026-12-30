@@ -118,6 +118,41 @@ namespace Fpv450.Sim.Tests
             Assert.That(each.Jams, Is.EqualTo(each.Blows), "the known-wrong's, each its own");
         }
 
+        // Run it has only by turning on over the rest speed for a blade's interval, 2.09 rad. What a rotor turned before a rest does not count after it: stopped in dry crust, lifted out,
+        // turned 1.8 rad, at rest, turned 0.2 rad and let down again, it is in its first jam still. Counted through (the entry rule as it was built), it was jammed anew.
+        [Test]
+        public void WhatARotorTurnedBeforeARestIsNoRun()
+        {
+            var low = new EntryTests.Lowered("dry_crust", 0.4, 60);
+            void Down()
+            {
+                low.Rig.Now.RotorSpeed[fl] = 60;
+                low.Rig.Core.Propulsion.SetShaftLoad(fl, 0, 0, 0, 0);
+                for (int k = 1; k <= 60 && low.Omega > low.Rig.Core.Contacts.Spec.BladeRestSpeed; k++) low.Step(0.001 * k, 1, 60);
+                Assert.That(low.Omega, Is.LessThanOrEqualTo(low.Rig.Core.Contacts.Spec.BladeRestSpeed), "the premise: the soil stops it");
+            }
+            Down();
+            for (int k = 0; k < 30; k++) Step(low, -0.020, 60);
+            for (int k = 0; k < 5; k++) Step(low, -0.020, 0);
+            Assert.That(low.Resting, Is.True, "the premise: it rests");
+            for (int k = 0; k < 3; k++) Step(low, -0.020, 60);
+            Down();
+            Assert.That(low.Rig.Log.Count(e => e.Kind == EventKind.RotorJammed && e.Index == fl), Is.EqualTo(1));
+        }
+
+        // Nor has a held rotor run, however long its motor spins it up against the wood: 230 steps at 10 rad/s, 2.3 rad's worth, of a 1.46 J carve in timber that they do not finish.
+        // Lifted off for a step and stopped again where it stood, it is in its first jam.
+        [Test]
+        public void AHeldRotorHasNotRun()
+        {
+            EntryTests.Lowered low = Short("timber", 0.12, 40);
+            Assert.That(Step(low, 0.004, 40).Single().Jammed, Is.True, "the premise: stopped");
+            for (int k = 0; k < 230; k++) Assert.That(Step(low, 0.004, 10).Any(r => r.Grind && r.Jammed), Is.True, $"the premise: held, step {k}");
+            Step(low, -0.020, 10);
+            Assert.That(Step(low, 0.004, 40).Any(r => r.Jammed && !r.Grind), Is.True, "the premise: stopped again");
+            Assert.That(low.Rig.Log.Count(e => e.Kind == EventKind.RotorJammed && e.Index == fl), Is.EqualTo(1));
+        }
+
         // QA's third review: APassageOverAFaceIsPaidOnce holds the hub still, so a passage takes one standing pass at the most and nothing after its crossing. Here the
         // hub sinks on while the rotor is held at its speed: a blade may be met several times before the bottom, and again behind it. All of a passage
         // together may ask no more than one pass of the line, hub still, at the deepest the rim came in it: its rub on asphalt with its wear, its
