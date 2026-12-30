@@ -92,7 +92,7 @@ namespace Fpv450.Input.Radio
                 Stick(b, "throttle", p.Throttle);
                 Switch(b, "arm", p.Arm).Append(",\n");
                 Switch(b, "restart", p.Restart);
-                if (p.Angle.Control != ArmControl.None) Window(b.Append(",\n"), "angle", p.Angle);
+                if (p.Angle.Control != ArmControl.None) Angle(b.Append(",\n"), p.Angle);
                 b.Append("\n");
                 b.Append("    }");
             }
@@ -113,8 +113,8 @@ namespace Fpv450.Input.Radio
                 .Append(", \"index\": ").Append(I(a.Index)).Append(", \"threshold\": ").Append(I(a.Threshold))
                 .Append(", \"on_high\": ").Append(a.OnHigh ? "true" : "false").Append(" }");
 
-        static void Window(StringBuilder b, string key, SwitchWindow w) =>
-            b.Append("      \"").Append(key).Append("\": { \"control\": ").Append(MiniJson.Quote(w.Control.ToString().ToLowerInvariant()))
+        static void Angle(StringBuilder b, SwitchWindow w) =>
+            b.Append("      \"angle\": { \"control\": ").Append(MiniJson.Quote(w.Control.ToString().ToLowerInvariant()))
                 .Append(", \"index\": ").Append(I(w.Index)).Append(", \"low\": ").Append(I(w.Low)).Append(", \"high\": ").Append(I(w.High)).Append(" }");
 
         void Read(Dictionary<string, object> root, List<string> problems)
@@ -138,7 +138,7 @@ namespace Fpv450.Input.Radio
         static CalibrationProfile Profile(object item)
         {
             Dictionary<string, object> o = JsonRead.Object(item, "a profile");
-            return new CalibrationProfile
+            var p = new CalibrationProfile
             {
                 Name = JsonRead.Text(o, "name"),
                 Device = JsonRead.Text(o, "device"),
@@ -149,9 +149,25 @@ namespace Fpv450.Input.Radio
                 Arm = Switch(o, "arm"),
                 // A profile saved before the restart switch (2026-11-25) has none.
                 Restart = o.ContainsKey("restart") ? Switch(o, "restart") : new ArmCalibration(),
-                // Written only when bound, so a profile without one, or saved before it (D-196), has none.
-                Angle = o.ContainsKey("angle") ? Window(o, "angle") : new SwitchWindow(),
             };
+            p.Angle = Angle(o, p);
+            return p;
+        }
+
+        // Written only when bound, so a profile without one, or saved before it (D-196), has none. A damaged entry is none
+        // too, and no problem of the file's: the profile's sticks must not go with it, and the row shows "not set".
+        static SwitchWindow Angle(Dictionary<string, object> profile, CalibrationProfile p)
+        {
+            try
+            {
+                Dictionary<string, object> o = JsonRead.Object(JsonRead.Member(profile, "angle"), "'angle'");
+                var w = new SwitchWindow { Control = Control(o), Index = JsonRead.Int(o, "index"), Low = JsonRead.Int(o, "low"), High = JsonRead.Int(o, "high") };
+                if (Enum.IsDefined(typeof(ArmControl), w.Control) && w.Index >= 0 && w.Index < 64 && w.Low <= w.High && AngleChoice.Free(p, w)) return w;
+            }
+            catch (FormatException)
+            {
+            }
+            return new SwitchWindow();
         }
 
         static ArmCalibration Switch(Dictionary<string, object> profile, string key)
@@ -163,18 +179,6 @@ namespace Fpv450.Input.Radio
                 Index = JsonRead.Int(o, "index"),
                 Threshold = JsonRead.Int(o, "threshold"),
                 OnHigh = JsonRead.Bool(o, "on_high"),
-            };
-        }
-
-        static SwitchWindow Window(Dictionary<string, object> profile, string key)
-        {
-            Dictionary<string, object> o = JsonRead.Object(JsonRead.Member(profile, key), "'" + key + "'");
-            return new SwitchWindow
-            {
-                Control = Control(o),
-                Index = JsonRead.Int(o, "index"),
-                Low = JsonRead.Int(o, "low"),
-                High = JsonRead.Int(o, "high"),
             };
         }
 
