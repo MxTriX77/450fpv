@@ -304,6 +304,7 @@ The same 100 on the skids' drone, which flies BLHeli_S, do not move a bit: 2,718
 | `HeatTests.ADustyFlightReplaysBitForBitAndAllocatesNothing` | four gaps fill | the two low rotors' gaps fill and the high two take no dust; every full gap is logged once |
 | `HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold` | given up 4.2 s from the arm after three tries, within 1 K of the air | four tries, 24 °C, and at the hand's 6.55 s at the latest from the arm or from the run it lost: the low rotors run free for 0.4 s, lose it 0.52 s from the arm as the drone settles onto them, and are given up at 7.0 and 7.1 s |
 | `FlightLogTests.AFormat77LogStillReads`, `AFormat78LogStillReads` | | both logs fly 0.21's start, as every log of those formats did: with the file's they would carry entry 61, which none had |
+| `EntryTests.ADrivenRotorTheSoilHoldsIsJammedOnce` | | the test takes a rotor that has run as free, as the requirement has it. On this start one of its 16 grazes runs, is stopped blow by blow on a hard face and then by the soil: a new stay, one jam, which the test read as a second of the old one. The sim's law does not move; logging every stop still fails it, by 227 |
 | `GoldenFlightTests.WithoutTheGrooveEachGoldenIsModel130s`, `WithModel126sBladeEachGoldenIsTheLines` | | both of each pair fly 0.21's start, which their models flew |
 
 **The pilot's rows:**
