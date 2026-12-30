@@ -265,7 +265,7 @@ namespace Fpv450.Sim.Tests
         // Every piece of a flight: its energy with its height's, and what it gains that no spring of its last 50 ms gave back.
         sealed class Watch
         {
-            public int Pieces, NotFinite;
+            public int Pieces, NotFinite, Stopped;
             public double Most, MostGain, Fastest;
             public ulong Drone = 14695981039346656037UL;
             readonly Queue<(long Step, double E)>[] _window = new Queue<(long, double)>[LoosePieces.Slots];
@@ -277,6 +277,7 @@ namespace Fpv450.Sim.Tests
                 LogFormat.EncodeStep(_record, core.State, default, core.Trace);
                 foreach (byte b in _record) Drone = (Drone ^ b) * 1099511628211UL;
                 LoosePieces loose = core.Loose;
+                Stopped = loose?.Stopped ?? 0;
                 for (int i = 0; loose != null && i < LoosePieces.Slots; i++)
                 {
                     if (!loose.Active(i)) continue;
@@ -302,6 +303,46 @@ namespace Fpv450.Sim.Tests
                     _top[i] = top;
                     MostGain = Math.Max(MostGain, _gain[i]);
                 }
+            }
+        }
+
+        // The most a piece may have, J: the hand's bar (section 2, the pilot's leg bent to its parting 0.548 J and pressed to its buckling
+        // 0.236 J, the skids' 0.568 and 0.187) and the drone's own motion, which no flight here gives a piece more of than 0.25 J.
+        const double Bar = 0.79 + 0.25;
+
+        // What a piece may seem to gain over a flight, J: a latched pair is read at the core point nearest its plane's own (w27-contacts), so a
+        // tilting tube's overlap may grow with no motion into it: 1.6 mJ on range #61, 4 mJ at most over the 100 hard hits.
+        const double Gain = 0.01;
+
+        // The named flights of the review of 1.13, each on the known-wrong's drone bit for bit: the skids' piece without bound in S04's straw
+        // (4e48 J), the pilot's piece that took its face from the drone's side (202 J in a step), and a hard hit's (6.6 J at its birth).
+        [TestCase("skids", 61, 100.0)]
+        [TestCase("drone", 413, 100.0)]
+        [TestCase("hit", 4, 6.0)]
+        public void APieceNeverGainsEnergy(string flight, int which, double wrongAtLeast)
+        {
+            DroneSpec drone = flight == "skids" ? SkidsDrone.Spec() : DroneSpec.Parse(File.ReadAllText(Path.Combine(RangeScenarios.Root, "assets-src/drone/drone.json")));
+            Watch on = flight == "hit" ? Hit(which, true) : Slide(drone, which, 1, true), off = flight == "hit" ? Hit(which, false) : Slide(drone, which, 1, false);
+            foreach (Watch w in new[] { on, off })
+                TestContext.Out.WriteLine($"{(w == on ? "the law" : "the known-wrong")}: {w.Pieces} pieces, the most {w.Most:G4} J, {w.Fastest:F1} m/s; gained {w.MostGain * 1e3:G4} mJ; {w.NotFinite} steps not finite, {w.Stopped} stopped");
+            Assert.That(on.Pieces, Is.GreaterThan(0));
+            Assert.That(on.Pieces, Is.EqualTo(off.Pieces), "the same pieces drop");
+            Assert.That(on.Drone, Is.EqualTo(off.Drone), "the drone's own records are the known-wrong's bit for bit");
+            Assert.That(on.Most, Is.LessThan(Bar), "J");
+            Assert.That(on.MostGain, Is.LessThan(Gain), "J");
+            Assert.That(on.NotFinite + on.Stopped, Is.Zero);
+            Assert.That(off.NotFinite > 0 || off.Most > wrongAtLeast, "the known-wrong throws it");
+        }
+
+        [Test]
+        public void TheHeaderKeepsTheSwitch()
+        {
+            FlightSetup setup = LegScenarios.Setup(SkidsDrone.Spec(), ContactScenarios.RepositoryMaterials(out ulong h), h, new LegScenarios.Touch { Seed = 1 });
+            var core = new FlightCore(setup);
+            foreach (bool law in new[] { true, false })
+            {
+                setup.Contacts.PieceRelease = law;
+                Assert.That(LogHeader.Read(new MemoryStream(LogHeader.For(setup, core).Encode())).Contacts.PieceRelease, Is.EqualTo(law));
             }
         }
 
