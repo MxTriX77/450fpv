@@ -216,8 +216,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
-            // w27-pilot-flight 1.6c, 1.9b and 1.9d, last in the contacts entry, in this order
-            "BladeRestSoil", "StoneLaw", "BladeEntry", "GrooveEnds",
+            // w27-pilot-flight 1.6c, 1.9b, 1.9d and 1.14, last in the contacts entry, in this order
+            "BladeRestSoil", "StoneLaw", "BladeEntry", "GrooveEnds", "PieceRelease",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
@@ -1244,6 +1244,7 @@ namespace Fpv450.Sim.Log
                     e.Write(c.StoneLaw);
                     e.Write(c.BladeEntry);
                     e.Write(c.GrooveEnds);
+                    e.Write(c.PieceRelease);
                     return;
                 }
                 LegDamageSpec l = c.Legs;
@@ -1289,6 +1290,8 @@ namespace Fpv450.Sim.Log
                 // last fields, and no format change: an entry that ends before one is a log that flew without it.
                 e.Write(c.BladeEntry);
                 e.Write(c.GrooveEnds);
+                // w27-pilot-flight 1.14: a leg piece leaves with the energy it has. As those: a log without it threw its pieces.
+                e.Write(c.PieceRelease);
             });
             Entry(w, TagRain, e =>
             {
@@ -2625,6 +2628,7 @@ namespace Fpv450.Sim.Log
                             Contacts.StoneLaw = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.BladeEntry = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.GrooveEnds = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.PieceRelease = r.BaseStream.Position < end && r.ReadBoolean();
                         }
                         break;
                     case TagRain:

@@ -62,10 +62,15 @@ namespace Fpv450.Sim.Contact
             { new ContactShape[16], new ContactShape[16], new ContactShape[16], new ContactShape[16], new ContactShape[16], new ContactShape[16] };
         public readonly int[] ShapeCount = new int[MaxPieces];
 
+        /// <summary>What the pieces' legs held as they broke (w27-pilot-flight 1.14): at most two touches a leg, its foot's and its tube's.</summary>
+        public readonly LegHold[] Holds = new LegHold[8];
+        public int HoldCount;
+
         public void Clear()
         {
             Stubs = 0;
             Pieces = 0;
+            HoldCount = 0;
             for (int i = 0; i < MaxPieces; i++)
             {
                 Parts[i] = 0;
@@ -212,6 +217,7 @@ namespace Fpv450.Sim.Contact
             public bool Carried;        // a capsule's touch a sphere of its part carries whole at a pass's pose (Redepth): held aside
             public double Depth;        // at the pose Sense last saw, m (a carried capsule's touch: past its Carry)
             public double Slack;        // a blade's overlap its spring does not read: what it came back to rest in, as it shrinks since, m
+            public double Lay;          // a loose piece's overlap that no motion of it pressed, as it shrinks since, m (Unpress; a capsule's whole)
             public double Carry;        // a capsule's touch: the depth of the sphere of its part that carries it (SameSupport), m; 0 none
             public Double3 CarryPoint, CarryN; // that sphere's contact point and normal, world: the carried depth's rate
             public Double3 Point;       // the contact point on the plane under the core there, world
@@ -2647,6 +2653,7 @@ namespace Fpv450.Sim.Contact
                     }
                 }
             }
+            int footShape = causeShape, footPair = causePair;
             bool tube = _tubeStrongest[c] > strong;
             if (tube)
             {
@@ -2714,7 +2721,9 @@ namespace Fpv450.Sim.Contact
                 cause = Of(EventKind.None, causeShape, p);
                 speed = p.MadeSpeed;
             }
+            LegFlags before = _legs.Flags(c);
             _legs.Step(c, loads, out LegRelief relief, events, cause, speed);
+            if (_spec.PieceRelease && _legs.Flags(c) != before && _legs.Carried(c) > 0) Hold(c, s, up, law, footShape, footPair);
             if (!relief.Any || !touching) return;
             Double3 off = up * relief.Axial + s.Attitude.Rotate(relief.Lateral);
             for (int i = 0; i < _shapes.Length; i++)
@@ -3119,6 +3128,7 @@ namespace Fpv450.Sim.Contact
                 }
             }
             for (int c = 0; c < 4; c++) _followed[c] = _legs.Flags(c);
+            HandOver(ch);
             return ch;
         }
 
@@ -3163,6 +3173,7 @@ namespace Fpv450.Sim.Contact
                 _corner[c] |= off ? CornerState.TubeGone : CornerState.Stub;
             }
             for (int c = 0; c < 4; c++) _followed[c] = _legs.Flags(c);
+            HandOver(ch);
             return ch;
         }
 
@@ -4655,7 +4666,8 @@ namespace Fpv450.Sim.Contact
                 while (k < _count[i] && (_pairs[first + k].Object != c.Object || _pairs[first + k].Shape != c.Shape)) k++;
                 Double3 carryAt = default, carryN = default;
                 double carry = capsule ? SameSupport(i, c, out carryAt, out carryN) : 0;
-                bool same = Buried(j, found) || !capsule && Seam(j, found, groundless);
+                // A loose piece's capsule too, on a layer: the tiles its top lies on are one mass, which presses it once.
+                bool same = Buried(j, found) || (!capsule || Loose && LayerBox(c, out _)) && Seam(j, found, groundless) || Loose && Covered(j, found);
                 if (k == _count[i])
                 {
                     // A touch its part's sphere carries whole starts no pair (SameSupport; a kept one's own depth decides, below).
@@ -4664,7 +4676,12 @@ namespace Fpv450.Sim.Contact
                     bool slot = blade && Slot(c, side, shape.Radius, ref at, ref normal);
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
                     _count[i]++; // it fits: at most Buffer pairs came into the step and at most Buffer contacts are here (PairsPerShape)
-                    if (!blade && !(c.Time > 0 && c.Time < 1) && c.Distance < -shape.Radius) BodySide(c, side, shape.Radius, ref at, ref normal);
+                    bool met = c.Time > 0 && c.Time < 1;
+                    if (!blade && !met && c.Distance < -shape.Radius)
+                    {
+                        if (Loose && !_born) OwnFace(i, c, shape.Radius, ref at, ref normal);
+                        else BodySide(c, side, shape.Radius, ref at, ref normal);
+                    }
                     _pairs[first + k] = new Pair
                     {
                         Object = c.Object, Shape = c.Shape, Material = c.Material, Surface = c.Surface, P = at, N = normal, Entry = normal,
@@ -4672,6 +4689,7 @@ namespace Fpv450.Sim.Contact
                         Slack = slot ? double.PositiveInfinity : 0, // a blade in its slot: no motion pressed its spring (PlaceBlades)
                         Carry = carry, CarryPoint = carryAt, CarryN = carryN,
                     };
+                    if (Loose && !met) Found(i, ref _pairs[first + k], part);
                     continue;
                 }
                 ref Pair p = ref _pairs[first + k];
@@ -4750,6 +4768,7 @@ namespace Fpv450.Sim.Contact
                     continue;
                 }
                 if (p.Carry > 0) p.Depth -= p.Carry;
+                if (Loose) Unpress(ref p);
                 Transition(ref p, i, now, events, true);
                 if (kept != k) _pairs[first + kept] = p;
                 kept++;
@@ -4804,6 +4823,7 @@ namespace Fpv450.Sim.Contact
             if (c.Time > 0 && c.Time < 1 || !(c.Distance < -part.Radius) || !LayerBox(c, out ShapeGeometry g)) return;
             Double3 n, core = Core(c, part.Radius);
             if (Pressed(i, c, out Double3 by)) n = FaceToward(g, by);
+            else if (Loose && !_born) n = FaceToward(g, new Double3(0, 1, 0)); // a piece has no body's side: a layer's upper face
             else if (!Enters(g, side, core, out n)) return;
             c.Point = OnFace(g, n, core);
             c.Normal = n;
@@ -4820,8 +4840,8 @@ namespace Fpv450.Sim.Contact
         }
 
         // The normal of the deepest touching pair that shape i's part has on c's layer (the same object and material), any piece:
-        // the plane the part already presses that layer on (LayerFace). False when it presses none.
-        bool Pressed(int i, in StaticContact c, out Double3 by)
+        // the plane the part already presses that layer on (LayerFace); own, on c's own shape alone (OwnFace). False when it presses none.
+        bool Pressed(int i, in StaticContact c, out Double3 by, bool own = false)
         {
             by = default;
             double deepest = double.NegativeInfinity;
@@ -4832,7 +4852,7 @@ namespace Fpv450.Sim.Contact
                 for (int k = 0; k < _count[s]; k++)
                 {
                     ref Pair p = ref _pairs[s * PairsPerShape + k];
-                    if (!p.Touching || p.Suppressed || p.Object != c.Object || p.Material != c.Material || !(p.Depth > deepest)) continue;
+                    if (!p.Touching || p.Suppressed || p.Object != c.Object || p.Material != c.Material || own && p.Shape != c.Shape || !(p.Depth > deepest)) continue;
                     deepest = p.Depth;
                     by = p.N;
                 }

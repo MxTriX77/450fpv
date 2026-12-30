@@ -26,10 +26,19 @@ namespace Fpv450.Sim.Flight
         public const int MidpointPasses = 3;
 
         /// <summary>
+        /// Newton's passes for the midpoint momentum of a body that spins fast (w27-pilot-flight 1.14, a loose leg tube: 685 times easier to turn
+        /// about its axis than across it, it rolls at 333 rad/s for each m/s). The passes above close in by ½·dt·|ω| each: at 4,000 rad/s and
+        /// 250 µs they leave 6 % of a sub-step's turn, at 8,000 all of it, and fed a tube energy out of its own spin. For a body symmetric about
+        /// its spin one of Newton's passes is exact (derived); 4 leave a tube with its T-joint and skid at rounding (numerical).
+        /// </summary>
+        public const int SpinPasses = 4;
+
+        /// <summary>
         /// One step. accel is the CoM's acceleration in the world (gravity plus the net force over the mass), m/s²;
         /// moment is the net moment about the CoM in body axes, N·m.
         /// </summary>
-        public static void Step(ref FlightState s, in MassProperties body, Double3 accel, Double3 moment, double dt)
+        /// spins: by Newton's passes, for a body that may spin fast; the drone's own steps never take them.
+        public static void Step(ref FlightState s, in MassProperties body, Double3 accel, Double3 moment, double dt, bool spins = false)
         {
             Quat q0 = s.Attitude;
             Double3 c = body.CenterOfMass;
@@ -45,8 +54,11 @@ namespace Fpv450.Sim.Flight
             // The step's midpoint momentum m = h − ½dt·(I⁻¹·m) × m.
             Double3 m = h;
             double half = 0.5 * dt;
-            for (int i = 0; i < MidpointPasses; i++)
-                m = h - Double3.Cross(body.InverseInertia * m, m) * half;
+            if (spins)
+                for (int i = 0; i < SpinPasses; i++) m = Newton(body, m, h, half);
+            else
+                for (int i = 0; i < MidpointPasses; i++)
+                    m = h - Double3.Cross(body.InverseInertia * m, m) * half;
 
             // The drift: the attitude at the midpoint rate, the CoM at the new velocity.
             Quat q1 = Quat.Integrate(q0, body.InverseInertia * m, dt);
@@ -59,6 +71,19 @@ namespace Fpv450.Sim.Flight
             s.BodyRate = rate;
             s.Position = com - q1.Rotate(c);
             s.Velocity = comVelocity - q1.Rotate(Double3.Cross(rate, c));
+        }
+
+        // One of Newton's passes on m + half·(I⁻¹·m) × m = h, its 3 × 3 system by Cramer's rule.
+        static Double3 Newton(in MassProperties body, Double3 m, Double3 h, double half)
+        {
+            Double3 w = body.InverseInertia * m, r = m + Double3.Cross(w, m) * half - h;
+            Double3 ex = new Double3(1, 0, 0), ey = new Double3(0, 1, 0), ez = new Double3(0, 0, 1);
+            Double3 a = ex + (Double3.Cross(body.InverseInertia * ex, m) + Double3.Cross(w, ex)) * half;
+            Double3 b = ey + (Double3.Cross(body.InverseInertia * ey, m) + Double3.Cross(w, ey)) * half;
+            Double3 c = ez + (Double3.Cross(body.InverseInertia * ez, m) + Double3.Cross(w, ez)) * half;
+            Double3 bc = Double3.Cross(b, c);
+            double over = 1 / Double3.Dot(a, bc);
+            return m - new Double3(Double3.Dot(r, bc), Double3.Dot(a, Double3.Cross(r, c)), Double3.Dot(a, Double3.Cross(b, r))) * over;
         }
     }
 }
