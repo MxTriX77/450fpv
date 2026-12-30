@@ -527,6 +527,16 @@ namespace Fpv450.Sim.Contact
         /// </summary>
         public bool GrooveEnds = true;
 
+        /// <summary>
+        /// A held blade pushes the drone no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md,
+        /// PropStrikes.Gripped), with TipSlide: what holds a stopped rotor's blade turns the rotor as the drone goes by, so along the blade's motion the
+        /// drone gets the motor's push and what turned the rotor; along the shaft the blade's own spring, up to its strength; along the span
+        /// their friction. A rotor any face stops is logged jammed once a stay (Jams, with the entry rule). On for every flight; off only for the known-wrong and
+        /// the kept audits, where the blade stood still on the drone and stopped the drone's own mass, up to 1,000 N through a rotor free to
+        /// turn. The header records it in its own entry (tag 62); a log without it flew that.
+        /// </summary>
+        public bool FreeShaft = true;
+
         /// <summary>Whether the entry rule acts: the switches' order. BladeEntry is read last, and only with the turning blade's laws it pays by
         /// (BladeStrikes, surfaces.json, TipSlide, Groove) and the resting blade's it hands over to (BladeRest, BladeRestSoil) on, so each older
         /// known-wrong flies as it did before the rule.</summary>
