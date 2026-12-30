@@ -105,6 +105,10 @@ namespace Fpv450.Sim.Contact
             var spec = drone.Clone();
             spec.Legs = null;
             spec.LegTips = false; // a loose piece lies on its shapes as body parts
+            // A piece starts at the drone's pose, in what its leg stood in, its springs pressed at once by overlaps no motion of it made,
+            // and has no body beside it to leave them by (ContactModel.WayOut): it keeps the shallower reading of model 138, on which it
+            // is thrown too (docs/reviews/w27-contacts.md section 4.4).
+            spec.ExitDepth = false;
             spec.LegSideStiffness = spec.LegSideDampingRatio = 0;
             spec.LegTubeSideStiffness = spec.LegJawSideStiffness = spec.LegSwayLoad = spec.LegTubeAxialStiffness = 0;
             spec.CrashAccel = double.PositiveInfinity;
