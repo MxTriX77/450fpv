@@ -1275,7 +1275,7 @@ namespace Fpv450.Sim.Tests
                 int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
                 if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137) && tag != 61)
                 {
-                    if (tag != 4 && tag != 10 && tag != 26 && tag != 49) rest = GoldenFlights.Fnv(rest, now, at + 6, kept);
+                    if (tag != 4 && tag != 10 && tag != 26 && tag != 49) rest = GoldenFlights.Fnv(rest, now, at + 6, at + 6 + kept);
                     old.AddRange(BitConverter.GetBytes((ushort)tag));
                     old.AddRange(BitConverter.GetBytes((uint)kept));
                     old.AddRange(now.Skip(at + 6).Take(kept));
@@ -1285,7 +1285,7 @@ namespace Fpv450.Sim.Tests
             byte[] bytes = old.ToArray();
             BitConverter.GetBytes((uint)(bytes.Length - LogHeader.PrologueSize)).CopyTo(bytes, 12);
             Assert.That(bytes.Length, Is.EqualTo(length), "the model's own length");
-            if (model == 138) Assert.That(rest, Is.EqualTo(0x923B8721B38A5A6CUL), "model 138's own header, but for the ESC's four entries");
+            if (model == 138) Assert.That(rest, Is.EqualTo(0x314B304C93713F87UL), "model 138's own header, but for the ESC's four entries");
             LogHeader read = LogHeader.Read(new MemoryStream(bytes));
             Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
             Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow, read.Flapping.SheetAngles),
