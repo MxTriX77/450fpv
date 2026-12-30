@@ -430,6 +430,45 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // A flight whose blades are held replays headless bit for bit, and the steps that hold one allocate nothing: a hard hit on a wall, the drone's props stopped in the
+        // ground after it.
+        [Test]
+        public void AFlightWithHeldBladesReplaysBitForBitAndAllocatesNothing()
+        {
+            var stream = new MemoryStream();
+            FlightRecorder recorder = null;
+            long steps = 0, held = 0, passes = 0, bytes = 0, before = 0;
+            StrikeScenarios.HardHit(Spec, 0x450F, null, (setup, core) =>
+            {
+                LogHeader header = LogHeader.For(setup, core);
+                header.WorldId = "test-range";
+                header.SetDrone(Spec, Spec.Nominal);
+                recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
+            }, (core, stick) =>
+            {
+                long grew = steps > 0 ? AllocProbe.After(before) : 0;
+                if (core.Strikes.Passes > passes && core.Strikes.Last.Grind)
+                {
+                    held++;
+                    if (held > 1) bytes += grew; // the first is the code's own first run
+                }
+                passes = core.Strikes.Passes;
+                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+                steps++;
+                before = AllocProbe.Before();
+            });
+            recorder.Close();
+            Assert.That(recorder.Fault, Is.Null);
+            ContactScenarios.RepositoryMaterials(out ulong materials);
+            ReplayResult replay = FlightReplay.Run(new MemoryStream(stream.ToArray()), id => new FlightWorld(RangeScenarios.World), Spec.ContentHash,
+                surfacesHash: SoilScenarios.Table().Hash, materialsHash: materials);
+            TestContext.Out.WriteLine($"{held} of {steps} steps held a blade, {bytes} B in them; replay: {replay.Outcome}, {replay.Steps} steps; {replay.Message}");
+            Assert.That(held, Is.GreaterThan(50), "the premise: blades held");
+            Assert.That(replay.Outcome, Is.EqualTo(ReplayOutcome.Match), replay.Message);
+            Assert.That(replay.Steps, Is.EqualTo(steps));
+            Assert.That(bytes, Is.Zero, "0 B a step" + AllocProbe.Report());
+        }
+
         // The header's entry 62 carries the switch, and a log without the entry flew the held blade as a part of the drone: it reads as off.
         [Test]
         public void TheHeaderCarriesTheFreeShaft()
