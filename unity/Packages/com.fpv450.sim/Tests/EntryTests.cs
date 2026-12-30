@@ -919,7 +919,9 @@ namespace Fpv450.Sim.Tests
         // One jam a stay (QA's second review). The soil stops a driven rotor's blade in it every millisecond, and its motor lifts it back over the rest speed
         // in the next: it creeps on through the soil at some 10 to 20 rad/s, stopped time and again, and it is one jam until it has run, a
         // blade's interval turned without falling under the rest speed. Sixteen grazes along the wall at 4 m/s, some of whose drones end on the
-        // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself.
+        // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself. One that has run since the soil held
+        // it is free again, whatever stops it next: on Bluejay 0.19.2's start (1.10f) seed 45's rl runs, is stopped blow by blow on a hard face,
+        // each blow its own jam, and then by the soil less than an interval on, which is a new stay.
         [Test]
         public void ADrivenRotorTheSoilHoldsIsJammedOnce()
         {
@@ -932,22 +934,27 @@ namespace Fpv450.Sim.Tests
                 var held = new bool[4];
                 StrikeScenarios.Graze(spec, 4, 0.003, 0.3, 6, seed, true, StrikeScenarios.Airframe(spec), (_, core) => core.Strikes.Record = passes, (core, _) =>
                 {
+                    var was = (bool[])held.Clone();
                     for (int i = 0; i < core.Events.Count; i++)
                     {
                         FlightEvent e = core.Events[i];
                         if (e.Kind != EventKind.RotorJammed || e.Surface == WorldIds.NoSurface) continue;
                         jams++;
-                        if (held[e.Index] && turned[e.Index] < 2 * Math.PI / Blades * 0.98) early++;
+                        if (held[e.Index]) early++;
                         held[e.Index] = true;
                     }
                     foreach (PropStrikes.PassRecord r in passes.Where(r => r.Wade && r.Jammed))
                     {
                         stops++;
-                        if (held[r.Corner] && turned[r.Corner] < 2 * Math.PI / Blades * 0.98) again++;
+                        if (was[r.Corner]) again++;
                         held[r.Corner] = true;
                     }
                     passes.Clear();
-                    for (int c = 0; c < 4; c++) turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
+                    for (int c = 0; c < 4; c++)
+                    {
+                        turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
+                        if (turned[c] >= 2 * Math.PI / Blades * 0.98) held[c] = false;
+                    }
                 });
             }
             TestContext.Out.WriteLine($"the soil stopped a wading rotor in {stops} steps, {again} of them one that had not run since it was stopped; {jams} jams logged in soil, {early} of such a rotor");
