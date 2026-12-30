@@ -9,6 +9,7 @@ using Fpv450.Sim;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
 using Fpv450.UI;
 using NUnit.Framework;
 using SimSignals = Fpv450.Sim.Flight.FeedSignals;
@@ -62,6 +63,50 @@ namespace Fpv450.Tests.Osd
             osd.Flight(false, 0, 0, 0);
             osd.Build(9, NoLinkLoss);
             Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "));
+        }
+
+        // ANGLE (D-196): Betaflight's "ANGL" while armed in the mode; the switch alone never shows over DISARMED, and nothing
+        // else on the grid moves.
+        [Test]
+        public void TheModeReadsAnglArmedInAngleAndNothingElseMoves()
+        {
+            FlightOsd osd = Osd(), acro = Osd();
+            foreach (FlightOsd o in new[] { osd, acro })
+            {
+                o.Flight(false, 12.4, 250, 75.3);
+                o.Sample(0, 25.2, 30);
+            }
+            osd.Angle(true);
+            osd.Build(0, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "), "the switch on, disarmed");
+
+            osd.Flight(true, 12.4, 250, 75.3);
+            acro.Flight(true, 12.4, 250, 75.3);
+            osd.Build(4, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "), "at the OSD's next refresh, not before");
+            osd.Build(5, NoLinkLoss);
+            acro.Build(5, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("ANGL     "));
+            Assert.That(acro.Row(0).Substring(0, 9), Is.EqualTo("AIR      "));
+            for (int r = 0; r < FeedOsd.Rows; r++)
+                Assert.That(osd.Row(r).Substring(r == 0 ? 8 : 0), Is.EqualTo(acro.Row(r).Substring(r == 0 ? 8 : 0)), "row " + r);
+            foreach (char c in FlightOsd.AngleMode) Assert.That(FeedFont.Has(c), $"'{c}' has no glyph");
+
+            osd.Angle(false);
+            osd.Build(8, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("ANGL     "), "the mode alone waits for the refresh too");
+            osd.Build(9, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("AIR      "), "back in acro");
+            osd.Angle(true);
+            osd.Flight(false, 12.4, 250, 75.3);
+            osd.Build(13, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("DISARMED "));
+
+            osd.Angle(true);
+            osd.Reset();
+            osd.Flight(true, 0, 0, 0);
+            osd.Build(17, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("AIR      "), "a new flight starts from no mode");
         }
 
         // ---- The layout and Betaflight's formats ------------------------------------------------------------------------
@@ -516,6 +561,90 @@ namespace Fpv450.Tests.Osd
                 Assert.That(worstMah, Is.LessThan(0.01));
                 Assert.That(fellAt - sagAt, Is.InRange(0, 5), "the shown pack falls within one refresh of the sag");
                 Assert.That(osd.Now.MahDrawn, Is.GreaterThan(10));
+            }
+            finally
+            {
+                session.Dispose();
+                reader.Dispose();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        // The ANGLE switch from the radio to the OSD (angle-mode 2.2), on a flight as the app builds it: a recorded flip on and
+        // back sets and clears the step records' switch bit from the step that takes its sample, and the OSD's mode follows
+        // within two refreshes (1/6 s); with the switch on, a disarm reads DISARMED.
+        [Test]
+        public void ARecordedFlipReachesTheRecordAndTheOsd()
+        {
+            DroneSpec spec = DroneSpec.Parse(File.ReadAllText(RepositoryFile("assets-src/drone/drone.json")));
+            MaterialRow[] materials = PhysicsMaterials.Parse(File.ReadAllText(RepositoryFile(PhysicsMaterials.RelativePath)), out ulong hash);
+            StickCalibration Stick(int axis) => new StickCalibration { Axis = axis, Min = 0, Centre = 1024, Max = 2047 };
+            var profile = new CalibrationProfile
+            {
+                Roll = Stick(0), Pitch = Stick(1), Throttle = Stick(2), Yaw = Stick(3),
+                Arm = new ArmCalibration { Control = ArmControl.Axis, Index = 4, Threshold = 1023 },
+                Angle = new SwitchWindow { Control = ArmControl.Axis, Index = 5, Low = 1401, High = 2047 },
+            };
+            const long t0 = 1000000, arm = t0 + 100000, on = t0 + 400000, off = t0 + 800000, again = t0 + 1200000, disarm = t0 + 1400000, end = t0 + 1700000;
+            const long twoRefreshes = 2 * 1000000 / FlightOsd.osd_framerate_hz;
+            var axes = new RadioAxis[8];
+            for (int i = 0; i < axes.Length; i++) axes[i] = new RadioAxis(1, (ushort)(0x30 + Math.Min(i, 6)), 0, 2047);
+            var clock = new ManualClock { Now = t0 };
+            var radio = new RecordedRadio("RadioMaster TX12 (test)", InputSource.Radio, axes, 24) { Clock = clock };
+            for (long us = t0; us <= end; us += 2000)
+                radio.Add(us, new[] { 1024, 1024, 0, 1024, us >= arm && us < disarm ? 2047 : 0, (us >= on && us < off) || us >= again ? 1811 : 172, 0, 0 }, 0);
+            string dir = Path.Combine(Path.GetTempPath(), "fpv450-osd-" + Guid.NewGuid().ToString("N"));
+            var reader = new RadioReader(() => radio);
+            var session = new FlightSession(new SessionInputs
+            {
+                Drone = spec,
+                Materials = materials,
+                MaterialsHash = hash,
+                Settings = FcSettingsStore.PlayerDefault,
+                Calibration = profile,
+                LogFolder = dir,
+                Build = "osdtests",
+                Reader = reader,
+                Clock = clock,
+                Threaded = false,
+                NewSeed = () => 0xD196,
+            });
+            FlightOsd osd = Osd(spec.Packs[0].Series);
+            try
+            {
+                reader.Pump(0);
+                session.Start();
+                var modes = new List<string>();
+                while (clock.Now < end)
+                {
+                    clock.Now += FlightCore.StepUs;
+                    reader.Pump(0);
+                    session.Tick();
+                    PosePair pair = session.Poses.Read();
+                    if (pair.StartUs < session.StartUs) continue; // no step yet
+                    osd.Flight(pair.Current.Armed, 0, 0, 0);
+                    osd.Angle(pair.Signals.Angle && !pair.Signals.AngleForced); // as FlightFeedSignals.Update
+                    osd.Build((int)((clock.Now - t0) / 20000), NoLinkLoss);
+                    string mode = osd.Row(0).Substring(0, 9);
+                    if (modes.Count == 0 || modes[modes.Count - 1] != mode) modes.Add(mode);
+                    long now = clock.Now;
+                    if (now == on - 1000 || now == off + twoRefreshes / 1000 * 1000) Assert.That(mode, Is.EqualTo("AIR      "), "at " + (now - t0) + " µs");
+                    if (now == on + twoRefreshes / 1000 * 1000 || now == again + twoRefreshes / 1000 * 1000) Assert.That(mode, Is.EqualTo("ANGL     "), "at " + (now - t0) + " µs");
+                }
+                Assert.That(modes, Is.EqualTo(new[] { "DISARMED ", "AIR      ", "ANGL     ", "AIR      ", "ANGL     ", "DISARMED " }));
+                session.EndFlight();
+
+                var flips = new List<(long stamp, bool on)>();
+                bool bit = false;
+                using (FlightLogReader log = FlightLogReader.Open(session.LogPath))
+                    while (log.Next())
+                    {
+                        if (log.Kind != LogFormat.StepBlock) continue;
+                        log.ReadStep(out LoggedStep s);
+                        if (s.Stick.Angle != bit) flips.Add((s.Stick.HostUs, bit = s.Stick.Angle));
+                    }
+                Assert.That(flips, Is.EqualTo(new[] { (on, true), (off, false), (again, true) }), "the record's bit, from the step that takes the flip's own report");
+                TestContext.WriteLine(session.ReadSummary().Log.Header.Input + ": " + string.Join(", ", modes.ConvertAll(m => m.Trim())));
             }
             finally
             {

@@ -174,6 +174,19 @@ namespace Fpv450.Tests.App
             Assert.That(FeedSignalLog.Value(feed, FeedSignal.LinkState), Is.EqualTo("Broken by Prop"));
         }
 
+        /// <summary>The OSD's mode is ANGLE by its switch (angle-mode 2.2): a failsafe's landing, which forces it, reads as acro.</summary>
+        [Test]
+        public void TheOsdReadsAnglByTheSwitchOnly()
+        {
+            foreach ((bool angle, bool forced, string mode) in new[] { (false, false, "AIR      "), (true, false, "ANGL     "), (true, true, "AIR      ") })
+            {
+                var feed = new FlightFeedSignals();
+                feed.Update(new SimSignals { Angle = angle, AngleForced = forced }, true, 0, 0, 0);
+                feed.BuildOsd(0);
+                Assert.That(feed.Osd.Row(0).Substring(0, 9), Is.EqualTo(mode));
+            }
+        }
+
         /// <summary>The props' cut stems (w9-village-physics 2.2) pass on per rotor as the physics publishes them, with no Live bit
         /// and no stub: 0 before a flight (w15-player-physics 1.1).</summary>
         [Test]

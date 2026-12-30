@@ -663,7 +663,8 @@ namespace Fpv450.App.Session
         /// legs on, the drone standing on the ground there, its skids unloaded; legs off, the launch stand placed there
         /// as a runtime object and the drone resting on its posts; both at the start point's heading. Legs on, each leg's
         /// stiffness is drawn from the flight's seed (LegDamageSpec.DrawStiffness: the hand-made legs, w9-village-physics 2.9,
-        /// D-086), as the replay's pilot flies them (ScriptedFlight); the log's header records the spread and the draws.
+        /// D-086), as the replay's pilot flies them (ScriptedFlight); the log's header records the spread and the draws. The board
+        /// has its accelerometer, so the ANGLE switch flies, with its level's error drawn from the seed (angle-mode 2.2).
         /// </summary>
         public static FlightSetup Build(SessionInputs inputs, ulong seed, out Loadout loadout, out StartPoint start)
         {
@@ -704,6 +705,7 @@ namespace Fpv450.App.Session
                 Flapping = spec.BuildFlapping(),
                 Interference = spec.BuildInterference(),
                 Modes = spec.BuildModes(),
+                Accel = spec.BuildAccel(),
                 StartAttitude = new Quat(0, sin, 0, cos),
             };
             if (c.Legs)

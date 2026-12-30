@@ -1269,6 +1269,7 @@ namespace Fpv450.Sim.Tests
         {
             LogHeader header = LogHeaderPinTests.Header("golden powered");
             header.ModelVersion = model;
+            LogHeaderPinTests.BeforeAngle(header);
             byte[] now = header.Encode();
             var old = new List<byte>(now.Take(LogHeader.PrologueSize));
             ulong rest = 0xCBF29CE484222325UL;
