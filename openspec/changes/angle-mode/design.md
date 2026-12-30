@@ -29,14 +29,16 @@ angleTarget   = angle_limit × setpointRate / maxRate                  (°)     
 angleFf       = PT3_ff( angle_limit × feedforward × (angle_feedforward/100) / maxRate )
 errorAngle    = angleTarget − (attitude − acc_trim)                   (°, the estimate's 0.1° steps, decision 2)
 angleRate     = errorAngle × (angle_p_gain/10) + angleFf
-angleRate    += yawSetpoint × sin(angleTarget of the other axis) × (angle_earth_ref/100)      roll takes it negated
+angleRate    += yawSetpoint × sin(angleTarget of the other axis) × (angle_earth_ref/100)      roll takes it negated (*)
 setpoint      = PT3_50Hz(angleRate)                                   (°/s, the rate loop's setpoint)
 ```
 
-and for yaw: `yawSetpoint × cos( (angle_earth_ref/100) × max(|angleTarget roll|, |angleTarget pitch|) )`. The rate loop below is the one flown today, with three differences Betaflight makes in ANGLE: the roll and pitch feedforward term is zero (the level loop carries its own), so D min's setpoint factor is zero too; I-term relax's threshold is 40 × 0.2 = 8 °/s; the attitude task runs at 500 Hz in place of 100 Hz (decision 2).
+(*) In Betaflight's axes, where yaw is positive to the left. In the sim's (the pilot's, yaw positive to the right) pitch takes it negated and roll as it is: nose down in a turn to the right the body must roll right to stay level (task 1.2).
+
+And for yaw: `yawSetpoint × cos( (angle_earth_ref/100) × max(|angleTarget roll|, |angleTarget pitch|) )`. The rate loop below is the one flown today, with three differences Betaflight makes in ANGLE: the roll and pitch feedforward term is zero (the level loop carries its own), so D min's setpoint factor is zero too; I-term relax's threshold is 40 × 0.2 = 8 °/s; the attitude task runs at 500 Hz in place of 100 Hz (decision 2).
 
 - **The stick's angle follows the rate curve.** `setpointRate` is the acro rate after the deadband, the ACTUAL curve and the RC smoothing (`rc.c` applies the rates in every mode), so the expo applies to the angle. On the player's rates (50 / 250 °/s, expo 0.45, deadband 4; D-150) and `angle_limit` 45: the centre's slope is 9.0° a full stick's worth, and 25 / 50 / 75 / 100 % of stick ask 3.4 / 9.6 / 20.6 / 45.0° (derived).
-- **The level loop is P only:** 3.0 °/s per degree, a time constant of 0.33 s (derived from `angle_p_gain` 30).
+- **The level loop is P only:** 3.0 °/s per degree, a time constant of 0.33 s (derived from `angle_p_gain` 30). So while a tilt is held it stands under the stick's angle by the rate the estimate's creep asks of it (decision 2), Kp·sin(the true tilt) over 3.0 /s: 0.9° at a 10° stick, 2.0° at 20.6°, 3.7° at 45° (derived; the sim 1.2, 2.3 and 4.4° at 1.5 s, task 1.2).
 - **Order inside a loop is Betaflight's:** roll, pitch, yaw. Roll's earth-reference term reads pitch's target of the loop before and the yaw setpoint of the loop before; yaw reads this loop's targets.
 - **The two PT3 filters** run at the loop's rate with Betaflight's cutoff correction (1.961459177): the attitude filter at `ATTITUDE_CUTOFF_HZ` 50 (published, `pid_init.c`), the angle feedforward's at 1000 / (2π × `angle_feedforward_smoothing_ms`) = 1.99 Hz (derived from the published 80 ms).
 
@@ -78,8 +80,8 @@ q     += ½·dt·q ⊗ (ω + Kp·e)    then normalised; dt the time since the la
 roll   = atan2 of û's side and up parts, −180…180°;  pitch = 90° − acos of û's fore-aft part, −90…90°; each rounded to 0.1°
 ```
 
-- **The gyro it reads** is not a mean over the task's period: Betaflight low-passes the filtered gyro at 200 Hz in the gyro's own loop and the task takes that filter's value as it stands (`gyroGetFilteredDownsampled`). The filter's three states join the record; task 1.1 confirms the gain's time step in `gyro_init.c`.
-- **Kp** = `imu_dcm_kp`/10000 = 0.25 /s armed; × 10 disarmed; after a disarm, 0.25 s of quiet (every gyro axis under 15 °/s), then × 100 for 0.5 s, then × 10 (published: `ATTITUDE_RESET_QUIET_TIME`, `_ACTIVE_TIME`, `_GYRO_LIMIT`). Ki is 0, so the integral path does not exist.
+- **The gyro it reads** is not a mean over the task's period: Betaflight low-passes the filtered gyro at 200 Hz in the gyro's own loop and the task takes that filter's value as it stands (`gyroGetFilteredDownsampled`). The filter's three states join the record; the gain's time step is the PID loop's, `targetLooptime` (confirmed in `gyro_init.c`, task 1.1).
+- **Kp** = `imu_dcm_kp`/10000 = 0.25 /s armed; × 10 disarmed; after a disarm, 0.25 s of quiet at the armed gain (every gyro axis under 15 °/s and the accelerometer inside its gate, or the quiet time starts again), then × 100 for 0.5 s, then × 10 (published: `ATTITUDE_RESET_QUIET_TIME`, `_ACTIVE_TIME`, `_GYRO_LIMIT`; `imuCalcKpGain` read again in task 1.1, which added the quiet time's own gain and the gate's part). Ki is 0, so the integral path does not exist.
 - **Rate:** every 10th step in acro (100 Hz), every 2nd step in ANGLE (`acc.sampleRateHz / imu_process_denom` = 500 Hz; published, `fc/core.c` `processRxModes`), at the step's first loop (assumed phase, as the battery task's).
 - **It runs in acro too,** as the board's does, so the estimate a switch finds is the one the flight before it made. It reads state and writes only its own.
 - **At a flight's start** it is settled on the resting drone: the true attitude seen through the accelerometer's offset (a board that has stood powered).

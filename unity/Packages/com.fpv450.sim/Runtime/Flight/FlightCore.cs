@@ -258,6 +258,11 @@ namespace Fpv450.Sim.Flight
         /// ideal gyro, the board's rate at those instants with no sensor (a known-wrong).</summary>
         public GyroSpec Gyro = new GyroSpec();
 
+        /// <summary>The board's accelerometer (angle-mode 1.1, AccelSensor; DroneSpec.BuildAccel), from which and the gyro the controller
+        /// estimates its attitude. Null: none, as the goldens and a bench fly: no estimate, and the ANGLE switch does nothing, as on a
+        /// board without one. In acro a flight is the same with it and without, bit for bit.</summary>
+        public AccelSpec Accel;
+
         /// <summary>The runtime objects the flight places in its world, in order (the launch stand, a test's pole); the
         /// flight resets the world's own first.</summary>
         public RuntimeObject[] RuntimeObjects = new RuntimeObject[0];
@@ -386,6 +391,7 @@ namespace Fpv450.Sim.Flight
         readonly GyroSensor _gyro; // the board's gyro (FlightSetup.Gyro), or null for model 112's ramp
         readonly Axes3[] _gyroSamples = new Axes3[2 * FlightController.LoopsPerStep]; // the step's 8 kHz readings, in time order
         Axes3 _gyroHalf; // the reading at the half loop before the next step's first loop
+        readonly AccelSensor _accel; // the board's accelerometer (FlightSetup.Accel), or null
         Double3 _rotorMoment, _heldMoment; // the rotors' mean moment over the last step, and the rest of its moment (body N·m)
         Corners _rotorThrust = default; // each rotor's mean thrust over the step's sub-steps, for the modes
         ModeSet _modeAccel; // the modes' accelerations over the last step, for the camera
@@ -526,7 +532,7 @@ namespace Fpv450.Sim.Flight
                 if (GroundEffect != null) _surfaces = new RotorSurfaces(_propulsion, GroundEffect.Reach * setup.Propulsion.Props.Diameter / 2);
                 var clockwise = new bool[4];
                 for (int i = 0; i < 4; i++) clockwise[i] = setup.Propulsion.Motors[i].Clockwise;
-                _fc = new FlightController(_settings, clockwise);
+                _fc = new FlightController(_settings, clockwise, setup.Accel != null);
                 _state.PackCharge0 = _state.PackCharge1 = setup.StartPackCharge;
                 if (_propulsion.HasCells)
                 {
@@ -546,6 +552,7 @@ namespace Fpv450.Sim.Flight
                     double peak = 0;
                     _gyroHalf = Read(start, 0, ref peak);
                 }
+                if (setup.Accel != null) _accel = new AccelSensor(setup.Accel, _settings.acc_lpf_hz, setup.Accel.DrawLevelError(Random));
                 if (setup.StartFlying) StartThrottle = Fly(setup.StartThrottle, setup.StartTerms);
             }
             else if (setup.StartFlying) throw new ArgumentException("setup.StartFlying needs the propulsion", nameof(setup));
@@ -633,6 +640,12 @@ namespace Fpv450.Sim.Flight
                 _tetherHubs = new Double3[4];
                 if (setup.Propulsion != null)
                     for (int i = 0; i < 4; i++) _tetherHubs[i] = setup.Propulsion.Motors[i].Position;
+            }
+            // The board has long stood powered at the start's attitude: its accelerometer and its estimate settled there (angle-mode 1.1).
+            if (_accel != null)
+            {
+                _accel.Settle(ref _state.Fc, _state.Attitude.InverseRotate(Gravity * -1.0));
+                _fc.Estimate.Settle(ref _state.Fc, _state.Attitude, _state.Step);
             }
             Phases = new PhaseTimes();
         }
@@ -896,6 +909,9 @@ namespace Fpv450.Sim.Flight
         /// <summary>The board's gyro (FlightSetup.Gyro), or null for model 112's ramp to the step's rate.</summary>
         public GyroSensor GyroSensor => _gyro;
 
+        /// <summary>The board's accelerometer (FlightSetup.Accel), or null for none.</summary>
+        public AccelSensor Accel => _accel;
+
         /// <summary>The propulsion model, or null for a body without it.</summary>
         public Propulsion Propulsion => _propulsion;
 
@@ -1036,6 +1052,7 @@ namespace Fpv450.Sim.Flight
             _phases?.Mark(StepPhase.Rest);
             _contacts?.Shafts?.Trace(s, ref _trace); // the shafts after the strikes that bend them (p7f-damage 1.6)
             if (_vibration != null) _vibration.Add(CameraAcceleration(was, s), FieldSteps);
+            if (_accel != null) _accel.Sample(ref s.Fc, BoardForce(was, s));
 
             // The line steps with the drone where it now is (its force acts in the next step); at a rebuild mark the coil's
             // mass and the airframe's modes follow, the body's motion kept (RigidBody: the state is the body origin's).
@@ -1208,6 +1225,16 @@ namespace Fpv450.Sim.Flight
             Double3 a = now.Attitude.InverseRotate((now.Velocity - was.Velocity) * (1 / Dt));
             Double3 alpha = (now.BodyRate - was.BodyRate) * (1 / Dt);
             return a + Double3.Cross(alpha, r) + Double3.Cross(w, Double3.Cross(w, r)) + _modes.CameraAcceleration(_modeAccel);
+        }
+
+        // The specific force at the board (AccelSpec.Position) over the step, body m/s²: that point's acceleration, the body origin's
+        // (from its velocities) and the turn's there, less gravity.
+        Double3 BoardForce(in FlightState was, in FlightState now)
+        {
+            Double3 r = _accel.Spec.Position, w = now.BodyRate;
+            Double3 a = now.Attitude.InverseRotate((now.Velocity - was.Velocity) * (1 / Dt) - Gravity);
+            Double3 alpha = (now.BodyRate - was.BodyRate) * (1 / Dt);
+            return a + Double3.Cross(alpha, r) + Double3.Cross(w, Double3.Cross(w, r));
         }
 
         // The wind field's frame for the step that starts at s (WindField.Begin): the ground under the body's origin from
@@ -1424,12 +1451,19 @@ namespace Fpv450.Sim.Flight
             var loads = new RotorLoads();
             var loss = new MixerLoss();
             Corners duty = default;
+            bool land = _failsafe != null && _failsafe.Stage == FailsafeStage.Stage2;
             long loop = s.Step * FlightController.LoopsPerStep;
             for (int j = 0; j < FlightController.LoopsPerStep; j++)
             {
                 // The battery task reads the bus voltage the last sub-step left; the loop, the rotors' speeds (DShot).
                 if (FlightController.IsBatteryLoop(loop + j)) _fc.Battery(ref s.Fc, loads.Volts);
-                if (FlightController.IsFrameLoop(loop + j)) _fc.Frame(ref s.Fc, ref s.Armed, stick);
+                FcFlags mode = s.Fc.Flags;
+                if (FlightController.IsFrameLoop(loop + j)) _fc.Frame(ref s.Fc, ref s.Armed, stick, land);
+                if (j == 0 && _accel != null)
+                {
+                    Estimate(ref s);
+                    if (((mode ^ s.Fc.Flags) & FcFlags.Angle) != 0) AngleSwitched(s, mode);
+                }
                 if (_gyro == null)
                 {
                     Axes3 gyro = to;
@@ -1605,6 +1639,30 @@ namespace Fpv450.Sim.Flight
             if (_propulsion.HasCells) _propulsion.StepPacks(ref s, Dt);
 
             Field(s, amps, loads.Volts);
+        }
+
+        // The board's attitude estimate at the step's first loop, when it is due (AttitudeEstimate).
+        void Estimate(ref FlightState s)
+        {
+            if (!_fc.Estimate.Due(s.Step, (s.Fc.Flags & FcFlags.Angle) != 0)) return;
+            _fc.Estimate.Run(ref s.Fc, s.Armed, s.Step);
+            if (_accel.Spec.Estimated) return;
+            // The known-wrong (AccelSpec.Estimated off): the true attitude in the estimate's place.
+            s.Fc.Estimate = s.Attitude;
+            AttitudeEstimate.Angles(ref s.Fc);
+        }
+
+        // AngleOn or AngleOff at the frame that changed the mode from the flags it had, with the estimate it goes by and the truth.
+        void AngleSwitched(in FlightState s, FcFlags was)
+        {
+            bool on = (s.Fc.Flags & FcFlags.Angle) != 0;
+            FlightEvent e = FlightEvent.Of(on ? EventKind.AngleOn : EventKind.AngleOff);
+            e.Index = (byte)(((on ? s.Fc.Flags : was) & FcFlags.AngleForced) != 0 ? 1 : 0);
+            e.A = s.Fc.EstimateRoll;
+            e.B = s.Fc.EstimatePitch;
+            AttitudeEstimate.Of(s.Attitude, out double roll, out double pitch);
+            e.Point = new Double3(roll, pitch, 0);
+            _events.Add(e);
         }
 
         void LoseEscs(int lost, EscLoss how, in Corners duty)
@@ -1793,6 +1851,8 @@ namespace Fpv450.Sim.Flight
                 RainRateMmPerHour = _rain != null ? _rain.RateMmPerHour : 0,
                 Crashed = _state.Crashed,
                 Sticks = _stick,
+                Angle = (_state.Fc.Flags & FcFlags.Angle) != 0,
+                AngleForced = (_state.Fc.Flags & FcFlags.AngleForced) != 0,
             };
             if (_contacts != null)
             {

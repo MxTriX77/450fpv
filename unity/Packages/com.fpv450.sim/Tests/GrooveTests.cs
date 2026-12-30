@@ -658,10 +658,13 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The same pass on the pilot's ESC: its start's 0.040 N·m cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor
-        // stays held and the soil it did not reach stays uncut. Lifted clear and set back turning, its first pass pays that soil: the
-        // blade's whole solid there less the share the jam's energy paid, 0.27 J of the pass's 1.62 J here (and the start's 0.003 J). A
-        // jam that cut all it reached for would meet nothing, one that cut nothing the whole 6.70 cm³.
+        // The same pass on the pilot's ESC: its start's 0.258 N·m (25 of 255 of the bus, Bluejay 0.19.2's since w27-pilot-flight 1.10f;
+        // `w27_grinding.py`, section 1) cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor stays held: in the 0.3 s it
+        // is driven the start pays 0.15 J of the 0.49 J left, under its moment's share of the crush's (0.258 / 0.4), and the rest of the
+        // soil stays uncut. Lifted clear and set back turning, its first pass pays that soil: the blade's whole solid there less the share
+        // the jam's energy paid, 9.0 J of the pass's 31.4 J here, and less the share of the crush left the start paid. (Bluejay 0.21's
+        // start drove 0.040 N·m and paid 0.04 J.) A jam that cut all it reached for would meet nothing, one that cut nothing the whole
+        // 6.70 cm³.
         [Test]
         public void OnThePilotsEscAJammedPassStaysOwed()
         {
@@ -686,9 +689,10 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(jam.Jammed, Is.True, "the first pass stops the rotor");
                 c.That(jam.Volume * 1e6, Is.EqualTo(First).Within(5).Percent, "reaching for the blade's whole solid, cm³");
-                c.That(paid, Is.LessThan(0.2 * left), "the start cannot pay the crush left, J");
+                c.That(paid, Is.LessThan(0.258 / 0.4 * left), "the start cannot pay the crush left: under its moment's share of the crush's, J");
                 c.That(held, Is.LessThan(1), "the rotor stays held, rad/s");
-                c.That(back.Volume, Is.EqualTo((1 - jam.Used / jam.Work) * (1 - paid / left) * jam.Volume).Within(3).Percent, "set back turning it pays the soil the jam left, the share of it neither its energy nor the start paid, m³");
+                c.That(back.Volume, Is.EqualTo((1 - jam.Used / jam.Work) * (1 - paid / left) * jam.Volume).Within(3).Percent,
+                    "set back turning it pays the soil the jam left: the share neither its energy nor the start's paid, m³");
             });
         }
 
@@ -757,23 +761,32 @@ namespace Fpv450.Sim.Tests
         // rotor on its way down (w27_grinding.py section 4b: J·dω/dt from the free rotor, its soil taken pass by pass, each pass paying its
         // own bite's crush and fling, the fling at the speed it enters with, p7f-damage design 6). The motors are the table's, no spread drawn
         // (seed 1's front left would wind 106-108 mΩ against its 96, and turn up to 13 % slower than the hand's on the measured blade's load).
-        // Under 4,000 rpm each blade pays along its way (w27-pilot-flight 1.9d, PropStrikes.Wade), in the hand line by line. A metre a second no
-        // speed holds: over 200 phases of its first pass the hand's rotor stops at 14.2 to 52.6 mm (5 to 95 %, half by 41.7), and the sim's stop
-        // lies among them; taken pass by pass to the end, each pass's whole fling at the speed it enters with, it stopped by 26.7 (95 %),
-        // and evenly at 28.5. The ESC runs on its own clock in both: its limit by speed, read from its register once an electrical
-        // revolution, cuts the hover's duty only under 2,240 rpm.
+        // Under 4,000 rpm each blade pays along its way (w27-pilot-flight 1.9d, PropStrikes.Wade), in the hand line by line. The ESC runs on
+        // its own clock in both: its limit by speed, read from its register once an electrical revolution, cuts the hover's duty only under 2,240 rpm.
         [TestCase(0.1, 4476, 62.1)]
         [TestCase(0.3, 2864, 80.3)]
-        [TestCase(1.0, 0, 0)]
         public void AMillingRotorTurnsAtTheHandsSpeed(double feed, double rpm, double amps)
         {
             Dig dig = Fed(feed, true, 0, 20);
-            if (rpm > 0)
+            Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
+            Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
+        }
+
+        // A metre a second no speed holds: over 200 phases of its first pass the hand's rotor stops at 14.2 to 52.6 mm (5 to 95 %), half by 41.7. One stop
+        // anywhere in that band says nothing (without the entry rule every feed's lies in it, by w27-pilot-flight 1.9d's review), so it is the
+        // middle one of 21 feeds that is held to the hand's: 40.8. Taken pass by pass to the end, each pass's whole fling at the speed it enters with (the
+        // rule off), it is 17.0.
+        [Test]
+        public void ARotorFedAMetreASecondStopsWhereTheHandsDoes()
+        {
+            double Middle(bool enters)
             {
-                Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
-                Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
+                double[] stops = Enumerable.Range(0, 21).Select(k => Fed(0.90 + 0.01 * k, true, x => x.BladeEntry = enters, 0, 20).Stopped).OrderBy(mm => mm).ToArray();
+                TestContext.Out.WriteLine($"{(enters ? "" : "without the entry rule ")}stopped at {string.Join(", ", stops.Select(mm => mm.ToString("F1")))} mm");
+                return stops[10];
             }
-            else Assert.That(dig.Stopped, Is.InRange(14.2, 52.6), "the depth it stops at, mm: the hand's, nine in ten of its phases");
+            Assert.That(Middle(true), Is.EqualTo(41.7).Within(10).Percent, "the middle feed's stop, mm");
+            Assert.That(Middle(false), Is.LessThan(25), "the known-wrong's");
         }
 
         // A prop that digs in bogs down (prop-motor-damage's "Props that touch the ground bog down", as flown since the groove:
@@ -807,13 +820,19 @@ namespace Fpv450.Sim.Tests
             public double Stopped = double.NaN; // the depth fl first stops at, mm
         }
 
-        static Dig Fed(double feed, bool groove, params double[] depths)
+        static Dig Fed(double feed, bool groove, params double[] depths) => Fed(feed, groove, null, depths);
+
+        static Dig Fed(double feed, bool groove, Action<ContactSpec> more, params double[] depths)
         {
             var dig = new Dig { Rpm = new double[depths.Length], Amps = new double[depths.Length] };
             var n = new int[depths.Length];
             double end = depths[depths.Length - 1] / 1e3 / feed + 0.01;
             GrindScenarios.Run run = GrindScenarios.TipIn(RepositoryDrone.Spec(), "dry_crust", GrindScenarios.HoverDuty, feed, 1, Math.Max(end, 0.1), stones: false,
-                edit: x => (x.Contacts.Groove, x.Asymmetry) = (groove, null), stepped: (core, s, t) =>
+                edit: x =>
+                {
+                    (x.Contacts.Groove, x.Asymmetry) = (groove, null);
+                    more?.Invoke(x.Contacts);
+                }, stepped: (core, s, t) =>
                 {
                     if (t > 0 && s.RotorSpeed[fl] < 10 && double.IsNaN(dig.Stopped)) dig.Stopped = t * feed * 1e3;
                     for (int k = 0; k < depths.Length; k++)

@@ -89,7 +89,7 @@ namespace Fpv450.Sim.Tests
         /// axis through the point over the drone's origin), and the flat faces' law (ContactSpec.FlatFaces; false: model 108's). With
         /// log, every step is recorded there (its world "test-range", the floor a runtime object) and Advance's bytes are counted.</summary>
         public static Pinned UnderTheFloor(DroneSpec spec, double payload, double seconds, double roll = 0, string material = "timber",
-            ulong seed = 0x450F, double tilt = 0, bool faces = true, System.IO.Stream log = null)
+            ulong seed = 0x450F, double tilt = 0, bool faces = true, System.IO.Stream log = null, Action<ContactSpec> edit = null)
         {
             Double3 start = StrikeScenarios.Sky;
             Loadout load = spec.Nominal;
@@ -111,6 +111,7 @@ namespace Fpv450.Sim.Tests
             setup.Contacts = contacts;
             setup.Contacts.BladeStrikes = true;
             setup.Contacts.FlatFaces = faces;
+            edit?.Invoke(setup.Contacts);
             StrikeScenarios.Airframe(spec)(setup);
             setup.GroundEffect = spec.BuildGroundEffect();
             setup.Interference = spec.BuildInterference();

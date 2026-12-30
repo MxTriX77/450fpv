@@ -103,6 +103,18 @@ A blade at rest SHALL bear on soil by the table's tip law, and a turning rotor S
 - **WHEN** a rotor is held from the arm at 0.4 of stick on Bluejay 0.21's constants
 - **THEN** it draws at most 5.1 A through 3 failed starts of 1.54 s, is stopped 4.91 s from the arm and stays stopped until 0.304 s of zero throttle, so a disarm of 0.300 s leaves it stopped (25.7 A, 4 starts and 6.88 s on BLHeli_S 16.7's). Model 124 draws 89.0 A and shorts a coil at 3.97 s, which is the known-wrong
 
+#### Scenario: A held rotor on the start from before Bluejay 0.21
+- **WHEN** a rotor is held from the arm at 0.4 of stick, and at the idle's command, on Bluejay 0.19.2's constants, which the drone flies (`esc_disarm: bluejay_0_19`, D-195)
+- **THEN** at 0.4 of stick it draws 25.7 A through each startup and its command's current for the 26.6 ms after it (103.9, 108.7, 113.4 and 118.1 A), through 4 failed starts of 1.54 s, 0.101 s apart, and is stopped 6.55 s from the arm with 239 J in its winding; at the idle's command the four are tried at 14.4, 19.5, 24.7 and 25.7 A. Bluejay 0.21 lifts no limit and stops after 3
+
+#### Scenario: A given-up ESC comes back only by a disarm
+- **WHEN** an ESC has given its held rotor up after its failed starts, the rotor is let go, and the stick is held at zero, armed, for 5 s; then the drone is disarmed for 0.300 s, and for 0.306 s, and armed again
+- **THEN** armed, the idle's command brings nothing back and no current flows; a disarm of 0.300 s leaves it stopped and one of 0.304 s clears it, on every rule set; armed again, the rotor is at 95 % of its idle 0.296 s (Bluejay 0.19.2), 0.763 s (Bluejay 0.21) and 0.300 s (BLHeli_S 16.7) after the arm
+
+#### Scenario: A free rotor's start by its firmware's release
+- **WHEN** a free rotor is armed at the idle's command on Bluejay 0.19.2, on Bluejay 0.21 and on BLHeli_S 16.7
+- **THEN** it turns 95 % of the idle's 1,094 rpm 0.296 s, 0.763 s and 0.300 s after the arm, its start over at 0.280 s, 0.568 s and 0.284 s. Model 124 has no start and takes 0.195 s, which is the known-wrong
+
 #### Scenario: The low-rpm limit by speed
 - **WHEN** a rotor in run mode turns 1,000, 2,000, 3,000 and 4,961 rpm
 - **THEN** its ESC allows at most 17.6 %, 38.8 %, 63.5 % and 100 % of duty, and a full command from the idle reaches the hover's speed in 55 ms, the limit read from its register once a revolution (47 ms read from the speed itself, model 127's). Model 124 limits nothing and takes 31 ms, which is the known-wrong
@@ -245,7 +257,7 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
-Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have met SHALL take its pass where it stands; how deep they have met it SHALL fall as its tip comes out, by its turn, by what a pass cut off it, or by being set down on the face as the rotor is stopped. A passage over such a face SHALL be paid once: its deepest pass decides what becomes of the blade, and owes only what the passage's earlier ones have not paid. A rotor a soil holds under its rest speed SHALL be logged as jammed once, until it has turned a blade's interval without falling under it. A rotor a pass has stopped on a hard face SHALL stand on it: turned out on the side its deepest blade stands on, until that blade's corner is at the face or another blade's tip would lie as deep. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
+Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have met SHALL take its pass where it stands; how deep they have met it SHALL fall as its tip comes out, by its turn, by what a pass cut off it, or by being set down on the face as the rotor is stopped. A passage over such a face SHALL be paid once: its deepest pass decides what becomes of the blade, and owes only what the passage's earlier ones have not paid. A rotor a face holds under its rest speed, soil or not, SHALL be logged as jammed once, until it has turned a blade's interval without falling under it. A rotor a pass has stopped on a hard face SHALL stand on it: turned out on the side its deepest blade stands on, until that blade's corner is at the face or another blade's tip would lie as deep. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
 
 #### Scenario: A slow blade lowered into the ground
 - **WHEN** a rotor braking from 50 rad/s to rest, through the rest speed of 8.53, is lowered into dry crust at 2 m/s, from 16 phases of its blades
@@ -263,6 +275,10 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 - **WHEN** a drone lies on dry ground with its throttle on, a rotor creeping through the soil as it is stopped and driven on every millisecond
 - **THEN** no rotor is logged jammed twice in the soil without having turned a blade's interval over the rest speed between. A jam a step is the known-wrong
 
+#### Scenario: A driven rotor against a hard face
+- **WHEN** a rotor driven on at 40 rad/s is stopped by asphalt blow by blow, is lifted out, runs, and is let down again
+- **THEN** it is logged jammed twice, once a stay; each blow owes the rub less what the ones before it in the stay have paid; and the blows and what they pay are the same as when each was logged
+
 #### Scenario: A rotor thrown loose from its dent
 - **WHEN** a stopped blade is pressed 40 mm into dry crust and its rotor is then turned at 40 rad/s for 5 steps
 - **THEN** it carves the soil it turns into, 4.2 cm³ by hand within 10 %, and not the 3.3 cm³ it lay in. Without the dent in the groove its next pass takes a whole first pass's 23.2 cm³, which is the known-wrong
@@ -270,6 +286,29 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 #### Scenario: A touch and a held break
 - **WHEN** a hover-speed rotor's tip is slid along dry crust 1 pm to 2 mm deep, and one 20 mm deep has a station worn to a fifth of its chord
 - **THEN** no touch carves more than its blade's own solid under the face, and its push is under (p + ρ·u²)·h·d; and the pass that stops the rotor short of breaking the thin blade leaves the rest of its crush owed, as a sound blade's does. A cell counted whole asks 5 kN of a tip 1 nm deep, and a held break that owes nothing lets the blade go, which are the known-wrongs
+
+### Requirement: A held blade pushes no harder than its free shaft can carry
+A blade that stands in the face that stopped its rotor SHALL keep its place there as the drone moves on, the rotor turning with it on its free shaft (`docs/reviews/w27-held-blade.md`). Along the blade's motion it SHALL push the drone only with what the rotor's momentum takes: its motor's drive, and what turns the rotor to the drone's speed there, within the face's crush. Along the shaft it SHALL push as the blade's own spring, wound by the drone's way and its climb up its pitch, until the face yields or the blade breaks at its flatwise strength; from a groove open to the face's side it SHALL only push out. Along its span it SHALL push by the friction of the two, in soil at most the soil's shear strength over what presses it, and the bent blade's lean. No moment about the shaft SHALL reach the drone. A rotor let go SHALL go on at what the face turned it at.
+
+#### Scenario: A drone past a branch that holds a blade
+- **WHEN** a drone flies past a 30 mm timber branch 60 mm to either side of a hub at 3 and 10 m/s, the branch holding a blade, its motor cut or at the hover's duty
+- **THEN** the moment about the shaft is nothing, the push along the blade's motion is the rotor's lost momentum over the blade's radius, and what the drone and the rotor lose in energy is what the wood, the slide and the spring took, within 7 %. A push of 0.5 N·s in a step that no rotor paid for is the known-wrong
+
+#### Scenario: A branch met in flight
+- **WHEN** the pilot's drone meets a 30 mm branch at 3, 6 and 10 m/s, on 8 seeds each
+- **THEN** a tenth of a second on, the middle seed keeps over 0.93 of its speed at each and at most one flight's motor has met the branch. Under 0.6 of the speed kept at 3 m/s, a motor in the branch on over 5 of 8, is the known-wrong
+
+#### Scenario: A held blade lifted across its face
+- **WHEN** the hub of a rotor held by a branch is lifted along its shaft at 1 m/s
+- **THEN** the blade pulls it back by 1.4 N a millimetre, and breaks at its flatwise strength, 56 N by hand within 4 %, 41 mm up. A blade broken in the first step by over 200 N is the known-wrong
+
+#### Scenario: A held blade in soil
+- **WHEN** a rotor a soil has stopped 20 mm deep is drawn along it at 3 m/s and across it at 0.5 m/s
+- **THEN** its blade pushes no harder along its motion than its motor or the soil's crush on its front, along its shaft than the soil's crush under its plan, and along its span than the soil's shear strength over both and the bent blade's lean
+
+#### Scenario: A held blade pressed flat into soil
+- **WHEN** a rotor stopped with its disc flat on dry crust is pressed down at 1 m/s
+- **THEN** its blade breaks at its root, at its flatwise strength at the middle of its load, 189 N by hand within 5 %. A blade that never breaks there is the known-wrong
 
 ### Requirement: A stopped blade bears along its span as a column
 The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).
@@ -329,16 +368,20 @@ A flight's setup MAY say that it begins flying (`FlightSetup.StartFlying`): the 
 - **WHEN** a rotor turns at the stationary speed of a duty of 0.43 and its ESC is armed at that duty
 - **THEN** with the start's word it is in its run at the first sub-step, which moves its speed by under 1e-9 of it; without the word the ESC begins its start, every FET off for 0.1 s, and the rotor has coasted under 0.9 of its speed 50 ms on
 
-### Requirement: The upturned drone's motors fail by heat
-A drone that a crash leaves on its back with its rotors turning under throttle SHALL fail its motors by heat, one after another, sooner with more throttle (D-083's account as D-186 restates it, P26). A motor that its ESC has stopped cold SHALL NOT count as failed. A drone armed from rest on its back SHALL NOT start the rotors the ground blocks.
+### Requirement: The upturned drone's motors fail by heat only at high throttle
+A drone that a crash leaves on its back with its rotors turning under a held throttle SHALL fail no motor by heat at 0.6 of stick and below, and SHALL fail motors by heat at 0.8 of stick and at full throttle, sooner with more throttle (D-083's account as D-195 restates it, P26). Flat on its payload, its props clear, the ESC's rule set SHALL make no difference before a motor has failed, and the failure SHALL come inside the hand's window. Tipped on its props, the bars SHALL hold as counts over seeds on the rule set `drone.json` names, Bluejay's start from before 0.21. A motor that its ESC has given up cold SHALL NOT count as failed. A drone armed from rest on its back SHALL NOT start the rotors the ground blocks.
 
-#### Scenario: Upside down with its rotors turning under throttle
-- **WHEN** the drone lies on its back on the dirt track as a crash leaves it, its rotors turning under a throttle of 0.3, 0.45 and 0.6 held for 30 s
-- **THEN** at the highest throttle two or more motors fail at their insulation's breakdown, more than 0.1 s apart, and a higher throttle's first failure comes no later. A fixed timer fails them together, which is the known-wrong
+#### Scenario: Upside down, flat on its payload
+- **WHEN** the drone lies on its back on the dirt track 6° off flat, on its payload, its rotors turning under a throttle of 0.3, 0.45 and 0.6 held for 120 s, of 0.8 for 120 s and of 1.0 for 60 s, on 3 seeds each
+- **THEN** at 0.3 to 0.6 no coil shorts, no rotor leaves its run, and the hottest winding ends within 4 K of 38, 66 and 113 °C; at 0.8 a motor fails by heat between 106.9 and 113.4 s and at full throttle between 45.3 and 48.2 s; and on Bluejay 0.21 the first failure comes at the same step
+
+#### Scenario: Upside down, tipped on its props
+- **WHEN** the same drone lies tipped 24° onto its low props, its rotors turning under a throttle of 0.3, 0.45 and 0.6 held for 120 s and of 0.8 and 1.0 held for 240 s, on 8 seeds each and on 24 at 0.8, on Bluejay 0.19.2's start
+- **THEN** at 0.3 to 0.6 no motor fails in the first minute and one fails in at most one flight of eight after it; at 0.8 a motor fails by heat in 19 flights of 24 or more, the least count that a rate of one in two gives in under one set of a hundred, and at full throttle in three of four or more, none sooner than 21.5 s, the middle first failure at full throttle before the one at 0.8; and each rotor's time out of its run is printed. Bluejay 0.21 rocks the drone until its blades are cut back and fails a motor at 0.8 in fewer than half of the same 24 flights, and the three laws the case was first written on (the ESC without its firmware's rules, the dirt that bound a turning rotor, the soil without a groove), with the held blade they flew, fail two motors or more at 0.6 inside 30 s: each is a known-wrong
 
 #### Scenario: Armed from rest on its back
 - **WHEN** the same drone lies fallen on its back at rest and is armed with the throttle left down for 30 s
-- **THEN** each rotor the ground holds is tried three times and stopped by its ESC within 4.91 s of the arm, its windings stay within 1 K of the air, no coil shorts and no motor fails. Model 124's ESC stops nothing and drives the held rotors at ten times the current or more, which is the known-wrong
+- **THEN** each rotor the ground holds is tried four times and given up by its ESC within 6.55 s of the arm, or of the run it lost as the drone settled onto it, its windings stay under 24.8 °C from the air's 15 °C, no coil shorts and no motor fails. Model 124's ESC stops nothing and drives the held rotors at the idle's 14.4 A for good, over three times their mean current, which is the known-wrong
 
 ### Requirement: The dirt in a motor's gap rubs by the bell's spin and does not bind a turning rotor
 Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves or its bell scrapes, by the note's share, and a wet or saturated soil SHALL give none (`docs/reviews/w27-dirt.md` section 3). The gap SHALL keep at most its loose fill. A full gap SHALL drag μ·m·ω²·r̄·r_s, its heat going into the motor, and SHALL NOT bind a turning rotor (section 4). A plastic soil that a bell's own load presses into the gap SHALL drag by its cohesion while the bell bears, and a stopped rotor SHALL keep it against its ESC's start (section 5). Each literal below is printed by `tools/flightbench/handcalc/w27_dirt.py`.
@@ -357,4 +400,4 @@ Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves
 
 #### Scenario: A plastic soil holds a stopped rotor
 - **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track
-- **THEN** the sod enters and drags 0.041 N·m while the bell bears, and the track does not enter. A stopped rotor whose gap is full of saturated burnt-field soil (0.068 N·m) is not turned by Bluejay 0.21's start and is turned by BLHeli_S 16.7's
+- **THEN** the sod enters and drags 0.041 N·m while the bell bears, and the track does not enter. A stopped rotor whose gap is full of saturated burnt-field soil (0.068 N·m) is not turned by Bluejay 0.21's start and is turned by BLHeli_S 16.7's and Bluejay 0.19.2's

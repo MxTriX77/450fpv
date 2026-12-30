@@ -862,6 +862,14 @@ namespace Fpv450.Sim.Tests
             Model137StormPoweredHash = 0x801DB53D19CD50C3UL, Model137ContactHash = 0x781C815DA55CE749UL, Model137RangeHash = 0x469DBCDE2569C317UL,
             Model137TetherHash = 0x36A44E35817A99C3UL, Model137TumbleHash = 0xAB0D6A6C3F80F064UL;
 
+        /// <summary>The line's goldens before the ESC's start from before Bluejay 0.21 (w27-pilot-flight 1.10f, D-195), over the whole 4000-byte
+        /// record: with Bluejay 0.21's start (WithBluejay021, whose note is the audit case by case) each is the line's own run (`fb --golden` on
+        /// the line at 57664a94, whose current pins stay held for w26-contact-step 1.12's re-record; the storm's by the same flight), every
+        /// record and event. GoldenFlightTests.WithBluejay021sStartEachGoldenIsTheLines.</summary>
+        public const ulong Model138PoweredHash = 0x059A54E2D489C89AUL, Model138RainPoweredHash = 0x5DA3FC002109013EUL,
+            Model138StormPoweredHash = 0x7FB72F61DEF5D46CUL, Model138ContactHash = 0x205D002A75B18139UL, Model138RangeHash = 0x033025A2D7FCF2C0UL,
+            Model138TetherHash = 0xE6C778E4F819BBDEUL, Model138TumbleHash = 0xAB0D6A6C3F80F064UL;
+
         public const ulong Model112PoweredHash = 0x384EF46138EBA04EUL, Model112RainPoweredHash = 0x6063CC9D0647DA5EUL,
             Model112StormPoweredHash = 0x56962F880F926790UL, Model112ContactHash = 0x48AF833293F4BDDEUL, Model112RangeHash = 0x8D0D6E817EA1CE40UL,
             Model112TumbleHash = 0x735EF99CDBB3989EUL, Model112TetherHash = 0x8B0F57422A8AC0E1UL;
@@ -3461,11 +3469,43 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>Model 124's ESC (w27-pilot-flight 1.6a): every golden flown over a record short of Model127Layout (Model126Layout and
         /// every older one) flies it (WithModel124sEsc), and one flown over Model127Layout flies model 127's (1.9e, WithModel127sEsc), so
-        /// each kept audit stays bit for bit; the current pins fly the firmware's rules on its clock.</summary>
+        /// each kept audit stays bit for bit; the current pins fly the firmware's rules on its clock. Every one flown over a record short of
+        /// GrooveLayout flies Bluejay 0.21's start whatever drone.json names (WithBluejay021, w27-pilot-flight 1.10f): the current record
+        /// flies the file's own.</summary>
         public static void Model124Esc(FlightSetup setup, int layout)
         {
-            if (layout < Model127Layout) WithModel124sEsc(setup);
-            else if (layout < EscClockLayout) WithModel127sEsc(setup);
+            if (layout < Model127Layout)
+            {
+                WithModel124sEsc(setup);
+                return;
+            }
+            if (layout < GrooveLayout) WithBluejay021(setup);
+            if (layout < EscClockLayout) WithModel127sEsc(setup);
+        }
+
+        /// <summary>
+        /// The setup's ESCs on Bluejay 0.21's rules, as models 127 to 139 flew drone.json (the known-wrong of w27-pilot-flight 1.10f, D-195: a
+        /// start at 5 of 255 held to its end, three failed starts), where the file now names Bluejay 0.19.2 (EscDisarm.Bluejay019). A setup
+        /// on any other firmware, or on none, is left as it is. It keeps the release one value of drone.json: every kept audit still flies
+        /// the firmware its model flew (Model124Esc). With the file's value set back each golden is the line's own run before 1.10f, every
+        /// one of `fb --golden`'s 70 lines (the unit's branch on esc_disarm bluejay beside the line at b657f7c9, model 139, whose hashes are 138's), so the start is
+        /// the whole of each move. Audited case by case over the current record, the hashes `fb --golden` prints:
+        /// - powered (0x059A54E2D489C89A) and rain (0x5DA3FC002109013E) begin flying, each ESC in its run, and lose no run in their 10 s;
+        ///   the tumble (0xAB0D6A6C3F80F064) and the free body fly no rotor: none moves a bit.
+        /// - contact (0x205D002A75B18139 to 0x9AFF9E965D4339DD) arms on the ground and moves from its first start, which begins 0.101 s
+        ///   after the arm and has its rotors at the idle 0.3 s after it, where the line had 0.76 s: 2 impacts and its end 0.1996 m up on 4
+        ///   touching pairs, both ways.
+        /// - range (0x033025A2D7FCF2C0 to 0xDC0D1AB5B7D94D35; without its map's cuts the same flight) arms on the ground: 5 impacts and its
+        ///   end 0.2074 m up on 4 pairs, both ways.
+        /// - tether (0xE6C778E4F819BBDE to 0x083DA2AB117132CE) arms on the ground: 7.196 m paid out for 6.464, 18 nodes for 11, one safe
+        ///   step and one step past its solves' budget both ways, its end 0.1996 m up both ways.
+        /// </summary>
+        public static void WithBluejay021(FlightSetup setup)
+        {
+            PropulsionSpec p = setup.Propulsion;
+            if (p?.Esc == null || p.Motors[0].EscDisarm != EscDisarm.Bluejay019) return;
+            for (int i = 0; i < p.Motors.Length; i++) p.Motors[i].EscDisarm = EscDisarm.Bluejay;
+            p.Esc = EscFirmware.Of(EscDisarm.Bluejay);
         }
 
         /// <summary>The setup's ESCs as model 127 flew them (EscFirmware.PeriodRegister off): a running rotor lost the instant it is under its

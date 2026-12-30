@@ -31,6 +31,9 @@ namespace Fpv450.Sim.Control
         /// <summary>The arm switch is on.</summary>
         public bool Arm;
 
+        /// <summary>The ANGLE switch is on (angle-mode 1.2): the controller levels itself while it is, on a board with an accelerometer.</summary>
+        public bool Angle;
+
         /// <summary>
         /// The input layer lost the radio at HostUs (INP-05, a USB loss): the sample is the failsafe's, centred,
         /// throttle down and disarmed. It stays in force until the radio's next report.

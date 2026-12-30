@@ -91,8 +91,8 @@ Fpv450.Sim.Tests.StemWashTests.ByDefaultTheStemFlightsAreModel97sAndTheWashChang
 # the frame onto the ground: 2,586 steps in contact for the 10,000 expected (14,295 with ContactSpec.StrikeReach off). Its steps allocate 0 B;
 # 56 of its 162 makes are past a carry, over the one in a hundred steps the first test allows. Owner: the contacts, a lodged pose that
 # does not hang on how the drone flew there.
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheStepsAllocateNothing
+# Off the list again by w27-pilot-flight 1.9i: the timber held fl's blade and its rotor's shaft is free, so the strike no longer throws the
+# drone off the frame: 14,295 steps in contact, 0 B, 3 of 118 makes past a carry. The owner's point above stands.
 Fpv450.Sim.Tests.RuinContactTests.TheWindowFramesBoxesFitTheBuffer
 Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
@@ -102,34 +102,12 @@ Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
 # PropDamageTests.AStalledMotorDrawsTheLowRpmLimit (a rotor its bell holds at rest draws the start's 5.1 A at most, 4.9 on average; 103.8 A on
 # the unprotected ESC, the known-wrong it now flies beside).
 # Red by 1.6a, each the flown ESC's own behaviour, each with the unit that owns it:
-# P26 and D-083, the pilot's own words, as D-186 restates them (w27-pilot-flight 1.10): a crash leaves the drone on its back on the dirt
-# track with its rotors turning under the throttle held (begun flying, its lowest part a disc by its rim 3 mm up). No motor fails by
-# heat in 30 s at a stick of 0.3, 0.45 or 0.6 (two or more expected at 0.6, more than 0.1 s apart). On model 128, its blades bearing:
-# at 0.3 the left rotors grind (2,600-3,000 passes, cut to 77 mm; a run lost and a start failed each) and none is stopped, the windings at
-# 24 degC at most; at 0.45 none is stopped either (16-24 A, 41 degC at most); at 0.6 each ESC loses its rotor in the soil, fails its
-# starts and stops it, after 5.1-13.0 s with its windings at 16-29 degC (57 at most), the blades cut to 71-86 mm.
-# Waiting for 1.6d (the groove: a pass carves what came in, so a rotor in the soil grinds on), 1.9e (the ESC catches a rotor freed
-# after a jam) and 1.9b (the stones); 1.6c (a blade at rest bears on soil) is in, model 128. On 1.9e's clock and 1.6d's groove (model 131) it is
-# still red: no motor fails by heat. At 0.3 every ESC stops its rotor (after 5.0-13.8 s, its windings at 16-18 degC, 20 at most, the blades
-# cut to 86-100 mm); at 0.45 none is stopped, the blades meet the soil in 57 passes only and the windings reach 46 degC (17-28 A); at
-# 0.6 every ESC stops its rotor (after 5.3-11.3 s at 16-26 degC, 44 at most, the blades cut to 83-97 mm). With 1.11a's dust (model 132) it
-# reads the same: the gaps take 1 mg at most and drag nothing, so what is left is not dirt. The start at rest, the pilot's ESC's own law, is green beside
-# it: HeatTests.ArmedFromRestOnItsBackTheBlockedRotorsAreTriedStoppedAndStayCold.
-# With 1.9a's reach on that dust (model 133) it is still red, and grinds more: the track's 11 mm stones still break its blades where they
-# hit. At 0.3 the ESCs stop the left rotors after 3.9 and 5.0 s at 16 degC (18 at most, 3,507 and 4,631 passes, cut to 103 and 94 mm); the
-# right ones turn clear of the soil, whole, at 27 degC. At 0.45 none is stopped (up to 1,583 passes, 17-18 A mean, 32 degC at most, the
-# blades cut to 77 mm, rr's whole). At 0.6 every ESC stops its rotor, after 9.1-16.3 s at 19-25 degC (40 at most, 4,649-8,030 passes, the
-# blades cut to 80-97 mm). The gaps take 10 mg at most and none binds.
-# With 1.9b's stones (model 135) it is still red, and no longer for the stones: the track nicks the blades and leaves them 122.7-127.0 mm
-# long. Every ESC stops its rotor, after 4.7-16.7 s at 0.3 (21 degC at most), 13.6-27.8 s at 0.45 (42 degC) and 15.4-21.6 s at 0.6
-# (48 degC). A rotor mills some 10 ms an entry: the drone drops its disc in, the first pass or two take all it holds, and the start's
-# 4-5 A cannot turn the held blade. So what is left is that entry and the ESC's start limit (D-183). Over seeds 2 and 3 one winding
-# reached 216 degC, at 0.6: whole blades in the slot they had cut, clear of the soil, the command at full for want of an answer.
-# With 1.9d's entry rule (model 139, on 1.9h-1's measured blade) it is still red: no motor fails by heat. No ESC stops its rotor either, where on
-# model 138 nine of the twelve do, after 4.6-14.8 s: a slow blade now carves on through the soil as its motor turns it, so each rotor loses its run
-# 20 to 25 times in the 30 s and is started again, one start failed at most. 6.1-12.5 A mean, the windings at 42 degC at most (65 on 138), the
-# blades cut to 17-127 mm, the gaps take 11 mg at most and none binds. Restated by w27-pilot-flight 1.10f, the ESC's rule set (D-195).
-Fpv450.Sim.Tests.HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother
+# Off the list since w27-pilot-flight 1.10f (model 140, the ESC's start from before Bluejay 0.21, D-195): the upturned drone's test,
+# HeatTests.UpsideDownOnTheGroundWithThrottleTheMotorsFailOneAfterAnother, red from 1.6a to it, is restated to what the physics gives, in
+# its two lies (docs/reviews/w27-upturned.md): HeatTests.UpsideDownFlatOnItsPayloadTheMotorsFailByHeatOnlyAtHighThrottle (flat on its
+# payload: no coil shorts in 120 s at 0.3 to 0.6 of stick, and a motor fails inside the hand's window at 0.8 and at full) and
+# HeatTests.UpsideDownTippedOnItsPropsAMotorFailsByHeatOnlyAtHighThrottle (tipped on its props, on the flown rule set, as counts over its
+# seeds). The 30 s case at 0.3 to 0.6 was three superseded laws', which the second's known-wrong sets back.
 # w27-pilot-flight 1.9e (the ESC catches or loses a rotor by its own clock, D-186): off the list, StrikeTests.TheDroneFliesOnAfterAWallTouch.
 # By w27-pilot-flight 1.10 that wall touch begins at its hover and is the touch its scenario asks (on the face at 0.08 m/s, a few passes,
 # no jam, so no ESC rule acts); begun at rest it passed 13 mm off the face and struck side-on at the next edge, which is the hard hit below.
@@ -363,12 +341,13 @@ Fpv450.Sim.Tests.WobbleTests.TheIdealGyroFailsThePunchStatesPeak
 # wider blade makes the same static thrust at less angle over its zero-lift line, a_L0 -3.16 deg for -7.37, so a climb takes a larger share of it;
 # w26-aero-validation 1.5); GustTests.AnUpdraftLiftsAsBladeElementMomentumSays, 0.116 against the sheet's 0.417 (0.262);
 # FloorTests.PinnedAtFullThrottleAMotorFailsByHeat, 43.1 s; the light hover's margin 4.59 dB and peak 3.52, the 0.8 kg descent's 6.86 dB.
-# Red by its paths, two tests of the contacts, each for its owner:
+# Red by its paths, two tests of the contacts, each for its owner (the second off the list since):
 # - ObjectContactTests.AWallStopsADroneTheSameHoweverThinItsCollision: thrown at 8.7 m/s the drone leaves a 2 cm skin with an impulse 8.4 % under
 #   the slab's, and a 1 cm one 14.4 %. The rule never held at every speed: a leg's supports stand 26-33 mm into the wall in this crash, deeper than
 #   either skin, so each skin's query meets them through it. Of 8.5, 8.6, 8.7, 8.8, 8.9 and 9.0 m/s model 126's blade passes at 8.6, 8.7 and
 #   8.9 (at 8.5 its 2 cm skin's impulse is 27 % over) and the measured one at 8.9 alone. Owner: the contacts, a leg's give in a thin box.
 Fpv450.Sim.Tests.ObjectContactTests.AWallStopsADroneTheSameHoweverThinItsCollision
 # - SweepTests.AFramePartAtItsForcePasses_ASoftOneFails: E01's drop #438 lays arm_fr_b 20.3 mm past the ground at 1.62 m/s where 20 are allowed.
-#   The margin that comes and goes with the path, as at 1.10's note above. Owner: the contacts.
-Fpv450.Sim.Tests.SweepTests.AFramePartAtItsForcePasses_ASoftOneFails
+#   The margin that comes and goes with the path, as at 1.10's note above. Owner: the contacts. Off the list by w27-pilot-flight 1.9i, by its
+#   paths again: a prop the soil holds no longer pushes the tumbling drone by its free shaft, and none of the 36 drops fails (with only
+#   ContactSpec.FreeShaft off one does, 5 of them past 20 mm for 3). The next law that moves a tumble may bring it back.

@@ -270,3 +270,20 @@ The pilot, 2026-12-11: "yaw is super slow … just look into my profile and curv
   1. The real builder PIDs above give a stable, well-damped loop on the sim plant.
   2. A loaded drone lifts off near 50–65 % motor power.
 - **Battery:** the class spans 6S–8S Li-ion. The pack voltage and arrangement for "Svinoriz 10 Opto" (two packs) is researched in phase 5.
+
+## 5. ANGLE on the saved profiles (D-196, `angle-mode`)
+The pilot's 154 saved profiles, read for the self-levelling mode's settings. *Pilot* unless said; Betaflight 4.5.0's defaults are *published* (`flight/pid.c`, `flight/imu.c`, `sensors/acceleration_init.c`, `fc/core.c`).
+
+| Setting | Saved profiles | Betaflight's default | **The sim's** |
+|---|---|---|---|
+| `angle_limit` | 45 on most, 35 or 40 on a few | 60 | **45** |
+| `angle_p_gain` | 30 on most, 35 or 40 on a few | 50 | **30** |
+| `angle_feedforward`, `angle_feedforward_smoothing_ms`, `angle_earth_ref`, `level_race_mode` | never changed | 50, 80, 100, OFF | the default |
+| `thr_corr_value`, `thr_corr_angle` | never changed | 0, 800 | the default |
+| `acc_trim_roll`, `acc_trim_pitch` | never changed | 0, 0 | the default |
+| `acc_lpf_hz` | 25; 15 on about a seventh | 25 | **25** |
+| `imu_dcm_kp`, `imu_dcm_ki` | 2500; 1500 on about a tenth; ki never changed | 2500, 0 | **2500, 0** |
+| `small_angle` | 100 or 180 on every one | 25 | not modelled: the drone arms at any tilt |
+
+- **The switch:** 142 of the profiles set ANGLE, on AUX2 or AUX3 and never on the arm's channel (the arm is on AUX1 in all). On many of them its range is the middle of a three-position switch.
+- These are `FcSettings.Default`'s values, so the player's defaults carry them too.
