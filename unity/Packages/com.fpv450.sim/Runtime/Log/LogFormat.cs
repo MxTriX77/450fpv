@@ -1412,8 +1412,16 @@ namespace Fpv450.Sim.Log
         ///    soil holds is one RotorJammed until it has run again, a blade's interval over the rest speed. Logged as ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
         ///    without them, and both false fly model 138 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
         ///    rest in one, any rotor is stopped on a hard face, or its tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
+        /// 141: a held blade pushes no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md).
+        ///    A blade that stands in the wood or the soil that stopped its rotor was held still on the drone, and stopped the drone's own mass: up to
+        ///    1,200 N through a rotor free to turn. Now the blade keeps its place in the face and the rotor turns with it as the drone goes by
+        ///    (PropStrikes.Gripped): along the blade's motion the drone gets the motor's push and what turned the rotor, along the shaft the blade's
+        ///    spring up to its strength or the face's, along the span their friction, and no moment about the shaft. A rotor any face
+        ///    stops is one RotorJammed until it has run again. No record changes; the switch is in the header's entry 62, a log without it
+        ///    flew without it, and ContactSpec.FreeShaft false flies the model before it bit for bit. A flight steps as it did until a carve in
+        ///    wood or soil stops a rotor.
         /// </summary>
-        public const int ModelVersion = 139;
+        public const int ModelVersion = 141;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

@@ -316,7 +316,7 @@ namespace Fpv450.Sim.Tests
             "interference", "rotor wake", "placement", "tether", "drone internals", "stems", "ground", "crown", "hull", "stem air",
             "hanging", "members", "part stems", "tips", "flat", "host state", "storm", "lens", "gyro", "sockets", "layer face",
             "socket friction", "passes", null, "bearing pull", // 45: the line's other units' (none of them on this branch)
-            "air", "battery", "esc", "hot spot", "groove", "strike reach", "wall", "esc timing", "flying start", "gap dust", "stems held", null, "shaft blow", "blade sheet", // 58: the line's other unit's
+            "air", "battery", "esc", "hot spot", "groove", "strike reach", "wall", "esc timing", "flying start", "gap dust", "stems held", null, "shaft blow", "blade sheet", null, "free shaft", // 58 and 61: the line's other units'
         };
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length && TagNames[tag] != null ? TagNames[tag] : "a tag this pin does not name";
@@ -455,11 +455,14 @@ namespace Fpv450.Sim.Tests
         // Model 139 (w27-pilot-flight 1.9d: a blade meets a face that comes to it, on 138; no format change), audited case by case against model
         // 138's pins: in all nine the flight entry (the model number), and in the eight with contacts the contacts entry, two bytes longer by
         // ContactSpec.BladeEntry and GrooveEnds, on, after StoneLaw. No other entry moved.
+        // Model 141 (w27-pilot-flight 1.9i: a held blade pushes no harder than its free shaft can carry, no format change), audited case by case against
+        // the pins before it: in all nine the flight entry (the model number) and the new free shaft entry (62: ContactSpec.FreeShaft, on, 2
+        // bytes, 1 for the tumble, which flies no contacts), after the blade sheet's. No other entry moved.
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 79, 139, 96608, 0xCBB01494725E96AFUL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("golden powered", 79, 141, 96616, 0xD3C50B352F4A15F7UL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x686ED68D52BBCF92UL), // drone
@@ -515,9 +518,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 79, 139, 97025, 0xA7B0479F088C7FC0UL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("golden rain", 79, 141, 97033, 0x88A19D2579C4CF8CUL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x686ED68D52BBCF92UL), // drone
@@ -573,9 +577,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 79, 139, 105704, 0x02C82D415458BE92UL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("golden contact", 79, 141, 105712, 0x2B6FA7489123732EUL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x686ED68D52BBCF92UL), // drone
@@ -630,9 +635,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 79, 139, 111573, 0x91D3B05E1B269ED7UL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("golden tether", 79, 141, 111581, 0x88DE8777D7DF6C5FUL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x686ED68D52BBCF92UL), // drone
@@ -687,9 +693,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 79, 139, 111509, 0x5E25E78B9FC9A0D8UL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("golden range", 79, 141, 111517, 0x113023F5813F0C80UL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0x686ED68D52BBCF92UL), // drone
@@ -744,9 +751,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 79, 139, 55700, 0xBD57268CCCFB9D7AUL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("golden tumble", 79, 141, 55707, 0x12D5AC108DAE7AFCUL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
                 E( 4,     43, 0x686ED68D52BBCF92UL), // drone
@@ -798,9 +806,10 @@ namespace Fpv450.Sim.Tests
                 E(53,      1, 0xAF63BD4C8601B7DFUL), // wall
                 E(59,      1, 0xAF63BD4C8601B7DFUL), // shaft blow
                 E(60,     17, 0x286996A0D32CF94DUL), // blade sheet
+                E(62,      1, 0xAF63BD4C8601B7DFUL), // a tag this pin does not name
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 79, 139, 130093, 0x22793E5073080836UL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("pilot test-range", 79, 141, 130101, 0x511129015FECC69EUL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
                 E( 4,     43, 0xA4E74C41D5641258UL), // drone
@@ -855,9 +864,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 79, 139, 304477, 0xCD9426A87285F888UL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("pilot farmland", 79, 141, 304485, 0xA88FB3C6C57F0D78UL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
                 E( 4,     43, 0xA4E74C41D5641258UL), // drone
@@ -912,9 +922,10 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 79, 139, 152054, 0x0630A656997BE7EAUL,
-                E( 1,     12, 0xA7635B6891B626F2UL), // flight
+            new Pin("pilot hunter-09", 79, 141, 152062, 0x0D46581768D999CEUL,
+                E( 1,     12, 0x87BDF8977B904800UL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD515D88B60D8CA00UL), // world
                 E( 4,     43, 0xA4E74C41D5641258UL), // drone
@@ -969,6 +980,7 @@ namespace Fpv450.Sim.Tests
                 E(53,     11, 0x1CD11689D0F630F2UL), // wall
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
+                E(62,      2, 0x082F2307B4E88E77UL), // a tag this pin does not name
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
         };
     }
