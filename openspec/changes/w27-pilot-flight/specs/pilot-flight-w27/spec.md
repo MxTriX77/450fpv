@@ -297,7 +297,7 @@ A cylinder's cap and rim and a box that carries a soil surface MAY keep the plan
 - **THEN** no flight logs a Tunnel. On model 138 4 and 6 flights log one, which is the known-wrong
 
 ### Requirement: A latched depth is the part's way out along its normal
-A capsule's latched pair, and a new one found with its core in the shape, SHALL be read at the core point that leaves the shape last along the pair's normal (`docs/reviews/w27-contacts.md` section 2): under a face its lowest point, on an edge the point over the edge. A capsule found inside a box with no first touch SHALL take the face it leaves the box by soonest, of those the body's side sees, before the sphere that carries its touch is judged; on a layer it SHALL take the face its part presses the layer on. It MAY be short of the part's way out by the slant of a tube across an edge, r/cos δ − r.
+A capsule's latched pair, and a new one found with its core in the shape, SHALL be read at the core point that leaves the shape last along the pair's normal (`docs/reviews/w27-contacts.md` section 2): under a face its lowest point, on an edge the point over the edge. A capsule found inside a box with no first touch SHALL take the face it leaves the box by soonest, of those the body's side sees and that lead into no other shape, before the sphere that carries its touch is judged; on a layer it SHALL take the face its part presses the layer on. It MAY be short of the part's way out by the slant of a tube across an edge, r/cos δ − r.
 
 #### Scenario: A capsule that goes on
 - **WHEN** an arm's edge sloping 30° has its end 7 mm in a block and is carried 40 mm on, level
@@ -308,7 +308,7 @@ A capsule's latched pair, and a new one found with its core in the shape, SHALL 
 - **THEN** it bears 92.1 N, at the edge, with no moment about it. Read at the core's lowest point it is 20.1 mm and 372 N, which is the known-wrong; model 138 reads 4.91 mm and 91.0 N
 
 #### Scenario: A part across the seam of two tiles
-- **WHEN** a part lies across the seam of two straw tiles, 12.6 mm under their tops, found there with no first touch
+- **WHEN** a part lies across the seam of two straw tiles, 12.6 mm under their tops, 181 mm or 1.3 mm of it in the outer one, found there with no first touch
 - **THEN** each tile bears it up by its top, and nothing presses it along itself, whichever face the query names. Its way out by the tile's end is 184 mm along itself, which is the known-wrong
 
 #### Scenario: An upright tube
