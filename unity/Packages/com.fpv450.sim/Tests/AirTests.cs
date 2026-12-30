@@ -104,7 +104,7 @@ namespace Fpv450.Sim.Tests
         public void AFlightAtTheReferenceAirKeepsItsBits()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            const int at = LogFormat.StepSize;
+            const int at = GoldenFlights.GrooveLayout;
             Action<FlightSetup> reference = s => s.Air = new AirSpec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             ulong powered = GoldenFlights.FlyPowered(spec, out FlightCore core, layout: at, edit: reference);

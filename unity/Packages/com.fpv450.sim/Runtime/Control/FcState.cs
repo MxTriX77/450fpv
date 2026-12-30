@@ -151,5 +151,38 @@ namespace Fpv450.Sim.Control
 
         /// <summary>The cell count, found at the battery's first reading; 0 before it.</summary>
         public byte Cells;
+
+        // ---- the accelerometer and the attitude estimate (AccelSensor, AttitudeEstimate; angle-mode 1.1): all zero without one ----
+
+        /// <summary>The accelerometer's last sample, g, body axes: before its low-pass (its code), then the PT2's two stages, the second
+        /// the reading the estimate takes (accADC).</summary>
+        public Double3 AccelRaw, Accel1, Accel;
+
+        /// <summary>The filtered gyro through the 200 Hz low-pass the estimate reads (gyro.c imuGyroFilter), °/s.</summary>
+        public Axes3 GyroImu;
+
+        /// <summary>The estimated attitude, body to world (its heading the gyro's own), and its roll and pitch in steps of 0.1°
+        /// (attitude.raw: roll right and nose down positive), °.</summary>
+        public Quat Estimate;
+        public double EstimateRoll, EstimatePitch;
+
+        /// <summary>The step the estimate last ran at, and the step its gain's quiet or fast time ends at (AttitudeEstimate.Gain).</summary>
+        public double EstimateAt, EstimateUntil;
+
+        /// <summary>The estimate's gain's state (AttitudeEstimate.Phase).</summary>
+        public byte EstimatePhase;
+
+        // ---- ANGLE (pid.c pidLevel; angle-mode 1.2): kept while the mode is off, zero until it is first on ----
+
+        /// <summary>The angle feedforward's PT3 (angleFeedforwardPt3) and the level loop's demand through its own (attitudeFilter), the
+        /// rate loop's setpoint in ANGLE, °/s: two stages, then the output. Roll and pitch; yaw is zero.</summary>
+        public Axes3 LevelFf1, LevelFf2, LevelFf, LevelRate1, LevelRate2, LevelRate;
+
+        /// <summary>The angles the stick asks (angleTarget), °. Roll and pitch; yaw is zero.</summary>
+        public Axes3 AngleTarget;
+
+        /// <summary>The yaw setpoint before the earth reference took its cosine (angleYawSetpoint), °/s: roll and pitch take their share of
+        /// it in the next loop.</summary>
+        public double AngleYaw;
     }
 }

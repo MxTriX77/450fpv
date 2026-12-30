@@ -78,8 +78,8 @@ q     += ½·dt·q ⊗ (ω + Kp·e)    then normalised; dt the time since the la
 roll   = atan2 of û's side and up parts, −180…180°;  pitch = 90° − acos of û's fore-aft part, −90…90°; each rounded to 0.1°
 ```
 
-- **The gyro it reads** is not a mean over the task's period: Betaflight low-passes the filtered gyro at 200 Hz in the gyro's own loop and the task takes that filter's value as it stands (`gyroGetFilteredDownsampled`). The filter's three states join the record; task 1.1 confirms the gain's time step in `gyro_init.c`.
-- **Kp** = `imu_dcm_kp`/10000 = 0.25 /s armed; × 10 disarmed; after a disarm, 0.25 s of quiet (every gyro axis under 15 °/s), then × 100 for 0.5 s, then × 10 (published: `ATTITUDE_RESET_QUIET_TIME`, `_ACTIVE_TIME`, `_GYRO_LIMIT`). Ki is 0, so the integral path does not exist.
+- **The gyro it reads** is not a mean over the task's period: Betaflight low-passes the filtered gyro at 200 Hz in the gyro's own loop and the task takes that filter's value as it stands (`gyroGetFilteredDownsampled`). The filter's three states join the record; the gain's time step is the PID loop's, `targetLooptime` (confirmed in `gyro_init.c`, task 1.1).
+- **Kp** = `imu_dcm_kp`/10000 = 0.25 /s armed; × 10 disarmed; after a disarm, 0.25 s of quiet at the armed gain (every gyro axis under 15 °/s and the accelerometer inside its gate, or the quiet time starts again), then × 100 for 0.5 s, then × 10 (published: `ATTITUDE_RESET_QUIET_TIME`, `_ACTIVE_TIME`, `_GYRO_LIMIT`; `imuCalcKpGain` read again in task 1.1, which added the quiet time's own gain and the gate's part). Ki is 0, so the integral path does not exist.
 - **Rate:** every 10th step in acro (100 Hz), every 2nd step in ANGLE (`acc.sampleRateHz / imu_process_denom` = 500 Hz; published, `fc/core.c` `processRxModes`), at the step's first loop (assumed phase, as the battery task's).
 - **It runs in acro too,** as the board's does, so the estimate a switch finds is the one the flight before it made. It reads state and writes only its own.
 - **At a flight's start** it is settled on the resting drone: the true attitude seen through the accelerometer's offset (a board that has stood powered).

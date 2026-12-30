@@ -15,7 +15,7 @@ namespace Fpv450.Sim.Control
     public enum FailsafeProcedure : byte { DROP, AUTO_LAND, GPS_RESCUE }
 
     /// <summary>
-    /// The flight controller's settings, a Betaflight 4.5 model in acro with ACTUAL rates (D-023). Every field is a
+    /// The flight controller's settings, a Betaflight 4.5 model in acro and ANGLE with ACTUAL rates (D-023, D-196). Every field is a
     /// Betaflight CLI name in its CLI unit, so a real `diff all` imports field for field; the input layer edits the
     /// rates and the throttle curve in Calibrate (p6-input-app). The flight takes a copy at its start and logs it.
     ///
@@ -132,6 +132,19 @@ namespace Fpv450.Sim.Control
         public FailsafeProcedure failsafe_procedure;
         public double failsafe_throttle, failsafe_off_delay;
 
+        // ANGLE (flight/pid.c pidLevel; angle-mode design 1): the angle at full stick, °; the level loop's gain, tenths of 1/s; its
+        // feedforward, %, and that filter's time, ms; the earth reference of yaw, %. level_race_mode, and the throttle's correction with
+        // tilt (thr_corr_*), are not modelled: only their defaults are taken.
+        public double angle_limit, angle_p_gain, angle_feedforward, angle_feedforward_smoothing_ms, angle_earth_ref;
+        public bool level_race_mode;
+        public double thr_corr_value, thr_corr_angle;
+
+        // The accelerometer (sensors/acceleration_init.c): the trim of its level, tenths of a degree (roll right, nose down), and its
+        // low-pass, Hz (0 = off). The attitude estimate (flight/imu.c): its gain on the accelerometer, 1/10000 per second, the integral
+        // one (0 only: not modelled), and the accelerometer's samples to an estimate while ANGLE is on.
+        public double acc_trim_roll, acc_trim_pitch, acc_lpf_hz;
+        public double imu_dcm_kp, imu_dcm_ki, imu_process_denom;
+
         /// <summary>The defaults, labelled per field.</summary>
         public static FcSettings Default => new FcSettings
         {
@@ -210,6 +223,16 @@ namespace Fpv450.Sim.Control
             dterm_lpf1_dyn_expo = 5,
             rpm_filter_harmonics = 3, rpm_filter_q = 500, rpm_filter_fade_range_hz = 50, rpm_filter_lpf_hz = 150,
             vbat_max_cell_voltage = 430, vbat_sag_lpf_period = 2, force_battery_cell_count = 0,
+
+            // pilot: fc-profiles §5, the saved profiles' level settings (Betaflight's defaults are 60 and 50)
+            angle_limit = 45, angle_p_gain = 30,
+            // published: Betaflight 4.5.0's defaults, which no saved profile changes but where §5 says: pid.c resetPidProfile (the level
+            // feedforward and its filter, the earth reference, race mode off), fc/core.c (thr_corr), sensors/acceleration_init.c (the trims,
+            // the 25 Hz low-pass), flight/imu.c (the estimate)
+            angle_feedforward = 50, angle_feedforward_smoothing_ms = 80, angle_earth_ref = 100, level_race_mode = false,
+            thr_corr_value = 0, thr_corr_angle = 800,
+            acc_trim_roll = 0, acc_trim_pitch = 0, acc_lpf_hz = 25,
+            imu_dcm_kp = 2500, imu_dcm_ki = 0, imu_process_denom = 2,
         };
     }
 }

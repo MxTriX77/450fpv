@@ -79,6 +79,7 @@ namespace Fpv450.Sim.Control
 
         readonly FcSettings _s;
         readonly FilterBank _bank;
+        readonly AttitudeEstimate _estimate; // null without an accelerometer
         Axes3 _pterm = default, _dterm = default, _fterm = default; // the last loop's terms (PTerm, DTerm, FTerm), for the record
 
         // Battery sag compensation (mixer_init.c 347–357): the factor and the cell range it works over, cV; the sag
@@ -112,7 +113,8 @@ namespace Fpv450.Sim.Control
         /// <param name="settings">The flight's settings.</param>
         /// <param name="clockwise">Each corner's spin, Betaflight's Quad X order: the yaw column follows the props
         /// (Betaflight's table is props-in, motor 1 clockwise; yaw_motors_reversed flips it for props-out).</param>
-        public FlightController(in FcSettings settings, bool[] clockwise)
+        /// <param name="accelerometer">The board has an accelerometer (FlightSetup.Accel): it estimates its attitude.</param>
+        public FlightController(in FcSettings settings, bool[] clockwise, bool accelerometer = false)
         {
             if (clockwise == null || clockwise.Length != 4) throw new ArgumentException("four corners' spins", nameof(clockwise));
             _s = settings;
@@ -125,6 +127,12 @@ namespace Fpv450.Sim.Control
                 throw new ArgumentException("feedforward_averaging is not modelled yet (p6-flight-core 1.4): it must be OFF");
             if (!IsWhole(settings.thr_mid, 0, 100) || !IsWhole(settings.thr_expo, 0, 100))
                 throw new ArgumentException("thr_mid and thr_expo are Betaflight's whole numbers 0–100");
+            if (settings.thr_corr_value != 0) throw new ArgumentException("thr_corr_value is not modelled (angle-mode): it must be 0");
+            if (settings.level_race_mode) throw new ArgumentException("level_race_mode is not modelled (angle-mode): it must be off");
+            if (settings.imu_dcm_ki != 0) throw new ArgumentException("imu_dcm_ki is not modelled (angle-mode): it must be 0");
+            if (!IsWhole(settings.acc_trim_roll, -300, 300) || !IsWhole(settings.acc_trim_pitch, -300, 300))
+                throw new ArgumentException("acc_trim_roll and acc_trim_pitch are Betaflight's whole tenths of a degree, -300 to 300");
+            if (!IsWhole(settings.imu_process_denom, 1, 4)) throw new ArgumentException("imu_process_denom is Betaflight's whole number 1 to 4");
 
             // pid_init.c pidInitConfig: P, I, D and F with Betaflight's scaling.
             double[] p = { settings.p_roll, settings.p_pitch, settings.p_yaw };
@@ -218,10 +226,14 @@ namespace Fpv450.Sim.Control
             _kSag = TwoPi * sagHz * dt / (TwoPi * sagHz * dt + 1);
 
             _bank = new FilterBank(settings);
+            if (accelerometer) _estimate = new AttitudeEstimate(settings);
         }
 
         /// <summary>The gyro and D-term filter chain, its configuration and its delay lines.</summary>
         public FilterBank Filters => _bank;
+
+        /// <summary>The board's attitude estimate, or null without an accelerometer.</summary>
+        public AttitudeEstimate Estimate => _estimate;
 
         /// <summary>The last loop's P, D and feedforward terms per axis, PID units, as its PID sum added them (P after the yaw
         /// low-pass and anti-gravity's push, D after D min and TPA); with FcState.ITerm they made the loop's sum (w26-pid-wobble
@@ -412,6 +424,7 @@ namespace Fpv450.Sim.Control
         {
             // fc/core.c taskFiltering, then pid.c pidController's D-term filters and rpmFilterUpdate (862–883).
             _bank.FilterGyro(ref s, half, gyro, motorSpeed);
+            _estimate?.Filter(ref s);
             s.GyroPrev = gyro;
             _bank.FilterDterm(s, out Axes3 dtermGyro);
             _bank.RpmUpdate();

@@ -387,7 +387,7 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 79, ModelVersion 131 ----
+        // ---- the pins: LogFormat.Version 80, ModelVersion 144 ----
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
         // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0
@@ -398,13 +398,15 @@ namespace Fpv450.Sim.Tests
         // zero cross (EscPeriod, EscWait, 16 bytes, 3924 to 3940), named in the roster; no other block moved.
         // Format 79 (w27-pilot-flight 1.6d, model 131), audited: the step record gains each rotor's groove, its floor's depth and its soil's
         // strength (GrooveDepth, GrooveStrength, 64 bytes, 3940 to 4004), named in the roster; no other block moved.
+        // Format 80 (angle-mode, model 144), audited: the step record gains the accelerometer, the attitude estimate and ANGLE's filters
+        // (FcState's AccelRaw to AngleYaw, 344 bytes, 4004 to 4348), named in the roster; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
         // the fields the filler gives a value: a field added to a block's structs is named until it is listed here, so a format step's
         // re-record shows its new fields by name. The close block's pin is the 10 MHz clock's. PinnedFormat is no const: compared with
         // LogFormat.Version, a const's branch is dropped code.
-        static readonly int PinnedFormat = 79;
+        static readonly int PinnedFormat = 80;
 
         static readonly string[] Roster =
         {
@@ -418,7 +420,9 @@ namespace Fpv450.Sim.Tests
             "FcState: RcCommand RcThrottle RcDataThrottle RawSetpoint FfDeltaPrev FfSpeedPrev FfAccelPrev FfRaw Setpoint1 Setpoint2",
             "FcState: Setpoint Throttle1 Throttle2 Throttle Ff1 Ff2 Ff ITerm GyroPrev RelaxLpf DMinRange1 DMinRange DMinLpf1 DMinLpf",
             "FcState: YawP BoostLpf AntiGravity1 AntiGravity ThrottlePrev TpaFactor MotorMixRange Flags GyroFiltered DtermGyro",
-            "FcState: DynNotch1 DynNotch2 DynNotch3 DynNotch4 DynNotch5 DynLpfThrottle DynLpfLoops SagVolts Cells",
+            "FcState: DynNotch1 DynNotch2 DynNotch3 DynNotch4 DynNotch5 DynLpfThrottle DynLpfLoops SagVolts Cells AccelRaw Accel1",
+            "FcState: Accel GyroImu Estimate EstimateRoll EstimatePitch EstimateAt EstimateUntil EstimatePhase LevelFf1 LevelFf2",
+            "FcState: LevelFf LevelRate1 LevelRate2 LevelRate AngleTarget AngleYaw",
             "Axes3: Roll Pitch Yaw",
             "ModeSet: M0 M1 M2 M3 M4 M5 M6 M7 M8 M9",
             "BladeStrikes: S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11",
@@ -444,7 +448,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 4004, 0xEFE23DABE8A93ED7UL),
+            new Pin("step", 4348, 0xBBAF435C1FC1C338UL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),
