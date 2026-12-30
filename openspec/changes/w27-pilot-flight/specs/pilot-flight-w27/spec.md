@@ -171,7 +171,7 @@ A shaft MAY still break on a hard wall hit until the wall's own law lets the hub
 - **THEN** the OSD reads 23, 27 and 32, as before the sheet
 
 ### Requirement: A blade is judged on its sections' own axes
-A force on a blade SHALL be judged at each station by its parts along the blade's motion and along the shaft, with their signs, turned by the section's pitch into an edgewise and a flatwise one, each over its own reach and against its own strength, the two shares joined as the root of their squares. Every caller of the break test SHALL give it the load it really applies: a carve its drag and its face's push along the shaft, a wall its push and its friction, a stone its push held to its speed on each axis, a resting blade the ground's whole force (`docs/reviews/w27-pitch.md` section 4; `tools/flightbench/handcalc/w27_pitch.py` and `w27_strikes.py`).
+A force on a blade SHALL be judged at each station by its parts along the blade's motion and along the shaft, with their signs, turned by the section's pitch into an edgewise and a flatwise one, each over its own reach and against its own strength, the two shares joined as the root of their squares. Every caller of the break test SHALL give it the load it really applies: a carve its drag and its face's push along the shaft, a wall its push and its friction, a stone its push held to its speed on each axis, a slow blade wading in soil the soil's drag and its own spring's push, a resting blade the ground's whole force (`docs/reviews/w27-pitch.md` section 4; `tools/flightbench/handcalc/w27_pitch.py` and `w27_strikes.py`).
 
 A carving blade whose whole flatwise load, its push's and its drag's, passes what makes it ride its own pitch SHALL carry only that, its drag then along its chord. What makes it ride is the tip's spring along the shaft wound by what its pitch climbs over the pass, or the jump to that speed where that is more (the note's section 5.2). `ContactSpec.SectionAxes` off SHALL fly model 140 bit for bit.
 
@@ -198,6 +198,14 @@ A carving blade whose whole flatwise load, its push's and its drag's, passes wha
 #### Scenario: A graze on the sections' axes
 - **WHEN** a whole blade's rim bites 3, 8 and 13 mm into masonry at 4,516 rpm, the face leaning to the thrust's side
 - **THEN** it breaks at 114.1, 105.6 and 99.9 mm; leaning the other way it folds to 108.4, 99.9 and 91.3 mm
+
+#### Scenario: A wading blade's load keeps its signs
+- **WHEN** the drone falls on dry crust at 2 m/s leaned 60° and 120°, its rotor turning at 12 rad/s
+- **THEN** the soil pushes the wading blade to the thrust's side and to the other, and each step's share of the strength is the law's with that sign. With the push taken the other way it is more than 5 % off, which is the known-wrong
+
+#### Scenario: A gentle touch is flown on
+- **WHEN** the pilot's drone is flown along a masonry wall at 1 m/s and at 2 m/s and its rim closes on the face at 0.08 m/s, 1 to 5 mm asked
+- **THEN** its blades are cut and it flies on, whatever the seed. By hand the touch takes under half of what the rotor holds in 0.2 s and turns the drone's way in (the note's section 6.2)
 
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.

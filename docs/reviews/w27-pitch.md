@@ -237,6 +237,7 @@ Nothing is drawn and no constant is new. `Worst`, which finds a flap set's stati
 | A hard shape inside the rim (a rod, a branch, a wire) | the crush force against M_e | f_t = −F | both | the chord's crossing | 1.3–1.5 |
 | A stone (1.9b's `Meet`) | the push against M_e, held to u·√(EI·ρA) by Z | f_t = −F; the speed's jump on both axes, u·cos θ_k·√(EI_e·ρA) by Z_e and u·sin θ_k·√(EI_f·ρA) by Z_f | both | the stone's own | 1.00 (§6.1) |
 | A twig; a stem (`PropStems`) | the cut force against M_e | f_t = −F | both | its diameter over the speed | 1.4–1.6 |
+| A slow blade wading in soil (1.9d's `Wade`, `w27-strikes.md` §7) | the sizes of its drag and of its spring's push | f_t = the soil's push over the step, against its motion while it slows the rotor; f_a = the flap spring's push, to the thrust's side when the soil lifts the blade | both, held by the ride (§5) | its whole stay in the soil, 2α/ω | flatwise, its two parts add or take from each other by the side the soil lies on |
 | The plough (a held blade dragged through soil) | the sizes of the soil's force along the motion and along the shaft | the same two, signed: the face's pressure is normal to the chord | the face's push all flatwise (as built cos θ of it) | held | 2.28 for its drag |
 
 The numbers behind the last column, a force in the disc:
@@ -385,10 +386,28 @@ Two steps move these numbers. "As built" on the measured blade is what the sim f
 | 7,768 | 13 mm | fold to 94.1 mm (0.95) | fold to 94.1 mm (0.82) | break at 105.6 mm / break at 14.1 mm |
 | 7,768 | 20 mm | break at 19.8 mm | fold to 85.6 mm (0.85) | break at 97.0 mm / break at 59.8 mm |
 
-- **A shallow bite is no longer ridden over at 1 mm.** The pointed apex of the old sheet gave along its own length and kept the push small. The blunt tip is stiffer along the span, so a 1 mm bite pushes hard enough to fold the tip to 114.1 mm, for 1.4–2.3 J. At 0.3 mm the blade still rides. **The gentle touch has to be re-proved first at both steps.**
+- **A shallow bite is no longer ridden over at 1 mm.** The pointed apex of the old sheet gave along its own length and kept the push small. The blunt tip is stiffer along the span, so a 1 mm bite pushes hard enough to fold the tip to 114.1 mm, for 1.4–2.3 J. At 0.3 mm the blade still rides. The gentle touch is re-proved below.
 - **The flap clears more:** the face is bent over to 1.7, 2.3, 6.7, 16.6 and 33.3 mm of bite at sin β 0.05, 0.07, 0.20, 0.50 and 1 (1.0, 1.4, 4.1, 10.2 and 20.4 before), since the blade's outer stations, and not its apex, now set the least force.
 - **On the axes 14 of 24 grazes that fold as built break:** all twelve where the face leans to the thrust's side, and two on the other [12 on the bound]. They break at 91–117 mm but for two, so the blade that is left is about as long as a fold leaves it.
 - **A pass costs the rotor more,** 1.4–6.0 J as built (1.1–5.1) and up to 9.8 J on the axes.
+
+**Against a blade flown into the wall by hand** (`w27_strikes.py --beam`, the measured blade, sections joined by the same rule; what is left of it, mm from the hub; the face leaning to the thrust's side):
+
+| rpm | Bite | Flown | On its axes | As built |
+|---|---|---|---|---|
+| 4,516 | 0.3 mm | whole | whole | whole |
+| 4,516 | 1.0, 1.5, 2.0 mm | whole | 108, 114, 111 | 114, 114, 111 |
+| 7,768 | 1.0, 1.5, 2.0 mm | whole | 114, 111, 108 | 114 |
+| 4,516 | 3 mm | whole | 114 | 108 |
+| 7,768 | 3 mm | whole | 117 | 111 |
+| 4,516 | 8, 13 mm | 116, 104 | 106, 100 | 100, 91 |
+| 7,300 | 7 mm | whole | 111 | 103 |
+| 7,768 | 20 mm | 14 | 97 | 86 |
+| 7,300 | 35, 63 mm | 14 | 80, 54 | 14 |
+
+- **From 3 to 13 mm the axes bring the law nearer the flown blade:** 4–16 mm short of it, where as built it was 13–24.
+- **A shallower bite is still cut where the flown blade rides it whole,** by 13–19 mm on the axes and 13–16 as built. That is 1.9c's fold and its ride, which read the measured blade as they read the old one. The wall's unit owns both.
+- **The flown blade loses its root under a deep strike.** That is the wave its clamp turns back (`w27-root.md`, unit 1.9g), in neither law. As built the root went for the wrong reason, its edgewise strength alone.
 
 **10 m/s into masonry at 7,300 rpm** (the faces of `fb --strike-one wall 10 1`: 119.9, 91.7, 64.3 and 38.6 mm; blade after blade):
 
@@ -400,6 +419,31 @@ Two steps move these numbers. "As built" on the measured blade is what the sim f
 | On its axes, the other side | fold to 102.7 mm | break at 62.7 mm | break at 42.7 mm | jam | 0.29 |
 
 As built the blade lets go at its root, since the root's edgewise strength alone is asked. On the axes each blade is cut back to about the face.
+
+**A gentle touch, and an edge** (*derived*, the script's 6.2b). The 4.83 kg drone's rim comes to masonry with its rotor at 7,080 rpm and 22.0 J in it. Its motor and its pilot are left out, so the rotor lives on what it holds:
+
+| | On the axes, the face leaning to the thrust's side / the other | As built |
+|---|---|---|
+| Closing at 0.08 m/s, over 0.2 s | 4 / 5 passes; 14.1 / 9.8 J left; still closing at 0.05 / 0.03 m/s; blades 111–114 mm | 5 passes, 9.8 J, 0.03 m/s, 114 mm |
+| At 2.2 m/s into an edge across its way | stopped in 5 passes, 19 ms, and still closing at 2.05 m/s; blades 80–108 mm | 6 passes, 42 ms, 2.03 m/s; 60–91 mm |
+
+- **A touch is turned away.** Each pass pushes the drone by 0.02–0.07 N·s of the 0.39 it closes with, for 1–4 J of a rotor whose motor gives that back.
+- **An edge met square on takes the rotor on either law.** The drone closes with 10.6 N·s, and the rotor is stopped after 0.7 of it. A corner without its rotor goes down.
+
+**Flown** (*measured* on model 140's tree with the switch off and on; `drone.json`'s drone along H01_D's wall, 1, 3 and 5 mm asked, 40 seeds each). A flight flies on when it hovers at the end, upright, with nothing pressing on it for a second:
+
+| | Off | On |
+|---|---|---|
+| 1 m/s: fly on, of 120 | 113 | **120** |
+| 2 m/s | 111 | 111 |
+| 4 m/s | 49 | 60 |
+| touches on the face alone that fly on, all speeds | 196 of 198 | **194 of 194** |
+| 1 m/s: the front-left blades' mean length; flights with one left under 25 mm | 77 mm; 87 | 102 mm; 1 |
+| tunnels | 0 | 0 |
+
+- **Every flight lost with the law on met an edge across its way.** At 2 m/s that is 9 of 47, a jamb or the wall's end; at 4 m/s 60 of 119.
+- **The one crash at 2 m/s** (1 mm asked, seed 1) is such a flight, and it goes down on either law. Its rim closed on the face one step before the wall ended at an opening, so no blade had touched it yet. The bench's pilot backs off after a blade's strike and not after a rim's touch: it flew on 1.1 m, 30 mm deep into the opening, and met the far jamb square on at 2.2 m/s. Five passes stopped the rotor in 18 ms, by hand 19.
+- **A crash event is not a loss.** That flight logs none with the law on, and lies on the ground. Three of the 1 m/s flights sag to 0.5–0.8 m on their cut blades and hover there.
 
 ### 6.3 The stubs at the hub and the shafts (*derived*)
 
