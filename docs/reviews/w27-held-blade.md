@@ -97,7 +97,7 @@ Of the 116 flights hashed step by step, 65 move: every branch and three upturned
 
 ## 5. Tests the law moved
 
-- **Under the timber floor** (`FloorTests`) the props no longer break as they jam. By hand they cannot: the motor presses with 22 N and the drone's press bends them a millimetre or two. The stalled motor gives instead, a coil shorted 0.55–1.45 s into full throttle (0.77 s alone on the packs, `HeatTests`). Restated so, with the known-wrong's broken blades beside it.
+- **Under the timber floor** (`FloorTests`) the props no longer break as they jam. By hand they cannot: the motor presses with 22 N and the drone's press bends them a millimetre or two. The stalled motor gives instead, a coil shorted 1.1–1.8 s after its jam (a motor stalled at full throttle alone on the packs takes 0.77 s, `HeatTests`). Restated so, with the known-wrong's broken blades beside it.
 - **`PropsThatTouchSoilBogDown` and `...TheGround...`:** the fling is asked to dominate only above √(p/ρ), where it does. A rotor let go by its grind comes back slower.
 - **`ASlowBladeStoppedInTimberGoesOnFromWhereItStands`:** it may go back by the hub's own way, 0.004 rad a step.
 

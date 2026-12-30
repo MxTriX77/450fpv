@@ -64,8 +64,8 @@ namespace Fpv450.Sim.Tests
         // blades' slab 1.4 mm into the timber, drone.json's), level or with the floor tilted up to 15°. At every angle they meet it as
         // the bare drone's hover climbs into it, about 0.6 s in, and jam within 0.1 s. The jammed blades stay whole (w27-pilot-flight 1.9i):
         // a rotor free on its shaft presses them with its motor alone, 22 N at the tip at full throttle where they take 450 edgewise, and a millimetre or two of the
-        // drone's press bends them, a few newtons where they take 64. What gives is the motor stalled at full throttle, from 1 s: HeatTests' burns a coil in 0.77 s on the
-        // packs alone, one of four on them in 0.5 to 2. The known-wrong held the blades as a part of the drone and broke them within half a second as it moved.
+        // drone's press bends them, a few newtons where they take 64. What gives is a motor stalled there, on the hover's duty and from 1 s at full throttle: no sooner after its jam than
+        // HeatTests' motor, stalled at full throttle alone on the packs, burns a coil in 0.77 s. The known-wrong held the blades as a part of the drone and broke them within half a second as it moved.
         [TestCase(0.0)]
         [TestCase(1.0)]
         [TestCase(2.0)]
@@ -77,7 +77,7 @@ namespace Fpv450.Sim.Tests
             TestContext.Out.WriteLine(r.Describe());
             Assert.That(r.FirstPassAt, Is.LessThan(1.0), "the props meet the floor in the first second");
             Assert.That(r.FirstJamAt - r.FirstPassAt, Is.InRange(0.0, 0.1), "a carve the rotor cannot pay stops it at once");
-            Assert.That(r.FirstShort() - 1, Is.InRange(0.5, 2.0), "a stalled motor's coil shorts, s of full throttle");
+            Assert.That(r.FirstShort() - r.FirstJamAt, Is.InRange(0.77, 2.5), "a stalled motor's coil shorts, s from the jam");
             Assert.That(r.FirstDamageAt, Is.NaN.Or.GreaterThan(r.FirstShort()), "and no jammed blade broke before it");
             Assert.That(r.Tunnels, Is.Zero);
             FloorScenarios.Pinned wrong = FloorScenarios.UnderTheFloor(RepositoryDrone.Spec(), 0, 1, tilt: tilt, edit: c => c.FreeShaft = false);
