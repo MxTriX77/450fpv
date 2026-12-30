@@ -1550,3 +1550,10 @@ The pilot, 2026-12-30: "you must finish the physics runs, then the next scope is
 - **The binding:** "there should be a binding in the settings, and the app should detect automatically which AUX was used to bind that TX controller for angle." The pilot flips the switch and the app finds its channel and its positions.
 - **The OSD** says "ANGL" while the mode is on.
 - **Order:** the plan is written alongside the physics; the flight code starts after the golden re-record.
+
+## D-197 ANGLE's steady pull is the board's level, and AUTO-LAND is the one exception to acro's bits · Accepted
+Refines D-196 after `angle-mode`'s plan and its independent review.
+- **What the load does:** off centre, it does not pull a levelled drone steadily; the controller's I term carries it (0.76 s). It gives a lean and a kick toward the heavy side at liftoff and after each throttle chop (0.71° and 0.12 m/s at 5 mm). The frame's bending under it was checked as a steady cause and is too small (0.22° at the worst against the 0.4 to 2.5° needed).
+- **The steady pull** the pilot holds with the right stick is the board's calibrated level against the rotors' axis, drawn per flight (stream `imu.level`: 70 % to 0.4°, 25 % to 1.2°, 5 % to 2.5°) as the accelerometer's zero. Acro never reads it. The sizes are assumed and are judged at the gate.
+- **Its direction** is independent of the load, unless the pilot takes the level with the cargo on (`docs/pilot-questions.md`); then it follows the heavy side.
+- **"Bit for bit"** holds for every flight that never switches ANGLE on, DROP failsafes included. The one exception is an AUTO-LAND failsafe's landing, which levels as Betaflight's stage 2 does.
