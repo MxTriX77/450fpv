@@ -1,7 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
-using Fpv450.Sim.Contact;
+using System.IO;
 using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
@@ -273,6 +272,60 @@ namespace Fpv450.Sim.Tests
                 c.That(Math.Abs(land.Bank), Is.LessThan(2.5), "level as the landing ends");
                 c.That(drop.On, Is.EqualTo(0), "DROP never flies ANGLE");
                 c.That(drop.Hash, Is.EqualTo(bare.Hash), "and flies the same bits as without the accelerometer");
+            });
+        }
+
+        // "It replays", "The crash report names the mode" and the step's 0 B: a pilot's flight in the wind, eleven switches at speed under
+        // moving sticks, then ANGLE down onto the floor.
+        [Test]
+        public void AFlightWithSwitchesReplays()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = GoldenFlights.PoweredSetup(spec);
+            setup.StartPosition = new Double3(0, 60, 0);
+            setup.Placement = spec.BuildPlacement();
+            setup.Accel = spec.BuildAccel();
+            var core = new FlightCore(setup);
+            LogHeader header = LogHeader.For(setup, core);
+            header.WorldId = "floor";
+            header.SetDrone(spec, spec.Nominal);
+            var log = new MemoryStream();
+            var recorder = new FlightRecorder(log, header, FlightRecorder.DefaultCapacity, ownsStream: false);
+            long allocated = 0;
+            double off = 0;
+            for (int k = 0; k < 24000 && !core.State.Crashed; k++)
+            {
+                double t = k * FlightCore.Dt;
+                StickSample stick = AngleScenario.Stick(core, k < 12500 ? 0.45 : 0.1, 0.5 * Math.Sin(2 * t), 0.4 + 0.3 * Math.Sin(3 * t), 0.4 * Math.Sin(t), k / 1000 % 2 == 1 || k >= 12000);
+                long before = AllocProbe.Before();
+                core.Advance(stick);
+                if (k >= 1) allocated += AllocProbe.After(before);
+                recorder.RecordStep(core.State, stick, core.Trace, core.Events);
+                for (int i = 0; i < core.Events.Count; i++)
+                {
+                    FlightEvent e = core.Events[i];
+                    if (e.Kind == EventKind.AngleOn || e.Kind == EventKind.AngleOff) off = e.A - e.Point.X;
+                }
+            }
+            recorder.Close();
+            Assert.That(recorder.Fault, Is.Null);
+            ReplayResult r = FlightReplay.Run(new MemoryStream(log.ToArray()), id => id == "floor" ? FlightWorld.Floor() : null, spec.ContentHash,
+                materialsHash: setup.Contacts.MaterialsHash);
+            FlightSummary s = FlightSummary.Read(new MemoryStream(log.ToArray()));
+            var text = new StringWriter();
+            s.Print(text);
+            string mode = Array.Find(text.ToString().Split('\n'), l => l.StartsWith("mode at", StringComparison.Ordinal)) ?? "";
+            Print(r.Message);
+            Print(mode);
+            Clauses.All(c =>
+            {
+                c.That(r.Outcome, Is.EqualTo(ReplayOutcome.Match), r.Message);
+                c.That(allocated, Is.Zero, "0 B a step after the first" + AllocProbe.Report());
+                c.That(s.Count(EventKind.AngleOn), Is.EqualTo(6), "the switches on");
+                c.That(s.Count(EventKind.AngleOff), Is.EqualTo(5), "and off");
+                c.That(s.Header.Unknown, Is.Empty, "the header is all known");
+                c.That(mode, Does.StartWith("mode at the crash: ANGLE; ANGLE on at 1.001 s, off at 2.001 s"), "the report's mode");
+                c.That(mode, Does.Contain("stood " + F(off) + " deg of roll"), "and how far the estimate stood off");
             });
         }
 

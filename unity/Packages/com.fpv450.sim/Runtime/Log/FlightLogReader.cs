@@ -346,6 +346,9 @@ namespace Fpv450.Sim.Log
                 : "the board's ICM-42688-P at 8 kHz: anti-alias " + G(h.Gyro.AntiAliasHz) + " Hz, output " + G(h.Gyro.OutputHz) + " Hz, noise "
                   + G(h.Gyro.NoiseDensity) + " deg/s/rtHz (stream imu.noise), " + G(h.Gyro.CodesPerDps) + " codes per deg/s")
                 + "; range " + (h.GyroRange > 0 ? G(h.GyroRange) + " deg/s" : "none"));
+            w.WriteLine("  accelerometer: " + (h.Accel == null ? "none, so no attitude estimate and no ANGLE"
+                : "at " + V(h.Accel.Position, "0.000") + " m, " + G(h.Accel.CodesPerG) + " codes per g"
+                  + (h.Accel.Estimated ? "" : "; KNOWN-WRONG: ANGLE levels to the true attitude")));
             w.WriteLine("  wind: " + WindLine(h));
             w.WriteLine("  rain: " + RainLevels.Name(h.Rain).ToLowerInvariant() + (h.RainParameters.Length > 0 ? " (" + h.RainParameters.Length + " preset values)" : "")
                 + (h.StormParameters.Length > 0 ? ", the storm's wind (" + h.StormParameters.Length + " preset values)"
@@ -490,6 +493,8 @@ namespace Fpv450.Sim.Log
                     + (k.Arm ? "on" : "off") + " (host " + k.HostUs + " us)");
             }
 
+            if (HasSteps && h.Accel != null) w.WriteLine(ModeLine());
+
             if (HasCrash)
             {
                 // The crash report (LOG-03): the packs as the drone crashed, their sag split into its causes.
@@ -508,6 +513,28 @@ namespace Fpv450.Sim.Log
                 w.WriteLine("  t = " + (e.Step * FlightCore.Dt).ToString("0.000", c) + " s, step " + e.Step + ": " + Describe(e.Event));
             }
             if (Events.Count > maxEvents) w.WriteLine("  ... " + (Events.Count - maxEvents) + " more");
+        }
+
+        // The controller's mode at the crash, or at the last step; when ANGLE went on and off; and how far the estimate stood off the true
+        // attitude at the last of those (angle-mode 1.3, LOG-03).
+        string ModeLine()
+        {
+            CultureInfo c = CultureInfo.InvariantCulture;
+            FcFlags flags = (HasCrash ? AtCrash : Last).State.Fc.Flags;
+            var line = new StringBuilder("mode at the " + (HasCrash ? "crash" : "last step") + ": "
+                + ((flags & FcFlags.Angle) == 0 ? "acro" : (flags & FcFlags.AngleForced) != 0 ? "ANGLE, held by the failsafe" : "ANGLE"));
+            LoggedEvent last = default;
+            foreach (LoggedEvent e in Events)
+            {
+                if (e.Event.Kind != EventKind.AngleOn && e.Event.Kind != EventKind.AngleOff) continue;
+                line.Append(last.Step == 0 ? "; ANGLE " : ", ").Append(e.Event.Kind == EventKind.AngleOn ? "on at " : "off at ")
+                    .Append((e.Step * FlightCore.Dt).ToString("0.000", c)).Append(" s");
+                last = e;
+            }
+            if (last.Step != 0)
+                line.Append("; at the last switch the estimate stood ").Append((last.Event.A - last.Event.Point.X).ToString("0.0", c)).Append(" deg of roll and ")
+                    .Append((last.Event.B - last.Event.Point.Y).ToString("0.0", c)).Append(" of pitch off the true attitude");
+            return line.ToString();
         }
 
         /// <summary>One event in words, with its units.</summary>
@@ -631,6 +658,10 @@ namespace Fpv450.Sim.Log
                         : "START ON THE FRAME: the four tips' own pose was not used (" + SetDownWhyName((byte)(e.Index >> 4)) + "); set down on everything "
                           + "that reaches " + Where(e) + ", " + e.Shape + " shapes besides the tips bearing " + G(e.C) + " N, most " + PartName(e.Part)
                           + ", leaving " + G(e.A) + " N and " + G(e.B) + " N.m, at " + V(e.Point, "0.000") + " m";
+                case EventKind.AngleOn:
+                case EventKind.AngleOff:
+                    return "ANGLE " + (e.Kind == EventKind.AngleOn ? "ON" : "OFF") + (e.Index == 1 ? " by the failsafe's landing" : " by its switch")
+                        + ": estimated roll " + G(e.A) + ", pitch " + G(e.B) + " deg; truly " + G(e.Point.X) + ", " + G(e.Point.Y) + " deg";
                 default:
                     return "event kind " + (int)e.Kind + ": part " + e.Part + ", index " + e.Index + ", " + Where(e) + ", a " + G(e.A) + ", b "
                         + G(e.B) + ", c " + G(e.C);

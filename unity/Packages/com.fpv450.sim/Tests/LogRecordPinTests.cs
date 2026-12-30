@@ -399,7 +399,8 @@ namespace Fpv450.Sim.Tests
         // Format 79 (w27-pilot-flight 1.6d, model 131), audited: the step record gains each rotor's groove, its floor's depth and its soil's
         // strength (GrooveDepth, GrooveStrength, 64 bytes, 3940 to 4004), named in the roster; no other block moved.
         // Format 80 (angle-mode, model 144), audited: the step record gains the accelerometer, the attitude estimate and ANGLE's filters
-        // (FcState's AccelRaw to AngleYaw, 344 bytes, 4004 to 4348), named in the roster; no other block moved.
+        // (FcState's AccelRaw to AngleYaw, 344 bytes, 4004 to 4348) and the ANGLE switch in its flags, named in the roster, and the new
+        // events AngleOn and AngleOff their rows; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature
         // (PackPairFast0/1, PackPairSlow0/1, PackTemperature0/1, 48 bytes, 3612 to 3660), named in the roster; no other block moved.
         // Written on the line at d94e5e0e, ahead of the restart base, and recorded again there (the file's head says why). Roster is
@@ -493,6 +494,8 @@ namespace Fpv450.Sim.Tests
             new Pin("event Liftoff", 76, 0x75E883D23A58B379UL),
             new Pin("event SetDown", 76, 0xAA73B846F5754B86UL),
             new Pin("event EscLost", 76, 0x47F7FF81769F8CDFUL),
+            new Pin("event AngleOn", 76, 0x968DB811826918A4UL),
+            new Pin("event AngleOff", 76, 0x19BC31999E1AAE3DUL),
             new Pin("end", 100, 0x487922D88B4C422EUL),
             new Pin("close", 953, 0x2DBFECE102DBF33AUL),
         };

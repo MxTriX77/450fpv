@@ -477,6 +477,16 @@ namespace Fpv450.Sim.Flight
         /// motor's current as it was lost, A; C: the duty the controller asked for, 0–1.
         /// </summary>
         EscLost = 45,
+
+        /// <summary>
+        /// The controller's ANGLE mode went on (angle-mode 1.3), at the RC frame that read its switch or that found the failsafe in its
+        /// stage 2. Index what made it: 0 the switch, 1 the failsafe. A and B: the estimated roll (right) and pitch (nose down), ° (as the
+        /// estimate last ran); Point's X and Y: the true ones, ° (its Z zero), so how far the board's level stood off.
+        /// </summary>
+        AngleOn = 46,
+
+        /// <summary>ANGLE went off, back to acro: its switch at an RC frame, or the end of the failsafe's landing. As AngleOn.</summary>
+        AngleOff = 47,
     }
 
     /// <summary>What an EscLost event says of its ESC (Index's high 4 bits).</summary>

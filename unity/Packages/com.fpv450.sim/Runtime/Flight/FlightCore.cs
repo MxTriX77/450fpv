@@ -1457,8 +1457,13 @@ namespace Fpv450.Sim.Flight
             {
                 // The battery task reads the bus voltage the last sub-step left; the loop, the rotors' speeds (DShot).
                 if (FlightController.IsBatteryLoop(loop + j)) _fc.Battery(ref s.Fc, loads.Volts);
+                FcFlags mode = s.Fc.Flags;
                 if (FlightController.IsFrameLoop(loop + j)) _fc.Frame(ref s.Fc, ref s.Armed, stick, land);
-                if (j == 0 && _accel != null) Estimate(ref s);
+                if (j == 0 && _accel != null)
+                {
+                    Estimate(ref s);
+                    if (((mode ^ s.Fc.Flags) & FcFlags.Angle) != 0) AngleSwitched(s, mode);
+                }
                 if (_gyro == null)
                 {
                     Axes3 gyro = to;
@@ -1645,6 +1650,19 @@ namespace Fpv450.Sim.Flight
             // The known-wrong (AccelSpec.Estimated off): the true attitude in the estimate's place.
             s.Fc.Estimate = s.Attitude;
             AttitudeEstimate.Angles(ref s.Fc);
+        }
+
+        // AngleOn or AngleOff at the frame that changed the mode from the flags it had, with the estimate it goes by and the truth.
+        void AngleSwitched(in FlightState s, FcFlags was)
+        {
+            bool on = (s.Fc.Flags & FcFlags.Angle) != 0;
+            FlightEvent e = FlightEvent.Of(on ? EventKind.AngleOn : EventKind.AngleOff);
+            e.Index = (byte)(((on ? s.Fc.Flags : was) & FcFlags.AngleForced) != 0 ? 1 : 0);
+            e.A = s.Fc.EstimateRoll;
+            e.B = s.Fc.EstimatePitch;
+            AttitudeEstimate.Of(s.Attitude, out double roll, out double pitch);
+            e.Point = new Double3(roll, pitch, 0);
+            _events.Add(e);
         }
 
         void LoseEscs(int lost, EscLoss how, in Corners duty)
