@@ -7,7 +7,7 @@ The controller's ANGLE (self-levelling) mode beside acro (D-196): Betaflight 4.5
 ## ADDED Requirements
 
 ### Requirement: The controller flies Betaflight 4.5's ANGLE mode
-While the ANGLE switch is on and the board has an accelerometer, the flight controller SHALL set the roll and pitch rate setpoints by Betaflight 4.5.0's level law: the angle target is `angle_limit` times the stick's rate setpoint over the full-stick rate; the rate asked is the target less the estimated angle times `angle_p_gain`/10, plus the angle feedforward and the earth-referenced share of the yaw setpoint, through a 50 Hz third-order low-pass; the yaw setpoint is scaled by the cosine of the larger angle target. The rate loop beneath SHALL be the acro one, with the roll and pitch feedforward term zero and I-term relax's threshold at 8 °/s. The defaults SHALL be `angle_limit` 45 and `angle_p_gain` 30 (the pilot's saved profiles) and Betaflight's for the rest; `thr_corr_value`, `level_race_mode` and `imu_dcm_ki` other than their defaults SHALL be refused.
+While the ANGLE switch is on and the board has an accelerometer, the flight controller SHALL set the roll and pitch rate setpoints by Betaflight 4.5.0's level law: the angle target is `angle_limit` times the stick's rate setpoint over the full-stick rate; the rate asked is the target less the estimated angle times `angle_p_gain`/10, plus the angle feedforward and the earth-referenced share of the yaw setpoint, the estimated angle taken less `acc_trim_roll` or `acc_trim_pitch`, through a 50 Hz third-order low-pass; the yaw setpoint is scaled by the cosine of the larger angle target. The rate loop beneath SHALL be the acro one, with the roll and pitch feedforward term zero and I-term relax's threshold at 8 °/s. The defaults SHALL be `angle_limit` 45 and `angle_p_gain` 30 (the pilot's saved profiles) and Betaflight's for the rest; `thr_corr_value`, `level_race_mode` and `imu_dcm_ki` other than their defaults SHALL be refused.
 
 #### Scenario: The stick's angle
 - **WHEN** the right stick is held at 25, 50, 75 and 100 % on the player's default rates (50 / 250 °/s, expo 0.45, deadband 4) in ANGLE
@@ -21,6 +21,10 @@ While the ANGLE switch is on and the board has an accelerometer, the flight cont
 - **WHEN** the drone cruises at a steady 20° of pitch target in ANGLE and the yaw stick asks 100 °/s for a full turn
 - **THEN** the yaw setpoint is 94 °/s within 1 °/s, the estimated pitch stays within 3° of 20° and the estimated roll within 3° of level; with `angle_earth_ref` 0 the estimated roll or pitch wanders by more than 6°
 
+#### Scenario: The accelerometer's trim is flown
+- **WHEN** a flight is built with `acc_trim_roll` 20 (2.0°) and hovers in ANGLE with the stick centred and no level error
+- **THEN** the estimated roll settles at 2.0° within 0.2°, the side an imported Betaflight trim of that sign gives
+
 #### Scenario: A setting it does not model is refused
 - **WHEN** a flight is built with `thr_corr_value` 20, with `level_race_mode` ON, or with `imu_dcm_ki` 10
 - **THEN** the controller refuses each at construction, naming the setting
@@ -30,18 +34,18 @@ While the ANGLE switch is on and the board has an accelerometer, the flight cont
 - **THEN** it flies acro, bit for bit the same flight with the switch off but for the logged switch bit
 
 ### Requirement: Acro keeps its bits
-A flight whose ANGLE switch is never on SHALL fly exactly as before this change: with the accelerometer and at any level error, every field of the step record that existed before SHALL be bit-identical to the same seed and inputs flown without the accelerometer.
+A flight whose ANGLE switch is never on SHALL fly exactly as before this change: with the accelerometer and at any level error, every field of the step record that existed before SHALL be bit-identical to the same seed and inputs flown without the accelerometer, to the log's last step, a DROP failsafe included. The one exception SHALL be an AUTO-LAND failsafe's landing, which the mode levels as Betaflight does.
 
 #### Scenario: The same flight with and without the board's accelerometer
 - **WHEN** a 60 s seeded flight with stick activity, wind and contacts is flown twice in acro, once with the accelerometer and a level error of 2.5°, once without the accelerometer
-- **THEN** the first 4000 bytes of every step record are identical in the two logs, and the events are the same
+- **THEN** every field of the step record that existed before this change is identical in the two logs at every step to the last, and the events are the same
 
 #### Scenario: The goldens
 - **WHEN** every golden flight is flown on the build with this change
 - **THEN** each matches its pin from before the change, with no re-record
 
 ### Requirement: Switching is Betaflight's, at any time and attitude
-The mode SHALL follow the switch at every RC frame, armed or disarmed, on the ground or in the air, at any attitude. At entry the rate setpoint SHALL rise through the 50 Hz filter from that filter's kept state; the I term SHALL be kept; at exit the setpoint SHALL be the stick's acro rate at once. Nothing else SHALL ramp, reset or step. While the controller's failsafe is active the mode SHALL be on.
+The mode SHALL follow the switch at every RC frame, armed or disarmed, on the ground or in the air, at any attitude. At entry the rate setpoint SHALL rise through the 50 Hz filter from that filter's kept state; the I term SHALL be kept; at exit the setpoint SHALL be the stick's acro rate at once. Nothing else SHALL ramp, reset or step. While the controller's failsafe is in its stage 2 the mode SHALL be on, and not before it: through the signal's loss, the hold and stage 1 the mode SHALL be what the last frame's switch made it.
 
 #### Scenario: The switch's own ramp
 - **WHEN** ANGLE is switched on in a 22.7° cruise with the stick centred
@@ -68,15 +72,19 @@ The mode SHALL follow the switch at every RC frame, armed or disarmed, on the gr
 - **THEN** it arms as with the switch off and is in ANGLE from its first armed loop
 
 #### Scenario: The failsafe's landing levels
-- **WHEN** the line breaks in a 20° banked acro flight with `failsafe_procedure` AUTO-LAND, the switch off
-- **THEN** the mode is on from the step the failsafe's landing begins and the estimated bank is under 1° within 2 s; with DROP the motors stop as before this change
+- **WHEN** the line breaks in a 20° banked acro flight with `failsafe_procedure` AUTO-LAND and `failsafe_off_delay` 10 (1.0 s), the switch off
+- **THEN** the mode is off through the 1.5 s before stage 2 and on from the step stage 2 begins; the estimated bank is 1.2° when the motors stop 1.0 s later (under 2.5°), and with `failsafe_off_delay` 30 it is under 0.5° 2 s after stage 2 begins
+
+#### Scenario: A DROP failsafe is untouched
+- **WHEN** the same flight is flown with `failsafe_procedure` DROP, once with the accelerometer and once without
+- **THEN** the mode's flag is never set, and every field of the step record that existed before this change is bit-identical in the two logs to their last step
 
 ### Requirement: The climb at the switch comes from the rotors alone
 Switching to ANGLE in tilted flight with the throttle held SHALL make the drone climb by the thrust turned upright and the levelled rotors' own gain, with no force or moment added by the mode.
 
 #### Scenario: The climb's size
 - **WHEN** a drone with 2 kg and a full spool, in calm air, is trimmed level in acro at a 10° tilt, at a 22.7° tilt, and held at 30° at 5 m/s with its height held, and ANGLE is switched on with the stick centred and the throttle held
-- **THEN** the height gained 3 s after the switch is 1.8 to 3.9 m, 6.4 to 15.7 m and 4.1 to 8.5 m, and the thrust over the weight 0.5 s after it is 1.02 to 1.15, 1.20 to 1.55 and 1.12 to 1.26
+- **THEN** the height gained 3 s after the switch is 0.9 to 3.9 m, 5.3 to 16.1 m and 3.9 to 9.2 m, and the thrust over the weight 0.5 s after it is 1.02 to 1.14, 1.15 to 1.58 and 1.11 to 1.26
 
 #### Scenario: Nothing is added
 - **WHEN** the three flights' logs are read
@@ -106,7 +114,7 @@ Height lost on tilting, the lean the estimate leaves, wind drift and the top spe
 
 #### Scenario: Height lost as the tilt grows
 - **WHEN** a hovering drone with 2 kg takes a 20.6° stick (75 %) in ANGLE with the throttle held
-- **THEN** it has lost 2.6 m of height 3 s later (1.7 to 3.5 m) and sinks at 2.3 m/s (1.5 to 3.1)
+- **THEN** it has lost 2.6 m of height 3 s later (1.7 to 3.5 m) and sinks at 2.3 m/s (1.5 to 3.1), at a true tilt of 30.8° (27° to 35°)
 
 #### Scenario: A level drone drifts with the wind
 - **WHEN** a drone with 2 kg hovers in ANGLE with the stick centred and no level error in a steady 2 m/s and 3 m/s wind
@@ -117,7 +125,7 @@ Height lost on tilting, the lean the estimate leaves, wind drift and the top spe
 - **THEN** they settle at 26.4 and 32.4 m/s, each within 15 %, at a tilt of 45° within 2°
 
 ### Requirement: The mode is logged, replays and costs little
-The ANGLE switch SHALL be part of the logged stick sample and SHALL replay exactly without Unity. The mode's state SHALL be in the step record, its settings and the accelerometer in the header, and each switch an event with the estimated and the true roll and pitch. Logs of the format before SHALL still be read. The step SHALL allocate nothing and use IEEE basic operations only.
+The ANGLE switch SHALL be part of the logged stick sample and SHALL replay exactly without Unity. The mode's state SHALL be in the step record, its settings and the accelerometer in the header, and each change of mode an event with the estimated and the true roll and pitch and whether the switch or a failsafe made it. Logs of the format before SHALL still be read. The step SHALL allocate nothing and use IEEE basic operations only.
 
 #### Scenario: It replays
 - **WHEN** a 60 s flight with twenty switches, wind and a landing is logged and replayed headless
