@@ -18,7 +18,7 @@ import math
 import w27_strikes as W        # the blade's sections, from drone.json
 
 N_C = 2 + math.pi              # P: Prandtl's bearing factor
-J = W.J_ROTOR + W.BLADES * (sum(W.MASS[k] * (W.XS[k] * W.RADIUS) ** 2 for k in range(W.N)))       # D: the bell and three blades (its hub and roots left out, under 1 %)
+J = W.J_ROTOR                  # drone.json's: the bell, the shaft and the prop
 I_B = sum(W.MASS[k] * (W.XS[k] * W.RADIUS) ** 2 for k in range(W.N))                               # D: one blade
 ROOT = (W.XS[0] - W.SPAN / 2) * W.RADIUS
 BUS = 23.0                     # M: the flown pack, loaded (w27-strikes.md 5.3)
@@ -54,7 +54,7 @@ def section(r):
 
 
 def shaft():
-    print(f"1. Along the blade's motion: J {J:.3e} kg·m² (D)")
+    print(f"1. Along the blade's motion: J {J:.2e} kg·m²")
     for duty in (0.3, 0.6, 1.0):
         print(f"   duty {duty:.1f}: the stalled motor {stall(duty):.2f} N·m: "
               + ", ".join(f"{stall(duty) / r:.0f} N at {r * 1e3:.0f} mm" for r in (0.115, 0.09, 0.06)))

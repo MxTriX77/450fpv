@@ -1022,15 +1022,15 @@ namespace Fpv450.Sim.Contact
                 // The rest of a jammed carve is carved at the motor's crawl, not at the jam's speed: only its crush is left (a
                 // stopped blade flings nothing; the tip slide), the rotor's share of it.
                 double rest = _spec.TipSlide ? carveCrush * rotorShare : rotorWork;
-                if (_free && mode == StrikeMode.Carve && !standing) arc = Before(g, chain, d, hub, axis, now.Attitude, psi, alpha, rtip);
+                if (_free && mode == StrikeMode.Carve) arc = Arc(g, chain, d, hub, axis, now.Attitude, psi, standing ? -alpha : alpha, rtip);
                 if (mode == StrikeMode.Carve && rest > 0)
                 {
                     _pending[c] = new Pending
                     {
                         Active = true, Groove = soil && _grooves, Object = obj, Shape = shape, Blade = b, Left = _spec.TipSlide ? rest * (1 - share) : rotorWork - energy, Work = rest,
-                        Entry = standing ? psi : psi - arc, Psi = standing ? psi + alpha : psi,
+                        Entry = standing ? psi : psi - arc, Psi = standing ? psi + arc : psi,
                         WearRate = soil ? _sand[surface] : 0, From = rin / R, Material = material, Surface = surface, Point = m.Point,
-                        Stuck = hub + Radial(now.Attitude, standing ? psi : psi - arc + arc * share, c) * rc,
+                        Stuck = hub + Radial(now.Attitude, (standing ? psi : psi - arc) + arc * share, c) * rc,
                     };
                 }
             }
@@ -1968,7 +1968,7 @@ namespace Fpv450.Sim.Contact
             double moment = 0, margin = 0, friction = 0;
             if (_free)
             {
-                external = Gripped(c, ref p, blade, grip, now, body, axis, lost, used / p.Work, out friction, out broke, out moment, out margin);
+                external = Gripped(c, ref p, blade, grip, m, now, body, axis, lost, used / p.Work, out friction, out broke, out moment, out margin);
                 where = grip.Point;
                 motion = grip.Motion;
                 reaction = new Double3(0, -Double3.Cross(now.Attitude.InverseRotate(where - hub), now.Attitude.InverseRotate(external)).Y, 0);
@@ -2094,12 +2094,12 @@ namespace Fpv450.Sim.Contact
             return met;
         }
 
-        // How far before a face's nearest azimuth psi a blade first meets it, rad: a flat face's half-arc alpha, and of a shape that ends beside its
-        // nearest point (a branch across the rim) only as far as the shape goes.
-        double Before(in ShapeGeometry g, ReadOnlySpan<Double3> chain, in ContactShape d, Double3 hub, Double3 axis, in Quat attitude, double psi, double alpha,
+        // How far a face reaches from an azimuth psi a blade meets it at, rad, back against its motion, or on along it for a negative alpha: a flat face's half-arc
+        // alpha, and of a shape that ends beside its nearest point (a branch across the rim) only as far as the shape goes.
+        double Arc(in ShapeGeometry g, ReadOnlySpan<Double3> chain, in ContactShape d, Double3 hub, Double3 axis, in Quat attitude, double psi, double alpha,
             double rtip)
         {
-            if (Meets(g, chain, d, hub, axis, Radial(attitude, psi - (1 - 1e-9) * alpha, d.Corner), rtip, out _, out _)) return alpha;
+            if (Meets(g, chain, d, hub, axis, Radial(attitude, psi - (1 - 1e-9) * alpha, d.Corner), rtip, out _, out _)) return DetMath.Abs(alpha);
             double lo = 0, hi = alpha;
             for (int k = 0; k < SpeedSteps; k++)
             {
@@ -2107,7 +2107,7 @@ namespace Fpv450.Sim.Contact
                 if (Meets(g, chain, d, hub, axis, Radial(attitude, psi - mid, d.Corner), rtip, out _, out _)) lo = mid;
                 else hi = mid;
             }
-            return lo;
+            return DetMath.Abs(lo);
         }
 
         /// <summary>
@@ -2117,14 +2117,14 @@ namespace Fpv450.Sim.Contact
         ///   rotor's momentum took: lost (Grind), the motor's spin-up since the last step and what turned the rotor to the drone's speed there.
         /// - Along the shaft nothing gives way but the blade: turned by β on its flap's spring K_β (Wade's) it pushes K_β·β/r. β winds by the hub's way along the shaft,
         ///   by what the blade's pitch climbs as it is ground on (paid, the pass's share), and as the blade slides, the face nearer or farther
-        ///   on it standing as high, until the face yields under the blade's plan, p·b·L.
+        ///   on it standing as high, until the face yields under the blade's plan, p·b·L; from a groove open to the face's side it only pushes out.
         /// - Along the span it slides, against the friction of both. The face's push stands square to the turned blade, so β of it is along the span,
         ///   out of the face: with it the spring gives back what the drone wound into it, and no more (derived).
         /// The shaft passes the drone no moment about its axis. The load is held, so it bends the whole arm at the static strength (Breaks). The blade's end
         /// pressed into the face is left out (a column: 1.9f), and so is the turn a rotor has when it is let go if it is backward (Finish).
         /// </summary>
-        Double3 Gripped(int c, ref Pending p, BladeState blade, in Grip grip, in FlightState now, in MassProperties body, Double3 axis, double lost, double paid,
-            out double friction, out int broke, out double moment, out double margin)
+        Double3 Gripped(int c, ref Pending p, BladeState blade, in Grip grip, in BladeCut.Meeting m, in FlightState now, in MassProperties body, Double3 axis,
+            double lost, double paid, out double friction, out int broke, out double moment, out double margin)
         {
             int k = Station(grip.At / _radius);
             double along = -lost / grip.At;
@@ -2132,7 +2132,10 @@ namespace Fpv450.Sim.Contact
             double spring = _bladeInertia * _flapFrequency * _flapFrequency, yields = grip.Pressure * 2 * _halves[k] * grip.Span * grip.At / spring;
             double slid = Double3.Dot(grip.Moving, grip.Dir), climbed = paid * (p.Psi - p.Entry) * grip.At * st / ct;
             double bend = p.Bend + (climbed + (p.Bend * slid - Double3.Dot(grip.Moving, axis)) * FlightCore.Dt) / grip.At;
-            p.Bend = DetMath.Max(-yields, DetMath.Min(yields, bend));
+            // Not under the face by half its height, it lies in an open groove, which pushes it out and never pulls it in.
+            double open = Double3.Dot(m.Normal, axis);
+            bool under = Double3.Dot(m.Normal, m.Point - grip.Point) > 0.5 * _heights[k] * DetMath.Abs(open);
+            p.Bend = DetMath.Max(under || open < 0 ? -yields : 0, DetMath.Min(under || open > 0 ? yields : 0, bend));
             double press = spring * p.Bend / grip.At * FlightCore.Dt;
             Double3 slide = grip.Dir * (slid < 0 ? -1 : 1);
             double rub = Held(grip.Rub * (DetMath.Abs(along) + DetMath.Abs(press)), DetMath.Abs(slid), slide, grip.Point, now, body);
