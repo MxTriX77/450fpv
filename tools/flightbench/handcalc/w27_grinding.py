@@ -497,14 +497,28 @@ def grind():
 PASS = 2 * math.pi / BLADES                        # rad between two blades
 
 
-def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
+SLOW = 2 * math.pi / (BLADES * 5e-3)               # D: PropStrikes.StandTime, a blade every 5 ms: 4,000 rpm on three (w27 1.9d)
+RAYS = 180                                        # the numbers' own: the half turn past the nearest point, in degrees
+
+
+def ray(depth, theta):
+    """The soil on the blade's line at theta from the face's nearest point, its solid depth (m) in: ∫h·r dr from the face to the tip
+    (m³ a radian; over all lines it is cut's volume)."""
+    lo, hi, h = sections()
+    rm = (RADIUS - depth) / max(math.cos(theta), 1e-9)
+    return sum(h[k] * (hi[k] ** 2 - max(lo[k], rm) ** 2) / 2 for k in range(len(h)) if hi[k] > rm)
+
+
+def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4, slow=0.0):
     """A rotor fed into a soil at sink (m/s) from its free speed: J·dω/dt = the motor's torque less its prop's and the mill's, the
     other three at the hover. phase None: the mill's power spread evenly, (q·Σstep·Δx + ρ·ω²·Σstep·Δx·r²)·sink/ω (groove_sums). Else a
     pass a third of a turn, the first phase of one in: it cuts what the disc sank since the last (bite), and pays its fling at the
     speed it enters with (p7f-damage design 6, the sim's rule for every carve). Its ESC runs on its own clock (w27_strikes.py section
     7, the firmware's integers): each zero cross averages the register, the limit by speed is read from it once an electrical
     revolution, and a zero cross later than the register's wait, or the register past the run's minimum speed, loses the rotor: its
-    power is off from there. The means over 13 ms about each mark (m), the stop's depth (m) or None, the carve's work (J)."""
+    power is off from there. The means over 13 ms about each mark (m), the stop's depth (m) or None, the carve's work (J).
+    slow: under this speed (rad/s) a blade pays along its way instead (w27-pilot-flight 1.9d, PropStrikes.Wade): on each line it comes to,
+    what the disc sank since a blade was last there (ray), its fling at the speed it then has."""
     import w27_strikes as S
     duty, _, amps_h, _, _ = hover()
     e, r = bus_at_rest()
@@ -521,6 +535,8 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
     turned = angle / sector % 1
     since = turned * sector / w                   # since its last zero cross, s
     read = {m: [0.0, 0.0, 0] for m in marks}
+    cut_to = [0.0] * (2 * RAYS)                   # by the line, degrees from −90 past the nearest point: how deep the disc was when last cut
+    width = math.pi / len(cut_to)
     end = seconds or max(marks) / sink + 0.0066
     while t < end:
         _, a, _, torque = motor(w, command, FLOWN, others, e, r, limit=limit)
@@ -551,12 +567,31 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
         else:
             w += dt * torque / J_ROTOR
             angle += w * dt
-            if angle >= PASS:
+            if w < slow:
+                z = sink * (t + dt)
+                for b in range(BLADES):           # each blade's lines this instant, from the nearest point (angle is what the next has gone to it)
+                    now = (angle - (b + 1) * PASS + math.pi) % (2 * math.pi) - math.pi
+                    for i in range(math.floor((now - w * dt + math.pi / 2) / width) + 1, math.floor((now + math.pi / 2) / width) + 1):
+                        if not 0 <= i < len(cut_to) or z <= cut_to[i]:
+                            continue
+                        theta = -math.pi / 2 + i * width
+                        carved = (ray(z, theta) - ray(cut_to[i], theta)) * width
+                        if carved <= 0:
+                            continue
+                        v, m = bite(cut_to[i], z)
+                        pays = (q + rho * w * w * m / v) * carved
+                        cut_to[i] = z
+                        work += pays
+                        w = math.sqrt(max(0.0, w * w - 2 * pays / J_ROTOR))
+                angle %= PASS
+                last = None
+            elif angle >= PASS:
                 angle -= PASS
                 z = sink * (t + dt)
-                carved, moment = bite(last, z)
+                carved, moment = bite(last if last is not None else sum(cut_to) / len(cut_to), z)
                 pays = q * carved + rho * w * w * moment
                 last = z
+                cut_to = [z] * len(cut_to)
                 work += pays
                 w = math.sqrt(max(0.0, w * w - 2 * pays / J_ROTOR))
         t += dt
@@ -568,6 +603,37 @@ def fed(name, sink, command, marks, phase=None, seconds=None, dt=1e-4):
                 read[m][1] += a
                 read[m][2] += 1
     return {m: (x[0] / x[2], x[1] / x[2]) for m, x in read.items()}, None, work
+
+
+def handover(name, depth, rpm, slices=300, lines=400):
+    """The drone's push along the face for a unit of the momentum the soil takes from a rotor held at rpm as its disc sinks from the face to
+    depth (m), N·s a N·m·s: (each blade along its way, by whole passes). A soil point gains its blade's height where its station steps up
+    (groove_sums), so on the line at θ from the nearest point a sink dz brings in Σ step·hi·cos θ of volume and Σ step·hi³·cos θ of ∫r²dV on the
+    circles in the soil there. Along its way a blade loses that line's work over ω, at its soil's centroid √(∫r²dV/V) and square to the line (cos θ
+    of it along the face); a pass its whole work over ω at the middle of the blade in the soil, by the mean of its directions, sin α/α."""
+    s = soil(name)
+    q, rho, w = s["cohesion_pa"] * N_C, s["bulk_density_kg_m3"], rpm / RPM
+    lo, hi, h = sections()
+    way = whole = lost = 0.0
+    for i in range(slices):
+        z = (i + 0.5) * depth / slices
+        rm, run, steps = RADIUS - z, 0.0, []
+        for k in range(len(h) - 1, -1, -1):
+            step = max(h[k] - run, 0.0)
+            run = max(run, h[k])
+            if hi[k] > rm and step > 0:
+                steps.append((step, hi[k]))
+        sx, sxr, _, _ = groove_sums(z)
+        taken, a = (q * sx + rho * w * w * sxr) / w, math.acos(rm / RADIUS)
+        lost += taken
+        whole += taken * math.sin(a) / a / (0.5 * (rm + RADIUS))
+        for j in range(lines):
+            c = math.cos((j + 0.5) * a / lines)
+            v = sum(step * r * c for step, r in steps if r * c > rm)
+            m = sum(step * r ** 3 * c for step, r in steps if r * c > rm)
+            if v > 0:
+                way += 2 * (q * v + rho * w * w * m) / w * c / math.sqrt(m / v) * a / lines
+    return way / lost, whole / lost
 
 
 CELL = 0.0025                                      # D: GrooveMemory.Cell, the lattice's pitch, m
@@ -676,6 +742,8 @@ def groove():
                              (0.020, 0.005, "5 mm along the axis")):
         print(f"      {depth * 1e3:.0f} mm deep, {what}: {lump(depth, run) * 1e6:.3f} cm³")
     print(f"      a cm³ of soil at the rim asks q + ρ·ω²·R² = {(q + rho * w * w * RADIUS ** 2) * 1e-6:.1f} J at the hover's speed")
+    way, whole = handover("dry_crust", 0.030, 3950)
+    print(f"  held at 3,950 rpm and let 30 mm into dry crust, the push along the face for the momentum taken, N·s a N·m·s: each blade along its way {way:.2f}, by whole passes {whole:.2f}")
     duty = hover()[0]
     e, r = bus_at_rest()
     others = 3 * duty * hover()[2]
@@ -683,23 +751,25 @@ def groove():
     print(f"  fed from its free speed ({free} rpm, {motor(free / RPM, duty, FLOWN, others, e, r)[1]:.1f} A) at the hover's duty, firmware {FLOWN}; rpm / A as it passes each depth:")
     under = lambda command: next(x for x in range(200, 20000, 10) if run_limit(FLOWN, x) / 255 >= command)
     print(f"    (each on its ESC's own clock; the limit by speed cuts a duty of {duty:.3f} only under {under(duty)} rpm, and 0.405 under {under(0.405)})")
+    print(f"    (as built since 1.9d: by pass, and under {SLOW * RPM:.0f} rpm each blade along its way, the soil on each line it comes to)")
     print("    soil        sink       the soil taken   10 mm          20 mm          40 mm          it stops by 40 mm at")
     row = lambda m: "   ".join(f"{x[0]:5.0f} / {x[1]:4.1f}" if x else "      -     " for x in m.values())
     for name, sink in (("dry_crust", 0.10), ("meadow_sod", 0.10), ("dry_crust", 0.30)):
-        for how, phase in (("evenly", None), ("by pass", 0.0)):
-            at, stop, _ = fed(name, sink, duty, (0.010, 0.020, 0.040), phase)
+        for how, phase, slow in (("evenly", None, 0.0), ("by pass", 0.0, 0.0), ("as built", 0.0, SLOW)):
+            at, stop, _ = fed(name, sink, duty, (0.010, 0.020, 0.040), phase, slow=slow)
             print(f"    {name:11s} {sink:4.2f} m/s  {how:14s}  {row(at)}   {'-' if stop is None else f'{stop * 1e3:.0f} mm'}")
-    stops = sorted(fed("dry_crust", 1.0, duty, (0.080,), k / 200)[1] for k in range(200))
     even = fed("dry_crust", 1.0, duty, (0.080,))[1]
-    print(f"    dry_crust   1.00 m/s  no speed holds it: evenly it stops {even * 1e3:.1f} mm deep, by pass at {stops[0] * 1e3:.1f} to {stops[-1] * 1e3:.1f} mm over 200 phases "
-          f"of the first pass (5 % {stops[10] * 1e3:.1f}, median {stops[100] * 1e3:.1f}, 95 % {stops[190] * 1e3:.1f}; a pass bites "
+    print(f"    dry_crust   1.00 m/s  no speed holds it: evenly it stops {even * 1e3:.1f} mm deep; over 200 phases of the first pass (a pass bites "
           f"{1e3 * PASS / (free / RPM):.1f} mm at the free speed)")
+    for how, slow in (("by pass", 0.0), ("as built", SLOW)):
+        stops = sorted(fed("dry_crust", 1.0, duty, (0.110,), k / 200, slow=slow)[1] for k in range(200))
+        print(f"      {how:9s} at {stops[0] * 1e3:.1f} to {stops[-1] * 1e3:.1f} mm (5 % {stops[10] * 1e3:.1f}, median {stops[100] * 1e3:.1f}, 95 % {stops[190] * 1e3:.1f})")
     for a, b in ((0.003, 0.006), (0.009, 0.013), (0.013, 0.018)):
         v, m = bite(a, b)
         end = groove_sums(b)[0] * (b - a)
         print(f"      a bite from {a * 1e3:.0f} to {b * 1e3:.0f} mm: {v * 1e6:.3f} cm³ (the kerf at its end times it, {end * 1e6:.3f}: {(end / v - 1) * 100:.0f} % over)")
     for how, phase in (("evenly", None), ("by pass, 0", 0.0)):
-        at, stop, work = fed("dry_crust", 0.025, 0.405, (0.050,), phase, seconds=2.0)
+        at, stop, work = fed("dry_crust", 0.025, 0.405, (0.050,), phase, seconds=2.0)   # never under 4,000 rpm: by pass is as built
         print(f"  on stick 0.4 (0.405 of duty) at 25 mm/s for 2 s, dry crust, {how}: {row(at)} 50 mm deep; the carve's work {work:.1f} J")
 
 

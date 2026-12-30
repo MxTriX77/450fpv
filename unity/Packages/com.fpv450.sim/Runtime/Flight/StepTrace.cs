@@ -264,7 +264,8 @@ namespace Fpv450.Sim.Flight
         /// <summary>
         /// Index's rotor stopped on a shape its disc cuts (p7f-damage design 6): a pass needed more than the rotor's energy, so
         /// it ended on the face, its damage cut short. Part's prop, on (Object, Shape) of Material at Point. A: the pass's work,
-        /// J; B: the rotor's energy before it, ½Jω², J; C: the share of the pass's work done, 0–1.
+        /// J; B: the rotor's energy before it, ½Jω², J; C: the share of the pass's work done, 0–1. In a soil once a stay, until the rotor has run
+        /// again (w27-pilot-flight 1.9d, PropStrikes.Jams); on a face each stop.
         /// </summary>
         RotorJammed = 19,
 

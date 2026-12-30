@@ -397,28 +397,29 @@ namespace Fpv450.Sim.Tests
         }
 
         // "A grind outlasts its dirt" (1.11a on 1.6d's groove; the literals are section 10's of tools/flightbench/handcalc/w27_dirt.py): a rotor
-        // at the hover's command mills dry crust 20 mm deep, slid at the speed that cuts what a sink of 0.07 m/s cuts there, for 10 s (so it keeps over 4,000 rpm, clear of the slow blades of 1.9d). With its
-        // gap full from the start it turns on, slower than the same rotor with a clean gap by the rub's own 93 rpm after 1 s and by 104 after
-        // 10 s, when the rub has warmed the motor too; by the law's own shares the gap does not fill. The known-wrong, model 128's dirt, packs
-        // the gap and stops the rotor.
-        [Test]
-        public void AGrindOutlastsItsDirt()
+        // at the hover's command mills dry crust 20 mm deep for 10 s, slid at the speed that cuts what a sink of 0.07 m/s cuts there, which keeps it over 4,000 rpm, or of 0.12
+        // m/s, under it from the start, where each blade pays along its way (1.9d). With its gap full from the start it turns on, slower than
+        // the same rotor with a clean gap by the rub's own 93 rpm after 1 s and 104 after 10 s, when the rub has warmed the motor too, or 52 after
+        // 10 s (near the limit's hump the two take 1.4 s to part that far); by the law's own shares the gap does not fill. The known-wrong, model 128's dirt, packs the gap and stops the rotor.
+        [TestCase(0.5220, 4784, 4487, 93, 104)]
+        [TestCase(0.8948, 3744, 3353, double.NaN, 52)]
+        public void AGrindOutlastsItsDirt(double slide, double after1, double after10, double rub1, double rub10)
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            const double hover = 0.4491, slide = 0.5220;
+            const double hover = 0.4491;
             HeatScenarios.Mill clean = HeatScenarios.Milled(spec, hover, slide, false), full = HeatScenarios.Milled(spec, hover, slide, true);
             HeatScenarios.Mill wrong = HeatScenarios.Milled(spec, hover, slide, false, dust: false);
             TestContext.Out.WriteLine("a clean gap: " + clean.Describe());
             TestContext.Out.WriteLine("a full gap: " + full.Describe());
             TestContext.Out.WriteLine("model 128's dirt (the known-wrong): " + wrong.Describe());
-            TestContext.Out.WriteLine($"the rub takes {clean.Rpm1 - full.Rpm1:F1} rpm after 1 s (by hand 93) and {clean.Rpm10 - full.Rpm10:F1} after 10 s (104)");
+            TestContext.Out.WriteLine($"the rub takes {clean.Rpm1 - full.Rpm1:F1} rpm after 1 s and {clean.Rpm10 - full.Rpm10:F1} after 10 s ({rub10})");
             Clauses.All(c =>
             {
-                c.That(clean.Rpm1, Is.EqualTo(4784).Within(5).Percent, "the clean grind's speed after 1 s, rpm");
-                c.That(clean.Rpm10, Is.EqualTo(4487).Within(5).Percent, "and after 10 s");
+                c.That(clean.Rpm1, Is.EqualTo(after1).Within(5).Percent, "the clean grind's speed after 1 s, rpm");
+                c.That(clean.Rpm10, Is.EqualTo(after10).Within(5).Percent, "and after 10 s");
                 c.That(clean.FullAt, Is.NaN, "its dust does not fill the gap");
-                c.That(clean.Rpm1 - full.Rpm1, Is.EqualTo(93).Within(10).Percent, "the rub's part, rpm");
-                c.That(clean.Rpm10 - full.Rpm10, Is.EqualTo(104).Within(10).Percent, "with 10 s of its heat in the motor, rpm");
+                if (rub1 > 0) c.That(clean.Rpm1 - full.Rpm1, Is.EqualTo(rub1).Within(10).Percent, "the rub's part, rpm");
+                c.That(clean.Rpm10 - full.Rpm10, Is.EqualTo(rub10).Within(10).Percent, "with 10 s of its heat in the motor, rpm");
                 c.That(full.BoundAt, Is.NaN, "the full gap never binds it");
                 c.That(full.StoppedAt, Is.NaN, "nor stops it");
                 c.That(wrong.FullAt, Is.LessThan(10), "the known-wrong packs the gap");
