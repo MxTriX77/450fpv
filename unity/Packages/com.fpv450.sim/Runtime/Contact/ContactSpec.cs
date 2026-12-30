@@ -275,7 +275,7 @@ namespace Fpv450.Sim.Contact
         /// touch takes the face it leaves soonest, of those the body's side sees. Built and off: no flight reads it. On the pilot's
         /// drone it reads a resting blade at its deep end, and 100 hard hits lose 45 props with their shafts for 18 (task 1.13b has what
         /// it waits for). Off, a capsule is read over the place its plane was taken at: an upright tube its radius for ever; an arm's end
-        /// 21.5 mm in a straw tile 8 mm clear of it, and 30.9 kN from the next tile. The header records it last in its contacts entry; a
+        /// 21.5 mm in a straw tile 8 mm clear of it, and 30.9 kN from the next tile. The header records it in its contacts entry, after FaceLatch; a
         /// log without it flew without it.
         /// </summary>
         public bool ExitDepth;
@@ -568,7 +568,7 @@ namespace Fpv450.Sim.Contact
         /// unpressed, and it is thrown by what its leg held, the impulse of its bent tube straightening against what it touched; a pair it is
         /// found in again takes its own part's face there and presses no more than the part did; a layer presses it once; and a folded skid's
         /// mass lies where its shapes do. The drone never reads any of it. On for every flight; off only for the known-wrong and the kept
-        /// audits against the model before it, whose piece was handed ½·k·d² of the overlap it was born with (up to 187 J of a 9 g tube in 100 hard hits). The header records
+        /// audits against model 143, whose piece was handed ½·k·d² of the overlap it was born with (up to 187 J of a 9 g tube in 100 hard hits). The header records
         /// it last in its contacts entry; a log without it flew without it.
         /// </summary>
         public bool PieceRelease = true;

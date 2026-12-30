@@ -1451,8 +1451,15 @@ namespace Fpv450.Sim.Log
         ///    on the controller levels to that estimate (pid.c pidLevel), and an AUTO-LAND failsafe's landing does so of itself. The
         ///    accelerometer's zero carries the flight's drawn level error (stream imu.level). Format 80. A flight without an
         ///    accelerometer, or whose switch is never on and whose failsafe never lands, steps as it did before, bit for bit.
+        /// 144: a leg piece leaves with the energy its leg held (w27-pilot-flight 1.14, tools/flightbench/handcalc/w27_loose_pieces.py, on
+        ///    143). A piece was born in what its leg's give had it drawn into and its springs were handed that overlap, 1.4 kJ of a 9 g tube at
+        ///    the most in 100 hard hits. Now it is set out of the rigid shapes (ContactModel.Free) and thrown by what its leg held as it broke, the
+        ///    bent tube straightening against what it touched (ContactModel.Snap); an overlap no motion of it pressed holds nothing, and its faces
+        ///    are its own after its birth. No record changes; the switch ends the header's contacts entry (ContactSpec.PieceRelease), a log that
+        ///    ends before it flew without it, and off flies 143 bit for bit. The drone steps as it did in every flight: only the loose
+        ///    pieces' side records move.
         /// </summary>
-        public const int ModelVersion = 143;
+        public const int ModelVersion = 144;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
