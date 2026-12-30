@@ -178,13 +178,14 @@ namespace Fpv450.Sim.Tests
         public void APieceIsBornOutOfWhatItsLegStoodIn()
         {
             // A leg let go unloaded, leaning, its foot 80 mm down through a brick into the one under it: it is set out of both, by the least turn
-            // and move, at rest, and gets nothing for it; in a mat it stays where it lay.
+            // and move, at rest, and gets nothing for it; the same out of one slab it stands through, its foot under it (hit 37 of the survey, left
+            // wedged between the slab's two faces); in a mat it stays where it lay.
             const int leg = 1;
-            foreach (string material in new[] { "steel", "straw" })
+            foreach ((string material, bool under) in new[] { ("steel", true), ("steel", false), ("straw", true) })
             {
                 const double top = 1;
-                var bench = new Bench(World(material, (new Double3(0.1422, top - 0.0325, 0.1422), new Double3(0.3, 0.0325, 0.3)),
-                    (new Double3(0.1422, top - 0.065 - 0.0325, 0.1422), new Double3(0.3, 0.0325, 0.3))), true);
+                var brick = (new Double3(0.1422, top - 0.0325, 0.1422), new Double3(0.3, 0.0325, 0.3));
+                var bench = new Bench(under ? World(material, brick, (new Double3(0.1422, top - 0.065 - 0.0325, 0.1422), new Double3(0.3, 0.0325, 0.3))) : World(material, brick), true);
                 var s = new FlightState { Attitude = Turn(new Double3(0, 0, 1), 0.3) };
                 s.Position = new Double3(0.1422, top - 0.08 + 0.003, 0.1422) - s.Attitude.Rotate(new Double3(0.1422, -0.231, 0.1422));
                 bench.Drop(leg, s);
@@ -193,11 +194,36 @@ namespace Fpv450.Sim.Tests
                     low = Math.Min(low, (bench.State.Position + bench.State.Attitude.Rotate(new Double3(0.1422, y, 0.1422))).Y - 0.003);
                 double before = bench.Total(), height = bench.Centre.Y;
                 bench.Pieces.Step(null);
-                TestContext.Out.WriteLine($"{material}: its foot {(top - low) * 1e3:F2} mm in, {bench.Kinetic() * 1e3:F4} mJ after 1 ms");
+                TestContext.Out.WriteLine($"{material}, {(under ? 2 : 1)} deep: its foot {(top - low) * 1e3:F2} mm in, {bench.Kinetic() * 1e3:F4} mJ after 1 ms");
                 if (material == "steel") Assert.That(top - low, Is.LessThan(5e-5), "out of the bricks");
                 else Assert.That(top - low, Is.GreaterThan(0.02), "still in the mat");
                 Assert.That(bench.Kinetic(), Is.LessThan(1e-5), "it only begins to fall");
             }
+        }
+
+        [Test]
+        public void APieceDeepInAMatKeepsToItsEnergy()
+        {
+            // The tube let go 80 mm down in a mat, moving and turning: the mat holds it on its own side, 3 mm off its axis, and it only loses
+            // energy. (Friction at the mat's top, 80 mm off it, spun a tube up.)
+            var bench = new Bench(World("straw", (new Double3(0, 0.4, 0), new Double3(2, 0.1, 2))), true);
+            Quat flat = Turn(new Double3(0, 0, 1), -Math.PI / 2); // the drone over the mat
+            Double3 centre = new Double3(0.1422, -0.1185, 0.1422), turn = new Double3(3, 20, 2);
+            bench.Drop(1, new FlightState
+            {
+                Position = new Double3(0, 0.5 - 0.08, 0) - flat.Rotate(centre), Attitude = flat, BodyRate = turn,
+                Velocity = new Double3(1, -0.5, 0.2) - flat.Rotate(Double3.Cross(turn, centre)),
+            });
+            double top = bench.Total(), most = top, spin = 0;
+            for (int k = 0; k < 2000; k++)
+            {
+                bench.Pieces.Step(null);
+                most = Math.Max(most, bench.Total());
+                spin = Math.Max(spin, bench.State.BodyRate.Length());
+            }
+            TestContext.Out.WriteLine($"{(most - top) * 1e3:G3} mJ over its start; {spin:F0} rad/s at most; {(0.5 - bench.Centre.Y) * 1e3:F1} mm deep at the end, at {bench.Centre.X:F2}, {bench.Centre.Z:F2} m");
+            Assert.That(most - top, Is.LessThan(1e-5), "J");
+            Assert.That(0.5 - bench.Centre.Y, Is.EqualTo(0.08).Within(0.02), "it lies where it lay, m deep");
         }
 
         // ---- One mat, one push -------------------------------------------------------------------------------------------------
