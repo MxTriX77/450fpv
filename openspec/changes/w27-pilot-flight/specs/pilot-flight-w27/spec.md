@@ -434,15 +434,15 @@ A leg piece that breaks off SHALL leave with the drone's motion at its parts and
 
 #### Scenario: A tube breaks square on a hard face
 - **WHEN** the pilot's leg lets go of 33 N across its foot (7 N·m at its clamp) on a hard face square to that force, its foot drawn 31 mm into the face
-- **THEN** its piece leaves at 3.7 m/s and 97 rad/s with 0.27 J, within 0.03 J, of the 0.49 J the tube held. Model 141 hands it over ten times that by its overlap, which is the known-wrong
+- **THEN** its piece leaves at 3.7 m/s and 97 rad/s with 0.27 J, within 0.03 J, of the 0.49 J the tube held. Model 142 hands it over ten times that by its overlap, which is the known-wrong
 
 #### Scenario: A tube breaks standing on a face
 - **WHEN** the same leg lets go of 33 N across its foot and 80 N along it, on a face 0° to 90° off square to the tube
 - **THEN** the impulse is the hand's flown beam's within 8 % and 1 mN·s: 0.4 m/s off a face square under it, where the friction ends with the push, up to 4.0 m/s off one that leans 25° to 40°
 
 #### Scenario: A piece keeps to its energy
-- **WHEN** the review's flights are flown: the skids' slide #61 seed 1 into the straw, the pilot's slide #413 seed 1 and the hard hit of seed 4
-- **THEN** no piece passes 1.04 J or gains over 0.1 mJ, none is stopped by the last guard, and the drone's step records are model 141's bit for bit. Model 141 throws them with no bound, 23 J and 47 J, which is the known-wrong
+- **WHEN** the review's flights are flown: the skids' slide #61 seed 1 into the straw, the pilot's slide #413 seed 1 and the hard hit of seed 95
+- **THEN** no piece passes 1.04 J or gains over 0.1 mJ, none is stopped by the last guard, and the drone's step records are model 142's bit for bit. Model 142 throws them with no bound, 23 J and 1.4 kJ, which is the known-wrong
 
 #### Scenario: A piece falls and lies
 - **WHEN** a leg's tube falls 1 m onto a steel floor
