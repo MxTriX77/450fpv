@@ -264,6 +264,37 @@ namespace Fpv450.Sim.Tests
             Assert.That(kick, Is.GreaterThan(1000), "the known-wrong: the corner takes it on the arm's stiffness in its plane");
         }
 
+        // arm_fr_a's edge (3 mm, level) pressed 4.97 mm into a steel box's top across its corner, 45° to both edges, 85 mm of it over the box,
+        // then carried out over the corner, square to itself, in steps of 1 mm. By hand it bears k·4.97 mm = 89.5 N while any of it lies over
+        // the box, to 42.4 mm (60 mm/√2): a pair ends with its face, not with the place it was latched at. That place's nearest core point is
+        // past an edge from the first step on, and by more than the radius from the fifth.
+        [Test]
+        public void WhileAnyOfItsCoreLiesUnderTheFaceAPartIsBorne([Values(Latch.Face, Latch.WayOut)] Latch latch)
+        {
+            const double press = 0.00497, over = 0.002, side = 0.2, chord = 0.060;
+            DroneSpec spec = RepositoryDrone.Spec();
+            ContactShape arm = Array.Find(spec.BuildContacts(spec.Nominal, ContactScenarios.RepositoryMaterials(out ulong h), h).Shapes, x => x.Name == "arm_fr_a");
+            Double3 mid = (arm.A + arm.B) * 0.5, u = arm.B - arm.A;
+            u = u * (1 / u.Length());
+            Double3 w = Double3.Cross(u, Y), x1 = (w + u) * Math.Sqrt(0.5), z1 = (w - u) * Math.Sqrt(0.5);
+            Double3 corner = Origin + mid - Y * (arm.Radius + over) + (x1 + z1) * (chord / 2);
+            var box = new ShapeGeometry { Kind = ShapeKind.Box, AxisX = x1, AxisY = Double3.Cross(z1, x1), AxisZ = z1, HalfExtents = new Double3(side, side, side) };
+            box.Center = corner - (x1 + z1 + Y) * side;
+            Assert.That((box.AxisY - Y).Length() * (box.AxisY + Y).Length(), Is.LessThan(1e-12), "the premise: the box stands level");
+            var bench = new Bench(latch, "arm_fr_a", Quat.Identity, Origin, "steel", new[] { box });
+            for (int j = 1; j <= 17; j++) bench.Step(Origin - Y * ((over + press) * j / 17));
+            double hand = arm.StiffnessUp * press, most = 0;
+            Double3 f = default;
+            for (int j = 0; j <= 42; j++)
+            {
+                f = bench.Step(Origin - Y * (over + press) + w * (0.001 * j));
+                most = Math.Max(most, (f - Y * hand).Length());
+            }
+            Print($"an arm pressed 4.97 mm across a box's corner and carried out over it: {f.Y:F1} N with 0.8 mm of it left over the box (by hand {hand:F1}), at most {most:E1} N off");
+            Assert.That(most, Is.LessThan(1e-9 * hand), "borne by the face while any of it lies over it");
+            Assert.That(bench.Tunnels + bench.Breaks, Is.Zero);
+        }
+
         // What a Tunnel still is: the can through the 2 mm plate, held under its face, taken away in one step. Straight on through,
         // 0.5 m past the plate, it was lost while under the face it pressed: a Tunnel, with the rule and without. Sideways, 0.5 m
         // along the plate's plane past its edge, it left the face by its edge: none with the rule, and model 138 logged one.
@@ -456,6 +487,24 @@ namespace Fpv450.Sim.Tests
             Assert.That(itself, Is.LessThan(1e-9), "the half-skid too, and not along itself");
             Assert.That(ends, Is.GreaterThan(0), "the premise: the tile's end is named at some dip");
             Assert.That(pressed, Is.GreaterThan(along * r), "the known-wrong: pressed along itself by more than its radius");
+        }
+
+        // arm_fr_a's edge (3 mm, level) set down in a 2 mm steel plate under the body, its core 1.6 mm under the top, past the plate's middle:
+        // the query's nearest face is the far one, 0.4 mm on. The drone is never inside a rigid shape, so its way out is the body's side's: by
+        // hand up, 3 + 1.6 = 4.6 mm on 18 kN/m, 82.8 N, not 61.2 N down.
+        [Test]
+        public void APartFoundPastAThinPlatesMiddleLeavesToTheBodysSide()
+        {
+            const double thick = 0.002, under = 0.0016;
+            DroneSpec spec = RepositoryDrone.Spec();
+            ContactShape arm = Array.Find(spec.BuildContacts(spec.Nominal, ContactScenarios.RepositoryMaterials(out ulong h), h).Shapes, x => x.Name == "arm_fr_a");
+            Double3 low = new Double3(0, -0.1, 0), mid = Origin + low + (arm.A + arm.B) * 0.5;
+            Double3 Found(Latch latch) => new Bench(latch, "arm_fr_a", Quat.Identity, Origin, "steel", Level(new[] { (mid + Y * (under - thick / 2), new Double3(0.5, thick / 2, 0.5)) }),
+                core: (arm.A + low, arm.B + low)).Force();
+            Double3 f = Found(Latch.WayOut), line = Found(Latch.Plane);
+            double hand = arm.StiffnessUp * (arm.Radius + under);
+            Print($"an arm found 1.6 mm under the top of a 2 mm plate: {f.Y:F1} N (by hand {hand:F1} up); model 138 {line.Y:F1} N");
+            Assert.That((f - Y * hand).Length(), Is.LessThan(1e-9 * hand), "out by the face the body's side sees");
         }
 
         // The skids' drone's leg tube (5 mm), upright, lowered into 125 mm of S04's straw until its end is 95 mm in. By hand the straw under
@@ -757,6 +806,20 @@ namespace Fpv450.Sim.Tests
             Assert.That(missed, Is.GreaterThan(5), "the premise: and some off the box");
             Assert.That(over, Is.LessThan(1e-8), "never more than the part must go");
             Assert.That(under, Is.LessThan(1e-8), "never less than its core must, and r");
+        }
+
+        // A broken leg's piece starts in what its leg stood in, pressed by no motion of its own: read at its way out, a tube 37 mm down a
+        // rubble plate or 0.2 m along a beam threw itself off (on 100 hard hits the median piece's most energy went from 2 to 30 J). The
+        // pieces keep model 138's reading, and the faces' edges.
+        [Test]
+        public void ALoosePieceKeepsTheReadingOfModel138()
+        {
+            DroneSpec spec = RepositoryDrone.Spec();
+            FlightSetup setup = ContactScenarios.Setup(spec, ContactScenarios.RepositoryMaterials(out ulong h), h, true, new Double3(0, 1, 0));
+            var core = new FlightCore(setup);
+            var pieces = (ContactModel[])typeof(LoosePieces).GetField("_contacts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(core.Loose);
+            Assert.That((core.Contacts.Spec.FaceLatch, core.Contacts.Spec.ExitDepth), Is.EqualTo((true, true)), "the drone's own");
+            foreach (ContactModel piece in pieces) Assert.That((piece.Spec.FaceLatch, piece.Spec.ExitDepth), Is.EqualTo((true, false)), "a piece's");
         }
 
         // The header's contacts entry carries the two switches, last.
