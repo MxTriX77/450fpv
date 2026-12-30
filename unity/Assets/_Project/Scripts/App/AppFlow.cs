@@ -541,8 +541,9 @@ namespace Fpv450.App
                 yield return null;
                 Check(!map.Shown, "M again " + where + ": the map hides");
             }
-            // R pressed through the Input System, as the pilot's key (D-078, D-087): the flight restarts in the frame that
-            // reads the press, in whatever state it was, as a new flight from the same setup and start: step 0 on a whole
+            // R pressed through the Input System, as the pilot's key (D-078, D-087): the restart is taken in the frame that
+            // reads the press, in whatever state it was, and the next flight is built off the frame while the picture keeps
+            // drawing (w25-async-start), then handed over as a new flight from the same setup and start: step 0 on a whole
             // line, the link intact, the failsafe cleared, its props whole and its legs intact, the feed's picture back. Its pair
             // is this flight's by FlightScene's test: a drop in its first frames (p7h-step-budget 2.1) moves its start later.
             IEnumerator PressR(string where)
@@ -556,7 +557,7 @@ namespace Fpv450.App
                 yield return null; // the frame that reads the press; its LateUpdate restarts
                 int read = Time.frameCount;
                 yield return new WaitForEndOfFrame();
-                bool atOnce = session.Flights == flights + 1 && _flight.ShownFlight == session.Flights;
+                bool taken = session.State == SessionState.Starting || session.Flights == flights + 1;
                 InputSystem.QueueStateEvent(k, new KeyboardState());
                 yield return Until(() => session.Flights == flights + 1 && _flight.ShownFlight == session.Flights, 10);
                 int frames = Time.frameCount - read;
@@ -569,12 +570,12 @@ namespace Fpv450.App
                 FpvCamera feed = _flight.Eye != null ? _flight.Eye.GetComponent<FpvCamera>() : null;
                 FeedLoss.State shown = feed != null && feed.Running ? feed.Events.Loss.Current : FeedLoss.State.Black;
                 FlightChoices c = session.Choices;
-                Check(atOnce && session.State == SessionState.Flying && pair.StartUs >= session.StartUs && pair.Signals.LinkState == Fpv450.Sim.Flight.LinkState.Intact &&
+                Check(taken && session.Flights == flights + 1 && _flight.ShownFlight == session.Flights && session.State == SessionState.Flying && pair.StartUs >= session.StartUs && pair.Signals.LinkState == Fpv450.Sim.Flight.LinkState.Intact &&
                       core.Failsafe != null && !core.Failsafe.Active && core.Tether != null && !core.Tether.Broken && whole &&
                       pair.Current.LegState == 0 && pair.Current.CornerState == 0 && shown == FeedLoss.State.Picture &&
                       c.StartPoint == before.StartPoint && c.Legs == before.Legs && c.Payload == before.Payload && c.Wind == before.Wind && c.Rain == before.Rain &&
                       c.TimeOfDay == before.TimeOfDay && session.Setup.StartPosition.Equals(from),
-                      "R " + where + ": flight " + session.Flights + (atOnce ? " in the frame that read the press" : " " + frames + " frames after it") +
+                      "R " + where + ": flight " + session.Flights + (taken ? ", taken in the frame that read the press, flown " : ", NOT TAKEN in the frame that read the press, flown ") + frames + " frames after it" +
                       ", from '" + c.StartPoint + "' at step " + pair.Current.Step + ": the link " + pair.Signals.LinkState + ", the failsafe " +
                       (core.Failsafe != null ? (core.Failsafe.Active ? "ACTIVE" : "clear") : "none") + ", the line " + (core.Tether != null && !core.Tether.Broken ? "whole" : "BROKEN") +
                       ", props " + (whole ? "whole" : "DAMAGED") + ", legs " + (pair.Current.LegState == 0 && pair.Current.CornerState == 0 ? "intact" : "DAMAGED") + ", the feed " + shown);
@@ -590,10 +591,12 @@ namespace Fpv450.App
             IEnumerator Replays(string log, string where, float seconds = 60)
             {
                 SessionInputs inputs = _flight.Host.Inputs;
+                // The replay's own view of the map: a restarted flight may be stepping over the session's (MapWorld.View).
+                FlightWorld Own() => inputs.World().Query is MapWorld map ? new FlightWorld(map.View()) : inputs.World();
                 Task<ReplayResult> replay = Task.Run(() =>
                 {
                     using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                        return FlightReplay.Run(f, id => id == inputs.WorldId ? inputs.World() : null, inputs.Drone.ContentHash,
+                        return FlightReplay.Run(f, id => id == inputs.WorldId ? Own() : null, inputs.Drone.ContentHash,
                             surfacesHash: inputs.Surfaces?.Hash ?? 0, tetherHash: inputs.Tether?.ContentHash ?? 0, materialsHash: inputs.MaterialsHash);
                 });
                 yield return Until(() => replay.IsCompleted, seconds);
