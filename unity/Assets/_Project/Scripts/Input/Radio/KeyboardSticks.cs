@@ -17,12 +17,13 @@ namespace Fpv450.Input.Radio
         RollLeft = 1 << 6,
         RollRight = 1 << 7,
         ArmToggle = 1 << 8,
+        AngleToggle = 1 << 9,
     }
 
     /// <summary>
     /// The keyboard fallback's sticks (INP-06): development only, never for tuning, and the log header marks its
     /// flights (InputSource.Keyboard). A held key deflects its axis by Deflection; the throttle moves at
-    /// ThrottlePerSecond while its key is held and stays where it is left; the arm key toggles on its press.
+    /// ThrottlePerSecond while its key is held and stays where it is left; the arm and ANGLE keys toggle on their press.
     /// </summary>
     public sealed class KeyboardSticks
     {
@@ -33,7 +34,7 @@ namespace Fpv450.Input.Radio
         public const double ThrottlePerSecond = 0.5;
 
         double _throttle;
-        bool _armed, _armHeld;
+        bool _armed, _armHeld, _angle, _angleHeld;
         long _lastUs = long.MinValue;
 
         public void Update(KeyboardKeys keys, long hostUs, out StickSample s)
@@ -45,6 +46,9 @@ namespace Fpv450.Input.Radio
             bool arm = (keys & KeyboardKeys.ArmToggle) != 0;
             if (arm && !_armHeld) _armed = !_armed;
             _armHeld = arm;
+            bool angle = (keys & KeyboardKeys.AngleToggle) != 0;
+            if (angle && !_angleHeld) _angle = !_angle;
+            _angleHeld = angle;
             s = new StickSample
             {
                 HostUs = hostUs,
@@ -53,6 +57,7 @@ namespace Fpv450.Input.Radio
                 Yaw = Deflection * (Held(keys, KeyboardKeys.YawRight) - Held(keys, KeyboardKeys.YawLeft)),
                 Throttle = _throttle,
                 Arm = _armed,
+                Angle = _angle,
             };
         }
 

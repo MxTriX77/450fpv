@@ -318,6 +318,13 @@ namespace Fpv450.Tests.Radio
             Assert.That(s.Arm, Is.False);
             k.Update(KeyboardKeys.ThrottleDown, 4020000, out s);
             Assert.That(s.Throttle, Is.EqualTo(0.0), "clamped at the bottom");
+            Assert.That(s.Angle, Is.False);
+            for (long t = 4030000; t <= 4100000; t += 10000) k.Update(KeyboardKeys.AngleToggle, t, out s);
+            Assert.That((s.Angle, s.Arm), Is.EqualTo((true, false)), "ANGLE toggled once on its press");
+            k.Update(KeyboardKeys.None, 4110000, out s);
+            Assert.That(s.Angle, Is.True, "and stays");
+            k.Update(KeyboardKeys.AngleToggle, 4120000, out s);
+            Assert.That(s.Angle, Is.False);
         }
     }
 }

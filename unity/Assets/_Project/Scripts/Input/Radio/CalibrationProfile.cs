@@ -121,6 +121,7 @@ namespace Fpv450.Input.Radio
     /// The calibrated map (in place of RawStickMap once the pilot has a profile): roll, pitch and yaw −1 to +1 from
     /// the centre to each endpoint, piecewise, so an off-centre rest still reads 0 and each end reads ±1; inside the
     /// deadband 0, outside it linear to the ends, so there is no step. The throttle is 0 to 1 between its endpoints.
+    /// The ANGLE switch is on while its window holds the report's value (SwitchWindow.On), with no latch.
     /// The core's controller still applies Betaflight's own deadband, rates and throttle curve (StickSample). It keeps
     /// a copy of the profile, so it never changes in use, and allocates nothing.
     /// </summary>
@@ -139,6 +140,7 @@ namespace Fpv450.Input.Radio
             s.Yaw = Centred(report, _p.Yaw);
             s.Throttle = Throttle(report, _p.Throttle);
             s.Arm = Armed(report, _p.Arm);
+            s.Angle = _p.Angle.On(report);
         }
 
         /// <summary>−1 to +1 (+1 right, forward); 0 for an axis the report lacks.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using Fpv450.Input.Radio;
 using Fpv450.Sim.Control;
+using Fpv450.Sim.Tests;
 using NUnit.Framework;
 
 namespace Fpv450.Tests.Radio
@@ -522,6 +523,100 @@ namespace Fpv450.Tests.Radio
             var first = Profile();
             AngleChoice.Keep(null, first);
             Assert.AreEqual(ArmControl.None, first.Angle.Control, "the first calibration");
+        }
+
+        // ---- In flight (angle-mode 2.2) ----
+
+        // The samples the flight takes, a report every 2 ms: on from the first when the switch is already on, each flip at its
+        // own report, off with the radio lost, and the switch's place again from the first report after it is back.
+        [Test]
+        public void EverySampleCarriesTheSwitch()
+        {
+            CalibrationProfile p = Profile();
+            p.Angle = Channel6();
+            var first = new RecordedRadio("RadioMaster TX12 (test)", InputSource.Radio, Tx12Stream.Axes, 24) { LostAtUs = 1200000 };
+            var back = new RecordedRadio("RadioMaster TX12 (test)", InputSource.Radio, Tx12Stream.Axes, 24);
+            bool On(long us) => us < 1050000 || us >= 1100000; // on at launch, off at 1.05 s, on again at 1.1 s
+            for (long us = 1000000; us <= 1400000; us += 2000)
+                (us <= 1200000 ? first : back).Add(us, new[] { 1024, 1024, 0, 1024, Low, On(us) ? High : Low, Low, Low }, 0);
+            var clock = new VirtualClock();
+            first.Clock = back.Clock = clock;
+            RecordedRadio plugged = first;
+            var inbox = new StickInbox();
+            var reader = new RadioReader(() => plugged) { Inbox = inbox, Map = new CalibratedStickMap(p) };
+            p.Angle.Low = 3000; // the map keeps its own copy: a new binding needs a new map
+            for (long us = 1000000; us <= 1400000; us += 2000)
+            {
+                clock.Now = us;
+                Assert.IsTrue(reader.Pump(0));
+                inbox.Consume(us, out StickSample s);
+                bool lost = us == 1200000;
+                Assert.AreEqual((us, lost, !lost && On(us)), (s.HostUs, s.Failsafe, s.Angle));
+                if (lost) plugged = back;
+            }
+            Assert.AreEqual(1, reader.Losses);
+        }
+
+        // A button is on while it is held; with no binding, and with no calibration, there is no ANGLE.
+        [Test]
+        public void AButtonIsAngleWhileItIsHeldAndNoBindingIsNever()
+        {
+            CalibrationProfile p = Profile(), none = Profile();
+            p.Angle = new SwitchWindow { Control = ArmControl.Button, Index = 2, Low = 1, High = 1 };
+            var r = new RadioReport(8);
+            bool Mapped(IStickMap map, ulong buttons)
+            {
+                for (int i = 0; i < 8; i++) r.Axes[i] = High;
+                r.Buttons = buttons;
+                map.Map(r, Tx12Stream.Axes, out StickSample s);
+                return s.Angle;
+            }
+
+            var button = new CalibratedStickMap(p);
+            Assert.AreEqual((false, true, true, false), (Mapped(button, 0), Mapped(button, 1UL << 2), Mapped(button, ~0UL), Mapped(button, 1UL << 3)));
+            Assert.IsFalse(Mapped(new CalibratedStickMap(none), ~0UL));
+            Assert.IsFalse(Mapped(new RawStickMap(), ~0UL));
+        }
+
+        [Test]
+        public void MappingTheSwitchAllocatesNothing()
+        {
+            CalibrationProfile p = Profile();
+            p.Angle = Channel6();
+            var map = new CalibratedStickMap(p);
+            var r = new RadioReport(8);
+            int on = 0;
+            void Reports(int n)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    r.Axes[Ch6] = (i & 1) == 0 ? High : Low;
+                    map.Map(r, Tx12Stream.Axes, out StickSample s);
+                    if (s.Angle) on++;
+                }
+            }
+
+            Reports(100); // compiled before the window
+            on = 0;
+            long before = AllocProbe.Before();
+            Reports(10000);
+            long bytes = AllocProbe.After(before);
+            Assert.AreEqual((0L, 5000), (bytes, on));
+        }
+
+        // A settings file saved before the mode names none of its settings, whichever format it is: each is its default, never 0.
+        [Test]
+        public void AnOldSettingsFileFliesTheModesDefaults()
+        {
+            for (int format = 1; format <= 4; format++)
+            {
+                FcSettings s = FcSettingsStore.FromJson("{ \"format\": \"fpv450 fc settings " + format + "\", \"settings\": { \"roll_srate\": 31, \"thr_mid\": 12 } }");
+                Assert.AreEqual((31.0, 12.0), (s.roll_srate, s.thr_mid), "the file's own");
+                Assert.AreEqual((45.0, 30.0, 50.0, 80.0, 100.0), (s.angle_limit, s.angle_p_gain, s.angle_feedforward, s.angle_feedforward_smoothing_ms, s.angle_earth_ref), "format " + format);
+                Assert.AreEqual((0.0, 0.0, 25.0), (s.acc_trim_roll, s.acc_trim_pitch, s.acc_lpf_hz), "format " + format);
+                Assert.AreEqual((2500.0, 0.0, 2.0), (s.imu_dcm_kp, s.imu_dcm_ki, s.imu_process_denom), "format " + format);
+                Assert.AreEqual((false, 0.0, 800.0), (s.level_race_mode, s.thr_corr_value, s.thr_corr_angle), "format " + format);
+            }
         }
     }
 }

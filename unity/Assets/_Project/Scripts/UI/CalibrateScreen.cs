@@ -217,12 +217,14 @@ namespace Fpv450.UI
             WatchRestart();
         }
 
-        // The ANGLE switch into the active profile (and the finished wizard's copy of it, which a rename puts back), saved.
+        // The ANGLE switch into the active profile (and the finished wizard's copy of it, which a rename puts back), saved, and
+        // on the reader: its map keeps a copy of the profile.
         void SetAngle(SwitchWindow angle)
         {
             CalibrationProfile p = _store.ActiveProfile;
             p.Angle = angle;
             if (_wizard != null && _wizard.Profile.Name == p.Name) _wizard.Profile.Angle = angle.Clone();
+            Radio.Map = new CalibratedStickMap(p);
             Save();
         }
 
