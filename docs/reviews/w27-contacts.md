@@ -2,7 +2,9 @@
 
 Several reviews of the strike units parked faults on the contact law (`Contact/ContactModel.cs`): tunnels through boxes that nothing had passed, and force spikes of tens of kilonewtons in one step. This note gives each one's cause by the step where it goes wrong, the rule that was built, and what is left.
 
-- **The rule:** `ContactSpec.FaceLatch` (on for every flight; off flies the line bit for bit). `ContactModel.Member`, `Hold` and `PastItsEdge`, `RoundMember.Box` and `Deepest`.
+- **The rules, each on its own switch** (both on for every flight; `FaceLatch` off flies the line bit for bit):
+  - **the edge release,** `ContactSpec.FaceLatch`: a latched face ends at its box's edges (section 1). `ContactModel.Member` and `PastItsEdge`, `RoundMember.Box`. It closes the tunnels alone;
+  - **the way out,** `ContactSpec.ExitDepth`: a capsule's latched depth is how far it must go along its normal to leave the shape (section 2). `ContactModel.Hold` and `WayOut`, `RoundMember.Exit`.
 - **The tests:** `FaceLatchTests`, every literal worked by hand in the comment above its test.
 - **Labels:** *measured* (flown here), *derived* (worked here), *assumed*.
 
@@ -61,6 +63,8 @@ Three lines carried it:
 - **Under the face** (the line through the part's core point along the latched normal n meets the box): the plane, untouched. To the bit, so a pair that never leaves its face flies as before.
 - **Past the edge:** the box meets the part by its edges and corners, round members of no radius. The depth is what the core must go along n to leave the box grown by the part's radius r: its three slabs, each r thicker along one axis, and its twelve edges' capsules. For a core e past an edge and h over the face's plane that is **√(r² − e²) − h**: the plane's r − h at the edge, less from there, and −h, the give still under the plane, where the part drops off at e = r.
 - **Beside the box** (the line misses the grown box): the part is clear of the box. Its latch lets go, an ordinary break, and the next query meets it afresh.
+
+A capsule is under the face while any of its core is (`WhileAnyOfItsCoreLiesUnderTheFaceAPartIsBorne`: an arm carried out over a box's corner bears its 89.5 N to the last millimetre, though the place it was latched at was left 40 mm before).
 
 This is `RoundMember`'s own law, carried to the one shape it left out.
 
@@ -125,7 +129,8 @@ Each case worked by hand, and checked by brute force over the core and s (a scri
 | Box corner | an arm's end past both edges by 2 mm, 4 mm under the top, the arm leading away | 5.00 mm; clear from 2.12 mm (r/√2) on | the corner | 7.00 mm | the edge law's: 5.00 mm |
 
 - **Model 138's column.** Its plane point P is taken as the core goes in, at depth r, and the core point nearest P is read from then on. Pushed on by z, a core at θ to the face reads r + z·cos²θ: 3 + 4·0.75 = 6.00 mm, 5 + 35·0.25 = 13.75 mm, and r for an upright one, whatever z is.
-- **The tile seam is not the depth's to mend.** 186.2 mm is how far the skid must go along itself to leave that tile, so the reading is right for that normal and the normal is wrong: the skid never came in by that side. The query names the face nearest the core's deepest point, and across a box's edge that point lies where two faces are equally near (`ShapeMath.MinimizeAlong` says so). So a second rule is needed, for the normal of a part found inside a box with no first touch: **the face it leaves soonest**, the least of the faces' depths by the same reading. Here up, 17.6 mm. On a rigid box the faces are those the drone's side sees (`BodySide`'s premise: the drone is never inside a rigid shape, so a thin wall's far face is no way out).
+- **The tile seam is not the depth's to mend.** 186.2 mm is how far the skid must go along itself to leave that tile, so the reading is right for that normal and the normal is wrong: the skid never came in by that side. The query names the face nearest the core's deepest point, and across a box's edge that point lies where two faces are equally near (`ShapeMath.MinimizeAlong` says so): which it names turns on the search's last step. So a second rule is needed, for the normal of a part found inside a box with no first touch: **the face it leaves soonest**, the least of the faces' depths by the same reading. Here up, 17.6 mm. The faces are those the drone's side sees (`BodySide`'s premise: the drone is never inside a shape, so a thin wall's far face is no way out). It is chosen before the sphere that carries the skid's touch is judged (`SameSupport`): judged on the tile's end, the skid flickered on and off its own support, 12 events a second at rest.
+- **Against brute force.** On 442 made pairs the law's reading never passes the part's way out found by a search that shares nothing with it, and never falls short of its core's way out and its radius, both to 10⁻¹⁵ m (`TheWayOutAgainstBruteForce`).
 - **The tube's slant.** Where a slanting tube crosses an edge the surfaces overlap along n by r/cos δ, δ the core's angle to the plane square to n. The reading takes r there, as every pair of model 138 does: r·(1/cos δ − 1) short, 0.05 mm for the rocked arm.
 
 ### 2.4 What it makes true
@@ -151,6 +156,12 @@ Each case worked by hand, and checked by brute force over the core and s (a scri
 **Which stop is right.** The stroke's, 100 mm, in both. Of the known-wrong's two, 107 mm is what its own laws give; 126 mm rested on the frozen reading.
 
 **A second fault the freeze hid** (the skids' drone only, not mended here): the tube stands on its own skid, so its end presses straw the skid has already pressed, and the two are counted side by side. On the pilot's drone each leg ends in its tip's sphere, which carries the tube's touch whole (`SameSupport`): its rest on straw is the same to the printed digit with the rule and without.
+
+### 2.6 The three tests the first build turned red, each by its cause
+
+- **The mattress** (`LayerTests.AHardLandingOnAMattressStopsAtItsStroke`): the line's own fault, 2.5. Its model passes with either reading; its known-wrong is restated to "well past the stroke", 107 mm against 100.
+- **The straw** (`RangeContactTests.OnS04sStrawItSinksIntoTheMat`): the first build's fault, the seam of 2.3. Its known-wrong flies the straw without its layer's law, so `LayerFace` gives no face; in 1 step of about 260 the query named the tile's end, the reading took the skid's length for it (169 mm), the leg broke and the drone tipped. With the face a found part leaves soonest it rests as on model 138: 18.030 mm, no event in the last second. Nothing is restated.
+- **The held load** (`StrikeReachTests.AHeldLoadBendsTheWholeArmAtTheSheetsStrength`): the first build's fault, the edge of 2.3. The blade the drone is dropped on lies across the steel block's edge (normal (0.08, 1, 0)); the lowest point put its load 8.5 mm past the block, where nothing is, its peak went from 172 to 260 N and the blade broke. The broken blade's rotor then turned and struck the block, and a strike is what the test's switch, the reach, rightly changes. At its way out the blade bears at the edge, 175 N at most, holds, and both flights agree. Nothing is restated.
 
 ## 3. The returned blade (item 2)
 
@@ -191,6 +202,7 @@ Neither is mended. The tunnel is a tube on a round member, 6.6 kN/m against a 4.
 
 - **E01's soil boxes log the same slide-off as a Tunnel** (a skid latched on a soil box's face, 10–13 mm, travelling 95 mm beside it): 3 flights of 2,240 slides on model 138 and on 139's head. The rule leaves boxes that carry a surface to design 5's own law, as `RollOff` does. With the rule 4 to 6 flights log one, by moved paths. The sweep judges them by the soil's depth.
 - **`MotorDamaged` twice in a step** (the sweep's EventsOnce): a bell's dent that grows in two of a step's four passes logs each. E01's drop #438 meets it with the rule; hard hits meet it on every model.
+- **A loose piece is born pressed** (an older fault; the piece is seen, it pushes nothing on the drone). A leg that breaks off starts its own contacts at the drone's pose, and what the leg stood in (a rubble block, the soil the drone's own law held it in) becomes its springs' overlap at once: in 50 hard hits 48 flights throw a piece with more than 1 J in a step, 40 J at most, on 139's head without either rule (50 of 50 and 59 J with both). Later the piece's "body's side" is the drone's origin at the break, carried along with it, a point that means nothing, so a face taken by it can be the far one (204 mm once). **Plan** (the legs' unit): a piece starts unloaded, its overlaps at the break its pairs' slack, as a blade's back at rest are.
 - **A pair through a block by more than any give** (a leg's set moves a skid 80–115 mm through an 87 mm rubble block, hard hit 90) was logged as a Tunnel only if it stayed latched until the block left the margin. With the rule it is let go at the block's edge and logs none. In 100 hard hits on `drone.json` 192 such pair-steps are one start pose: `support_rr` set down 33 mm through a 16 mm plate, in every flight, logged by neither.
 
 ## 5. Tunnels and pushes, before and after (*measured*)
