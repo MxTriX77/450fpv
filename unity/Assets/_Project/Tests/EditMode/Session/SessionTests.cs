@@ -647,8 +647,14 @@ namespace Fpv450.Tests.Session
         /// 0x6E135FE91FDE2F35): 0x60BC9DDE85660295 (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary edit
         /// (not kept): with drone.json's esc_disarm set back to bluejay the records are 0x6E135FE91FDE2F35, the line's own flight, so the
         /// start is the whole move; both logs replay headless bit for bit. The stick is up at the arm and the motors are at their idle
-        /// 0.3 s after it where the line's took 0.76 s, so the drone leaves the straw sooner.</summary>
-        const ulong SessionFlightRecords = 0x60BC9DDE85660295;
+        /// 0.3 s after it where the line's took 0.76 s, so the drone leaves the straw sooner.
+        /// Model 143 (angle-mode, D-196, the accelerometer, the attitude estimate and ANGLE, format 80's 4344-byte record, on the face's latch's
+        /// 142, which keeps 140's records; was 0x60BC9DDE85660295): 0xA2993906BD5F3CE0 (the headless twin, tools/inputtests; Mono's own run
+        /// is owed, the orchestrator measures it in Unity), audited on a temporary edit (not kept): the app's flight carries its
+        /// accelerometer and its switch is off, and with each step record hashed over its first 4000 bytes the records are
+        /// 0x60BC9DDE85660295, line 142's own flight (flown again at ed281d7c), so the record's 344 new bytes are the whole move; both logs
+        /// replay headless bit for bit.</summary>
+        const ulong SessionFlightRecords = 0xA2993906BD5F3CE0;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while
