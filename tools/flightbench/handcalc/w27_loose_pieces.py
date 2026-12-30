@@ -245,8 +245,8 @@ def main():
     for d in (0.005, 0.02, 0.045, 0.1):
         e = pilot.spring * d * d / 2
         print(f"     {d * 1e3:3.0f} mm of overlap on one shape: {e:6.2f} J, {math.sqrt(2 * e / pilot.mass):5.1f} m/s")
-    axial = pilot.mass * (pilot.do ** 2 + pilot.di ** 2) / 8
-    across = pilot.mass * (pilot.whole ** 2 / 12 + (pilot.do ** 2 + pilot.di ** 2) / 16)
+    axial = pilot.mass * pilot.do ** 2 / 8                      # the mass build's solid cylinder; the tube's own is 1.44 times it
+    across = pilot.mass * (pilot.whole ** 2 / 12 + pilot.do ** 2 / 16)
     print(f"     a tube's inertia about its axis {axial:.2e} kg·m², across {across:.2e}: {across / axial:.0f} to 1; rolling at 1 m/s it spins at {2 / pilot.do:.0f} rad/s")
     for spin in (333, 1000, 2000, 4000, 8000):
         x = spin * (1 - axial / across) * 250e-6 / 2
