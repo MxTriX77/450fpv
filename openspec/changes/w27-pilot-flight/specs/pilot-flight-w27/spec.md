@@ -411,11 +411,11 @@ A leg piece that breaks off SHALL leave with the drone's motion at its parts and
 
 #### Scenario: A tube breaks standing on a face
 - **WHEN** the same leg lets go of 33 N across its foot and 80 N along it, on a face 0° to 90° off square to the tube
-- **THEN** the impulse is the hand's flown beam's within 8 % and 1 mN·s: 0.4 m/s off a face square under it, where the friction ends with the push, up to 3.9 m/s off one that leans 25° to 40°
+- **THEN** the impulse is the hand's flown beam's within 8 % and 1 mN·s: 0.4 m/s off a face square under it, where the friction ends with the push, up to 4.0 m/s off one that leans 25° to 40°
 
 #### Scenario: A piece keeps to its energy
 - **WHEN** the review's flights are flown: the skids' slide #61 seed 1 into the straw, the pilot's slide #413 seed 1 and the hard hit of seed 4
-- **THEN** no piece passes 1.04 J or gains over 10 mJ, none is stopped by the last guard, and the drone's step records are model 141's bit for bit. Model 141 throws them with no bound, 202 J and 6.6 J, which is the known-wrong
+- **THEN** no piece passes 1.04 J or gains over 10 mJ, none is stopped by the last guard, and the drone's step records are model 141's bit for bit. Model 141 throws them with no bound, 23 J and 47 J, which is the known-wrong
 
 #### Scenario: A piece falls and lies
 - **WHEN** a leg's tube falls 1 m onto a steel floor

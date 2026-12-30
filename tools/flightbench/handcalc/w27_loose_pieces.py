@@ -9,7 +9,7 @@ touches and pushes itself off. It prints, from drone.json and drone_skids.json a
      face by one contact with friction: the impulse it takes, the speed and the spin it leaves with, what stays in it as ringing;
   4. the law the sim flies (ContactModel.Snap) against that beam;
   5. a tube and a skid half off each face, by the law: speed, spin, energy;
-  6. what the line handed a piece instead: 1/2 k d^2 of an overlap; and its 250 us sub-step on a thin tube's spin;
+  6. what the line handed a piece instead: 1/2 k d^2 of an overlap;
   7. how such a piece falls, rolls and stops: the sketch LoosePieceTests holds the flights to.
 
 The clamp lets go at once, which gives the most a piece can leave with: a real tear takes time and work. A hand tool: no test and no sim
@@ -159,14 +159,18 @@ class Left:
 
 
 # --- 4. the law ----------------------------------------------------------------------------------------------------------
-def snap(tube, a, along, across, tilt, mu, k, soil=False, mass=None):
+def snap(tube, a, along, across, tilt, mu, k, soil=False, mass=None, grip=0.0):
     """ContactModel.Snap: the impulse (along, across), N s. The load it held for the time a wave takes down the tube (or the touch's own
     spring to throw the piece, the two together), and what its straightening drives into the face: across it F tau where the face can take
-    that, else along the friction cone's edge, as far as stops the foot from going into the face. A soil gives way instead (YIELDS)."""
+    that, else along the friction cone's edge, as far as stops the foot from going into the face. A soil gives way instead (YIELDS), and throws
+    the piece with what its elastic return leaves of grip, its hold's work on the shaft out of the hole (J), or keeps it."""
     n, t = (math.cos(tilt), math.sin(tilt)), (-math.sin(tilt), math.cos(tilt))      # (along, across)
-    short = math.sqrt(tube.along(a) ** 2 + (mass or tube.line * a) / k)
     if soil:
-        return along * short, across * tube.across(a) * YIELDS / STRAIGHTENS
+        left = along ** 2 / (2 * k) - grip
+        if grip > 0 and left <= 0:
+            return 0.0, 0.0
+        return math.sqrt(2 * (mass or tube.line * a) * left), across * tube.across(a) * YIELDS / STRAIGHTENS
+    short = math.sqrt(tube.along(a) ** 2 + (mass or tube.line * a) / k)
     drive = abs(across) * tube.across(a)
     e = math.copysign(1.0, across)
     into, side = e * n[1], e * t[1]
@@ -179,6 +183,14 @@ def snap(tube, a, along, across, tilt, mu, k, soil=False, mass=None):
     d = [(n[i] + s * t[i]) / math.hypot(1, mu) for i in (0, 1)]
     j = drive * TIP * into / (n[0] * d[0] + TIP * n[1] * d[1])
     return ju + j * d[0], jw + j * d[1]
+
+
+def tip(tube, resistance, z):
+    """A tip z deep in a soil (ContactModel.Tips): its push at the bearing, N, the stiffness it unloads at, N/m, and the shaft grip's work out, J."""
+    a, rate = tube.do / 2, resistance / 0.025
+    push = rate * PI * a * a * z
+    back = (1 - 0.3 ** 2) * PI * a * a / (2 * a * 2.5)          # the face's elastic return, whatever the depth
+    return push, push / back, 0.01 * rate * PI * tube.do * z ** 3 / 6
 
 
 def main():
@@ -225,7 +237,14 @@ def main():
         r = release(pilot, a, 0.0165, 0, 7 / a, PI / 2, 0.6, 1e8)
         print(f"       {share:.2f} of its length: J {r.across * 1e3:.1f} mN·s, the law {7 / a * pilot.across(a) * 1e3:.1f}; {r.speed:.2f} m/s {r.spin:.0f} rad/s {r.energy * 1e3:.0f} mJ")
 
-    print("5. Off each face at the load that breaks it, by the law (square across the leg; and standing, 100 N along with its friction)")
+    print("     off a soil, its tip z deep (surfaces.json's tip resistance, ContactSpec's modulus and shaft friction): the push, what the soil returns, what its grip takes")
+    for name, q in (("dry crust", 3.0e6), ("meadow sod", 1.5e6)):
+        for z in (0.005, 0.015, 0.025, 0.04):
+            push, k, grip = tip(pilot, q, z)
+            ju, _ = snap(pilot, pilot.length, push, 0, 0, 0.5, k, True, pilot.mass, grip)
+            print(f"       {name:10} {z * 1e3:3.0f} mm: {push:4.0f} N, {push ** 2 / (2 * k) * 1e3:5.1f} mJ, {grip * 1e3:6.1f} mJ: {'stays in its hole' if ju == 0 else f'leaves at {ju / pilot.mass:.2f} m/s'}")
+
+    print("5. Off each face at the load that breaks it, by the law (square across the leg; and standing, 100 N along, in the crust 15 mm deep)")
     for q, label, mass, inertia, r in (
             (pilot, "the pilot's whole tube", pilot.mass, pilot.mass * pilot.whole ** 2 / 12, pilot.whole / 2),
             (skids, "the skids' tube", skids.mass, skids.mass * skids.whole ** 2 / 12, skids.whole / 2),
@@ -237,25 +256,16 @@ def main():
             k = press(q, face)
             ju, jw = snap(q, a, 0, side, PI / 2, mu, k, soil, mass)
             off = Left(ju, jw, mass, inertia, r)
-            ju, jw = snap(q, a, 100, 0, 0, mu, k, soil, mass)
+            push, k, grip = tip(q, 3.0e6, 0.015) if soil else (100, k, 0)
+            ju, jw = snap(q, a, push, 0, 0, mu, k, soil, mass, grip)
             up = Left(ju, jw, mass, inertia, r)
-            print(f"     {label:22} {face:9}: across {off.speed:.2f} m/s {off.spin:4.0f} rad/s {off.energy * 1e3:4.0f} mJ; standing {up.speed:.2f} m/s {up.energy * 1e3:4.0f} mJ")
+            print(f"     {label:22} {face:9}: across {off.speed:.2f} m/s {off.spin:4.0f} rad/s {off.energy * 1e3:4.0f} mJ; "
+                  + (f"standing {up.speed:.2f} m/s {up.energy * 1e3:4.0f} mJ" if not soil or q is pilot else "a skid lies on it, no tip in it"))
 
     print("6. What the line handed it")
     for d in (0.005, 0.02, 0.045, 0.1):
         e = pilot.spring * d * d / 2
         print(f"     {d * 1e3:3.0f} mm of overlap on one shape: {e:6.2f} J, {math.sqrt(2 * e / pilot.mass):5.1f} m/s")
-    axial = pilot.mass * pilot.do ** 2 / 8                      # the mass build's solid cylinder; the tube's own is 1.44 times it
-    across = pilot.mass * (pilot.whole ** 2 / 12 + pilot.do ** 2 / 16)
-    print(f"     a tube's inertia about its axis {axial:.2e} kg·m², across {across:.2e}: {across / axial:.0f} to 1; rolling at 1 m/s it spins at {2 / pilot.do:.0f} rad/s")
-    for spin in (333, 1000, 2000, 4000, 8000):
-        x = spin * (1 - axial / across) * 250e-6 / 2
-        m, h = complex(1, 0), complex(1, 0)
-        for _ in range(3):
-            m = h - 1j * x * m
-        exact = h / (1 + 1j * x)
-        print(f"     at {spin:4d} rad/s three passes of the midpoint miss it by {abs(m - exact) / abs(exact) * 100:8.4f} % of the turn across a sub-step")
-
     print("7. How it falls and stops (D)")
     drop = 1.0
     fall = math.sqrt(2 * G * drop)
