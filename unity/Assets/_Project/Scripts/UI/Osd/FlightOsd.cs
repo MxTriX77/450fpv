@@ -166,7 +166,7 @@ namespace Fpv450.UI
         }
 
         /// <summary>Main thread, once a frame: the controller's ANGLE mode, on by its switch; false while only a failsafe
-        /// forces it. Nothing calls it before the flight has the mode (angle-mode 2.2).</summary>
+        /// forces it (FeedSignals.Angle and AngleForced).</summary>
         public void Angle(bool on) => _now.Angle = on;
 
         /// <summary>Main thread, once a frame: the stick sample the flight flies (FeedSignals.Sticks).</summary>
