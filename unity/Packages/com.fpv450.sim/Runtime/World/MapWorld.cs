@@ -662,6 +662,28 @@ namespace Fpv450.Sim.World
             _runtimeCount = 0;
         }
 
+        /// <summary>
+        /// This map for another flight flown at the same time: the same placed world (its arrays shared, never written after the
+        /// load) with runtime objects and region caches of its own, none placed yet. A world's runtime objects serve one flight at
+        /// a time (every FlightCore resets them and adds its own as it is built), so flights flown at once over one loaded map
+        /// each take a view; its queries' answers are the map's, bit for bit. Load time: allocates.
+        /// </summary>
+        public MapWorld View()
+        {
+            var view = (MapWorld)MemberwiseClone();
+            view._runtime = new Prim[8];
+            view._runtimeCount = 0;
+            view._runtimeFirst = new int[4];
+            view._runtimeBox = new Bounds[4];
+            view._runtimeNames = new string[4];
+            view._runtimeObjects = 0;
+            view._regions = new RegionCache[RegionCache.PerWorld];
+            for (int k = 0; k < view._regions.Length; k++)
+                view._regions[k] = new RegionCache(k);
+            view._regionsShort = 0;
+            return view;
+        }
+
         public string ObjectName(int obj)
         {
             if (obj >= 0 && obj < _names.Length)
@@ -830,8 +852,8 @@ namespace Fpv450.Sim.World
 
     public sealed partial class MapWorld
     {
-        /// <summary>The world's region caches, made with it (MapWorldLoad.cs); a slot is null while a query holds its cache.</summary>
-        private readonly RegionCache[] _regions;
+        /// <summary>The world's region caches, made with it (MapWorldLoad.cs; a view's with the view); a slot is null while a query holds its cache.</summary>
+        private RegionCache[] _regions;
         private long _regionsShort;
 
         /// <summary>
