@@ -13,7 +13,7 @@ namespace Fpv450.Sim.Tests
     /// <summary>
     /// w27-pilot-flight 1.14: a leg piece that breaks off leaves with the energy it has (ContactSpec.PieceRelease, LoosePieces,
     /// ContactModel.Pieces.cs). The hand's numbers are tools/flightbench/handcalc/w27_loose_pieces.py's, by its section; the known-wrong is the
-    /// switch off, model 142's piece.
+    /// switch off, model 143's piece.
     /// </summary>
     public class LoosePieceTests
     {
@@ -365,6 +365,28 @@ namespace Fpv450.Sim.Tests
                 setup.Contacts.PieceRelease = law;
                 Assert.That(LogHeader.Read(new MemoryStream(LogHeader.For(setup, core).Encode())).Contacts.PieceRelease, Is.EqualTo(law));
             }
+        }
+
+        // A log of model 143 read by this build: the same header with the number set back and the contacts entry's last byte cut. It is that model's
+        // own to the byte (its pin, golden powered), and reads the switch off.
+        [Test]
+        public void AModel143HeaderReadsItOff()
+        {
+            LogHeader header = LogHeaderPinTests.Header("golden powered");
+            header.ModelVersion = 143;
+            byte[] now = header.Encode();
+            var old = new List<byte>(now);
+            int at = LogHeader.PrologueSize;
+            while (BitConverter.ToUInt16(now, at) != 13) at += 6 + (int)BitConverter.ToUInt32(now, at + 2);
+            int size = (int)BitConverter.ToUInt32(now, at + 2);
+            old.RemoveAt(at + 6 + size - 1);
+            byte[] bytes = old.ToArray();
+            BitConverter.GetBytes((uint)(size - 1)).CopyTo(bytes, at + 2);
+            BitConverter.GetBytes((uint)(bytes.Length - LogHeader.PrologueSize)).CopyTo(bytes, 12);
+            Assert.That((bytes.Length, GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length)), Is.EqualTo((99917, 0x85CAC25147DC7EC7UL)), "model 143's own header, by its pin");
+            LogHeader read = LogHeader.Read(new MemoryStream(bytes));
+            Assert.That((read.ModelVersion, read.Contacts.FaceLatch, read.Contacts.PieceRelease), Is.EqualTo((143, true, false)));
+            Assert.That(read.Unknown, Is.Empty);
         }
 
         static Watch Slide(DroneSpec drone, int point, ulong seed, bool law)
