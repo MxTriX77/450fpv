@@ -13,8 +13,9 @@ drone.json as it is:
      published cutting model's share of the fling;
   4. the dirt a gap can take;
   5. the throttle held, with the heat's own feedback on the current: flat on its payload the windings after 120 s at 0.30,
-     0.45 and 0.60 of stick and the window in which a motor fails at 0.80 and at full throttle, and the soonest any motor
-     can fail (HeatTests' literals).
+     0.45 and 0.60 of stick and the window in which a motor fails at 0.80 and at full throttle, the soonest any motor can
+     fail, how much of its time a rotor must be in its run to fail inside the tipped lie's 240 s, and the least count of 24
+     flights that says "most" (HeatTests' literals).
 
 It flies nothing and is no part of the sim. Labels: published (P), measured (M), derived (D), assumed (A).
 
@@ -39,6 +40,7 @@ T = G.T_AIR
 CUT, TMAX = G.IN["insulation_breakdown_c"], G.IN["magnet_max_temperature_c"]
 MARGINS = (5, 25)        # P: motor.winding_hot_spot, K, the bounds of the draw (D-184)
 STICKS = (0.30, 0.45, 0.60, 0.80, 1.00)
+FLIGHTS, WINDOW = 24, 240.0   # HeatTests' tipped lie at 0.80: its seeds, and the throttle held, s
 THR_MID, THR_EXPO = 50, 10   # P: FcSettings.Default's thr_mid and thr_expo (Betaflight's own defaults)
 OLD, NEW = "Bluejay 0.19", "Bluejay 0.21"
 REMANENCE = G.IN["magnet_remanence_coefficient_per_k"]   # P: -0.12 %/K
@@ -60,22 +62,23 @@ def duty_of(stick):
     return A.IDLE + (1 - A.IDLE) * min(1.0, mixer)
 
 
-def at_duty(duty, e, r, running=4, flux=1.0, more=0.0):
+def at_duty(duty, e, r, running=4, flux=1.0, more=0.0, load=1.0):
     """A free rotor's speed (rad/s), current and thrust at a duty, with `running` rotors alike on the bus e behind r. flux: the
-    magnets' share of their cold flux, which Kt and Ke follow; more: the winding's resistance over its value at 15 °C, Ω."""
+    magnets' share of their cold flux, which Kt and Ke follow; more: the winding's resistance over its value at 15 °C, Ω; load: the share of
+    a whole prop's torque and thrust its blades still ask."""
     lo, hi = 10.0, 3000.0
     for _ in range(80):
         w = (lo + hi) / 2
-        i = (A.k_q(w, 1.0) * w * w + KT * I0) / (KT * flux)
+        i = (load * A.k_q(w, 1.0) * w * w + KT * I0) / (KT * flux)
         if duty * (e - running * r * duty * i) - (KT * flux * w + (R + more) * i) > 0:
             lo = w
         else:
             hi = w
-    i = (A.k_q(w, 1.0) * w * w + KT * I0) / (KT * flux)
-    return w, i, A.k_t(w, 1.0) * w * w
+    i = (load * A.k_q(w, 1.0) * w * w + KT * I0) / (KT * flux)
+    return w, i, load * A.k_t(w, 1.0) * w * w
 
 
-def held(duty, seconds, share=1.0, running=4, marks=(), short=None, period=1.0, charge=CHARGE, feedback=True, log=None):
+def held(duty, seconds, share=1.0, running=4, marks=(), short=None, period=1.0, charge=CHARGE, feedback=True, log=None, load=1.0):
     """A rotor in its run at a duty, with `running` alike on the cells' bus as it polarises, warms and empties (the scenario's packs,
     0.9 of their charge, at the air's 15 °C), its two nodes from the air's temperature. feedback: the heat's own, MotorHealth's: the
     magnets lose 0.12 % of their flux a kelvin of the rest's rise, and as much again past their 120 °C (the peak's), so Kt and Ke fall
@@ -92,7 +95,7 @@ def held(duty, seconds, share=1.0, running=4, marks=(), short=None, period=1.0, 
         keep = 1 - 1 / G.SLOTS if shorted else 1.0      # a shorted coil's share of the flux and of the copper is gone (MotorHealth)
         flux = keep * (1 + REMANENCE * (ts - T + max(0.0, peak - TMAX))) if feedback else 1.0
         more = RW20 * (keep * (1 + G.ALPHA * (tw - 20)) - (1 + G.ALPHA * (T - 20))) if feedback else 0.0
-        w, amps, thrust = at_duty(duty, e, r, running, flux, more)
+        w, amps, thrust = at_duty(duty, e, r, running, flux, more, load)
         first = amps if first is None else first
         if log is not None:
             log.append((t, amps, w * RPM, tw))
@@ -346,6 +349,20 @@ def throttle(back, free):
     alone = out[(1.00, 1)]
     print(f"  tipped on its props no motor fails sooner than one at full duty alone on the bus, in its run all the time: {min(alone[0][1], alone[1][1]):.1f} s (its coil")
     print(f"    shorts from {alone[0][0]:.1f} s), at any stick, since the rate loop may give one motor its full duty; how much later is the flight's")
+    shares = {stick: [(k / 20, fails(duty_of(stick), k / 20, seconds=WINDOW)[1]) for k in range(20, 9, -1)] for stick in (0.80, 1.00)}
+    print(f"  the share of its time a rotor must be in its run at the stick's duty for its motor to fail inside {WINDOW:.0f} s (all four alike, a 15 K margin):")
+    for stick, row in shares.items():
+        print(f"    {stick:4.2f}: " + ", ".join(f"{sh * 100:.0f} % {'never' if at is None else f'{at:.0f} s'}" for sh, at in row))
+    above = lambda k: sum(math.comb(FLIGHTS, j) for j in range(k, FLIGHTS + 1)) / 2 ** FLIGHTS
+    most = next(k for k in range(FLIGHTS + 1) if above(k) < 0.01)
+    lo, hi, _ = G.sections()
+    left = lambda tip: sum(min(b, tip) ** 4 - min(a, tip) ** 4 for a, b in zip(lo, hi)) / sum(b ** 4 - a ** 4 for a, b in zip(lo, hi))
+    for tip in (0.100, 0.077):
+        tw, _, _, a0, _ = held(duty_of(0.80), WINDOW, load=left(tip))
+        print(f"  a prop cut to {tip * 1e3:.0f} mm asks {left(tip) * 100:.0f} % of its torque (by its blades' ∫r³dr, the chord even: A): {a0:.1f} A at 0.80, its windings at {tw:.0f} °C after {WINDOW:.0f} s")
+    print(f"  so a drone whose rotors stay in their runs with their blades on fails a motor in every flight at 0.80, and one that has cut them back in none;")
+    print(f"    what is asked is most flights (D-195). A rate of one flight in two gives {most} or more of {FLIGHTS} in {above(most) * 100:.2f} % of sets ({most - 1} in {above(most - 1) * 100:.2f} %): {most} is the least")
+    print("    count that says \"most\" at one in a hundred")
     print("  a lost rotor is back in its run (section 2) in " + ", ".join(f"{back[(s, OLD)]:.2f} s at {s:.2f}" for s in (0.80, 1.00))
           + f" on {OLD}; on {NEW} in " + ", ".join(f"{back[(s, NEW)]:.2f} s" for s in (0.80, 1.00)) + ", if the ground lets it turn at 2 % of duty")
 
