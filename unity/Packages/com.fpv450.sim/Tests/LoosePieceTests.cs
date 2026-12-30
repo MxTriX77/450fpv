@@ -1,0 +1,325 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Fpv450.Sim.Contact;
+using Fpv450.Sim.Control;
+using Fpv450.Sim.Flight;
+using Fpv450.Sim.Log;
+using Fpv450.Sim.World;
+using NUnit.Framework;
+
+namespace Fpv450.Sim.Tests
+{
+    /// <summary>
+    /// w27-pilot-flight 1.14: a leg piece that breaks off leaves with the energy it has (ContactSpec.PieceRelease, LoosePieces,
+    /// ContactModel.Pieces.cs). The hand's numbers are tools/flightbench/handcalc/w27_loose_pieces.py's, by its section; the known-wrong is the
+    /// switch off, model 140's piece.
+    /// </summary>
+    public class LoosePieceTests
+    {
+        const double G = 9.80665;
+
+        static readonly Double3 Up = new Double3(0, 1, 0);
+
+        // ---- A piece alone -------------------------------------------------------------------------------------------------
+
+        // A leg of the pilot's drone let go whole at a pose over a made world, with no air: its tube alone, or thrown by a hold.
+        sealed class Bench
+        {
+            public readonly LoosePieces Pieces;
+            public readonly ContactModel Drone;
+            public readonly MassModel Mass;
+            readonly StepEvents _events = new StepEvents();
+
+            public Bench(FlightWorld world, bool law, DroneSpec spec = null)
+            {
+                spec = spec ?? DroneSpec.Parse(File.ReadAllText(Path.Combine(RangeScenarios.Root, "assets-src/drone/drone.json")));
+                MaterialRow[] m = ContactScenarios.RepositoryMaterials(out ulong hash);
+                ContactSpec contacts = spec.BuildContacts(spec.Nominal, m, hash);
+                contacts.PieceRelease = law;
+                contacts.Legs.AirDensity = 0;
+                Mass = spec.BuildMass(spec.Nominal);
+                Drone = new ContactModel(contacts, world, Mass.Properties.Mass, random: new FlightRandom(0x450F));
+                Pieces = new LoosePieces(contacts, world, Mass);
+            }
+
+            public Double3 Clamp(int leg) => Drone.Spec.Legs.Clamp[leg];
+            public ref readonly FlightState State => ref Pieces.State(0);
+            public ref readonly MassProperties Body => ref Pieces.Body(0);
+            public Double3 Centre => State.Position + State.Attitude.Rotate(Body.CenterOfMass);
+
+            public void Drop(int leg, in FlightState s, LegHold? hold = null)
+            {
+                Drone.Legs.Remove(leg);
+                LegChange change = Drone.Restructure(s, _events);
+                if (hold != null) change.Holds[change.HoldCount++] = hold.Value;
+                Pieces.Spawn(change, 0, s, Mass, Drone, _events);
+            }
+
+            public double Kinetic() => Energy(State, Body, out _, out _);
+            public double Total() => Energy(State, Body, out _, out double height) + Body.Mass * G * height;
+        }
+
+        static double Energy(in FlightState s, in MassProperties b, out double speed, out double height)
+        {
+            Double3 v = s.Velocity + s.Attitude.Rotate(Double3.Cross(s.BodyRate, b.CenterOfMass));
+            speed = v.Length();
+            height = (s.Position + s.Attitude.Rotate(b.CenterOfMass)).Y;
+            return 0.5 * b.Mass * speed * speed + 0.5 * Double3.Dot(s.BodyRate, b.Inertia * s.BodyRate);
+        }
+
+        static RuntimeObject Boxes(FlightWorld world, string material, params (Double3 Centre, Double3 Half)[] boxes)
+        {
+            var shapes = new ShapeGeometry[boxes.Length];
+            for (int i = 0; i < boxes.Length; i++)
+                shapes[i] = new ShapeGeometry
+                {
+                    Kind = ShapeKind.Box, Center = boxes[i].Centre, AxisX = new Double3(1, 0, 0), AxisY = Up, AxisZ = new Double3(0, 0, 1),
+                    HalfExtents = boxes[i].Half, Material = world.Query.MaterialId(material),
+                };
+            return new RuntimeObject("made", shapes);
+        }
+
+        static FlightWorld World(string material, params (Double3 Centre, Double3 Half)[] boxes)
+        {
+            var world = new FlightWorld(new FloorWorld(0, "belt_bare", "steel", "timber", "straw"));
+            if (boxes.Length > 0) world.Query.AddObject("made", Boxes(world, material, boxes).Shapes);
+            return world;
+        }
+
+        static Quat Turn(Double3 axis, double angle) => new Quat(axis.X * Math.Sin(angle / 2), axis.Y * Math.Sin(angle / 2), axis.Z * Math.Sin(angle / 2), Math.Cos(angle / 2));
+
+        // ---- What it leaves with (the hand's sections 3 and 4) ----------------------------------------------------------------
+
+        // The impulse the law gives beside the hand's beam's (mN·s along the tube and across it), the pilot's leg let go of 33 N across its
+        // foot and a push along it, on a face whose normal leans off the tube's axis. The beam is flown node by node; the law is closed.
+        [TestCase(90, 0, 33, 0.6, 0.0, 0.0, 36.8)]
+        [TestCase(70, 0, 33, 0.6, 0.0, 0.8, 36.8)]
+        [TestCase(40, 80, 33, 0.6, 0.0, 15.0, 33.9)]
+        [TestCase(25, 80, 33, 0.6, 0.0, 23.0, 30.4)]
+        [TestCase(10, 80, 33, 0.6, 0.0, 24.1, 19.4)]
+        [TestCase(5, 80, 33, 0.6, 0.0, 20.4, 13.8)]
+        [TestCase(0, 80, 33, 0.6, 0.0, 3.5, 1.5)]
+        [TestCase(0, 400, 33, 0.6, 0.0, 17.6, 1.5)]
+        [TestCase(10, 300, -33, 0.6, 0.0, 13.2, -1.5)]
+        [TestCase(90, 0, 33, 0.5, 49450.5, 0.0, 20.1)]
+        [TestCase(0, 85, 33, 0.5, 49450.5, 38.0, 19.7)]
+        public void ABrokenTubeLeavesByItsStraightening(double tilt, double along, double across, double friction, double soil, double beamAlong, double beamAcross)
+        {
+            var bench = new Bench(World("steel"), true);
+            LegDamageSpec l = bench.Drone.Spec.Legs;
+            double t = tilt * Math.PI / 180, line = 0.0098 / 0.231;
+            var hold = new LegHold
+            {
+                On = true, Force = new Double3(across, along, 0), Normal = new Double3(Math.Sin(t), Math.Cos(t), 0), Axis = Up, Reach = l.FreeLength, Modulus = l.Modulus,
+                Friction = friction, Soil = soil,
+            };
+            Double3 j = ContactModel.Snap(hold, l.SecondMoment, l.Area, line, 0.0098) * 1e3;
+            TestContext.Out.WriteLine($"{j.Y:F1} along, {j.X:F1} across; the beam {beamAlong:F1}, {beamAcross:F1} mN·s");
+            Assert.That(j.Z, Is.Zero);
+            Assert.That(j.Y, Is.EqualTo(beamAlong).Within(0.08 * Math.Abs(beamAlong) + 1));
+            Assert.That(j.X, Is.EqualTo(beamAcross).Within(0.08 * Math.Abs(beamAcross) + 1));
+        }
+
+        [Test]
+        public void APieceIsThrownByItsTubeAndNotByItsOverlap()
+        {
+            // The pilot's leg breaks at 7 N·m against a steel post, its foot drawn 31 mm into it by its own bend (33 N over 3EI/L³): it leaves
+            // at the hand's 3.7 m/s and 97 rad/s, its foot on the face. The known-wrong hands it ½·k·d² on each of its shapes there.
+            var post = (new Double3(0.5 + 0.1422 + 0.003 - 0.031, 1, 0.1422), new Double3(0.5, 0.5, 0.5));
+            double[] left = new double[2];
+            foreach (bool law in new[] { true, false })
+            {
+                var bench = new Bench(World("steel", post), law);
+                LegDamageSpec l = bench.Drone.Spec.Legs;
+                const int leg = 1; // leg_fr, at x 0.1422, z 0.1422
+                var s = new FlightState { Position = new Double3(0, 1.2, 0), Attitude = Quat.Identity };
+                var hold = new LegHold
+                {
+                    On = true, Corner = leg, Force = new Double3(-33, 0, 0), Normal = new Double3(-1, 0, 0), Axis = Up, Reach = l.FreeLength, Modulus = l.Modulus, Friction = 0.35,
+                    Point = l.Clamp[leg] - Up * l.FreeLength,
+                };
+                bench.Drop(leg, s, hold);
+                double born = bench.Kinetic();
+                for (int k = 0; k < 2; k++) bench.Pieces.Step(null);
+                Energy(bench.State, bench.Body, out double speed, out _);
+                left[law ? 0 : 1] = bench.Kinetic();
+                TestContext.Out.WriteLine($"{(law ? "the law" : "the known-wrong")}: {born * 1e3:F0} mJ at birth, {bench.Kinetic() * 1e3:F0} mJ 2 ms on, {speed:F2} m/s, {bench.State.BodyRate.Length():F0} rad/s");
+                if (!law) continue;
+                Assert.That(born, Is.EqualTo(0.271).Within(0.03), "the hand's 271 mJ");
+                Assert.That(speed, Is.EqualTo(3.72).Within(0.25), "the hand's speed");
+                Assert.That(bench.State.BodyRate.Length(), Is.EqualTo(97).Within(8), "and its spin");
+            }
+            Assert.That(left[1], Is.GreaterThan(10 * left[0]), "the known-wrong is thrown by its overlap");
+        }
+
+        [Test]
+        public void APieceIsBornOutOfWhatItsLegStoodIn()
+        {
+            // A leg let go unloaded, its foot 40 mm down in a brick stacked on another (as a wall's are): it is set out of both, by the least
+            // turn and move, at rest, and gets nothing for it; in a mat it stays where it lay.
+            const int leg = 1;
+            foreach (string material in new[] { "steel", "straw" })
+            {
+                double foot = 1.2 - 0.234, top = foot + 0.04;
+                var bench = new Bench(World(material, (new Double3(0.1422, top - 0.0325, 0.1422), new Double3(0.3, 0.0325, 0.3)),
+                    (new Double3(0.1422, top - 0.065 - 0.0325, 0.1422), new Double3(0.3, 0.0325, 0.3))), true);
+                var s = new FlightState { Position = new Double3(0, 1.2, 0), Attitude = Turn(new Double3(0, 0, 1), 0.3) };
+                s.Position = s.Position + new Double3(0, 0.234, 0) - s.Attitude.Rotate(new Double3(0, 0.234, 0));
+                bench.Drop(leg, s);
+                double low = double.PositiveInfinity;
+                foreach (double y in new[] { -0.006, -0.231 })
+                    low = Math.Min(low, (bench.State.Position + bench.State.Attitude.Rotate(new Double3(0.1422, y, 0.1422))).Y - 0.003);
+                double before = bench.Total(), height = bench.Centre.Y;
+                bench.Pieces.Step(null);
+                TestContext.Out.WriteLine($"{material}: its foot {(top - low) * 1e3:F2} mm in, {bench.Kinetic() * 1e3:F4} mJ after 1 ms");
+                if (material == "steel") Assert.That(top - low, Is.LessThan(5e-5), "out of the bricks");
+                else Assert.That(top - low, Is.GreaterThan(0.02), "still in the mat");
+                Assert.That(bench.Kinetic(), Is.LessThan(1e-5), "it only begins to fall");
+            }
+        }
+
+        // ---- Its spin ----------------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void AFastSpinningTubeKeepsItsEnergy()
+        {
+            // The hand's section 6: at 4,000 rad/s about its axis three passes of the midpoint miss 6 % of a sub-step's turn. In free
+            // flight nothing changes a tube's energy but its fall; the known-wrong is the drone's passes.
+            var bench = new Bench(World("steel"), true);
+            bench.Drop(1, new FlightState { Position = new Double3(0, 50, 0), Attitude = Quat.Identity });
+            foreach (double spin in new[] { 1000.0, 4000, 8000, 20000 })
+            {
+                double[] ratio = new double[2];
+                for (int n = 0; n < 2; n++)
+                {
+                    FlightState s = bench.State;
+                    s.BodyRate = new Double3(60, spin, 20);
+                    double e0 = Energy(s, bench.Body, out _, out _);
+                    for (int k = 0; k < 4000; k++) RigidBody.Step(ref s, bench.Body, default, default, FlightCore.Dt / LoosePieces.SubSteps, n == 0);
+                    ratio[n] = Energy(s, bench.Body, out _, out _) / e0;
+                }
+                TestContext.Out.WriteLine($"{spin:F0} rad/s, 1 s: its energy times {ratio[0]:R}; by the drone's three passes {ratio[1]:G4}");
+                Assert.That(ratio[0], Is.EqualTo(1).Within(1e-9), $"{spin} rad/s");
+                if (spin >= 8000) Assert.That(Math.Abs(ratio[1] - 1), Is.GreaterThan(1e-3), "the known-wrong");
+            }
+        }
+
+        // ---- One mat, one push -------------------------------------------------------------------------------------------------
+
+        [Test]
+        public void OverlappingTilesPressAPieceOnce()
+        {
+            // The leg's tube laid across a straw mat of one tile, and of five overlapping ones with one top: one loose mass, the same sink.
+            double Sink(int tiles, bool law)
+            {
+                var boxes = new (Double3, Double3)[tiles];
+                for (int i = 0; i < tiles; i++) boxes[i] = (new Double3(0.01 * i, 0.5 - 0.0625, 0), new Double3(1, 0.0625, 1));
+                var bench = new Bench(World("straw", boxes), law);
+                bench.Drop(1, new FlightState { Position = new Double3(-0.1185, 0.503 + 0.1422, 0), Attitude = Turn(new Double3(0, 0, 1), Math.PI / 2) });
+                for (int k = 0; k < 3000; k++) bench.Pieces.Step(null);
+                Assert.That(bench.Pieces.AtRest(0), $"{tiles} tiles: at rest");
+                return 0.503 - bench.Centre.Y;
+            }
+            double one = Sink(1, true), five = Sink(5, true), wrong = Sink(5, false), wrongOne = Sink(1, false);
+            TestContext.Out.WriteLine($"one tile {one * 1e6:F1} µm, five {five * 1e6:F1} µm; the known-wrong {wrongOne * 1e6:F1} and {wrong * 1e6:F1} µm");
+            Assert.That(five, Is.EqualTo(one).Within(0.02 * one));
+            Assert.That(wrong, Is.LessThan(0.6 * wrongOne), "the known-wrong is pressed by each");
+        }
+
+        // ---- Its fall and its rest (the hand's section 7) ------------------------------------------------------------------------
+
+        [Test]
+        public void ADroppedPieceFallsBouncesAndLies()
+        {
+            // From 1 m over a steel floor, level, turning slowly: it reaches the floor at 4.43 m/s, 96 mJ; bounces lower each time; ends flat,
+            // its centre its radius up, and stops. Not a byte a step.
+            var bench = new Bench(World("steel", (new Double3(0, -0.05, 0), new Double3(5, 0.1, 5))), true);
+            Quat flat = Turn(new Double3(0, 0, 1), Math.PI / 2 - 0.1);
+            bench.Drop(1, new FlightState { Position = new Double3(0, 1.05 + 0.003, 0) - flat.Rotate(new Double3(0.1422, -0.1185, 0.1422)), Attitude = flat, BodyRate = new Double3(1, 0, 0.5) });
+            double top = bench.Total(), fastest = 0, most = top, height = bench.Centre.Y;
+            long bytes = 0;
+            int rest = -1;
+            for (int k = 0; k < 8000 && rest < 0; k++)
+            {
+                long before = AllocProbe.Before();
+                bench.Pieces.Step(null);
+                bytes += AllocProbe.After(before);
+                Energy(bench.State, bench.Body, out double speed, out _);
+                fastest = Math.Max(fastest, speed);
+                most = Math.Max(most, bench.Total());
+                if (bench.Pieces.AtRest(0)) rest = k + 1;
+            }
+            double lies = bench.Centre.Y - 0.05;
+            TestContext.Out.WriteLine($"fell {height - 0.05:F3} m to {fastest:F2} m/s; at rest after {rest} ms, its centre {lies * 1e3:F2} mm up, its axis {bench.State.Attitude.Rotate(Up).Y:F4} off level; {bytes} B");
+            Assert.That(fastest, Is.EqualTo(4.43).Within(0.08), "the fall's speed");
+            Assert.That(most - top, Is.LessThan(1e-6), "it never has more than it fell with, J");
+            Assert.That(rest, Is.InRange(300, 8000), "it comes to rest");
+            Assert.That(lies, Is.EqualTo(0.003).Within(1e-4), "lying on its side");
+            Assert.That(Math.Abs(bench.State.Attitude.Rotate(Up).Y), Is.LessThan(1e-3));
+            Assert.That(bytes, Is.Zero);
+        }
+
+        // ---- The flights -------------------------------------------------------------------------------------------------------
+
+        // Every piece of a flight: its energy with its height's, and what it gains that no spring of its last 50 ms gave back.
+        sealed class Watch
+        {
+            public int Pieces, NotFinite;
+            public double Most, MostGain, Fastest;
+            public ulong Drone = 14695981039346656037UL;
+            readonly Queue<(long Step, double E)>[] _window = new Queue<(long, double)>[LoosePieces.Slots];
+            readonly double[] _top = new double[LoosePieces.Slots], _gain = new double[LoosePieces.Slots];
+            readonly byte[] _record = new byte[LogFormat.StepSize];
+
+            public void Step(FlightCore core)
+            {
+                LogFormat.EncodeStep(_record, core.State, default, core.Trace);
+                foreach (byte b in _record) Drone = (Drone ^ b) * 1099511628211UL;
+                LoosePieces loose = core.Loose;
+                for (int i = 0; loose != null && i < LoosePieces.Slots; i++)
+                {
+                    if (!loose.Active(i)) continue;
+                    double e = Energy(loose.State(i), loose.Body(i), out double speed, out double height), total = e + loose.Body(i).Mass * G * height;
+                    if (!(total - total == 0))
+                    {
+                        NotFinite++;
+                        continue;
+                    }
+                    if (_window[i] == null)
+                    {
+                        _window[i] = new Queue<(long, double)>();
+                        _top[i] = total;
+                        Pieces++;
+                    }
+                    Most = Math.Max(Most, e);
+                    Fastest = Math.Max(Fastest, speed);
+                    _window[i].Enqueue((core.State.Step, total));
+                    while (_window[i].Peek().Step < core.State.Step - 50) _window[i].Dequeue();
+                    double top = double.NegativeInfinity;
+                    foreach ((long, double E) w in _window[i]) top = Math.Max(top, w.E);
+                    if (top > _top[i]) _gain[i] += top - _top[i];
+                    _top[i] = top;
+                    MostGain = Math.Max(MostGain, _gain[i]);
+                }
+            }
+        }
+
+        static Watch Slide(DroneSpec drone, int point, ulong seed, bool law)
+        {
+            var c = new SweepScenarios.Context(RangeScenarios.World, drone, Wind.WindLevel.Calm) { Edit = s => s.PieceRelease = law };
+            var watch = new Watch();
+            SweepScenarios.Point at = Array.Find(SweepScenarios.Draw(c.Map, 400, 1, out _), p => p.Index == point);
+            SweepScenarios.Fly(c, at, SweepScenarios.Manoeuvre.Slide, seed, replay: false, observe: watch.Step);
+            return watch;
+        }
+
+        static Watch Hit(int seed, bool law)
+        {
+            var watch = new Watch();
+            StrikeScenarios.HardHit(DroneSpec.Parse(File.ReadAllText(Path.Combine(RangeScenarios.Root, "assets-src/drone/drone.json"))), 0x450F + (ulong)seed,
+                s => s.Contacts.PieceRelease = law, null, (core, stick) => watch.Step(core));
+            return watch;
+        }
+    }
+}
