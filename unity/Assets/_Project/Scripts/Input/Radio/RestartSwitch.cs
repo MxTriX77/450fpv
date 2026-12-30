@@ -134,7 +134,7 @@ namespace Fpv450.Input.Radio
         /// <summary>The switch is one, and none of the profile's sticks or its arm switch.</summary>
         public static bool Free(CalibrationProfile p, ArmCalibration sw) => sw.Control != ArmControl.None && Free(p, sw.Control, sw.Index);
 
-        static bool Free(CalibrationProfile p, ArmControl control, int index)
+        internal static bool Free(CalibrationProfile p, ArmControl control, int index)
         {
             if (p.Arm.Control == control && p.Arm.Index == index) return false;
             return control != ArmControl.Axis || (index != p.Roll.Axis && index != p.Pitch.Axis && index != p.Yaw.Axis && index != p.Throttle.Axis);

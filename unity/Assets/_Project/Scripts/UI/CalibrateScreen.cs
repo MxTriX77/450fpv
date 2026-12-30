@@ -22,6 +22,9 @@ namespace Fpv450.UI
     /// 1.7), under the arm switch's: where it is, its live raw value, ON or off, and the presses the reader has counted
     /// since it was set here (RadioReader.RestartFlips, as in flight), with Bind; after 5 s with nothing free moving, the
     /// choice says how to give the switch a channel on the TX12.
+    /// The ANGLE switch (D-196) has its row under the restart's, with Bind and Unbind: the pilot flips it, the app finds its
+    /// channel and shows its state as it is flipped, with OK, Reverse and Cancel, and only OK saves it (AngleChoice). It is
+    /// kept as the restart switch is; the flight does not read it yet (angle-mode 2.2).
     /// </summary>
     public sealed class CalibrateScreen : MonoBehaviour
     {
@@ -39,6 +42,7 @@ namespace Fpv450.UI
         string _storeError;
         CalibrationWizard _wizard;
         SwitchChoice _switch;
+        AngleChoice _angle;
         ReportTap _tap;
         RadioReport _report, _latest = new RadioReport(0);
         long _flipsFrom; // the reader's restart count when the active profile's switch was set on it
@@ -131,6 +135,14 @@ namespace Fpv450.UI
             Listen(r);
         }
 
+        // The ANGLE switch's choice, for the active profile.
+        void ChooseAngle()
+        {
+            RadioReader r = Radio;
+            _angle = new AngleChoice(_store.ActiveProfile, r.Axes);
+            Listen(r);
+        }
+
         void Listen(RadioReader r)
         {
             _tap = new ReportTap(r.Axes.Length);
@@ -147,18 +159,24 @@ namespace Fpv450.UI
 
         void Update()
         {
-            if ((_wizard == null && _switch == null) || _tap == null) return;
+            if ((_wizard == null && _switch == null && _angle == null) || _tap == null) return;
             if (!Radio.Connected)
             {
                 Stop();
                 _wizard = null;
                 _switch = null;
+                _angle = null;
                 return;
             }
             if (_switch != null)
             {
                 while (_tap.TryRead(_report)) _switch.Feed(_report);
                 if (_switch.Step == SwitchStep.Done) SwitchChosen();
+                return;
+            }
+            if (_angle != null)
+            {
+                while (_tap.TryRead(_report)) _angle.Feed(_report);
                 return;
             }
             while (_tap.TryRead(_report)) _wizard.Feed(_report);
@@ -169,6 +187,7 @@ namespace Fpv450.UI
             CalibrationProfile last = _store.ActiveProfile;
             if (last != null && last.Device == _wizard.Profile.Device && SwitchChoice.Free(_wizard.Profile, last.Restart))
                 _wizard.Profile.Restart = last.Restart.Clone();
+            AngleChoice.Keep(last, _wizard.Profile);
             _store.Put(_wizard.Profile);
             try
             {
@@ -193,8 +212,20 @@ namespace Fpv450.UI
             p.Restart = _switch.Result.Clone();
             if (_wizard != null && _wizard.Profile.Name == p.Name) _wizard.Profile.Restart = _switch.Result.Clone();
             _switch = null;
-            Save();
+            AngleChoice.Release(p);
+            SetAngle(p.Angle);
             WatchRestart();
+        }
+
+        // The ANGLE switch into the active profile (and the finished wizard's copy of it, which a rename puts back), saved, and
+        // on the reader: its map keeps a copy of the profile.
+        void SetAngle(SwitchWindow angle)
+        {
+            CalibrationProfile p = _store.ActiveProfile;
+            p.Angle = angle;
+            if (_wizard != null && _wizard.Profile.Name == p.Name) _wizard.Profile.Angle = angle.Clone();
+            Radio.Map = new CalibratedStickMap(p);
+            Save();
         }
 
         // ---- Drawing ----
@@ -218,7 +249,7 @@ namespace Fpv450.UI
             float w = Mathf.Min(900, Screen.width - 32);
             GUILayout.BeginArea(new Rect((Screen.width - w) / 2, 24, w, Screen.height - 48));
             GUILayout.Label("Calibrate", _title);
-            if ((_wizard != null && _wizard.Step != CalibrationStep.Done) || _switch != null) _tab = 0;
+            if ((_wizard != null && _wizard.Step != CalibrationStep.Done) || _switch != null || _angle != null) _tab = 0;
             else
             {
                 GUILayout.BeginHorizontal(GUILayout.Width(480));
@@ -233,12 +264,14 @@ namespace Fpv450.UI
                 if (!r.Connected)
                 {
                     GUILayout.Label("Connect the radio by USB in joystick mode.", _text);
+                    AngleRow(false, false);
                 }
                 else
                 {
                     GUILayout.Label(r.DeviceName, _small);
                     GUILayout.Space(12);
                     if (_switch != null) Choosing();
+                    else if (_angle != null) ChoosingAngle();
                     else if (_wizard == null) Idle();
                     else if (_wizard.Step != CalibrationStep.Done) Running();
                     else Finished();
@@ -257,6 +290,7 @@ namespace Fpv450.UI
         {
             _wizard = null;
             _switch = null;
+            _angle = null;
             Stop();
             _rates.Save();
             Closed?.Invoke();
@@ -271,10 +305,16 @@ namespace Fpv450.UI
 
         // The arm switch's row, read-only, and the restart switch's with Bind, for the active profile (none before the
         // first calibration): where each is, its raw value now and ON or off; the restart's presses counted since it was set.
+        // Then the ANGLE switch's.
         void SwitchRows(RadioReader r)
         {
             CalibrationProfile p = _store.ActiveProfile;
-            if (p == null) return;
+            if (p == null)
+            {
+                GUILayout.Space(12);
+                AngleRow(true, false);
+                return;
+            }
             if (_latest.Axes.Length != r.Axes.Length) _latest = new RadioReport(r.Axes.Length);
             bool live = r.ReadLatest(_latest);
             GUILayout.Space(12);
@@ -289,17 +329,40 @@ namespace Fpv450.UI
             GUILayout.Label(now, _text);
             if (GUILayout.Button("Bind", GUILayout.Width(120), GUILayout.Height(32))) ChooseSwitch();
             GUILayout.EndHorizontal();
+            AngleRow(true, live);
         }
 
-        // A switch's row: "channel 6  ·  now 2047  ON", or "not set"; where it is alone before the radio's first report.
-        static string SwitchNow(ArmCalibration sw, RadioReport latest, bool live)
+        // The ANGLE switch's row: where it is, its raw value now and ON or off (_latest), Unbind once bound, and Bind; what
+        // must come first instead, and no Bind, without a radio or a calibration.
+        void AngleRow(bool connected, bool live)
         {
-            if (sw.Control == ArmControl.None) return "not set";
-            if (!live) return sw.Where;
-            string raw = sw.Control == ArmControl.Axis
-                ? (sw.Index < latest.Axes.Length ? latest.Axes[sw.Index].ToString() : "none")
-                : ((latest.Buttons >> sw.Index) & 1) != 0 ? "pressed" : "released";
-            return sw.Where + "  ·  now " + raw + "  " + (CalibratedStickMap.Armed(latest, sw) ? "ON" : "off");
+            CalibrationProfile p = _store.ActiveProfile;
+            string blocked = AngleChoice.Blocked(connected, p);
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("ANGLE", _text, GUILayout.Width(110));
+            GUILayout.Label(blocked ?? SwitchNow(p.Angle.Control, p.Angle.Index, p.Angle.Where, p.Angle.On(_latest), _latest, live), _text);
+            if (blocked == null && p.Angle.Control != ArmControl.None && GUILayout.Button("Unbind", GUILayout.Width(120), GUILayout.Height(32)))
+                SetAngle(new SwitchWindow());
+            GUI.enabled = blocked == null;
+            if (GUILayout.Button("Bind", GUILayout.Width(120), GUILayout.Height(32))) ChooseAngle();
+            GUI.enabled = true;
+            GUILayout.EndHorizontal();
+            string warning = blocked == null ? AngleChoice.Warning(p.Angle) : null;
+            if (warning != null) GUILayout.Label(warning, _small);
+        }
+
+        static string SwitchNow(ArmCalibration sw, RadioReport latest, bool live) =>
+            SwitchNow(sw.Control, sw.Index, sw.Where, CalibratedStickMap.Armed(latest, sw), latest, live);
+
+        // A switch's row: "channel 6  ·  now 2047  ON", or "not set"; where it is alone before the radio's first report.
+        static string SwitchNow(ArmControl control, int index, string where, bool on, RadioReport latest, bool live)
+        {
+            if (control == ArmControl.None) return "not set";
+            if (!live) return where;
+            string raw = control == ArmControl.Axis
+                ? (index < latest.Axes.Length ? latest.Axes[index].ToString() : "none")
+                : ((latest.Buttons >> index) & 1) != 0 ? "pressed" : "released";
+            return where + "  ·  now " + raw + "  " + (on ? "ON" : "off");
         }
 
         void Choosing()
@@ -316,6 +379,34 @@ namespace Fpv450.UI
                 _switch = null;
             }
             if (_switch != null && _switch.NoSwitch && GUILayout.Button("Bind again", GUILayout.Width(160), GUILayout.Height(36))) ChooseSwitch();
+            GUILayout.EndHorizontal();
+        }
+
+        // The ANGLE switch asked for; once found, its live state until OK saves it or Cancel keeps the old binding.
+        void ChoosingAngle()
+        {
+            AngleChoice angle = _angle;
+            GUILayout.Label(angle.Prompt, _title);
+            string help = angle.Help;
+            if (help != null) GUILayout.Label(help, _text);
+            GUILayout.Space(8);
+            GUILayout.BeginHorizontal();
+            if (angle.Result != null)
+            {
+                if (GUILayout.Button("OK", GUILayout.Width(160), GUILayout.Height(36)))
+                {
+                    Stop();
+                    SetAngle(angle.Result);
+                    _angle = null;
+                }
+                if (GUILayout.Button("Reverse", GUILayout.Width(160), GUILayout.Height(36))) angle.Reverse();
+            }
+            if (GUILayout.Button("Cancel", GUILayout.Width(160), GUILayout.Height(36)))
+            {
+                Stop();
+                _angle = null;
+            }
+            if (help != null && GUILayout.Button("Bind again", GUILayout.Width(160), GUILayout.Height(36))) ChooseAngle();
             GUILayout.EndHorizontal();
         }
 

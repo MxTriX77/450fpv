@@ -9,7 +9,7 @@ namespace Fpv450.Input
     /// <summary>
     /// The keyboard fallback (INP-06), for development only: in the editor and development builds, never in the pilot's
     /// build, and the flight session marks its flights in the log header (InputSource.Keyboard) so they are never used
-    /// for tuning. W / S move the throttle, A / D yaw, the arrows pitch and roll, Enter toggles arm; the keys are
+    /// for tuning. W / S move the throttle, A / D yaw, the arrows pitch and roll, Enter toggles arm, G ANGLE; the keys are
     /// physical positions, so they work on Ukrainian and Russian layouts. The flight session reads ReadKeys once a frame (FlightSession.Tick), so the
     /// keyboard's samples come at the frame rate: unlike the radio's, which never wait for a frame (RadioReader).
     /// </summary>
@@ -42,6 +42,7 @@ namespace Fpv450.Input
             if (k.leftArrowKey.isPressed) keys |= KeyboardKeys.RollLeft;
             if (k.rightArrowKey.isPressed) keys |= KeyboardKeys.RollRight;
             if (k.enterKey.isPressed || k.numpadEnterKey.isPressed) keys |= KeyboardKeys.ArmToggle;
+            if (k.gKey.isPressed) keys |= KeyboardKeys.AngleToggle;
             return keys;
         }
     }

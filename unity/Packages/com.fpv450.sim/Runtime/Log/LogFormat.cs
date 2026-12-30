@@ -355,8 +355,17 @@ namespace Fpv450.Sim.Log
         ///    it flew the carve of models to 130). The events, the end block, the close block and every other header entry are 78's, so
         ///    this build still reads and replays a format-78 log over its 3936-byte record (Format78StepFields, Model129StepSize), and the
         ///    older ones over theirs.
+        /// 80: angle-mode (model 143, on 79): after 79's 4000 bytes the accelerometer's sample and its
+        ///    filter, the 200 Hz gyro, the attitude estimate with its roll, pitch and gain, and ANGLE's filters, angles and yaw setpoint
+        ///    (accel_raw to fc.angle_yaw; 344 bytes, 4344 in all; zero without an accelerometer), the ANGLE switch as the flags' bit 4, the
+        ///    header's accelerometer entry (tag 63; a log without it flew none), and the events AngleOn and AngleOff (46, 47). The end
+        ///    block, the close block and every other header entry are 79's, so this build still reads a format-79 log over its 4000-byte
+        ///    record (Format79StepFields, Model131StepSize), its switch off throughout, and the older ones over theirs.
         /// </summary>
-        public const int Version = 79;
+        public const int Version = 80;
+
+        /// <summary>The format before the accelerometer and ANGLE, read as well (its record the first Model131StepSize bytes of 80's).</summary>
+        public const int Format79 = 79;
 
         /// <summary>The format before the grooves, read as well (its record the first Model129StepSize bytes of 79's).</summary>
         public const int Format78 = 78;
@@ -1437,8 +1446,13 @@ namespace Fpv450.Sim.Log
         ///    record changes; two switches end the header's contacts entry, FaceLatch, on, and ExitDepth, off (1.13b's), a log that ends before
         ///    them flew without both, and FaceLatch false flies 141 bit for bit. A flight steps as it did until a part
         ///    pressed past its radius leaves its box by the side.
+        /// 143: ANGLE beside acro (angle-mode, D-196, D-197, on 142). The board may carry an accelerometer
+        ///    (FlightSetup.Accel), from which and the gyro the controller estimates its attitude as Betaflight 4.5 does; with its switch
+        ///    on the controller levels to that estimate (pid.c pidLevel), and an AUTO-LAND failsafe's landing does so of itself. The
+        ///    accelerometer's zero carries the flight's drawn level error (stream imu.level). Format 80. A flight without an
+        ///    accelerometer, or whose switch is never on and whose failsafe never lands, steps as it did before, bit for bit.
         /// </summary>
-        public const int ModelVersion = 142;
+        public const int ModelVersion = 143;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1469,8 +1483,13 @@ namespace Fpv450.Sim.Log
         /// heat and dirt (1.6b), then the arms in their plane, the gyro's peak and the arms broken (1.6, the losses), then the
         /// controller's last loop's P, D and feedforward terms (w26-pid-wobble 1.2), then the packs' pairs and temperatures
         /// (w26-air-and-battery 1.2), then each rotor's third blade's strikes, rest loads and deflections (w27-pilot-flight 1.3d), then
-        /// the ESCs' modes (w27-pilot-flight 1.6a), then their clocks (1.9e), then the rotors' grooves (1.6d).</summary>
-        public const int StepSize = 4000, EventSize = 72, EndSize = 96;
+        /// the ESCs' modes (w27-pilot-flight 1.6a), then their clocks (1.9e), then the rotors' grooves (1.6d), then the accelerometer, the
+        /// attitude estimate and ANGLE (angle-mode).</summary>
+        public const int StepSize = 4344, EventSize = 72, EndSize = 96;
+
+        /// <summary>The record before the accelerometer (models 131's to 142's, format 79: through the grooves), over which a flight in acro
+        /// keeps its bits with an accelerometer and without, and a format-79 log's whole record.</summary>
+        public const int Model131StepSize = 4000;
 
         /// <summary>The record before the grooves (models 129's and 130's, format 78: through the ESCs' clocks), over which a flight without
         /// them (ContactSpec.Groove off, or no turning disc in soil) keeps model 130's bits, and a format-78 log's whole record.</summary>
@@ -1555,8 +1574,10 @@ namespace Fpv450.Sim.Log
             "RelaxLpf", "DMinRange1", "DMinRange", "DMinLpf1", "DMinLpf", "YawP", "BoostLpf", "AntiGravity1", "AntiGravity",
             "ThrottlePrev", "TpaFactor", "MotorMixRange", "Flags", "GyroFiltered", "DtermGyro", "DynNotch1", "DynNotch2",
             "DynNotch3", "DynNotch4", "DynNotch5", "DynLpfThrottle", "DynLpfLoops", "SagVolts", "Cells",
+            "AccelRaw", "Accel1", "Accel", "GyroImu", "Estimate", "EstimateRoll", "EstimatePitch", "EstimateAt", "EstimateUntil", "EstimatePhase",
+            "LevelFf1", "LevelFf2", "LevelFf", "LevelRate1", "LevelRate2", "LevelRate", "AngleTarget", "AngleYaw",
         };
-        public static readonly string[] StickFieldsLogged = { "HostUs", "Roll", "Pitch", "Yaw", "Throttle", "Arm", "Failsafe" };
+        public static readonly string[] StickFieldsLogged = { "HostUs", "Roll", "Pitch", "Yaw", "Throttle", "Arm", "Failsafe", "Angle" };
         public static readonly string[] TraceFieldsLogged =
             {
                 "RotorCommand", "PackVolts0", "PackVolts1", "PackAmps0", "PackAmps1", "NetForce", "NetMoment", "AeroForce", "AeroMoment",
@@ -1581,6 +1602,7 @@ namespace Fpv450.Sim.Log
         static readonly string[] CornerNames = { "rear_right", "front_right", "rear_left", "front_left" };
 
         public static readonly LogField[] StepFields = BuildStepFields(StepSize);
+        public static readonly LogField[] Format79StepFields = BuildStepFields(Model131StepSize);
         public static readonly LogField[] Format78StepFields = BuildStepFields(Model129StepSize);
         public static readonly LogField[] Format77StepFields = BuildStepFields(Model127StepSize);
         public static readonly LogField[] Format76StepFields = BuildStepFields(Model126StepSize);
@@ -1606,7 +1628,7 @@ namespace Fpv450.Sim.Log
         // The step record's fields, through size: format 73's record (Model112StepSize bytes, without the loop's terms), format 74's
         // (Model123StepSize, without the packs' cells), format 75's (Model124StepSize, without the third blade), format 76's
         // (Model126StepSize, without the ESCs' modes), format 77's (Model127StepSize, without their clocks), format 78's
-        // (Model129StepSize, without the grooves) or this format's (StepSize).
+        // (Model129StepSize, without the grooves), format 79's (Model131StepSize, without the accelerometer and ANGLE) or this format's (StepSize).
         static LogField[] BuildStepFields(int size)
         {
             var b = new Layout();
@@ -1634,7 +1656,7 @@ namespace Fpv450.Sim.Log
             b.Add("pack_amps1", "A", LogFieldType.F64);
             b.Vec("net_force", "N, world, weight included");
             b.Vec("net_moment", "N.m, body, about the CoM");
-            b.Add("flags", "bit 0 armed, bit 1 stick.arm, bit 2 crashed, bit 3 stick.failsafe", LogFieldType.U8);
+            b.Add("flags", "bit 0 armed, bit 1 stick.arm, bit 2 crashed, bit 3 stick.failsafe" + (size == StepSize ? ", bit 4 stick.angle" : ""), LogFieldType.U8);
             b.Add("reserved", "zero", LogFieldType.Pad, 7);
             // The flight controller's state (FcState), roll, pitch and yaw in the pilot's directions.
             b.Axes("fc.rc_command", "us from the stick centre after the deadband");
@@ -1809,6 +1831,30 @@ namespace Fpv450.Sim.Log
             // The grooves (w27-pilot-flight 1.6d): zero without them.
             b.Corners("groove_depth", "m, the floor of the rotor's groove in soil past the face, along the disc; 0 before its first");
             b.Corners("groove_strength", "the groove's soil's cohesion over the table's (soil.cohesion); 0 before its first");
+            if (size == Model131StepSize) return b.Done(Model131StepSize);
+            // The accelerometer, the attitude estimate and ANGLE (angle-mode): zero without an accelerometer.
+            b.Vec("accel_raw", "g, body, the accelerometer's last sample before its low-pass");
+            b.Vec("accel_1", "g, body, its PT2's first stage");
+            b.Vec("accel", "g, body, its PT2's output: the reading the estimate takes");
+            b.Axes("fc.gyro_imu", "deg/s, the filtered gyro through the estimate's 200 Hz low-pass");
+            b.Add("estimate.x", "the estimated attitude, body to world; its heading is the gyro's", LogFieldType.F64);
+            b.Add("estimate.y", "body to world", LogFieldType.F64);
+            b.Add("estimate.z", "body to world", LogFieldType.F64);
+            b.Add("estimate.w", "body to world", LogFieldType.F64);
+            b.Add("estimate.roll", "deg, right, in steps of 0.1", LogFieldType.F64);
+            b.Add("estimate.pitch", "deg, nose down, in steps of 0.1", LogFieldType.F64);
+            b.Add("estimate.at", "the step it last ran at", LogFieldType.F64);
+            b.Add("estimate.until", "the step its gain's quiet or fast time ends at", LogFieldType.F64);
+            b.Add("estimate.phase", "its gain: 0 disarmed (x 10), 1 armed (x 1), 2 quiet after a disarm (x 1), 3 fast after it (x 100)", LogFieldType.U8);
+            b.Add("estimate.reserved", "zero", LogFieldType.Pad, 7);
+            b.Axes("fc.level_ff_1", "deg/s, ANGLE's angle feedforward's PT3, stage 1; yaw zero");
+            b.Axes("fc.level_ff_2", "deg/s, stage 2");
+            b.Axes("fc.level_ff", "deg/s, its output");
+            b.Axes("fc.level_rate_1", "deg/s, ANGLE's level loop's demand through its 50 Hz PT3, stage 1; yaw zero");
+            b.Axes("fc.level_rate_2", "deg/s, stage 2");
+            b.Axes("fc.level_rate", "deg/s, its output: roll's and pitch's setpoint in ANGLE");
+            b.Axes("fc.angle_target", "deg, the angles the stick asks in ANGLE; yaw zero");
+            b.Add("fc.angle_yaw", "deg/s, the yaw setpoint before the earth reference in ANGLE", LogFieldType.F64);
             return b.Done(StepSize);
         }
 
@@ -1910,7 +1956,7 @@ namespace Fpv450.Sim.Log
             w.F64(t.PackAmps1);
             w.V3(t.NetForce);
             w.V3(t.NetMoment);
-            w.U8((byte)((s.Armed ? 1 : 0) | (k.Arm ? 2 : 0) | (s.Crashed ? 4 : 0) | (k.Failsafe ? 8 : 0)));
+            w.U8((byte)((s.Armed ? 1 : 0) | (k.Arm ? 2 : 0) | (s.Crashed ? 4 : 0) | (k.Failsafe ? 8 : 0) | (k.Angle ? 16 : 0)));
             w.Zero(7);
             ref readonly FcState f = ref s.Fc;
             w.A3(f.RcCommand);
@@ -2053,6 +2099,28 @@ namespace Fpv450.Sim.Log
             for (int c = 0; c < 4; c++) w.U16((ushort)(t.EscWait >> (16 * c)));
             w.C4(t.GrooveDepth);
             w.C4(t.GrooveStrength);
+            w.V3(f.AccelRaw);
+            w.V3(f.Accel1);
+            w.V3(f.Accel);
+            w.A3(f.GyroImu);
+            w.F64(f.Estimate.X);
+            w.F64(f.Estimate.Y);
+            w.F64(f.Estimate.Z);
+            w.F64(f.Estimate.W);
+            w.F64(f.EstimateRoll);
+            w.F64(f.EstimatePitch);
+            w.F64(f.EstimateAt);
+            w.F64(f.EstimateUntil);
+            w.U8(f.EstimatePhase);
+            w.Zero(7);
+            w.A3(f.LevelFf1);
+            w.A3(f.LevelFf2);
+            w.A3(f.LevelFf);
+            w.A3(f.LevelRate1);
+            w.A3(f.LevelRate2);
+            w.A3(f.LevelRate);
+            w.A3(f.AngleTarget);
+            w.F64(f.AngleYaw);
         }
 
         static void EncodeStrike(ref Writer w, in BladeStrike x)
@@ -2080,11 +2148,11 @@ namespace Fpv450.Sim.Log
             return x;
         }
 
-        /// <summary>A step record of StepSize bytes, a format-78 one of Model129StepSize (its grooves stay zero), a format-77 one of Model127StepSize (its ESCs' clocks stay zero too), a format-76 one of Model126StepSize (their modes too), a format-75 one of Model124StepSize (its third blade stays zero too), a format-74 one of
+        /// <summary>A step record of StepSize bytes, a format-79 one of Model131StepSize (its accelerometer and ANGLE stay zero), a format-78 one of Model129StepSize (its grooves stay zero), a format-77 one of Model127StepSize (its ESCs' clocks stay zero too), a format-76 one of Model126StepSize (their modes too), a format-75 one of Model124StepSize (its third blade stays zero too), a format-74 one of
         /// Model123StepSize (its packs' cells stay zero too), or a format-73, 72 or 69 one of Model112StepSize (its loop's terms too).</summary>
         public static void DecodeStep(ReadOnlySpan<byte> src, out FlightState s, out StickSample k, out StepTrace t)
         {
-            int size = src.Length >= StepSize ? StepSize : src.Length >= Model129StepSize ? Model129StepSize : src.Length >= Model127StepSize ? Model127StepSize : src.Length >= Model126StepSize ? Model126StepSize : src.Length >= Model124StepSize ? Model124StepSize
+            int size = src.Length >= StepSize ? StepSize : src.Length >= Model131StepSize ? Model131StepSize : src.Length >= Model129StepSize ? Model129StepSize : src.Length >= Model127StepSize ? Model127StepSize : src.Length >= Model126StepSize ? Model126StepSize : src.Length >= Model124StepSize ? Model124StepSize
                 : src.Length >= Model123StepSize ? Model123StepSize : Model112StepSize;
             var r = new Reader(src.Slice(0, size));
             s = default;
@@ -2116,6 +2184,7 @@ namespace Fpv450.Sim.Log
             k.Arm = (flags & 2) != 0;
             s.Crashed = (flags & 4) != 0;
             k.Failsafe = (flags & 8) != 0;
+            k.Angle = (flags & 16) != 0;
             r.Skip(7);
             ref FcState f = ref s.Fc;
             f.RcCommand = r.A3();
@@ -2264,6 +2333,26 @@ namespace Fpv450.Sim.Log
             if (size == Model129StepSize) return;
             t.GrooveDepth = r.C4();
             t.GrooveStrength = r.C4();
+            if (size == Model131StepSize) return;
+            f.AccelRaw = r.V3();
+            f.Accel1 = r.V3();
+            f.Accel = r.V3();
+            f.GyroImu = r.A3();
+            f.Estimate = new Quat(r.F64(), r.F64(), r.F64(), r.F64());
+            f.EstimateRoll = r.F64();
+            f.EstimatePitch = r.F64();
+            f.EstimateAt = r.F64();
+            f.EstimateUntil = r.F64();
+            f.EstimatePhase = r.U8();
+            r.Skip(7);
+            f.LevelFf1 = r.A3();
+            f.LevelFf2 = r.A3();
+            f.LevelFf = r.A3();
+            f.LevelRate1 = r.A3();
+            f.LevelRate2 = r.A3();
+            f.LevelRate = r.A3();
+            f.AngleTarget = r.A3();
+            f.AngleYaw = r.F64();
         }
 
         /// <summary>The stick sample of a step record, without decoding the rest.</summary>
@@ -2278,6 +2367,7 @@ namespace Fpv450.Sim.Log
             k.Throttle = r.F64();
             k.Arm = (src[FlagsAt] & 2) != 0;
             k.Failsafe = (src[FlagsAt] & 8) != 0;
+            k.Angle = (src[FlagsAt] & 16) != 0;
         }
 
         /// <summary>The step a step record holds.</summary>

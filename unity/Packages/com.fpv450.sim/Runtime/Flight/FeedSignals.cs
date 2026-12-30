@@ -141,5 +141,9 @@ namespace Fpv450.Sim.Flight
         /// <summary>The stick sample in force at this step, as the flight flew it (the OSD's stick overlay and throttle
         /// element, D-078, D-080: the app's, not a feed signal); Neutral before the first step.</summary>
         public Control.StickSample Sticks;
+
+        /// <summary>The controller flies ANGLE at this step (angle-mode 1.2, the OSD's flight mode: the app's, not a feed signal), and
+        /// whether its failsafe's landing alone holds it there, its switch off. Never on without an accelerometer.</summary>
+        public bool Angle, AngleForced;
     }
 }

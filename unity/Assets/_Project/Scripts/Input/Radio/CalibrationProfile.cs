@@ -43,12 +43,45 @@ namespace Fpv450.Input.Radio
         public ArmCalibration Clone() => (ArmCalibration)MemberwiseClone();
 
         /// <summary>Where the radio sends it, as Calibrate shows it: "channel 6", "button 3" or "no switch".</summary>
-        public string Where => Control == ArmControl.Axis ? "channel " + (Index + 1) : Control == ArmControl.Button ? "button " + (Index + 1) : "no switch";
+        public string Where => Place(Control, Index);
+
+        internal static string Place(ArmControl control, int index) =>
+            control == ArmControl.Axis ? "channel " + (index + 1) : control == ArmControl.Button ? "button " + (index + 1) : "no switch";
+    }
+
+    /// <summary>
+    /// A switch read as a window (the ANGLE switch, CalibrationProfile.Angle, D-196): on while its value is from Low to
+    /// High, so the middle of a three-position switch can be on with both its ends off. An axis's value is its raw one, a
+    /// button's 1 pressed and 0 released.
+    /// </summary>
+    public sealed class SwitchWindow
+    {
+        public ArmControl Control;
+
+        /// <summary>The axis or the button (bit) index.</summary>
+        public int Index;
+
+        public int Low, High;
+
+        public SwitchWindow Clone() => (SwitchWindow)MemberwiseClone();
+
+        /// <summary>Where the radio sends it, as ArmCalibration.Where.</summary>
+        public string Where => ArmCalibration.Place(Control, Index);
+
+        /// <summary>The switch in this report; off with no switch, or on an axis the report lacks.</summary>
+        public bool On(RadioReport report)
+        {
+            int value;
+            if (Control == ArmControl.Axis && Index >= 0 && Index < report.Axes.Length) value = report.Axes[Index];
+            else if (Control == ArmControl.Button && Index >= 0 && Index < 64) value = (int)((report.Buttons >> Index) & 1);
+            else return false;
+            return value >= Low && value <= High;
+        }
     }
 
     /// <summary>
     /// A named calibration profile (INP-02): for each stick, the axis, reversal, endpoints, centre and deadband, the arm
-    /// switch, and the restart switch. CalibrationStore keeps profiles as JSON in the user's profile folder.
+    /// switch, the restart switch and the ANGLE switch. CalibrationStore keeps profiles as JSON in the user's profile folder.
     /// </summary>
     public sealed class CalibrationProfile
     {
@@ -60,6 +93,9 @@ namespace Fpv450.Input.Radio
         /// <summary>The restart switch (the pilot, 2026-11-25): a flip restarts the flight as R does (SwitchFlip). None
         /// until the pilot chooses one in Calibrate (SwitchChoice).</summary>
         public ArmCalibration Restart = new ArmCalibration();
+
+        /// <summary>The ANGLE switch (D-196). None until the pilot binds one in Calibrate (AngleChoice).</summary>
+        public SwitchWindow Angle = new SwitchWindow();
 
         /// <summary>The stick channels in report order, Betaflight's letters: "AETR", "TAER" or any other.</summary>
         public string Order
@@ -77,7 +113,7 @@ namespace Fpv450.Input.Radio
         {
             Name = Name, Device = Device,
             Roll = Roll.Clone(), Pitch = Pitch.Clone(), Yaw = Yaw.Clone(), Throttle = Throttle.Clone(),
-            Arm = Arm.Clone(), Restart = Restart.Clone(),
+            Arm = Arm.Clone(), Restart = Restart.Clone(), Angle = Angle.Clone(),
         };
     }
 
@@ -85,6 +121,7 @@ namespace Fpv450.Input.Radio
     /// The calibrated map (in place of RawStickMap once the pilot has a profile): roll, pitch and yaw −1 to +1 from
     /// the centre to each endpoint, piecewise, so an off-centre rest still reads 0 and each end reads ±1; inside the
     /// deadband 0, outside it linear to the ends, so there is no step. The throttle is 0 to 1 between its endpoints.
+    /// The ANGLE switch is on while its window holds the report's value (SwitchWindow.On), with no latch.
     /// The core's controller still applies Betaflight's own deadband, rates and throttle curve (StickSample). It keeps
     /// a copy of the profile, so it never changes in use, and allocates nothing.
     /// </summary>
@@ -103,6 +140,7 @@ namespace Fpv450.Input.Radio
             s.Yaw = Centred(report, _p.Yaw);
             s.Throttle = Throttle(report, _p.Throttle);
             s.Arm = Armed(report, _p.Arm);
+            s.Angle = _p.Angle.On(report);
         }
 
         /// <summary>−1 to +1 (+1 right, forward); 0 for an axis the report lacks.</summary>

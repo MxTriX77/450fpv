@@ -972,13 +972,14 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        // A log of model 141 read by this build: the same header with the number set back and the contacts entry's last two bytes cut. It is that
+        // A log of model 141 read by this build: the same header before ANGLE, with the number set back and the contacts entry's last two bytes cut. It is that
         // model's own to the byte (its pin, golden powered), and reads both switches off.
         [Test]
         public void AModel141HeaderReadsBothOff()
         {
             Log.LogHeader header = LogHeaderPinTests.Header("golden powered");
             header.ModelVersion = 141;
+            LogHeaderPinTests.BeforeAngle(header);
             byte[] now = header.Encode();
             var old = new List<byte>(now.Take(Log.LogHeader.PrologueSize));
             for (int at = Log.LogHeader.PrologueSize; at < now.Length;)
