@@ -1539,3 +1539,12 @@ From the unit that builds the ESC's start from the sources (`w27-pilot-flight` 1
 - **The upturned case restated** as two lies on the measured blade. Flat: at 0.6 and below for two minutes no coil shorts; at 0.8 and at full throttle a motor fails inside the window the hand gives, sooner at full. Tipped, on the flown rule set: the same over seeds, as a count with its bound. The known-wrongs are the three old laws set back, and 0.21 in the tipped lie.
 - **Named at the gate, not asked:** what the upturned drone does on this ESC; the arming time; and that "one after another" is weak with the throttle held, because after the first failure the ESCs give the other rotors up, so what a pilot who works the throttle gets is flown and reported.
 - **Named and not built:** as in D-194 (the ESC board's own heat, a held blade's give, the demag path, the soil's fling), and the drone without its cargo, whose lie is not flown.
+
+## D-196 ANGLE mode is added beside acro, after the current physics round · Accepted
+The pilot, 2026-12-30: "you must finish the physics runs, then the next scope is adding the ANGLE capability." It widens the flight modes from acro only; acro stays the default, and a flight that never switches to ANGLE flies as before, bit for bit. **Change:** `angle-mode`.
+- **At the switch the drone climbs:** "the moment you switch to angle the throttle makes the quad go up - this is obvious because more torque goes vertically." The climb falls out of the thrust turning upright, with nothing added for it.
+- **The cargo's imbalance is felt at that moment:** "even if the drone is calibrated it may sometimes haul the drone to some direction (usually it's light, but sometimes it may be a bit more tangible), so the pilot needs to control this with the right stick. but 70% of times it's balanced." It is a named physical parameter, drawn per flight from its own seeded stream and logged; never a force or noise put on the pose. About 70 % of flights are balanced, the rest pull lightly, a few more tangibly.
+- **It must be smooth:** "the physics must apply smoothly". The switch adds no step of its own to what the real flight controller does.
+- **The binding:** "there should be a binding in the settings, and the app should detect automatically which AUX was used to bind that TX controller for angle." The pilot flips the switch and the app finds its channel and its positions.
+- **The OSD** says "ANGL" while the mode is on.
+- **Order:** the plan is written alongside the physics; the flight code starts after the golden re-record.
