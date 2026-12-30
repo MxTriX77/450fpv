@@ -26,7 +26,7 @@ namespace Fpv450.Sim.Flight
         public const int MidpointPasses = 3;
 
         /// <summary>
-        /// Newton's passes for the midpoint momentum of a body that spins fast (w27-pilot-flight 1.14, a loose leg tube: 685 times easier to turn
+        /// Newton's passes for the midpoint momentum of a body that spins fast (w27-pilot-flight 1.14, a loose leg tube: 989 times easier to turn
         /// about its axis than across it, it rolls at 333 rad/s for each m/s). The passes above close in by ½·dt·|ω| each: at 4,000 rad/s and
         /// 250 µs they leave 6 % of a sub-step's turn, at 8,000 all of it, and fed a tube energy out of its own spin. For a body symmetric about
         /// its spin one of Newton's passes is exact (derived); 4 leave a tube with its T-joint and skid at rounding (numerical).

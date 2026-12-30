@@ -177,6 +177,10 @@ namespace Fpv450.Sim.Contact
         public bool Active(int slot) => _active[slot];
         public bool AtRest(int slot) => _asleep[slot];
 
+        /// <summary>The pieces the last guard put to rest where they were, their state no longer finite (w27-pilot-flight 1.14): a physics bug
+        /// each time, 0 in every flight surveyed.</summary>
+        public int Stopped { get; private set; }
+
         /// <summary>A piece's parts (LegChange's mask) and its state (its frame the drone's body frame as it left).</summary>
         public int PartsOf(int slot) => _parts[slot];
         public ref readonly FlightState State(int slot) => ref _state[slot];
@@ -402,6 +406,14 @@ namespace Fpv450.Sim.Contact
                     _contacts[slot].Forces(ref s, body, ref force, ref moment, ref _trace, _scratch);
                     FlightState was = s;
                     RigidBody.Step(ref s, in body, FlightCore.Gravity + force * body.InverseMass, moment, FlightCore.Dt / SubSteps, _contacts[slot].Loose);
+                    if (_contacts[slot].Loose && !Finite(s))
+                    {
+                        s = was;
+                        s.Velocity = s.BodyRate = default;
+                        _asleep[slot] = true;
+                        Stopped++;
+                        break;
+                    }
                     _contacts[slot].Sense(was, ref s, _scratch);
                 }
                 s.Step = step + 1;
@@ -410,6 +422,14 @@ namespace Fpv450.Sim.Contact
                 _still[slot] = still ? _still[slot] + 1 : 0;
                 if (_still[slot] >= _legs.RestSteps) _asleep[slot] = true;
             }
+        }
+
+        // x − x is 0 for a finite x alone; the attitude is made of the turn, so it is finite with it.
+        static bool Finite(in FlightState s)
+        {
+            Double3 x = s.Position + s.Velocity + s.BodyRate;
+            double all = x.X + x.Y + x.Z + s.Attitude.W;
+            return all - all == 0;
         }
 
         // The ground under a point for the wind's profile there (w7-farmland-wind 1.1, as the core's): SampleGround's height,
