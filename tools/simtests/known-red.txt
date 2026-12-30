@@ -91,8 +91,8 @@ Fpv450.Sim.Tests.StemWashTests.ByDefaultTheStemFlightsAreModel97sAndTheWashChang
 # the frame onto the ground: 2,586 steps in contact for the 10,000 expected (14,295 with ContactSpec.StrikeReach off). Its steps allocate 0 B;
 # 56 of its 162 makes are past a carry, over the one in a hundred steps the first test allows. Owner: the contacts, a lodged pose that
 # does not hang on how the drone flew there.
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheMakesAreNotTheCarrys
-Fpv450.Sim.Tests.RuinContactTests.LodgedInTheWindowFrameTheStepsAllocateNothing
+# Off the list again by w27-pilot-flight 1.9i: the timber held fl's blade and its rotor's shaft is free, so the strike no longer throws the
+# drone off the frame: 14,295 steps in contact, 0 B, 3 of 118 makes past a carry. The owner's point above stands.
 Fpv450.Sim.Tests.RuinContactTests.TheWindowFramesBoxesFitTheBuffer
 Fpv450.Sim.Tests.RestTests.ARestingPropBearsLoad
 Fpv450.Sim.Tests.LegReplayTests.ReplayThroughABrokenAndADetachedLeg
