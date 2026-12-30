@@ -1983,6 +1983,10 @@ namespace Fpv450.Tests.Session
         // and 9 of them; the whole case holds on seeds 8, 9 and 15 on 119 and on 3, 8 and 9 on 120. On seed 15 the rear left now
         // cracks and keeps 0.1° on the kerb, all four on. On seed 8 the front left cracks its clamp and keeps 6.7° of set (6.8° on
         // 119), the rear right cracks and keeps 0.0°, and the front right comes off on the ground.
+        // Since w27-pilot-flight 1.13 the kerb is 120 mm deep along the carry, 30 before. The foot (3 mm) slid off the 30 mm one's edge 12 ms after it
+        // touched, and the latched plane went on pressing it, 7 mm, until it was 14 mm beside the kerb: on 12 of seeds 1–20 it was that press
+        // which pulled the leg out. Let go at the edge it only cracks. On a kerb the foot stays on the legs meet the same loads as before, on the
+        // plane's latch and on the face's alike, and the case holds on seeds 3, 8, 9, 15 and 22 of 1–30.
         [Test]
         public void TheSummaryNamesTheDamage()
         {
@@ -2001,7 +2005,7 @@ namespace Fpv450.Tests.Session
                     to = new Double3(to.X, 0, to.Z) * (1 / Math.Sqrt(to.X * to.X + to.Z * to.Z));
                     s.StartPosition = s.StartPosition + new Double3(0, kerb + 0.002, 0);
                     s.StartVelocity = new Double3(0, -drop, 0) + to * across;
-                    ShapeGeometry box = Box(new Double3(s.StartPosition.X + foot.X, kerb / 2, s.StartPosition.Z + foot.Z), new Double3(0.05, kerb / 2, 0.015),
+                    ShapeGeometry box = Box(new Double3(s.StartPosition.X + foot.X, kerb / 2, s.StartPosition.Z + foot.Z), new Double3(0.05, kerb / 2, 0.06),
                         s.World.Query.MaterialId("steel"));
                     s.RuntimeObjects = new List<RuntimeObject>(s.RuntimeObjects) { new RuntimeObject("kerb", new[] { box }) }.ToArray();
                 };
