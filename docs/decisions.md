@@ -1557,3 +1557,9 @@ Refines D-196 after `angle-mode`'s plan and its independent review.
 - **The steady pull** the pilot holds with the right stick is the board's calibrated level against the rotors' axis, drawn per flight (stream `imu.level`: 70 % to 0.4°, 25 % to 1.2°, 5 % to 2.5°) as the accelerometer's zero. Acro never reads it. The sizes are assumed and are judged at the gate.
 - **Its direction** is independent of the load, unless the pilot takes the level with the cargo on (`docs/pilot-questions.md`); then it follows the heavy side.
 - **"Bit for bit"** holds for every flight that never switches ANGLE on, DROP failsafes included. The one exception is an AUTO-LAND failsafe's landing, which levels as Betaflight's stage 2 does.
+
+## D-198 A build to fly comes first: ANGLE starts now, the deep tests and the re-record come later · Accepted
+The pilot, 2026-12-30: "Let's not delve too deeply into the tests not to burn too much tokens, just wrap up what we can do on both physics and angle, something sustainable so I play and see agreeable results, we will do the deep final tests somewhen down the line." It replaces D-196's order (the flight code after the golden re-record).
+- **In the next build:** the held blade on its free shaft (landed, model 141), the contacts' edge release, broken leg pieces that leave with a believable energy, and ANGLE with its switch and its OSD word.
+- **Each lands on** focused tests, its switch off flying the line bit for bit, and a read of its diff. One full suite runs over the finished batch.
+- **Put off, not dropped:** the blade's breaking law (`w27-pilot-flight` 1.9h-2), the hub giving way to a wall (1.10d), the contacts' way out (1.13b), ANGLE's bench and its full review (`angle-mode` 1.5 and 4.1), the golden re-record (`w26-contact-step` 1.12) and the wide surveys. Until the re-record the known-red list stands as the measure of a clean suite.
