@@ -563,7 +563,7 @@ namespace Fpv450.Sim.Tests
         public struct Upturned
         {
             public double Throttle, Seconds, Tip;
-            public double[] FailAt, ShortAt, PackedAt, Amps, PeakWinding, Dirt, ShortestTip, StoppedAt, StopWinding, OutOfRun;
+            public double[] FailAt, ShortAt, PackedAt, Amps, PeakWinding, Dirt, ShortestTip, StoppedAt, StopWinding, OutOfRun, LostAt;
             public int[] Passes, InSoil, Bound, Tries, RunsLost;
             public string Resting;
             public int Tunnels;
@@ -645,7 +645,7 @@ namespace Fpv450.Sim.Tests
                 Airmode = core.Settings.airmode, PitchTip = pitchTip, Crashed = crashed,
                 Throttle = throttle, Seconds = seconds, Tip = tip, FailAt = Nan(), ShortAt = Nan(), PackedAt = Nan(), Amps = new double[4], PeakWinding = new double[4],
                 Dirt = new double[4], ShortestTip = new double[4], Passes = new int[4], InSoil = new int[4], Bound = new int[4],
-                StoppedAt = Nan(), StopWinding = Nan(), Tries = new int[4], RunsLost = new int[4], OutOfRun = new double[4],
+                StoppedAt = Nan(), LostAt = Nan(), StopWinding = Nan(), Tries = new int[4], RunsLost = new int[4], OutOfRun = new double[4],
             };
             int settle = crashed ? 0 : 2000;
             int steps = settle + (int)(seconds * 1000);
@@ -661,7 +661,11 @@ namespace Fpv450.Sim.Tests
                     int c = e.Index & 0xF, band = e.Index >> 4;
                     if (e.Kind == EventKind.EscLost && c < 4)
                     {
-                        if (band == (int)EscLoss.Run) r.RunsLost[c]++;
+                        if (band == (int)EscLoss.Run)
+                        {
+                            r.RunsLost[c]++;
+                            if (double.IsNaN(r.StoppedAt[c])) r.LostAt[c] = t; // the last before its ESC gives it up
+                        }
                         if (band == (int)EscLoss.Start) r.Tries[c]++;
                         if (band == (int)EscLoss.Stopped && double.IsNaN(r.StoppedAt[c]))
                         {
