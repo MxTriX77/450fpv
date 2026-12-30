@@ -542,9 +542,7 @@ namespace Fpv450.Sim.Tests
         // back (model 124's ESC without its firmware's rules, model 128's dirt that bound a turning rotor, model 130's soil without a
         // groove), fail two motors or more at 0.60 inside 30 s. And Bluejay 0.21, whose lost rotors take 0.76 s to come back for 0.30, rocks
         // the drone from side to side for its first half minute, cuts its blades back and lies there with its motors running light: at 0.80
-        // it fails a motor in fewer than half the flights. Each known-wrong flies its own model's held blade too, which pushed the drone through its
-        // free shaft (ContactSpec.FreeShaft off, w27-pilot-flight 1.9i). That push did the rocking: without it Bluejay 0.21 keeps its blades and fails
-        // a motor in 20 of the 24, so it is 139's two laws together that this case refuses, not the start alone.
+        // it fails a motor in fewer than half the flights.
         [Test]
         public void UpsideDownTippedOnItsPropsAMotorFailsByHeatOnlyAtHighThrottle()
         {
@@ -559,18 +557,13 @@ namespace Fpv450.Sim.Tests
             System.Threading.Tasks.Parallel.For(0, runs.Length + newer.Length + 1, i =>
             {
                 if (i < runs.Length) runs[i] = HeatScenarios.Upside(spec, flights[i].throttle, seconds: flights[i].seconds, seed: 0x450F + (ulong)flights[i].seed);
-                else if (i < runs.Length + newer.Length) newer[i - runs.Length] = HeatScenarios.Upside(spec, 0.8, seconds: 240, seed: 0x450F + (ulong)(i - runs.Length), edit: setup =>
-                {
-                    GoldenFlights.WithBluejay021(setup);
-                    setup.Contacts.FreeShaft = false;
-                });
+                else if (i < runs.Length + newer.Length) newer[i - runs.Length] = HeatScenarios.Upside(spec, 0.8, seconds: 240, seed: 0x450F + (ulong)(i - runs.Length), edit: GoldenFlights.WithBluejay021);
                 else
                     old = HeatScenarios.Upside(spec, 0.6, edit: setup =>
                     {
                         CrosswindScenario.UnprotectedEsc(setup.Propulsion);
                         setup.Contacts.GapDust = false;
                         setup.Contacts.Groove = false;
-                        setup.Contacts.FreeShaft = false;
                     });
             });
             var firsts = new double[levels.Length][];

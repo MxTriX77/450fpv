@@ -288,7 +288,7 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 - **THEN** no touch carves more than its blade's own solid under the face, and its push is under (p + ρ·u²)·h·d; and the pass that stops the rotor short of breaking the thin blade leaves the rest of its crush owed, as a sound blade's does. A cell counted whole asks 5 kN of a tip 1 nm deep, and a held break that owes nothing lets the blade go, which are the known-wrongs
 
 ### Requirement: A held blade pushes no harder than its free shaft can carry
-A blade that stands in the face that stopped its rotor SHALL keep its place there as the drone moves on, the rotor turning with it on its free shaft (`docs/reviews/w27-held-blade.md`). Along the blade's motion it SHALL push the drone only with what the rotor's momentum takes: its motor's drive, and what turns the rotor to the drone's speed there, within the face's crush. Along the shaft it SHALL push as the blade's own spring, wound by the drone's way and its climb up its pitch, until the face yields or the blade breaks at its flatwise strength; from a groove open to the face's side it SHALL only push out. Along its span it SHALL push by the friction of the two and the bent blade's lean. No moment about the shaft SHALL reach the drone. A rotor let go SHALL go on at what the face turned it at.
+A blade that stands in the face that stopped its rotor SHALL keep its place there as the drone moves on, the rotor turning with it on its free shaft (`docs/reviews/w27-held-blade.md`). Along the blade's motion it SHALL push the drone only with what the rotor's momentum takes: its motor's drive, and what turns the rotor to the drone's speed there, within the face's crush. Along the shaft it SHALL push as the blade's own spring, wound by the drone's way and its climb up its pitch, until the face yields or the blade breaks at its flatwise strength; from a groove open to the face's side it SHALL only push out. Along its span it SHALL push by the friction of the two, in soil at most the soil's shear strength over what presses it, and the bent blade's lean. No moment about the shaft SHALL reach the drone. A rotor let go SHALL go on at what the face turned it at.
 
 #### Scenario: A drone past a branch that holds a blade
 - **WHEN** a drone flies past a 30 mm timber branch 60 mm to either side of a hub at 3 and 10 m/s, the branch holding a blade, its motor cut or at the hover's duty
@@ -304,7 +304,11 @@ A blade that stands in the face that stopped its rotor SHALL keep its place ther
 
 #### Scenario: A held blade in soil
 - **WHEN** a rotor a soil has stopped 20 mm deep is drawn along it at 3 m/s and across it at 0.5 m/s
-- **THEN** its blade pushes no harder along its motion than its motor or the soil's crush on its front, and along its shaft than the soil's crush under its plan
+- **THEN** its blade pushes no harder along its motion than its motor or the soil's crush on its front, along its shaft than the soil's crush under its plan, and along its span than the soil's shear strength over both and the bent blade's lean
+
+#### Scenario: A held blade pressed flat into soil
+- **WHEN** a rotor stopped with its disc flat on dry crust is pressed down at 1 m/s
+- **THEN** its blade breaks at its root, at its flatwise strength at the middle of its load, 189 N by hand within 5 %. A blade that never breaks there is the known-wrong
 
 ### Requirement: A stopped blade bears along its span as a column
 The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).
@@ -373,7 +377,7 @@ A drone that a crash leaves on its back with its rotors turning under a held thr
 
 #### Scenario: Upside down, tipped on its props
 - **WHEN** the same drone lies tipped 24° onto its low props, its rotors turning under a throttle of 0.3, 0.45 and 0.6 held for 120 s and of 0.8 and 1.0 held for 240 s, on 8 seeds each and on 24 at 0.8, on Bluejay 0.19.2's start
-- **THEN** at 0.3 to 0.6 no motor fails in the first minute and one fails in at most one flight of eight after it; at 0.8 a motor fails by heat in 19 flights of 24 or more, the least count that a rate of one in two gives in under one set of a hundred, and at full throttle in three of four or more, none sooner than 21.5 s, the middle first failure at full throttle before the one at 0.8; and each rotor's time out of its run is printed. Model 139, on Bluejay 0.21 and with a held blade that pushed the drone through its free shaft, rocks it until its blades are cut back and fails a motor at 0.8 in fewer than half of the same 24 flights, and the three laws the case was first written on (the ESC without its firmware's rules, the dirt that bound a turning rotor, the soil without a groove), with that same held blade, fail two motors or more at 0.6 inside 30 s: each is a known-wrong
+- **THEN** at 0.3 to 0.6 no motor fails in the first minute and one fails in at most one flight of eight after it; at 0.8 a motor fails by heat in 19 flights of 24 or more, the least count that a rate of one in two gives in under one set of a hundred, and at full throttle in three of four or more, none sooner than 21.5 s, the middle first failure at full throttle before the one at 0.8; and each rotor's time out of its run is printed. Bluejay 0.21 rocks the drone until its blades are cut back and fails a motor at 0.8 in fewer than half of the same 24 flights, and the three laws the case was first written on (the ESC without its firmware's rules, the dirt that bound a turning rotor, the soil without a groove) fail two motors or more at 0.6 inside 30 s: each is a known-wrong
 
 #### Scenario: Armed from rest on its back
 - **WHEN** the same drone lies fallen on its back at rest and is armed with the throttle left down for 30 s

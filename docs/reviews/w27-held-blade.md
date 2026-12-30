@@ -3,7 +3,7 @@
 A blade that stops its rotor in wood or soil stays standing in what it carved. The drone flies on. The line (`PropStrikes.Grind`, its plough) held that blade still **on the drone**: each step the face pushed the drone's own mass along the blade's motion and along the shaft, up to what stops it, and only the face's crush was a limit. But the rotor turns freely on its shaft. Along its motion the face cannot stop the drone, only turn the rotor.
 
 - **The hand numbers:** `python tools/flightbench/handcalc/w27_held_blade.py`. Standard library, no sim code.
-- **The switch:** `ContactSpec.FreeShaft`, in the header's entry 62. Off, the line's bit for bit.
+- **The switch:** `ContactSpec.FreeShaft`, in the header's entry 62. Off, model 140's bit for bit.
 - **Labels:** *measured*, *published*, *derived* (worked here), *assumed*.
 
 ## Verdicts
@@ -48,10 +48,10 @@ The blade takes 449–627 N edgewise there: this never breaks it.
 - **The blade keeps its place in the face.** The stop marks the point of wood under the blade's line, and each step the rotor's angle is that point's azimuth from where the hub now is. It goes on only by what its motor pays. A stop is put at the face's real near side (`Arc`).
 - **Along the motion.** The blade meets the face at the motor's spin-up plus what the rotor lacks of the turn the drone's way asks. The face stops that in the step, within its crush p·h·L (or what the motor gave, the line's rule). The drone gets J times it over r; the wood gets its energy, which is what carves.
 - **Along the shaft.** The hub's way winds the blade by β, its climb up its own pitch too; the push is K_β·β/r. The face yields at p·b·L. A blade skimming a face laid flat on its disc is in an open groove, which only pushes out.
-- **Along the span.** Friction, and β of the shaft's push, since the face stands square to a bent blade. With that lean the spring gives back what the drone wound into it.
-- **No moment about the shaft** reaches the drone. The load is held, so the blade is judged on its whole arm at the static strength.
+- **Along the span.** Friction, in soil at most the soil's shear strength c over what presses it, (b + h)·L (*derived*: its crush is c·N_c, φ = 0), and β of the shaft's push, since the face stands square to a bent blade. With that lean the spring gives back what the drone wound into it.
+- **No moment about the shaft** reaches the drone. The load is held, so the blade is judged on its whole arm at the static strength, from its load's middle in the face inward: one that lies in soil from its root out breaks at the root (190 N flat on dry crust, 189 by hand with that blade's own strength, 180 nominal). Judged from where the face begins, it never broke.
 - **Let go** when neither its line nor an edge of it touches the face any more, or it is through, or it breaks: the rotor goes on at what it turned at.
-- **One jam a stay** on any face, as in soil since 1.9d. A log matter: the events and speeds of the blows do not change (`ADrivenRotorAFaceStopsIsJammedOnce`).
+- **One jam a stay** on any face, as in soil since 1.9d. A log matter: the events and speeds of the blows do not change (`ADrivenRotorAFaceStopsIsJammedOnce`). The count of what is a run had two slips since 1.9d, found on model 140: it went on through a rest, and through a hold, so a rotor could be logged jammed twice in one stay (`WhatARotorTurnedBeforeARestIsNoRun`, `AHeldRotorHasNotRun`).
 
 **The kill test** (`TheDroneGetsWhatTheRotorAndTheWoodExchange`): a free drone past a branch, either side of its hub, at 3 and 10 m/s, its motor cut and at the hover's duty. The moment about the shaft is under 10⁻¹², the push along the motion is the rotor's lost momentum over r to 10⁻¹² N·s, and what drone and rotor lose is what the wood, the slide and the spring took, within 7 % (the step's own ½·K_β·Δβ², largest at 10 m/s). The known-wrong leaves 0.5 N·s a step that no rotor paid.
 
@@ -63,36 +63,37 @@ The blade takes 449–627 N edgewise there: this never breaks it.
 
 ## 3. Before and after
 
-Model 139 against this law, the same build with the switch off (which is model 139's bit for bit) or model 139's own.
+Model 140 against this law: the same build with the switch off, which is model 140's bit for bit, or model 140's own.
 
 | | Before | After | Why |
 |---|---|---|---|
-| **A 30 mm branch**, flights flying on of 40 at 3 / 6 / 10 m/s (`fb --strike-rates 40`) | 1 / 14 / 8 | 0 / 2 / 0 | it goes by the branch, below, but the branch stops both left rotors, for 98 / 46 / 27 ms each hold. By hand one corner's lost thrust rolls it at some 40 rad/s², and a restart takes 0.3–0.5 s |
+| **A 30 mm branch**, flights flying on of 40 at 3 / 6 / 10 m/s (`fb --strike-rates 40`) | 30 / 15 / 9 | 37 / 17 / 7 | it goes by the branch, below. The branch still stops both left rotors |
 | its speed 0.1 s after the touch, m/s | 0.96 / 3.22 / 8.54 | 2.76 / 5.70 / 9.37 | nothing but motor and friction holds it |
-| flights whose motor meets the branch | 36 / 24 / 26 | 0 / 0 / 0 | the false push swung the drone into it |
-| flights with a blade broken | 40 / 40 / 40 | 35 / 40 / 40 | the held blade bends |
-| the most one held blade pushed in a step, in the disc's plane | 1,207 N | 312 N | none of it along the motion (3 N): a blade wound to 228 N at 70 mm, near its break, leans and rubs |
-| **Dry crust, a 20° descent**, flying on | 35 / 6 / 2 | 35 / 3 / 2 | a held blade bends where it broke and set its rotor free |
-| **Masonry wall, steel pole**, flying on | 0 / 0 / 0, 30 / 0 / 0 | 1 / 0 / 0, 30 / 0 / 0 | no blade is held in either: only what follows on the ground |
-| **360 grazes:** crash, tunnel | 57, 0 | 57, 0 | |
-| jams logged in soil, on a face | 475, 1,334 | 447, 277 | one a stay |
-| ESCs: runs lost, failed starts, stopped until a disarm | 594, 470, 141 | 583, 454, 141 | |
-| the most a held blade pushed | 982 N | 128 N | |
-| **100 hard hits:** crash, tunnel | 74, 7 | 70, 7 | the tunnels are the contacts' latch |
-| jams logged in soil, on a face; blades broken | 141, 2,328; 1,271 | 88, 580; 963 | |
-| ESCs: runs lost, failed starts, stopped until a disarm | 563, 157, 1 | 514, 194, 3 | |
-| the most a held blade pushed | 2,929 N | 739 N | timber against a blade's root (section 6) |
-| **A prop dug 20 mm into a soil**, its hub drawn on at 3 m/s: N·s a dig, dirt track / dry crust / meadow sod / tilled / crater spoil | 0.80 / 0.69 / 0.38 / 0.14 / 0.06 | 0.07 / 0.08 / 0.04 / 0.01 / 0.01 | no spin-up push on an unbent face; the blade goes out of the soil with it |
-| the most it pushed there | 41–59 N | 6–19 N | |
+| flights whose motor meets the branch | 36 / 25 / 26 | 0 / 1 / 0 | the false push swung the drone into it |
+| flights with a blade broken | 40 / 40 / 40 | 3 / 21 / 33 | the held blade bends |
+| the most one held blade pushed in a step, in the disc's plane | 1,207 N | 254 N | none of it along the motion: a blade bent near its break leans and rubs |
+| **Dry crust, a 20° descent**, flying on | 36 / 28 / 20 | **36 / 15 / 15** | **worse.** Most of the difference is the false push along the shaft: model 140 without it gives 36 / 19 / 19. How it kept the drone flying was not traced |
+| flights with a blade broken there | 1 / 20 / 19 | 1 / 30 / 30 | |
+| **Masonry wall, steel pole**, flying on | 0 / 0 / 0, 31 / 0 / 0 | the same | no blade is held in either |
+| **100 hard hits:** crash events, tunnels | 22, 2 | **33, 1** | **more, and it holds over 400 seeds** (78 and 125, on this law before its last two terms). Not fewer survivors: one drone in 100 ends upright without a crash under both. The first blade in the timber is held 7 ms and stays whole where it snapped, so the drone tumbles on another way: 20 of the 33 by the canister on the masonry, 18 of the 22 by a motor |
+| jams logged in soil, on a face; blades broken | 0, 7,603; 936 | 140, 556; 851 | one a stay |
+| ESCs: runs lost, failed starts, stopped until a disarm | 522, 311, 0 | 605, 260, 0 | |
+| the most a held blade pushed | 226 N | 57 N | |
+| **360 grazes:** crash events, tunnels | 43, 0 | 43, 0 | |
+| jams logged in soil, on a face; blades broken | 855, 4,097; 3,213 | 1,214, 305; 3,258 | |
+| ESCs: runs lost, failed starts, stopped until a disarm | 632, 337, 61 | 706, 332, 65 | |
+| the most a held blade pushed | 689 N | 65 N | |
+| **A prop dug 20 mm into a soil**, its hub drawn on at 3 m/s: N·s a dig, dirt track / dry crust / meadow sod / tilled / crater spoil | 0.80 / 0.69 / 0.38 / 0.14 / 0.06 | 0.07 / 0.07 / 0.04 / 0.01 / 0.01 | no spin-up push on an unbent face; the blade goes out of the soil with it |
+| the most it pushed there, 11 soils | 41–59 N | 5–16 N | |
 | `fb --damage 40`, `--blade-break` | | the same verdicts; the same bits | |
-| `fb --grind`, `--grind tip-in` | | the same counts in every cell; 2 fed runs move, by 0.1 A | a fed prop wades |
+| `fb --grind`, `--grind tip-in` | | the same counts in all 12 cells, 14 of 36 flights moving, all in soil; 2 fed runs of 24 move by 0.1 and 4 A | jams logged 6,645 and 273. The bench counts from the end of its arming, so a rotor stopped before that shows none |
 | `fb --golden` | | the same bits | no golden holds a blade |
 
-The jam logging alone moves nothing but the log: with this law and model 139's logging the 460 flights keep every crash, tunnel, break, held step and ESC count, and log 1,319 and 2,046 jams on a face for 277 and 580.
+The jam logging alone moves nothing but the log: on model 139, this law with the old logging kept every crash, tunnel, break, held step and ESC count of the 460 flights, and logged 1,319 and 2,046 jams on a face for 277 and 580.
 
-Three tests leave `known-red.txt`, each red again with only the switch off: the two of the window frame the drone lodges in (14,295 steps for 3,616; a strike on timber threw it off) and `SweepTests`' frame parts on E01's drops (none of 36 fails for one).
+Three tests leave `known-red.txt`, each red again on model 139 with only the switch off: the two of the window frame the drone lodges in (a strike on timber threw it off) and `SweepTests`' frame parts on E01's drops.
 
-Of the 116 flights hashed step by step, 65 move: every branch and three upturned drones, most hits, 5 of 8 grinds, no fed prop, no tipped landing.
+Of the 116 flights hashed step by step, 69 move: 51 of 60 strikes, 12 of 12 hits, 5 of 8 grinds, one of 4 upturned drones, no fed prop, no tipped landing.
 
 ## 4. The entry rule's four debts
 
@@ -117,8 +118,8 @@ Of the 116 flights hashed step by step, 65 move: every branch and three upturned
 | A rotor let go while turned backward starts from rest | at most 0.5 J at 10 m/s, 90 mm out |
 | The ESC reads the held rotor as stopped while the face turns it | up to 111 rad/s, 1.2 V of the bus's 23 |
 | In soil the motor's push is the line's, though the soil bears less | 7–22 N where it bears 1–12, for the few ms of a grind |
-| Friction in soil is μ_k on the face's push, as the wading blade's, not held to the soil's shear strength c | up to 3 times too much, under 16 N at 20 mm |
+| The wading blade's own rub (`Wade`, 1.9d) is still μ_k on its face's push, not held to c | up to 3 times too much; a suggestion, not this unit's |
 | A shape that leaves the disc's slab, ±4 mm along the shaft, lets the blade go, however bent | a level 30 mm branch after at most 34 mm, under 55 N of the 64 the blade takes |
 | A held rotor's other blades meet nothing | as 1.9d left it |
 | The held push does not load the shaft (`MotorShaft`) | at most 13 N·m at the hub, under the 14.7 it yields at |
-| At the blade's root the wood's crush is the only limit, nothing of the blade bending there | up to 740 N in one of 100 hard hits; the hub and the bell are what the wood meets (1.10d) |
+| At the blade's root the wood's crush is the only limit, nothing of the blade bending there | 740 N in one of model 139's 100 hard hits, 57 at most in model 140's; the hub and the bell are what the wood meets (1.10d) |
