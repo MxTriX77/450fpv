@@ -3259,7 +3259,14 @@ namespace Fpv450.Sim.Tests
         /// and ExitDepth off), so each kept audit stays bit for bit; the current pins fly the face and the way out.</summary>
         public static void PlaneLatch(FlightSetup setup, int layout)
         {
-            if (layout < GrooveLayout && setup.Contacts != null) setup.Contacts.FaceLatch = setup.Contacts.ExitDepth = false;
+            if (layout < GrooveLayout) WithPlaneLatch(setup);
+        }
+
+        /// <summary>The latch of model 139 and every older one (w27-pilot-flight 1.13), whatever the record: for the audits flown over the
+        /// whole of it.</summary>
+        public static void WithPlaneLatch(FlightSetup setup)
+        {
+            if (setup.Contacts != null) setup.Contacts.FaceLatch = setup.Contacts.ExitDepth = false;
         }
 
         /// <summary>Model 126's blade (w27-pilot-flight 1.9h-1: every golden flown over a record short of GrooveLayout, model 130's and every

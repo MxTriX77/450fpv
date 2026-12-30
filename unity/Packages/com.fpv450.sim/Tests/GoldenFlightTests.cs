@@ -820,7 +820,12 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const int at = GoldenFlights.EscClockLayout, now = GoldenFlights.GrooveLayout;
-            Action<FlightSetup> blade = GoldenFlights.WithModel126sBlade; // both on model 126's blade, so the groove alone could move them
+            // both on model 126's blade and on the latch of models before 1.13, so the groove alone could move them
+            Action<FlightSetup> blade = s =>
+            {
+                GoldenFlights.WithModel126sBlade(s);
+                GoldenFlights.WithPlaneLatch(s);
+            };
             var goldens = new System.Collections.Generic.List<(string Name, ulong Line, Func<int, Action<byte[]>, ulong> Fly)>();
             foreach (bool flying in new[] { true, false })
             {
@@ -863,7 +868,7 @@ namespace Fpv450.Sim.Tests
         // run before the sheet, every record and event, so the sheet is the whole move; with drone.json's each powered golden flies another
         // flight, and the tumble, which flies no rotor, keeps its own. The current pins stay held until w26-contact-step 1.12 re-records them.
         // Prints where each pair parts, how far apart it flies, and the duty, rpm and bus current before and after (the thrust and the torque
-        // are the props' tables', which do not move).
+        // are the props' tables', which do not move). Both of each pair fly the latch the line flew then (GoldenFlights.WithPlaneLatch, 1.13).
         [Test]
         public void WithModel126sBladeEachGoldenIsTheLines()
         {
@@ -871,7 +876,11 @@ namespace Fpv450.Sim.Tests
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "model 126's blade";
             const int at = LogFormat.StepSize;
-            Action<FlightSetup> Blade(bool old) => old ? GoldenFlights.WithModel126sBlade : (Action<FlightSetup>)(s => { });
+            Action<FlightSetup> Blade(bool old) => s =>
+            {
+                if (old) GoldenFlights.WithModel126sBlade(s);
+                GoldenFlights.WithPlaneLatch(s);
+            };
             Audit("powered", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Blade(old)), c),
                 GoldenFlights.Model137PoweredHash, null, sw, plant: true);
             Audit("rain", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,
