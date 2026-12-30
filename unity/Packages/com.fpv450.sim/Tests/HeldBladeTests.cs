@@ -430,16 +430,18 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // A flight whose blades are held replays headless bit for bit, and the steps that hold one allocate nothing: a hard hit on a wall, the drone's props stopped in the
-        // ground after it.
+        // A flight whose blades are held replays headless bit for bit, and the steps that hold one allocate nothing: the first hard hit on a wall whose props stand in the ground after it
+        // for 50 steps.
         [Test]
         public void AFlightWithHeldBladesReplaysBitForBitAndAllocatesNothing()
         {
-            var stream = new MemoryStream();
+            MemoryStream stream = null;
             FlightRecorder recorder = null;
             long steps = 0, held = 0, passes = 0, bytes = 0, before = 0;
-            StrikeScenarios.HardHit(Spec, 0x450F, null, (setup, core) =>
+            for (ulong seed = 0x450F; seed < 0x450F + 24 && held <= 50; seed++) StrikeScenarios.HardHit(Spec, seed, null, (setup, core) =>
             {
+                recorder?.Close();
+                (stream, steps, held, passes, bytes) = (new MemoryStream(), 0, 0, 0, 0);
                 LogHeader header = LogHeader.For(setup, core);
                 header.WorldId = "test-range";
                 header.SetDrone(Spec, Spec.Nominal);
