@@ -1189,6 +1189,8 @@ namespace Fpv450.Sim.Contact
             if (double.IsPositiveInfinity(p.Slack) || (Bears(p.Surface) || _spec.Enters) && !InItsDent(i)) return d;
             Pair last = p;
             var part = new Capsule(World(now, _offA[i]), World(now, _offB[i]), _shapes[i].Radius);
+            // Read there at its own way out (ExitDepth), not at the core point this placement's lies at; off the box, by its lower end.
+            if (last.Held && !LastOut(last, part, out last.Along)) last.Along = Double3.Dot(last.N, part.B - part.A) < -SeamTie ? 1 : 0;
             Depth(ref last, part);
             if (Bears(p.Surface)) AtEnd(ref last, part);
             double press = 0;
@@ -4801,11 +4803,18 @@ namespace Fpv450.Sim.Contact
         void Hold(ref Pair p, in StaticContact c, in Capsule part)
         {
             p.Held = true;
-            if (c.Object != WorldIds.Ground && _world.Geometry(c.Object, c.Shape, out ShapeGeometry g) && g.Kind == ShapeKind.Box
-                && RoundMember.Exit(g, part.A, part.B, p.N, SeamTie, out p.Along)) return;
+            if (LastOut(p, part, out p.Along)) return;
             Double3 ab = part.B - part.A;
             double t = Double3.Dot(Core(c, part.Radius) - part.A, ab) / Double3.Dot(ab, ab);
             p.Along = t < 0 ? 0 : t > 1 ? 1 : t;
+        }
+
+        // The core point of part that leaves pair p's box last along its normal (RoundMember.Exit); false on another shape, or past the box's edges.
+        bool LastOut(in Pair p, in Capsule part, out double along)
+        {
+            along = 0;
+            return p.Object != WorldIds.Ground && _world.Geometry(p.Object, p.Shape, out ShapeGeometry g) && g.Kind == ShapeKind.Box
+                && RoundMember.Exit(g, part.A, part.B, p.N, SeamTie, out along);
         }
 
         // A capsule found inside a box with no first touch this step takes the face it leaves the box by soonest, of those the body's
