@@ -215,6 +215,8 @@ namespace Fpv450.Sim.Contact
             public bool Latched, Flipped, Seen, Touching, Suppressed;
             public bool Beside;         // its part's core left a round member's side this step (RollOff): not pressed, its latch let go
             public bool Carried;        // a capsule's touch a sphere of its part carries whole at a pass's pose (Redepth): held aside
+            public bool Held;           // a capsule's pair read at a held point Along its core: the one that leaves the shape last (Hold, ExitDepth)
+            public double Along;        // that core point, 0 at the capsule's A to 1 at its B
             public double Depth;        // at the pose Sense last saw, m (a carried capsule's touch: past its Carry)
             public double Slack;        // a blade's overlap its spring does not read: what it came back to rest in, as it shrinks since, m
             public double Lay;          // a loose piece's overlap that no motion of it pressed, as it shrinks since, m (Unpress; a capsule's whole)
@@ -1193,6 +1195,8 @@ namespace Fpv450.Sim.Contact
             if (double.IsPositiveInfinity(p.Slack) || (Bears(p.Surface) || _spec.Enters) && !InItsDent(i)) return d;
             Pair last = p;
             var part = new Capsule(World(now, _offA[i]), World(now, _offB[i]), _shapes[i].Radius);
+            // Read there at its own way out (ExitDepth), not at the core point this placement's lies at; off the box, by its lower end.
+            if (last.Held && !LastOut(last, part, out last.Along)) last.Along = Double3.Dot(last.N, part.B - part.A) < -SeamTie ? 1 : 0;
             Depth(ref last, part);
             if (Bears(p.Surface)) AtEnd(ref last, part);
             double press = 0;
@@ -2723,7 +2727,7 @@ namespace Fpv450.Sim.Contact
             }
             LegFlags before = _legs.Flags(c);
             _legs.Step(c, loads, out LegRelief relief, events, cause, speed);
-            if (_spec.PieceRelease && _legs.Flags(c) != before && _legs.Carried(c) > 0) Hold(c, s, up, law, footShape, footPair);
+            if (_spec.PieceRelease && _legs.Flags(c) != before && _legs.Carried(c) > 0) TakeHold(c, s, up, law, footShape, footPair);
             if (!relief.Any || !touching) return;
             Double3 off = up * relief.Axial + s.Attitude.Rotate(relief.Lateral);
             for (int i = 0; i < _shapes.Length; i++)
@@ -4550,6 +4554,9 @@ namespace Fpv450.Sim.Contact
                 {
                     ref Pair p = ref _pairs[i * PairsPerShape + k];
                     if (p.Suppressed && !p.Carried) continue;
+                    // Let go beside its member (Member): clear of it until the next sweep meets it. Its old plane, read here with no latch to end
+                    // it, pressed a blade that lay slack 7 mm deep with 1.3 kN for the step it was let go in (FaceLatch).
+                    if (p.Beside && _spec.FaceLatch) continue;
                     Depth(ref p, part);
                     if (blade && Bears(p.Surface)) AtEnd(ref p, part);
                     Member(ref p, part);
@@ -4665,10 +4672,13 @@ namespace Fpv450.Sim.Contact
                 if (blade && !soil && (YieldsToBlade(c.Surface) || _soil == null && c.Surface != WorldIds.NoSurface)) continue;
                 int k = 0;
                 while (k < _count[i] && (_pairs[first + k].Object != c.Object || _pairs[first + k].Shape != c.Shape)) k++;
+                // A capsule found in a box with no first touch and no pair: its face, before the rules below read the contact there.
+                bool way = capsule && !blade && k == _count[i] && _spec.FaceLatch && _spec.ExitDepth && !(c.Time > 0 && c.Time < 1)
+                    && c.Distance < -shape.Radius && WayOut(ref c, j, found, part, side);
                 Double3 carryAt = default, carryN = default;
                 double carry = capsule ? SameSupport(i, c, out carryAt, out carryN) : 0;
                 // A loose piece's capsule too, on a layer: the tiles its top lies on are one mass, which presses it once.
-                bool same = Buried(j, found) || (!capsule || Loose && LayerBox(c, out _)) && Seam(j, found, groundless) || Loose && (Covered(j, found) || _born && !capsule && Through(i, c, now));
+                bool same = Buried(j, found) || (!capsule || Loose && LayerBox(c, out _)) && Seam(j, found, groundless) || Loose && (Overlaid(j, found) || _born && !capsule && Through(i, c, now));
                 if (k == _count[i])
                 {
                     // A touch its part's sphere carries whole starts no pair (SameSupport; a kept one's own depth decides, below).
@@ -4678,7 +4688,7 @@ namespace Fpv450.Sim.Contact
                     if (slot && c.Distance >= -shape.Radius) continue; // past the box's far face: no touch of the blade in its slot
                     _count[i]++; // it fits: at most Buffer pairs came into the step and at most Buffer contacts are here (PairsPerShape)
                     bool met = c.Time > 0 && c.Time < 1;
-                    if (!blade && !met && c.Distance < -shape.Radius)
+                    if (!blade && !way && !met && c.Distance < -shape.Radius)
                     {
                         if (Loose && !_born) OwnFace(i, c, shape.Radius, ref at, ref normal);
                         else BodySide(c, side, shape.Radius, ref at, ref normal);
@@ -4691,6 +4701,7 @@ namespace Fpv450.Sim.Contact
                         Carry = carry, CarryPoint = carryAt, CarryN = carryN,
                     };
                     if (Loose && !met) Found(i, ref _pairs[first + k], part);
+                    if (capsule && _spec.FaceLatch && _spec.ExitDepth && (_pairs[first + k].Latched || c.Distance < -shape.Radius)) Hold(ref _pairs[first + k], c, part);
                     continue;
                 }
                 ref Pair p = ref _pairs[first + k];
@@ -4723,7 +4734,7 @@ namespace Fpv450.Sim.Contact
                     // and out of the soil whatever face it is by, below: slid out of a soil shape's side it bears on nothing.
                     p.Latched = true;
                 }
-                else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0)
+                else if (!p.Latched || soil || Double3.Dot(c.Normal, p.N) > 0 && !(p.Flipped && PastItsEdge(p, c, part)))
                 {
                     if (!p.Touching) p.Entry = c.Normal;
                     p.P = c.Point; // refreshed: an ordinary contact
@@ -4733,8 +4744,11 @@ namespace Fpv450.Sim.Contact
                 }
                 else
                 {
-                    p.Flipped = true;
+                    // Out of the shape by another way than it came in: through it, or past the edge of the face it is latched on (Member).
+                    if (!(Double3.Dot(c.Normal, p.N) > 0)) p.Flipped = true;
                 }
+                if (p.Latched && capsule && _spec.FaceLatch && _spec.ExitDepth) Hold(ref p, c, part);
+                else p.Held = false;
             }
 
             int kept = 0;
@@ -4788,6 +4802,84 @@ namespace Fpv450.Sim.Contact
             _crownPair[i] = deepest;
             _inCrown |= deepest >= 0;
         }
+
+        // A pair that left its box past the edge of the face it is latched on (Flipped: by the box's side, under that face's plane)
+        // and has since risen over the plane, still past the edge (w27-pilot-flight 1.13, ContactSpec.FaceLatch): no line through its
+        // core along the latched normal meets the box. It keeps its latch, and Member goes on reading it on that edge until it is
+        // clear of it. Without the rule the query's nearest point, on the edge, took the pair over as the core crossed the plane: an
+        // overlap its give along the latched normal had made, read on the part's stiffness square to that normal.
+        bool PastItsEdge(in Pair p, in StaticContact c, in Capsule part) =>
+            _spec.FaceLatch && _spec.RollOff && RigidBox(c, out ShapeGeometry g) && !RoundMember.Exit(g, part.A, part.B, p.N, SeamTie, out _);
+
+        // A capsule's latched pair, and a new one found with its core in the shape, is read at the core point that leaves the shape
+        // last along the pair's normal (w27-pilot-flight 1.13, ContactSpec.ExitDepth, docs/reviews/w27-contacts.md section 2.3): a
+        // latched depth is the part's give along that normal, how far it must go to leave the shape. The plane stays (P1), and the
+        // pair keeps the point, by its place along the core, for the step's passes. On a box it is RoundMember.Exit's; where the
+        // whole core is past the face's edges, or on another shape, the core point the query finds nearest.
+        // Depth read a pair at the core point nearest its plane's own point: a sphere's centre wherever that point lies, a capsule's
+        // nearest point to a shape it is outside of, and for a capsule with its core in the shape the point over the place the plane
+        // was taken at. A capsule that went on along its own length left that place behind, and one standing steep on its end read
+        // r and cos² of what its end went in past that: an upright tube r, 5 mm, for ever. On range #61 Slide (seed 2) arm_fl, 65° to
+        // S04's mat, put its lower end 21.5 mm into the tile under it while its pair, latched 12 mm back where the end had come in,
+        // read 8 mm clear; unpressed, the end crossed into the next tile inside the mat, and LayerFace gave it the face toward the
+        // only pair the arm pressed, a third tile's edge: the next tile's far end, 2.70 m away, and 30.9 kN in the next step.
+        void Hold(ref Pair p, in StaticContact c, in Capsule part)
+        {
+            p.Held = true;
+            if (LastOut(p, part, out p.Along)) return;
+            Double3 ab = part.B - part.A;
+            double t = Double3.Dot(Core(c, part.Radius) - part.A, ab) / Double3.Dot(ab, ab);
+            p.Along = t < 0 ? 0 : t > 1 ? 1 : t;
+        }
+
+        // The core point of part that leaves pair p's box last along its normal (RoundMember.Exit); false on another shape, or past the box's edges.
+        bool LastOut(in Pair p, in Capsule part, out double along)
+        {
+            along = 0;
+            return p.Object != WorldIds.Ground && _world.Geometry(p.Object, p.Shape, out ShapeGeometry g) && g.Kind == ShapeKind.Box
+                && RoundMember.Exit(g, part.A, part.B, p.N, SeamTie, out along);
+        }
+
+        // A capsule found inside a box with no first touch this step takes the face it leaves the box by soonest, of those the body's
+        // side sees (w27-pilot-flight 1.13, ContactSpec.ExitDepth; BodySide's premise: the drone is never inside a shape, so a thin
+        // wall's far face is no way out). The query names the face nearest the core's deepest point, and where a core crosses a box's
+        // edge that point lies where two faces are equally near (ShapeMath.MinimizeAlong): a skid 12.6 mm under a straw tile's top,
+        // 181 mm of it in the tile, was given the tile's end, along the skid. Its give along that normal is 186 mm, up 17.6 mm.
+        // The contact becomes that face's, at the core point that leaves by it last, so the rules after it (SameSupport's carry, a new
+        // pair's plane) read the part where it is borne. A face it would leave into another of the found shapes is no way out: a part
+        // lying across two flush boxes, a millimetre of it in the one, leaves neither by their seam. False, the contact as it was, on
+        // another shape, where no face is left, and on a layer, whose face is the one the part presses the layer on (LayerFace).
+        bool WayOut(ref StaticContact c, int j, int found, in Capsule part, Double3 side)
+        {
+            if (c.Object == WorldIds.Ground || !_world.Geometry(c.Object, c.Shape, out ShapeGeometry g) || g.Kind != ShapeKind.Box || LayerBox(c, out _)) return false;
+            double least = double.PositiveInfinity;
+            for (int k = 0; k < 6; k++)
+            {
+                Double3 n = k < 2 ? g.AxisX : k < 4 ? g.AxisY : g.AxisZ;
+                double h = k < 2 ? g.HalfExtents.X : k < 4 ? g.HalfExtents.Y : g.HalfExtents.Z;
+                if ((k & 1) != 0) n = -n;
+                if (!(Double3.Dot(n, side - g.Center) > h) || !RoundMember.Exit(g, part.A, part.B, n, SeamTie, out double t)) continue;
+                Double3 core = part.A + (part.B - part.A) * t;
+                double way = h - Double3.Dot(n, core - g.Center);
+                if (!(way < least) || Covered(j, found, core + n * (way + 2 * SeamTolerance))) continue;
+                least = way;
+                c.Normal = n;
+                c.Point = core + n * way;
+                c.Distance = -way - part.Radius;
+            }
+            return least < double.PositiveInfinity;
+        }
+
+        // x lies inside another shape of this result than contact j's.
+        bool Covered(int j, int found, Double3 x)
+        {
+            for (int q = 0; q < found; q++)
+                if (q != j && _buf[q].Object != WorldIds.Ground && _world.Geometry(_buf[q].Object, _buf[q].Shape, out ShapeGeometry g) && Within(g, x) > SeamTolerance) return true;
+            return false;
+        }
+
+        // The core point a pair is read at (Depth).
+        static Double3 ReadAt(in Pair p, in Capsule part) => p.Held ? part.A + (part.B - part.A) * p.Along : Closest(part.A, part.B, p.P);
 
         // A part found inside a rigid box with no first touch this step (a blade come back to rest, a piece a leg's set or break
         // moved, a pair the step before did not keep) has no entry to latch: the query's nearest face, which on a box thinner than
@@ -5088,7 +5180,7 @@ namespace Fpv450.Sim.Contact
         // The pair's depth against its plane at the part's pose, and the contact point under the core.
         static void Depth(ref Pair p, in Capsule part)
         {
-            Double3 core = Closest(part.A, part.B, p.P);
+            Double3 core = ReadAt(p, part);
             double h = Double3.Dot(p.N, core - p.P);
             p.Depth = part.Radius - h;
             p.Point = core - p.N * h;
@@ -5109,15 +5201,32 @@ namespace Fpv450.Sim.Contact
         // it: not pressed, its latch let go, so the next query meets it afresh. On model 100's plane an arm whose core had passed
         // L03's conductor and then left its side read 10–18 mm 34–98 mm clear of it and was pressed with 200–390 N until the
         // conductor left the margin, a Tunnel; a hanging half's shapes followed that plane 0.39 m with the drone's travel.
+        // A box's faces end at its edges (w27-pilot-flight 1.13, ContactSpec.FaceLatch, with RollOff): a latched pair none of whose
+        // core lies under the box along the latched normal is read on the box's edges and corners, round members of no radius
+        // (RoundMember.Box), and beside them it is let go as beside any member. A latched plane is the face it was taken on, and a
+        // face presses a part only where the face is; how thick the box is behind it plays no part, the depth being the part's
+        // give. Model 138's plane went on past the edge: in 100 hard hits on H01_D's wall (the skids' drone) its pairs were
+        // pressed beside the box they had left in 4,137 steps, up to 70 mm deep (a skid beside a 32 mm block at 877 N), and 4
+        // flights logged the box's leaving the margin as a Tunnel. With ExitDepth a pair latched on an edge's normal is read by
+        // its way out under the box too: the plane through an edge runs on over the faces beside it.
         void Member(ref Pair p, in Capsule part)
         {
             p.Beside = false;
             if (!_spec.RollOff || !p.Latched || p.Object == WorldIds.Ground || p.Surface != WorldIds.NoSurface || !RowOf(p).Rigid) return;
             if (!_world.Geometry(p.Object, p.Shape, out ShapeGeometry g)) return;
-            ReadOnlySpan<Double3> chain = g.Kind == ShapeKind.Wire ? _world.WirePoints(p.Object, p.Shape) : default;
             double depth = p.Depth;
             Double3 point = p.Point;
-            MemberReading reading = RoundMember.Read(g, chain, part.A, part.B, part.Radius, p.N, ref depth, ref point);
+            MemberReading reading;
+            if (g.Kind == ShapeKind.Box)
+            {
+                if (!_spec.FaceLatch || !_spec.ExitDepth && RoundMember.Exit(g, part.A, part.B, p.N, SeamTie, out _)) return;
+                reading = RoundMember.Box(g, ReadAt(p, part), part.Radius, p.N, _spec.ExitDepth, ref depth, ref point);
+            }
+            else
+            {
+                ReadOnlySpan<Double3> chain = g.Kind == ShapeKind.Wire ? _world.WirePoints(p.Object, p.Shape) : default;
+                reading = RoundMember.Read(g, chain, part.A, part.B, part.Radius, p.N, ref depth, ref point);
+            }
             if (reading == MemberReading.Face) return;
             p.Depth = depth;
             p.Point = point;

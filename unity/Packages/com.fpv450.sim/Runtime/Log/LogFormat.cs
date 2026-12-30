@@ -1430,8 +1430,15 @@ namespace Fpv450.Sim.Log
         ///    stops is one RotorJammed until it has run again. No record changes; the switch is in the header's entry 62, a log without it
         ///    flew without it, and ContactSpec.FreeShaft false flies 140 bit for bit. A flight steps as it did until a carve in
         ///    wood or soil stops a rotor.
+        /// 142: a latched pair holds a face, not a plane (w27-pilot-flight 1.13, docs/reviews/w27-contacts.md, on 141). A part pressed into a
+        ///    rigid box and slid off its side was pressed on by the plane it was latched on, up to 0.1 m past the box's edge: a foot off a 30 mm
+        ///    kerb lost its leg to it, and the box's leaving the margin was logged as a Tunnel. Now the box bears it by its edges and corners
+        ///    along that normal, and lets it go once it is beside the box (ContactModel.Member, RoundMember.Box). A loose piece keeps the plane. No
+        ///    record changes; two switches end the header's contacts entry, FaceLatch, on, and ExitDepth, off (1.13b's), a log that ends before
+        ///    them flew without both, and FaceLatch false flies 141 bit for bit. A flight steps as it did until a part
+        ///    pressed past its radius leaves its box by the side.
         /// </summary>
-        public const int ModelVersion = 141;
+        public const int ModelVersion = 142;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 

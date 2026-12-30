@@ -4,7 +4,7 @@ using Fpv450.Sim.World;
 namespace Fpv450.Sim.Contact
 {
     /// <summary>
-    /// What a leg held against one touch as it broke (ContactModel.Hold, w27-pilot-flight 1.14), body axes: the touch's force on it that its
+    /// What a leg held against one touch as it broke (ContactModel.TakeHold, w27-pilot-flight 1.14), body axes: the touch's force on it that its
     /// broken end still carried (N), the touch's normal, and the tube it bent: its axis from the touch to the break, how far the touch is from
     /// it (m), the point on the axis there (m) and its modulus (Pa).
     /// </summary>
@@ -31,7 +31,7 @@ namespace Fpv450.Sim.Contact
 
         // Corner c's leg, or its T-joint, broke in this pass: what its touches held it bent with. law and pair the foot's force (world, N)
         // and its strongest point; the tube's own touches as one, at their strongest.
-        void Hold(int c, in FlightState s, Double3 up, Double3 law, int shape, int pair)
+        void TakeHold(int c, in FlightState s, Double3 up, Double3 law, int shape, int pair)
         {
             bool tube = (_legs.Flags(c) & (LegFlags.Broken | LegFlags.Detached)) != 0;
             if (shape >= 0)
@@ -39,7 +39,7 @@ namespace Fpv450.Sim.Contact
                 ref SoilPoint sp = ref _soilPoint[c];
                 bool soil = sp.On && shape == sp.Shape && pair == sp.Pair;
                 ref Pair p = ref soil ? ref sp.Foot : ref (pair < 0 ? ref _ground[shape] : ref _pairs[shape * PairsPerShape + pair]);
-                Hold(ref _holds[2 * c], c, s, up, tube, law, p, soil ? sp.Static : RowOf(p).StaticFriction);
+                TakeHold(ref _holds[2 * c], c, s, up, tube, law, p, soil ? sp.Static : RowOf(p).StaticFriction);
                 if (soil && _tips == null) _holds[2 * c].Soil = _skids[c].Last.Stiffness;
                 else if (soil)
                 {
@@ -52,11 +52,11 @@ namespace Fpv450.Sim.Contact
             if (tube && _tubeStrongest[c] > 0)
             {
                 ref Pair p = ref _pairs[_tubeShape[c] * PairsPerShape + _tubePair[c]];
-                Hold(ref _holds[2 * c + 1], c, s, up, true, _tubeForce[c], p, RowOf(p).StaticFriction);
+                TakeHold(ref _holds[2 * c + 1], c, s, up, true, _tubeForce[c], p, RowOf(p).StaticFriction);
             }
         }
 
-        void Hold(ref LegHold h, int c, in FlightState s, Double3 up, bool tube, Double3 force, in Pair p, double friction)
+        void TakeHold(ref LegHold h, int c, in FlightState s, Double3 up, bool tube, Double3 force, in Pair p, double friction)
         {
             LegDamageSpec l = _spec.Legs;
             Double3 axis = up, root = World(s, tube ? l.Clamp[c] : l.Bore[c]);
@@ -249,7 +249,7 @@ namespace Fpv450.Sim.Contact
 
         // A rigid face under another rigid shape (two blocks laid one on the other, a joint in a wall) is no face a piece can touch: what lies
         // over it is what it meets. Contact j's point, a hair out of its face, inside another shape of this result.
-        bool Covered(int j, int found)
+        bool Overlaid(int j, int found)
         {
             StaticContact c = _buf[j];
             if (!RigidBox(c, out _)) return false;

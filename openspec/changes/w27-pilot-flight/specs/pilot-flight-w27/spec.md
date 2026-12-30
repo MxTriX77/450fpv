@@ -287,6 +287,33 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 - **WHEN** a hover-speed rotor's tip is slid along dry crust 1 pm to 2 mm deep, and one 20 mm deep has a station worn to a fifth of its chord
 - **THEN** no touch carves more than its blade's own solid under the face, and its push is under (p + ρ·u²)·h·d; and the pass that stops the rotor short of breaking the thin blade leaves the rest of its crush owed, as a sound blade's does. A cell counted whole asks 5 kN of a tip 1 nm deep, and a held break that owes nothing lets the blade go, which are the known-wrongs
 
+### Requirement: A latched pair holds a face, not a plane
+A pair latched on a rigid box SHALL be pressed by the face it is latched on only where that face is (`docs/reviews/w27-contacts.md` section 1): under the part along the latched normal, by the plane; past the face's edge, by the box's edges and corners along that normal, the box grown by the part's radius; beside the box, not at all, its latch let go as an ordinary break. How thick the box is SHALL play no part. A pair lost while its part lies under the face it presses SHALL be logged as a Tunnel, and one lost beside its box SHALL log none.
+
+A cylinder's cap and rim and a box that carries a soil surface MAY keep the plane. A broken leg's loose piece SHALL keep it: it has no body beside it to take a face from.
+
+A capsule's latched depth SHALL still be read over the place its plane was taken at; its way out along the normal is task 1.13b's.
+
+#### Scenario: A part carried off a box's edge
+- **WHEN** a motor's can (18.6 mm, 12 kN/m out of its arm's plane) pressed 23 mm onto a steel box is carried past the box's edge
+- **THEN** it bears 276.0 N over the face, 275.7 N 1 mm past the edge, 109.0 N at 18 mm and nothing from 19 mm on, with one break and no Tunnel. On model 138 the plane presses 276 N beside the box until the box leaves the margin and a Tunnel is logged, which is the known-wrong
+
+#### Scenario: A thin box
+- **WHEN** the same can is pressed 23 mm onto a 2 mm plate and carried off its edge
+- **THEN** it bears at every step what it bears on a 0.2 m block
+
+#### Scenario: A part on an edge that rises
+- **WHEN** the can, 10 mm past the edge, is raised until it is clear
+- **THEN** it bears 241.0 N at the start and 181.0 N 5 mm up, along the normal it was pressed by, and nothing from 21 mm up. On model 138 the corner takes it 1,622 N sideways as its core crosses the face's plane, which is the known-wrong
+
+#### Scenario: Beside the box and back
+- **WHEN** the can has slid 25 mm past the edge and is brought back 3 mm into the box's side
+- **THEN** the side bears it 600 N and nothing presses it along the top's normal. On model 138 the plane presses it up all the way, which is the known-wrong
+
+#### Scenario: A hard wall hit
+- **WHEN** the hard hit on masonry is flown on 100 seeds, on the skids' drone and on the pilot's
+- **THEN** no flight logs a Tunnel. On model 138 4 and 6 flights log one, which is the known-wrong
+
 ### Requirement: A held blade pushes no harder than its free shaft can carry
 A blade that stands in the face that stopped its rotor SHALL keep its place there as the drone moves on, the rotor turning with it on its free shaft (`docs/reviews/w27-held-blade.md`). Along the blade's motion it SHALL push the drone only with what the rotor's momentum takes: its motor's drive, and what turns the rotor to the drone's speed there, within the face's crush. Along the shaft it SHALL push as the blade's own spring, wound by the drone's way and its climb up its pitch, until the face yields or the blade breaks at its flatwise strength; from a groove open to the face's side it SHALL only push out. Along its span it SHALL push by the friction of the two, in soil at most the soil's shear strength over what presses it, and the bent blade's lean. No moment about the shaft SHALL reach the drone. A rotor let go SHALL go on at what the face turned it at.
 

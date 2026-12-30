@@ -2604,6 +2604,7 @@ namespace Fpv450.Sim.Tests
             Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
+            PlaneLatch(setup, layout);
             edit?.Invoke(setup);
             Hull(setup, hull);
             core = new FlightCore(setup);
@@ -2867,6 +2868,7 @@ namespace Fpv450.Sim.Tests
             Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
+            PlaneLatch(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             OwnWake(core, ownWake, layout, airmode, edgewise == false || linearStep == true || slidingTrail == true);
@@ -2969,6 +2971,7 @@ namespace Fpv450.Sim.Tests
             Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
+            PlaneLatch(setup, layout);
             // w26-contact-step 1.17: a range flight on a drone without the four legs' tips (model 105's skids and every older
             // fixture) is a kept audit of a model before 116, and flies 115's nearest face in the straw (ContactSpec.LayerFace off).
             if (!setup.Contacts.LegTips) setup.Contacts.LayerFace = false;
@@ -3058,6 +3061,7 @@ namespace Fpv450.Sim.Tests
             Model126Blade(setup, layout);
             Model124Sheet(setup, layout);
             Model130Carve(setup, layout);
+            PlaneLatch(setup, layout);
             edit?.Invoke(setup);
             core = new FlightCore(setup);
             MassProperties b = setup.Mass.Properties;
@@ -3256,6 +3260,21 @@ namespace Fpv450.Sim.Tests
             if (!(layout < GrooveLayout) || setup.Contacts == null) return;
             setup.Contacts.Groove = false;
             setup.Contacts.StrikeReach = false;
+        }
+
+        /// <summary>The plane's latch (w27-pilot-flight 1.13: every golden flown over a record short of GrooveLayout, model 130's and every
+        /// older one) keeps a latched pair's plane past its box's edge and reads a capsule over its plane's point (ContactSpec.FaceLatch
+        /// and ExitDepth off), so each kept audit stays bit for bit; the current pins fly the face.</summary>
+        public static void PlaneLatch(FlightSetup setup, int layout)
+        {
+            if (layout < GrooveLayout) WithPlaneLatch(setup);
+        }
+
+        /// <summary>The latch of model 139 and every older one (w27-pilot-flight 1.13), whatever the record: for the audits flown over the
+        /// whole of it.</summary>
+        public static void WithPlaneLatch(FlightSetup setup)
+        {
+            if (setup.Contacts != null) setup.Contacts.FaceLatch = setup.Contacts.ExitDepth = false;
         }
 
         /// <summary>Model 126's blade (w27-pilot-flight 1.9h-1: every golden flown over a record short of GrooveLayout, model 130's and every
