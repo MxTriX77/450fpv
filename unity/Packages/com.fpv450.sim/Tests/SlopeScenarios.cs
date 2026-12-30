@@ -493,10 +493,16 @@ namespace Fpv450.Sim.Tests
 
         // ---- The ledge ------------------------------------------------------------------------------------------------------
 
-        static MapWorld _farmland;
+        static readonly object Gate = new object();
+        static MapWorld _map;
+        [ThreadStatic] static MapWorld _farmland;
 
-        /// <summary>maps/farmland, loaded once.</summary>
-        public static MapWorld Farmland() => _farmland ?? (_farmland = MapWorld.Load(RangeScenarios.Root, "farmland"));
+        /// <summary>maps/farmland, loaded once, each thread its own view of it (MapWorld.View, as RangeScenarios.World).</summary>
+        public static MapWorld Farmland()
+        {
+            if (_farmland != null) return _farmland;
+            lock (Gate) return _farmland = (_map ?? (_map = MapWorld.Load(RangeScenarios.Root, "farmland"))).View();
+        }
 
         /// <summary>The ledge's east step (the surround's top west of x = 2000 over the far ring) is measured at z = LedgeZ; the
         /// far seam on the same line, between far_N and far_NE, at its highest step for z in [2100, 4900].</summary>
