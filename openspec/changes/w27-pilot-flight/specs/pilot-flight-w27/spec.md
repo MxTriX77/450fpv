@@ -205,7 +205,7 @@ A carving blade whose whole flatwise load, its push's and its drag's, passes wha
 
 #### Scenario: A gentle touch is flown on
 - **WHEN** the pilot's drone is flown along a masonry wall at 1 m/s and at 2 m/s and its rim closes on the face at 0.08 m/s, 1 to 5 mm asked
-- **THEN** its blades are cut and it flies on, whatever the seed. By hand the touch takes under half of what the rotor holds in 0.2 s and turns the drone's way in (the note's section 6.2)
+- **THEN** its blades are cut and it flies on, whatever the seed. By hand the touch takes 8 to 12 of the 22 J the rotor holds in 0.2 s and halves the drone's way in (the note's section 6.2)
 
 ### Requirement: A strike bends a blade only as far as its load reaches
 A load of τ seconds SHALL bend a station over the arm min(x, ℓ), ℓ = √(2aτ/π) widened by the sections' taper and held to the section's own shear time, against the blade's strengths at the load's rate, φ = 1 + 0.11 a decade of strain rate, 1 to 2 (`docs/reviews/w27-strikes.md` sections 1.2 and 1.3). A held load SHALL keep the steady arm and φ 1. Each kind of strike SHALL act for its own time (section 1.4), and a break's fracture energy SHALL keep the sheet's value. Each literal below and in the requirements after it is the note's hand number, printed by `tools/flightbench/handcalc/w27_strikes.py`.
