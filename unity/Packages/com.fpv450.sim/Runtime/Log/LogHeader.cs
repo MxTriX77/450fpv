@@ -217,7 +217,7 @@ namespace Fpv450.Sim.Log
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
             // w27-pilot-flight 1.6c, 1.9b and 1.13, last in the contacts entry, in this order
-            "BladeRestSoil", "StoneLaw", "FaceLatch",
+            "BladeRestSoil", "StoneLaw", "FaceLatch", "ExitDepth",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
@@ -1240,6 +1240,7 @@ namespace Fpv450.Sim.Log
                     e.Write(c.BladeRestSoil); // the entry's last fields, below
                     e.Write(c.StoneLaw);
                     e.Write(c.FaceLatch);
+                    e.Write(c.ExitDepth);
                     return;
                 }
                 LegDamageSpec l = c.Legs;
@@ -1281,9 +1282,11 @@ namespace Fpv450.Sim.Log
                 // w27-pilot-flight 1.9b: a soil's stones' own law. No format change: an
                 // entry that ends before it is a log whose stones sat at the carve's centroid.
                 e.Write(c.StoneLaw);
-                // w27-pilot-flight 1.13: a latched pair holds a face, not a plane. The entry's last field, and no format change: an
-                // entry that ends before it is a log whose latched planes went on past their boxes' edges.
+                // w27-pilot-flight 1.13: a latched pair holds a face, not a plane, and its depth is its way out. The entry's last fields,
+                // and no format change: an entry that ends before them is a log whose latched planes went on past their boxes' edges
+                // and whose capsules were read over the place their plane was taken at.
                 e.Write(c.FaceLatch);
+                e.Write(c.ExitDepth);
             });
             Entry(w, TagRain, e =>
             {
@@ -2603,6 +2606,7 @@ namespace Fpv450.Sim.Log
                             Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.StoneLaw = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.FaceLatch = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.ExitDepth = r.BaseStream.Position < end && r.ReadBoolean();
                         }
                         break;
                     case TagRain:

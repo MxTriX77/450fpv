@@ -119,23 +119,24 @@ namespace Fpv450.Sim.Contact
         }
 
         /// <summary>
-        /// A part's core point c (radius r), latched with unit normal n on box g, past the edge of the face it was latched on
-        /// (w27-pilot-flight 1.13, ContactSpec.FaceLatch). While the line c + s·n meets the box, the part lies under its face along
-        /// n: Face, the latched plane's reading untouched. Past that the box meets the part by its edges and corners, round members
-        /// of radius 0: the box grown by r is its three slabs, each r thicker along one axis, its twelve edges' capsules of radius
-        /// r and their end balls, and the line's exit from their union is the depth (Along: √(r² − e²) − h for a core e past an
-        /// edge and h over the face's plane, the plane's r − h at the edge, and what is left under the plane, −h, where the part
-        /// drops off it at e = r). A line that misses the grown box leaves the part beside it (Beside), clear of it by its
-        /// distance to the box less r. Only + − × ÷ √; no allocation.
+        /// A part's core point c (radius r), latched with unit normal n on box g (w27-pilot-flight 1.13, ContactSpec.FaceLatch). While
+        /// the line c + s·n meets the box and n is a face's, the part lies under that face: Face, the latched plane's reading
+        /// untouched. Past the face's edge the box meets the part by its edges and corners, round members of radius 0: the box
+        /// grown by r is its three slabs, each r thicker along one axis, its twelve edges' capsules of radius r and their end
+        /// balls, and the line's exit from their union is the depth (Along: √(r² − e²) − h for a core e past an edge and h over the
+        /// face's plane, the plane's r − h at the edge, and what is left under the plane, −h, where the part drops off it at e = r).
+        /// With exit (ContactSpec.ExitDepth) the same exit is the depth under the box on an edge's normal too: its plane touches
+        /// the box at that edge alone and runs on over the faces beside it. A line that misses the grown box leaves the part
+        /// beside it (Beside), clear of it by its distance to the box less r. Only + − × ÷ √; no allocation.
         /// </summary>
-        public static MemberReading Box(in ShapeGeometry g, Double3 c, double r, Double3 n, ref double depth, ref Double3 point)
+        public static MemberReading Box(in ShapeGeometry g, Double3 c, double r, Double3 n, bool exit, ref double depth, ref Double3 point)
         {
             Double3 d = c - g.Center, h = g.HalfExtents;
             var x = new Double3(Double3.Dot(d, g.AxisX), Double3.Dot(d, g.AxisY), Double3.Dot(d, g.AxisZ));
-            var m = new Double3(Double3.Dot(n, g.AxisX), Double3.Dot(n, g.AxisY), Double3.Dot(n, g.AxisZ));
+            Double3 m = InBox(g, n);
             double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
             Block(x, m, h.X, h.Y, h.Z, ref lo, ref hi);
-            if (hi >= lo) return MemberReading.Face;
+            if (hi >= lo && !(exit && OnEdge(m))) return MemberReading.Face;
             Block(x, m, h.X + r, h.Y, h.Z, ref lo, ref hi);
             Block(x, m, h.X, h.Y + r, h.Z, ref lo, ref hi);
             Block(x, m, h.X, h.Y, h.Z + r, ref lo, ref hi);
@@ -151,55 +152,85 @@ namespace Fpv450.Sim.Contact
             return Result(c, n, r, lo, hi, g.Center + g.AxisX * qx + g.AxisY * qy + g.AxisZ * qz, 0, ref depth, ref point);
         }
 
-        /// <summary>The line through c along n meets box g itself: the part's core lies under the box's face along n (Box).</summary>
-        public static bool Under(in ShapeGeometry g, Double3 c, Double3 n)
-        {
-            Double3 d = c - g.Center, h = g.HalfExtents;
-            double lo = double.PositiveInfinity, hi = double.NegativeInfinity;
-            Block(new Double3(Double3.Dot(d, g.AxisX), Double3.Dot(d, g.AxisY), Double3.Dot(d, g.AxisZ)),
-                new Double3(Double3.Dot(n, g.AxisX), Double3.Dot(n, g.AxisY), Double3.Dot(n, g.AxisZ)), h.X, h.Y, h.Z, ref lo, ref hi);
-            return hi >= lo;
-        }
-
         /// <summary>
-        /// The core a–b's point deepest under box g along unit normal n (w27-pilot-flight 1.13, ContactSpec.FaceLatch): t in [0, 1]
-        /// from a, among the core points whose line along n meets the box, the one lowest along n; a on a tie (the ends within tie,
-        /// m, of each other along n). False when no core point lies under the box. In the box's frame a core point x(t) = x + t·d
-        /// lies under it when some s puts x(t) − s·m in the box, |x_k + t·d_k − s·m_k| ≤ h_k on each axis: an axis n is square to
-        /// bounds t alone, and each two others bound it by their spans of s meeting. Only + − × ÷; no allocation.
+        /// The point of core a–b that leaves box g last along unit normal n (w27-pilot-flight 1.13, docs/reviews/w27-contacts.md
+        /// section 2.3): t in [0, 1] from a, among the core points x(t) whose line along n meets the box, the one of the greatest
+        /// s with x(t) + s·n in it; the first of two within tie (m) of each other. On a face's normal that is the core's lowest
+        /// point under the face, on an edge's the point over the edge. False when no core point's line meets the box: the part has
+        /// left the face it was latched on. In the box's frame |x_k + t·d_k + s·m_k| ≤ h_k on each axis: an axis n is square to
+        /// bounds t alone, each two others bound it by their spans of s meeting, and the exit, the least of the axes' far ends,
+        /// is concave in t: greatest at an end of t's span or where two axes' far ends meet. Only + − × ÷; no allocation.
         /// </summary>
-        public static bool Deepest(in ShapeGeometry g, Double3 a, Double3 b, Double3 n, double tie, out double t)
+        public static bool Exit(in ShapeGeometry g, Double3 a, Double3 b, Double3 n, double tie, out double t)
         {
-            Double3 from = a - g.Center, along = b - a, h = g.HalfExtents;
+            Double3 from = a - g.Center, along = b - a, h = g.HalfExtents, m = InBox(g, n);
             var x = new Double3(Double3.Dot(from, g.AxisX), Double3.Dot(from, g.AxisY), Double3.Dot(from, g.AxisZ));
             var d = new Double3(Double3.Dot(along, g.AxisX), Double3.Dot(along, g.AxisY), Double3.Dot(along, g.AxisZ));
-            var m = new Double3(Double3.Dot(n, g.AxisX), Double3.Dot(n, g.AxisY), Double3.Dot(n, g.AxisZ));
             double t0 = 0, t1 = 1;
             t = 0;
-            // Each axis's span of s at t: [lo + t·rate, hi + t·rate].
-            Span(x.X, d.X, m.X, h.X, out double loX, out double hiX, out double rateX);
-            Span(x.Y, d.Y, m.Y, h.Y, out double loY, out double hiY, out double rateY);
-            Span(x.Z, d.Z, m.Z, h.Z, out double loZ, out double hiZ, out double rateZ);
+            Span(x.X, d.X, m.X, h.X, out Axis ax);
+            Span(x.Y, d.Y, m.Y, h.Y, out Axis ay);
+            Span(x.Z, d.Z, m.Z, h.Z, out Axis az);
             bool fits = (m.X != 0 || Cut(d.X, h.X - x.X, ref t0, ref t1) && Cut(-d.X, h.X + x.X, ref t0, ref t1))
                 && (m.Y != 0 || Cut(d.Y, h.Y - x.Y, ref t0, ref t1) && Cut(-d.Y, h.Y + x.Y, ref t0, ref t1))
                 && (m.Z != 0 || Cut(d.Z, h.Z - x.Z, ref t0, ref t1) && Cut(-d.Z, h.Z + x.Z, ref t0, ref t1))
-                && (m.X == 0 || m.Y == 0 || Cut(rateX - rateY, hiY - loX, ref t0, ref t1) && Cut(rateY - rateX, hiX - loY, ref t0, ref t1))
-                && (m.X == 0 || m.Z == 0 || Cut(rateX - rateZ, hiZ - loX, ref t0, ref t1) && Cut(rateZ - rateX, hiX - loZ, ref t0, ref t1))
-                && (m.Y == 0 || m.Z == 0 || Cut(rateY - rateZ, hiZ - loY, ref t0, ref t1) && Cut(rateZ - rateY, hiY - loZ, ref t0, ref t1));
+                && Meet(ax, ay, ref t0, ref t1) && Meet(ax, az, ref t0, ref t1) && Meet(ay, az, ref t0, ref t1);
             if (!fits) return false;
-            double rise = Double3.Dot(n, along) * (t1 - t0);
-            t = rise < -tie ? t1 : t0;
+            t = t0;
+            double best = Least(ax, ay, az, t0) + tie;
+            Later(ax, ay, az, t1, t0, t1, tie, ref t, ref best);
+            Later(ax, ay, az, (ay.Hi - ax.Hi) / (ax.Rate - ay.Rate), t0, t1, tie, ref t, ref best);
+            Later(ax, ay, az, (az.Hi - ax.Hi) / (ax.Rate - az.Rate), t0, t1, tie, ref t, ref best);
+            Later(ax, ay, az, (az.Hi - ay.Hi) / (ay.Rate - az.Rate), t0, t1, tie, ref t, ref best);
             return true;
         }
 
-        // An axis's span of s at t, [lo + t·rate, hi + t·rate], for |q + t·v − s·w| ≤ h (w not 0; else unused).
-        static void Span(double q, double v, double w, double h, out double lo, out double hi, out double rate)
+        // An axis's span of s at t, [Lo + t·Rate, Hi + t·Rate]; all s where n is square to it.
+        struct Axis
         {
-            lo = hi = rate = 0;
-            if (w == 0) return;
-            rate = v / w;
-            lo = (q - (w > 0 ? h : -h)) / w;
-            hi = (q + (w > 0 ? h : -h)) / w;
+            public double Lo, Hi, Rate;
+        }
+
+        // n in box g's frame, a component within SideTolerance of 0 taken as 0: the rounding of a face's normal through the box's
+        // axes (about 1e-16) is no slope.
+        static Double3 InBox(in ShapeGeometry g, Double3 n) => new Double3(Flat(Double3.Dot(n, g.AxisX)), Flat(Double3.Dot(n, g.AxisY)), Flat(Double3.Dot(n, g.AxisZ)));
+
+        static double Flat(double v) => v <= SideTolerance && v >= -SideTolerance ? 0 : v;
+
+        // An edge's or a corner's normal, not a face's.
+        static bool OnEdge(Double3 m) => (m.X != 0 ? 1 : 0) + (m.Y != 0 ? 1 : 0) + (m.Z != 0 ? 1 : 0) > 1;
+
+        // For |q + t·v + s·w| ≤ h.
+        static void Span(double q, double v, double w, double h, out Axis a)
+        {
+            if (w == 0)
+            {
+                a.Lo = double.NegativeInfinity;
+                a.Hi = double.PositiveInfinity;
+                a.Rate = 0;
+                return;
+            }
+            a.Rate = -v / w;
+            a.Lo = (-(w > 0 ? h : -h) - q) / w;
+            a.Hi = ((w > 0 ? h : -h) - q) / w;
+        }
+
+        // Two axes' spans of s meet: each begins before the other ends.
+        static bool Meet(in Axis a, in Axis b, ref double t0, ref double t1) =>
+            Cut(a.Rate - b.Rate, b.Hi - a.Lo, ref t0, ref t1) && Cut(b.Rate - a.Rate, a.Hi - b.Lo, ref t0, ref t1);
+
+        // The line's exit at t: the least of the axes' far ends.
+        static double Least(in Axis a, in Axis b, in Axis c, double t) =>
+            DetMath.Min(a.Hi + t * a.Rate, DetMath.Min(b.Hi + t * b.Rate, c.Hi + t * c.Rate));
+
+        // The core point at, within the span, taken when it leaves later than the best so far (by more than tie).
+        static void Later(in Axis a, in Axis b, in Axis c, double at, double t0, double t1, double tie, ref double t, ref double best)
+        {
+            if (!(at >= t0 && at <= t1)) return; // NaN and ∞ too: no such meeting
+            double s = Least(a, b, c, at);
+            if (!(s > best)) return;
+            t = at;
+            best = s + tie;
         }
 
         // t·c ≤ r cut into [t0, t1]; false when nothing is left.
