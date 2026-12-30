@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.World;
@@ -825,6 +826,96 @@ namespace Fpv450.Sim.Tests
             Assert.That(missed, Is.GreaterThan(5), "the premise: and some off the box");
             Assert.That(over, Is.LessThan(1e-8), "never more than the part must go");
             Assert.That(under, Is.LessThan(1e-8), "never less than its core must, and r");
+        }
+
+        // A blade back at rest near where it last rested (ContactModel.Returned). The drone on its side, fl's rotor stopped with a blade 38° from
+        // straight down over the edge of a steel block that ends 65 mm to the side of the hub, the body let down until the blade is 2 mm past its
+        // first touch; then the rotor turns for one step, the body comes 1 mm further down with no blade there, and the rotor stops up to 3° lower.
+        // What the body brought in meanwhile is no spring's. By hand: how far the blade's last rest lies under the face with the body where it is
+        // now, over the block's edge (on a floor at its lower end), less what it had pressed there: 1 mm on a floor, and on the block 1.26, for
+        // the first touch pressed it square to itself. That edge is 105.6 mm out on the blade at 38° and 113.3 at 35°: read at the second place on
+        // the first line, the last rest is up to 6 mm deeper than it was, all of it slack. (Where the query names the block's end and not its top the
+        // blade is taken for one in a slot it cut, all slack: Slot's, note 4.1; those are counted.)
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AReturnedBladesLastRestIsReadAtItsOwnWayOut(bool block)
+        {
+            const int fl = 3;
+            const double rad = Math.PI / 180;
+            DroneSpec spec = RepositoryDrone.Spec();
+            var side = new Quat(0, 0, Math.Sqrt(0.5), Math.Sqrt(0.5));
+            Double3 Line(double angle) => side.Rotate(new Double3(Math.Cos(angle), 0, (spec.Motors[fl].Clockwise ? -1 : 1) * Math.Sin(angle)));
+            double down = Math.Atan2(-Line(Math.PI / 2).Y, -Line(0).Y), first = down + 38 * rad;
+            Double3 across = Line(down + Math.PI / 2), hub = side.Rotate(spec.Motors[fl].Position), start = new Double3(0, 1, 0) - Y * hub.Y;
+            Assert.That(Math.Abs(Line(down).Y + 1) + Math.Abs(across.Y), Is.LessThan(1e-9), "the premise: the blade's plane stands upright");
+            int judged = 0, slots = 0;
+            double most = 0, deepest = 0, slack = 0;
+            for (int turn = 1; turn <= 24; turn++)
+            {
+                FlightSetup setup = StrikeScenarios.Setup(spec, start, side, null, world: SoilScenarios.Floor("asphalt"), table: SoilScenarios.Table());
+                // The block's top 1 m under the hub's start, as the floor's face is.
+                setup.World = block ? new FlightWorld(new FloorWorld(-1, "belt_bare", "steel")) : setup.World;
+                if (block)
+                    setup.RuntimeObjects = new[] { new RuntimeObject("block", new[] { new ShapeGeometry { Kind = ShapeKind.Box, AxisX = across, AxisY = Y, AxisZ = Double3.Cross(across, Y),
+                        HalfExtents = new Double3(0.2, 0.05, 0.3), Center = new Double3(start.X + hub.X, -0.05, start.Z + hub.Z) - across * 0.135, Material = setup.World.Query.MaterialId("steel") } }) };
+                var core = new FlightCore(setup);
+                var events = new StepEvents(256);
+                FlightState s = core.State;
+                s.Attitude = side;
+                Dictionary<string, (double Depth, double Slack)> To(double lower, double speed, double angle)
+                {
+                    FlightState was = s;
+                    s.Step++;
+                    s.Position = start - Y * lower;
+                    for (int c = 0; c < 4; c++)
+                    {
+                        s.RotorSpeed[c] = c == fl ? speed : 0;
+                        s.RotorAngle[c] = c == fl ? angle : s.RotorAngle[c];
+                    }
+                    events.Clear();
+                    core.Contacts.Sense(was, ref s, events);
+                    var pressed = new Dictionary<string, (double, double)>();
+                    const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance;
+                    var pairs = (Array)typeof(ContactModel).GetField("_pairs", all).GetValue(core.Contacts);
+                    var count = (int[])typeof(ContactModel).GetField("_count", all).GetValue(core.Contacts);
+                    for (int i = 0; i < count.Length; i++)
+                        for (int k = 0; k < count[i]; k++)
+                        {
+                            object p = pairs.GetValue(i * ContactModel.PairsPerShape + k);
+                            double Of(string field) => (double)p.GetType().GetField(field, all).GetValue(p);
+                            if (core.Contacts.Shape(i).Role == ContactRole.Blade && Of("Depth") > 0) pressed.Add(core.Contacts.Shape(i).Name, (Of("Depth"), Of("Slack")));
+                        }
+                    return pressed;
+                }
+                double low = 0.85;
+                Dictionary<string, (double Depth, double Slack)> before;
+                while ((before = To(low, 0, first)).Count == 0) low += 0.0005;
+                for (int k = 0; k < 4; k++) before = To(low += 0.0005, 0, first);
+                foreach (var pair in before.Values) Assert.That(pair.Slack, Is.Zero, "the premise: let down on the face, pressed whole");
+                var rested = new Dictionary<string, ContactShape>();
+                for (int i = 0; i < core.Contacts.ShapeCount; i++)
+                    if (before.ContainsKey(core.Contacts.Shape(i).Name)) rested[core.Contacts.Shape(i).Name] = core.Contacts.Shape(i);
+                Assert.That(To(low, 50, first), Is.Empty, "the premise: a turning rotor's blades are off");
+                Dictionary<string, (double Depth, double Slack)> after = To(low + 0.001, 0, first - 0.125 * turn * rad);
+                foreach (string edge in before.Keys)
+                {
+                    if (block && after[edge].Slack == after[edge].Depth)
+                    {
+                        slots++;
+                        continue;
+                    }
+                    Double3 a = s.Position + side.Rotate(rested[edge].A), b = s.Position + side.Rotate(rested[edge].B);
+                    double za = Double3.Dot(a - start - hub, across), zb = Double3.Dot(b - start - hub, across);
+                    double under = block ? a.Y + (b.Y - a.Y) * (0.065 - za) / (zb - za) : Math.Min(a.Y, b.Y), hand = rested[edge].Radius - under - before[edge].Depth;
+                    judged++;
+                    most = Math.Max(most, Math.Abs(after[edge].Slack - hand));
+                    slack = Math.Max(slack, hand);
+                    deepest = Math.Max(deepest, after[edge].Depth);
+                }
+            }
+            Print($"a blade back within 3° of its last rest on {(block ? "a block's edge" : "a floor")}: {judged} edges, up to {deepest * 1e3:F1} mm in, up to {slack * 1e3:F2} mm of it slack by hand, within {most:E1} m; {slots} taken for a slot");
+            Assert.That(judged, Is.GreaterThan(3), "the premise: edges to judge");
+            Assert.That(most, Is.LessThan(1e-9), "what the body brought in, and no more");
         }
 
         // A broken leg's piece starts in what its leg stood in, pressed by no motion of its own: read at its way out, a tube 37 mm down a
