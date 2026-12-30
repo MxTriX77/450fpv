@@ -662,7 +662,8 @@ def flown_mill(name, level, command, full, seconds, depth=0.020, sink=0.10):
     clean or full. The balance follows the heat: the copper's rise over 15 °C on the whole chain's resistance, the magnets' reversible
     loss on Kt, the two nodes on that current (backward Euler at 5 ms, the balance every 50 ms), the dirt's drag times ω into the rest;
     and the packs' two pairs sag under the four motors (cell_model.Packs), half a second of hover before the ground. A pass pays its fling
-    at the speed it enters with, ω² + E/J for the mean's ω² (its E lost and won back in each third of a turn: w27_grinding.py's fed). Returns
+    at the speed it enters with, ω² + E/J for the mean's ω² (its E lost and won back in each third of a turn: w27_grinding.py's fed); under
+    4,000 rpm a blade pays along its way, at the speed it has there (w27-pilot-flight 1.9d, w27_grinding.py's SLOW). Returns
     {s: (rpm, A)} at 0, 1 and 10 s, and the time the winding's mean passes the cut-through less 25 K (nan: not in seconds)."""
     duty, _, amps_h, _, _ = G.hover()
     others = 3 * duty * amps_h
@@ -686,7 +687,7 @@ def flown_mill(name, level, command, full, seconds, depth=0.020, sink=0.10):
                 amps = (d * v - kt * w) / chain
                 v = e - r * (others + d * max(amps, 0))
             load = q * sr * slide / w + rho * w * srr * slide
-            load = load / (1 - rho * srr * slide * G.PASS / w / G.J_ROTOR) + rub(w)
+            load = (load / (1 - rho * srr * slide * G.PASS / w / G.J_ROTOR) if w >= G.SLOW else load) + rub(w)
             return kt * amps - G.KT * G.I0 - A.k_q(w, 1.0) * w * w - load, amps
 
         lo, hi = 2500 / RPM, 20000 / RPM          # past the hump, where the balance falls with speed
@@ -757,10 +758,11 @@ def literals(shares, k):
     print(f"    a bell bearing 13 N on dry crust at 7768 rpm scrapes {scraped * 1e3:.3f} g/s: {scraped * DUST_SHARE[1] * shares[1][0] * 1e9:.1f} µg/s into the gap")
     print(f"    the heat: the drag times ω into the rest of the motor, {spin_drag(fill, w_h) * w_h:.1f} W at the hover and "
           f"{spin_drag(fill, 11912 / RPM) * 11912 / RPM:.1f} W at 11912 rpm, bridged")
-    clean, full = (flown_mill("dry_crust", "dry", duty, x, 10, sink=0.07)[0] for x in (False, True))   # over 4,000 rpm to the end
-    print(f"    a grind with its gap full, dry crust 20 mm deep slid at {slide_speed(sink=0.07):.4f} m/s (a sink of 0.07 m/s there) at the hover's command {duty:.4f}: clean "
-          + ", ".join(f"{clean[k][0]:.0f} rpm {clean[k][1]:.1f} A" for k in (0, 1, 10)) + " cold, after 1 s and after 10 s; the full gap's rub takes "
-          + ", ".join(f"{clean[k][0] - full[k][0]:.0f}" for k in (0, 1, 10)) + " rpm of it")
+    for sink in (0.07, 0.12):                 # over 4,000 rpm to the end, by passes; and under it from the start, along each blade's way
+        clean, full = (flown_mill("dry_crust", "dry", duty, x, 10, sink=sink)[0] for x in (False, True))
+        print(f"    a grind with its gap full, dry crust 20 mm deep slid at {slide_speed(sink=sink):.4f} m/s (a sink of {sink} m/s there) at the hover's command {duty:.4f}: clean "
+              + ", ".join(f"{clean[k][0]:.0f} rpm {clean[k][1]:.1f} A" for k in (0, 1, 10)) + " cold, after 1 s and after 10 s; the full gap's rub takes "
+              + ", ".join(f"{clean[k][0] - full[k][0]:.0f}" for k in (0, 1, 10)) + " rpm of it")
     print(f"  1.11b: a plastic soil's reach into the gap {N_C * GAP / 2 * 1e3:.3f} mm; the load's bound F × {k_wet * 1e3:.3f} mm (wet), "
           f"F × {k_dry * 1e3:.3f} mm (dry); at rest c × {FACE * RS * 1e6:.3f} cm³ in the gap and c × {k_roof * 1e6:.3f} cm³ under the roof")
 

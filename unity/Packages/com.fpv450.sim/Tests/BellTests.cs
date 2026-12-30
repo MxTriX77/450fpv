@@ -325,7 +325,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // The upside-down tip-over (D-083's case, the motors scraping the soil) recorded and replayed headless: the bells load,
-        // every step bit for bit.
+        // every step bit for bit. On S04's soil, dry, where a bell scrapes on each of 16 seeds; on the wet track the drone may lie on its stopped
+        // blades clear of its bells (w27-pilot-flight 1.9d: 3 seeds of 16, the pinned one among them).
         [Test]
         public void ATippedLandingScrapesItsBellsAndReplaysBitForBit()
         {
@@ -334,11 +335,11 @@ namespace Fpv450.Sim.Tests
             FlightRecorder recorder = null;
             long steps = 0;
             double scraped = 0;
-            FlightWorld world = StrikeScenarios.TrackWorld(out Double3 at);
-            StrikeScenarios.TippedLanding(spec, world, at, RainLevel.Rain, SoilScenarios.Table(), false, started: (setup, core) =>
+            FlightWorld world = StrikeScenarios.BeltWorld(out Double3 at);
+            StrikeScenarios.TippedLanding(spec, world, at, RainLevel.Sunny, SoilScenarios.Table(), false, started: (setup, core) =>
             {
                 LogHeader header = LogHeader.For(setup, core);
-                header.WorldId = "track";
+                header.WorldId = "belt";
                 header.SetDrone(spec, spec.Nominal);
                 recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
             }, stepped: (core, stick) =>
