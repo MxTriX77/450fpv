@@ -10,16 +10,16 @@ Several reviews of the strike units parked faults on the contact law (`Contact/C
 
 ## Verdicts
 
-> **Under rework:** the reading of section 2.3 is wrong on an edge's normal, and the verdicts that rest on it are void until flown again (section 5).
+Flown on model 139 (b657f7c9) unless a row names 138. Every number of the first build, whose reading was wrong on an edge's normal (the capsule's lowest point), was thrown out and flown again.
 
 | # | Item | Verdict | The numbers |
 |---|---|---|---|
-| 1 | A part pressed into a box slides off its side and "tunnels" | **closed** | A latched plane went on past its box's edge. 4 flights of 100 hard hits logged a tunnel on model 138 and 6 on the entry rule's head; none with the rule on either. |
-| 2 | A blade's resting segments returned deep, 34 kN in a step | **closed by the entry rule (model 139), nothing left here** | On model 138 it is flown still: 33.8 kN on hard hit 97. On 139's head the largest push in 100 hard hits is 9.0 kN, a 4 m/s fall onto rubble over four steps. |
-| 3 | An arm's capsule read 1.0–2.7 m deep | **closed, at its root** | A capsule's pair was read over the place its plane was taken at, not where the capsule was in. Range #61 Slide (seed 2): 30.9 kN, 163 N with the rule. |
-| 4a | A wall stops a drone the same however thin | **two causes, one closed, stays red** | The capsule reading (closed) and `Slot`, which reads a resting blade past a thin box's middle as lying in a slot it cut. With both mended every speed from 8.5 to 9.0 m/s agrees. |
-| 4b | A frame part at its force | **closed, for its own reason** | Its arm lay 20.5 mm in a soil box while its pair read 3.2 mm clear: item 3's fault, not a margin. |
-| 5 | Lodged in the window frame | **not this rule's; stays red** | A fixture that hangs on how the drone flew there. |
+| 1 | A part pressed into a box slides off its side and "tunnels" | **closed by the edge release alone** | A latched plane went on past its box's edge. In 200 hard hits 13 flights logged a tunnel on 139 (10 on 138); none with the release, with the way out or without it. |
+| 2 | A blade's resting segments returned deep, 34 kN in a step | **closed by the entry rule (model 139), nothing left here** | On 138 it is flown still, 33.8 kN on hard hit 97. On 139 the largest push in 200 hard hits is 9.8 kN, a fall onto rubble. |
+| 3 | An arm's capsule read 1.0–2.7 m deep | **closed by the way out, at its root** | A capsule's pair was read over the place its plane was taken at, not where the capsule was in. Range #61 Slide (seed 2): 30.9 kN, 163 N with the way out; the release alone leaves it. |
+| 4a | A wall stops a drone the same however thin | **two causes, one closed, stays red** | The capsule's reading (closed) and `Slot`, which reads a resting blade past a thin box's middle as lying in a slot it cut. With both mended every speed from 8.5 to 9.0 m/s agrees. |
+| 4b | A frame part at its force | **closed by the way out, for its own reason** | Its arm lay 20.5 mm in a soil box while its pair read 3.2 mm clear (138): item 3's fault, not a margin. |
+| 5 | Lodged in the window frame | **not these rules'; stays red** | A fixture that hangs on how the drone flew there. |
 | 5 | The wires band's rare tunnel | **green by a moved path; a second fault found under it** | The same flight now meets a 37 kN step: the clamp's jaws read a tube's whole latched depth. |
 
 ## 1. A latched face ends at its box's edges
@@ -129,15 +129,18 @@ Each case worked by hand, and checked by brute force over the core and s (a scri
 | Box corner | an arm's end past both edges by 2 mm, 4 mm under the top, the arm leading away | 5.00 mm; clear from 2.12 mm (r/√2) on | the corner | 7.00 mm | the edge law's: 5.00 mm |
 
 - **Model 138's column.** Its plane point P is taken as the core goes in, at depth r, and the core point nearest P is read from then on. Pushed on by z, a core at θ to the face reads r + z·cos²θ: 3 + 4·0.75 = 6.00 mm, 5 + 35·0.25 = 13.75 mm, and r for an upright one, whatever z is.
-- **The tile seam is not the depth's to mend.** 186.2 mm is how far the skid must go along itself to leave that tile, so the reading is right for that normal and the normal is wrong: the skid never came in by that side. The query names the face nearest the core's deepest point, and across a box's edge that point lies where two faces are equally near (`ShapeMath.MinimizeAlong` says so): which it names turns on the search's last step. So a second rule is needed, for the normal of a part found inside a box with no first touch: **the face it leaves soonest**, the least of the faces' depths by the same reading. Here up, 17.6 mm. The faces are those the drone's side sees (`BodySide`'s premise: the drone is never inside a shape, so a thin wall's far face is no way out). It is chosen before the sphere that carries the skid's touch is judged (`SameSupport`): judged on the tile's end, the skid flickered on and off its own support, 12 events a second at rest.
+- **The tile seam is not the depth's to mend.** 186.2 mm is how far the skid must go along itself to leave that tile, so the reading is right for that normal and the normal is wrong: the skid never came in by that side. The query names the face nearest the core's deepest point, and across a box's edge that point lies where two faces are equally near (`ShapeMath.MinimizeAlong` says so): which it names turns on the search's last step. So a second rule is needed, for the normal of a part found inside a box with no first touch: **the face it leaves soonest**, the least of the faces' depths by the same reading. Here up, 17.6 mm. The faces are those the drone's side sees (`BodySide`'s premise: the drone is never inside a shape, so a thin wall's far face is no way out), and none that leads into another shape: a part with 1.3 mm of it in the next tile does not leave that tile by the seam. It is chosen before the sphere that carries the skid's touch is judged (`SameSupport`): judged on the tile's end, the skid flickered on and off its own support, 12 events a second at rest.
 - **Against brute force.** On 442 made pairs the law's reading never passes the part's way out found by a search that shares nothing with it, and never falls short of its core's way out and its radius, both to 10⁻¹⁵ m (`TheWayOutAgainstBruteForce`).
 - **The tube's slant.** Where a slanting tube crosses an edge the surfaces overlap along n by r/cos δ, δ the core's angle to the plane square to n. The reading takes r there, as every pair of model 138 does: r·(1/cos δ − 1) short, 0.05 mm for the rocked arm.
 
 ### 2.4 What it makes true
 
-- `ACapsulesLatchedPairIsReadWhereItIsDeepest`: an arm's edge 30° down, its end 7 mm in a block and carried 40 mm on, carries k·7 mm = 164.8 N at every step (k = 1/(cos² 30°/18,000 + sin² 30°/310,000) = 23,544 N/m). The same through a 2 mm plate and set down with no first touch. Model 138 reads 141.3 N at once, 80.1 N after 6 mm and nothing from 14 mm.
-- Range #61 Slide (seed 2): 163 N at most.
-- **Item 4b, for its own reason.** E01's drop #438: `arm_fr_b` lay 20.5 mm in a soil box at step 5743 while its latched pair read 3.2 mm clear, so "its spring's overlap at its force" was 0 and the 20 mm allowance alone was passed by 0.3 mm. With the rule the arm lies 8.8 mm in and its pair reads 8.8 mm.
+- `ACapsulesLatchedPairIsReadAtItsEndUnderAFace`: an arm's edge 30° down, its end 7 mm in a block and carried 40 mm on, carries k·7 mm = 164.8 N at every step (k = 1/(cos² 30°/18,000 + sin² 30°/310,000) = 23,544 N/m). The same through a 2 mm plate and set down with no first touch. Model 138 reads 141.3 N at once, 80.1 N after 6 mm and nothing from 14 mm.
+- `AnArmRockedOverABoxesEdgeKeepsItsOverlapThere`: 89.5 N level, 92.1 N rocked 10°, at the edge, with no moment about it.
+- `APartAcrossTwoTilesSeamIsBorneByTheirTops`: up by both tops on 20 dips, on lawless straw and on steel, with 181 mm of the part in the outer tile and with 1.3. Model 138 presses it along itself.
+- `AnUprightTubeIsReadAtItsEndHoweverDeep`: 10.5, 23.6 and 49.9 N at 20, 45 and 95 mm; model 138 2.63 N at each.
+- Range #61 Slide (seed 2): 163 N at most, 30,887 N without.
+- **Item 4b, for its own reason.** E01's drop #438: `arm_fr_b` lay 20.5 mm in a soil box at step 5743 while its latched pair read 3.2 mm clear, so "its spring's overlap at its force" was 0 and the 20 mm allowance alone was passed by 0.3 mm. With the way out no frame part of that drop lies deeper than its pair reads (21.9 mm by both at the most, a motor). On 139 the drop flies another path and lays none past 20 mm.
 
 ### 2.5 The upright tube that reads its radius for ever (*measured*, *derived*)
 
@@ -167,9 +170,11 @@ Each case worked by hand, and checked by brute force over the core and s (a scri
 
 On model 138 the fault is flown: hard hit 97, step 6404, `rr` stops (82 rad/s to 0) with the drone falling at 3.9 m/s, its blades come back 3.5–74 mm deep in the floor's masonry with 0–26 mm of it slack, and step 6405 pushes 33,151 N up.
 
-The entry rule (model 139) closes it: a blade back at rest inside a rigid face where it did not last rest lies unloaded (`ContactModel.Returned`). On its head the largest push over 100 hard hits is 9.0 kN (the skids' drone) and 9.8 kN (`drone.json`), each a fall onto rubble ramped over four or five steps. With the rule of this note on that head: 9.0 and 10.5 kN, the same two kinds of step.
+The entry rule (model 139) closes it: a blade back at rest inside a rigid face where it did not last rest lies unloaded (`ContactModel.Returned`). On its head the largest push over 100 hard hits is 9.0 kN (the skids' drone) and 9.8 kN (`drone.json`), each a fall onto rubble ramped over four or five steps. With both rules on that head: 9.6 kN on `drone.json`, the same kind of step, and on the skids' drone 9.0 kN but for one hit, 13.9 kN, section 4.3's.
 
-Nothing of it is left to this unit. The blades it leaves unloaded tens of millimetres in masonry are the hub's give's (1.10d); with the rule here they no longer end as tunnels.
+On model 138 the same fault still leads with either rule or both (hit 97's step 6405 again, 49.6 kN on its new path; hits 3 and 5 on `drone.json`, 23.1 and 11.2 kN, traced pair by pair: a rotor stops, its blades return 4 to 82 mm deep with little or no slack, and 8 to 10 of their pairs push 0.3 to 5 kN each).
+
+Nothing of it is left to this unit. The blades it leaves unloaded tens of millimetres in masonry are the hub's give's (1.10d); with the edge release they no longer end as tunnels.
 
 ## 4. What was looked at and left
 
@@ -180,7 +185,7 @@ Its known-red note blamed a leg's give in a thin box. Flown step by step (8.7 m/
 1. **Step 27, the capsule reading** (closed here): on the skin a segment through it reported "through during the step" and kept a stale reading point; on the slab the query's point was read.
 2. **Step 37, `Slot`** (left): a resting blade's segment found past a thin box's middle has the box's far face as the query's nearest, and the hub's line enters by the near one. `Slot` reads "another face than the contact's" as the blade lying in a slot its passes cut, and gives it no load. On the slab the same segment is pressed.
 
-With the rule and, on trial, `Slot` not counting the face opposite the hub's as a slot, the slab and both skins agree to the printed digit at 8.5, 8.7, 8.8, 8.9 and 9.0 m/s and within 0.4 % at 8.6 (the test asks 0.5 %).
+With the way out and, on trial, `Slot` not counting the face opposite the hub's as a slot, the slab and both skins agree to the printed digit at 8.5, 8.7, 8.8, 8.9 and 9.0 m/s and within 0.4 % at 8.6 (the test asks 0.5 %; flown again on model 139). With the way out alone the test's 2 cm skin is 6 % over the slab's impulse at 8.7 m/s.
 
 **Plan:** decide a slot by the rotor's passes (`_appeared`, which already gives such a blade its overlap as slack), not by which face the query names; in a thin box take the face the hub's line enters by, as `BodySide` does for every other part. It changes what a resting blade bears on thin rubble (H01_D's 16–32 mm plates), so it belongs with the resting blade's units, on its own switch.
 
@@ -192,7 +197,9 @@ With the rule and, on trial, `Slot` not counting the face opposite the hub's as 
 
 ### 4.3 The wires band's draw 4 at 5.61 m: green by a moved path, and a second fault
 
-On model 138 `leg_fr`'s tube, latched on L03's cable and past its axis, is lost at step 11651, 124 mm deep: a Tunnel. With the rule here the flight is the same to step 11648 and parts by 0.1 mm at an arm's pair; the tube's pair lives one step longer and its contact point slides into the clamp's jaws. `ClampedTube` then reads the pair's whole depth, 118.5 mm, on the clamp's mount, 308 kN/m: **37.5 kN in one step** (the pair's peak 146 kN), and the leg comes off by clamp slip.
+On model 138, and with the edge release alone, `leg_fr`'s tube, latched on L03's cable and past its axis, is lost at step 11651, 124 mm deep: a Tunnel. With the way out the flight is the same to step 11648 and parts there by 0.01 m/s; the tube's pair lives one step longer and its contact point slides into the clamp's jaws. `ClampedTube` then reads the pair's whole depth, 118.5 mm, on the clamp's mount, 308 kN/m: **37.5 kN in one step** (the pair's peak 146 kN), and the leg comes off by clamp slip.
+
+The same step is flown once in 200 hard hits with the way out (the skids' drone, hit 76): `leg_fr`'s touch on a block's edge, 12 mm deep, slides along the tube into the jaws, and the contacts push 13.9 kN. The way out does not make the fault, it follows the touch along the tube, which model 138 lost.
 
 Neither is mended. The tunnel is a tube on a round member, 6.6 kN/m against a 4.7 kg drone at 6 m/s. The step is the jaws' stiffness put at once on a depth made on the tube's own.
 
@@ -200,31 +207,38 @@ Neither is mended. The tunnel is a tube on a round member, 6.6 kN/m against a 4.
 
 ### 4.4 Smaller findings
 
-- **E01's soil boxes log the same slide-off as a Tunnel** (a skid latched on a soil box's face, 10–13 mm, travelling 95 mm beside it): 3 flights of 2,240 slides on model 138 and on 139's head. The rule leaves boxes that carry a surface to design 5's own law, as `RollOff` does. With the rule 4 to 6 flights log one, by moved paths. The sweep judges them by the soil's depth.
+- **E01's soil boxes log the same slide-off as a Tunnel** (a skid latched on a soil box's face, 10–13 mm, travelling 95 mm beside it): 3 flights of 2,240 slides on model 138 and on 139. The rule leaves boxes that carry a surface to design 5's own law, as `RollOff` does. With both rules 5 flights log one, by moved paths. The sweep judges them by the soil's depth.
 - **`MotorDamaged` twice in a step** (the sweep's EventsOnce): a bell's dent that grows in two of a step's four passes logs each. E01's drop #438 meets it with the rule; hard hits meet it on every model.
-- **A loose piece is born pressed** (an older fault; the piece is seen, it pushes nothing on the drone). A leg that breaks off starts its own contacts at the drone's pose, and what the leg stood in (a rubble block, the soil the drone's own law held it in) becomes its springs' overlap at once: in 50 hard hits 48 flights throw a piece with more than 1 J in a step, 40 J at most, on 139's head without either rule (50 of 50 and 59 J with both). Later the piece's "body's side" is the drone's origin at the break, carried along with it, a point that means nothing, so a face taken by it can be the far one (204 mm once). **Plan** (the legs' unit): a piece starts unloaded, its overlaps at the break its pairs' slack, as a blade's back at rest are.
+- **A loose piece is born pressed** (an older fault; the piece is seen, it pushes nothing on the drone). A leg that breaks off starts its own contacts at the drone's pose, and what the leg stood in (a rubble block, the soil the drone's own law held it in) becomes its springs' overlap at once: on 139 without either rule 94 of 100 hard hits on `drone.json` throw a piece with more than 1 J in a step, 40 J at most, and over the 2,240 slides one piece's energy grows past every bound (10⁸⁶ J: its springs outrun the piece's step). Its way out read that way was worse, 30 J for the median hit's piece against 2, since a piece's "body's side" is the drone's origin at the break, carried along with it, a point that means nothing. So a piece keeps model 138's reading (`LoosePieces`, `ExitDepth` off). **Plan** (the legs' unit): a piece starts unloaded, its overlaps at the break its pairs' slack, as a blade's back at rest are; and its springs are held to what its mass bears in a step.
 - **A pair through a block by more than any give** (a leg's set moves a skid 80–115 mm through an 87 mm rubble block, hard hit 90) was logged as a Tunnel only if it stayed latched until the block left the margin. With the rule it is let go at the block's edge and logs none. In 100 hard hits on `drone.json` 192 such pair-steps are one start pose: `support_rr` set down 33 mm through a 16 mm plate, in every flight, logged by neither.
 
 ## 5. Tunnels and pushes, before and after (*measured*)
 
-> **Void until flown again (2026-12-26).** Section 2.3's reading takes the capsule's core point *lowest* along the latched normal. On an edge's normal that is wrong: an arm pressed 5 mm across a steel box's edge and rocked 10° about it reads 20.1 mm and 372 N, where the overlap stays 5 mm (91 N on model 138). Every number below that was flown with it is void: this section's columns "with the rule", section 2.4's range #61 trace (163 N) and item 4b, section 3's "with the rule" figures, sections 4.1 and 4.3's flights with the rule, the reds that passed, the mutants and `fb --damage`. The columns of model 138 and of 139's head without the rule stand.
+Flights that log a Tunnel (events). "Release" is `FaceLatch` alone, "both" with `ExitDepth`:
 
-Flights that log a Tunnel (events):
+| | 138 | release | both | 139 | release | both |
+|---|---|---|---|---|---|---|
+| 100 hard hits, the skids' drone | 4 (7) | 0 | 0 | 6 (11) | 0 | 0 |
+| 100 hard hits, `drone.json` | 6 (9) | 0 | 0 | 7 (8) | 0 | 0 |
+| 360 grazes (9 cells × 20 seeds, strikes on and off) | 1 (3) | 0 | 0 | 0 | 0 | 0 |
+| 2,240 slides (448 points × 5 seeds), E01's soil boxes | 3 | – | – | 3 | 3 | 5 |
 
-| | Model 138 | 138 with the rule | 139's head | 139's head with the rule |
-|---|---|---|---|---|
-| 100 hard hits, the skids' drone | 4 (7) | 0 | 6 (11) | 0 |
-| 100 hard hits, `drone.json` | 6 (9) | 0 | 7 (8) | 0 |
-| 360 grazes (9 cells × 20 seeds, strikes on and off) | 1 (3) | 0 | 0 | 0 |
-| 2,240 slides on the range (448 points × 5 seeds), E01's soil boxes | 3 | 4 | 3 | 6 |
+The contacts' largest push in a step, N:
 
-The contacts' largest push in a step:
+| | 138 | release | both | 139 | release | both |
+|---|---|---|---|---|---|---|
+| 100 hard hits, the skids' drone | 33,781 | 33,781 | 49,638 | 9,009 | 9,009 | 13,927 (4.3) |
+| 100 hard hits, `drone.json` | 29,223 | 22,749 | 28,455 | 9,829 | 10,907 | 9,573 |
+| 360 grazes | 15,162 | 15,162 | 7,556 | 5,961 | 5,961 | 6,834 |
+| 2,240 slides | 30,887 | – | – | 30,887 | 30,887 | 11,906 |
 
-| | Model 138 | 139's head | 139's head with the rule |
-|---|---|---|---|
-| 100 hard hits, the skids' drone | 33,781 N (the returned blade) | 9,009 N | 9,013 N |
-| 100 hard hits, `drone.json` | 29,223 N (the returned blade) | 9,829 N | 10,502 N |
-| 360 grazes | 15,162 N | 5,961 N | 6,834 N |
-| 2,240 slides | 30,887 N (#61, the arm) | 30,887 N (#61) and 11,707 N | 11,906 N |
+- 138's pushes past 10 kN in the hits and grazes go with the returned blade's rule (section 3) in every column but one hit's, section 4.3's; which flights meet it turns on their paths.
+- 139's release column: 10.9 kN is hit 7, a 6.6 m/s fall onto a motor, 1.3, 2.7, 6.6, 10.6, 3.6 kN over five steps.
+- The slides' 30.9 kN is #61, the arm; 11.7–11.9 kN is #430 (seed 4), a drop onto E01 at 8.9 m/s: a crash, not a fault.
+- The slides' tunnels are all section 4.4's soil boxes, older and left; the two more with both are new paths to the same slide-off (#447: a half-skid latched on a soil box's side, its core 95 mm over the box and pressed 11 mm).
 
-The slides' 11.7–11.9 kN is #430 (seed 4), a drop onto E01 at 8.9 m/s: a crash, not a fault.
+## 6. The goldens
+
+With both switches off the build is the line at 139 bit for bit: every line of `fb --golden`, and 176 strike flights and hard hits, 1,208,884 steps hashed step by step with their events.
+
+With them on one golden moves, the range flight: the landing on S04's straw. It is the same to step 10541 of 12000, where the canister's nozzle, a slanting capsule with its core in the straw, is read at its end, 13.79 mm for 13.47; from there at most 1.0 mm and 6.5 N apart, and 0.7 mm at rest. The edge release moves none.
