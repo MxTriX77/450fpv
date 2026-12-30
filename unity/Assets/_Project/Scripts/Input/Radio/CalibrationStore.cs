@@ -91,7 +91,9 @@ namespace Fpv450.Input.Radio
                 Stick(b, "yaw", p.Yaw);
                 Stick(b, "throttle", p.Throttle);
                 Switch(b, "arm", p.Arm).Append(",\n");
-                Switch(b, "restart", p.Restart).Append("\n");
+                Switch(b, "restart", p.Restart);
+                if (p.Angle.Control != ArmControl.None) Window(b.Append(",\n"), "angle", p.Angle);
+                b.Append("\n");
                 b.Append("    }");
             }
             b.Append(Profiles.Count > 0 ? "\n  ]\n}\n" : "]\n}\n");
@@ -110,6 +112,10 @@ namespace Fpv450.Input.Radio
             b.Append("      \"").Append(key).Append("\": { \"control\": ").Append(MiniJson.Quote(a.Control.ToString().ToLowerInvariant()))
                 .Append(", \"index\": ").Append(I(a.Index)).Append(", \"threshold\": ").Append(I(a.Threshold))
                 .Append(", \"on_high\": ").Append(a.OnHigh ? "true" : "false").Append(" }");
+
+        static void Window(StringBuilder b, string key, SwitchWindow w) =>
+            b.Append("      \"").Append(key).Append("\": { \"control\": ").Append(MiniJson.Quote(w.Control.ToString().ToLowerInvariant()))
+                .Append(", \"index\": ").Append(I(w.Index)).Append(", \"low\": ").Append(I(w.Low)).Append(", \"high\": ").Append(I(w.High)).Append(" }");
 
         void Read(Dictionary<string, object> root, List<string> problems)
         {
@@ -143,6 +149,8 @@ namespace Fpv450.Input.Radio
                 Arm = Switch(o, "arm"),
                 // A profile saved before the restart switch (2026-11-25) has none.
                 Restart = o.ContainsKey("restart") ? Switch(o, "restart") : new ArmCalibration(),
+                // Written only when bound, so a profile without one, or saved before it (D-196), has none.
+                Angle = o.ContainsKey("angle") ? Window(o, "angle") : new SwitchWindow(),
             };
         }
 
@@ -151,13 +159,28 @@ namespace Fpv450.Input.Radio
             Dictionary<string, object> o = JsonRead.Object(JsonRead.Member(profile, key), "'" + key + "'");
             return new ArmCalibration
             {
-                Control = Enum.TryParse(JsonRead.Text(o, "control"), true, out ArmControl control) ? control
-                    : throw new FormatException("'control' is not one of " + string.Join(", ", Enum.GetNames(typeof(ArmControl)))),
+                Control = Control(o),
                 Index = JsonRead.Int(o, "index"),
                 Threshold = JsonRead.Int(o, "threshold"),
                 OnHigh = JsonRead.Bool(o, "on_high"),
             };
         }
+
+        static SwitchWindow Window(Dictionary<string, object> profile, string key)
+        {
+            Dictionary<string, object> o = JsonRead.Object(JsonRead.Member(profile, key), "'" + key + "'");
+            return new SwitchWindow
+            {
+                Control = Control(o),
+                Index = JsonRead.Int(o, "index"),
+                Low = JsonRead.Int(o, "low"),
+                High = JsonRead.Int(o, "high"),
+            };
+        }
+
+        static ArmControl Control(Dictionary<string, object> o) =>
+            Enum.TryParse(JsonRead.Text(o, "control"), true, out ArmControl control) ? control
+                : throw new FormatException("'control' is not one of " + string.Join(", ", Enum.GetNames(typeof(ArmControl))));
 
         static StickCalibration Stick(Dictionary<string, object> profile, string key)
         {
