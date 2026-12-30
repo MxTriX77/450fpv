@@ -92,6 +92,8 @@ namespace Fpv450.Tests.Osd
             foreach (char c in FlightOsd.AngleMode) Assert.That(FeedFont.Has(c), $"'{c}' has no glyph");
 
             osd.Angle(false);
+            osd.Build(8, NoLinkLoss);
+            Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("ANGL     "), "the mode alone waits for the refresh too");
             osd.Build(9, NoLinkLoss);
             Assert.That(osd.Row(0).Substring(0, 9), Is.EqualTo("AIR      "), "back in acro");
             osd.Angle(true);
