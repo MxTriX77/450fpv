@@ -19,8 +19,8 @@ namespace Fpv450.Sim.Tests
     // The known-wrong (ContactSpec.BladeEntry off) is model 133's; GrooveEnds' is its own tests', below.
     public sealed class EntryTests
     {
-        const int fl = 3, Blades = 3;
-        const double Hover = 7768 * 2 * Math.PI / 60, R = 0.127;
+        internal const int fl = 3, Blades = 3;
+        internal const double Hover = 7768 * 2 * Math.PI / 60, R = 0.127;
         static readonly Double3 Up = new Double3(0, 1, 0), AlongTheFace = new Double3(0, 0, 1);
         static readonly Quat OnItsSide = new Quat(0, 0, Math.Sqrt(0.5), Math.Sqrt(0.5)); // body up along world −x: the disc upright
 
@@ -57,7 +57,7 @@ namespace Fpv450.Sim.Tests
 
         // fl's disc let down edge-on from 1 mm over a floor, and the test's own soil beside the sim's: the disc's plane as a grid of half
         // millimetres that holds how thick the blades have cut it there, each pass' and each wading step's blade put into it by its own outline.
-        sealed class Lowered
+        internal sealed class Lowered
         {
             const double Grid = 5e-4;
             const int Wide = 600, Deep = 260;
@@ -823,7 +823,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // On timber, a softer face that keeps no groove, a slow blade is stopped where it stands: its carve begins there (Pending.Entry), and what the
-        // rotor has paid of it takes it on from there. Owed from the arc's start instead, the rotor jumped back in the next step. (A blade
+        // rotor has paid of it takes it on from there. Owed from the arc's start instead, the rotor jumped back in the next step. On its free shaft
+        // it keeps its place in the wood as the hub comes down, half a millimetre a step over 0.12 m of blade (1.9i). (A blade
         // stopped as it crosses the bottom is set back to its arc's start, as the line's.)
         [Test]
         public void ASlowBladeStoppedInTimberGoesOnFromWhereItStands()
@@ -852,7 +853,7 @@ namespace Fpv450.Sim.Tests
                     if (!standing) continue;
                     stood++;
                     TestContext.Out.WriteLine($"phase {n}: stopped where it stood; then a step turns it {least:F4} to {most:F4} rad");
-                    c.That(least, Is.GreaterThan(-1e-9), $"phase {n}: and it never goes back, rad");
+                    c.That(least, Is.GreaterThan(-0.0045), $"phase {n}: and it never goes back but by the hub's own way, rad");
                     c.That(most, Is.GreaterThan(0.005), $"phase {n}: but on, by what it has paid, rad");
                 }
                 c.That(stood, Is.GreaterThan(3), "blades stopped where they stood");
@@ -1263,7 +1264,7 @@ namespace Fpv450.Sim.Tests
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
                 int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
-                if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137))
+                if (tag != 62 && (tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137))
                 {
                     old.AddRange(BitConverter.GetBytes((ushort)tag));
                     old.AddRange(BitConverter.GetBytes((uint)kept));
