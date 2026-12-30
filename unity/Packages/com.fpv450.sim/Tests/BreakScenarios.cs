@@ -242,7 +242,8 @@ namespace Fpv450.Sim.Tests
         /// on fl's hub line, the branch 60 mm outboard of it, so it meets the blades and not the bell), holding the velocity until
         /// 0.2 s after the first touch, then backs off 1 m and climbs 1 m and flies on for after s.
         /// </summary>
-        public static StrikeResult Strike(DroneSpec spec, Target target, double speed, ulong seed, double after = 3, Action<FlightCore, double> stepped = null)
+        public static StrikeResult Strike(DroneSpec spec, Target target, double speed, ulong seed, double after = 3, Action<FlightCore, double> stepped = null,
+            Action<ContactSpec> edit = null)
         {
             FlightSetup setup = Setup(spec, seed);
             MaterialRow[] materials = ContactScenarios.RepositoryMaterials(out ulong hash);
@@ -270,6 +271,7 @@ namespace Fpv450.Sim.Tests
             double lead = 0.5 + speed * 1.0; // a second's run-up to the face
             setup.StartPosition = ground ? new Double3(0, 1.2 + 0.3420201433256687 * lead, -lead) : new Double3(0, 1.5, -lead - 0.4);
             setup.StartVelocity = v;
+            edit?.Invoke(setup.Contacts);
             var core = new FlightCore(setup);
             CrosswindScenario.Arm(core);
             var pilot = new SimPilot(core.Controller, setup.StartPosition) { HoldVelocity = true, TargetVelocity = v };

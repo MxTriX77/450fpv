@@ -761,23 +761,32 @@ namespace Fpv450.Sim.Tests
         // rotor on its way down (w27_grinding.py section 4b: J·dω/dt from the free rotor, its soil taken pass by pass, each pass paying its
         // own bite's crush and fling, the fling at the speed it enters with, p7f-damage design 6). The motors are the table's, no spread drawn
         // (seed 1's front left would wind 106-108 mΩ against its 96, and turn up to 13 % slower than the hand's on the measured blade's load).
-        // Under 4,000 rpm each blade pays along its way (w27-pilot-flight 1.9d, PropStrikes.Wade), in the hand line by line. A metre a second no
-        // speed holds: over 200 phases of its first pass the hand's rotor stops at 14.2 to 52.6 mm (5 to 95 %, half by 41.7), and the sim's stop
-        // lies among them; taken pass by pass to the end, each pass's whole fling at the speed it enters with, it stopped by 26.7 (95 %),
-        // and evenly at 28.5. The ESC runs on its own clock in both: its limit by speed, read from its register once an electrical
-        // revolution, cuts the hover's duty only under 2,240 rpm.
+        // Under 4,000 rpm each blade pays along its way (w27-pilot-flight 1.9d, PropStrikes.Wade), in the hand line by line. The ESC runs on
+        // its own clock in both: its limit by speed, read from its register once an electrical revolution, cuts the hover's duty only under 2,240 rpm.
         [TestCase(0.1, 4476, 62.1)]
         [TestCase(0.3, 2864, 80.3)]
-        [TestCase(1.0, 0, 0)]
         public void AMillingRotorTurnsAtTheHandsSpeed(double feed, double rpm, double amps)
         {
             Dig dig = Fed(feed, true, 0, 20);
-            if (rpm > 0)
+            Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
+            Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
+        }
+
+        // A metre a second no speed holds: over 200 phases of its first pass the hand's rotor stops at 14.2 to 52.6 mm (5 to 95 %), half by 41.7. One stop
+        // anywhere in that band says nothing (without the entry rule every feed's lies in it, by w27-pilot-flight 1.9d's review), so it is the
+        // middle one of 21 feeds that is held to the hand's: 40.8. Taken pass by pass to the end, each pass's whole fling at the speed it enters with (the
+        // rule off), it is 17.0.
+        [Test]
+        public void ARotorFedAMetreASecondStopsWhereTheHandsDoes()
+        {
+            double Middle(bool enters)
             {
-                Assert.That(dig.Rpm[1], Is.EqualTo(rpm).Within(10).Percent, "rpm");
-                Assert.That(dig.Amps[1], Is.EqualTo(amps).Within(10).Percent, "A");
+                double[] stops = Enumerable.Range(0, 21).Select(k => Fed(0.90 + 0.01 * k, true, x => x.BladeEntry = enters, 0, 20).Stopped).OrderBy(mm => mm).ToArray();
+                TestContext.Out.WriteLine($"{(enters ? "" : "without the entry rule ")}stopped at {string.Join(", ", stops.Select(mm => mm.ToString("F1")))} mm");
+                return stops[10];
             }
-            else Assert.That(dig.Stopped, Is.InRange(14.2, 52.6), "the depth it stops at, mm: the hand's, nine in ten of its phases");
+            Assert.That(Middle(true), Is.EqualTo(41.7).Within(10).Percent, "the middle feed's stop, mm");
+            Assert.That(Middle(false), Is.LessThan(25), "the known-wrong's");
         }
 
         // A prop that digs in bogs down (prop-motor-damage's "Props that touch the ground bog down", as flown since the groove:
@@ -811,13 +820,19 @@ namespace Fpv450.Sim.Tests
             public double Stopped = double.NaN; // the depth fl first stops at, mm
         }
 
-        static Dig Fed(double feed, bool groove, params double[] depths)
+        static Dig Fed(double feed, bool groove, params double[] depths) => Fed(feed, groove, null, depths);
+
+        static Dig Fed(double feed, bool groove, Action<ContactSpec> more, params double[] depths)
         {
             var dig = new Dig { Rpm = new double[depths.Length], Amps = new double[depths.Length] };
             var n = new int[depths.Length];
             double end = depths[depths.Length - 1] / 1e3 / feed + 0.01;
             GrindScenarios.Run run = GrindScenarios.TipIn(RepositoryDrone.Spec(), "dry_crust", GrindScenarios.HoverDuty, feed, 1, Math.Max(end, 0.1), stones: false,
-                edit: x => (x.Contacts.Groove, x.Asymmetry) = (groove, null), stepped: (core, s, t) =>
+                edit: x =>
+                {
+                    (x.Contacts.Groove, x.Asymmetry) = (groove, null);
+                    more?.Invoke(x.Contacts);
+                }, stepped: (core, s, t) =>
                 {
                     if (t > 0 && s.RotorSpeed[fl] < 10 && double.IsNaN(dig.Stopped)) dig.Stopped = t * feed * 1e3;
                     for (int k = 0; k < depths.Length; k++)
