@@ -640,7 +640,8 @@ namespace Fpv450.Tests.Session
         /// 0xDECD3E5CBDF8C05A): 0x6E135FE91FDE2F35 (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary edit
         /// (not kept): with model 126's blade in drone.json and the flapping on its helix the records are 0xDECD3E5CBDF8C05A, the line's own
         /// flight, so the sheet is the whole move; both logs replay headless bit for bit.
-        /// Model 140 (w27-pilot-flight 1.10f, the ESC's start from before Bluejay 0.21, D-195, no record change, on the blade's 138; was
+        /// Model 140 (w27-pilot-flight 1.10f, the ESC's start from before Bluejay 0.21, D-195, no record change, on the entry rule's 139, which keeps
+        /// 138's records; was
         /// 0x6E135FE91FDE2F35): 0x60BC9DDE85660295 (the headless twin, tools/inputtests; Mono's own run is owed), audited on a temporary edit
         /// (not kept): with drone.json's esc_disarm set back to bluejay the records are 0x6E135FE91FDE2F35, the line's own flight, so the
         /// start is the whole move; both logs replay headless bit for bit. The stick is up at the arm and the motors are at their idle
