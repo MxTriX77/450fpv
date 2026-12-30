@@ -103,5 +103,38 @@ namespace Fpv450.Sim.Tests
                 c.That(Math.Abs(s.EstimateRoll), Is.LessThan(0.3), "a second after the quiet time");
             });
         }
+
+        // The same requirement with the mode, "It creeps under a held tilt" and "The known-wrong has no creep": the accelerometer lies
+        // along the thrust, so the estimate creeps toward level and the true tilt runs past the stick's.
+        [Test]
+        public void AHeldTiltCreeps()
+        {
+            (double Early, double Tilt, double Estimate) Hold(bool estimated)
+            {
+                FlightSetup setup = AngleScenario.Setup();
+                setup.Accel.Estimated = estimated;
+                var core = new FlightCore(setup);
+                double stick = AngleScenario.StickFor(core, 20.6), early = 0, roll = 0;
+                for (int k = 1; k <= 3000; k++)
+                {
+                    core.Advance(AngleScenario.Stick(core, core.StartThrottle, stick));
+                    AngleScenario.True(core, out roll, out _);
+                    if (k == 1000) early = roll - core.State.Fc.EstimateRoll;
+                    if (k == 2000) early = roll - core.State.Fc.EstimateRoll - early;
+                }
+                return (early, roll, core.State.Fc.EstimateRoll);
+            }
+            var right = Hold(true);
+            var wrong = Hold(false);
+            TestContext.Out.WriteLine($"a 20.6 deg stick held 3 s: the true roll {F(right.Tilt, "0.0")} deg, estimated {F(right.Estimate, "0.0")}, running ahead at {F(right.Early, "0.0")} deg/s; "
+                + $"levelled to the truth {F(wrong.Tilt, "0.0")} deg");
+            Clauses.All(c =>
+            {
+                c.That(right.Early, Is.EqualTo(4.9).Within(20).Percent, "the creep from 1 s to 2 s");
+                c.That(right.Tilt, Is.InRange(27, 35), "the true tilt at 3 s");
+                c.That(right.Estimate, Is.EqualTo(20.6).Within(2), "the estimate holds the stick's");
+                c.That(wrong.Tilt, Is.EqualTo(20.6).Within(1), "the known-wrong does not creep");
+            });
+        }
     }
 }

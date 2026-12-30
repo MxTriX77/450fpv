@@ -427,7 +427,7 @@ namespace Fpv450.Sim.Tests
             "ModeSet: M0 M1 M2 M3 M4 M5 M6 M7 M8 M9",
             "BladeStrikes: S0 S1 S2 S3 S4 S5 S6 S7 S8 S9 S10 S11",
             "BladeStrike: Kind Count Material Energy Impulse Diameter CutEnergy Radius",
-            "StickSample: HostUs Roll Pitch Yaw Throttle Arm Failsafe",
+            "StickSample: HostUs Roll Pitch Yaw Throttle Arm Angle Failsafe",
             "StepTrace: RotorCommand PackVolts0 PackVolts1 PackAmps0 PackAmps1 NetForce NetMoment AeroForce AeroMoment ContactForce",
             "StepTrace: ContactMoment LegLoad LegCompression ContactsTouching Wind RotorWind RainForce FilmMass CameraAir",
             "StepTrace: GroundDistance CeilingDistance InterferenceInflow Tether LegState LegSet LegStiffnessFactor LegMoment",
@@ -448,7 +448,7 @@ namespace Fpv450.Sim.Tests
 
         static readonly Pin[] Pins =
         {
-            new Pin("step", 4348, 0xBBAF435C1FC1C338UL),
+            new Pin("step", 4348, 0xFFEDB9E7E67322C8UL),
             new Pin("event ContactMade", 76, 0x2D4157115A48DC53UL),
             new Pin("event ContactBroken", 76, 0x681A801261927208UL),
             new Pin("event PropStrike", 76, 0xC6D6F7203DE83871UL),

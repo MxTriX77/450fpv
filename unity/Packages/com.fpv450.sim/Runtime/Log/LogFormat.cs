@@ -1570,7 +1570,7 @@ namespace Fpv450.Sim.Log
             "AccelRaw", "Accel1", "Accel", "GyroImu", "Estimate", "EstimateRoll", "EstimatePitch", "EstimateAt", "EstimateUntil", "EstimatePhase",
             "LevelFf1", "LevelFf2", "LevelFf", "LevelRate1", "LevelRate2", "LevelRate", "AngleTarget", "AngleYaw",
         };
-        public static readonly string[] StickFieldsLogged = { "HostUs", "Roll", "Pitch", "Yaw", "Throttle", "Arm", "Failsafe" };
+        public static readonly string[] StickFieldsLogged = { "HostUs", "Roll", "Pitch", "Yaw", "Throttle", "Arm", "Failsafe", "Angle" };
         public static readonly string[] TraceFieldsLogged =
             {
                 "RotorCommand", "PackVolts0", "PackVolts1", "PackAmps0", "PackAmps1", "NetForce", "NetMoment", "AeroForce", "AeroMoment",
@@ -1949,7 +1949,7 @@ namespace Fpv450.Sim.Log
             w.F64(t.PackAmps1);
             w.V3(t.NetForce);
             w.V3(t.NetMoment);
-            w.U8((byte)((s.Armed ? 1 : 0) | (k.Arm ? 2 : 0) | (s.Crashed ? 4 : 0) | (k.Failsafe ? 8 : 0)));
+            w.U8((byte)((s.Armed ? 1 : 0) | (k.Arm ? 2 : 0) | (s.Crashed ? 4 : 0) | (k.Failsafe ? 8 : 0) | (k.Angle ? 16 : 0)));
             w.Zero(7);
             ref readonly FcState f = ref s.Fc;
             w.A3(f.RcCommand);
@@ -2177,6 +2177,7 @@ namespace Fpv450.Sim.Log
             k.Arm = (flags & 2) != 0;
             s.Crashed = (flags & 4) != 0;
             k.Failsafe = (flags & 8) != 0;
+            k.Angle = (flags & 16) != 0;
             r.Skip(7);
             ref FcState f = ref s.Fc;
             f.RcCommand = r.A3();
@@ -2359,6 +2360,7 @@ namespace Fpv450.Sim.Log
             k.Throttle = r.F64();
             k.Arm = (src[FlagsAt] & 2) != 0;
             k.Failsafe = (src[FlagsAt] & 8) != 0;
+            k.Angle = (src[FlagsAt] & 16) != 0;
         }
 
         /// <summary>The step a step record holds.</summary>

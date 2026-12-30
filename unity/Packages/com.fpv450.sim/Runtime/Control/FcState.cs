@@ -56,6 +56,12 @@ namespace Fpv450.Sim.Control
 
         /// <summary>The mixer did not deliver the axis's demand in the last step (MixerSaturation's state).</summary>
         SaturatedRoll = 1 << 6, SaturatedPitch = 1 << 7, SaturatedYaw = 1 << 8, SaturatedCollective = 1 << 9,
+
+        /// <summary>ANGLE is on (Betaflight's ANGLE_MODE): its switch was on at the last RC frame, or the failsafe's stage 2 holds it.</summary>
+        Angle = 1 << 10,
+
+        /// <summary>ANGLE is on by the failsafe's stage 2 alone, its switch off.</summary>
+        AngleForced = 1 << 11,
     }
 
     /// <summary>

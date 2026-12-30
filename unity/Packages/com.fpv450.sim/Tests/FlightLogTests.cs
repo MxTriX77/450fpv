@@ -1358,7 +1358,7 @@ namespace Fpv450.Sim.Tests
             {
                 if (f.FieldType == typeof(double)) f.SetValue(fc, v++);
                 else if (f.FieldType == typeof(Axes3)) f.SetValue(fc, new Axes3 { Roll = v++, Pitch = v++, Yaw = v++ });
-                else if (f.FieldType == typeof(FcFlags)) f.SetValue(fc, (FcFlags)0x3FF);
+                else if (f.FieldType == typeof(FcFlags)) f.SetValue(fc, (FcFlags)0xFFF);
                 else if (f.FieldType == typeof(Double3)) f.SetValue(fc, new Double3(v++, v++, v++));
                 else if (f.FieldType == typeof(Quat)) f.SetValue(fc, new Quat(v++, v++, v++, v++));
                 else if (f.FieldType == typeof(byte)) f.SetValue(fc, (byte)v++);
@@ -1366,7 +1366,7 @@ namespace Fpv450.Sim.Tests
             }
             s.Fc = (FcState)fc;
             Assert.That(v, Is.EqualTo(100 + 91 + 3 + 42 + 1), "the record's 91 controller doubles and 3 bytes, the estimate's and ANGLE's 42 and 1");
-            var k = new StickSample { HostUs = -987654321, Roll = -0.2, Pitch = 0.21, Yaw = -0.22, Throttle = 0.23, Arm = false, Failsafe = true };
+            var k = new StickSample { HostUs = -987654321, Roll = -0.2, Pitch = 0.21, Yaw = -0.22, Throttle = 0.23, Arm = false, Failsafe = true, Angle = true };
             var t = new StepTrace
             {
                 RotorCommand = new Corners { RearRight = 0.24, FrontRight = 0.25, RearLeft = 0.26, FrontLeft = 0.27 },
@@ -1397,7 +1397,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(k3, Is.EqualTo(k));
             // The crash (bit 2, 1.6) and the stick's failsafe (bit 3, p6-input-app) are separate bits.
             s.Crashed = true;
-            k.Failsafe = false;
+            k.Failsafe = k.Angle = false;
             LogFormat.EncodeStep(bytes, s, k, t);
             LogFormat.DecodeStep(bytes, out s2, out k2, out _);
             Assert.That((s2, k2), Is.EqualTo((s, k)));

@@ -1451,12 +1451,13 @@ namespace Fpv450.Sim.Flight
             var loads = new RotorLoads();
             var loss = new MixerLoss();
             Corners duty = default;
+            bool land = _failsafe != null && _failsafe.Stage == FailsafeStage.Stage2;
             long loop = s.Step * FlightController.LoopsPerStep;
             for (int j = 0; j < FlightController.LoopsPerStep; j++)
             {
                 // The battery task reads the bus voltage the last sub-step left; the loop, the rotors' speeds (DShot).
                 if (FlightController.IsBatteryLoop(loop + j)) _fc.Battery(ref s.Fc, loads.Volts);
-                if (FlightController.IsFrameLoop(loop + j)) _fc.Frame(ref s.Fc, ref s.Armed, stick);
+                if (FlightController.IsFrameLoop(loop + j)) _fc.Frame(ref s.Fc, ref s.Armed, stick, land);
                 if (j == 0 && _accel != null) Estimate(ref s);
                 if (_gyro == null)
                 {
@@ -1638,7 +1639,7 @@ namespace Fpv450.Sim.Flight
         // The board's attitude estimate at the step's first loop, when it is due (AttitudeEstimate).
         void Estimate(ref FlightState s)
         {
-            if (!_fc.Estimate.Due(s.Step, false)) return;
+            if (!_fc.Estimate.Due(s.Step, (s.Fc.Flags & FcFlags.Angle) != 0)) return;
             _fc.Estimate.Run(ref s.Fc, s.Armed, s.Step);
             if (_accel.Spec.Estimated) return;
             // The known-wrong (AccelSpec.Estimated off): the true attitude in the estimate's place.
@@ -1832,6 +1833,8 @@ namespace Fpv450.Sim.Flight
                 RainRateMmPerHour = _rain != null ? _rain.RateMmPerHour : 0,
                 Crashed = _state.Crashed,
                 Sticks = _stick,
+                Angle = (_state.Fc.Flags & FcFlags.Angle) != 0,
+                AngleForced = (_state.Fc.Flags & FcFlags.AngleForced) != 0,
             };
             if (_contacts != null)
             {

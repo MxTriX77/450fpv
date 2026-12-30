@@ -15,8 +15,9 @@ namespace Fpv450.Sim.Control
     /// - stage 1 then flies the channel fallbacks, the sticks centred and the throttle off (1000 µs), the switches held, until
     ///   failsafe_delay (tenths of a second) after the last good frame;
     /// - stage 2 runs failsafe_procedure: DROP disarms at once; AUTO-LAND holds failsafe_throttle (µs) with the sticks centred for
-    ///   failsafe_off_delay (tenths), then disarms (the sim's controller has no self-level mode, so the landing holds the sticks
-    ///   centred in acro: assumed); GPS-RESCUE is refused (no GPS).
+    ///   failsafe_off_delay (tenths), then disarms: on a board with an accelerometer it levels, as Betaflight's stage 2 does
+    ///   (FlightController.Frame's land; without one it holds the sticks centred in acro); GPS-RESCUE is refused (no GPS). DROP passes
+    ///   from stage 1 to disarmed in one step, so no loop flies its stage 2.
     /// The uplink never comes back (the line is broken). Each stage is a Failsafe event. 0 B a step.
     /// </summary>
     public sealed class Failsafe

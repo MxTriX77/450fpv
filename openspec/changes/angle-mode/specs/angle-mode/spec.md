@@ -11,7 +11,7 @@ While the ANGLE switch is on and the board has an accelerometer, the flight cont
 
 #### Scenario: The stick's angle
 - **WHEN** the right stick is held at 25, 50, 75 and 100 % on the player's default rates (50 / 250 °/s, expo 0.45, deadband 4) in ANGLE
-- **THEN** the angle target is 3.4, 9.6, 20.6 and 45.0°, each within 0.1°, and the estimated tilt is within 2° of it 1 s after the stick is set
+- **THEN** the angle target is 3.4, 9.6, 20.6 and 45.0°, each within 0.1°, and 1.5 s after the stick is set the estimated tilt is within 1° of the target less the level loop's lag behind the accelerometer's creep, `imu_dcm_kp`·sin(the true tilt) over its 3.0 /s (0.3, 0.9, 2.0 and 3.7°)
 
 #### Scenario: The level loop's time
 - **WHEN** the drone has held 20.6° of roll target for 1 s from the hover in ANGLE, no wind, 2 kg, and the stick is centred in one RC frame
@@ -19,7 +19,7 @@ While the ANGLE switch is on and the board has an accelerometer, the flight cont
 
 #### Scenario: Yaw turns about the vertical
 - **WHEN** the drone cruises at a steady 20° of pitch target in ANGLE and the yaw stick asks 100 °/s for a full turn
-- **THEN** the yaw setpoint is 94 °/s within 1 °/s, the estimated pitch stays within 3° of 20° and the estimated roll within 3° of level; with `angle_earth_ref` 0 the estimated roll or pitch wanders by more than 6°
+- **THEN** the yaw setpoint is 94 °/s within 1 °/s, the estimated pitch stays within 6° of 20° and the estimated roll within 6° of level at the 22 m/s that tilt settles at (the air on the turning airframe; 1.3° without it); with `angle_earth_ref` 0 the estimated roll or pitch wanders by more than 9°
 
 #### Scenario: The accelerometer's trim is flown
 - **WHEN** a flight is built with `acc_trim_roll` 20 (2.0°) and hovers in ANGLE with the stick centred and no level error

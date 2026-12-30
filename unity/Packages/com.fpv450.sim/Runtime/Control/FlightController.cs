@@ -12,7 +12,7 @@ namespace Fpv450.Sim.Control
     }
 
     /// <summary>
-    /// Betaflight 4.5 in acro (D-023, design 4), its formulas re-implemented from the published 4.5.0 source (GPL,
+    /// Betaflight 4.5 in acro and ANGLE (D-023, design 4; angle-mode, D-196), its formulas re-implemented from the published 4.5.0 source (GPL,
     /// read and never copied) on the state FcState holds:
     /// - the RC link: a frame every LoopsPerRcFrame loops (the pilot's 250 Hz link) takes the stick in force:
     ///   rcCommand with the deadband, the throttle through min_check and the 11-point curve, the ACTUAL rate curve,
@@ -29,14 +29,16 @@ namespace Fpv450.Sim.Control
     ///   dshotInitEndpoints)
     /// - the battery task at 200 Hz while sag compensation is on (Battery: sensors/voltage.c 186–190, 228–232,
     ///   battery.c 206–225, 549–553; fc/tasks.c's FAST_VOLTAGE_TASK_FREQ_HZ, voltage.h 25–26)
+    /// - ANGLE, on a board with an accelerometer: its switch at every RC frame (Frame), the attitude estimate it levels to
+    ///   (AttitudeEstimate), and the level loop that makes the rate loop's setpoint (Level, LevelYaw: flight/pid.c pidLevel, pidController)
     /// The loop runs at its real 4 kHz, LoopsPerStep loops a 1 ms step. Departures, each deliberate: double precision
     /// throughout (Betaflight computes in float); the throttle channel is not truncated to whole µs (the curve's
     /// table is, as Betaflight builds it); the gyro's two samples a loop are the board's sensor's (Flight.GyroSensor), or with
     /// FlightSetup.Gyro null model 112's plant ramp (FilterBank lists the filter chain's own); the pack voltage is read exactly, then truncated to whole cV as Betaflight's integer cell
     /// voltage is, with no ADC counts; the link's frame rate is fixed, so the auto cutoffs are Betaflight's settled
-    /// ones. Not modelled, so refused: feedforward_averaging and a lowpass type other than BIQUAD. Modes other than
-    /// acro (angle, horizon, launch control, crash recovery, yaw-spin recovery, absolute control, 3D, dynamic idle,
-    /// thrust linearisation, turtle) do not exist here.
+    /// ones. Not modelled, so refused: feedforward_averaging, a lowpass type other than BIQUAD, level_race_mode, thr_corr_value and
+    /// imu_dcm_ki. Modes other than acro and ANGLE (horizon, launch control, crash recovery, yaw-spin recovery, absolute control, 3D,
+    /// dynamic idle, thrust linearisation, turtle) do not exist here.
     /// </summary>
     public sealed class FlightController
     {
@@ -64,7 +66,8 @@ namespace Fpv450.Sim.Control
         const double PtermScale = 0.032029, ItermScale = 0.244381, DtermScale = 0.000529, FeedforwardScale = 0.013754;
         const double YawItermFactor = 2.5; // pid_init.c pidInitConfig: pidCoefficient[FD_YAW].Ki *= 2.5f without integrated yaw
         const double PidMixerScaling = 1000;
-        const double ItermRelaxSetpointThreshold = 40;
+        const double ItermRelaxSetpointThreshold = 40, AngleItermRelaxSetpointThreshold = 40 * 0.2; // pid.c applyItermRelax
+        const double AttitudeCutoffHz = 50; // pid_init.c ATTITUDE_CUTOFF_HZ
         const double AntiGravityKi = 0.34, AntiGravityKp = 0.0034;
         const double DMinRangeHz = 85, DMinLowpassHz = 35, DMinGainFactor = 0.00008, DMinSetpointGainFactor = 0.00008;
         const double CutoffCorrectionPt2 = 1.553773974, CutoffCorrectionPt3 = 1.961459177;
@@ -73,7 +76,7 @@ namespace Fpv450.Sim.Control
         const double DshotMinThrottle = 48, DshotMaxThrottle = 2047, DshotRange = DshotMaxThrottle - DshotMinThrottle;
         const double PwmRangeMin = 1000, PwmRangeMax = 2000, PwmRange = PwmRangeMax - PwmRangeMin;
         const double StickHalfRange = 500;
-        const double TwoPi = 6.283185307179586;
+        const double TwoPi = 6.283185307179586, DegToRad = 0.017453292519943295;
         const double CellVoltageFullCv = 420; // battery.h 31, CELL_VOLTAGE_FULL_CV
         const int MaxAutoDetectCells = 8;     // battery.h 38
 
@@ -102,6 +105,9 @@ namespace Fpv450.Sim.Control
         readonly int[] _throttleCurve = new int[12];
         readonly double _kSetpoint, _kThrottle, _kFeedforward;
         readonly double _ffSmooth, _ffBoost, _ffJitter, _ffJitterInv, _ffTransition, _ffTransitionInv, _ffMaxRateLimit;
+
+        // ANGLE (pid_init.c): the level loop's gain, 1/s, the angle feedforward's share, the earth reference's, and the two PT3s' gains.
+        readonly double _angleGain, _angleFf, _angleEarth, _kAngleFf, _kAttitude;
 
         // The mixer: Betaflight's Quad X columns by corner, the DShot endpoints.
         readonly double[] _rollMix = new double[4], _pitchMix = new double[4], _yawMix = new double[4];
@@ -204,6 +210,13 @@ namespace Fpv450.Sim.Control
             _ffTransitionInv = settings.feedforward_transition == 0 ? 0 : 100 / settings.feedforward_transition;
             _ffMaxRateLimit = settings.feedforward_max_rate_limit;
 
+            // pid_init.c: ANGLE's level loop.
+            _angleGain = settings.angle_p_gain / 10;
+            _angleFf = settings.angle_feedforward / 100;
+            _angleEarth = settings.angle_earth_ref / 100;
+            _kAngleFf = Pt1Gain(1000 / (TwoPi * settings.angle_feedforward_smoothing_ms) * CutoffCorrectionPt3);
+            _kAttitude = Pt1Gain(AttitudeCutoffHz * CutoffCorrectionPt3);
+
             // mixer_init.c mixerQuadX: roll −1 on the right, pitch +1 at the rear (+pitch is nose down); the yaw
             // column +1 on the counter-clockwise props, whose speed-up yaws the body right.
             int[] side = { +1, +1, -1, -1 }, end = { -1, +1, -1, +1 };
@@ -234,6 +247,10 @@ namespace Fpv450.Sim.Control
 
         /// <summary>The board's attitude estimate, or null without an accelerometer.</summary>
         public AttitudeEstimate Estimate => _estimate;
+
+        /// <summary>The known-wrong ANGLE without the 50 Hz filter on the level loop's demand (angle-mode 1.2): its switch steps the
+        /// motors at once. A test's, never a pilot's flight.</summary>
+        public bool AngleUnfiltered;
 
         /// <summary>The last loop's P, D and feedforward terms per axis, PID units, as its PID sum added them (P after the yaw
         /// low-pass and anti-gravity's push, D after D min and TPA); with FcState.ITerm they made the loop's sum (w26-pid-wobble
@@ -349,9 +366,10 @@ namespace Fpv450.Sim.Control
 
         /// <summary>
         /// One RC frame: the stick in force read as Betaflight's channels (roll, pitch, yaw 1500 ± 500 µs, throttle
-        /// 1000–2000 µs), the arming rules, then the rates and feedforward (rc.c, fc/core.c).
+        /// 1000–2000 µs), the arming rules, then the rates and feedforward (rc.c, fc/core.c). land: the failsafe's stage 2 is
+        /// running, which holds ANGLE on (failsafeIsActive).
         /// </summary>
-        public void Frame(ref FcState s, ref bool armed, in StickSample k)
+        public void Frame(ref FcState s, ref bool armed, in StickSample k, bool land = false)
         {
             // rc.c updateRcCommands: the deadband, and the throttle through min_check and the curve.
             var rc = new Axes3
@@ -385,6 +403,15 @@ namespace Fpv450.Sim.Control
                 if (percent >= _s.airmode_start_throttle_percent) s.Flags |= FcFlags.AirmodeActive;
             }
             else s.Flags &= ~FcFlags.AirmodeActive;
+
+            // fc/core.c processRxModes: ANGLE follows its switch at every frame, armed or not, on a board with an accelerometer
+            // (sensors(SENSOR_ACC)), and the failsafe's stage 2 holds it.
+            if (_estimate != null)
+            {
+                s.Flags &= ~(FcFlags.Angle | FcFlags.AngleForced);
+                if (k.Angle) s.Flags |= FcFlags.Angle;
+                else if (land) s.Flags |= FcFlags.Angle | FcFlags.AngleForced;
+            }
 
             // rc.c processRcCommand: the rate curve and feedforward.
             for (int a = 0; a < 3; a++)
@@ -439,10 +466,13 @@ namespace Fpv450.Sim.Control
             double accelerator = antiGravity * AntiGravityKi;
             double dynCi = _windupInv > 1 ? Clamp((1 - s.MotorMixRange) * _windupInv, 0, 1) : 1;
             double tpaKp = _s.tpa_mode == TpaMode.PD ? s.TpaFactor : 1;
+            bool level = (s.Flags & FcFlags.Angle) != 0;
+            double relaxThreshold = level ? AngleItermRelaxSetpointThreshold : ItermRelaxSetpointThreshold;
             var sum = new Axes3();
             for (int a = 0; a < 3; a++)
             {
                 double setpoint = s.Setpoint[a], g = s.GyroFiltered[a];
+                if (level) setpoint = a < 2 ? Level(ref s, a, setpoint) : LevelYaw(ref s, setpoint);
                 double error = setpoint - g, itermError = error;
                 double iterm = s.ITerm[a];
 
@@ -454,7 +484,7 @@ namespace Fpv450.Sim.Control
                     double hpf = DetMath.Abs(setpoint - lpf);
                     if (a < 2 || _s.iterm_relax == ItermRelax.RPY || _s.iterm_relax == ItermRelax.RPY_INC)
                     {
-                        double factor = DetMath.Max(0, 1 - hpf / ItermRelaxSetpointThreshold);
+                        double factor = DetMath.Max(0, 1 - hpf / relaxThreshold);
                         bool decreasing = (iterm > 0 && itermError < 0) || (iterm < 0 && itermError > 0);
                         if (_s.iterm_relax >= ItermRelax.RP_INC && decreasing) { }
                         else if (_s.iterm_relax_type == ItermRelaxType.SETPOINT) itermError *= factor;
@@ -472,7 +502,7 @@ namespace Fpv450.Sim.Control
                 double ki = _ki[a] + (a == 2 ? 0 : accelerator);
                 iterm = Clamp(iterm + ki * dynCi * LoopDt * itermError, -_iTermLimit, _iTermLimit);
 
-                double feedforward = s.Ff[a];
+                double feedforward = level && a < 2 ? 0 : s.Ff[a]; // the level loop carries its own
                 double dterm = 0;
                 if (_kd[a] > 0)
                 {
@@ -511,6 +541,42 @@ namespace Fpv450.Sim.Control
             if (itermReset) s.ITerm = default;
 
             Mix(ref s, armed, sum, ref duty, ref loss);
+        }
+
+        // pid.c pidLevel for roll (axis 0) or pitch (1): the rate setpoint, °/s, that brings the estimated angle to the one the stick asks.
+        // The acro rate, as a share of the full stick's, is the angle's; the rate asked is the error's, with the stick's feedforward and
+        // the axis's part of a turn about the vertical, through the attitude filter. Roll runs first, so it reads pitch's angle of the
+        // loop before, and both the yaw setpoint of the loop before. That part's signs are the pilot's axes': yaw is positive to the right
+        // here and to the left in Betaflight, so the source's −sin on roll and +sin on pitch are the reverse.
+        double Level(ref FcState s, int axis, double rate)
+        {
+            double perRate = 1 / _maxRate[axis];
+            double f1 = s.LevelFf1[axis], f2 = s.LevelFf2[axis], f = s.LevelFf[axis];
+            Pt3(ref f1, ref f2, ref f, _s.angle_limit * s.Ff[axis] * _angleFf * perRate, _kAngleFf);
+            s.LevelFf1[axis] = f1;
+            s.LevelFf2[axis] = f2;
+            s.LevelFf[axis] = f;
+            double target = _s.angle_limit * rate * perRate;
+            double angle = axis == 0 ? s.EstimateRoll - _s.acc_trim_roll / 10 : s.EstimatePitch - _s.acc_trim_pitch / 10;
+            double demand = (target - angle) * _angleGain + f;
+            DetMath.SinCos(s.AngleTarget[1 - axis] * DegToRad, out double sin, out _);
+            demand += s.AngleYaw * (axis == 0 ? sin : -sin) * _angleEarth;
+            s.AngleTarget[axis] = target;
+            double r1 = s.LevelRate1[axis], r2 = s.LevelRate2[axis], r = s.LevelRate[axis];
+            if (AngleUnfiltered) r1 = r2 = r = demand;
+            else Pt3(ref r1, ref r2, ref r, demand, _kAttitude);
+            s.LevelRate1[axis] = r1;
+            s.LevelRate2[axis] = r2;
+            s.LevelRate[axis] = r;
+            return r;
+        }
+
+        // pid.c pidController's yaw in ANGLE: the setpoint kept for the other axes, then its share about the body's own axis.
+        double LevelYaw(ref FcState s, double rate)
+        {
+            if (_angleEarth == 0) return rate;
+            s.AngleYaw = rate;
+            return rate * DetMath.Cos(_angleEarth * DetMath.Max(DetMath.Abs(s.AngleTarget.Roll), DetMath.Abs(s.AngleTarget.Pitch)) * DegToRad);
         }
 
         // mixer.c mixTable, with anti-gravity's and TPA's throttle inputs (pid.c pidUpdateAntiGravityThrottleFilter,
