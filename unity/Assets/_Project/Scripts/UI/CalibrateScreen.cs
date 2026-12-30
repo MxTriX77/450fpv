@@ -22,9 +22,9 @@ namespace Fpv450.UI
     /// 1.7), under the arm switch's: where it is, its live raw value, ON or off, and the presses the reader has counted
     /// since it was set here (RadioReader.RestartFlips, as in flight), with Bind; after 5 s with nothing free moving, the
     /// choice says how to give the switch a channel on the TX12.
-    /// The ANGLE switch (D-196) has its row under the restart's, with Bind and Unbind: the pilot flips it on and leaves it,
-    /// and the app finds its channel and its on position (AngleChoice). It is kept as the restart switch is; the flight
-    /// does not read it yet (angle-mode 2.2).
+    /// The ANGLE switch (D-196) has its row under the restart's, with Bind and Unbind: the pilot flips it, the app finds its
+    /// channel and shows its state as it is flipped, with OK, Reverse and Cancel, and only OK saves it (AngleChoice). It is
+    /// kept as the restart switch is; the flight does not read it yet (angle-mode 2.2).
     /// </summary>
     public sealed class CalibrateScreen : MonoBehaviour
     {
@@ -177,10 +177,6 @@ namespace Fpv450.UI
             if (_angle != null)
             {
                 while (_tap.TryRead(_report)) _angle.Feed(_report);
-                if (_angle.Result == null) return;
-                Stop();
-                SetAngle(_angle.Result);
-                _angle = null;
                 return;
             }
             while (_tap.TryRead(_report)) _wizard.Feed(_report);
@@ -216,9 +212,8 @@ namespace Fpv450.UI
             p.Restart = _switch.Result.Clone();
             if (_wizard != null && _wizard.Profile.Name == p.Name) _wizard.Profile.Restart = _switch.Result.Clone();
             _switch = null;
-            // One switch never does both: the restart switch bound where ANGLE was takes it.
-            if (p.Angle.Control != ArmControl.None && !AngleChoice.Free(p, p.Angle)) SetAngle(new SwitchWindow());
-            else Save();
+            AngleChoice.Release(p);
+            SetAngle(p.Angle);
             WatchRestart();
         }
 
@@ -385,13 +380,25 @@ namespace Fpv450.UI
             GUILayout.EndHorizontal();
         }
 
+        // The ANGLE switch asked for; once found, its live state until OK saves it or Cancel keeps the old binding.
         void ChoosingAngle()
         {
-            GUILayout.Label(_angle.Prompt, _title);
-            string help = _angle.Help;
+            AngleChoice angle = _angle;
+            GUILayout.Label(angle.Prompt, _title);
+            string help = angle.Help;
             if (help != null) GUILayout.Label(help, _text);
             GUILayout.Space(8);
             GUILayout.BeginHorizontal();
+            if (angle.Result != null)
+            {
+                if (GUILayout.Button("OK", GUILayout.Width(160), GUILayout.Height(36)))
+                {
+                    Stop();
+                    SetAngle(angle.Result);
+                    _angle = null;
+                }
+                if (GUILayout.Button("Reverse", GUILayout.Width(160), GUILayout.Height(36))) angle.Reverse();
+            }
             if (GUILayout.Button("Cancel", GUILayout.Width(160), GUILayout.Height(36)))
             {
                 Stop();

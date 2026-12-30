@@ -1,43 +1,39 @@
 using System;
-using System.Collections.Generic;
 
 namespace Fpv450.Input.Radio
 {
     /// <summary>
     /// The ANGLE switch's choice in Calibrate (D-196, angle-mode design 8), engine-free and on the radio alone, as the
-    /// restart switch's (SwitchChoice): the pilot flips the switch on and leaves it, and the app finds its channel or
-    /// button. A place counts once the value has stayed within 2 % of its range for SettleUs, so nothing in motion is
-    /// taken; the switch is the one that then rests for RestUs a quarter of its range or more from another place it settled
-    /// at since Bind. Where it rests is on, the last such other place is off, and on is a window about the first
-    /// (Window), so a three-position switch's middle or end binds as well as a two-position switch, and one already on
-    /// binds once flipped off and back on. The profile's sticks are never offered; its arm and restart switches are
-    /// refused by name.
+    /// restart switch's (SwitchChoice). The pilot flips the switch and the app finds it: the axis or button that settles
+    /// (within 2 % of its range for SettleUs) a quarter of its range or more from where it last settled, so nothing in
+    /// motion is taken. Where it settled is on, where it was is off, and on is a window about the first (Window), so a
+    /// three-position switch's middle or end binds as well as a two-position switch. A flip on looks the same as the flip
+    /// off of a switch that was already on, so the page then stays (Prompt): it shows the state as the switch is flipped,
+    /// and Reverse swaps it. The choice changes nothing itself; the screen keeps Result on the pilot's OK. The profile's
+    /// sticks are never offered; its arm and restart switches, and any channel that moves with one, are refused by name.
     /// </summary>
     public sealed class AngleChoice
     {
-        /// <summary>Within 2 % of its range (CalibrationWizard.StillBand) this long: settled. The wizard's arm hold.</summary>
-        public const long SettleUs = CalibrationWizard.ArmHoldUs;
-
-        /// <summary>At rest this long: the on position. Assumed, over a pause in a three-position switch's middle.</summary>
-        public const long RestUs = 1000000;
+        /// <summary>Within 2 % of its range (CalibrationWizard.StillBand) this long: settled. Assumed: over a switch's
+        /// bounce, two radio updates at 50 Hz and a pass through a three-position switch's middle; under a tap.</summary>
+        public const long SettleUs = 100000;
 
         const int Buttons = 64;
 
-        // One axis's or button's stillness: the values since Since stay from Lo to Hi; Places is where it settled, At the
-        // last of them (its first value until then).
+        // One axis's or button's stillness: its values since Since stay from Lo to Hi; At is where it last settled.
         sealed class Track
         {
             public int Lo, Hi, At;
             public long Since;
-            public bool Settled;
-            public readonly List<int> Places = new List<int>();
         }
 
         readonly CalibrationProfile _profile;
         readonly RadioAxis[] _axes;
         Track[] _tracks; // the axes, then the buttons (0 released, 1 pressed)
         ArmCalibration _refused; // the arm or the restart switch, moved last
-        long _moved, _last;
+        long _refusedAt, _moved, _last;
+        int _found, _on, _off, _now; // the switch found, its two places and its value in the last report
+        bool _isOn;
 
         /// <param name="profile">The profile the switch is chosen for: its sticks, arm and restart switches are not taken.</param>
         public AngleChoice(CalibrationProfile profile, RadioAxis[] axes)
@@ -46,101 +42,125 @@ namespace Fpv450.Input.Radio
             _axes = axes ?? throw new ArgumentNullException(nameof(axes));
         }
 
-        /// <summary>The switch, once bound; null until then.</summary>
+        /// <summary>The switch found, the way round it is now; null until then.</summary>
         public SwitchWindow Result { get; private set; }
 
-        /// <summary>What the pilot does now, in plain words.</summary>
+        /// <summary>What the pilot does now, in plain words; once the switch is found, its state in the last report.</summary>
         public string Prompt =>
-            Result != null ? "ANGLE on " + Result.Where + "."
+            Result != null ? char.ToUpperInvariant(Result.Where[0]) + Result.Where.Substring(1) + ". ANGLE is " + (_isOn ? "ON" : "OFF") + " now."
             : _refused != null ? "That is the " + (_refused == _profile.Arm ? "arm" : "restart") + " switch (" + _refused.Where
                 + "). Flip it back, and use a switch on another channel for ANGLE."
-            : "Flip the ANGLE switch on and leave it, or hold its button down.";
+            : "Flip the ANGLE switch on, or press its button.";
 
         /// <summary>What to check when no switch has moved for SwitchChoice.NoSwitchUs, likeliest first; else null.</summary>
-        public string Help => Result == null && _tracks != null && _last - _moved >= SwitchChoice.NoSwitchUs
+        public string Help => Result == null && _last - _moved >= SwitchChoice.NoSwitchUs
             ? "If the switch is already on, flip it off and back on.\n" +
               "If it still does nothing, the radio sends it on no channel. On the TX12: MDL → MIXES, pick an empty channel from CH5 " +
-              "to CH8, set its Source to the switch, then press Bind again. A switch's middle position needs one of channels 5 to 8."
+              "to CH8, set its Source to the switch, then press Bind again. " + MiddleLimit
             : null;
 
-        /// <summary>Takes one report, in arrival order.</summary>
+        const string MiddleLimit = "A switch's middle position needs one of channels 5 to 8.";
+
+        /// <summary>Takes one report, in arrival order: the first is where everything rests.</summary>
         public void Feed(RadioReport r)
         {
-            if (Result != null) return;
-            bool first = _tracks == null;
-            if (first)
+            _last = r.HostUs;
+            if (Result != null)
+            {
+                _now = Value(r, _found);
+                _isOn = Result.On(r);
+                return;
+            }
+            if (_tracks == null)
             {
                 _tracks = new Track[_axes.Length + Buttons];
+                for (int i = 0; i < _tracks.Length; i++)
+                {
+                    int v = Value(r, i);
+                    _tracks[i] = new Track { Lo = v, Hi = v, At = v, Since = r.HostUs };
+                }
                 _moved = r.HostUs;
+                return;
             }
-            _last = r.HostUs;
-            int best = 0;
+
+            int found = -1, most = 0;
             for (int i = 0; i < _tracks.Length; i++)
             {
+                Track t = _tracks[i];
+                int v = Value(r, i);
                 bool axis = i < _axes.Length;
-                ArmControl control = axis ? ArmControl.Axis : ArmControl.Button;
-                int index = axis ? i : i - _axes.Length;
-                int v = axis ? r.Axes[i] : (int)((r.Buttons >> index) & 1);
-                double range = axis ? _axes[i].Max - _axes[i].Min : 1;
-                Track t = first ? _tracks[i] = new Track { At = v } : _tracks[i];
-                if (first || Math.Max(t.Hi, v) - Math.Min(t.Lo, v) > CalibrationWizard.StillBand * range)
+                double range = axis ? _axes[i].Max - _axes[i].Min : 1, quarter = CalibrationWizard.ArmChange * range;
+                t.Lo = Math.Min(t.Lo, v);
+                t.Hi = Math.Max(t.Hi, v);
+                if (t.Hi - t.Lo > CalibrationWizard.StillBand * range)
                 {
                     t.Lo = t.Hi = v;
                     t.Since = r.HostUs;
-                    t.Settled = false;
-                }
-                else
-                {
-                    t.Lo = Math.Min(t.Lo, v);
-                    t.Hi = Math.Max(t.Hi, v);
                 }
 
-                double quarter = CalibrationWizard.ArmChange * range;
+                ArmControl control = axis ? ArmControl.Axis : ArmControl.Button;
+                int index = axis ? i : i - _axes.Length;
                 bool free = Free(_profile, control, index);
-                if (Math.Abs(v - t.At) >= quarter)
+                ArmCalibration taken = Is(_profile.Arm, control, index) ? _profile.Arm : Is(_profile.Restart, control, index) ? _profile.Restart : null;
+                if ((free || taken != null) && Math.Abs(v - t.At) >= quarter) _moved = r.HostUs;
+                if (taken != null && Math.Abs(v - t.At) >= quarter)
                 {
-                    ArmCalibration taken = Is(_profile.Arm, control, index) ? _profile.Arm : Is(_profile.Restart, control, index) ? _profile.Restart : null;
-                    if (free || taken != null)
-                    {
-                        _moved = r.HostUs;
-                        _refused = taken;
-                    }
+                    _refused = taken;
+                    _refusedAt = r.HostUs;
                 }
 
-                int place = (t.Lo + t.Hi) / 2;
-                if (!t.Settled && r.HostUs - t.Since >= SettleUs)
-                {
-                    t.Settled = true;
-                    t.At = place;
-                    t.Places.Add(place);
-                }
-                if (!free || r.HostUs - t.Since < RestUs) continue;
-                int other = t.Places.Count - 1;
-                while (other >= 0 && Math.Abs(t.Places[other] - place) < quarter) other--;
-                if (other < 0) continue;
+                if (r.HostUs - t.Since < SettleUs) continue;
+                int place = (t.Lo + t.Hi) / 2, was = t.At, move = Math.Abs(place - was);
+                t.At = place;
+                if (!free || move < quarter) continue;
+                // It moved within SettleUs of the arm or the restart switch: that switch drives it too.
+                if (_refused != null && r.HostUs - _refusedAt <= SettleUs) continue;
                 // A switch on several channels at once: the axis that moved most, and an axis before a button.
-                int move = Math.Abs(t.Places[other] - place);
-                if (axis ? move <= best : Result != null) continue;
-                best = move;
-                Result = axis ? Window(index, _axes[i], place, t.Places[other])
-                    : new SwitchWindow { Control = control, Index = index, Low = place, High = place };
+                if (axis ? move <= most : found >= 0) continue;
+                most = move;
+                found = i;
+                _on = place;
+                _off = was;
             }
+            if (found < 0) return;
+            _found = found;
+            _now = Value(r, found);
+            Set();
         }
 
-        /// <summary>On within a quarter of the distance from on to off about on, and on to the axis's end when on lies in
-        /// the outer quarter of its range.</summary>
-        static SwitchWindow Window(int index, RadioAxis axis, int on, int off)
+        /// <summary>The other way round: where the switch is now on, its place becomes off and the other on; where it is
+        /// off, its place becomes on, a three-position switch's third place too.</summary>
+        public void Reverse()
         {
-            int reach = (Math.Abs(on - off) + 3) / 4;
-            double outer = CalibrationWizard.ArmChange * (axis.Max - axis.Min);
-            return new SwitchWindow
-            {
-                Control = ArmControl.Axis,
-                Index = index,
-                Low = on - axis.Min <= outer ? axis.Min : on - reach,
-                High = axis.Max - on <= outer ? axis.Max : on + reach,
-            };
+            int on = _on;
+            _on = _isOn ? _off : _now;
+            _off = on;
+            Set();
         }
+
+        // On within a quarter of the distance from on to off about on, and on to the axis's end when on lies in the outer
+        // quarter of its range; a button on as it is at on.
+        void Set()
+        {
+            if (_found >= _axes.Length)
+                Result = new SwitchWindow { Control = ArmControl.Button, Index = _found - _axes.Length, Low = _on, High = _on };
+            else
+            {
+                RadioAxis axis = _axes[_found];
+                int reach = (Math.Abs(_on - _off) + 3) / 4;
+                double outer = CalibrationWizard.ArmChange * (axis.Max - axis.Min);
+                Result = new SwitchWindow
+                {
+                    Control = ArmControl.Axis,
+                    Index = _found,
+                    Low = _on - axis.Min <= outer ? axis.Min : _on - reach,
+                    High = axis.Max - _on <= outer ? axis.Max : _on + reach,
+                };
+            }
+            _isOn = _now >= Result.Low && _now <= Result.High;
+        }
+
+        int Value(RadioReport r, int i) => i < _axes.Length ? r.Axes[i] : (int)((r.Buttons >> (i - _axes.Length)) & 1);
 
         /// <summary>The switch is one, and none of the profile's sticks, its arm or its restart switch.</summary>
         public static bool Free(CalibrationProfile p, SwitchWindow sw) => sw.Control != ArmControl.None && Free(p, sw.Control, sw.Index);
@@ -156,15 +176,18 @@ namespace Fpv450.Input.Radio
             if (last != null && last.Device == next.Device && Free(next, last.Angle)) next.Angle = last.Angle.Clone();
         }
 
+        /// <summary>After the restart switch is bound: ANGLE is unbound if that took its channel, so one flip never does both.</summary>
+        public static void Release(CalibrationProfile p)
+        {
+            if (!Free(p, p.Angle)) p.Angle = new SwitchWindow();
+        }
+
         /// <summary>What must come before Bind, for the row; null when it can be pressed.</summary>
         public static string Blocked(bool connected, CalibrationProfile profile) =>
             !connected ? "connect the radio" : profile == null ? "calibrate the radio first" : null;
 
-        /// <summary>The row's warning, or null: a button that is on while released was tapped, not held, or is a
-        /// three-position switch's middle on a channel the radio sends as a button, where its low end reads the same.</summary>
-        public static string Warning(SwitchWindow sw) => sw.Control == ArmControl.Button && sw.High == 0
-            ? "ANGLE is on while the button is released. To have it on while pressed, press Bind and hold the button down. A " +
-              "switch's middle position needs one of channels 5 to 8."
-            : null;
+        /// <summary>The line under the row, or null: a button that is on while released may be the middle of a three-position
+        /// switch on a channel the radio sends as a button, where its low end reads the same.</summary>
+        public static string Warning(SwitchWindow sw) => sw.Control == ArmControl.Button && sw.High == 0 ? MiddleLimit : null;
     }
 }

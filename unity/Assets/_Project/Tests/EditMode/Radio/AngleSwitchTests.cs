@@ -6,9 +6,10 @@ using NUnit.Framework;
 
 namespace Fpv450.Tests.Radio
 {
-    // Binding the ANGLE switch in Calibrate (D-196, angle-mode 2.1): the pilot flips the switch and leaves it, and the app
-    // finds its channel or button and its on position; a stick, a slider in motion, noise, the arm and the restart
-    // switches are never taken; the binding is kept with the calibration profile.
+    // Binding the ANGLE switch in Calibrate (D-196, angle-mode 2.1): the pilot flips the switch, the app finds its channel
+    // or button and shows it with its state as it is flipped, and Reverse swaps on and off, so every habit of flipping it
+    // ends the right way round; a stick, a slider in motion, noise, and the arm and restart switches with any channel that
+    // moves with them are never taken; the binding is kept with the calibration profile.
     public sealed class AngleSwitchTests
     {
         const int Low = 172, Mid = 992, High = 1811; // a switch's three places, as the spec has them
@@ -52,12 +53,11 @@ namespace Fpv450.Tests.Radio
                 Choice = new AngleChoice(profile ?? Profile(), Tx12Stream.Axes);
             }
 
-            // The radio as it is now for ms, each report first through each (its time from the hold's start, µs); stops
-            // once bound.
+            // The radio as it is now for ms, each report first through each (its time from the hold's start, µs).
             public Bench Hold(int ms, Action<long> each = null)
             {
                 long from = Now;
-                for (; Now < from + ms * 1000L && Choice.Result == null; Now += 2000)
+                for (; Now < from + ms * 1000L; Now += 2000)
                 {
                     each?.Invoke(Now - from);
                     _radio.Add(Now, Axes, Buttons);
@@ -91,99 +91,57 @@ namespace Fpv450.Tests.Radio
 
         static void AssertWindow(SwitchWindow sw, int[] on, int[] off)
         {
+            Assert.IsNotNull(sw, "found");
             foreach (int v in on) Assert.IsTrue(On(sw, v), v + " is on");
             foreach (int v in off) Assert.IsFalse(On(sw, v), v + " is off");
         }
 
-        // ---- What binds ----
+        static void AssertPage(Bench b, string where, bool on, string why = null) =>
+            Assert.AreEqual(where + ". ANGLE is " + (on ? "ON" : "OFF") + " now.", b.Choice.Prompt, why);
+
+        // ---- What is found ----
 
         [Test]
-        public void ATwoPositionSwitchBindsWhereItRests()
+        public void ATwoPositionSwitchIsFoundByItsFlipAndItsStateFollows()
         {
             Bench b = new Bench().Hold(500);
-            StringAssert.Contains("Flip the ANGLE switch on and leave it", b.Choice.Prompt);
-            long flipped = b.Now;
-            b.Set(Ch6, High, 3000);
-            Assert.AreEqual((ArmControl.Axis, Ch6), (b.Choice.Result.Control, b.Choice.Result.Index));
-            Assert.That(b.Now - flipped, Is.InRange(1000000, 1300000), "at rest for 1.0 s");
-            Assert.AreEqual("ANGLE on channel 6.", b.Choice.Prompt);
+            Assert.AreEqual("Flip the ANGLE switch on, or press its button.", b.Choice.Prompt);
+            b.Set(Ch6, High, 200);
+            AssertPage(b, "Channel 6", true, "0.2 s after the flip");
             AssertWindow(b.Choice.Result, new[] { 1401, High, 2047 }, new[] { 0, Low, 1400 });
+            for (int i = 0; i < 3; i++)
+            {
+                AssertPage(b.Set(Ch6, Low, 2), "Channel 6", false, "at its next report");
+                AssertPage(b.Set(Ch6, High, 1500), "Channel 6", true);
+            }
 
-            // A switch whose on is the low end: the window runs to that end.
-            b = new Bench { Axes = { [Ch6] = High } }.Hold(500).Set(Ch6, Low, 3000);
+            // A switch whose on is the low end: the window runs to that end, of a short travel too.
+            b = new Bench { Axes = { [Ch6] = High } }.Hold(500).Set(Ch6, Low, 500);
             AssertWindow(b.Choice.Result, new[] { 0, Low, 582 }, new[] { 583, Mid, High, 2047 });
+            b = new Bench { Axes = { [Ch6] = 1400 } }.Hold(500).Set(Ch6, 400, 500);
+            AssertWindow(b.Choice.Result, new[] { 0, 400, 650 }, new[] { 651, 1400, 2047 });
         }
 
         [Test]
-        public void AThreePositionSwitchBindsItsMiddle()
+        public void AThreePositionSwitchBindsItsMiddleOrItsEnd()
         {
             foreach (int end in new[] { Low, High })
             {
-                Bench b = new Bench { Axes = { [Ch7] = end } }.Hold(500).Set(Ch7, Mid, 3000);
-                Assert.AreEqual("channel 7", b.Choice.Result.Where);
-                AssertWindow(b.Choice.Result, new[] { 787, Mid, 1197 }, new[] { 0, Low, 786, 1198, High, 2047 });
+                Bench middle = new Bench { Axes = { [Ch7] = end } }.Hold(500).Set(Ch7, Mid, 500);
+                AssertPage(middle, "Channel 7", true);
+                AssertWindow(middle.Choice.Result, new[] { 787, Mid, 1197 }, new[] { 0, Low, 786, 1198, High, 2047 });
             }
-        }
-
-        [Test]
-        public void AThreePositionSwitchBindsItsEndThroughOrPastItsMiddle()
-        {
-            Bench b = new Bench().Hold(500).Set(Ch7, Mid, 100).Set(Ch7, High, 3000); // through it
+            Bench b = new Bench().Hold(500).Set(Ch7, Mid, 60).Set(Ch7, High, 500); // through its middle
             AssertWindow(b.Choice.Result, new[] { 1401, High, 2047 }, new[] { Low, Mid, 1400 });
-
-            b = new Bench().Hold(500).Set(Ch7, Mid, 500); // resting in it
-            Assert.IsNull(b.Choice.Result, "half a second in the middle is no choice");
-            b.Set(Ch7, High, 3000);
-            AssertWindow(b.Choice.Result, new[] { 1606, High, 2047 }, new[] { Low, Mid, 1605 });
         }
 
         [Test]
         public void AButtonIsOnWhileItIsPressed()
         {
-            Bench b = new Bench().Hold(500).Press(1UL << 2, 1002);
-            Assert.AreEqual((ArmControl.Button, 2), (b.Choice.Result?.Control, b.Choice.Result?.Index), "held for 1.0 s");
-            Assert.AreEqual("ANGLE on button 3.", b.Choice.Prompt);
+            Bench b = new Bench().Hold(500).Press(1UL << 2, 500);
+            AssertPage(b, "Button 3", true);
+            Assert.AreEqual((ArmControl.Button, 2), (b.Choice.Result.Control, b.Choice.Result.Index));
             AssertWindow(b.Choice.Result, new[] { 1 }, new[] { 0 });
-            Assert.IsNull(AngleChoice.Warning(b.Choice.Result));
-
-            // Tapped and let go, it rests released: bound the other way round, and the row says so.
-            b = new Bench().Hold(500).Press(1UL << 2, 400).Press(0, 3000);
-            AssertWindow(b.Choice.Result, new[] { 0 }, new[] { 1 });
-            StringAssert.Contains("hold the button down", AngleChoice.Warning(b.Choice.Result));
-        }
-
-        // The switch already on when Bind is pressed: nothing moves, the help says to flip it off and back on before it
-        // speaks of the mixer, and that flip binds it the right way round.
-        [Test]
-        public void ASwitchAlreadyOnBindsOnceFlippedOffAndBackOn()
-        {
-            Bench b = new Bench { Axes = { [Ch6] = High } }.Hold(4900);
-            Assert.IsNull(b.Choice.Help, "under 5 s");
-            b.Hold(200);
-            string help = b.Choice.Help;
-            Assert.That(help.IndexOf("flip it off and back on", StringComparison.Ordinal), Is.InRange(0, help.IndexOf("MIXES", StringComparison.Ordinal)));
-            b.Set(Ch6, Low, 500);
-            Assert.IsNull(b.Choice.Help, "it moved");
-            b.Set(Ch6, High, 3000);
-            AssertWindow(b.Choice.Result, new[] { 1401, High, 2047 }, new[] { Low, 1400 });
-
-            b = new Bench { Buttons = 1UL << 9 }.Hold(5100).Press(0, 500).Press(1UL << 9, 3000);
-            AssertWindow(b.Choice.Result, new[] { 1 }, new[] { 0 });
-        }
-
-        // A TX12's channels 9–32 are one bit each, pressed above the centre: the middle of a three-position switch there
-        // reads as its low end.
-        [Test]
-        public void AThreePositionSwitchOnAButtonChannelHasNoMiddle()
-        {
-            Bench b = new Bench().Hold(5100); // flipped to its middle: the radio sends no change
-            StringAssert.Contains("middle position needs one of channels 5 to 8", b.Choice.Help);
-            b.Press(1, 3000); // then to its high end
-            Assert.AreEqual("button 1", b.Choice.Result.Where);
-            AssertWindow(b.Choice.Result, new[] { 1 }, new[] { 0 });
-
-            b = new Bench { Buttons = 1 }.Hold(500).Press(0, 3000); // from its high end to its middle: its low end is on too
-            StringAssert.Contains("middle position needs one of channels 5 to 8", AngleChoice.Warning(b.Choice.Result));
         }
 
         // One switch mixed onto two channels and a button: one is taken, the axis that moved most.
@@ -193,11 +151,109 @@ namespace Fpv450.Tests.Radio
             Bench b = new Bench().Hold(500);
             b.Axes[Ch6] = Mid;
             b.Axes[Ch7] = High;
-            b.Press(1, 3000);
-            Assert.AreEqual("channel 7", b.Choice.Result.Where);
+            b.Press(1, 500);
+            AssertPage(b, "Channel 7", true);
         }
 
-        // ---- What does not ----
+        // ---- Each habit of flipping it ends the right way round ----
+
+        // Already on when Bind is pressed: nothing moves, the help says to flip it off and back on before it speaks of the
+        // mixer; the page then reads OFF with the switch on, however long it was off, and Reverse puts it right.
+        [Test]
+        public void ASwitchAlreadyOnFlippedOffAndOnAgainIsPutRightByReverse()
+        {
+            foreach (int offMs in new[] { 200, 500, 900, 1100, 2000 })
+            {
+                Bench b = new Bench { Axes = { [Ch6] = High } }.Hold(4900);
+                Assert.IsNull(b.Choice.Help, "under 5 s");
+                string help = b.Hold(200).Choice.Help;
+                Assert.That(help.IndexOf("flip it off and back on", StringComparison.Ordinal), Is.InRange(0, help.IndexOf("MIXES", StringComparison.Ordinal)));
+                b.Set(Ch6, Low, offMs).Set(Ch6, High, 500);
+                Assert.IsNull(b.Choice.Help, "found");
+                AssertPage(b, "Channel 6", false, "on again after " + offMs + " ms");
+                b.Choice.Reverse();
+                AssertPage(b, "Channel 6", true, "at once, before another report");
+                AssertWindow(b.Choice.Result, new[] { 1401, High, 2047 }, new[] { Low, 1400 });
+                AssertPage(b.Set(Ch6, Low, 500), "Channel 6", false);
+            }
+        }
+
+        // The restart switch's gesture, on and back off; and a button tapped, not held, on a button's channel or on
+        // channel 6: the first flip was on.
+        [Test]
+        public void OnAndStraightBackOffIsTheRightWayRound()
+        {
+            foreach (int onMs in new[] { 110, 300, 900, 1100 })
+            {
+                Bench b = new Bench().Hold(500).Set(Ch6, High, onMs).Set(Ch6, Low, 2000);
+                AssertPage(b, "Channel 6", false, "off again after " + onMs + " ms");
+                AssertWindow(b.Choice.Result, new[] { 1401, High, 2047 }, new[] { Low, Mid, 1400 });
+                AssertPage(b.Set(Ch6, High, 500), "Channel 6", true);
+
+                b = new Bench().Hold(500).Press(1UL << 2, onMs).Press(0, 2000);
+                AssertPage(b, "Button 3", false, "tapped for " + onMs + " ms");
+                AssertWindow(b.Choice.Result, new[] { 1 }, new[] { 0 });
+            }
+        }
+
+        [Test]
+        public void AThreePositionSwitchPausedInItsMiddleIsPutRightByReverseAtItsEnd()
+        {
+            foreach (int pauseMs in new[] { 110, 500, 1100 })
+            {
+                Bench b = new Bench().Hold(500).Set(Ch7, Mid, pauseMs).Set(Ch7, High, 500);
+                AssertPage(b, "Channel 7", false, "the middle is on after " + pauseMs + " ms in it");
+                b.Choice.Reverse();
+                AssertPage(b, "Channel 7", true);
+                AssertWindow(b.Choice.Result, new[] { 1606, High, 2047 }, new[] { Low, Mid, 1605 });
+            }
+        }
+
+        // Reverse where the page reads OFF makes that place on; where it reads ON, the other place. Twice is back.
+        [Test]
+        public void ReverseSwapsOnAndOffWhereverTheSwitchIs()
+        {
+            foreach (bool atOn in new[] { true, false })
+            {
+                Bench b = new Bench().Hold(500).Set(Ch6, High, 500).Set(Ch6, atOn ? High : Low, 500);
+                b.Choice.Reverse();
+                AssertPage(b, "Channel 6", !atOn);
+                AssertWindow(b.Choice.Result, new[] { 0, Low, 582 }, new[] { 583, High, 2047 });
+                b.Choice.Reverse();
+                AssertPage(b, "Channel 6", atOn);
+                AssertWindow(b.Choice.Result, new[] { 1401, High, 2047 }, new[] { 0, Low, 1400 });
+            }
+
+            Bench middle = new Bench().Hold(500).Set(Ch7, High, 500).Set(Ch7, Mid, 500);
+            AssertPage(middle, "Channel 7", false, "the end is on");
+            middle.Choice.Reverse();
+            AssertWindow(middle.Choice.Result, new[] { 787, Mid, 1197 }, new[] { Low, High });
+
+            Bench button = new Bench().Hold(500).Press(1, 500);
+            button.Choice.Reverse();
+            AssertPage(button, "Button 1", false);
+            AssertWindow(button.Choice.Result, new[] { 0 }, new[] { 1 });
+        }
+
+        // A TX12's channels 9–32 are one bit each, pressed above the centre: the middle of a three-position switch there
+        // reads as its low end.
+        [Test]
+        public void AThreePositionSwitchOnAButtonChannelHasNoMiddle()
+        {
+            const string limit = "middle position needs one of channels 5 to 8";
+            Bench b = new Bench().Hold(5100); // flipped to its middle: the radio sends no change
+            StringAssert.Contains(limit, b.Choice.Help);
+            b.Press(1, 500); // then to its high end
+            AssertWindow(b.Choice.Result, new[] { 1 }, new[] { 0 });
+            Assert.IsNull(AngleChoice.Warning(b.Choice.Result));
+
+            b = new Bench { Buttons = 1 }.Hold(500).Press(0, 500); // from its high end to its middle
+            AssertPage(b, "Button 1", true);
+            AssertPage(b.Hold(500), "Button 1", true, "on to its low end: on there too");
+            StringAssert.Contains(limit, AngleChoice.Warning(b.Choice.Result));
+        }
+
+        // ---- What is not ----
 
         [Test]
         public void AStickIsNeverTaken()
@@ -206,22 +262,32 @@ namespace Fpv450.Tests.Radio
             {
                 Bench b = new Bench().Hold(500).Set(stick, 2047, 2000).Set(stick, 0, 2000);
                 Assert.IsNull(b.Choice.Result, "channel " + (stick + 1));
+                Assert.IsNotNull(b.Hold(700).Choice.Help, "a stick is no switch: 5 s from Bind");
             }
         }
 
+        // Half its range without stopping: nothing. A quick turn left there is shown as a switch is, for the pilot to cancel.
         [Test]
         public void ASliderInMotionIsNotTaken()
         {
-            foreach (int seconds in new[] { 1, 4, 20 }) // half its range
+            foreach (int seconds in new[] { 1, 4, 20 })
             {
                 Bench b = new Bench().Hold(500);
                 b.Hold(seconds * 1000, t => b.Axes[Ch6] = Low + (int)(1024 * t / (seconds * 1000000L)));
                 Assert.IsNull(b.Choice.Result, "in " + seconds + " s");
+                if (seconds == 1) AssertPage(b.Hold(500), "Channel 6", true, "left half-way");
             }
         }
 
+        [Test]
+        public void AMoveUnderAQuarterOfTheRangeIsNotTaken()
+        {
+            Assert.IsNull(new Bench().Hold(500).Set(Ch6, Low + 511, 3000).Choice.Result, "511 of 2047");
+            AssertPage(new Bench().Hold(500).Set(Ch6, Low + 512, 500), "Channel 6", true);
+        }
+
         // 1 % of the range either way on every free channel (and the sticks), 10 s: nothing, and the help after 5 s. The
-        // same noise on a switch neither stops its bind nor reaches its window's edge.
+        // same noise on a switch neither hides it nor reaches its window's edge.
         [Test]
         public void NoiseIsNotASwitch()
         {
@@ -242,19 +308,19 @@ namespace Fpv450.Tests.Radio
             Bench flipped = new Bench();
             flipped.Hold(500, _ => Jitter(flipped));
             still[Ch6] = High;
-            flipped.Hold(3000, _ => Jitter(flipped));
-            Assert.AreEqual("channel 6", flipped.Choice.Result.Where);
+            flipped.Hold(500, _ => Jitter(flipped));
+            for (int i = 0; i < 500; i++) AssertPage(flipped.Hold(2, _ => Jitter(flipped)), "Channel 6", true);
             AssertWindow(flipped.Choice.Result, new[] { High - 20, High + 20 }, new[] { Low - 20, Low + 20, Mid });
         }
 
         [Test]
         public void AFlickShorterThanTheSettleIsNotTaken()
         {
-            Bench b = new Bench().Hold(500).Set(Ch6, High, 150).Set(Ch6, Low, 3000);
+            Bench b = new Bench().Hold(500).Set(Ch6, High, 90).Set(Ch6, Low, 3000);
             Assert.IsNull(b.Choice.Result);
-            Assert.IsNull(b.Choice.Help, "5 s from the flick");
-            b.Hold(2100);
-            Assert.IsNotNull(b.Choice.Help);
+            Assert.IsNull(b.Choice.Help);
+            Assert.IsNull(b.Hold(1900).Choice.Help, "under 5 s from the flick");
+            Assert.IsNotNull(b.Hold(200).Choice.Help);
         }
 
         [Test]
@@ -262,17 +328,18 @@ namespace Fpv450.Tests.Radio
         {
             foreach (int to in new[] { High, Mid }) // the arm's threshold is 1023: a third position that is still disarmed
             {
-                Bench b = new Bench().Hold(500).Set(Ch5, to, 3000);
+                Bench b = new Bench().Hold(4000).Set(Ch5, to, 3000);
                 Assert.IsNull(b.Choice.Result);
-                StringAssert.Contains("the arm switch (channel 5)", b.Choice.Prompt);
-                StringAssert.Contains("another channel", b.Choice.Prompt);
-                b.Set(Ch5, Low, 500);
+                Assert.AreEqual("That is the arm switch (channel 5). Flip it back, and use a switch on another channel for ANGLE.", b.Choice.Prompt);
+                Assert.IsNull(b.Choice.Help, "5 s from the arm switch's flip, not from Bind");
+                b.Set(Ch5, Low, 4900);
                 StringAssert.Contains("the arm switch (channel 5)", b.Choice.Prompt, "flipped back");
+                Assert.IsNull(b.Choice.Help);
+                Assert.IsNotNull(b.Hold(300).Choice.Help);
                 b.Set(Ch8, High, 2000);
                 Assert.IsNull(b.Choice.Result);
                 StringAssert.Contains("the restart switch (channel 8)", b.Choice.Prompt);
-                b.Set(Ch8, Low, 500).Set(Ch6, High, 3000);
-                Assert.AreEqual("ANGLE on channel 6.", b.Choice.Prompt);
+                AssertPage(b.Set(Ch8, Low, 500).Set(Ch6, High, 500), "Channel 6", true);
             }
 
             CalibrationProfile p = Profile();
@@ -280,6 +347,37 @@ namespace Fpv450.Tests.Radio
             Bench button = new Bench(p).Hold(500).Press(1UL << 3, 3000);
             Assert.IsNull(button.Choice.Result);
             StringAssert.Contains("the arm switch (button 4)", button.Choice.Prompt);
+        }
+
+        // The arm or the restart switch mixed onto a second channel or a button too, in the same report or one radio update
+        // either side (20 ms at 50 Hz): arming must never switch ANGLE on, so both channels are refused by that switch's name.
+        [Test]
+        public void AChannelThatMovesWithTheArmOrTheRestartSwitchIsRefusedByName()
+        {
+            foreach ((int taken, string name) in new[] { (Ch5, "the arm switch (channel 5)"), (Ch8, "the restart switch (channel 8)") })
+                foreach (int second in new[] { Ch6, 8 }) // channel 6, or button 1
+                    foreach (int lagMs in new[] { 0, 20, -20 })
+                    {
+                        string what = name + " with " + (second == 8 ? "button 1" : "channel 6") + ", " + lagMs + " ms";
+                        Bench b = new Bench().Hold(500);
+                        void Flip(bool first, bool on)
+                        {
+                            if (first == lagMs >= 0) b.Axes[taken] = on ? High : Low;
+                            else if (second == 8) b.Buttons = on ? 1UL : 0;
+                            else b.Axes[second] = on ? High : Low;
+                        }
+
+                        foreach (bool on in new[] { true, false, true, false })
+                        {
+                            Flip(true, on);
+                            b.Hold(Math.Abs(lagMs));
+                            Flip(false, on);
+                            b.Hold(1500);
+                            Assert.IsNull(b.Choice.Result, what);
+                            StringAssert.Contains(name, b.Choice.Prompt, what);
+                        }
+                        AssertPage(b.Set(Ch7, High, 500), "Channel 7", true, "another switch, after " + what);
+                    }
         }
 
         [Test]
@@ -314,7 +412,7 @@ namespace Fpv450.Tests.Radio
                 foreach (int channel in new[] { Ch6, Ch7 })
                 {
                     store = CalibrationStore.Load(dir);
-                    store.ActiveProfile.Angle = new Bench(store.ActiveProfile).Hold(500).Set(channel, High, 3000).Choice.Result;
+                    store.ActiveProfile.Angle = new Bench(store.ActiveProfile).Hold(500).Set(channel, High, 500).Choice.Result;
                     store.Save();
                     TestContext.WriteLine(File.ReadAllText(store.FilePath));
                     CalibrationStore back = CalibrationStore.Load(dir);
@@ -335,11 +433,77 @@ namespace Fpv450.Tests.Radio
             }
         }
 
+        // Until the pilot's OK the choice has changed nothing: Cancel keeps the binding there was.
+        [Test]
+        public void NothingIsKeptBeforeOk()
+        {
+            CalibrationProfile p = Profile();
+            SwitchWindow before = p.Angle = Channel6();
+            Bench b = new Bench(p).Hold(500).Set(Ch7, High, 500);
+            b.Choice.Reverse();
+            Assert.AreSame(before, p.Angle);
+            Assert.AreEqual((ArmControl.Axis, Ch6, 1401, 2047), (before.Control, before.Index, before.Low, before.High));
+        }
+
+        // A damaged entry is no ANGLE switch, and costs the pilot nothing else; the older callers' load does not throw.
+        [Test]
+        public void ADamagedEntryReadsAsUnbound()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "fpv450-angle-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                CalibrationProfile p = Profile();
+                p.Angle = Channel6();
+                var store = new CalibrationStore(dir);
+                store.Put(p);
+                store.Save();
+                string good = File.ReadAllText(store.FilePath);
+                const string entry = "\"angle\": { \"control\": \"axis\", \"index\": 5, \"low\": 1401, \"high\": 2047 }";
+                StringAssert.Contains(entry, good);
+                foreach (string damaged in new[]
+                {
+                    "\"angle\": null", "\"angle\": 5", "\"angle\": { }",
+                    entry.Replace("\"low\": 1401, ", ""), entry.Replace("1401", "\"x\""), entry.Replace("1401", "1401.5"),
+                    entry.Replace("axis", "slider"), entry.Replace("axis", "7"), entry.Replace("5", "99"), entry.Replace("5", "-1"),
+                    entry.Replace("1401", "9999"), // no value is in the window
+                    entry.Replace("5", "0"), entry.Replace("5", "4"), entry.Replace("5", "7"), // a stick's, the arm's, the restart's channel
+                })
+                {
+                    File.WriteAllText(store.FilePath, good.Replace(entry, damaged));
+                    CalibrationProfile back = CalibrationStore.Load(dir).ActiveProfile;
+                    Assert.AreEqual(ArmControl.None, back.Angle.Control, damaged);
+                    Assert.AreEqual((0, 1, 2, 3, Ch5, Ch8), (back.Roll.Axis, back.Pitch.Axis, back.Throttle.Axis, back.Yaw.Axis, back.Arm.Index, back.Restart.Index), damaged);
+                    CalibrationStore.Load(dir, out string error);
+                    Assert.IsNull(error, damaged);
+                }
+            }
+            finally
+            {
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+        }
+
+        // One flip never does both: Restart bound onto ANGLE's channel takes it, and onto another leaves ANGLE as it was.
+        [Test]
+        public void TheRestartSwitchBoundOntoAnglesChannelUnbindsAngle()
+        {
+            CalibrationProfile p = Profile();
+            p.Angle = Channel6();
+            AngleChoice.Release(p);
+            Assert.AreEqual("channel 6", p.Angle.Where, "the restart on channel 8");
+            p.Restart.Index = Ch6;
+            AngleChoice.Release(p);
+            Assert.AreEqual(ArmControl.None, p.Angle.Control);
+            Assert.AreEqual("channel 6", p.Restart.Where);
+        }
+
+        static SwitchWindow Channel6() => new SwitchWindow { Control = ArmControl.Axis, Index = Ch6, Low = 1401, High = 2047 };
+
         [Test]
         public void ANewCalibrationKeepsTheBindingWhenItsChannelIsFree()
         {
             CalibrationProfile last = Profile();
-            last.Angle = new SwitchWindow { Control = ArmControl.Axis, Index = Ch6, Low = 1401, High = 2047 };
+            last.Angle = Channel6();
             SwitchWindow After(Action<CalibrationProfile> change)
             {
                 CalibrationProfile next = Profile();
