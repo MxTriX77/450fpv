@@ -15,7 +15,7 @@ Flown on model 139 (b657f7c9) unless a row names 138. Every number of the first 
 | # | Item | Verdict | The numbers |
 |---|---|---|---|
 | 1 | A part pressed into a box slides off its side and "tunnels" | **closed by the edge release alone** | A latched plane went on past its box's edge. In 200 hard hits 13 flights logged a tunnel on 139 (10 on 138); none with the release, with the way out or without it. |
-| 2 | A blade's resting segments returned deep, 34 kN in a step | **closed by the entry rule (model 139), nothing left here** | On 138 it is flown still, 33.8 kN on hard hit 97. On 139 the largest push in 200 hard hits is 9.8 kN, a fall onto rubble. |
+| 2 | A blade's resting segments returned deep, 34 kN in a step | **the 34 kN closed by the entry rule (model 139); a smaller rest of it is open** | On 138 it is flown still, 33.8 kN on hard hit 97. On 139 the largest push in 200 hard hits is 9.8 kN, a fall onto rubble. A blade back at rest near where it last rested still reads its rotor's turn as pressed, up to 4.4 kN (section 3). |
 | 3 | An arm's capsule read 1.0–2.7 m deep | **closed by the way out, at its root** | A capsule's pair was read over the place its plane was taken at, not where the capsule was in. Range #61 Slide (seed 2): 30.9 kN, 163 N with the way out; the release alone leaves it. |
 | 4a | A wall stops a drone the same however thin | **two causes, one closed, stays red** | The capsule's reading (closed) and `Slot`, which reads a resting blade past a thin box's middle as lying in a slot it cut. With both mended every speed from 8.5 to 9.0 m/s agrees. |
 | 4b | A frame part at its force | **closed by the way out, for its own reason** | Its arm lay 20.5 mm in a soil box while its pair read 3.2 mm clear (138): item 3's fault, not a margin. |
@@ -160,10 +160,11 @@ Each case worked by hand, and checked by brute force over the core and s (a scri
 
 **A second fault the freeze hid** (the skids' drone only, not mended here): the tube stands on its own skid, so its end presses straw the skid has already pressed, and the two are counted side by side. On the pilot's drone each leg ends in its tip's sphere, which carries the tube's touch whole (`SameSupport`): its rest on straw is the same to the printed digit with the rule and without.
 
-### 2.6 The three tests the first build turned red, each by its cause
+### 2.6 The four tests these readings turned red, each by its cause
 
 - **The mattress** (`LayerTests.AHardLandingOnAMattressStopsAtItsStroke`): the line's own fault, 2.5. Its model passes with either reading; its known-wrong is restated to "well past the stroke", 107 mm against 100.
 - **The straw** (`RangeContactTests.OnS04sStrawItSinksIntoTheMat`): the first build's fault, the seam of 2.3. Its known-wrong flies the straw without its layer's law, so `LayerFace` gives no face; in 1 step of about 260 the query named the tile's end, the reading took the skid's length for it (169 mm), the leg broke and the drone tipped. With the face a found part leaves soonest it rests as on model 138: 18.030 mm, no event in the last second. Nothing is restated.
+- **The braking rotor** (`EntryTests.ABrakingRotorIsStoppedByAHardFace`, on 139): a bound by hand that left out how the blade is drawn. Its blades come to rest on what one step's 2 mm press puts in, and the test held that to the square tip's two corners, 0.76 and 2.00 mm in at phase 7, 338 N. The contacts hold each edge as a capsule to the tip with its round end 0.9 mm past it: 1.78 and 2.72 mm in, 550 N by the same hand. Read up the edge from its end (138) it carried 244 N, at its end 363 N. The hand now takes the edges as they are drawn. That a blade reaches 0.9 mm past its tip is the blade sheet's.
 - **The held load** (`StrikeReachTests.AHeldLoadBendsTheWholeArmAtTheSheetsStrength`): the first build's fault, the edge of 2.3. The blade the drone is dropped on lies across the steel block's edge (normal (0.08, 1, 0)); the lowest point put its load 8.5 mm past the block, where nothing is, its peak went from 172 to 260 N and the blade broke. The broken blade's rotor then turned and struck the block, and a strike is what the test's switch, the reach, rightly changes. At its way out the blade bears at the edge, 175 N at most, holds, and both flights agree. Nothing is restated.
 
 ## 3. The returned blade (item 2)
@@ -174,7 +175,18 @@ The entry rule (model 139) closes it: a blade back at rest inside a rigid face w
 
 On model 138 the same fault still leads with either rule or both (hit 97's step 6405 again, 49.6 kN on its new path; hits 3 and 5 on `drone.json`, 23.1 and 11.2 kN, traced pair by pair: a rotor stops, its blades return 4 to 82 mm deep with little or no slack, and 8 to 10 of their pairs push 0.3 to 5 kN each).
 
-Nothing of it is left to this unit. The blades it leaves unloaded tens of millimetres in masonry are the hub's give's (1.10d); with the edge release they no longer end as tunnels.
+**What is left of it** (*measured*, an older fault, here a little more often). A blade that comes back to rest within a chord of where it last rested reads as pressed whatever its rotor's turn brought it in since, and that is not a spring's. Counted in 100 hard hits on `drone.json`, a resting blade pressed under 3 mm in one step and over 10 in the next, which no fall under 7 m/s makes:
+
+| | 139 | release | both |
+|---|---|---|---|
+| Such steps (flights) | 35 (22) | 49 (30) | 66 (38) |
+| The largest push in the step after, N | 4,411 | 9,888 | 5,894 |
+
+The rules did not make it. They read the blade where it is (10.4 mm for the 6 or 7 a point up its core gave), and the flights part. By energy the turn cannot do it: a rotor under the rest speed holds ½·6·10⁻⁵·7.3² = 1.6 mJ (*derived*), which presses a blade's 25 to 120 kN/m by 0.2 to 0.4 mm. **Plan** (the entry rule's unit or the hub's give): on a rigid face a returned blade keeps what it had pressed, and its rotor's turn adds no more than that energy and the motor's torque pay for. Forgiving the turn whole was tried in `w26-contact-step` 1.15 and let the rack's motor work a blade into the rail a step at a time, so the torque has to be in it.
+
+One reading of it was this unit's and is mended: `Returned` compares the blade's depth now with its depth where it last rested, and read the second at the core point the first is deepest at. Each is now read at its own.
+
+The blades the entry rule leaves unloaded tens of millimetres in masonry are the hub's give's (1.10d); with the edge release they no longer end as tunnels.
 
 ## 4. What was looked at and left
 
