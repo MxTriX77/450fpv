@@ -110,33 +110,39 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // P47, the overheat. An ESC never holds a stalled motor at full duty: Bluejay 0.21 (D-183) starts it at no more than 5 of 255 of
-        // duty and gives it up after three failed starts (EscFirmware, w27-pilot-flight 1.6a; EscProtectionTests has the law). So on its
-        // side on dry crust the rotors whose bells the ground holds draw the start's 5.1 A at most while they are tried (the hand's,
-        // w27_grinding.py section 1: 5/255 of the bus over 0.096 ohm), however hard the stick asks. The known-wrong, model 124's
-        // unprotected stall (PropulsionSpec.Esc null), draws d·V/R into the same motors: 89 A and 87 A on average at stick 0.4, which
-        // shorts a coil in 4-5 s.
+        // P47, the overheat. An ESC never holds a stalled motor at its command: Bluejay 0.19.2 (D-195, w27-pilot-flight 1.10f) starts it
+        // at no more than 25 of 255 of duty, drives it at its command only for the two commutations after each startup, and gives it up
+        // after four failed starts (EscFirmware; EscProtectionTests has the law). So on its side on dry crust the rotors the ground holds
+        // draw the start's 25.7 A while they are tried (the hand's, w27_grinding.py section 1: 25/255 of the bus over 0.096 ohm), however
+        // hard the stick asks, and more only in a kick: 26.6 ms after a startup of 1.54 s, so under 2 % of the 10 ms samples, and a mean
+        // under 29.7 A whatever the command ((1.54 s × 25.7 A + 26.6 ms × 262 A, the bus over the winding) / 1.567 s). Bluejay 0.21's
+        // start (models 127 to 139, D-183) holds it to 5 of 255, 5.1 A at most. The known-wrong, model 124's unprotected stall
+        // (PropulsionSpec.Esc null), draws d·V/R into the same motors: 100 A on average at stick 0.4, which shorts a coil in 4-5 s.
         [Test]
         public void AStalledMotorDrawsTheLowRpmLimit()
         {
-            (int held, double mean, double most) r = Held(null), wrong = Held(s => s.Propulsion.Esc = null);
-            TestContext.Out.WriteLine($"{r.held} samples (10 ms) of a rotor held at rest under drive: {r.mean:F1} A mean, {r.most:F1} A at most; "
-                + $"the known-wrong: {wrong.held} samples, {wrong.mean:F1} A mean, {wrong.most:F1} A at most");
+            (int held, double mean, double most, int kicked) r = Held(null), late = Held(GoldenFlights.WithBluejay021), wrong = Held(s => s.Propulsion.Esc = null);
+            TestContext.Out.WriteLine($"{r.held} samples (10 ms) of a rotor held at rest under drive: {r.mean:F1} A mean, {r.most:F1} A at most, {r.kicked} over the start's 25.7 A; "
+                + $"on Bluejay 0.21's start: {late.held} samples, {late.mean:F1} A mean, {late.most:F1} A at most; "
+                + $"the known-wrong: {wrong.held} samples, {wrong.mean:F1} A mean, {wrong.most:F1} A at most, {wrong.kicked} over 25.7 A");
             Clauses.All(c =>
             {
                 c.That(r.held, Is.AtLeast(50), "a rotor is held (half a second of samples)");
-                c.That(r.most, Is.AtMost(5.2), "its current is the start's, 5.1 A");
+                c.That(r.mean, Is.InRange(5.2, 29.7), "its current is the start's 25.7 A and its kicks', over Bluejay 0.21's 5.1 A");
+                c.That(r.kicked, Is.AtMost(0.02 * r.held), "it draws more than the start's only in a kick, 26.6 ms of each try's 1.57 s");
+                c.That(late.most, Is.AtMost(5.2), "on Bluejay 0.21's start its current is that start's, 5.1 A");
                 c.That(wrong.mean, Is.GreaterThan(50), "the known-wrong's is the stall's");
+                c.That(wrong.kicked, Is.GreaterThan(0.9 * wrong.held), "at its command for as long as it is held");
             });
         }
 
         // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4. Held since the sample
         // before: one the ground stops in its run keeps its run's current for the few ms its ESC takes to lose it (21 A here, from 1,350 rpm).
-        static (int held, double mean, double most) Held(Action<FlightSetup> edit)
+        static (int held, double mean, double most, int kicked) Held(Action<FlightSetup> edit)
         {
             GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2, edit: edit);
             double amps = 0, most = 0;
-            int held = 0;
+            int held = 0, kicked = 0;
             for (int i = 1; i < r.Samples.Count; i++)
             {
                 if (r.Samples[i].Time < 0) continue;
@@ -146,10 +152,11 @@ namespace Fpv450.Sim.Tests
                     if (!(k.Amps > 0) || k.Rpm > 0 || r.Samples[i - 1].Corners[c].Rpm > 0) continue;
                     amps += k.Amps;
                     most = Math.Max(most, k.Amps);
+                    if (k.Amps > 25.7) kicked++;
                     held++;
                 }
             }
-            return (held, held > 0 ? amps / held : 0, most);
+            return (held, held > 0 ? amps / held : 0, most, kicked);
         }
 
         // P48, a broken blade. The lost blade's pull m·r·ω² acts at the hub 16 mm over the upper bearing, the bearings 12 mm apart
