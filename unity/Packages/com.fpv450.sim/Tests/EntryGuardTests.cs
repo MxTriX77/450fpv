@@ -75,7 +75,8 @@ namespace Fpv450.Sim.Tests
             Assert.That(crossing, Is.Empty);
         }
 
-        // But only for what has been paid: a blade its load pressed 4.4 mm into timber, at rest, has met it as deep and paid nothing. Turned loose at 60 rad/s, it is asked for its crossing.
+        // But only for what has been paid: a blade its load pressed 4.4 mm into timber, at rest, has met it as deep and paid nothing. Turned loose,
+        // the hub lifted, it crosses the bottom 2 mm deep, and is asked for that.
         [Test]
         public void ACrossingNothingHasPaidForIsAskedFor()
         {
@@ -84,7 +85,7 @@ namespace Fpv450.Sim.Tests
             double pressed = low.In(1).Tip;
             Assert.That((low.Resting, pressed > 0.004), Is.EqualTo((true, true)), "the premise: pressed in, at rest");
             Assert.That(Step(low, 0.005, 12), Is.Empty, "the premise: loose, it has met the face");
-            List<PropStrikes.PassRecord> all = Enumerable.Range(0, 3).SelectMany(_ => Step(low, 0.002, 60)).Where(r => !r.Grind).ToList();
+            List<PropStrikes.PassRecord> all = Step(low, 0.002, 100);
             TestContext.Out.WriteLine($"pressed {pressed * 1e3:F2} mm in; then {string.Join("; ", all.Select(r => StrikeScenarios.Line(r)))}");
             Assert.That(all.Count, Is.EqualTo(1), "the crossing's pass");
             Assert.That(all[0].Work, Is.GreaterThan(0.1), "J");
