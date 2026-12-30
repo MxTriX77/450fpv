@@ -286,7 +286,9 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 ### Requirement: A latched pair holds a face, not a plane
 A pair latched on a rigid box SHALL be pressed by the face it is latched on only where that face is (`docs/reviews/w27-contacts.md` section 1): under the part along the latched normal, by the plane; past the face's edge, by the box's edges and corners along that normal, the box grown by the part's radius; beside the box, not at all, its latch let go as an ordinary break. How thick the box is SHALL play no part. A pair lost while its part lies under the face it presses SHALL be logged as a Tunnel, and one lost beside its box SHALL log none.
 
-A cylinder's cap and rim and a box that carries a soil surface MAY keep the plane.
+A cylinder's cap and rim and a box that carries a soil surface MAY keep the plane. A broken leg's loose piece SHALL keep it: it has no body beside it to take a face from.
+
+A capsule's latched depth SHALL still be read over the place its plane was taken at; its way out along the normal is task 1.13b's.
 
 #### Scenario: A part carried off a box's edge
 - **WHEN** a motor's can (18.6 mm, 12 kN/m out of its arm's plane) pressed 23 mm onto a steel box is carried past the box's edge
@@ -307,29 +309,6 @@ A cylinder's cap and rim and a box that carries a soil surface MAY keep the plan
 #### Scenario: A hard wall hit
 - **WHEN** the hard hit on masonry is flown on 100 seeds, on the skids' drone and on the pilot's
 - **THEN** no flight logs a Tunnel. On model 138 4 and 6 flights log one, which is the known-wrong
-
-### Requirement: A latched depth is the part's way out along its normal
-A capsule's latched pair, and a new one found with its core in the shape, SHALL be read at the core point that leaves the shape last along the pair's normal (`docs/reviews/w27-contacts.md` section 2): under a face its lowest point, on an edge the point over the edge. A capsule found inside a box with no first touch SHALL take the face it leaves the box by soonest, of those the body's side sees and that lead into no other shape, before the sphere that carries its touch is judged; on a layer it SHALL take the face its part presses the layer on. It MAY be short of the part's way out by the slant of a tube across an edge, r/cos δ − r.
-
-#### Scenario: A capsule that goes on
-- **WHEN** an arm's edge sloping 30° has its end 7 mm in a block and is carried 40 mm on, level
-- **THEN** it bears 164.8 N at every step, through a 2 mm plate and set down there too. On model 138 it bears 141.3 N at once and nothing from 14 mm on, which is the known-wrong
-
-#### Scenario: An arm rocked over a box's edge
-- **WHEN** an arm's edge pressed 4.97 mm across the edge of a steel box is rocked 10° about its point there
-- **THEN** it bears 92.1 N, at the edge, with no moment about it. Read at the core's lowest point it is 20.1 mm and 372 N, which is the known-wrong; model 138 reads 4.91 mm and 91.0 N
-
-#### Scenario: A part across the seam of two tiles
-- **WHEN** a part lies across the seam of two straw tiles, 12.6 mm under their tops, 181 mm or 1.3 mm of it in the outer one, found there with no first touch
-- **THEN** each tile bears it up by its top, and nothing presses it along itself, whichever face the query names. Its way out by the tile's end is 184 mm along itself, which is the known-wrong
-
-#### Scenario: An upright tube
-- **WHEN** a leg's upright tube stands with its end 95 mm in S04's straw
-- **THEN** the straw bears it 49.9 N, by the end's whole depth. On model 138 it reads its radius, 5 mm and 2.6 N, however deep it stands, which is the known-wrong
-
-#### Scenario: Any box, any core
-- **WHEN** 500 made pairs of a box and a core, any way they lie, on a face's, an edge's or a corner's normal, are read against a brute-force search
-- **THEN** none reads more than the part must go along the normal to leave the box, and none less than its core must and its radius
 
 ### Requirement: A stopped blade bears along its span as a column
 The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).
