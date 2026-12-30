@@ -91,7 +91,7 @@ namespace Fpv450.Sim.Tests
         /// <summary>
         /// Model 124's ESC, the known-wrong switch of w27-pilot-flight 1.6a (GoldenFlights.WithModel124sEsc; here because tools/replay
         /// links these scenarios without the goldens): no power rules (PropulsionSpec.Esc null: any duty at any speed, a stalled
-        /// rotor driven for good), and drone.json's Bluejay given model 126's disarm rule, BLHeli_S's. Never the pilot's ESC: a
+        /// rotor driven for good), and drone.json's Bluejay (either release's) given model 126's disarm rule, BLHeli_S's. Never the pilot's ESC: a
         /// test that isolates another law on it names it where it flies it, with its reason. From 1.6a to 1.10 every scenario that
         /// began in the air or timed a script from its arm flew it for its prompt start; they begin flying or at the idle now
         /// (InTheAir, AtTheIdle).
@@ -100,7 +100,7 @@ namespace Fpv450.Sim.Tests
         {
             propulsion.Esc = null;
             for (int i = 0; i < 4; i++)
-                if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
+                if (propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay || propulsion.Motors[i].EscDisarm == EscDisarm.Bluejay019) propulsion.Motors[i].EscDisarm = EscDisarm.BlheliS;
         }
 
         /// <summary>
