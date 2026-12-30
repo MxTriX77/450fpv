@@ -251,6 +251,22 @@ The contacts' largest push in a step, N:
 - The slides' 30.9 kN is #61, the arm; 11.7–11.9 kN is #430 (seed 4), a drop onto E01 at 8.9 m/s: a crash, not a fault.
 - The slides' tunnels are all section 4.4's soil boxes, older and left; the one more with both is a new path to the same slide-off (#444, seed 5).
 
+### 5.1 On model 140 (c56e628c)
+
+The hard hit is another flight there on `drone.json`: its motors run before it meets the wall, where on 139 the drone fell to the ground first. So 140 is compared with itself, the switches off, the release alone and both. The skids' drone flies its own ESC, the same flights as on 139.
+
+| | off | release | both |
+|---|---|---|---|
+| Tunnels, 100 hard hits on `drone.json` | 2 (2) | 0 | 0 |
+| Tunnels, 100 hard hits on the skids' drone | 6 (11) | 0 | 0 |
+| Tunnels, 360 grazes | 0 | 0 | 0 |
+| Largest push, hard hits on `drone.json`, N | 2,995 | 2,995 | 3,046 |
+| Largest push, hard hits on the skids' drone, N | 9,009 | 9,009 | 13,927 (4.3) |
+| Largest push, 360 grazes, N | 4,074 | 4,074 | 5,819 |
+| Blades back pressed (section 3), hard hits on `drone.json`: steps (flights), the next push at most, N | 186 (45), 2,467 | 190 (46), 2,467 | 92 (36), 2,854 |
+
+The graze's 5,819 N is a fall onto the ground at 4.6 m/s on a motor and the canister's nozzle, 1.3, 2.9, 3.9, 4.6, 5.4 and 5.8 kN over six steps: a crash, not a fault. With both switches off the build is the line at 140 bit for bit too (the 176 hashed flights).
+
 ## 6. The goldens
 
 With both switches off the build is the line at 139 bit for bit: every line of `fb --golden`, and 176 strike flights and hard hits, 1,208,884 steps hashed step by step with their events.
