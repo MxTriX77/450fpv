@@ -365,6 +365,8 @@ namespace Fpv450.Sim.Contact
         // the draw times the file's kinetic over its static value, 0 without a kinetic value.
         readonly double[] _friction = new double[Legs], _kinetic = new double[Legs];
 
+        readonly double[] _carried = new double[Legs]; // Carried
+
         /// <summary>Each leg's strengths drawn from its stream, recorded with their bounds in random's draws. jawStiffness is
         /// the clamp's jaws' bed at the foot (ContactSpec.LegJawSideStiffness): with it the jaws turn by their friction (1.3).</summary>
         public LegDamage(LegDamageSpec spec, FlightRandom random, double jawStiffness = 0)
@@ -518,6 +520,11 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>A frame leg's moment at its socket's edge in the last step, N·m (0 for a cantilever).</summary>
         public double FootMoment(int leg) => _footMoment[leg];
+
+        /// <summary>The share of the step's load that a leg carried as it broke: what its edge, its printed socket or its T-joint held over the
+        /// moment that broke it (w27-pilot-flight 1.14: what its piece leaves with). 0 while it holds, and where it slid out of its clamp or its
+        /// skid out of its bore: a slip lets the load down over its grip, a break lets go of it at once.</summary>
+        public double Carried(int leg) => _carried[leg];
 
         /// <summary>The jaws' friction at the foot, μ·P·D over the lever (N), and their bed (N/m; 0 rigid).</summary>
         public double JawFriction(int leg) => _jawFriction[leg];
@@ -818,6 +825,7 @@ namespace Fpv450.Sim.Contact
                             if (!_flowing[leg]) Emit(events, EventKind.LegSet, leg, mode, cause, m, env * mc, speed);
                         }
                         flags |= LegFlags.Detached;
+                        _carried[leg] = DetMath.Min(hold / m, 1);
                         Emit(events, EventKind.LegDetached, leg, LegMode.SocketFracture, cause, m * _rootFactor[leg], hold * _rootFactor[leg], speed);
                         return;
                     }
@@ -828,6 +836,7 @@ namespace Fpv450.Sim.Contact
                     if (double.IsNaN(fold))
                     {
                         flags |= LegFlags.Broken;
+                        _carried[leg] = DetMath.Min(top * mc / m, 1);
                         Emit(events, EventKind.LegBroken, leg, mode, cause, m, top * mc, speed);
                         return;
                     }
@@ -878,6 +887,7 @@ namespace Fpv450.Sim.Contact
                 {
                     // The tube elastic, its whole moment on the socket.
                     flags |= LegFlags.Detached;
+                    _carried[leg] = DetMath.Min(hold / m, 1);
                     Emit(events, EventKind.LegDetached, leg, LegMode.SocketFracture, cause, m * _rootFactor[leg], hold * _rootFactor[leg], speed);
                     return;
                 }
@@ -901,6 +911,7 @@ namespace Fpv450.Sim.Contact
             else if (socket > _socketMoment[leg])
             {
                 flags |= LegFlags.SkidLoose;
+                _carried[leg] = DetMath.Min(_socketMoment[leg] / socket, 1);
                 _skidMode[leg] = LegMode.TJointFracture;
                 Emit(events, EventKind.SkidLoose, leg, LegMode.TJointFracture, cause, socket, _socketMoment[leg], speed);
             }
@@ -994,6 +1005,7 @@ namespace Fpv450.Sim.Contact
                     if (double.IsNaN(fold))
                     {
                         flags |= LegFlags.Broken;
+                        _carried[leg] = DetMath.Min(partAt * mc / m, 1);
                         Emit(events, EventKind.LegBroken, leg, mode, cause, m, partAt * mc, speed);
                         footZ = 0;
                         return true;
@@ -1082,6 +1094,7 @@ namespace Fpv450.Sim.Contact
                     if (double.IsNaN(fold))
                     {
                         flags |= LegFlags.SkidLoose;
+                        _carried[leg] = DetMath.Min(partAt * mc / mb, 1);
                         _skidMode[leg] = LegMode.Bending;
                         Emit(events, EventKind.SkidLoose, leg, LegMode.Bending, cause, mb, partAt * mc, speed);
                         return false;

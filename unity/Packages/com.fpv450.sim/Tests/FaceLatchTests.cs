@@ -972,7 +972,7 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        // A log of model 141 read by this build: the same header before ANGLE, with the number set back and the contacts entry's last two bytes cut. It is that
+        // A log of model 141 read by this build: the same header before ANGLE, with the number set back and the contacts entry's last three bytes cut (1.14's after its two). It is that
         // model's own to the byte (its pin, golden powered), and reads both switches off.
         [Test]
         public void AModel141HeaderReadsBothOff()
@@ -984,7 +984,7 @@ namespace Fpv450.Sim.Tests
             var old = new List<byte>(now.Take(Log.LogHeader.PrologueSize));
             for (int at = Log.LogHeader.PrologueSize; at < now.Length;)
             {
-                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
+                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 3 : size;
                 old.AddRange(BitConverter.GetBytes((ushort)tag));
                 old.AddRange(BitConverter.GetBytes((uint)kept));
                 old.AddRange(now.Skip(at + 6).Take(kept));

@@ -307,7 +307,15 @@ namespace Fpv450.Sim.Tests
                     if (s.Role == ContactRole.Support) Stand = Math.Max(Stand, s.Radius - Math.Min(s.A.Y, s.B.Y));
             }
 
-            public ContactSpec Contacts() => Spec.BuildContacts(Loadout, Materials, MaterialsHash, Surfaces);
+            /// <summary>Edits a flight's contacts before it is built (a known-wrong's switch); null for the drone's own.</summary>
+            public Action<ContactSpec> Edit;
+
+            public ContactSpec Contacts()
+            {
+                ContactSpec c = Spec.BuildContacts(Loadout, Materials, MaterialsHash, Surfaces);
+                Edit?.Invoke(c);
+                return c;
+            }
 
             /// <summary>The player's flight but the line (FarmlandLineCase's setup without its tether).</summary>
             public FlightSetup Setup(Double3 start, double headingDeg, ulong seed)

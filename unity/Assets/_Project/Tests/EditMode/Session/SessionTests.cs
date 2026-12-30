@@ -653,8 +653,13 @@ namespace Fpv450.Tests.Session
         /// is owed, the orchestrator measures it in Unity), audited on a temporary edit (not kept): the app's flight carries its
         /// accelerometer and its switch is off, and with each step record hashed over its first 4000 bytes the records are
         /// 0x60BC9DDE85660295, line 142's own flight (flown again at ed281d7c), so the record's 344 new bytes are the whole move; both logs
-        /// replay headless bit for bit.</summary>
-        const ulong SessionFlightRecords = 0xA2993906BD5F3CE0;
+        /// replay headless bit for bit.
+        /// Model 144 (w27-pilot-flight 1.14, a leg piece leaves with the energy its leg held, no record change, on ANGLE's 143; was
+        /// 0xA2993906BD5F3CE0): 0xA68D4E9C53AB2684 (the headless twin, tools/inputtests; Mono's own run is owed), audited on two temporary edits
+        /// (not kept): with ContactSpec.PieceRelease off the records are 0xA2993906BD5F3CE0, the line's own flight, and with the loose
+        /// pieces' side records left out of the hash it is 0xDFBCAE3D1495DA5B on and off alike, so the 60 side records of the leg the
+        /// flight drops are the whole move, and the drone's steps and events are the line's.</summary>
+        const ulong SessionFlightRecords = 0xA68D4E9C53AB2684;
 
         // FNV-1a 64 over every record block of a log after its header, its kind and its bytes, but the recorder's waits for a full
         // ring (HitchCause.LogFull): these flights run faster than real time, so a loaded machine that holds the flush worker up while

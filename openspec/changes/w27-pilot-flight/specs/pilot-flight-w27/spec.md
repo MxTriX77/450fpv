@@ -428,3 +428,22 @@ Soil SHALL reach a motor's gap only as the dust of dry soil that its prop carves
 #### Scenario: A plastic soil holds a stopped rotor
 - **WHEN** a bell bearing 22 N presses its opening on saturated meadow sod, and on the saturated dirt track
 - **THEN** the sod enters and drags 0.041 N·m while the bell bears, and the track does not enter. A stopped rotor whose gap is full of saturated burnt-field soil (0.068 N·m) is not turned by Bluejay 0.21's start and is turned by BLHeli_S 16.7's and Bluejay 0.19.2's
+
+### Requirement: A leg piece leaves with the energy its leg held
+A leg piece that breaks off SHALL leave with the drone's motion at its parts and with what its leg held at the load that broke it: its bent and pressed tube's energy, given to it as the impulse of the tube straightening against what it touched (`tools/flightbench/handcalc/w27_loose_pieces.py`, which prints each literal below). It SHALL be handed nothing for the overlap its leg's give had it drawn into. After that a piece SHALL gain energy from nothing but its fall and the air, SHALL come to rest on what it lies on, and SHALL NOT move the drone. A leg that slides out of its clamp lets its load down over its grip and leaves without that impulse.
+
+#### Scenario: A tube breaks square on a hard face
+- **WHEN** the pilot's leg lets go of 33 N across its foot (7 N·m at its clamp) on a hard face square to that force, its foot drawn 31 mm into the face
+- **THEN** its piece leaves at 3.7 m/s and 97 rad/s with 0.27 J, within 0.03 J, of the 0.49 J the tube held. Model 142 hands it over ten times that by its overlap, which is the known-wrong
+
+#### Scenario: A tube breaks standing on a face
+- **WHEN** the same leg lets go of 33 N across its foot and 80 N along it, on a face 0° to 90° off square to the tube
+- **THEN** the impulse is the hand's flown beam's within 8 % and 1 mN·s: 0.4 m/s off a face square under it, where the friction ends with the push, up to 4.0 m/s off one that leans 25° to 40°
+
+#### Scenario: A piece keeps to its energy
+- **WHEN** the review's flights are flown: the skids' slide #61 seed 1 into the straw, the pilot's slide #413 seed 1 and the hard hit of seed 95
+- **THEN** no piece passes 1.04 J or gains over 0.1 mJ, none is stopped by the last guard, and the drone's step records are model 142's bit for bit. Model 142 throws them with no bound, 23 J and 1.4 kJ, which is the known-wrong
+
+#### Scenario: A piece falls and lies
+- **WHEN** a leg's tube falls 1 m onto a steel floor
+- **THEN** it reaches the floor at 4.4 m/s, never has more energy than it fell with, and comes to rest on its side with its centre 3 mm up, at 0 B a step

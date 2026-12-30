@@ -24,8 +24,9 @@ namespace Fpv450.Sim.Contact
         /// <summary>The side record's payload: step, slot, at rest, parts, then position, attitude, velocity and turn.</summary>
         public const int RecordSize = 120;
 
-        // The mass models' parts, in order: the four legs, the four T-joints, the right skid, the left skid.
-        const int Parts = 10;
+        // The mass models' parts, in order: the four legs, the four T-joints, the right skid, the left skid; with ContactSpec.PieceRelease a
+        // skid's first half, and after them its second (Halve).
+        const int Parts = 12;
 
         /// <summary>A piece's fixed sub-steps in the drone's 1 ms (derived): an 18 g tube's turn about its own axis (I 9e-7
         /// kg·m²) on its contacts' springs and anchors runs at about 1400 rad/s, ω·dt 1.4 at 1 ms, where semi-implicit Euler
@@ -69,8 +70,8 @@ namespace Fpv450.Sim.Contact
             }
             for (int c = 0; c < 4; c++)
             {
-                if (_legs.Bore[c].X >= 0) _drone[8] = _legs.SkidParts[c];
-                else _drone[9] = _legs.SkidParts[c];
+                if (_legs.Bore[c].X >= 0) _drone[8] = _drone[10] = _legs.SkidParts[c];
+                else _drone[9] = _drone[11] = _legs.SkidParts[c];
             }
 
             // Every leg-side shape as a body shape of its tube's own penetration spring and damping (the legs' and skids' one
@@ -156,7 +157,7 @@ namespace Fpv450.Sim.Contact
             for (int p = 0; p < Parts; p++) parts[p] = _drone[p] >= 0 ? mass.Part(_drone[p]) : default;
             for (int slot = 0; slot < Slots; slot++)
             {
-                _contacts[slot] = new ContactModel(spec, world, mass.Properties.Mass, moisture, dt: FlightCore.Dt / SubSteps);
+                _contacts[slot] = new ContactModel(spec, world, mass.Properties.Mass, moisture, dt: FlightCore.Dt / SubSteps) { Loose = spec.PieceRelease };
                 _mass[slot] = new MassModel(parts);
             }
             for (int p = 0; p < Parts; p++)
@@ -180,6 +181,10 @@ namespace Fpv450.Sim.Contact
 
         public bool Active(int slot) => _active[slot];
         public bool AtRest(int slot) => _asleep[slot];
+
+        /// <summary>The pieces the last guard put to rest where they were, their state no longer finite (w27-pilot-flight 1.14): a physics bug
+        /// each time, 0 in every flight surveyed.</summary>
+        public int Stopped { get; private set; }
 
         /// <summary>A piece's parts (LegChange's mask) and its state (its frame the drone's body frame as it left).</summary>
         public int PartsOf(int slot) => _parts[slot];
@@ -250,6 +255,7 @@ namespace Fpv450.Sim.Contact
                 }
                 m.SetPart(q, part, false);
             }
+            if (drone.Spec.PieceRelease) Halve(change, p, m);
             m.Rebuild();
             int count = change.ShapeCount[p];
             int shapes = count;
@@ -291,7 +297,8 @@ namespace Fpv450.Sim.Contact
                 Step = s.Step, Position = s.Position, Velocity = s.Velocity, Attitude = s.Attitude, BodyRate = s.BodyRate,
             };
             _scratch.Clear();
-            _contacts[slot].Sense(_state[slot], ref _state[slot], _scratch);
+            if (_contacts[slot].Loose) Release(change, p, slot);
+            else _contacts[slot].Sense(_state[slot], ref _state[slot], _scratch);
             _parts[slot] = bits;
             _active[slot] = true;
             _asleep[slot] = false;
@@ -307,6 +314,58 @@ namespace Fpv450.Sim.Contact
             e.B = (s.Velocity + s.Attitude.Rotate(Double3.Cross(s.BodyRate, body.CenterOfMass))).Length();
             e.C = bits;
             events.Add(e);
+        }
+
+        // A leaving skid's mass where its shapes are: a half that folded at the bore it hung from (ContactModel.Hang) left bent, and the straight
+        // tube's inertia about its own axis (3.7e-7 kg·m²) under a half 0.1 m off it let one contact turn it at 450 rad/s in a sub-step.
+        void Halve(LegChange change, int p, MassModel m)
+        {
+            for (int k = 0, half = 8; k < change.ShapeCount[p]; k++)
+            {
+                ContactShape g = change.Geometry[p][k];
+                if (g.Role != ContactRole.Skid) continue;
+                int side = g.Part == _drone[8] ? 0 : 1;
+                DronePart part = m.Part(8 + side);
+                if (half == 8)
+                {
+                    part.Mass *= 0.5;
+                    part.Length *= 0.5;
+                }
+                Double3 way = g.A - g.B; // the skid's middle to its outer end
+                part.Axis = way * (1 / way.Length());
+                part.Position = g.B + part.Axis * (part.Length / 2);
+                m.SetPart(half + side, part, false);
+                half = 10;
+            }
+        }
+
+        // The piece leaves with the energy it has (w27-pilot-flight 1.14, ContactSpec.PieceRelease): out of what its leg's give had it drawn
+        // into, its springs unpressed (ContactModel.Free), then thrown by what its leg held at each touch as it broke (ContactModel.Snap), on
+        // the tube's own axis beside the touch: the tube bends as a line, and a push through its axis turns it about itself by nothing.
+        void Release(LegChange change, int p, int slot)
+        {
+            ref FlightState s = ref _state[slot];
+            ref readonly MassProperties body = ref _mass[slot].Properties;
+            Quat was = s.Attitude;
+            _contacts[slot].Free(ref s, body, _scratch);
+            for (int k = 0; k < change.HoldCount; k++)
+            {
+                ref LegHold h = ref change.Holds[k];
+                if (h.Piece != p) continue;
+                DronePart tube = _mass[slot].Part(h.Corner);
+                if (h.Skid)
+                {
+                    int side = _legs.Bore[h.Corner].X >= 0 ? 0 : 1;
+                    tube = _mass[slot].Part(8 + side);
+                    DronePart other = _mass[slot].Part(10 + side);
+                    if (Double3.Dot(other.Position - tube.Position, h.Point - (tube.Position + other.Position) * 0.5) > 0) tube = other;
+                }
+                Double3 j = was.Rotate(ContactModel.Snap(h, _legs.SecondMoment, _legs.Area, tube.Mass / tube.Length, body.Mass));
+                Double3 r = tube.Position + tube.Axis * Double3.Dot(h.Point - tube.Position, tube.Axis) - body.CenterOfMass;
+                Double3 turn = body.InverseInertia * Double3.Cross(r, s.Attitude.InverseRotate(j));
+                s.Velocity = s.Velocity + j * body.InverseMass - s.Attitude.Rotate(Double3.Cross(turn, body.CenterOfMass));
+                s.BodyRate = s.BodyRate + turn;
+            }
         }
 
         Double3 TurnedPoint(Double3 point, int c, LegDamage law)
@@ -352,6 +411,14 @@ namespace Fpv450.Sim.Contact
                     _contacts[slot].Forces(ref s, body, ref force, ref moment, ref _trace, _scratch);
                     FlightState was = s;
                     RigidBody.Step(ref s, in body, FlightCore.Gravity + force * body.InverseMass, moment, FlightCore.Dt / SubSteps);
+                    if (_contacts[slot].Loose && !Finite(s))
+                    {
+                        s = was;
+                        s.Velocity = s.BodyRate = default;
+                        _asleep[slot] = true;
+                        Stopped++;
+                        break;
+                    }
                     _contacts[slot].Sense(was, ref s, _scratch);
                 }
                 s.Step = step + 1;
@@ -360,6 +427,14 @@ namespace Fpv450.Sim.Contact
                 _still[slot] = still ? _still[slot] + 1 : 0;
                 if (_still[slot] >= _legs.RestSteps) _asleep[slot] = true;
             }
+        }
+
+        // x − x is 0 for a finite x alone; the attitude is made of the turn, so it is finite with it.
+        static bool Finite(in FlightState s)
+        {
+            Double3 x = s.Position + s.Velocity + s.BodyRate;
+            double all = x.X + x.Y + x.Z + s.Attitude.W;
+            return all - all == 0;
         }
 
         // The ground under a point for the wind's profile there (w7-farmland-wind 1.1, as the core's): SampleGround's height,

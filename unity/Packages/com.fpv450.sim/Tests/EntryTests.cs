@@ -1275,7 +1275,7 @@ namespace Fpv450.Sim.Tests
             ulong rest = 0xCBF29CE484222325UL;
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
-                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 4 : size;
+                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 5 : size;
                 if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137) && tag != 61 && tag != 62)
                 {
                     if (tag != 4 && tag != 10 && tag != 26 && tag != 49) rest = GoldenFlights.Fnv(rest, now, at + 6, at + 6 + kept);
