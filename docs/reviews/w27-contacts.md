@@ -219,7 +219,7 @@ Neither is mended. The tunnel is a tube on a round member, 6.6 kN/m against a 4.
 
 ### 4.4 Smaller findings
 
-- **E01's soil boxes log the same slide-off as a Tunnel** (a skid latched on a soil box's face, 10–13 mm, travelling 95 mm beside it): 3 flights of 2,240 slides on model 138 and on 139. The rule leaves boxes that carry a surface to design 5's own law, as `RollOff` does. With both rules 5 flights log one, by moved paths. The sweep judges them by the soil's depth.
+- **E01's soil boxes log the same slide-off as a Tunnel** (a skid latched on a soil box's face, 10–13 mm, travelling 95 mm beside it): 3 flights of 2,240 slides on model 138 and on 139. The rule leaves boxes that carry a surface to design 5's own law, as `RollOff` does. With both rules 4 flights log one, the fourth by a moved path. The sweep judges them by the soil's depth.
 - **`MotorDamaged` twice in a step** (the sweep's EventsOnce): a bell's dent that grows in two of a step's four passes logs each. E01's drop #438 meets it with the rule; hard hits meet it on every model.
 - **A loose piece is born pressed** (an older fault; the piece is seen, it pushes nothing on the drone). A leg that breaks off starts its own contacts at the drone's pose, and what the leg stood in (a rubble block, the soil the drone's own law held it in) becomes its springs' overlap at once: on 139 without either rule 94 of 100 hard hits on `drone.json` throw a piece with more than 1 J in a step, 40 J at most, and over the 2,240 slides one piece's energy grows past every bound (10⁸⁶ J: its springs outrun the piece's step). Its way out read that way was worse, 30 J for the median hit's piece against 2, since a piece's "body's side" is the drone's origin at the break, carried along with it, a point that means nothing. So a piece keeps model 138's reading (`LoosePieces`, `ExitDepth` off). **Plan** (the legs' unit): a piece starts unloaded, its overlaps at the break its pairs' slack, as a blade's back at rest are; and its springs are held to what its mass bears in a step.
 - **A pair through a block by more than any give** (a leg's set moves a skid 80–115 mm through an 87 mm rubble block, hard hit 90) was logged as a Tunnel only if it stayed latched until the block left the margin. With the rule it is let go at the block's edge and logs none. In 100 hard hits on `drone.json` 192 such pair-steps are one start pose: `support_rr` set down 33 mm through a 16 mm plate, in every flight, logged by neither.
@@ -233,7 +233,7 @@ Flights that log a Tunnel (events). "Release" is `FaceLatch` alone, "both" with 
 | 100 hard hits, the skids' drone | 4 (7) | 0 | 0 | 6 (11) | 0 | 0 |
 | 100 hard hits, `drone.json` | 6 (9) | 0 | 0 | 7 (8) | 0 | 0 |
 | 360 grazes (9 cells × 20 seeds, strikes on and off) | 1 (3) | 0 | 0 | 0 | 0 | 0 |
-| 2,240 slides (448 points × 5 seeds), E01's soil boxes | 3 | – | – | 3 | 3 | 5 |
+| 2,240 slides (448 points × 5 seeds), E01's soil boxes | 3 | – | – | 3 | 3 | 4 |
 
 The contacts' largest push in a step, N:
 
@@ -247,7 +247,7 @@ The contacts' largest push in a step, N:
 - 138's pushes past 10 kN in the hits and grazes go with the returned blade's rule (section 3) in every column but one hit's, section 4.3's; which flights meet it turns on their paths.
 - 139's release column: 10.9 kN is hit 7, a 6.6 m/s fall onto a motor, 1.3, 2.7, 6.6, 10.6, 3.6 kN over five steps.
 - The slides' 30.9 kN is #61, the arm; 11.7–11.9 kN is #430 (seed 4), a drop onto E01 at 8.9 m/s: a crash, not a fault.
-- The slides' tunnels are all section 4.4's soil boxes, older and left; the two more with both are new paths to the same slide-off (#447: a half-skid latched on a soil box's side, its core 95 mm over the box and pressed 11 mm).
+- The slides' tunnels are all section 4.4's soil boxes, older and left; the one more with both is a new path to the same slide-off (#444, seed 5).
 
 ## 6. The goldens
 
@@ -267,3 +267,7 @@ Each a change of one line of the rules, built and run against `FaceLatchTests`, 
 | The rest | a loose piece at its way out; the header not writing the second switch, or not reading it |
 
 One lived until its test was written: the first face seen, which every seam's part also leaves by (`APartAtALoneTilesEndLeavesByTheEnd`).
+
+## 8. The cost (rough, on a busy machine)
+
+`fb --contact-cost`, the contact phase of a step in its passes: the heavy case's start 60.6 µs on the line and 59.7 here; the floor 101 and 114 in one run, 61 and 73 in another, on flights that are the same bits, so the difference is the machine's. The verdict is a quiet machine's.
