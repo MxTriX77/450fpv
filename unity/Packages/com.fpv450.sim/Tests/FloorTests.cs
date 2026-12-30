@@ -48,26 +48,24 @@ namespace Fpv450.Sim.Tests
         }
 
         // The known-wrong of the first case, a drone with nothing above its props: the same press puts the blades into the floor;
-        // they carve it, jam and break down to stubs within seconds (a rotor that stays jammed instead heats its motor to a short:
-        // HeatTests.AStalledMotorHeatsAndFails).
+        // they carve it and jam in it, and the motors that stall there burn (below).
         [Test]
-        public void WithoutTheBottleThePropsMeetTheFloorAndBreak()
+        public void WithoutTheBottleThePropsMeetTheFloorAndJam()
         {
             FloorScenarios.Pinned r = FloorScenarios.UnderTheFloor(RepositoryDrone.Spec(), 0, 5);
             TestContext.Out.WriteLine(r.Describe());
             Assert.That(r.Passes, Is.GreaterThan(0), "the blades meet the floor");
             Assert.That(r.Jams, Is.GreaterThan(0), "a carve the rotor cannot pay stops it");
-            Assert.That(r.Damaged, Is.GreaterThan(0), "and the blades break");
-            Assert.That(r.ShortestTip, Is.LessThan(0.5), "a blade broken to its root");
+            Assert.That(r.FirstShort(), Is.LessThan(5), "and a stalled motor's coil shorts");
             Assert.That(r.Tunnels, Is.Zero);
         }
 
         // Design 11's addendum: without the bottle the props press flat into the floor (the motor bells stop the drone with the
         // blades' slab 1.4 mm into the timber, drone.json's), level or with the floor tilted up to 15°. At every angle they meet it as
-        // the bare drone's hover climbs into it, about 0.6 s in, jam within 0.1 s, and within half a second the jammed blades,
-        // dragged as the drone moves, break or chip: by 6 s every angle has chipped or lost a blade, the motors still turning. How often they go on
-        // meeting it turns on the flight's path (at 2° this seed's first jams throw the drone off and it meets it 48 times, four others 595 to
-        // 2,681 times; w27-pilot-flight 1.9d), so that is the middle one of five seeds.
+        // the bare drone's hover climbs into it, about 0.6 s in, and jam within 0.1 s. The jammed blades stay whole (w27-pilot-flight 1.9i):
+        // a rotor free on its shaft presses them with its motor alone, 22 N at the tip at full throttle where they take 450 edgewise, and a millimetre or two of the
+        // drone's press bends them, a few newtons where they take 64. What gives is the motor stalled at full throttle, from 1 s: HeatTests' burns a coil in 0.77 s on the
+        // packs alone, one of four on them in 0.5 to 2. The known-wrong held the blades as a part of the drone and broke them within half a second as it moved.
         [TestCase(0.0)]
         [TestCase(1.0)]
         [TestCase(2.0)]
@@ -78,14 +76,12 @@ namespace Fpv450.Sim.Tests
             FloorScenarios.Pinned r = FloorScenarios.UnderTheFloor(RepositoryDrone.Spec(), 0, FloorScenarios.TiltSeconds, tilt: tilt);
             TestContext.Out.WriteLine(r.Describe());
             Assert.That(r.FirstPassAt, Is.LessThan(1.0), "the props meet the floor in the first second");
-            int[] passes = Enumerable.Range(1, 4).Select(s => FloorScenarios.UnderTheFloor(RepositoryDrone.Spec(), 0, FloorScenarios.TiltSeconds, seed: (ulong)s, tilt: tilt).Passes)
-                .Append(r.Passes).OrderBy(n => n).ToArray();
-            TestContext.Out.WriteLine("passes over five seeds: " + string.Join(", ", passes));
-            Assert.That(passes[2], Is.GreaterThan(100), "and keep meeting it");
             Assert.That(r.FirstJamAt - r.FirstPassAt, Is.InRange(0.0, 0.1), "a carve the rotor cannot pay stops it at once");
-            Assert.That(r.FirstDamageAt - r.FirstPassAt, Is.InRange(0.0, 0.5), "the blades are damaged within half a second");
-            Assert.That(r.ShortestTip, Is.LessThan(0.9), "a blade chipped or lost");
+            Assert.That(r.FirstShort() - 1, Is.InRange(0.5, 2.0), "a stalled motor's coil shorts, s of full throttle");
+            Assert.That(r.FirstDamageAt, Is.NaN.Or.GreaterThan(r.FirstShort()), "and no jammed blade broke before it");
             Assert.That(r.Tunnels, Is.Zero);
+            FloorScenarios.Pinned wrong = FloorScenarios.UnderTheFloor(RepositoryDrone.Spec(), 0, 1, tilt: tilt, edit: c => c.FreeShaft = false);
+            Assert.That(wrong.FirstDamageAt - wrong.FirstPassAt, Is.InRange(0.0, 0.5), "the known-wrong's blades");
         }
 
         // The gap it closes: the lead disc clamped at full duty under a timber face, its slab's deepest point 1 mm in, from flat to
@@ -170,7 +166,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(FloorScenarios.Pressed(spec, 0, 0.001, 1, "concrete", faces: false).Passes, Is.Zero, "model 108 made no pass flat");
         }
 
-        // The flat floor's flight recorded and replayed headless: the props carving, jamming and breaking against it, every step bit
+        // The flat floor's flight recorded and replayed headless: the props carving and jamming against it, every step bit
         // for bit on this model, its steps allocating nothing from 2 s on; and the header keeps the flat faces' switch both ways.
         [Test]
         public void FlatUnderTheFloorReplaysBitForBitAndAllocatesNothing()
@@ -180,7 +176,7 @@ namespace Fpv450.Sim.Tests
             FloorScenarios.Pinned r = FloorScenarios.UnderTheFloor(spec, 0, 4, log: stream);
             TestContext.Out.WriteLine(r.Describe() + $"; {r.Allocated} B allocated from 2 s");
             Assert.That(r.Passes, Is.GreaterThan(100), "the props meet the floor");
-            Assert.That(r.Damaged, Is.GreaterThan(0), "and are damaged");
+            Assert.That(r.Jams, Is.GreaterThan(0), "and jam in it");
             Assert.That(r.Allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
             ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => new FlightWorld(RangeScenarios.World), spec.ContentHash, null,
@@ -197,15 +193,16 @@ namespace Fpv450.Sim.Tests
             }
         }
 
-        // Pinned, then leaned about the bottle (a roll stick held from 3 s): the props on the low side reach the floor and chip.
+        // Pinned, then leaned about the bottle (a roll stick held from 3 s): the props on the low side reach the floor and jam in it, whole
+        // (the known-wrong chipped them as the drone moved on).
         [Test]
-        public void LeanedAboutItsBottleThePropsReachTheFloorAndChip()
+        public void LeanedAboutItsBottleThePropsReachTheFloorAndJam()
         {
             FloorScenarios.Pinned r = FloorScenarios.UnderTheFloor(RepositoryDrone.Spec(), FloorScenarios.PilotPayload, 7, roll: 0.2);
             TestContext.Out.WriteLine(r.Describe());
             Assert.That(r.Passes, Is.GreaterThan(0), "the leaned props reach the floor");
-            Assert.That(r.Damaged, Is.GreaterThan(0), "and chip");
-            Assert.That(r.ShortestTip, Is.LessThan(1));
+            Assert.That(r.Jams, Is.GreaterThan(0), "and jam in it");
+            Assert.That(r.ShortestTip, Is.EqualTo(1), "whole");
             Assert.That(r.Tunnels, Is.Zero);
         }
     }
