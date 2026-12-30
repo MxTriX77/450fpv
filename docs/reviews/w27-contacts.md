@@ -73,7 +73,7 @@ Three lines carried it:
 
 - **Under the face** (the line through the part's core point along the latched normal n meets the box): the plane, untouched. To the bit, so a pair that never leaves its face flies as before.
 - **Past the edge:** the box meets the part by its edges and corners, round members of no radius. The depth is what the core must go along n to leave the box grown by the part's radius r: its three slabs, each r thicker along one axis, and its twelve edges' capsules. For a core e past an edge and h over the face's plane that is **√(r² − e²) − h**: the plane's r − h at the edge, less from there, and −h, the give still under the plane, where the part drops off at e = r.
-- **Beside the box** (the line misses the grown box): the part is clear of the box. Its latch lets go, an ordinary break, and the next query meets it afresh.
+- **Beside the box** (the line misses the grown box): the part is clear of the box. Its latch lets go, an ordinary break, and the next query meets it afresh. Until then no pass of the step reads it (`Redepth`). Its old plane, read there with no latch to end it, pressed a blade that lay slack 7 mm deep with 1.3 kN for the step it was let go in, in 6 of 8 hits looked at on model 142 (`LetGoBesideTheBoxNoPassReadsItsPlaneAgain`).
 
 A capsule is under the face while any of its core is (`WhileAnyOfItsCoreLiesUnderTheFaceAPartIsBorne`: an arm carried out over a box's corner bears its 89.5 N to the last millimetre, though the place it was latched at was left 40 mm before).
 
@@ -266,7 +266,24 @@ Several flights at once, each thread on its own view of the map (`MapWorld.View`
 - The slides' tunnels are section 4.4's soil boxes, older and left.
 - The earlier surveys of this note flew several flights at once over one shared map. Those hashed flights are the same bits flown apart: 176 of 176.
 
-### 5.2 The way out, on trial (off)
+### 5.2 Model 142: more Crash events in the one landing the hard hit makes
+
+100 hard hits on `drone.json`, once each, on the line at 1651d864 (model 141, both switches off) and with the release.
+
+| | the line | the release |
+|---|---|---|
+| Flights that log a Tunnel | 1 | 0 |
+| Props lost with their shaft (flights) | 21 (21) | 10 (8) |
+| **Flights that log a Crash** (50 g) | **33** | **73** |
+| Each flight's hardest touch, g: a quarter, the median, three quarters | 37, 41, 54 | 47, 55, 66 |
+| Flights that end upright | 30 | 55 |
+| Largest push in a step, N | 4,640 | 6,000 |
+
+- **Where the flights part** (hit 5, traced pair by pair; hits 10 and 16 part within 3 steps of it). From step 3185 the line pushes the drone up to 41 N through a blade's tip that has left its box: read 3.1 mm deep on the box's side, carried on past its edge, where the blade is 6.3 mm clear of the box. The release pushes nothing there. That push is the fault of section 1. It ends 0.04 m/s apart, a second before the drone meets the floor.
+- **What the crashes are.** All 106, on both sides, are on `support_fr`, at 3.1 to 3.2 m/s in the mean, 96 of them within a tenth of a second (steps 4,200 to 4,310). Half are within 2 g of the limit (medians 503 and 507 m/s² for 490). The hundred hits are near copies of one fall, not a hundred separate landings, so one small push before the fall moves many of them over or under the limit together. On model 140 the same count was 22 and 22.
+- **What is not shown:** that hard landings in general log no more crashes. No other fall was flown on 142. The deep tests owe it: falls of many attitudes and speeds onto one floor, with the switch on and off.
+
+### 5.3 The way out, on trial (off)
 
 Flown with the unit's build before the review, on models 138 to 140 over one shared map. "Both" is the release and the way out.
 
@@ -287,7 +304,7 @@ These counts did not show what the way out costs: the props lost with their shaf
 
 With both switches off the build is the line at a16c2be4 bit for bit: 276 flights hashed step by step with their events, 1,903,984 steps (100 hard hits on each drone, 60 strikes, 16 tip-ins). On model 140 every line of `fb --golden` too, by the review.
 
-The release moves no golden. The way out moves one, the range flight: the canister's nozzle, a slanting capsule with its core in S04's straw, read at its end (13.79 mm for 13.47 at step 10541 on model 139), at most 1.0 mm and 6.5 N apart and 0.7 mm at rest.
+On model 142 with both off every line of `fb --golden` is model 141's again (71 of 71). The release moves no golden. The way out moves one, the range flight: the canister's nozzle, a slanting capsule with its core in S04's straw, read at its end (13.79 mm for 13.47 at step 10541 on model 139), at most 1.0 mm and 6.5 N apart and 0.7 mm at rest.
 
 ## 7. The mutants
 
@@ -300,7 +317,7 @@ Each a change of one line of the rules, built and run against `FaceLatchTests`, 
 | A found part's face | none; one the body does not see; the first seen and not the soonest; one into the next shape; chosen after the carry is read |
 | The rest | a returned blade's two placements read at one core point; off the box its last by the higher end; a loose piece at its way out; the header not writing the second switch, or not reading it |
 
-Three lived until their tests were written: the first face seen, which every seam's part also leaves by (`APartAtALoneTilesEndLeavesByTheEnd`), and the returned blade's two (`AReturnedBladesLastRestIsReadAtItsOwnWayOut`).
+Three lived until their tests were written: the first face seen, which every seam's part also leaves by (`APartAtALoneTilesEndLeavesByTheEnd`), and the returned blade's two (`AReturnedBladesLastRestIsReadAtItsOwnWayOut`). The last change, the pair let go that no pass reads, came after them: its test reads 205 N without it and none with it.
 
 ## 8. The cost (rough, on a busy machine)
 
