@@ -57,11 +57,12 @@ The numbers each test pins are in `design.md` and the specs; they are hand calcu
 
 ## 3. The OSD (app)
 
-- [ ] 3.1 [game-developer] **"ANGL" in the flight-mode element** (design 9; spec `osd-flight-mode`). No physics file; can run now, off `unity/main`. Reviewer: tech-artist (the ROM's glyphs).
+- [x] 3.1 [game-developer] **"ANGL" in the flight-mode element** (design 9; spec `osd-flight-mode`). No physics file; can run now, off `unity/main`. Reviewer: tech-artist (the ROM's glyphs).
   - **Build:** `FlightOsd` takes the controller's mode, and whether a failsafe set it, as inputs beside the arm state and writes "ANGL" armed in the mode by its switch, "AIR" armed otherwise (a failsafe's forced mode included, as today), "DISARMED" disarmed, clearing the cells the longer word used; no "!FS!"; nothing else on the grid moves.
   - **Tests:** in `FlightOsdTests`: the five states' row 0 (the failsafe's landing among them), the refresh, only row 0's first eight cells differing between the modes, the feed's font holding A, N, G and L.
   - **Files:** edits `Scripts/UI/Osd/FlightOsd.cs`, `Tests/EditMode/Osd/FlightOsdTests.cs`.
   - **Verify:** `dotnet test tools/inputtests -c Release --filter "FullyQualifiedName~FlightOsdTests"` green; a feed capture of row 0 in ANGLE in the handoff.
+  - **Outcome:** `FlightOsd.Angle(bool)` beside the arm state; `FlightOsdTests` 14 of 14. Nothing calls it before 2.2, which feeds it the mode by its switch, never a failsafe's. Owed to Unity: the capture of row 0 in ANGLE, with 2.2, when a flight has the mode.
 
 ## 4. Review
 
