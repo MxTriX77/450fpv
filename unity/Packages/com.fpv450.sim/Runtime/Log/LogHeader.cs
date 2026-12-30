@@ -1291,9 +1291,9 @@ namespace Fpv450.Sim.Log
                 // format change: an entry that ends before one is a log that flew without it.
                 e.Write(c.BladeEntry);
                 e.Write(c.GrooveEnds);
-                // w27-pilot-flight 1.13: a latched pair holds a face, not a plane, and its depth is its way out. The entry's last fields,
-                // and no format change: an entry that ends before them is a log whose latched planes went on past their boxes' edges
-                // and whose capsules were read over the place their plane was taken at.
+                // w27-pilot-flight 1.13: a latched pair holds a face, not a plane, and the switch of 1.13b, its depth its way out. The
+                // entry's last fields, and no format change: an entry that ends before them is a log whose latched planes went on past
+                // their boxes' edges and whose capsules were read over the place their plane was taken at.
                 e.Write(c.FaceLatch);
                 e.Write(c.ExitDepth);
             });

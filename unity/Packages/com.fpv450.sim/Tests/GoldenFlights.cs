@@ -3264,7 +3264,7 @@ namespace Fpv450.Sim.Tests
 
         /// <summary>The plane's latch (w27-pilot-flight 1.13: every golden flown over a record short of GrooveLayout, model 130's and every
         /// older one) keeps a latched pair's plane past its box's edge and reads a capsule over its plane's point (ContactSpec.FaceLatch
-        /// and ExitDepth off), so each kept audit stays bit for bit; the current pins fly the face and the way out.</summary>
+        /// and ExitDepth off), so each kept audit stays bit for bit; the current pins fly the face.</summary>
         public static void PlaneLatch(FlightSetup setup, int layout)
         {
             if (layout < GrooveLayout) WithPlaneLatch(setup);
