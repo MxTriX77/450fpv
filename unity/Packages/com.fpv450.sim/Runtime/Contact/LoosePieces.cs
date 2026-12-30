@@ -405,7 +405,7 @@ namespace Fpv450.Sim.Contact
                     _scratch.Clear();
                     _contacts[slot].Forces(ref s, body, ref force, ref moment, ref _trace, _scratch);
                     FlightState was = s;
-                    RigidBody.Step(ref s, in body, FlightCore.Gravity + force * body.InverseMass, moment, FlightCore.Dt / SubSteps, _contacts[slot].Loose);
+                    RigidBody.Step(ref s, in body, FlightCore.Gravity + force * body.InverseMass, moment, FlightCore.Dt / SubSteps);
                     if (_contacts[slot].Loose && !Finite(s))
                     {
                         s = was;

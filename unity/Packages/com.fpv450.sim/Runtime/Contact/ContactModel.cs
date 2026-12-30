@@ -4653,6 +4653,7 @@ namespace Fpv450.Sim.Contact
             // Inside a layer's piece the part presses the face it came into the layer by, before any rule here reads the contacts.
             if (_spec.LayerFace)
                 for (int j = 0; j < found; j++) LayerFace(i, ref _buf[j], part, side);
+            for (int j = 0; Loose && _born && j < found; j++) BornFace(ref _buf[j], part, side);
             for (int j = 0; j < found; j++)
             {
                 StaticContact c = _buf[j];

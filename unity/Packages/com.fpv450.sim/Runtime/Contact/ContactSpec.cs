@@ -541,9 +541,9 @@ namespace Fpv450.Sim.Contact
         /// A leg piece that breaks off leaves with the energy it has (w27-pilot-flight 1.14, tools/flightbench/handcalc/w27_loose_pieces.py,
         /// LoosePieces and ContactModel.Pieces.cs): it is placed out of the rigid shapes its leg's give had it drawn into, its springs start
         /// unpressed, and it is thrown by what its leg held, the impulse of its bent tube straightening against what it touched; a pair it is
-        /// found in again takes its own part's face there and presses no more than the part did; a layer presses it once; and its turn is
-        /// solved for a thin tube's spin. The drone never reads any of it. On for every flight; off only for the known-wrong and the kept
-        /// audits against model 141, whose piece was handed ½·k·d² of the overlap it was born with (241 J of a 9 g tube). The header records
+        /// found in again takes its own part's face there and presses no more than the part did; a layer presses it once; and a folded skid's
+        /// mass lies where its shapes do. The drone never reads any of it. On for every flight; off only for the known-wrong and the kept
+        /// audits against model 141, whose piece was handed ½·k·d² of the overlap it was born with (up to 187 J of a 9 g tube in 100 hard hits). The header records
         /// it last in its contacts entry; a log without it flew without it.
         /// </summary>
         public bool PieceRelease = true;

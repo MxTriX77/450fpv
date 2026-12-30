@@ -15,7 +15,7 @@ namespace Fpv450.Sim.Contact
         public bool Skid;             // the tube it bent is the skid, let go at its T-joint; else the leg's
         public Double3 Force, Normal, Point, Axis;
         public double Reach, Modulus, Friction;
-        public double Soil;           // the soil's elastic return under the tip, N/m; 0 on anything else
+        public double Soil, Grip;     // the soil's elastic return under the tip, N/m, and its grip's work on the shaft out of its hole, J; 0 off soil
     }
 
     // A leg's piece at its birth and after it (w27-pilot-flight 1.14, ContactSpec.PieceRelease; the hand's numbers are
@@ -40,7 +40,14 @@ namespace Fpv450.Sim.Contact
                 bool soil = sp.On && shape == sp.Shape && pair == sp.Pair;
                 ref Pair p = ref soil ? ref sp.Foot : ref (pair < 0 ? ref _ground[shape] : ref _pairs[shape * PairsPerShape + pair]);
                 Hold(ref _holds[2 * c], c, s, up, tube, law, p, soil ? sp.Static : RowOf(p).StaticFriction);
-                if (soil) _holds[2 * c].Soil = _tips != null ? _tips[c].Unload : _skids[c].Last.Stiffness;
+                if (soil && _tips == null) _holds[2 * c].Soil = _skids[c].Last.Stiffness;
+                else if (soil)
+                {
+                    ref Tip t = ref _tips[c];
+                    double z = t.Embedded, hold = TipHold(_soil[t.Surface], z, out _, out double grip);
+                    _holds[2 * c].Soil = t.Unload;
+                    _holds[2 * c].Grip = grip * z / 3 + (hold - grip) * z / 2; // the grip grows as z², a wet shaft's adhesion as z
+                }
             }
             if (tube && _tubeStrongest[c] > 0)
             {
@@ -97,20 +104,24 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>
         /// The impulse a broken tube leaves its touch with (the hand's sections 3 and 4), body axes, N·s: a free beam that was bent and pressed
-        /// by h.Force. Along it, and for as long across it, the force acts until the wave has run down the reach it pressed (a/c), or its soil
-        /// has thrown it (√(m/k)), the two together. Then the tube straightens and drives its foot across into the face, F·Straightens·a²·√(ρA/EI):
-        /// the face takes it whole where its friction cone holds that way, else along the cone's edge, as far as keeps the foot out of it, the
-        /// foot moving FootAcross times as easily across the tube as along it. A soil gives way: StraightensInSoil. line the tube's mass a metre
-        /// (kg/m), mass the piece's.
+        /// by h.Force. Along it, and for as long across it, the force acts until the wave has run down the reach it pressed (a/c). Then the tube
+        /// straightens and drives its foot across into the face, F·Straightens·a²·√(ρA/EI): the face takes it whole where its friction cone holds
+        /// that way, else along the cone's edge, as far as keeps the foot out of it, the foot moving FootAcross times as easily across the tube as
+        /// along it. Off a soil it goes with what the soil's elastic return leaves of its grip on the shaft, or stays in its hole (past about
+        /// 28 mm), and the soil gives way across it: StraightensInSoil. line the tube's mass a metre (kg/m), mass the piece's.
         /// </summary>
         public static Double3 Snap(in LegHold h, double secondMoment, double area, double line, double mass)
         {
             double along = Double3.Dot(h.Axis, h.Force), a = h.Reach;
             Double3 across = h.Force - h.Axis * along;
             double load = across.Length(), wave = a * a * line / (h.Modulus * area), time = a * a * DetMath.Sqrt(line / (h.Modulus * secondMoment));
-            double brief = DetMath.Sqrt(h.Soil > 0 ? wave + mass / h.Soil : wave);
-            if (h.Soil > 0) return h.Axis * (along * brief) + across * (StraightensInSoil * time);
-            Double3 j = h.Force * brief;
+            if (h.Soil > 0)
+            {
+                double left = (along > 0 ? along * along / (2 * h.Soil) : 0) - h.Grip;
+                if (h.Grip > 0 && !(left > 0)) return default;
+                return h.Axis * DetMath.Sqrt(2 * mass * left) + across * (StraightensInSoil * time);
+            }
+            Double3 j = h.Force * DetMath.Sqrt(wave);
             if (!(load > 0)) return j;
             Double3 e = across * (1 / load);
             double drive = load * Straightens * time, into = Double3.Dot(e, h.Normal);
@@ -164,10 +175,20 @@ namespace Fpv450.Sim.Contact
                     for (int k = 0; k < _count[i]; k++)
                     {
                         ref Pair p = ref _pairs[i * PairsPerShape + k];
-                        if (!p.Touching || p.Suppressed || !(p.Depth > deepest) || p.Object == WorldIds.Ground || p.Surface != WorldIds.NoSurface || !RowOf(p).Rigid) continue;
-                        deepest = p.Depth;
+                        if (p.Suppressed || p.Object == WorldIds.Ground || p.Surface != WorldIds.NoSurface || !RowOf(p).Rigid) continue;
+                        // In a box, how far its lowest point there is under the face; the pair reads a steep tube where it passes the face.
+                        double depth = p.Depth, r = _shapes[i].Radius;
+                        Double3 point = p.Point;
+                        if (_world.Geometry(p.Object, p.Shape, out ShapeGeometry g) && g.Kind == ShapeKind.Box
+                            && Lowest(g, new Capsule(World(s, _shapes[i].A), World(s, _shapes[i].B), r), p.N, out Double3 low))
+                        {
+                            depth = r - Double3.Dot(p.N, low - p.P);
+                            point = low;
+                        }
+                        if (!(depth > deepest)) continue;
+                        deepest = depth;
                         n = p.N;
-                        at = p.Point;
+                        at = point;
                     }
                 if (!(deepest > FreeWithin)) return move > 0;
                 Double3 com = body.CenterOfMass, centre = World(s, com), v = s.Velocity + s.Attitude.Rotate(Double3.Cross(s.BodyRate, com));
@@ -178,6 +199,39 @@ namespace Fpv450.Sim.Contact
                 s.Velocity = v - s.Attitude.Rotate(Double3.Cross(s.BodyRate, com));
                 Redepth(s, events);
             }
+            return true;
+        }
+
+        // A piece at its birth in a rigid box: the face the drone's side sees (BodySide's), at the lowest point under it that the part has in the
+        // box, before any rule reads the contact there.
+        void BornFace(ref StaticContact c, in Capsule part, Double3 side)
+        {
+            if (!(c.Distance < -part.Radius) || !RigidBox(c, out ShapeGeometry g) || !Enters(g, side, Core(c, part.Radius), out Double3 n) || !Lowest(g, part, n, out Double3 x)) return;
+            c.Point = OnFace(g, n, x);
+            c.Normal = n;
+            c.Distance = Double3.Dot(n, x - c.Point) - part.Radius;
+        }
+
+        // The lowest point along n of the part's core inside box g; false when none of it is.
+        static bool Lowest(in ShapeGeometry g, in Capsule part, Double3 n, out Double3 x)
+        {
+            Double3 from = part.A - g.Center, d = part.B - part.A;
+            double lo = 0, hi = 1;
+            x = default;
+            for (int k = 0; k < 3; k++)
+            {
+                Double3 axis = k == 0 ? g.AxisX : k == 1 ? g.AxisY : g.AxisZ;
+                double h = k == 0 ? g.HalfExtents.X : k == 1 ? g.HalfExtents.Y : g.HalfExtents.Z, p = Double3.Dot(from, axis), v = Double3.Dot(d, axis);
+                if (v == 0)
+                {
+                    if (p < -h || p > h) return false;
+                    continue;
+                }
+                lo = DetMath.Max(lo, ((v > 0 ? -h : h) - p) / v);
+                hi = DetMath.Min(hi, ((v > 0 ? h : -h) - p) / v);
+                if (lo > hi) return false;
+            }
+            x = part.A + d * (Double3.Dot(n, d) < 0 ? hi : lo);
             return true;
         }
 
