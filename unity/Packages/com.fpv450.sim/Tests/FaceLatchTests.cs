@@ -8,14 +8,16 @@ using NUnit.Framework;
 namespace Fpv450.Sim.Tests
 {
     /// <summary>
-    /// w27-pilot-flight 1.13, a latched pair holds a face, not a plane (ContactSpec.FaceLatch), and its depth is its way out along its
-    /// normal (ContactSpec.ExitDepth), on made states with their hand values (docs/reviews/w27-contacts.md sections 1.3 and 2.3):
+    /// w27-pilot-flight 1.13, a latched pair holds a face, not a plane (ContactSpec.FaceLatch: every flight's), and 1.13b's reading of its
+    /// depth, its way out along its normal (ContactSpec.ExitDepth: built, off, no flight's), on made states with their hand values
+    /// (docs/reviews/w27-contacts.md sections 1.3 and 2.3):
     /// - a part pressed into a box's face deeper than its radius and carried past that face's edge is read on the edge (the box
     ///   grown by the part's radius, along the latched normal: RoundMember.Box) and is free once its core is its radius past it: an
     ///   ordinary break, never a Tunnel, never pressed with nothing under it. How thick the box is plays no part: a part through a
     ///   2 mm plate is held and let go as on a 0.2 m block;
     /// - a pair lost while its part still lies under the face it presses is a Tunnel as before; one lost beside the box is none;
-    /// - a capsule's latched pair is read at the core point that leaves the box last: its end under a face, its crossing on an edge.
+    /// - with the second switch a capsule's latched pair is read at the core point that leaves the box last: its end under a face, its
+    ///   crossing on an edge.
     /// The known-wrong each time is model 138's latch (both switches off): the plane went on past the box's edge until the box left the
     /// margin, and a capsule was read over the place it had been latched at. What the first switch does it does alone.
     /// </summary>
@@ -26,7 +28,7 @@ namespace Fpv450.Sim.Tests
         static readonly Double3 X = new Double3(1, 0, 0), Y = new Double3(0, 1, 0), Z = new Double3(0, 0, 1);
         static readonly Double3 Origin = new Double3(0, 3, 0);
 
-        // Model 138's latch, the faces' edges alone (FaceLatch), and the way out with them (ExitDepth): the flights'.
+        // Model 138's latch; the faces' edges alone (FaceLatch), which the flights have; and the way out with them (ExitDepth), which they don't.
         public enum Latch { Plane, Face, WayOut }
 
         static void Set(ContactSpec contacts, Latch latch)
@@ -828,7 +830,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(under, Is.LessThan(1e-8), "never less than its core must, and r");
         }
 
-        // A blade back at rest near where it last rested (ContactModel.Returned). The drone on its side, fl's rotor stopped with a blade 38° from
+        // With the way out, a blade back at rest near where it last rested (ContactModel.Returned). The drone on its side, fl's rotor stopped with a blade 38° from
         // straight down over the edge of a steel block that ends 65 mm to the side of the hub, the body let down until the blade is 2 mm past its
         // first touch; then the rotor turns for one step, the body comes 1 mm further down with no blade there, and the rotor stops up to 3° lower.
         // What the body brought in meanwhile is no spring's. By hand: how far the blade's last rest lies under the face with the body where it is
@@ -853,6 +855,7 @@ namespace Fpv450.Sim.Tests
             for (int turn = 1; turn <= 24; turn++)
             {
                 FlightSetup setup = StrikeScenarios.Setup(spec, start, side, null, world: SoilScenarios.Floor("asphalt"), table: SoilScenarios.Table());
+                Set(setup.Contacts, Latch.WayOut);
                 // The block's top 1 m under the hub's start, as the floor's face is.
                 setup.World = block ? new FlightWorld(new FloorWorld(-1, "belt_bare", "steel")) : setup.World;
                 if (block)
@@ -918,18 +921,21 @@ namespace Fpv450.Sim.Tests
             Assert.That(most, Is.LessThan(1e-9), "what the body brought in, and no more");
         }
 
-        // A broken leg's piece starts in what its leg stood in, pressed by no motion of its own: read at its way out, a tube 37 mm down a
-        // rubble plate or 0.2 m along a beam threw itself off (on 100 hard hits the median piece's most energy went from 2 to 30 J). The
-        // pieces keep model 138's reading, and the faces' edges.
+        // The switches as they fly: the drone's faces end at their edges, and its capsules keep model 138's reading (1.13b). A broken leg's piece
+        // keeps model 138's latch whole: its "body's side" is the drone's origin at the break, whirled round with it, and a pair let go and met
+        // afresh takes a face by it (182 mm read, and 7.6 kJ the next step, on one of 100 hard hits).
         [Test]
-        public void ALoosePieceKeepsTheReadingOfModel138()
+        public void TheFacesEdgesFlyAndALoosePieceKeepsModel138sLatch()
         {
-            DroneSpec spec = RepositoryDrone.Spec();
-            FlightSetup setup = ContactScenarios.Setup(spec, ContactScenarios.RepositoryMaterials(out ulong h), h, true, new Double3(0, 1, 0));
-            var core = new FlightCore(setup);
-            var pieces = (ContactModel[])typeof(LoosePieces).GetField("_contacts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(core.Loose);
-            Assert.That((core.Contacts.Spec.FaceLatch, core.Contacts.Spec.ExitDepth), Is.EqualTo((true, true)), "the drone's own");
-            foreach (ContactModel piece in pieces) Assert.That((piece.Spec.FaceLatch, piece.Spec.ExitDepth), Is.EqualTo((true, false)), "a piece's");
+            foreach (bool way in new[] { false, true })
+            {
+                FlightSetup setup = ContactScenarios.Setup(RepositoryDrone.Spec(), ContactScenarios.RepositoryMaterials(out ulong h), h, true, new Double3(0, 1, 0));
+                if (way) Set(setup.Contacts, Latch.WayOut);
+                var core = new FlightCore(setup);
+                var pieces = (ContactModel[])typeof(LoosePieces).GetField("_contacts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(core.Loose);
+                Assert.That((core.Contacts.Spec.FaceLatch, core.Contacts.Spec.ExitDepth), Is.EqualTo((true, way)), way ? "the drone's, the second switch set" : "the drone's, as it flies");
+                foreach (ContactModel piece in pieces) Assert.That((piece.Spec.FaceLatch, piece.Spec.ExitDepth), Is.EqualTo((false, false)), "a piece's");
+            }
         }
 
         // The header's contacts entry carries the two switches, last.
