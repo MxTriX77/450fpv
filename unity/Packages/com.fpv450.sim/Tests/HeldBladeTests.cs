@@ -186,6 +186,25 @@ namespace Fpv450.Sim.Tests
             Assert.That(Double3.Dot(r.Impulse, Up), Is.Zero.Within(0.05 * push * FlightCore.Dt), "and next to nothing along the shaft: its pitch has not climbed");
         }
 
+        // Ground on by its motor, the blade climbs its own pitch in the wood and winds its spring by it: β = Δψ·tan θ, pushing the drone to the thrust's side. The hub stands still.
+        [Test]
+        public void GroundOnItClimbsItsPitch()
+        {
+            var b = new Branch(-0.06, 3, 1.0);
+            double from = b.Rig.Now.RotorAngle[fl], turned = 0, a = 0;
+            PropStrikes.PassRecord r = default;
+            for (int k = 0; k < 5; k++)
+            {
+                r = b.Drag(default).Value;
+                a = (r.Point - b.Hub).Length();
+                turned = Math.IEEERemainder(b.Rig.Now.RotorAngle[fl] - from, 2 * Math.PI);
+            }
+            double hand = Flap * turned * Math.Tan(Spec.Blade.SectionAngle[Station(a)]) / a;
+            TestContext.Out.WriteLine($"ground on {turned * 1e3:F2} mrad: {r.BendForce:F3} N up the shaft, by hand {hand:F3}");
+            Assert.That(turned, Is.GreaterThan(1e-4), "the premise: its motor grinds it on");
+            Assert.That(r.BendForce, Is.EqualTo(hand).Within(3).Percent, "N");
+        }
+
         // Along the shaft the blade is its own spring: the hub lifted at 1 m/s winds it by z/r, so it pulls the drone back by K_β·z/r², 1.4 N a millimetre at 122 mm, until
         // it breaks at its flatwise strength there, 41 mm on. The known-wrong stopped the drone's own mass in the first step and broke the blade on that.
         [Test]
