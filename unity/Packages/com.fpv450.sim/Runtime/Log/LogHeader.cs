@@ -216,8 +216,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
-            // w27-pilot-flight 1.6c and 1.9b, last in the contacts entry
-            "BladeRestSoil", "StoneLaw",
+            // w27-pilot-flight 1.6c, 1.9b and 1.9d, last in the contacts entry, in this order
+            "BladeRestSoil", "StoneLaw", "BladeEntry", "GrooveEnds",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
@@ -293,6 +293,7 @@ namespace Fpv450.Sim.Log
             "StartLimit", "RunSlope", "InitialNumerator", "InitialSlope", "StartRamp", "StartupCommutations", "InitialCommutations",
             "StartupTimeout", "InitialTimeout", "RunTimeout", "MinimumErpm", "FailedStarts", "CountsLostRuns", "RestartPause", "ArmPause",
             "PeriodRegister", "ScanShare", "TimeoutStep", "TimeoutLongest", "StartupShift", "StopClear", // in TagEscTiming (1.9e)
+            "StartLifted", "StallBoost", // in TagEscStart (1.10f)
         };
 
         /// <summary>The props' blades as elements' fields the header records (format 23, p7f-damage 1.2), checked against
@@ -537,6 +538,8 @@ namespace Fpv450.Sim.Log
 
         // w27-pilot-flight 1.9e: the ESCs' clock (EscFirmware's PeriodRegister and its values) and the magnets' clocking's bound.
         const ushort TagEscTiming = 54;
+        // w27-pilot-flight 1.10f: what a firmware's start does past the two entries above (EscFirmware's StartLifted and StallBoost).
+        const ushort TagEscStart = 61;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1239,6 +1242,8 @@ namespace Fpv450.Sim.Log
                 {
                     e.Write(c.BladeRestSoil); // the entry's last fields, below
                     e.Write(c.StoneLaw);
+                    e.Write(c.BladeEntry);
+                    e.Write(c.GrooveEnds);
                     return;
                 }
                 LegDamageSpec l = c.Legs;
@@ -1277,9 +1282,13 @@ namespace Fpv450.Sim.Log
                 // w27-pilot-flight 1.6c (model 128): a blade at rest bears on soil. After the legs' block, and no format change: an entry
                 // that ends before it is a log of a blade that bore nothing.
                 e.Write(c.BladeRestSoil);
-                // w27-pilot-flight 1.9b: a soil's stones' own law. The entry's last field, and no format change: an
+                // w27-pilot-flight 1.9b: a soil's stones' own law. No format change: an
                 // entry that ends before it is a log whose stones sat at the carve's centroid.
                 e.Write(c.StoneLaw);
+                // w27-pilot-flight 1.9d (model 139): a blade meets a face that comes to it, and a groove's pass ends as it is. The entry's
+                // last fields, and no format change: an entry that ends before one is a log that flew without it.
+                e.Write(c.BladeEntry);
+                e.Write(c.GrooveEnds);
             });
             Entry(w, TagRain, e =>
             {
@@ -1917,6 +1926,15 @@ namespace Fpv450.Sim.Log
                     }
                     e.Write(Asymmetry == null ? 0 : Asymmetry.PoleClockingBound);
                 });
+            // A start that lifts its limit at the startup's end, or adds to the command after a failed one, since w27-pilot-flight 1.10f (no
+            // format change), an entry of its own written only for a firmware that does either (Bluejay 0.19.2). A log without it flew a
+            // firmware that does neither.
+            if (Propulsion?.Esc != null && (Propulsion.Esc.StartLifted || Propulsion.Esc.StallBoost != 0))
+                Entry(w, TagEscStart, e =>
+                {
+                    e.Write(Propulsion.Esc.StartLifted);
+                    e.Write(Propulsion.Esc.StallBoost);
+                });
             // The parts' stems' cache holds every stem its parts can meet since r2-step-speed 2.56 (model 134), an entry of its own (no
             // format change). A log without it flew model 133's cache.
             Entry(w, TagStemsHeld, e =>
@@ -2288,6 +2306,13 @@ namespace Fpv450.Sim.Log
                         double clocking = r.ReadDouble();
                         if (Asymmetry != null) Asymmetry.PoleClockingBound = clocking;
                         break;
+                    case TagEscStart:
+                    {
+                        EscFirmware f = Propulsion?.Esc ?? throw new FlightLogException("the header's ESC start entry comes without its ESC entry");
+                        f.StartLifted = r.ReadBoolean();
+                        f.StallBoost = r.ReadInt32();
+                        break;
+                    }
                     case TagLayerFace:
                         sawLayerFace = true;
                         if (r.ReadBoolean())
@@ -2598,6 +2623,8 @@ namespace Fpv450.Sim.Log
                         {
                             Contacts.BladeRestSoil = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.StoneLaw = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.BladeEntry = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.GrooveEnds = r.BaseStream.Position < end && r.ReadBoolean();
                         }
                         break;
                     case TagRain:

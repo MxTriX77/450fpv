@@ -48,7 +48,7 @@ namespace Fpv450.Sim.Tests
 
         // ---- the setups ----
 
-        static LogHeader Header(string name)
+        internal static LogHeader Header(string name)
         {
             DroneSpec spec = RepositoryDrone.Spec();
             switch (name)
@@ -316,7 +316,7 @@ namespace Fpv450.Sim.Tests
             "interference", "rotor wake", "placement", "tether", "drone internals", "stems", "ground", "crown", "hull", "stem air",
             "hanging", "members", "part stems", "tips", "flat", "host state", "storm", "lens", "gyro", "sockets", "layer face",
             "socket friction", "passes", null, "bearing pull", // 45: the line's other units' (none of them on this branch)
-            "air", "battery", "esc", "hot spot", "groove", "strike reach", "wall", "esc timing", "flying start", "gap dust", "stems held", null, "shaft blow", "blade sheet", // 58: the line's other unit's
+            "air", "battery", "esc", "hot spot", "groove", "strike reach", "wall", "esc timing", "flying start", "gap dust", "stems held", null, "shaft blow", "blade sheet", "esc start", // 58: the line's other unit's
         };
 
         static string NameOf(int tag) => tag > 0 && tag < TagNames.Length && TagNames[tag] != null ? TagNames[tag] : "a tag this pin does not name";
@@ -452,20 +452,28 @@ namespace Fpv450.Sim.Tests
         // rotors, every entry that carries the sheet, each of its old length: the propulsion's damaged rotor (10), the contacts' blade (13), the
         // flapping's stations (19), the interference's (22), and in the powered and the rain golden the trim they begin flying at (55).
         // The mass (5), the tables and every other entry kept their bytes.
+        // Model 139 (w27-pilot-flight 1.9d: a blade meets a face that comes to it, on 138; no format change), audited case by case against model
+        // 138's pins: in all nine the flight entry (the model number), and in the eight with contacts the contacts entry, two bytes longer by
+        // ContactSpec.BladeEntry and GrooveEnds, on, after StoneLaw. No other entry moved.
+        // Model 140 (w27-pilot-flight 1.10f: drone.json's ESCs fly Bluejay's start from before 0.21, D-195, on 139; no format change), audited
+        // case by case against model 139's pins. In all nine: the flight entry (the model number) and drone.json's hash, in the
+        // drone's entry (4) and the internals' (26). In the eight with rotors: the propulsion's motors (10, each one's rule, the same length), the firmware's values
+        // (49, the same length: the start's limit, its failed starts and its two pauses), and the new start entry (61, 5 bytes: the lift, on,
+        // and the boost, 40), after the ESCs' timing, whose bytes are 0.21's. No other entry moved.
 
         static readonly Pin[] Pins =
         {
-            new Pin("golden powered", 79, 138, 96606, 0x8F6C02FE11B40BD0UL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("golden powered", 79, 140, 96619, 0xC0C73414507CA2D9UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x686ED68D52BBCF92UL), // drone
+                E( 4,     43, 0x0E182AD681719088UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0xB8EB66434F6356DCUL), // wind
-                E(13,  21961, 0x5AF2198A6AA0AA25UL), // contacts
+                E(13,  21963, 0x72B701F8DEE12D77UL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -502,8 +510,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(55,     32, 0xDFAC5FFB234E307BUL), // flying start
                 E(51,     18, 0x04B8C86891B70067UL), // groove
@@ -513,17 +522,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden rain", 79, 138, 97023, 0xD620227BCA1DFA05UL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("golden rain", 79, 140, 97036, 0x018F72AD283A6AC2UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x686ED68D52BBCF92UL), // drone
+                E( 4,     43, 0x0E182AD681719088UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  21961, 0x5AF2198A6AA0AA25UL), // contacts
+                E(13,  21963, 0x72B701F8DEE12D77UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -560,8 +569,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(55,     32, 0xDFAC5FFB234E307BUL), // flying start
                 E(51,     18, 0x04B8C86891B70067UL), // groove
@@ -571,17 +581,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden contact", 79, 138, 105702, 0xE1A941D0BA504741UL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("golden contact", 79, 140, 105715, 0xC4A0055CC3EEE2D4UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x686ED68D52BBCF92UL), // drone
+                E( 4,     43, 0x0E182AD681719088UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  30386, 0x8294769ACFEF9FA9UL), // contacts
+                E(13,  30388, 0xD4BCD60C07428B9BUL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -618,8 +628,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(51,     18, 0x04B8C86891B70067UL), // groove
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
@@ -628,17 +639,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("golden tether", 79, 138, 111571, 0xA44184BD331630E2UL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("golden tether", 79, 140, 111584, 0xFAD5379B9D31FA87UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x686ED68D52BBCF92UL), // drone
+                E( 4,     43, 0x0E182AD681719088UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  30386, 0x8294769ACFEF9FA9UL), // contacts
+                E(13,  30388, 0xD4BCD60C07428B9BUL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -675,8 +686,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(51,     18, 0x04B8C86891B70067UL), // groove
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
@@ -685,17 +697,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0x4B1F406C20B4CBD1UL)), // host state
-            new Pin("golden range", 79, 138, 111507, 0xC9D31F96685C462DUL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("golden range", 79, 140, 111520, 0x7B559D4924BA5AE0UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
-                E( 4,     43, 0x686ED68D52BBCF92UL), // drone
+                E( 4,     43, 0x0E182AD681719088UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0x8EBEC84AEAA40060UL), // wind
-                E(13,  21961, 0x5AF2198A6AA0AA25UL), // contacts
+                E(13,  21963, 0x72B701F8DEE12D77UL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -732,8 +744,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(51,     18, 0x04B8C86891B70067UL), // groove
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
@@ -742,14 +755,14 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA75E833F5964E09CUL)), // host state
-            new Pin("golden tumble", 79, 138, 55700, 0xD8EC61BC50DBE767UL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("golden tumble", 79, 140, 55700, 0x539328ACD29090B5UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,     54, 0x47AACC743C86FA8CUL), // world
-                E( 4,     43, 0x686ED68D52BBCF92UL), // drone
+                E( 4,     43, 0x0E182AD681719088UL), // drone
                 E( 5,   3262, 0x2D9A46C7E5604A75UL), // body
                 E(10,      1, 0xAF63BD4C8601B7DFUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,      1, 0xAF63BD4C8601B7DFUL), // aero
                 E(12,     44, 0xEDCFE605E5A80964UL), // wind
                 E(13,      1, 0xAF63BD4C8601B7DFUL), // contacts
@@ -796,17 +809,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      1, 0xAF63BD4C8601B7DFUL), // shaft blow
                 E(60,     17, 0x286996A0D32CF94DUL), // blade sheet
                 E(37,     78, 0xA039EAFB16F42120UL)), // host state
-            new Pin("pilot test-range", 79, 138, 130091, 0x44FC8A4F3D9C06CBUL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("pilot test-range", 79, 140, 130104, 0x07D4529602D8C7A4UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    412, 0xBB51C7541FA3FF88UL), // world
-                E( 4,     43, 0xA4E74C41D5641258UL), // drone
+                E( 4,     43, 0x74D4CB7E7645E63EUL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0xDEB7744D7BE13281UL), // wind
-                E(13,  30386, 0x918D68693D6CEA03UL), // contacts
+                E(13,  30388, 0xA750522C3DF54205UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -843,8 +856,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(51,     18, 0x04B8C86891B70067UL), // groove
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
@@ -853,17 +867,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot farmland", 79, 138, 304475, 0xA498E18EA70609D5UL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("pilot farmland", 79, 140, 304488, 0x8B7F93D32F81C36AUL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    410, 0xD15822067EA3280BUL), // world
-                E( 4,     43, 0xA4E74C41D5641258UL), // drone
+                E( 4,     43, 0x74D4CB7E7645E63EUL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12, 190164, 0xE9B7584F03842D8DUL), // wind
-                E(13,  30386, 0x918D68693D6CEA03UL), // contacts
+                E(13,  30388, 0xA750522C3DF54205UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -900,8 +914,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(51,     18, 0x04B8C86891B70067UL), // groove
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust
@@ -910,17 +925,17 @@ namespace Fpv450.Sim.Tests
                 E(59,      2, 0x082F2307B4E88E77UL), // shaft blow
                 E(60,     17, 0x44A3158A41588B50UL), // blade sheet
                 E(37,     78, 0xA539D8BA3322E14DUL)), // host state
-            new Pin("pilot hunter-09", 79, 138, 152052, 0xC479A2C077FBDE2DUL,
-                E( 1,     12, 0xE956480B7A4D7117UL), // flight
+            new Pin("pilot hunter-09", 79, 140, 152065, 0x2A20BD1FFC46D552UL,
+                E( 1,     12, 0xF444C18CF2C628FDUL), // flight
                 E( 2,     42, 0x698EC969FE919DFCUL), // host
                 E( 3,    411, 0xD515D88B60D8CA00UL), // world
-                E( 4,     43, 0xA4E74C41D5641258UL), // drone
+                E( 4,     43, 0x74D4CB7E7645E63EUL), // drone
                 E( 5,   3262, 0x182EE606DD7D4607UL), // body
-                E(10,   3437, 0xDE3A81745FDF4F8EUL), // propulsion
-                E(26,   3014, 0xDC9FCCA887983CC8UL), // drone internals
+                E(10,   3437, 0x4E70D54EE5EFB8C2UL), // propulsion
+                E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  37740, 0xD680EA073128553CUL), // wind
-                E(13,  30386, 0x918D68693D6CEA03UL), // contacts
+                E(13,  30388, 0xA750522C3DF54205UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -957,8 +972,9 @@ namespace Fpv450.Sim.Tests
                 E(43,     25, 0x59C1D595DD2BF388UL), // socket friction
                 E(44,      1, 0xAF63BD4C8601B7DFUL), // passes
                 E(50,     18, 0x2FC925DDD89A5042UL), // hot spot
-                E(49,     81, 0x79B664D8FA86C1E7UL), // esc
+                E(49,     81, 0x9A98CA21B43EB02EUL), // esc
                 E(54,     46, 0x1E03FB6E579134C8UL), // esc timing
+                E(61,      5, 0xD8E28B612F770844UL), // esc start
                 E(57,      2, 0x082F2307B4E88E77UL), // stems held
                 E(51,     18, 0x04B8C86891B70067UL), // groove
                 E(56,     26, 0x1D0740A78BCFE9F5UL), // gap dust

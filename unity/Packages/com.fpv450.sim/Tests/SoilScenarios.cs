@@ -39,15 +39,25 @@ namespace Fpv450.Sim.Tests
             return t;
         }
 
-        static MapWorld _range;
+        static readonly object Gate = new object();
+        static MapWorld _map;
+        [ThreadStatic] static MapWorld _range;
 
-        /// <summary>The test range (maps/test-range), loaded once; a flight resets its runtime objects.</summary>
+        /// <summary>The test range (maps/test-range), loaded once, each thread its own view of it (MapWorld.View, as
+        /// RangeScenarios.World); a flight resets its runtime objects.</summary>
         public static MapWorld Range()
         {
             if (_range != null) return _range;
-            string placements = ContactScenarios.RepositoryFile("maps/test-range/placements.json");
-            string root = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(placements)));
-            return _range = MapWorld.Load(root, "test-range");
+            lock (Gate)
+            {
+                if (_map == null)
+                {
+                    string placements = ContactScenarios.RepositoryFile("maps/test-range/placements.json");
+                    string root = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(placements)));
+                    _map = MapWorld.Load(root, "test-range");
+                }
+                return _range = _map.View();
+            }
         }
 
         /// <summary>A stub floor of one surface at y = 0, with the materials a runtime object may use.</summary>

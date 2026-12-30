@@ -266,9 +266,10 @@ namespace Fpv450.Sim.Tests
             public int Crashes, Tunnels;
 
             /// <summary>The contacts' largest lever after the touch (w9-village-physics 2.4): the step's contact moment about the
-            /// centre of mass over the size of its contact force (m; the vector sum's size, never more than the sum of the
-            /// contacts' sizes, so a lever under the reach here is one under it by the spec's sum), its step after the touch and
-            /// the moment then (N·m); the largest moment of a step with no contact force (N·m).</summary>
+            /// centre of mass over the size of its contact force (m; the vector sum's size or, where that is less, the legs' and the resting
+            /// blades' loads added up, neither more than the sum of the contacts' sizes, so a lever under the reach here is one under
+            /// it by the spec's sum; two blades that push against each other, 1.1 and 1.2 N, leave a net 0.4 N under their moment),
+            /// its step after the touch and the moment then (N·m); the largest moment of a step with no contact force (N·m).</summary>
             public double Lever, LeverMoment, Unbacked;
             public long LeverStep;
         }
@@ -352,7 +353,9 @@ namespace Fpv450.Sim.Tests
                 }
                 if (touch >= 0)
                 {
-                    double cf = core.Trace.ContactForce.Length(), cm = core.Trace.ContactMoment.Length();
+                    double cf = core.Trace.ContactForce.Length(), cm = core.Trace.ContactMoment.Length(), loads = 0;
+                    for (int c = 0; c < 4; c++) loads += core.Trace.LegLoad[c] + core.Trace.BladeLoad0[c] + core.Trace.BladeLoad1[c] + core.Trace.BladeLoad2[c];
+                    cf = Math.Max(cf, loads);
                     if (cf > 0)
                     {
                         if (cm / cf > r.Lever)
@@ -490,10 +493,16 @@ namespace Fpv450.Sim.Tests
 
         // ---- The ledge ------------------------------------------------------------------------------------------------------
 
-        static MapWorld _farmland;
+        static readonly object Gate = new object();
+        static MapWorld _map;
+        [ThreadStatic] static MapWorld _farmland;
 
-        /// <summary>maps/farmland, loaded once.</summary>
-        public static MapWorld Farmland() => _farmland ?? (_farmland = MapWorld.Load(RangeScenarios.Root, "farmland"));
+        /// <summary>maps/farmland, loaded once, each thread its own view of it (MapWorld.View, as RangeScenarios.World).</summary>
+        public static MapWorld Farmland()
+        {
+            if (_farmland != null) return _farmland;
+            lock (Gate) return _farmland = (_map ?? (_map = MapWorld.Load(RangeScenarios.Root, "farmland"))).View();
+        }
 
         /// <summary>The ledge's east step (the surround's top west of x = 2000 over the far ring) is measured at z = LedgeZ; the
         /// far seam on the same line, between far_N and far_NE, at its highest step for z in [2100, 4900].</summary>

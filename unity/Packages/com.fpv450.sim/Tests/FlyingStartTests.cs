@@ -95,8 +95,9 @@ namespace Fpv450.Sim.Tests
         // lost.
         // As flown, with each rotor's own wake and the gyro's noise, a hover moves by itself: the first second is no rougher
         // (tilt, body rate, the rotors' speeds) than 1.5 times the roughest of the next four.
-        // Two known-wrong starts: at rest and armed at once, the pilot's ESC is 0.75 s from its idle and the drone 2.7 m lower
-        // (g·t²/2 = 2.76 m); and the same flying start with its I terms empty, as at an arm, tilts half a degree in its first
+        // Two known-wrong starts: at rest and armed at once, the pilot's ESC is 0.3 s from its idle (Bluejay 0.19.2's start, w27-pilot-flight
+        // 1.10f: 0.296 s from the arm by `w27_grinding.py`; 0.75 s and 2.76 m on Bluejay 0.21) and the drone 0.44 m lower
+        // (g·t²/2 over the 0.3 s); and the same flying start with its I terms empty, as at an arm, tilts half a degree in its first
         // second while the controller finds what the drawn rotors ask.
         [Test]
         public void ADroneBegunAtItsHoverHoldsItsHeightAndAttitude()
@@ -128,7 +129,7 @@ namespace Fpv450.Sim.Tests
 
             FlightSetup atRest = Setup(quiet: true, flying: false);
             var rest = new FlightCore(atRest);
-            for (int k = 0; k < 750; k++) rest.Advance(new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 8, Throttle = k >= 16 ? stick : 0 });
+            for (int k = 0; k < 300; k++) rest.Advance(new StickSample { HostUs = k * FlightCore.StepUs, Arm = k >= 8, Throttle = k >= 16 ? stick : 0 });
             double fell = atRest.StartPosition.Y - rest.State.Position.Y;
             FlightSetup emptyTerms = Setup(quiet: true);
             emptyTerms.StartThrottle = stick;
@@ -136,7 +137,7 @@ namespace Fpv450.Sim.Tests
             var empty = new FlightCore(emptyTerms);
             Corners emptySpeed0 = empty.State.RotorSpeed;
             Second e = Fly(empty, stick, emptySpeed0);
-            TestContext.Out.WriteLine($"known-wrong: at rest, armed at once, {F(fell, "0.00")} m lower at 0.75 s; the I terms empty, first second: " + Line(e));
+            TestContext.Out.WriteLine($"known-wrong: at rest, armed at once, {F(fell, "0.00")} m lower at 0.3 s; the I terms empty, first second: " + Line(e));
 
             Clauses.All(c =>
             {
@@ -153,7 +154,7 @@ namespace Fpv450.Sim.Tests
                 c.That(first.Rate, Is.LessThan(1.5 * later.Rate), "as flown: its body rate");
                 c.That(first.SpeedOff, Is.LessThan(1.5 * later.SpeedOff), "as flown: its rotors' speeds");
                 c.That(first.Ran && !first.Lost && first.Armed, Is.True, "as flown: every ESC in its run, none lost, armed");
-                c.That(fell, Is.EqualTo(2.76).Within(0.1), "known-wrong: at rest and armed at once it falls until its rotors idle, m");
+                c.That(fell, Is.EqualTo(0.44).Within(0.03), "known-wrong: at rest and armed at once it falls until its rotors idle, m");
                 c.That(e.Tilt, Is.GreaterThan(0.3), "known-wrong: with the I terms empty the drawn rotors tilt it, degrees");
             });
         }
