@@ -347,7 +347,8 @@ namespace Fpv450.Sim.Log
                   + G(h.Gyro.NoiseDensity) + " deg/s/rtHz (stream imu.noise), " + G(h.Gyro.CodesPerDps) + " codes per deg/s")
                 + "; range " + (h.GyroRange > 0 ? G(h.GyroRange) + " deg/s" : "none"));
             w.WriteLine("  accelerometer: " + (h.Accel == null ? "none, so no attitude estimate and no ANGLE"
-                : "at " + V(h.Accel.Position, "0.000") + " m, " + G(h.Accel.CodesPerG) + " codes per g"
+                : "at " + V(h.Accel.Position, "0.000") + " m, " + G(h.Accel.CodesPerG) + " codes per g, "
+                  + (h.Accel.LevelError == null ? "no level error" : "its level error drawn (stream imu.level)")
                   + (h.Accel.Estimated ? "" : "; KNOWN-WRONG: ANGLE levels to the true attitude")));
             w.WriteLine("  wind: " + WindLine(h));
             w.WriteLine("  rain: " + RainLevels.Name(h.Rain).ToLowerInvariant() + (h.RainParameters.Length > 0 ? " (" + h.RainParameters.Length + " preset values)" : "")

@@ -870,8 +870,9 @@ namespace Fpv450.Sim.Flight
             return new BuildTolerance { BottlePart = Payload.Part, CoilPart = Coil.Part, CoilHousingPart = Coil.Housing, WiringPart = PartIndex("electronics"), PackParts = packs };
         }
 
-        /// <summary>The board's accelerometer (AccelSpec, angle-mode 1.1) at this file's electronics part, for a pilot's flight.</summary>
-        public AccelSpec BuildAccel() => new AccelSpec { Position = Parts[PartIndex("electronics")].Position };
+        /// <summary>The board's accelerometer (AccelSpec, angle-mode) at this file's electronics part, with a pilot's flights' level
+        /// errors.</summary>
+        public AccelSpec BuildAccel() => new AccelSpec { Position = Parts[PartIndex("electronics")].Position, LevelError = AccelSpec.PilotLevelError() };
 
         /// <summary>The rotors' vortex rings at the published boundaries (VortexRingSpec), in the aero block's air.</summary>
         public VortexRingSpec BuildVortexRing() => new VortexRingSpec { AirDensity = Aero.AirDensity };

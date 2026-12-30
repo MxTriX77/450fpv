@@ -32,19 +32,28 @@ namespace Fpv450.Sim.Tests
             return s;
         }
 
-        public static FlightSetup Setup(double payload = 2)
+        /// <summary>A setup with no level error, or with one of levelError degrees toward azimuth (° from the nose to the right).</summary>
+        public static FlightSetup Setup(double payload = 2, double levelError = 0, double azimuth = 90)
         {
             DroneSpec spec = RepositoryDrone.Spec();
             FlightSetup setup = GoldenFlights.PoweredSetup(spec);
             setup.Mass = spec.BuildMass(new Loadout { Payload = payload, Legs = true });
             setup.Settings = Player();
             setup.Accel = spec.BuildAccel();
+            Level(setup.Accel, levelError, azimuth);
             setup.Wind = default;
             setup.Contacts = null;
             setup.Asymmetry = null;
             setup.RotorWake = null;
             setup.StartThrottle = double.NaN;
             return setup;
+        }
+
+        /// <summary>The accelerometer's level error fixed at error degrees toward azimuth, none at 0.</summary>
+        public static void Level(AccelSpec accel, double error, double azimuth = 90)
+        {
+            accel.LevelError = error > 0 ? new[] { 0, error, 1, error } : null;
+            accel.LevelAzimuthLo = accel.LevelAzimuthHi = azimuth;
         }
 
         /// <summary>An armed sample at the core's step.</summary>
@@ -113,6 +122,54 @@ namespace Fpv450.Sim.Tests
                 if (k % 1000 == 0) r.Height[k / 1000] = core.State.Position.Y - y;
             }
             return r;
+        }
+
+        /// <summary>Hovering in ANGLE with a level error to the right and the throttle held, leaning by it as the mode has it (truly level when the
+        /// right stick, at roll, holds it): the sideways way, speed and true roll after each whole second.</summary>
+        public static (double X, double V, double Roll)[] Pull(double levelError, int seconds, double roll = 0)
+        {
+            FlightSetup setup = Setup(levelError: levelError);
+            double half = roll == 0 ? levelError * Math.PI / 360 : 0;
+            setup.StartAttitude = new Quat(0, 0, -Math.Sin(half), Math.Cos(half));
+            var core = new FlightCore(setup);
+            var rows = new (double, double, double)[seconds + 1];
+            for (int k = 1; k <= seconds * 1000; k++)
+            {
+                core.Advance(Stick(core, core.StartThrottle, roll));
+                if (k % 1000 != 0) continue;
+                True(core, out double lean, out _);
+                rows[k / 1000] = (core.State.Position.X, core.State.Velocity.X, lean);
+            }
+            return rows;
+        }
+
+        /// <summary>A liftoff from the floor with 2 kg, its centre of mass offset metres to the right, sticks centred, the throttle raised
+        /// over the hover's: per ms from leaving the ground, the true roll (°) and the sideways speed.</summary>
+        public static (double Roll, double V)[] Liftoff(double offset, bool angle, int steps)
+        {
+            FlightSetup setup = Setup();
+            DroneSpec spec = RepositoryDrone.Spec();
+            setup.Contacts = spec.BuildContacts(new Loadout { Payload = 2, Legs = true }, ContactScenarios.RepositoryMaterials(out ulong hash), hash);
+            double hover = new FlightCore(Setup()).StartThrottle;
+            setup.StartFlying = false;
+            setup.StartPosition = new Double3(0, ContactScenarios.Standing(setup.Contacts), 0);
+            DronePart load = setup.Mass.Part(spec.Payload.Part);
+            setup.Mass.SetPartPosition(spec.Payload.Part, load.Position + new Double3(offset * setup.Mass.Properties.Mass / load.Mass, 0, 0));
+            var core = new FlightCore(setup);
+            var rows = new (double, double)[steps];
+            int left = 0;
+            for (int k = 0; k < 20000 && left < steps; k++)
+            {
+                double t = k * FlightCore.Dt;
+                double throttle = t < 1.5 ? 0 : Math.Min(1.12 * hover, 0.15 + 0.25 * (t - 1.5));
+                StickSample s = Stick(core, throttle, angle: angle);
+                s.Arm = t > 0.1;
+                core.Advance(s);
+                if (t < 2 || (left == 0 && core.Trace.ContactsTouching > 0)) continue;
+                True(core, out double roll, out _);
+                rows[left++] = (roll, core.State.Velocity.X);
+            }
+            return rows;
         }
 
         /// <summary>The true tilt at which the drone first pushes sideways at accel (m/s²) with its thrust held at share of its weight by the

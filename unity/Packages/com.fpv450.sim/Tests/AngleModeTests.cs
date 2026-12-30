@@ -122,7 +122,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // "Acro keeps its bits": a pilot's flight in Severe wind, its motors and its build as drawn, down onto the floor; with the
-        // accelerometer and without, every earlier field and every event the same to the last step.
+        // accelerometer, its level 2.5° off, and without, every earlier field and every event the same to the last step.
         [Test]
         public void AcroKeepsItsBits()
         {
@@ -133,7 +133,7 @@ namespace Fpv450.Sim.Tests
                 setup.Wind = WindSetup.Of(WindLevel.Severe);
                 setup.Placement = spec.BuildPlacement();
                 setup.StartPosition = new Double3(0, 60, 0);
-                if (board) setup.Accel = spec.BuildAccel();
+                if (board) AngleScenario.Level(setup.Accel = spec.BuildAccel(), 2.5);
                 return Hash(setup, 20000, c =>
                 {
                     StickSample s = GoldenFlights.PoweredStick((int)c.State.Step);
@@ -324,6 +324,7 @@ namespace Fpv450.Sim.Tests
                 c.That(s.Count(EventKind.AngleOn), Is.EqualTo(6), "the switches on");
                 c.That(s.Count(EventKind.AngleOff), Is.EqualTo(5), "and off");
                 c.That(s.Header.Unknown, Is.Empty, "the header is all known");
+                c.That(Array.FindAll(s.Header.Draws, d => d.Stream == "imu.level").Length, Is.EqualTo(2), "with the level error's two draws");
                 c.That(mode, Does.StartWith("mode at the crash: ANGLE; ANGLE on at 1.001 s, off at 2.001 s"), "the report's mode");
                 c.That(mode, Does.Contain("stood " + F(off) + " deg of roll"), "and how far the estimate stood off");
             });

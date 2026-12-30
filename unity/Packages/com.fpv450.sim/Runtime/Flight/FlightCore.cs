@@ -552,7 +552,7 @@ namespace Fpv450.Sim.Flight
                     double peak = 0;
                     _gyroHalf = Read(start, 0, ref peak);
                 }
-                if (setup.Accel != null) _accel = new AccelSensor(setup.Accel, _settings.acc_lpf_hz, default);
+                if (setup.Accel != null) _accel = new AccelSensor(setup.Accel, _settings.acc_lpf_hz, setup.Accel.DrawLevelError(Random));
                 if (setup.StartFlying) StartThrottle = Fly(setup.StartThrottle, setup.StartTerms);
             }
             else if (setup.StartFlying) throw new ArgumentException("setup.StartFlying needs the propulsion", nameof(setup));

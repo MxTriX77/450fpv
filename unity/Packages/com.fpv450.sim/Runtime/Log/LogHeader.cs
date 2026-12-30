@@ -149,7 +149,7 @@ namespace Fpv450.Sim.Log
         public static readonly string[] GyroFieldsLogged = { "AntiAliasHz", "OutputHz", "NoiseDensity", "CodesPerDps", "Chain" };
 
         /// <summary>The board's accelerometer's fields the header records (TagAccel), checked against AccelSpec by the suite.</summary>
-        public static readonly string[] AccelFieldsLogged = { "Position", "CodesPerG", "Estimated" };
+        public static readonly string[] AccelFieldsLogged = { "Position", "CodesPerG", "Estimated", "LevelError", "LevelAzimuthLo", "LevelAzimuthHi" };
 
         /// <summary>The air's fields the header records (TagAir), checked against AirSpec by the suite.</summary>
         public static readonly string[] AirFieldsLogged = { "Temperature", "Elevation", "Humidity" };
@@ -2036,13 +2036,17 @@ namespace Fpv450.Sim.Log
                 if (Contacts != null) e.Write(Contacts.FreeShaft);
             });
             // The board's accelerometer since angle-mode 1.1 (format 80), an entry of its own written only for a flight with one: its place,
-            // its codes per g and whether ANGLE levels to the estimate. A log without it flew none.
+            // its codes per g, whether ANGLE levels to the estimate, and the level error's table and azimuths (its draws, stream imu.level,
+            // are in the randomness entry). A log without it flew none.
             if (Accel != null)
                 Entry(w, TagAccel, e =>
                 {
                     V3(e, Accel.Position);
                     e.Write(Accel.CodesPerG);
                     e.Write(Accel.Estimated);
+                    Numbers(e, Accel.LevelError ?? new double[0]);
+                    e.Write(Accel.LevelAzimuthLo);
+                    e.Write(Accel.LevelAzimuthHi);
                 });
             // The host's state as the flight starts (r1-measurements 1.07, format 73), the last entry: machine state only (WriteHost).
             // A header without it (Host null) is a format-72 one's.
@@ -2260,7 +2264,10 @@ namespace Fpv450.Sim.Log
                         };
                         break;
                     case TagAccel:
-                        Accel = new AccelSpec { Position = V3(r), CodesPerG = r.ReadDouble(), Estimated = r.ReadBoolean() };
+                        Accel = new AccelSpec { Position = V3(r), CodesPerG = r.ReadDouble(), Estimated = r.ReadBoolean(), LevelError = Numbers(r) };
+                        if (Accel.LevelError.Length == 0) Accel.LevelError = null;
+                        Accel.LevelAzimuthLo = r.ReadDouble();
+                        Accel.LevelAzimuthHi = r.ReadDouble();
                         break;
                     case TagStorm:
                         sawStorm = true;
