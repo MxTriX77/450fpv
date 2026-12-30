@@ -52,7 +52,7 @@ namespace Fpv450.Sim.Tests
             public long Allocated;
             public Double3 Moment; // the last force's about the body's origin (its centre of mass here), world, N·m
             readonly StepEvents _events = new StepEvents();
-            readonly MassProperties _body;
+            readonly MassProperties _body, _whole;
 
             public Bench(Latch latch, string shape, Quat attitude, params (Double3 Centre, Double3 Half)[] boxes) : this(latch, shape, attitude, Origin, "steel", Level(boxes))
             {
@@ -68,7 +68,8 @@ namespace Fpv450.Sim.Tests
                 var world = new FlightWorld(new FloorWorld(0, "belt_bare", "steel", "straw"));
                 for (int i = 0; i < shapes.Length; i++) shapes[i].Material = world.Query.MaterialId(material);
                 world.Query.AddObject("block", shapes);
-                double mass = spec.BuildMass(spec.Nominal).Properties.Mass;
+                _whole = spec.BuildMass(spec.Nominal).Properties;
+                double mass = _whole.Mass;
                 Model = new ContactModel(contacts, world, mass, random: new FlightRandom(0x450F));
                 int index = Array.FindIndex(contacts.Shapes, x => x.Name == shape);
                 Shape = contacts.Shapes[index];
@@ -87,6 +88,17 @@ namespace Fpv450.Sim.Tests
                 _events.Clear();
                 Model.Forces(ref S, _body, ref f, ref moment, ref trace, _events);
                 return f;
+            }
+
+            /// <summary>The step a flight takes from here in its passes, no other force on the body, and no new Sense: the contacts' mean force (world, N).</summary>
+            public Double3 Passes()
+            {
+                Double3 force = default, moment = default;
+                var trace = new StepTrace();
+                FlightState s = S;
+                _events.Clear();
+                Model.Step(ref s, _whole, ContactModel.SubSteps, ref force, ref moment, ref trace, _events);
+                return trace.ContactForce;
             }
 
             /// <summary>The body put at position: the contacts' force on it there (world, N).</summary>
@@ -175,6 +187,27 @@ namespace Fpv450.Sim.Tests
             Assert.That(bench.Allocated, Is.Zero, "the steps allocate nothing");
             Assert.That(besideWrong, Is.EqualTo(k * Press).Within(1e-9 * k * Press), "the known-wrong: the plane presses on beside the box");
             Assert.That(old.Tunnels, Is.EqualTo(1), "the known-wrong: the box's leaving the margin is logged as a Tunnel");
+        }
+
+        // The can pressed 23 mm and carried 18 mm past the edge in the same way, still on it (109.0 N by hand), and 19 mm, let go: the step a
+        // flight takes from there, in its four passes, with no other force on the drone. On the edge the first pass finds the 109 N; let go, none does.
+        // The known-wrong read the plane it had been let go of in every pass after the first (in 6 of 8 hard hits looked at, a slack
+        // blade 7 mm under its old plane: 1.3 kN for that one step).
+        [Test]
+        public void LetGoBesideTheBoxNoPassReadsItsPlaneAgain([Values(Latch.Face, Latch.WayOut)] Latch latch)
+        {
+            Double3 At(int past)
+            {
+                var bench = new Bench(latch, "motor_fr", Quat.Identity, Box(0.2, "motor_fr", out Double3 start));
+                int down = (int)Math.Round((0.010 + Press) * 1000), along = (int)Math.Round(In * 1000) + past;
+                for (int k = 1; k <= down; k++) bench.Step(start - Y * (0.001 * k));
+                for (int k = 1; k <= along; k++) bench.Step(start - Y * (0.010 + Press) + X * (0.001 * k));
+                return bench.Passes();
+            }
+            Double3 on = At(18), off = At(19);
+            Print($"a can 18 mm past its box's edge: {on.Y:F1} N over the step's passes; 19 mm, let go: {off.Length():F1} N");
+            Assert.That(on.Y, Is.GreaterThan(50), "the premise: on the edge the passes bear it");
+            Assert.That(off.Length(), Is.Zero, "beside the box no pass presses it");
         }
 
         // The can pressed 23 mm, carried 25 mm past the edge (beside the box and clear of it: its latch let go), then brought back
