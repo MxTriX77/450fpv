@@ -443,11 +443,14 @@ namespace Fpv450.Sim.Tests
         // its end is as near as its top: which of the two it names turns on the search's last step, so 20 dips are laid, each turned 0.1 rad on. Known-wrongs: where it names the
         // end, square to the part, and always on steel, model 138 presses the part along itself by its radius and more; and this unit's first reading took that end too, and its way out by it, 181.2 + 3 = 184.2 mm (169 mm in a
         // step of RangeContactTests.OnS04sStrawItSinksIntoTheMat's flight on lawless straw: the leg broke and the drone tipped).
-        [TestCase("straw", 0)]
-        [TestCase("steel", 0.2)]
-        public void APartAcrossTwoTilesSeamIsBorneByTheirTops(string material, double raised)
+        // With only 1.3 mm of the part in the outer tile the tile's end is its soonest way out by far, and it leads into the next tile: still up.
+        [TestCase("straw", 0, 0.1812)]
+        [TestCase("steel", 0.2, 0.1812)]
+        [TestCase("straw", 0, 0.0013)]
+        [TestCase("steel", 0.2, 0.0013)]
+        public void APartAcrossTwoTilesSeamIsBorneByTheirTops(string material, double raised, double first)
         {
-            const double under = 0.0126, first = 0.1812, thick = 0.125;
+            const double under = 0.0126, thick = 0.125;
             DroneSpec spec = SkidsDrone.Spec();
             MaterialRow[] rows = GoldenFlights.WithoutTheAreaLaws();
             ContactShape[] shapes = spec.BuildContacts(spec.Nominal, rows, 0).Shapes;
