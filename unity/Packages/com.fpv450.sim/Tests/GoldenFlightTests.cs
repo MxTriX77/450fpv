@@ -820,11 +820,13 @@ namespace Fpv450.Sim.Tests
             DroneSpec spec = RepositoryDrone.Spec();
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const int at = GoldenFlights.EscClockLayout, now = GoldenFlights.GrooveLayout;
-            // both on model 126's blade and on the ESC's start of models 127 to 139 (1.10f), so the groove alone could move them
+            // both on model 126's blade, on the ESC's start of models 127 to 139 (1.10f) and on the latch of models before 1.13, so the groove
+            // alone could move them
             Action<FlightSetup> blade = s =>
             {
                 GoldenFlights.WithModel126sBlade(s);
                 GoldenFlights.WithBluejay021(s);
+                GoldenFlights.WithPlaneLatch(s);
             };
             var goldens = new System.Collections.Generic.List<(string Name, ulong Line, Func<int, Action<byte[]>, ulong> Fly)>();
             foreach (bool flying in new[] { true, false })
@@ -869,7 +871,7 @@ namespace Fpv450.Sim.Tests
         // flight, and the tumble, which flies no rotor, keeps its own. The current pins stay held until w26-contact-step 1.12 re-records them.
         // Prints where each pair parts, how far apart it flies, and the duty, rpm and bus current before and after (the thrust and the torque
         // are the props' tables', which do not move). Both of each pair fly the ESC's start the line flew then (GoldenFlights.WithBluejay021,
-        // 1.10f), so the blade alone parts them.
+        // 1.10f) and its latch (WithPlaneLatch, 1.13), so the blade alone parts them.
         [Test]
         public void WithModel126sBladeEachGoldenIsTheLines()
         {
@@ -881,6 +883,7 @@ namespace Fpv450.Sim.Tests
             {
                 if (old) GoldenFlights.WithModel126sBlade(s);
                 GoldenFlights.WithBluejay021(s);
+                GoldenFlights.WithPlaneLatch(s);
             };
             Audit("powered", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Blade(old)), c),
                 GoldenFlights.Model137PoweredHash, null, sw, plant: true);
@@ -911,7 +914,11 @@ namespace Fpv450.Sim.Tests
             WindSetup calm = WindSetup.Of(WindLevel.Calm);
             const string sw = "Bluejay 0.21's start";
             const int at = LogFormat.StepSize;
-            Action<FlightSetup> Start(bool old) => old ? GoldenFlights.WithBluejay021 : (Action<FlightSetup>)(s => { });
+            Action<FlightSetup> Start(bool old) => s =>
+            {
+                if (old) GoldenFlights.WithBluejay021(s);
+                GoldenFlights.WithPlaneLatch(s); // the latch the line flew then (1.13), on both
+            };
             Audit("powered", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, onRecord: keep, layout: at, edit: Start(old)), c),
                 GoldenFlights.Model138PoweredHash, GoldenFlights.Model138PoweredHash, sw);
             Audit("rain", "the line", (old, keep) => (GoldenFlights.FlyPowered(spec, out FlightCore c, wind: calm, rain: RainLevel.SevereThunderstorm, onRecord: keep,

@@ -216,8 +216,8 @@ namespace Fpv450.Sim.Log
             "BearingPull", "BearingLifeSlope", "BearingLifeMinimum", "BearingLifeTail",
             // w27-pilot-flight 1.6b, in its own entry (TagHotSpot)
             "HotSpotShort", "WindingHotSpotMin", "WindingHotSpotMax",
-            // w27-pilot-flight 1.6c, 1.9b and 1.9d, last in the contacts entry, in this order
-            "BladeRestSoil", "StoneLaw", "BladeEntry", "GrooveEnds",
+            // w27-pilot-flight 1.6c, 1.9b, 1.9d and 1.13, last in the contacts entry, in this order
+            "BladeRestSoil", "StoneLaw", "BladeEntry", "GrooveEnds", "FaceLatch", "ExitDepth",
             // w27-pilot-flight 1.6d, in its own entry (TagGroove)
             "Groove", "SoilCohesionSigma", "SoilCohesionBound",
             // w27-pilot-flight 1.11a, in its own entry (TagGapDust)
@@ -1248,6 +1248,8 @@ namespace Fpv450.Sim.Log
                     e.Write(c.StoneLaw);
                     e.Write(c.BladeEntry);
                     e.Write(c.GrooveEnds);
+                    e.Write(c.FaceLatch);
+                    e.Write(c.ExitDepth);
                     return;
                 }
                 LegDamageSpec l = c.Legs;
@@ -1289,10 +1291,15 @@ namespace Fpv450.Sim.Log
                 // w27-pilot-flight 1.9b: a soil's stones' own law. No format change: an
                 // entry that ends before it is a log whose stones sat at the carve's centroid.
                 e.Write(c.StoneLaw);
-                // w27-pilot-flight 1.9d (model 139): a blade meets a face that comes to it, and a groove's pass ends as it is. The entry's
-                // last fields, and no format change: an entry that ends before one is a log that flew without it.
+                // w27-pilot-flight 1.9d (model 139): a blade meets a face that comes to it, and a groove's pass ends as it is. No
+                // format change: an entry that ends before one is a log that flew without it.
                 e.Write(c.BladeEntry);
                 e.Write(c.GrooveEnds);
+                // w27-pilot-flight 1.13: a latched pair holds a face, not a plane, and the switch of 1.13b, its depth its way out. The
+                // entry's last fields, and no format change: an entry that ends before them is a log whose latched planes went on past
+                // their boxes' edges and whose capsules were read over the place their plane was taken at.
+                e.Write(c.FaceLatch);
+                e.Write(c.ExitDepth);
             });
             Entry(w, TagRain, e =>
             {
@@ -2644,6 +2651,8 @@ namespace Fpv450.Sim.Log
                             Contacts.StoneLaw = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.BladeEntry = r.BaseStream.Position < end && r.ReadBoolean();
                             Contacts.GrooveEnds = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.FaceLatch = r.BaseStream.Position < end && r.ReadBoolean();
+                            Contacts.ExitDepth = r.BaseStream.Position < end && r.ReadBoolean();
                         }
                         break;
                     case TagRain:

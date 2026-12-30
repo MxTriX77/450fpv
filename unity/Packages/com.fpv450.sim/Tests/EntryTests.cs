@@ -1256,7 +1256,8 @@ namespace Fpv450.Sim.Tests
 
         // Logs of models 138 to 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, 137's,
         // without the blade sheet's entry (60), its angles off, 136's, without the shaft's (59), the shaft's too, and 135's, without the wall's (53),
-        // the wall's two as well. They are this build's own, the number set back and those bytes and the ESC's start entry (61, model 140's) cut:
+        // the wall's two as well, and all of them 1.13's two after this rule's (FaceLatch, ExitDepth). They are this build's own, the number set
+        // back and those bytes and the ESC's start entry (61, model 140's) cut:
         // each has its model's own length, and 138's is that model's own to the byte but for the four entries the ESC's start rewrote since (the
         // drone's hash, the propulsion, the internals and the firmware: 4, 10, 26 and 49), by the digest model 139's build reads of the rest. The
         // older three have the measured blade's numbers where theirs had model 126's.
@@ -1273,7 +1274,7 @@ namespace Fpv450.Sim.Tests
             ulong rest = 0xCBF29CE484222325UL;
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
-                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
+                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 4 : size;
                 if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137) && tag != 61 && tag != 62)
                 {
                     if (tag != 4 && tag != 10 && tag != 26 && tag != 49) rest = GoldenFlights.Fnv(rest, now, at + 6, at + 6 + kept);
@@ -1289,6 +1290,7 @@ namespace Fpv450.Sim.Tests
             if (model == 138) Assert.That(rest, Is.EqualTo(0x314B304C93713F87UL), "model 138's own header, but for the ESC's four entries");
             LogHeader read = LogHeader.Read(new MemoryStream(bytes));
             Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
+            Assert.That((read.Contacts.FaceLatch, read.Contacts.ExitDepth), Is.EqualTo((false, false)));
             Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow, read.Flapping.SheetAngles),
                 Is.EqualTo((model > 135, model > 135, model > 136, model > 137)));
             Assert.That(read.Unknown, Is.Empty);
