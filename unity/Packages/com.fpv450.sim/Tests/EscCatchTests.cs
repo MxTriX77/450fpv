@@ -557,7 +557,9 @@ namespace Fpv450.Sim.Tests
         // leading rotor's blades back until the drone falls (w27-pilot-flight 1.9c, StrikeTests.AHardHitCutsTheLeadingRotorBackToTheWall), and its
         // rotors jam on their stubs and on what they fall on, mostly held there: a held rotor is lost by any rule, and what the ESC
         // decides is the jam that lets go. On its clock about one jam of a running motor in eight keeps its run 20 ms on. On 1.6a's rules,
-        // the known-wrong, a stop is a lost run: one or two in a hundred, a rotor stopped and driven on inside its step. (To model 135 the wall
+        // the known-wrong, a stop is a lost run, every one. A motor runs once its run has turned an electrical revolution, a seventh of a turn: 1.6a's
+        // rules time that first one by its waits, not by its speed, so a rotor the wall stops there may keep its run on either. On the sections' axes
+        // (1.9h-2) the wall leaves more stubs that start again beside it and are stopped so, 26 of 287 jams for 9 of 316. (To model 135 the wall
         // stopped whole blades again and again, and this counted the crashes.)
         [Test]
         public void TheClockCatchesWhatTheSpeedLosesOnAHardHit()
@@ -582,15 +584,16 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(Math.Min(on.jams, off.jams), Is.GreaterThan(100), "running motors jam");
                 c.That(share, Is.GreaterThan(0.05), "the clock's share"); // measured, 37 of 268 (0.14) on model 136: no hand gives how long a wall holds a rotor
-                c.That(wrong, Is.LessThan(share / 3), "the known-wrong's");
+                c.That(wrong, Is.Zero, "the known-wrong's");
             });
         }
 
-        // The jams of a flight's running motors (Jams) and those whose run is still on 20 steps later (Kept).
+        // The jams of a flight's running motors (Jams), past their run's first electrical revolution, and those whose run is still on 20 steps later (Kept).
         sealed class JamWatch
         {
             public int Jams, Kept;
             readonly int[] _due = new int[4];
+            readonly double[] _turned = new double[4]; // since its run began, rad
             uint _modes;
 
             public void Step(FlightCore core)
@@ -603,11 +606,12 @@ namespace Fpv450.Sim.Tests
                 {
                     if (core.Events[i].Kind != EventKind.RotorJammed) continue;
                     int c = core.Events[i].Index & 3;
-                    if (Mode(_modes, c) != EscMode.Run || _due[c] > 0) continue; // out of its run, or the same jam's
+                    if (Mode(_modes, c) != EscMode.Run || _turned[c] < 2 * Math.PI / 7 || _due[c] > 0) continue; // out of its run or not yet in it, or the same jam's
                     Jams++;
                     if (Mode(core.Trace.EscMode, c) == EscMode.Run) _due[c] = 20;
                 }
                 _modes = core.Trace.EscMode;
+                for (int c = 0; c < 4; c++) _turned[c] = Mode(_modes, c) == EscMode.Run ? _turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
             }
 
             static EscMode Mode(uint modes, int c) => (EscMode)(modes >> (8 * c) & 15);

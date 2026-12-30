@@ -136,20 +136,21 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4. Held since the sample
-        // before: one the ground stops in its run keeps its run's current for the few ms its ESC takes to lose it (21 A here, from 1,350 rpm).
+        // The 10 ms samples of a rotor held at rest under drive, by its bell or its blades, and their current: 2 s at stick 0.4. Held for two samples
+        // before: one the ground stops in its run keeps its run's current until its ESC's timeout loses it, 16.3 ms at the most (w27_strikes.py section 5;
+        // 21 A here from 1,350 rpm, and 14.5 and 9.2 A in the two samples after 471).
         static (int held, double mean, double most, int kicked) Held(Action<FlightSetup> edit)
         {
             GrindScenarios.Run r = GrindScenarios.Grind(Spec, "dry_crust", 0.4, 1, 2, edit: edit);
             double amps = 0, most = 0;
             int held = 0, kicked = 0;
-            for (int i = 1; i < r.Samples.Count; i++)
+            for (int i = 2; i < r.Samples.Count; i++)
             {
                 if (r.Samples[i].Time < 0) continue;
                 for (int c = 0; c < 4; c++)
                 {
                     GrindScenarios.Corner k = r.Samples[i].Corners[c];
-                    if (!(k.Amps > 0) || k.Rpm > 0 || r.Samples[i - 1].Corners[c].Rpm > 0) continue;
+                    if (!(k.Amps > 0) || k.Rpm > 0 || r.Samples[i - 1].Corners[c].Rpm > 0 || r.Samples[i - 2].Corners[c].Rpm > 0) continue;
                     amps += k.Amps;
                     most = Math.Max(most, k.Amps);
                     if (k.Amps > 25.7) kicked++;
