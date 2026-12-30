@@ -591,10 +591,12 @@ namespace Fpv450.App
             IEnumerator Replays(string log, string where, float seconds = 60)
             {
                 SessionInputs inputs = _flight.Host.Inputs;
+                // The replay's own view of the map: a restarted flight may be stepping over the session's (MapWorld.View).
+                FlightWorld Own() => inputs.World().Query is MapWorld map ? new FlightWorld(map.View()) : inputs.World();
                 Task<ReplayResult> replay = Task.Run(() =>
                 {
                     using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-                        return FlightReplay.Run(f, id => id == inputs.WorldId ? inputs.World() : null, inputs.Drone.ContentHash,
+                        return FlightReplay.Run(f, id => id == inputs.WorldId ? Own() : null, inputs.Drone.ContentHash,
                             surfacesHash: inputs.Surfaces?.Hash ?? 0, tetherHash: inputs.Tether?.ContentHash ?? 0, materialsHash: inputs.MaterialsHash);
                 });
                 yield return Until(() => replay.IsCompleted, seconds);
