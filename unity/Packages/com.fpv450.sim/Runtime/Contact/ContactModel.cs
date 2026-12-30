@@ -4657,7 +4657,7 @@ namespace Fpv450.Sim.Contact
                 while (k < _count[i] && (_pairs[first + k].Object != c.Object || _pairs[first + k].Shape != c.Shape)) k++;
                 // A capsule found in a box with no first touch and no pair: its face, before the rules below read the contact there.
                 bool way = capsule && !blade && k == _count[i] && _spec.FaceLatch && _spec.ExitDepth && !(c.Time > 0 && c.Time < 1)
-                    && c.Distance < -shape.Radius && WayOut(ref c, part, side);
+                    && c.Distance < -shape.Radius && WayOut(ref c, j, found, part, side);
                 Double3 carryAt = default, carryN = default;
                 double carry = capsule ? SameSupport(i, c, out carryAt, out carryN) : 0;
                 bool same = Buried(j, found) || !capsule && Seam(j, found, groundless);
@@ -4814,12 +4814,12 @@ namespace Fpv450.Sim.Contact
         // edge that point lies where two faces are equally near (ShapeMath.MinimizeAlong): a skid 12.6 mm under a straw tile's top,
         // 181 mm of it in the tile, was given the tile's end, along the skid. Its give along that normal is 186 mm, up 17.6 mm.
         // The contact becomes that face's, at the core point that leaves by it last, so the rules after it (SameSupport's carry, a new
-        // pair's plane) read the part where it is borne. False, the contact as it was, on another shape, where the body's side sees no
-        // face, and on a layer, whose face is the one the part presses the layer on (LayerFace).
-        bool WayOut(ref StaticContact c, in Capsule part, Double3 side)
+        // pair's plane) read the part where it is borne. A face it would leave into another of the found shapes is no way out: a part
+        // lying across two flush boxes, a millimetre of it in the one, leaves neither by their seam. False, the contact as it was, on
+        // another shape, where no face is left, and on a layer, whose face is the one the part presses the layer on (LayerFace).
+        bool WayOut(ref StaticContact c, int j, int found, in Capsule part, Double3 side)
         {
-            if (c.Object == WorldIds.Ground || !_world.Geometry(c.Object, c.Shape, out ShapeGeometry g) || g.Kind != ShapeKind.Box
-                || _spec.LayerFace && LayerBox(c, out _)) return false;
+            if (c.Object == WorldIds.Ground || !_world.Geometry(c.Object, c.Shape, out ShapeGeometry g) || g.Kind != ShapeKind.Box || LayerBox(c, out _)) return false;
             double least = double.PositiveInfinity;
             for (int k = 0; k < 6; k++)
             {
@@ -4829,13 +4829,21 @@ namespace Fpv450.Sim.Contact
                 if (!(Double3.Dot(n, side - g.Center) > h) || !RoundMember.Exit(g, part.A, part.B, n, SeamTie, out double t)) continue;
                 Double3 core = part.A + (part.B - part.A) * t;
                 double way = h - Double3.Dot(n, core - g.Center);
-                if (!(way < least)) continue;
+                if (!(way < least) || Covered(j, found, core + n * (way + 2 * SeamTolerance))) continue;
                 least = way;
                 c.Normal = n;
                 c.Point = core + n * way;
                 c.Distance = -way - part.Radius;
             }
             return least < double.PositiveInfinity;
+        }
+
+        // x lies inside another shape of this result than contact j's.
+        bool Covered(int j, int found, Double3 x)
+        {
+            for (int q = 0; q < found; q++)
+                if (q != j && _buf[q].Object != WorldIds.Ground && _world.Geometry(_buf[q].Object, _buf[q].Shape, out ShapeGeometry g) && Within(g, x) > SeamTolerance) return true;
+            return false;
         }
 
         // The core point a pair is read at (Depth).
