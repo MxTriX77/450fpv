@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using Fpv450.Sim.Contact;
+using Fpv450.Sim.Control;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.Log;
 using Fpv450.Sim.Wind;
@@ -510,6 +511,8 @@ namespace Fpv450.Sim.Tests
                 using var reader = new FlightLogReader(new MemoryStream(log));
                 LogHeader h = reader.Header;
                 h.ModelVersion = LogFormat.ModelVersion;
+                // The controller's settings made since 126 (ANGLE's), at their defaults: a flight without an accelerometer reads none.
+                h.Settings = h.Settings.Concat(LogHeader.SettingsOf(FcSettings.Default).Where(s => !h.Settings.Any(x => x.Name == s.Name))).ToArray();
                 h.Contacts.BladeRestSoil |= on;
                 ReplayResult r = FlightReplay.Run(reader, SoilScenarios.Floor("dry_crust"), h.DroneHash, null, h.Contacts.Surfaces.Hash, materialsHash: h.Contacts.MaterialsHash);
                 TestContext.Out.WriteLine($"  the switch {(on ? "on" : "as read")}: {r.Outcome}, {r.Steps} steps; {r.Message}");
