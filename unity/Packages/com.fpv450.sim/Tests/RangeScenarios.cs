@@ -21,15 +21,24 @@ namespace Fpv450.Sim.Tests
     {
         const double DegToRad = 3.141592653589793 / 180;
 
-        static MapWorld _world;
+        static readonly object Gate = new object();
+        static MapWorld _map;
+        [System.ThreadStatic] static MapWorld _world;
         static string _root;
 
         /// <summary>The repository root (above maps/test-range/placements.json).</summary>
         public static string Root => _root ?? (_root = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(
             ContactScenarios.RepositoryFile("maps/test-range/placements.json")))));
 
-        /// <summary>The test range, loaded once. A flight resets its runtime objects and adds its own (FlightCore).</summary>
-        public static MapWorld World => _world ?? (_world = MapWorld.Load(Root, "test-range"));
+        /// <summary>The test range, loaded once; each thread has its own view of it (MapWorld.View). A flight resets its world's
+        /// runtime objects and adds its own (FlightCore), so flights flown at once on several threads must not share them
+        /// (ParallelFlightTests).</summary>
+        public static MapWorld World => _world ?? (_world = Map().View());
+
+        static MapWorld Map()
+        {
+            lock (Gate) return _map ?? (_map = MapWorld.Load(Root, "test-range"));
+        }
 
         public static StartPoint Start(string id)
         {
