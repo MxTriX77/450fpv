@@ -660,10 +660,10 @@ namespace Fpv450.Sim.Tests
 
         // The same pass on the pilot's ESC: its start's 0.258 N·m (25 of 255 of the bus, Bluejay 0.19.2's since w27-pilot-flight 1.10f;
         // `w27_grinding.py`, section 1) cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor stays held: in the 0.3 s it
-        // is driven the start pays 0.11 J of the 0.57 J left, under its moment's share of the crush's (0.258 / 0.4), and the rest of the
+        // is driven the start pays 0.15 J of the 0.49 J left, under its moment's share of the crush's (0.258 / 0.4), and the rest of the
         // soil stays uncut. Lifted clear and set back turning, its first pass pays that soil: the blade's whole solid there less the share
-        // the jam's energy paid, 0.27 J of the pass's 1.62 J here, and less the share of the crush left the start paid. (Bluejay 0.21's
-        // start drove 0.040 N·m and paid 0.003 J.) A jam that cut all it reached for would meet nothing, one that cut nothing the whole
+        // the jam's energy paid, 9.0 J of the pass's 31.4 J here, and less the share of the crush left the start paid. (Bluejay 0.21's
+        // start drove 0.040 N·m and paid 0.04 J.) A jam that cut all it reached for would meet nothing, one that cut nothing the whole
         // 6.70 cm³.
         [Test]
         public void OnThePilotsEscAJammedPassStaysOwed()

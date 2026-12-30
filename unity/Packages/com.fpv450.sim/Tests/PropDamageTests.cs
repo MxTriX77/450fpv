@@ -117,7 +117,7 @@ namespace Fpv450.Sim.Tests
         // hard the stick asks, and more only in a kick: 26.6 ms after a startup of 1.54 s, so under 2 % of the 10 ms samples, and a mean
         // under 29.7 A whatever the command ((1.54 s × 25.7 A + 26.6 ms × 262 A, the bus over the winding) / 1.567 s). Bluejay 0.21's
         // start (models 127 to 139, D-183) holds it to 5 of 255, 5.1 A at most. The known-wrong, model 124's unprotected stall
-        // (PropulsionSpec.Esc null), draws d·V/R into the same motors: 94 A on average at stick 0.4, which shorts a coil in 4-5 s.
+        // (PropulsionSpec.Esc null), draws d·V/R into the same motors: 100 A on average at stick 0.4, which shorts a coil in 4-5 s.
         [Test]
         public void AStalledMotorDrawsTheLowRpmLimit()
         {
