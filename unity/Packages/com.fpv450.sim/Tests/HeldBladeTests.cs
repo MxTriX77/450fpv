@@ -12,7 +12,7 @@ using NUnit.Framework;
 namespace Fpv450.Sim.Tests
 {
     // A held blade pushes the drone no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md; the hand
-    // tools/flightbench/handcalc/w27_held_blade.py). The known-wrong (ContactSpec.FreeShaft off) is model 140's: the blade stood still on the drone.
+    // tools/flightbench/handcalc/w27_held_blade.py). The known-wrong (ContactSpec.FreeShaft off) is the model's before it: the blade stood still on the drone.
     public sealed class HeldBladeTests
     {
         const int fl = 3, Blades = 3;

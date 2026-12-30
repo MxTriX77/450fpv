@@ -112,6 +112,7 @@ Of the 116 flights hashed step by step, 65 move: every branch and three upturned
 | The ESC reads the held rotor as stopped while the face turns it | up to 111 rad/s, 1.2 V of the bus's 23 |
 | In soil the motor's push is the line's, though the soil bears less | 7–22 N where it bears 1–12, for the few ms of a grind |
 | Friction in soil is μ_k on the face's push, as the wading blade's, not held to the soil's shear strength c | up to 3 times too much, under 16 N at 20 mm |
+| A shape that leaves the disc's slab, ±4 mm along the shaft, lets the blade go, however bent | a level 30 mm branch after at most 34 mm, under 55 N of the 64 the blade takes |
 | A held rotor's other blades meet nothing | as 1.9d left it |
 | The held push does not load the shaft (`MotorShaft`) | at most 13 N·m at the hub, under the 14.7 it yields at |
 | At the blade's root the wood's crush is the only limit, nothing of the blade bending there | up to 740 N in one of 100 hard hits; the hub and the bell are what the wood meets (1.10d) |
