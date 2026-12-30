@@ -882,6 +882,14 @@ namespace Fpv450.App
                 yield return Hold(KeyboardKeys.None, 1.4f, climb);
                 Check(top - rest > 1.0, "climbed " + (top - rest).ToString("0.00") + " m on House");
                 yield return Shot("air_house");
+                // ANGLE by its key in the air, and back to acro (D-196); the replay below flies both switches.
+                yield return Hold(KeyboardKeys.AngleToggle, 0.1f);
+                yield return new WaitForSecondsRealtime(0.5f);
+                Check(_flight.Pose.Armed && _flight.Osd.Row(0).Contains(FlightOsd.AngleMode), "ANGLE on in the air over House, and the OSD reads '" + _flight.Osd.Row(0).TrimEnd() + "'");
+                yield return Shot("angle_house");
+                yield return Hold(KeyboardKeys.AngleToggle, 0.1f);
+                yield return new WaitForSecondsRealtime(0.5f);
+                Check(_flight.Pose.Armed && _flight.Osd.Row(0).Contains(FlightOsd.ArmedMode) && !_flight.Osd.Row(0).Contains(FlightOsd.AngleMode), "ANGLE off again, and the OSD reads '" + _flight.Osd.Row(0).TrimEnd() + "'");
                 host.Pause();
                 session.EndFlight(); // the pause's End flight
                 yield return Until(() => _flight.Summary != null, 30);
