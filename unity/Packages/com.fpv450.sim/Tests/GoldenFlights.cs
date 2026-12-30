@@ -3488,7 +3488,7 @@ namespace Fpv450.Sim.Tests
         /// start at 5 of 255 held to its end, three failed starts), where the file now names Bluejay 0.19.2 (EscDisarm.Bluejay019). A setup
         /// on any other firmware, or on none, is left as it is. It keeps the release one value of drone.json: every kept audit still flies
         /// the firmware its model flew (Model124Esc). With the file's value set back each golden is the line's own run before 1.10f, every
-        /// one of `fb --golden`'s 70 lines (the unit's branch on esc_disarm bluejay beside the line at 57664a94, model 138), so the start is
+        /// one of `fb --golden`'s 70 lines (the unit's branch on esc_disarm bluejay beside the line at b657f7c9, model 139, whose hashes are 138's), so the start is
         /// the whole of each move. Audited case by case over the current record, the hashes `fb --golden` prints:
         /// - powered (0x059A54E2D489C89A) and rain (0x5DA3FC002109013E) begin flying, each ESC in its run, and lose no run in their 10 s;
         ///   the tumble (0xAB0D6A6C3F80F064) and the free body fly no rotor: none moves a bit.
