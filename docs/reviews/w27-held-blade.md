@@ -76,15 +76,21 @@ Model 139 against this law, the same build with the switch off (which is model 1
 | **Masonry wall, steel pole**, flying on | 0 / 0 / 0, 30 / 0 / 0 | 1 / 0 / 0, 30 / 0 / 0 | no blade is held in either: only what follows on the ground |
 | **360 grazes:** crash, tunnel | 57, 0 | 57, 0 | |
 | jams logged in soil, on a face | 475, 1,334 | 447, 277 | one a stay |
+| ESCs: runs lost, failed starts, stopped until a disarm | 594, 470, 141 | 583, 454, 141 | |
 | the most a held blade pushed | 982 N | 128 N | |
 | **100 hard hits:** crash, tunnel | 74, 7 | 70, 7 | the tunnels are the contacts' latch |
 | jams logged in soil, on a face; blades broken | 141, 2,328; 1,271 | 88, 580; 963 | |
+| ESCs: runs lost, failed starts, stopped until a disarm | 563, 157, 1 | 514, 194, 3 | |
 | the most a held blade pushed | 2,929 N | 739 N | timber against a blade's root (section 6) |
 | **A prop dug 20 mm into a soil**, its hub drawn on at 3 m/s: N·s a dig, dirt track / dry crust / meadow sod / tilled / crater spoil | 0.80 / 0.69 / 0.38 / 0.14 / 0.06 | 0.07 / 0.08 / 0.04 / 0.01 / 0.01 | no spin-up push on an unbent face; the blade goes out of the soil with it |
 | the most it pushed there | 41–59 N | 6–19 N | |
 | `fb --damage 40`, `--blade-break` | | the same verdicts; the same bits | |
 | `fb --grind`, `--grind tip-in` | | the same counts in every cell; 2 fed runs move, by 0.1 A | a fed prop wades |
 | `fb --golden` | | the same bits | no golden holds a blade |
+
+The jam logging alone moves nothing but the log: with this law and model 139's logging the 460 flights keep every crash, tunnel, break, held step and ESC count, and log 1,319 and 2,046 jams on a face for 277 and 580.
+
+Three tests leave `known-red.txt`, each red again with only the switch off: the two of the window frame the drone lodges in (14,295 steps for 3,616; a strike on timber threw it off) and `SweepTests`' frame parts on E01's drops (none of 36 fails for one).
 
 Of the 116 flights hashed step by step, 65 move: every branch and three upturned drones, most hits, 5 of 8 grinds, no fed prop, no tipped landing.
 
