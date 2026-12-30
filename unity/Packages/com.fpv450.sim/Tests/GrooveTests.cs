@@ -658,10 +658,13 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // The same pass on the pilot's ESC: its start's 0.040 N·m cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor
-        // stays held and the soil it did not reach stays uncut. Lifted clear and set back turning, its first pass pays that soil: the
-        // blade's whole solid there less the share the jam's energy paid, 0.27 J of the pass's 1.62 J here (and the start's 0.003 J). A
-        // jam that cut all it reached for would meet nothing, one that cut nothing the whole 6.70 cm³.
+        // The same pass on the pilot's ESC: its start's 0.258 N·m (25 of 255 of the bus, Bluejay 0.19.2's since w27-pilot-flight 1.10f;
+        // `w27_grinding.py`, section 1) cannot pay the crush left (0.4 N·m over the blade's arc), so the rotor stays held: in the 0.3 s it
+        // is driven the start pays 0.15 J of the 0.49 J left, under its moment's share of the crush's (0.258 / 0.4), and the rest of the
+        // soil stays uncut. Lifted clear and set back turning, its first pass pays that soil: the blade's whole solid there less the share
+        // the jam's energy paid, 9.0 J of the pass's 31.4 J here, and less the share of the crush left the start paid. (Bluejay 0.21's
+        // start drove 0.040 N·m and paid 0.04 J.) A jam that cut all it reached for would meet nothing, one that cut nothing the whole
+        // 6.70 cm³.
         [Test]
         public void OnThePilotsEscAJammedPassStaysOwed()
         {
@@ -686,9 +689,10 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(jam.Jammed, Is.True, "the first pass stops the rotor");
                 c.That(jam.Volume * 1e6, Is.EqualTo(First).Within(5).Percent, "reaching for the blade's whole solid, cm³");
-                c.That(paid, Is.LessThan(0.2 * left), "the start cannot pay the crush left, J");
+                c.That(paid, Is.LessThan(0.258 / 0.4 * left), "the start cannot pay the crush left: under its moment's share of the crush's, J");
                 c.That(held, Is.LessThan(1), "the rotor stays held, rad/s");
-                c.That(back.Volume, Is.EqualTo((1 - jam.Used / jam.Work) * (1 - paid / left) * jam.Volume).Within(3).Percent, "set back turning it pays the soil the jam left, the share of it neither its energy nor the start paid, m³");
+                c.That(back.Volume, Is.EqualTo((1 - jam.Used / jam.Work) * (1 - paid / left) * jam.Volume).Within(3).Percent,
+                    "set back turning it pays the soil the jam left: the share neither its energy nor the start's paid, m³");
             });
         }
 

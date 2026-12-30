@@ -1412,13 +1412,23 @@ namespace Fpv450.Sim.Log
         ///    soil holds is one RotorJammed until it has run again, a blade's interval over the rest speed. Logged as ContactSpec.BladeEntry and GrooveEnds, the contacts entry's last fields (no new entry, no format change); a log without them flew
         ///    without them, and both false fly model 138 bit for bit. A flight steps as it did until a rotor under 4,000 rpm meets a face or comes to
         ///    rest in one, any rotor is stopped on a hard face, or its tip goes less than a cell (2.5 mm) into soil or its carve stops short of a break.
-        /// 141: a held blade pushes no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md).
+        /// 140: the ESC flies Bluejay's start from before 0.21 (w27-pilot-flight 1.10f, D-195, docs/reviews/w27-upturned.md, on
+        ///    139). drone.json's esc_disarm names Bluejay 0.19.2 (EscDisarm.Bluejay019; 0.17.0 to 0.19.2 are alike in all the sim
+        ///    flies): a start at no more than 25 of 255 where 0.21 has 5; both limits lifted as the startup's 24 commutations end, so the two
+        ///    to run 2 are driven at the command, and the initial run after them held by its limit by speed alone, 9 x (127 div
+        ///    Comm_Period4x_H) and never under 25; 0.101 s of power off before a start; each failed start in a row adds 40 of 2,047 to the next
+        ///    one's command, and four stop the ESC (0.21: three). So a free rotor turns its idle 0.296 s after the arm (0.763 s), a lost one is
+        ///    back in its run in about 0.3 s, and a held one draws 25.7 A, and its command's current for 26.6 ms of each try (5.1 A). The run,
+        ///    its register and its loss are 0.21's. No record changes; the two new values (EscFirmware.StartLifted, StallBoost) are in the
+        ///    header's entry 61, written only for a firmware that has either, and esc_disarm bluejay flies 139 bit for bit. A flight that
+        ///    neither arms from rest nor loses a run steps as 139 did.
+        /// 141: a held blade pushes no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md, on 140).
         ///    A blade that stands in the wood or the soil that stopped its rotor was held still on the drone, and stopped the drone's own mass: up to
         ///    1,200 N through a rotor free to turn. Now the blade keeps its place in the face and the rotor turns with it as the drone goes by
         ///    (PropStrikes.Gripped): along the blade's motion the drone gets the motor's push and what turned the rotor, along the shaft the blade's
         ///    spring up to its strength or the face's, along the span their friction, and no moment about the shaft. A rotor any face
         ///    stops is one RotorJammed until it has run again. No record changes; the switch is in the header's entry 62, a log without it
-        ///    flew without it, and ContactSpec.FreeShaft false flies the model before it bit for bit. A flight steps as it did until a carve in
+        ///    flew without it, and ContactSpec.FreeShaft false flies 140 bit for bit. A flight steps as it did until a carve in
         ///    wood or soil stops a rotor.
         /// </summary>
         public const int ModelVersion = 141;

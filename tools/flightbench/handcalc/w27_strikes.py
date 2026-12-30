@@ -743,8 +743,11 @@ def run_limit(h, num=255, slope=9, beg=5):
     return 255 if h == 0 else max(beg, min(255, slope * (num // h)))
 
 
+# lift: the startup's end sets Pwm_Limit and Pwm_Limit_By_Rpm to 255 (Bluejay 0.17.0 to 0.19.2, startup_phase_done, 0.19.2's
+# Bluejay.asm 4471-4476), so two commutations run at the command until run 2 sets the limit by speed, and no Pwm_Limit holds the initial run
 FAMILIES = {"Bluejay 0.21": dict(beg=5, init=(127, 9), ramp=0, shift=2, arm=0.100),
-            "BLHeli_S 16.7": dict(beg=25, init=(255, 5), ramp=16, shift=1, arm=0.105)}
+            "BLHeli_S 16.7": dict(beg=25, init=(255, 5), ramp=16, shift=1, arm=0.105),
+            "Bluejay 0.19": dict(beg=25, init=(127, 9), ramp=0, shift=2, arm=0.101, lift=True)}
 
 
 def fly(command, to_rpm, bus, family=None, w0=0.0, phase=0.0, run=0, early=None, trace=None):
@@ -762,7 +765,7 @@ def fly(command, to_rpm, bus, family=None, w0=0.0, phase=0.0, run=0, early=None,
     limit, since, done, first = (run_limit(reg >> 8) if w0 else f["beg"]), (phase * sector / w0 if w0 else 0.0), None, None
     last, scan = 0, reg                       # the startup's commutation before, ticks; the register the scan's delay comes from
     while t < 5 and w * RPM < to_rpm:
-        ramp = f["beg"] + f["ramp"] * max(0, (n - 24) // 6) if n < 90 else 255
+        ramp = f["beg"] + f["ramp"] * max(0, (n - 24) // 6) if n < 90 and not (f.get("lift") and n >= 24) else 255
         d = min(command, min(limit, ramp) / 255)
         amps = (d * e - KT * w) / R_MOTOR
         amps = (d * (e - r * d * max(amps, 0)) - KT * w) / R_MOTOR
@@ -780,6 +783,8 @@ def fly(command, to_rpm, bus, family=None, w0=0.0, phase=0.0, run=0, early=None,
             limit = run_limit(reg >> 8, *(f["init"] if n <= 90 else (255, 9)), f["beg"])
             if n == 92 and first is not None:
                 first = (first, limit)
+        elif n == 24 and f.get("lift"):
+            limit = 255
         took = int((since - over) / tick)
         if early is not None and n > 26:          # the scan's delay is the startup's own to the 26th (the timers are one wait ahead)
             early.append(("initial" if n <= 90 else "run", n, took / (scan / 4)))

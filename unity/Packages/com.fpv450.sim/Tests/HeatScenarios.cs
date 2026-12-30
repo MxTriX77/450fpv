@@ -557,12 +557,13 @@ namespace Fpv450.Sim.Tests
 
         // ---- Upside down on the ground with throttle, the motors fail one after another --------------------------------------------
 
-        /// <summary>The pilot's case at one throttle (D-083, D-186). StoppedAt: when each motor's ESC stopped it for good (EscLost,
-        /// Stopped), s; StopWinding its windings' temperature then, °C; Tries and RunsLost its failed starts and lost runs logged.</summary>
+        /// <summary>The pilot's case at one throttle (D-083, D-186, D-195). StoppedAt: when each motor's ESC stopped it for good (EscLost,
+        /// Stopped), s; StopWinding its windings' temperature then, °C; Tries and RunsLost its failed starts and lost runs logged;
+        /// OutOfRun, the seconds of the throttle its ESC was out of its run (the step trace's EscMode: in a pause, a start, or stopped).</summary>
         public struct Upturned
         {
-            public double Throttle, Seconds;
-            public double[] FailAt, ShortAt, PackedAt, Amps, PeakWinding, Dirt, ShortestTip, StoppedAt, StopWinding;
+            public double Throttle, Seconds, Tip;
+            public double[] FailAt, ShortAt, PackedAt, Amps, PeakWinding, Dirt, ShortestTip, StoppedAt, StopWinding, OutOfRun, LostAt;
             public int[] Passes, InSoil, Bound, Tries, RunsLost;
             public string Resting;
             public int Tunnels;
@@ -571,10 +572,10 @@ namespace Fpv450.Sim.Tests
             public string Describe()
             {
                 var s = new System.Text.StringBuilder($"throttle {Throttle:F2} for {Seconds:F0} s, {(Crashed ? "its rotors turning as a crash leaves them" : "armed from rest")}, "
-                    + $"airmode {(Airmode ? "on" : "off")}, {(PitchTip ? "pitched (model 70's start)" : "rolled")} {TipDegrees}°, resting on{Resting}:");
+                    + $"airmode {(Airmode ? "on" : "off")}, {(PitchTip ? "pitched (model 70's start)" : "rolled")} {Tip}°, resting on{Resting}:");
                 for (int c = 0; c < 4; c++)
                     s.Append($"\n      {Ids[c]}: fails at {At(FailAt[c])} (shorted {At(ShortAt[c])}), its ESC stops it at {At(StoppedAt[c])}"
-                        + (double.IsNaN(StoppedAt[c]) ? "" : $" at {StopWinding[c]:F0} °C") + $" ({RunsLost[c]} runs lost, {Tries[c]} starts failed), {Amps[c]:F1} A mean, the windings' peak {PeakWinding[c]:F0} °C, "
+                        + (double.IsNaN(StoppedAt[c]) ? "" : $" at {StopWinding[c]:F0} °C") + $" ({RunsLost[c]} runs lost, {Tries[c]} starts failed, {OutOfRun[c]:F2} s out of its run), {Amps[c]:F1} A mean, the windings' peak {PeakWinding[c]:F0} °C, "
                         + $"{Passes[c]} blade passes ({InSoil[c]} in the soil), the shortest blade {ShortestTip[c] * 127:F1} mm, dirt {Dirt[c] * 1e6:F0} mg (packed {At(PackedAt[c])}), {Bound[c]} binds");
                 s.Append($"\n      {Tunnels} tunnels");
                 return s.ToString();
@@ -634,17 +635,17 @@ namespace Fpv450.Sim.Tests
         /// below is in HeatTests: a fixed timer).
         /// </summary>
         public static Upturned Upside(DroneSpec spec, double throttle, bool heat = true, double seconds = 30, ulong seed = 0x450F, bool? airmode = null,
-            bool pitchTip = false, bool crashed = true, Action<FlightSetup> edit = null)
+            bool pitchTip = false, bool crashed = true, Action<FlightSetup> edit = null, double tip = TipDegrees)
         {
-            FlightSetup setup = UpsideSetup(spec, heat, seed, airmode, pitchTip, crashed ? throttle : double.NaN);
+            FlightSetup setup = UpsideSetup(spec, heat, seed, airmode, pitchTip, crashed ? throttle : double.NaN, tip);
             edit?.Invoke(setup);
             var core = new FlightCore(setup);
             var r = new Upturned
             {
                 Airmode = core.Settings.airmode, PitchTip = pitchTip, Crashed = crashed,
-                Throttle = throttle, Seconds = seconds, FailAt = Nan(), ShortAt = Nan(), PackedAt = Nan(), Amps = new double[4], PeakWinding = new double[4],
+                Throttle = throttle, Seconds = seconds, Tip = tip, FailAt = Nan(), ShortAt = Nan(), PackedAt = Nan(), Amps = new double[4], PeakWinding = new double[4],
                 Dirt = new double[4], ShortestTip = new double[4], Passes = new int[4], InSoil = new int[4], Bound = new int[4],
-                StoppedAt = Nan(), StopWinding = Nan(), Tries = new int[4], RunsLost = new int[4],
+                StoppedAt = Nan(), LostAt = Nan(), StopWinding = Nan(), Tries = new int[4], RunsLost = new int[4], OutOfRun = new double[4],
             };
             int settle = crashed ? 0 : 2000;
             int steps = settle + (int)(seconds * 1000);
@@ -660,7 +661,11 @@ namespace Fpv450.Sim.Tests
                     int c = e.Index & 0xF, band = e.Index >> 4;
                     if (e.Kind == EventKind.EscLost && c < 4)
                     {
-                        if (band == (int)EscLoss.Run) r.RunsLost[c]++;
+                        if (band == (int)EscLoss.Run)
+                        {
+                            r.RunsLost[c]++;
+                            if (double.IsNaN(r.StoppedAt[c])) r.LostAt[c] = t; // the last before its ESC gives it up
+                        }
                         if (band == (int)EscLoss.Start) r.Tries[c]++;
                         if (band == (int)EscLoss.Stopped && double.IsNaN(r.StoppedAt[c]))
                         {
@@ -685,6 +690,7 @@ namespace Fpv450.Sim.Tests
                 for (int c = 0; c < 4; c++)
                 {
                     r.Amps[c] += Math.Sqrt(core.Propulsion.CurrentSquared(c) / FlightCore.Dt) / (steps - settle);
+                    if ((EscMode)(core.Trace.EscMode >> (8 * c) & 15) != EscMode.Run) r.OutOfRun[c] += FlightCore.Dt;
                     if (core.Contacts.Health != null) r.PeakWinding[c] = Math.Max(r.PeakWinding[c], core.Contacts.Health.WindingTemperature(c));
                 }
                 if (k == (crashed ? 2000 : settle)) // what it lies on: at the throttle from rest, 2 s on from a crash

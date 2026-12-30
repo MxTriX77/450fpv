@@ -920,7 +920,9 @@ namespace Fpv450.Sim.Tests
         // One jam a stay (QA's second review). The soil stops a driven rotor's blade in it every millisecond, and its motor lifts it back over the rest speed
         // in the next: it creeps on through the soil at some 10 to 20 rad/s, stopped time and again, and it is one jam until it has run, a
         // blade's interval turned without falling under the rest speed. Sixteen grazes along the wall at 4 m/s, some of whose drones end on the
-        // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself.
+        // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself. One that has run since the soil held
+        // it is free again, whatever stops it next: on Bluejay 0.19.2's start (1.10f) seed 45's rl runs, is stopped blow by blow on a hard face,
+        // each blow its own jam, and then by the soil less than an interval on, which is a new stay.
         [Test]
         public void ADrivenRotorTheSoilHoldsIsJammedOnce()
         {
@@ -933,22 +935,27 @@ namespace Fpv450.Sim.Tests
                 var held = new bool[4];
                 StrikeScenarios.Graze(spec, 4, 0.003, 0.3, 6, seed, true, StrikeScenarios.Airframe(spec), (_, core) => core.Strikes.Record = passes, (core, _) =>
                 {
+                    var was = (bool[])held.Clone();
                     for (int i = 0; i < core.Events.Count; i++)
                     {
                         FlightEvent e = core.Events[i];
                         if (e.Kind != EventKind.RotorJammed || e.Surface == WorldIds.NoSurface) continue;
                         jams++;
-                        if (held[e.Index] && turned[e.Index] < 2 * Math.PI / Blades * 0.98) early++;
+                        if (held[e.Index]) early++;
                         held[e.Index] = true;
                     }
                     foreach (PropStrikes.PassRecord r in passes.Where(r => r.Wade && r.Jammed))
                     {
                         stops++;
-                        if (held[r.Corner] && turned[r.Corner] < 2 * Math.PI / Blades * 0.98) again++;
+                        if (was[r.Corner]) again++;
                         held[r.Corner] = true;
                     }
                     passes.Clear();
-                    for (int c = 0; c < 4; c++) turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
+                    for (int c = 0; c < 4; c++)
+                    {
+                        turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
+                        if (turned[c] >= 2 * Math.PI / Blades * 0.98) held[c] = false;
+                    }
                 });
             }
             TestContext.Out.WriteLine($"the soil stopped a wading rotor in {stops} steps, {again} of them one that had not run since it was stopped; {jams} jams logged in soil, {early} of such a rotor");
@@ -1249,8 +1256,10 @@ namespace Fpv450.Sim.Tests
 
         // Logs of models 138 to 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, 137's,
         // without the blade sheet's entry (60), its angles off, 136's, without the shaft's (59), the shaft's too, and 135's, without the wall's (53),
-        // the wall's two as well. They are this build's own, the number set back and those bytes cut: 138's is that model's own to the byte
-        // (the line's pin), the older three have their models' own length, with the measured blade's numbers where theirs had model 126's.
+        // the wall's two as well. They are this build's own, the number set back and those bytes and the ESC's start entry (61, model 140's) cut:
+        // each has its model's own length, and 138's is that model's own to the byte but for the four entries the ESC's start rewrote since (the
+        // drone's hash, the propulsion, the internals and the firmware: 4, 10, 26 and 49), by the digest model 139's build reads of the rest. The
+        // older three have the measured blade's numbers where theirs had model 126's.
         [TestCase(138, 96606)]
         [TestCase(137, 96583)]
         [TestCase(136, 96575)]
@@ -1261,11 +1270,13 @@ namespace Fpv450.Sim.Tests
             header.ModelVersion = model;
             byte[] now = header.Encode();
             var old = new List<byte>(now.Take(LogHeader.PrologueSize));
+            ulong rest = 0xCBF29CE484222325UL;
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
                 int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
-                if (tag != 62 && (tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137))
+                if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137) && tag != 61 && tag != 62)
                 {
+                    if (tag != 4 && tag != 10 && tag != 26 && tag != 49) rest = GoldenFlights.Fnv(rest, now, at + 6, at + 6 + kept);
                     old.AddRange(BitConverter.GetBytes((ushort)tag));
                     old.AddRange(BitConverter.GetBytes((uint)kept));
                     old.AddRange(now.Skip(at + 6).Take(kept));
@@ -1275,7 +1286,7 @@ namespace Fpv450.Sim.Tests
             byte[] bytes = old.ToArray();
             BitConverter.GetBytes((uint)(bytes.Length - LogHeader.PrologueSize)).CopyTo(bytes, 12);
             Assert.That(bytes.Length, Is.EqualTo(length), "the model's own length");
-            if (model == 138) Assert.That(GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length), Is.EqualTo(0x8F6C02FE11B40BD0UL), "model 138's own header, by its pin");
+            if (model == 138) Assert.That(rest, Is.EqualTo(0x314B304C93713F87UL), "model 138's own header, but for the ESC's four entries");
             LogHeader read = LogHeader.Read(new MemoryStream(bytes));
             Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
             Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow, read.Flapping.SheetAngles),

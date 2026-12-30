@@ -295,6 +295,7 @@ namespace Fpv450.Sim.Log
             "StartLimit", "RunSlope", "InitialNumerator", "InitialSlope", "StartRamp", "StartupCommutations", "InitialCommutations",
             "StartupTimeout", "InitialTimeout", "RunTimeout", "MinimumErpm", "FailedStarts", "CountsLostRuns", "RestartPause", "ArmPause",
             "PeriodRegister", "ScanShare", "TimeoutStep", "TimeoutLongest", "StartupShift", "StopClear", // in TagEscTiming (1.9e)
+            "StartLifted", "StallBoost", // in TagEscStart (1.10f)
         };
 
         /// <summary>The props' blades as elements' fields the header records (format 23, p7f-damage 1.2), checked against
@@ -541,6 +542,8 @@ namespace Fpv450.Sim.Log
 
         // w27-pilot-flight 1.9e: the ESCs' clock (EscFirmware's PeriodRegister and its values) and the magnets' clocking's bound.
         const ushort TagEscTiming = 54;
+        // w27-pilot-flight 1.10f: what a firmware's start does past the two entries above (EscFirmware's StartLifted and StallBoost).
+        const ushort TagEscStart = 61;
 
         public Double3 StartPosition, StartVelocity, StartBodyRate;
         public Quat StartAttitude = Quat.Identity;
@@ -1927,6 +1930,15 @@ namespace Fpv450.Sim.Log
                     }
                     e.Write(Asymmetry == null ? 0 : Asymmetry.PoleClockingBound);
                 });
+            // A start that lifts its limit at the startup's end, or adds to the command after a failed one, since w27-pilot-flight 1.10f (no
+            // format change), an entry of its own written only for a firmware that does either (Bluejay 0.19.2). A log without it flew a
+            // firmware that does neither.
+            if (Propulsion?.Esc != null && (Propulsion.Esc.StartLifted || Propulsion.Esc.StallBoost != 0))
+                Entry(w, TagEscStart, e =>
+                {
+                    e.Write(Propulsion.Esc.StartLifted);
+                    e.Write(Propulsion.Esc.StallBoost);
+                });
             // The parts' stems' cache holds every stem its parts can meet since r2-step-speed 2.56 (model 134), an entry of its own (no
             // format change). A log without it flew model 133's cache.
             Entry(w, TagStemsHeld, e =>
@@ -2305,6 +2317,13 @@ namespace Fpv450.Sim.Log
                         double clocking = r.ReadDouble();
                         if (Asymmetry != null) Asymmetry.PoleClockingBound = clocking;
                         break;
+                    case TagEscStart:
+                    {
+                        EscFirmware f = Propulsion?.Esc ?? throw new FlightLogException("the header's ESC start entry comes without its ESC entry");
+                        f.StartLifted = r.ReadBoolean();
+                        f.StallBoost = r.ReadInt32();
+                        break;
+                    }
                     case TagLayerFace:
                         sawLayerFace = true;
                         if (r.ReadBoolean())

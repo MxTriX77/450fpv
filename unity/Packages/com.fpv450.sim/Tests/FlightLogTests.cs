@@ -693,9 +693,9 @@ namespace Fpv450.Sim.Tests
         }
 
         // w27-pilot-flight 1.9e's "old logs still read": a format-77 log (each record its first 3920 bytes, before the ESCs' clocks; a flight on
-        // model 127's ESC, EscFirmware.PeriodRegister off, as every format-77 flight was, with no clocking drawn) reads whole and replays bit
-        // for bit, though its header has no entry 54: without it the register is off. A log of this format flown on the clock replays too, and
-        // read without it would not.
+        // model 127's ESC, Bluejay 0.21 with EscFirmware.PeriodRegister off, as every format-77 flight was, with no clocking drawn) reads whole
+        // and replays bit for bit, though its header has no entry 54: without it the register is off. Nor has it 1.10f's entry 61: without that
+        // the start is held to its end. A log of this format flown on the clock replays too, and read without it would not.
         [Test]
         public void AFormat77LogStillReads()
         {
@@ -708,6 +708,7 @@ namespace Fpv450.Sim.Tests
                     setup.Mass = spec.BuildMass(spec.Nominal);
                     setup.Aero = spec.BuildAero();
                     setup.Propulsion = spec.BuildPropulsion();
+                    GoldenFlights.WithBluejay021(setup);
                     setup.Propulsion.Esc.PeriodRegister = register;
                 });
                 headerLength = (int)header.Length;
@@ -731,6 +732,7 @@ namespace Fpv450.Sim.Tests
             Assert.That(s.Complete, s.CutReason);
             Assert.That((s.Steps, s.End.Steps), Is.EqualTo((2000L, 2000L)));
             Assert.That(s.Header.Propulsion.Esc.PeriodRegister, Is.False, "no entry 54: model 127's ESC");
+            Assert.That(s.Header.Propulsion.Esc.StartLifted, Is.False, "nor 61: Bluejay 0.21's start");
             ReplayResult r = FlightReplay.Run(new MemoryStream(format77), OpenWorld, spec.ContentHash);
             Assert.That((r.Outcome, r.Steps), Is.EqualTo((ReplayOutcome.Match, 2000L)), r.Message);
 
@@ -742,8 +744,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // w27-pilot-flight 1.6d's "old logs still read": a format-78 log (each record its first 3936 bytes, before the rotors' grooves, and
-        // no groove entry in its header; a flight without the groove, as every format-78 flight was) reads whole and replays bit for
-        // bit, its header saying that no groove was kept.
+        // no groove entry in its header; a flight without the groove on Bluejay 0.21, as every format-78 flight was) reads whole and replays
+        // bit for bit, its header saying that no groove was kept.
         [Test]
         public void AFormat78LogStillReads()
         {
@@ -756,6 +758,7 @@ namespace Fpv450.Sim.Tests
                 setup.Mass = spec.BuildMass(spec.Nominal);
                 setup.Aero = spec.BuildAero();
                 setup.Propulsion = spec.BuildPropulsion();
+                GoldenFlights.WithBluejay021(setup);
                 setup.Contacts = spec.BuildContacts(spec.Nominal, materials, hash, surfaces);
                 setup.Contacts.Groove = false;
             });
@@ -807,11 +810,15 @@ namespace Fpv450.Sim.Tests
         public void TheHeaderCarriesTheEscsFirmware()
         {
             DroneSpec spec = RepositoryDrone.Spec();
-            foreach (EscDisarm family in new[] { EscDisarm.Bluejay, EscDisarm.BlheliS })
+            foreach (EscDisarm family in new[] { EscDisarm.Bluejay, EscDisarm.BlheliS, EscDisarm.Bluejay019 })
             {
                 FlightSetup setup = Setup(spec);
                 setup.Propulsion.Esc = EscFirmware.Of(family);
-                LogHeader back = LogHeader.Read(new MemoryStream(Header(setup, new FlightCore(setup), spec).Encode()));
+                byte[] head = Header(setup, new FlightCore(setup), spec).Encode();
+                // 1.10f's entry 61 (a start that lifts its limit, a boost after a failed one) is written only for a firmware that has either.
+                if (family == EscDisarm.Bluejay019) Assert.That(WithoutEntry(head, 61).Length, Is.LessThan(head.Length), "Bluejay 0.19.2's start entry");
+                else Assert.Throws<ArgumentException>(() => WithoutEntry(head, 61), family + " writes no start entry");
+                LogHeader back = LogHeader.Read(new MemoryStream(head));
                 Assert.That(back.Unknown, Is.Empty);
                 Assert.That(back.Propulsion.Esc, Is.Not.Null.And.Not.SameAs(setup.Propulsion.Esc), family.ToString());
                 foreach (string f in LogHeader.EscFieldsLogged)
