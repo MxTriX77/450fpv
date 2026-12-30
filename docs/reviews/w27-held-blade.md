@@ -106,6 +106,7 @@ Of the 116 flights hashed step by step, 69 move: 51 of 60 strikes, 12 of 12 hits
 
 - **Under the timber floor** (`FloorTests`) the props no longer break as they jam. By hand they cannot: the motor presses with 22 N and the drone's press bends them a millimetre or two. The stalled motor gives instead, a coil shorted 1.1–1.8 s after its jam (a motor stalled at full throttle alone on the packs takes 0.77 s, `HeatTests`). Restated so, with the known-wrong's broken blades beside it.
 - **`PropsThatTouchSoilBogDown` and `...TheGround...`:** the fling is asked to dominate only above √(p/ρ), where it does. A rotor let go by its grind comes back slower.
+- **`HeatTests`' tipped lie:** its known-wrong of three old laws flies the old held blade too. With it 4 motors fail at 0.60 inside 30 s, on this law none. The other, Bluejay 0.21, stands as it was: a motor fails in 2 of the 24 flights, 4 with the switch off.
 - **`ASlowBladeStoppedInTimberGoesOnFromWhereItStands`:** it may go back by the hub's own way, 0.004 rad a step.
 
 ## 6. Assumptions, and what is not built
