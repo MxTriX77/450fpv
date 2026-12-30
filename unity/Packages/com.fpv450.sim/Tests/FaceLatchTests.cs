@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Fpv450.Sim.Contact;
 using Fpv450.Sim.Flight;
 using Fpv450.Sim.World;
@@ -936,6 +937,31 @@ namespace Fpv450.Sim.Tests
                 Assert.That((core.Contacts.Spec.FaceLatch, core.Contacts.Spec.ExitDepth), Is.EqualTo((true, way)), way ? "the drone's, the second switch set" : "the drone's, as it flies");
                 foreach (ContactModel piece in pieces) Assert.That((piece.Spec.FaceLatch, piece.Spec.ExitDepth), Is.EqualTo((false, false)), "a piece's");
             }
+        }
+
+        // A log of model 141 read by this build: the same header with the number set back and the contacts entry's last two bytes cut. It is that
+        // model's own to the byte (its pin, golden powered), and reads both switches off.
+        [Test]
+        public void AModel141HeaderReadsBothOff()
+        {
+            Log.LogHeader header = LogHeaderPinTests.Header("golden powered");
+            header.ModelVersion = 141;
+            byte[] now = header.Encode();
+            var old = new List<byte>(now.Take(Log.LogHeader.PrologueSize));
+            for (int at = Log.LogHeader.PrologueSize; at < now.Length;)
+            {
+                int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
+                old.AddRange(BitConverter.GetBytes((ushort)tag));
+                old.AddRange(BitConverter.GetBytes((uint)kept));
+                old.AddRange(now.Skip(at + 6).Take(kept));
+                at += 6 + size;
+            }
+            byte[] bytes = old.ToArray();
+            BitConverter.GetBytes((uint)(bytes.Length - Log.LogHeader.PrologueSize)).CopyTo(bytes, 12);
+            Assert.That((bytes.Length, GoldenFlights.Fnv(0xCBF29CE484222325UL, bytes, 0, bytes.Length)), Is.EqualTo((96627, 0x6EF5ADFE30AD897CUL)), "model 141's own header, by its pin");
+            Log.LogHeader read = Log.LogHeader.Read(new System.IO.MemoryStream(bytes));
+            Assert.That((read.ModelVersion, read.Contacts.GrooveEnds, read.Contacts.FaceLatch, read.Contacts.ExitDepth), Is.EqualTo((141, true, false, false)));
+            Assert.That(read.Unknown, Is.Empty);
         }
 
         // The header's contacts entry carries the two switches, last.
