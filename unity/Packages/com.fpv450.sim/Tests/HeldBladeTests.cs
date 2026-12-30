@@ -303,9 +303,17 @@ namespace Fpv450.Sim.Tests
             Assert.That(b.Rig.Now.RotorSpeed[fl], Is.EqualTo(Math.Max(0, b.Turned)).Within(1).Percent);
         }
 
+        // surfaces.json's soils without their stones: the blade's own push alone.
+        static SurfaceTable Stoneless()
+        {
+            SurfaceTable table = SoilScenarios.Table().Clone();
+            for (int i = 0; i < table.Surfaces.Length; i++) table.Surfaces[i].Dry.StoneFraction = 0;
+            return table;
+        }
+
         // In soil the soil itself is the weaker: fl's rotor, upright, 20 mm deep, is stopped at 450 rad/s and its hub drawn along the face at 3 m/s and lifted across it at 0.5.
         // The push along the blade's motion is at most the motor's and p·h·L, the one along its shaft at most p·b·L (0.6 to 27 N by hand, 40 on the track), and
-        // the friction of both, and the energy line holds.
+        // the one along its span at most the soil's shear strength c on what presses it, (b + h)·L, and the bent blade's lean.
         [TestCase("dry_crust", 20000)]
         [TestCase("dirt_track", 30000)]
         [TestCase("meadow_sod", 6000)]
@@ -314,8 +322,7 @@ namespace Fpv450.Sim.Tests
         public void InSoilItPushesNoHarderThanTheSoilBears(string surface, double cohesion)
         {
             var side = new Quat(0, 0, Math.Sqrt(0.5), Math.Sqrt(0.5)); // body up along world −x: the disc upright
-            SurfaceTable table = SoilScenarios.Table().Clone();
-            for (int i = 0; i < table.Surfaces.Length; i++) table.Surfaces[i].Dry.StoneFraction = 0;
+            SurfaceTable table = Stoneless();
             double p = cohesion * PropStrikes.BearingFactor;
             int seen = 0;
             Clauses.All(c =>
@@ -329,7 +336,7 @@ namespace Fpv450.Sim.Tests
                     rig.Now.RotorSpeed[fl] = 450;
                     rig.Now.RotorAngle[fl] = 2 * Math.PI / Blades * n / 6;
                     Double3 shaft = side.Rotate(Up), v = new Double3(0, 0, 3) + shaft * 0.5;
-                    double worst = 0, across = 0;
+                    double worst = 0, across = 0, slide = 0;
                     for (int k = 1; k <= 40; k++)
                     {
                         rig.Core.Strikes.Record.Clear();
@@ -342,15 +349,48 @@ namespace Fpv450.Sim.Tests
                             double along = Math.Abs(Double3.Dot(r.Impulse, r.Motion)) / FlightCore.Dt, motor = r.Inertia * r.SpeedBefore / a / FlightCore.Dt, up = Math.Abs(Double3.Dot(r.Impulse, shaft)) / FlightCore.Dt;
                             worst = Math.Max(worst, along - Math.Max(motor, 1.05 * p * front * span));
                             across = Math.Max(across, up - 1.05 * p * plan * span);
+                            slide = Math.Max(slide, Math.Abs(Double3.Dot(r.Impulse, (r.Point - hub) * (1 / a))) / FlightCore.Dt - 1.05 * cohesion * (plan + front) * span - up * up * a / Flap);
                             seen++;
                         }
                     }
                     c.That(worst, Is.LessThan(0.01), $"{surface}, phase {n}: N along the motion past the motor's push and what the soil bears");
                     c.That(across, Is.LessThan(0.01), $"{surface}, phase {n}: N along the shaft past what the soil bears");
+                    c.That(slide, Is.LessThan(0.01), $"{surface}, phase {n}: N along the span past the soil's shear strength and the blade's lean");
                 }
             });
             TestContext.Out.WriteLine($"{surface}: {seen} held steps");
             Assert.That(seen, Is.GreaterThan(5), "the premise: a blade held in it");
+        }
+
+        // Pressed flat into soil the blade lies in it from its root out and is loaded all along: its load's middle, 70 mm out, bends the root. The upturned drone's fl, stopped at 450 rad/s on
+        // dry crust, is pressed down at 1 m/s: its blade breaks at its flatwise strength there, 189 N by hand, before the soil yields under it. Judged only inboard of
+        // where the soil begins, it never broke.
+        [Test]
+        public void PressedFlatIntoSoilItBreaksAtItsRoot()
+        {
+            var over = new Quat(1, 0, 0, 0);
+            FlightSetup setup = StrikeScenarios.Setup(Spec, StrikeScenarios.RimInto(Spec, over, fl, default, Up, 0.002, 0), over, null, 1, true, SoilScenarios.Floor("dry_crust"), Stoneless());
+            setup.Contacts.SoilCohesionSigma = 0;
+            var rig = new StrikeScenarios.Rig(setup, 0);
+            rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+            PropStrikes.PassRecord last = default;
+            double y = 0;
+            bool broke = false;
+            for (int k = 0; k < 120 && !broke; k++)
+            {
+                bool held = last.Grind || last.Jammed;
+                if (!held) rig.Now.RotorSpeed[fl] = 450;
+                y -= held ? FlightCore.Dt : 0;
+                rig.Core.Strikes.Record.Clear();
+                rig.Step(setup.StartPosition + Up * y, held ? Up * -1 : default);
+                foreach (PropStrikes.PassRecord r in rig.Core.Strikes.Record.Where(r => r.Corner == fl && r.Jammed | r.Grind)) last = r;
+                broke = last.Mode == StrikeMode.Break;
+            }
+            double a = (last.Point - (rig.Now.Position + over.Rotate(Spec.Motors[fl].Position))).Length(), hand = Strength(a) * rig.Core.Strikes.Strength(fl, last.Blade);
+            TestContext.Out.WriteLine($"pressed {-y * 1e3:F0} mm: {Math.Abs(last.BendForce):F0} N at {a * 1e3:F0} mm, {(broke ? "breaks" : "whole")} (by hand {hand:F0} N), its tip then at {last.TipAfter * R * 1e3:F0} mm");
+            Assert.That(broke, Is.True);
+            Assert.That(Math.Abs(last.BendForce), Is.EqualTo(hand).Within(5).Percent, "N");
+            Assert.That(last.TipAfter * R, Is.LessThan(a), "m: inboard of the load's middle");
         }
 
         // A blade skimming a face laid flat on its disc lies in a groove open to the face's side: a timber block over the drone, its underside 1 mm into fl's blades. Lifted into it the

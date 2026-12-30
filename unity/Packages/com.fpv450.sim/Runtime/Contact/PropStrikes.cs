@@ -2054,10 +2054,11 @@ namespace Fpv450.Sim.Contact
         }
 
         // Where a held blade stands in its face: its middle there, At from the axis (m), and the span it has in it; its angle and line, its own
-        // motion and the drone's velocity there; the turn that keeps the blade still in the face as the drone moves, rad/s; the face's crush, Pa, and its friction.
+        // motion and the drone's velocity there; the turn that keeps the blade still in the face as the drone moves, rad/s; the face's crush, Pa, its friction and
+        // the shear a slide over it can reach, Pa: a soil's own strength c (its crush is c·N_c), +∞ over wood.
         struct Grip
         {
-            public double At, Span, From, Angle, Turn, Pressure, Rub;
+            public double At, Span, Angle, Turn, Pressure, Rub, Shear;
             public Double3 Dir, Motion, Point, Moving;
         }
 
@@ -2073,9 +2074,9 @@ namespace Fpv450.Sim.Contact
             if (!Meets(g, chain, d, hub, axis, Radial(now.Attitude, psi, d.Corner), rtip, out lo, out hi)
                 && !Meets(g, chain, d, hub, axis, Radial(now.Attitude, psi + edge, d.Corner), rtip, out lo, out hi)
                 && !Meets(g, chain, d, hub, axis, Radial(now.Attitude, psi - edge, d.Corner), rtip, out lo, out hi) || !(hi > root)) return false;
-            grip.From = DetMath.Max(root, lo);
-            grip.At = 0.5 * (grip.From + hi);
-            grip.Span = hi - grip.From;
+            lo = DetMath.Max(root, lo);
+            grip.At = 0.5 * (lo + hi);
+            grip.Span = hi - lo;
             grip.Angle = psi;
             grip.Dir = Radial(now.Attitude, psi, d.Corner);
             grip.Motion = Double3.Cross(axis, grip.Dir) * -_spin[d.Corner];
@@ -2085,6 +2086,7 @@ namespace Fpv450.Sim.Contact
             Face(p.Object, p.Material, p.Surface, out MaterialRow row);
             grip.Pressure = row.CrushStrength * (p.Groove ? _groove[d.Corner].Strength : 1);
             grip.Rub = row.KineticFriction;
+            grip.Shear = p.Surface != WorldIds.NoSurface ? grip.Pressure / BearingFactor : double.PositiveInfinity;
             return true;
         }
 
@@ -2120,9 +2122,10 @@ namespace Fpv450.Sim.Contact
         /// - Along the shaft nothing gives way but the blade: turned by β on its flap's spring K_β (Wade's) it pushes K_β·β/r. β winds by the hub's way along the shaft,
         ///   by what the blade's pitch climbs as it is ground on (paid, the pass's share), and as the blade slides, the face nearer or farther
         ///   on it standing as high, until the face yields under the blade's plan, p·b·L; from a groove open to the face's side it only pushes out.
-        /// - Along the span it slides, against the friction of both. The face's push stands square to the turned blade, so β of it is along the span,
+        /// - Along the span it slides, against the friction of both, in soil at most its shear strength over what presses. The face's push stands square to the turned blade, so β of it is along the span,
         ///   out of the face: with it the spring gives back what the drone wound into it, and no more (derived).
-        /// The shaft passes the drone no moment about its axis. The load is held, so it bends the whole arm at the static strength (Breaks). The blade's end
+        /// The shaft passes the drone no moment about its axis. The load is held, so it bends the whole arm at the static strength (Breaks), from its middle in
+        /// the face to the root: a blade that lies in soil from its root out breaks there. The blade's end
         /// pressed into the face is left out (a column: 1.9f), and so is the turn a rotor has when it is let go if it is backward (Finish).
         /// </summary>
         Double3 Gripped(int c, ref Pending p, BladeState blade, in Grip grip, in BladeCut.Meeting m, in FlightState now, in MassProperties body, Double3 axis,
@@ -2140,9 +2143,10 @@ namespace Fpv450.Sim.Contact
             p.Bend = DetMath.Max(under || open < 0 ? -yields : 0, DetMath.Min(under || open > 0 ? yields : 0, bend));
             double press = spring * p.Bend / grip.At * FlightCore.Dt;
             Double3 slide = grip.Dir * (slid < 0 ? -1 : 1);
-            double rub = Held(grip.Rub * (DetMath.Abs(along) + DetMath.Abs(press)), DetMath.Abs(slid), slide, grip.Point, now, body);
+            double shear = grip.Shear * (2 * _halves[k] + _heights[k]) * grip.Span * FlightCore.Dt; // over its plan and its front, the two sides pressed
+            double rub = Held(DetMath.Min(shear, grip.Rub * (DetMath.Abs(along) + DetMath.Abs(press))), DetMath.Abs(slid), slide, grip.Point, now, body);
             friction = rub * DetMath.Abs(slid);
-            broke = Breaks(blade, _strength[c * _blades + p.Blade], grip.From, grip.At, DetMath.Abs(along) / FlightCore.Dt, DetMath.Abs(press) / FlightCore.Dt, Steady,
+            broke = Breaks(blade, _strength[c * _blades + p.Blade], grip.At, grip.At, DetMath.Abs(along) / FlightCore.Dt, DetMath.Abs(press) / FlightCore.Dt, Steady,
                 out moment, out margin);
             return grip.Motion * along + axis * press - slide * rub - grip.Dir * (press * p.Bend);
         }
