@@ -528,12 +528,22 @@ namespace Fpv450.Sim.Contact
         public bool GrooveEnds = true;
 
         /// <summary>
+        /// A held blade pushes the drone no harder than its free shaft can carry (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md,
+        /// PropStrikes.Gripped), with TipSlide: what holds a stopped rotor's blade turns the rotor as the drone goes by, so along the blade's motion the
+        /// drone gets the motor's push and what turned the rotor; along the shaft the blade's own spring, up to its strength; along the span
+        /// their friction. A rotor any face stops is logged jammed once a stay (Jams, with the entry rule). On for every flight; off only for the known-wrong and
+        /// the kept audits, where the blade stood still on the drone and stopped the drone's own mass, up to 1,000 N through a rotor free to
+        /// turn. The header records it in its own entry (tag 62); a log without it flew that.
+        /// </summary>
+        public bool FreeShaft = true;
+
+        /// <summary>
         /// A leg piece that breaks off leaves with the energy it has (w27-pilot-flight 1.14, tools/flightbench/handcalc/w27_loose_pieces.py,
         /// LoosePieces and ContactModel.Pieces.cs): it is placed out of the rigid shapes its leg's give had it drawn into, its springs start
         /// unpressed, and it is thrown by what its leg held, the impulse of its bent tube straightening against what it touched; a pair it is
         /// found in again takes its own part's face there and presses no more than the part did; a layer presses it once; and its turn is
         /// solved for a thin tube's spin. The drone never reads any of it. On for every flight; off only for the known-wrong and the kept
-        /// audits against model 140, whose piece was handed ½·k·d² of the overlap it was born with (241 J of a 9 g tube). The header records
+        /// audits against model 141, whose piece was handed ½·k·d² of the overlap it was born with (241 J of a 9 g tube). The header records
         /// it last in its contacts entry; a log without it flew without it.
         /// </summary>
         public bool PieceRelease = true;

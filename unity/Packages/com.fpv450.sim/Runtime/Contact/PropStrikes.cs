@@ -72,8 +72,10 @@ namespace Fpv450.Sim.Contact
     /// - Each pass's work E leaves the rotor in the step, ω' = √(ω² − 2E/J); with E ≥ ½Jω² the rotor stops on the face
     ///   (RotorJammed), held at the face's entry, its damage cut short by the energy it had: a crush reaches that share of its
     ///   depth, a break does not happen, a carve keeps the rest of its crush (a stopped blade flings nothing), which the
-    ///   motor's spin-up pays step by step until the blade is through (the blade held where the work has carried it), while the
-    ///   body's motion drags the held blade through the soil (Grind's plough) and may break it.
+    ///   motor's spin-up pays step by step until the blade is through (the blade held where the work has carried it). The rotor is free
+    ///   on its shaft (ContactSpec.FreeShaft, w27-pilot-flight 1.9i, Gripped): the blade keeps its place in the face, the rotor turning
+    ///   as the body moves by, and pushes the body with its motor, its flap's spring and its slide along the span, which may break it.
+    ///   Without it the body's motion drags the held blade through the soil (Grind's plough).
     /// - The body takes the rotor's lost angular momentum ΔL = J·(ω − ω') as the reaction −s·ΔL about its axis (s Propulsion's
     ///   reaction sign), the face's tangential impulse ΔL/r_c at the meeting point against the blade's motion, and the face's
     ///   push: along n for a hard face (F_n·t_c), along the axis for a carve (the tangential impulse × cot θ: the pitched face's
@@ -144,6 +146,7 @@ namespace Fpv450.Sim.Contact
         readonly double[] _heights;                // a pass's blade's stations' frontal heights, m (Heights)
         readonly double[][] _owed = new double[4][]; // each rotor's stopped pass's blade's heights, for the soil its work still pays for
         readonly bool _enters, _ends;              // ContactSpec.Enters and GrooveEnds (w27-pilot-flight 1.9d)
+        readonly bool _free;                       // a held blade's rotor is free on its shaft (ContactSpec.FreeShaft, with the tip slide)
         readonly double[] _halves;                 // a blade's stations' half widths in the disc's plane, m (Heights)
         readonly double _widest;                   // the widest of a new blade's, m
         readonly Double3[] _dents;                 // per blade: its tip where its dent was last cut out of the groove, m
@@ -158,16 +161,17 @@ namespace Fpv450.Sim.Contact
 
         /// <summary>A rotor stopped in a carve: the work still to do and where it is (design 6); in soil, the sand's wear per joule
         /// of it (m³/J), what the grind has worn so far (m³), from where (r/R), and what it carves; Groove when its work widens the
-        /// rotor's groove.</summary>
+        /// rotor's groove. Turn is how fast what holds the blade turns the rotor (rad/s, along the blade's motion; RotorSpeed, which is never negative, stays
+        /// the motor's own), Bend how far it turns the blade on its flap's spring (rad, to the thrust's side), Stuck the point of it on the blade's line (world): Gripped.</summary>
         struct Pending
         {
             public bool Active, Groove;
             public int Object, Shape, Blade;
             public double Left, Work, Entry, Psi;
-            public double WearRate, Worn, From;
+            public double WearRate, Worn, From, Turn, Bend;
             public ushort Material;
             public byte Surface;
-            public Double3 Point;
+            public Double3 Point, Stuck;
         }
 
         /// <summary>The last pass, for a test: its rotor, blade and mode, the meeting radius, the work and the rotor's speeds
@@ -179,13 +183,15 @@ namespace Fpv450.Sim.Contact
         /// Stone for a stone the pass met (Radius where, Exit its diameter); in a groove, the soil carved (Volume, m³) and its strength
         /// over the table's (Strength); LoadTime the seconds its load on the blade acts for (Breaks; +∞ held); Growth G where a wall
         /// stopped the blade: its push along the span grows the blade's bow e^G times (past ContactSpec.FoldGrowth it folds; 0 elsewhere);
-        /// Wade for a slow blade's step in soil (its Work the soil's, Used what the rotor paid).</summary>
+        /// Wade for a slow blade's step in soil (its Work the soil's, Used what the rotor paid). Of a held blade on its free shaft (FreeShaft), Turn
+        /// the rotor's turn with what holds it after the step (rad/s), BendForce its spring's push along the shaft (N, signed) and Friction its slide's
+        /// along the span (J).</summary>
         public struct PassRecord
         {
             public int Corner, Blade;
             public StrikeMode Mode;
             public double Radius, Exit, Work, Used, SpeedBefore, SpeedAfter, Inertia, TipBefore, TipAfter, SpeedIn, Tilt;
-            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength, LoadTime, Growth;
+            public double CrushForce, BendForce, PeakForce, PeakMoment, Margin, Wear, Friction, Fling, Ratio, Attack, Plough, Stones, Volume, Strength, LoadTime, Growth, Turn;
             public int Station;
             public bool Jammed, Grind, Stone, Wade;
             public Double3 Impulse, Point, Normal, Reaction, Body, Motion;
@@ -295,6 +301,7 @@ namespace Fpv450.Sim.Contact
             _grooves = table != null && _spec.Groove && _spec.TipSlide;
             _enters = _spec.Enters;
             _ends = _grooves && _spec.GrooveEnds;
+            _free = _spec.FreeShaft && _spec.TipSlide;
             _heights = new double[_stations];
             _halves = new double[_stations];
             foreach (double c in _b.Chord) _widest = DetMath.Max(_widest, 0.5 * c);
@@ -390,6 +397,7 @@ namespace Fpv450.Sim.Contact
                         if (pairs > 0) Dents(i, d, c, pairs, now, axis);
                     }
                     _rested |= 1 << c;
+                    if (_free) _running[c] = 0; // at rest it has not run (Jams)
                     Immerse(c, double.PositiveInfinity);
                     continue;
                 }
@@ -404,7 +412,7 @@ namespace Fpv450.Sim.Contact
                 if (Stems(i, d, c, ref now, body, axis, start, sweep, events, ref impulse, ref angular)) changed |= 1 << c;
                 if (pairs == 0)
                 {
-                    if (_pending[c].Active && Finish(i, d, ref _pending[c], events)) changed |= 1 << c;
+                    if (_pending[c].Active && Finish(i, d, ref now, ref _pending[c], events)) changed |= 1 << c;
                     if (_enters && Leave(i, d, c, 0, events)) changed |= 1 << c;
                     Immerse(c, double.PositiveInfinity);
                     _tip[c] = Double3.Dot(impulse - before, axis);
@@ -985,7 +993,7 @@ namespace Fpv450.Sim.Contact
 
             // The rotor's energy: a dip, or a stop on the face with the damage cut short (design 6). A carve's body share is the
             // body's (its impulse, below); a body moving through the soil faster than its blades screw can even drive the rotor.
-            double energy = 0.5 * J * omega * omega, share = 1, after;
+            double energy = 0.5 * J * omega * omega, share = 1, after, arc = alpha;
             bool jam = !(rotorWork < energy);
             if (jam)
             {
@@ -1015,13 +1023,15 @@ namespace Fpv450.Sim.Contact
                 // The rest of a jammed carve is carved at the motor's crawl, not at the jam's speed: only its crush is left (a
                 // stopped blade flings nothing; the tip slide), the rotor's share of it.
                 double rest = _spec.TipSlide ? carveCrush * rotorShare : rotorWork;
+                if (_free && mode == StrikeMode.Carve) arc = Arc(g, chain, d, hub, axis, now.Attitude, psi, standing ? -alpha : alpha, rtip);
                 if (mode == StrikeMode.Carve && rest > 0)
                 {
                     _pending[c] = new Pending
                     {
                         Active = true, Groove = soil && _grooves, Object = obj, Shape = shape, Blade = b, Left = _spec.TipSlide ? rest * (1 - share) : rotorWork - energy, Work = rest,
-                        Entry = standing ? psi : psi - alpha, Psi = standing ? psi + alpha : psi,
+                        Entry = standing ? psi : psi - arc, Psi = standing ? psi + arc : psi,
                         WearRate = soil ? _sand[surface] : 0, From = rin / R, Material = material, Surface = surface, Point = m.Point,
+                        Stuck = hub + Radial(now.Attitude, (standing ? psi : psi - arc) + arc * share, c) * rc,
                     };
                 }
             }
@@ -1058,7 +1068,7 @@ namespace Fpv450.Sim.Contact
             angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(where - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
             now.RotorSpeed[c] = after;
             if (jam && !standing)
-                Hold(ref now, c, b, mode == StrikeMode.Carve ? psi - alpha + alpha * share
+                Hold(ref now, c, b, mode == StrikeMode.Carve ? psi - arc + arc * share
                     : psi - (faces && !inside ? Half(rm, d0, slope, newTip * R) : Entry(rm, newTip * R, alpha, inside)));
 
             // The damage.
@@ -1102,7 +1112,7 @@ namespace Fpv450.Sim.Contact
             rec.Impulse = external;
             rec.Reaction = reaction;
             Strike(i, d, b, obj, shape, material, surface, rec, events);
-            if (jam && Jams(c, soil && !hard))
+            if (jam && Jams(c, soil && !hard || _free))
             {
                 FlightEvent e = Of(EventKind.RotorJammed, d, obj, shape, material, surface, m.Point);
                 e.Index = (byte)c;
@@ -1553,7 +1563,8 @@ namespace Fpv450.Sim.Contact
 
         // Whether a stop of rotor c is a jam to log. In soil one a stay (1.9d): a motor that drives on lifts a stopped rotor back over the rest speed
         // within a step, and it creeps on through the soil, stopped again every millisecond; it is one jam until the rotor has run (Apply:
-        // a blade's interval turned without falling under the rest speed). A face stops it blow by blow, each its own.
+        // a blade's interval turned without falling under the rest speed). A face stops it blow by blow, and that is one jam too with
+        // ContactSpec.FreeShaft (1.9i; each its own without it).
         bool Jams(int c, bool soil)
         {
             if (!_enters || !soil) return true;
@@ -1906,11 +1917,23 @@ namespace Fpv450.Sim.Contact
             }
             BladeState blade = _propulsion.Rotor(c).Blade(p.Blade);
             BladeCut.Meeting m = default;
+            Grip grip = default;
             bool still = at >= 0 && Geometry(i, at, p.Object, p.Shape, surface, hub, d, out ShapeGeometry g, out ReadOnlySpan<Double3> chain)
-                && BladeCut.Nearest(g, chain, hub, axis, d.HalfThickness, d.Radius, out m) && m.Radius < blade.TipRadius * _radius;
-            if (!still) return Finish(i, d, ref p, events);
-            double omega = now.RotorSpeed[c], J = _propulsion.Inertia(c), s = _spin[c], energy = 0.5 * J * omega * omega;
-            double used = DetMath.Min(energy, p.Left), after = energy > p.Left ? DetMath.Sqrt(omega * omega - 2 * p.Left / J) : 0;
+                && BladeCut.Nearest(g, chain, hub, axis, d.HalfThickness, d.Radius, out m) && m.Radius < blade.TipRadius * _radius
+                && (!_free || Grips(g, chain, d, blade, hub, axis, now, p, out grip));
+            if (!still) return Finish(i, d, ref now, ref p, events);
+            double omega = now.RotorSpeed[c], J = _propulsion.Inertia(c), s = _spin[c], energy = 0.5 * J * omega * omega, meets = omega, rest = 0;
+            if (_free)
+            {
+                // Free on its shaft, the rotor goes with the face as the drone goes by (grip.Turn), and the blade meets it at what is left (rad/s): the
+                // motor's spin-up and what the rotor lacks of that turn. The face stops it in the step, by its crush on the blade's front, p·h·L, or by
+                // as much as the motor gave; pulled along by the face, it is held by no more than that crush.
+                meets = omega + p.Turn - grip.Turn;
+                double most = grip.Pressure * _heights[Station(grip.At / _radius)] * grip.Span * FlightCore.Dt * grip.At / J;
+                rest = meets > 0 ? DetMath.Max(0, meets - DetMath.Max(omega, most)) : DetMath.Min(0, meets + most);
+                energy = meets > 0 ? 0.5 * J * (meets * meets - rest * rest) : 0;
+            }
+            double used = DetMath.Min(energy, p.Left), after = energy > p.Left ? DetMath.Sqrt(meets * meets - 2 * p.Left / J) : rest;
             if (p.Groove)
             {
                 // The work paid cuts that share of what the stopped pass still reached for (Settle puts it in the memory).
@@ -1926,7 +1949,7 @@ namespace Fpv450.Sim.Contact
             double theta = _b.SectionAngle[ks] + blade.FactoryPitch + blade.PitchSet[ks];
             DetMath.SinCos(theta, out double st, out double ct);
             Double3 motion = Double3.Cross(axis, m.Direction) * -s;
-            double lost = J * (omega - after), tangential = lost / rc;
+            double lost = J * (meets - after), tangential = lost / rc;
             // The spin-up's push on the pitched face: its face's share along the axis, c·cos θ/h of the tangential (Section's).
             Double3 external = motion * -tangential + axis * (_spec.TipSlide ? tangential * chord * ct / (chord * st + thick * ct) : tangential * ct / (st > 1e-12 ? st : 1e-12));
             Double3 reaction = new Double3(0, -s * lost, 0);
@@ -1941,10 +1964,18 @@ namespace Fpv450.Sim.Contact
             DetMath.SinCos(now.RotorAngle[c] + TwoPi * p.Blade / _blades, out double sp, out double cp);
             Double3 bladeDir = now.Attitude.Rotate(new Double3(cp, 0, s * sp));
             double reach = Double3.Dot(bladeDir, m.Direction), ploughed = 0;
-            Double3 plough = default, pushed = default;
+            Double3 plough = default, pushed = default, where = m.Point;
             int broke = -1;
-            double moment = 0, margin = 0;
-            if (_spec.TipSlide && reach * rtip > m.Radius && Face(p.Object, p.Material, p.Surface, out MaterialRow row))
+            double moment = 0, margin = 0, friction = 0;
+            if (_free)
+            {
+                external = Gripped(c, ref p, blade, grip, m, now, body, axis, lost, used / p.Work, out friction, out broke, out moment, out margin);
+                where = grip.Point;
+                motion = grip.Motion;
+                reaction = new Double3(0, -Double3.Cross(now.Attitude.InverseRotate(where - hub), now.Attitude.InverseRotate(external)).Y, 0);
+                ploughed = DetMath.Max(0, -Double3.Dot(external, grip.Moving));
+            }
+            else if (_spec.TipSlide && reach * rtip > m.Radius && Face(p.Object, p.Material, p.Surface, out MaterialRow row))
             {
                 double rin = m.Radius / reach, rp = 0.5 * (rin + rtip);
                 int kp = Station(rp / _radius);
@@ -1974,22 +2005,32 @@ namespace Fpv450.Sim.Contact
                 }
             }
             impulse = impulse + external;
-            angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(m.Point - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
-            if (ploughed > 0)
+            angular = angular + reaction + Double3.Cross(now.Attitude.InverseRotate(where - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(external));
+            if (ploughed > 0 && !_free)
             {
                 impulse = impulse + plough;
                 angular = angular + Double3.Cross(now.Attitude.InverseRotate(pushed - now.Position) - body.CenterOfMass, now.Attitude.InverseRotate(plough));
                 external = external + plough;
             }
-            now.RotorSpeed[c] = after;
             bool through = !(p.Left > 0);
-            Hold(ref now, c, p.Blade, through ? p.Psi : p.Entry + (p.Psi - p.Entry) * (1 - p.Left / p.Work));
+            if (_free) p.Turn = through ? grip.Turn : grip.Turn + after;
+            if (_free && !through) _running[c] = 0; // spun up and stopped again in the step, it has not run (Jams)
+            now.RotorSpeed[c] = _free && !through ? 0 : after;
+            if (_free)
+            {
+                // It keeps its place in the face, but for what it has paid to go on.
+                double held = grip.Angle + used / p.Work * (p.Psi - p.Entry);
+                p.Stuck = hub + Radial(now.Attitude, held, c) * grip.At;
+                Hold(ref now, c, p.Blade, held);
+            }
+            else Hold(ref now, c, p.Blade, through ? p.Psi : p.Entry + (p.Psi - p.Entry) * (1 - p.Left / p.Work));
             var rec = new PassRecord
             {
                 Corner = c, Blade = p.Blade, Mode = broke >= 0 ? StrikeMode.Break : StrikeMode.Carve, Radius = m.Radius, Exit = double.PositiveInfinity,
-                Work = p.Work, Used = used, SpeedBefore = omega, SpeedAfter = after, Inertia = J, TipBefore = blade.TipRadius, TipAfter = blade.TipRadius,
-                Point = m.Point, Normal = m.Normal, Impulse = external, Reaction = reaction, Jammed = !through && broke < 0, Station = broke, Grind = true,
-                Plough = ploughed, PeakMoment = moment, Margin = margin, Motion = motion, LoadTime = Steady,
+                Work = p.Work, Used = used, SpeedBefore = omega, SpeedAfter = now.RotorSpeed[c], Inertia = J, TipBefore = blade.TipRadius, TipAfter = blade.TipRadius,
+                Point = where, Normal = m.Normal, Impulse = external, Reaction = reaction, Jammed = !through && broke < 0, Station = broke, Grind = true,
+                Plough = ploughed, PeakMoment = moment, Margin = margin, Motion = motion, LoadTime = Steady, Turn = p.Turn, Friction = friction,
+                BendForce = _free ? Double3.Dot(external, axis) / FlightCore.Dt : 0,
             };
             bool changed = false;
             if (broke >= 0)
@@ -2009,14 +2050,114 @@ namespace Fpv450.Sim.Contact
             Last = rec;
             Record?.Add(rec);
             Passes++;
-            return (through && Finish(i, d, ref p, events)) || changed;
+            return (through && Finish(i, d, ref now, ref p, events)) || changed;
         }
 
-        // A carve's grind ends, through or its shape gone: the sand's wear over the work it paid goes on the blade, from where the
+        // Where a held blade stands in its face: its middle there, At from the axis (m), and the span it has in it; its angle and line, its own
+        // motion and the drone's velocity there; the turn that keeps the blade still in the face as the drone moves, rad/s; the face's crush, Pa, its friction and
+        // the shear a slide over it can reach, Pa: a soil's own strength c (its crush is c·N_c), +∞ over wood.
+        struct Grip
+        {
+            public double At, Span, Angle, Turn, Pressure, Rub, Shear;
+            public Double3 Dir, Motion, Point, Moving;
+        }
+
+        // Where the held blade stands in its face now (Grip): its line through the point it is stuck at, or an edge of it, half a width off at its tip, that
+        // the face still touches; false when the drone's motion has carried it out, and nothing holds the rotor.
+        bool Grips(in ShapeGeometry g, ReadOnlySpan<Double3> chain, in ContactShape d, BladeState blade, Double3 hub, Double3 axis, in FlightState now, in Pending p,
+            out Grip grip)
+        {
+            double rtip = blade.TipRadius * _radius, root = (_b.Stations[0] - 0.5 * _span) * _radius, psi = Azimuth(now.Attitude, p.Stuck - hub, d.Corner);
+            Heights(blade);
+            double edge = _halves[Station(blade.TipRadius)] / rtip, lo, hi;
+            grip = default;
+            if (!Meets(g, chain, d, hub, axis, Radial(now.Attitude, psi, d.Corner), rtip, out lo, out hi)
+                && !Meets(g, chain, d, hub, axis, Radial(now.Attitude, psi + edge, d.Corner), rtip, out lo, out hi)
+                && !Meets(g, chain, d, hub, axis, Radial(now.Attitude, psi - edge, d.Corner), rtip, out lo, out hi) || !(hi > root)) return false;
+            lo = DetMath.Max(root, lo);
+            grip.At = 0.5 * (lo + hi);
+            grip.Span = hi - lo;
+            grip.Angle = psi;
+            grip.Dir = Radial(now.Attitude, psi, d.Corner);
+            grip.Motion = Double3.Cross(axis, grip.Dir) * -_spin[d.Corner];
+            grip.Point = hub + grip.Dir * grip.At;
+            grip.Moving = PointVelocity(now, grip.Point);
+            grip.Turn = -Double3.Dot(grip.Moving, grip.Motion) / grip.At;
+            Face(p.Object, p.Material, p.Surface, out MaterialRow row);
+            grip.Pressure = row.CrushStrength * (p.Groove ? _groove[d.Corner].Strength : 1);
+            grip.Rub = row.KineticFriction;
+            grip.Shear = p.Surface != WorldIds.NoSurface ? grip.Pressure / BearingFactor : double.PositiveInfinity;
+            return true;
+        }
+
+        // Whether a blade's line meets a shape inside its tip, and where on it, from lo to hi (m).
+        bool Meets(in ShapeGeometry g, ReadOnlySpan<Double3> chain, in ContactShape d, Double3 hub, Double3 axis, Double3 dir, double rtip, out double lo, out double hi)
+        {
+            bool met = BladeCut.Along(g, chain, hub, axis, dir, d.HalfThickness, _radius, out lo, out double rout, out _, out _) && lo < rtip;
+            hi = DetMath.Min(rtip, rout);
+            return met;
+        }
+
+        // How far a face reaches from an azimuth psi a blade meets it at, rad, back against its motion, or on along it for a negative alpha: a flat face's half-arc
+        // alpha, and of a shape that ends beside its nearest point (a branch across the rim) only as far as the shape goes.
+        double Arc(in ShapeGeometry g, ReadOnlySpan<Double3> chain, in ContactShape d, Double3 hub, Double3 axis, in Quat attitude, double psi, double alpha,
+            double rtip)
+        {
+            if (Meets(g, chain, d, hub, axis, Radial(attitude, psi - (1 - 1e-9) * alpha, d.Corner), rtip, out _, out _)) return DetMath.Abs(alpha);
+            double lo = 0, hi = alpha;
+            for (int k = 0; k < SpeedSteps; k++)
+            {
+                double mid = 0.5 * (lo + hi);
+                if (Meets(g, chain, d, hub, axis, Radial(attitude, psi - mid, d.Corner), rtip, out _, out _)) lo = mid;
+                else hi = mid;
+            }
+            return DetMath.Abs(lo);
+        }
+
+        /// <summary>
+        /// What a face that holds a stopped rotor's blade pushes the drone with in a step (w27-pilot-flight 1.9i, docs/reviews/w27-held-blade.md), N·s, the
+        /// blade standing still in it while the drone moves on:
+        /// - Along the blade's motion the rotor is free on its shaft, so the face turns it as the drone goes by and stops nothing. The drone gets what the
+        ///   rotor's momentum took: lost (Grind), the motor's spin-up since the last step and what turned the rotor to the drone's speed there.
+        /// - Along the shaft nothing gives way but the blade: turned by β on its flap's spring K_β (Wade's) it pushes K_β·β/r. β winds by the hub's way along the shaft,
+        ///   by what the blade's pitch climbs as it is ground on (paid, the pass's share), and as the blade slides, the face nearer or farther
+        ///   on it standing as high, until the face yields under the blade's plan, p·b·L; from a groove open to the face's side it only pushes out.
+        /// - Along the span it slides, against the friction of both, in soil at most its shear strength over what presses. The face's push stands square to the turned blade, so β of it is along the span,
+        ///   out of the face: with it the spring gives back what the drone wound into it, and no more (derived).
+        /// The shaft passes the drone no moment about its axis. The load is held, so it bends the whole arm at the static strength (Breaks), from its middle in
+        /// the face to the root: a blade that lies in soil from its root out breaks there. The blade's end
+        /// pressed into the face is left out (a column: 1.9f), and so is the turn a rotor has when it is let go if it is backward (Finish).
+        /// </summary>
+        Double3 Gripped(int c, ref Pending p, BladeState blade, in Grip grip, in BladeCut.Meeting m, in FlightState now, in MassProperties body, Double3 axis,
+            double lost, double paid, out double friction, out int broke, out double moment, out double margin)
+        {
+            int k = Station(grip.At / _radius);
+            double along = -lost / grip.At;
+            DetMath.SinCos(_b.SectionAngle[k] + blade.FactoryPitch + blade.PitchSet[k], out double st, out double ct);
+            double spring = _bladeInertia * _flapFrequency * _flapFrequency, yields = grip.Pressure * 2 * _halves[k] * grip.Span * grip.At / spring;
+            double slid = Double3.Dot(grip.Moving, grip.Dir), climbed = paid * (p.Psi - p.Entry) * grip.At * st / ct;
+            double bend = p.Bend + (climbed + (p.Bend * slid - Double3.Dot(grip.Moving, axis)) * FlightCore.Dt) / grip.At;
+            // Not under the face by half its height, it lies in an open groove, which pushes it out and never pulls it in.
+            double open = Double3.Dot(m.Normal, axis);
+            bool under = Double3.Dot(m.Normal, m.Point - grip.Point) > 0.5 * _heights[k] * DetMath.Abs(open);
+            p.Bend = DetMath.Max(under || open < 0 ? -yields : 0, DetMath.Min(under || open > 0 ? yields : 0, bend));
+            double press = spring * p.Bend / grip.At * FlightCore.Dt;
+            Double3 slide = grip.Dir * (slid < 0 ? -1 : 1);
+            double shear = grip.Shear * (2 * _halves[k] + _heights[k]) * grip.Span * FlightCore.Dt; // over its plan and its front, the two sides pressed
+            double rub = Held(DetMath.Min(shear, grip.Rub * (DetMath.Abs(along) + DetMath.Abs(press))), DetMath.Abs(slid), slide, grip.Point, now, body);
+            friction = rub * DetMath.Abs(slid);
+            broke = Breaks(blade, _strength[c * _blades + p.Blade], grip.At, grip.At, DetMath.Abs(along) / FlightCore.Dt, DetMath.Abs(press) / FlightCore.Dt, Steady,
+                out moment, out margin);
+            return grip.Motion * along + axis * press - slide * rub - grip.Dir * (press * p.Bend);
+        }
+
+        // A carve's grind ends, through or its shape gone: the rotor goes on at what it turned at with the face (Gripped; one turned backward starts from
+        // rest), and the sand's wear over the work it paid goes on the blade, from where the
         // carve met it, with one BladeDamaged; true when that changed the blade.
-        bool Finish(int i, in ContactShape d, ref Pending p, StepEvents events)
+        bool Finish(int i, in ContactShape d, ref FlightState now, ref Pending p, StepEvents events)
         {
             p.Active = false;
+            now.RotorSpeed[d.Corner] = DetMath.Max(0, now.RotorSpeed[d.Corner] + p.Turn);
             if (!(p.Worn > 0)) return false;
             BladeState blade = _propulsion.Rotor(d.Corner).Blade(p.Blade);
             double before = Mass(blade);

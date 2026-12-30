@@ -510,7 +510,7 @@ namespace Fpv450.Sim.Tests
                     double closed = row.CrushStrength * area * hf * q * fill + row.Density * hf * r.SpeedBefore * r.SpeedBefore * second * q * q * q * fillS;
                     worst = Math.Max(worst, Math.Abs(r.Work - closed) / closed);
                     closedForms++;
-                    Assert.That(r.Fling, Is.GreaterThan(r.Work - r.Fling), "the flung mass dominates");
+                    if (r.Ratio * r.SpeedBefore * r.Radius > Math.Sqrt(row.CrushStrength / row.Density)) Assert.That(r.Fling, Is.GreaterThan(r.Work - r.Fling), "the flung mass dominates");
                 }
                 int first = passes.FindIndex(r => r.Jammed);
                 TestContext.Out.WriteLine($"sandbag {depth * 1e3} mm: {passes.Count} passes, the first jam at pass {first}; {closedForms} against p·V + m_f·v², the worst {worst:E2}"
@@ -583,7 +583,8 @@ namespace Fpv450.Sim.Tests
                             double area = rt * rt * (a - Math.Sin(a) * Math.Cos(a));
                             double second = Math.Pow(rt, 4) * a / 2 - Math.Pow(r.Radius, 4) * (t + t * t * t / 3) / 2;
                             worstWear = Math.Max(worstWear, Math.Abs(r.Wear - k * set.SandShare * r.Work / b.Hardness) / r.Wear);
-                            Assert.That(r.Fling, Is.GreaterThan(r.Work - r.Fling), "the flung mass dominates");
+                            // ρ·u² over p all along the blade: a rotor let go by its grind comes back slower than that (w27-pilot-flight 1.9i).
+                            if (r.Ratio * r.SpeedBefore * r.Radius > Math.Sqrt(p / set.BulkDensity)) Assert.That(r.Fling, Is.GreaterThan(r.Work - r.Fling), "the flung mass dominates");
                             if (unworn[r.Blade]) continue;
                             unworn[r.Blade] = true;
                             double rc = 0.5 * (r.Radius + rt);
