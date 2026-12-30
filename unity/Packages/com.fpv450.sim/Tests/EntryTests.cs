@@ -413,7 +413,8 @@ namespace Fpv450.Sim.Tests
         }
 
         // What holds at every sink is what the passes have met: a turning tip is never a station's span further in than that. The tip itself may be, by the
-        // bite the wall let it ride over whole (under 0.6 mm of asphalt), or by what a second blade is wedged in as the first is stopped: 3.45 mm at 2 m/s.
+        // bite the wall let it ride over whole (under 0.6 mm of asphalt), or by what a second blade is wedged in as the first is stopped. One flight of these 720
+        // was, 3.45 mm at 2 m/s, until its blades broke on their sections' own axes (w27-pilot-flight 1.9h-2). The known-wrong's tips go in unmet.
         [Test]
         public void ATurningTipIsNeverASpanPastWhatItsPassesMet()
         {
@@ -434,7 +435,8 @@ namespace Fpv450.Sim.Tests
                     c.That(unmet, Is.LessThan(span), $"{sink} m/s: past what its passes met, m");
                     tip = Math.Max(tip, most);
                 }
-                c.That(tip, Is.GreaterThan(span), "the premise: a tip itself deeper than that");
+                c.That(tip, Is.GreaterThan(0.9 * span), "the premise: tips that come as deep as the rule lets them, m");
+                c.That(Braked("asphalt", false, 100, 2, 40).Max(x => x.Unmet), Is.GreaterThan(10 * span), "the known-wrong's, m");
             });
         }
 
@@ -916,12 +918,68 @@ namespace Fpv450.Sim.Tests
             });
         }
 
+        // What bends a wading blade (w27-pilot-flight 1.9h-2): the soil's drag against its motion and the push of its own spring along its shaft, each with
+        // its sign, on the sections' axes. The drone falls on dry crust at 2 m/s leaned 60 degrees and 120, so the soil pushes the blade to the thrust's
+        // side and to the other: with the same drag the push adds to what the drag bends flatwise in one and takes from it in the other. The law is
+        // written again here (w27-pitch 4.2): a stay at 12 rad/s loads the blade for tens of milliseconds, by the whole arm, and too long for it to ride its
+        // pitch. The known-wrong is the push the other way, which a load given by its size cannot tell.
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AWadingBladesLoadKeepsItsSigns(double lean)
+        {
+            const double fall = 2, turn = 12;
+            DroneSpec spec = RepositoryDrone.Spec();
+            PropBlade b = spec.Blade;
+            var attitude = new Quat(0, 0, Math.Sin(lean * Math.PI / 360), Math.Cos(lean * Math.PI / 360));
+            double Share(in PropStrikes.PassRecord r, double along, double shaft, double at, double strength)
+            {
+                double worst = 0, rate = 1 + 0.11 * Math.Log10(b.FlexuralStrength / b.FlexuralModulus / r.LoadTime / (0.01 / 60));
+                for (int k = 0; k < b.Stations.Length && b.Stations[k] * R < r.Radius; k++)
+                {
+                    double arm = at - b.Stations[k] * R, sin = Math.Sin(b.SectionAngle[k]), cos = Math.Cos(b.SectionAngle[k]);
+                    double flat = 0.7 * b.FlexuralStrength * b.Chord[k] * b.Thickness[k] * b.Thickness[k] / 6, edge = flat * b.Chord[k] / b.Thickness[k];
+                    double x = (along * cos + shaft * sin) * arm / edge, y = (shaft * cos - along * sin) * arm / flat;
+                    worst = Math.Max(worst, Math.Sqrt(x * x + y * y) / rate / strength);
+                }
+                return worst;
+            }
+            FlightSetup setup = StrikeScenarios.Setup(spec, StrikeScenarios.RimInto(spec, attitude, fl, default, Up, 0, 0), attitude, null, 1, true, SoilScenarios.Floor("dry_crust"), Stoneless());
+            setup.Asymmetry = null;
+            var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(spec));
+            var passes = rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
+            rig.Now.RotorAngle[fl] = Math.PI; // blade 0 along the disc's low side, the body's left
+            int seen = 0, parted = 0;
+            Clauses.All(c =>
+            {
+                for (int k = 1; k <= 12; k++)
+                {
+                    passes.Clear();
+                    rig.Now.RotorSpeed[fl] = turn;
+                    rig.Step(setup.StartPosition - Up * (fall * k * FlightCore.Dt), Up * -fall);
+                    Double3 hub = rig.Now.Position + attitude.Rotate(spec.Motors[fl].Position);
+                    foreach (PropStrikes.PassRecord r in passes.Where(r => r.Wade && r.Corner == fl))
+                    {
+                        double at = (r.Point - hub).Length(), along = r.SpeedAfter < r.SpeedBefore ? -r.PeakForce : r.PeakForce, strength = rig.Core.Strikes.Strength(fl, r.Blade);
+                        double share = Share(r, along, r.Push, at, strength), wrong = Share(r, along, -r.Push, at, strength);
+                        TestContext.Out.WriteLine($"{lean} degrees, step {k}: {along:F2} N along its motion, {r.Push:F2} N along its shaft at {at * 1e3:F1} mm: {r.Margin:F4} of its strength, by hand {share:F4}; the other way {wrong:F4}");
+                        seen++;
+                        c.That(Math.Sign(r.Push), Is.EqualTo(lean < 90 ? 1 : -1), $"step {k}: the side the soil pushes it to");
+                        c.That(r.Margin, Is.EqualTo(share).Within(1e-6).Percent, $"step {k}: its share of the strength");
+                        if (Math.Abs(wrong / share - 1) > 0.05) parted++;
+                    }
+                }
+                c.That(seen, Is.GreaterThan(5), "the premise: steps read");
+                c.That(parted, Is.GreaterThan(seen / 2), "steps the known-wrong gets wrong");
+            });
+        }
+
         // One jam a stay (QA's second review). The soil stops a driven rotor's blade in it every millisecond, and its motor lifts it back over the rest speed
         // in the next: it creeps on through the soil at some 10 to 20 rad/s, stopped time and again, and it is one jam until it has run, a
         // blade's interval turned without falling under the rest speed. Sixteen grazes along the wall at 4 m/s, some of whose drones end on the
         // dry ground with the throttle on; read from each flight's own states and its log, each rotor by itself. One that has run since the soil held
         // it is free again, whatever stops it next: on Bluejay 0.19.2's start (1.10f) seed 45's rl runs, is stopped blow by blow on a hard face,
-        // each blow its own jam, and then by the soil less than an interval on, which is a new stay.
+        // each blow its own jam, and then by the soil less than an interval on, which is a new stay. Its turn is read from its angle: the soil slows a wading
+        // rotor inside the step, after it has turned, so the speed a step ends with counts it short.
         [Test]
         public void ADrivenRotorTheSoilHoldsIsJammedOnce()
         {
@@ -930,10 +988,16 @@ namespace Fpv450.Sim.Tests
             for (ulong seed = 33; seed <= 48; seed++)
             {
                 var passes = new List<PropStrikes.PassRecord>();
-                var turned = new double[4];
+                double[] turned = new double[4], angle = new double[4];
                 var held = new bool[4];
                 StrikeScenarios.Graze(spec, 4, 0.003, 0.3, 6, seed, true, StrikeScenarios.Airframe(spec), (_, core) => core.Strikes.Record = passes, (core, _) =>
                 {
+                    for (int c = 0; c < 4; c++)
+                    {
+                        turned[c] += Math.IEEERemainder(core.State.RotorAngle[c] - angle[c], 2 * Math.PI);
+                        angle[c] = core.State.RotorAngle[c];
+                        if (turned[c] >= 2 * Math.PI / Blades * 0.98) held[c] = false;
+                    }
                     var was = (bool[])held.Clone();
                     for (int i = 0; i < core.Events.Count; i++)
                     {
@@ -951,10 +1015,7 @@ namespace Fpv450.Sim.Tests
                     }
                     passes.Clear();
                     for (int c = 0; c < 4; c++)
-                    {
-                        turned[c] = core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed ? turned[c] + core.State.RotorSpeed[c] * FlightCore.Dt : 0;
-                        if (turned[c] >= 2 * Math.PI / Blades * 0.98) held[c] = false;
-                    }
+                        if (!(core.State.RotorSpeed[c] > core.Contacts.Spec.BladeRestSpeed)) turned[c] = 0;
                 });
             }
             TestContext.Out.WriteLine($"the soil stopped a wading rotor in {stops} steps, {again} of them one that had not run since it was stopped; {jams} jams logged in soil, {early} of such a rotor");
@@ -1255,7 +1316,8 @@ namespace Fpv450.Sim.Tests
 
         // Logs of models 138 to 135 read by this build: headers whose contacts entry ends with StoneLaw read both of this rule's switches off, 137's,
         // without the blade sheet's entry (60), its angles off, 136's, without the shaft's (59), the shaft's too, and 135's, without the wall's (53),
-        // the wall's two as well. They are this build's own, the number set back and those bytes and the ESC's start entry (61, model 140's) cut:
+        // the wall's two as well. They are this build's own, the number set back and those bytes, the ESC's start entry (61, model 140's) and the
+        // sections' axes' (58, 1.9h-2's) cut:
         // each has its model's own length, and 138's is that model's own to the byte but for the four entries the ESC's start rewrote since (the
         // drone's hash, the propulsion, the internals and the firmware: 4, 10, 26 and 49), by the digest model 139's build reads of the rest. The
         // older three have the measured blade's numbers where theirs had model 126's.
@@ -1273,7 +1335,7 @@ namespace Fpv450.Sim.Tests
             for (int at = LogHeader.PrologueSize; at < now.Length;)
             {
                 int tag = BitConverter.ToUInt16(now, at), size = (int)BitConverter.ToUInt32(now, at + 2), kept = tag == 13 ? size - 2 : size;
-                if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137) && tag != 61)
+                if ((tag != 53 || model > 135) && (tag != 59 || model > 136) && (tag != 60 || model > 137) && tag != 61 && tag != 58)
                 {
                     if (tag != 4 && tag != 10 && tag != 26 && tag != 49) rest = GoldenFlights.Fnv(rest, now, at + 6, at + 6 + kept);
                     old.AddRange(BitConverter.GetBytes((ushort)tag));
@@ -1288,8 +1350,8 @@ namespace Fpv450.Sim.Tests
             if (model == 138) Assert.That(rest, Is.EqualTo(0x314B304C93713F87UL), "model 138's own header, but for the ESC's four entries");
             LogHeader read = LogHeader.Read(new MemoryStream(bytes));
             Assert.That((read.ModelVersion, read.Contacts.StoneLaw, read.Contacts.BladeEntry, read.Contacts.GrooveEnds, read.Contacts.Enters), Is.EqualTo((model, true, false, false, false)));
-            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow, read.Flapping.SheetAngles),
-                Is.EqualTo((model > 135, model > 135, model > 136, model > 137)));
+            Assert.That((read.Contacts.StrikeLever, read.Contacts.WallFold, read.Contacts.ShaftBlow, read.Flapping.SheetAngles, read.Contacts.SectionAxes),
+                Is.EqualTo((model > 135, model > 135, model > 136, model > 137, false)));
             Assert.That(read.Unknown, Is.Empty);
         }
 
@@ -1354,8 +1416,9 @@ namespace Fpv450.Sim.Tests
             });
         }
 
-        // A carve the rotor cannot finish, on a blade it would break, stays a carve (GrooveEnds): fl 20 mm in dry crust at the hover's speed, a blade's
-        // station 30 worn to a fifth of its chord. The pass asks more than the rotor holds, so by design 6 the section holds and the rotor stops
+        // A carve the rotor cannot finish, on a blade it would break, stays a carve (GrooveEnds): fl 15 mm in dry crust at the hover's speed, a blade's
+        // station 30 worn to a fifth of its chord. (On its sections' axes a sound blade holds there at 0.83 of its strength and breaks 20 mm deep, at 1.04;
+        // w27_pitch.py section 5.4, w27-pilot-flight 1.9h-2.) The pass asks more than the rotor holds, so by design 6 the section holds and the rotor stops
         // in the soil: the blade is held there and owes the rest of its crush, as it does on a sound blade. The known-wrong logged a crush: nothing
         // broke, nothing was owed, and the held blade was let go with the soil round it uncarved and unpaid.
         [Test]
@@ -1363,7 +1426,7 @@ namespace Fpv450.Sim.Tests
         {
             (PropStrikes.PassRecord First, int Grinds, double Owed, bool Resting) Dig(bool ends, double left)
             {
-                FlightSetup setup = OnTheRig("dry_crust", 0.02, c => c.GrooveEnds = ends);
+                FlightSetup setup = OnTheRig("dry_crust", 0.015, c => c.GrooveEnds = ends);
                 var rig = new StrikeScenarios.Rig(setup, StrikeScenarios.HoverDuty(RepositoryDrone.Spec()));
                 rig.Core.Strikes.Record = new List<PropStrikes.PassRecord>();
                 for (int b = 0; b < Blades; b++) rig.Core.Propulsion.Rotor(fl).Blade(b).ChordShare[30] = left;
