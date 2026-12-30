@@ -13,7 +13,7 @@ namespace Fpv450.Sim.Tests
     /// <summary>
     /// w27-pilot-flight 1.14: a leg piece that breaks off leaves with the energy it has (ContactSpec.PieceRelease, LoosePieces,
     /// ContactModel.Pieces.cs). The hand's numbers are tools/flightbench/handcalc/w27_loose_pieces.py's, by its section; the known-wrong is the
-    /// switch off, model 140's piece.
+    /// switch off, model 142's piece.
     /// </summary>
     public class LoosePieceTests
     {
@@ -332,14 +332,14 @@ namespace Fpv450.Sim.Tests
         // 0.236 J, the skids' 0.568 and 0.187) and the drone's own motion, which no flight here gives a piece more of than 0.25 J.
         const double Bar = 0.79 + 0.25;
 
-        // What a piece may seem to gain over a flight, J (numerical: 2.4 µJ on range #61, 0.2 µJ at most over 100 hard hits' 263 pieces).
+        // What a piece may seem to gain over a flight, J (numerical: 2.4 µJ on range #61, 0.2 µJ at most over 100 hard hits' 260 pieces).
         const double Gain = 1e-4;
 
         // The named flights of the review of 1.13, each on the known-wrong's drone bit for bit: the skids' piece without bound in S04's straw
-        // (4e48 J), the pilot's piece that took its face from the drone's side (23 J on model 141), and a hard hit's (47 J).
+        // (4e48 J), the pilot's piece that took its face from the drone's side (23 J on model 142), and the worst of 100 hard hits on model 142 (1.4 kJ).
         [TestCase("skids", 61, 100.0)]
         [TestCase("drone", 413, 10.0)]
-        [TestCase("hit", 4, 10.0)]
+        [TestCase("hit", 95, 100.0)]
         public void APieceNeverGainsEnergy(string flight, int which, double wrongAtLeast)
         {
             DroneSpec drone = flight == "skids" ? SkidsDrone.Spec() : DroneSpec.Parse(File.ReadAllText(Path.Combine(RangeScenarios.Root, "assets-src/drone/drone.json")));
