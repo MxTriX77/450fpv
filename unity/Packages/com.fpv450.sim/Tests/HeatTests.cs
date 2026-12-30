@@ -653,7 +653,8 @@ namespace Fpv450.Sim.Tests
         // (1.6d) and the gap's dust (1.11a) at its own shares. The pilot's case at full throttle on crater spoil, the drone on its back with
         // its rotors turning as a crash leaves them. Every step replays bit for bit and allocates nothing. It lies 6° off flat, on its payload,
         // which holds all four props clear, and 56 s of full throttle heat its motors: fl's coil shorts at 44.9 s and it fails at 46.1 s, rl's
-        // shorts at 55.7 s; the drone then rolls over and its other props cut grooves in the spoil and take its dust. Tipped 24°, as to model
+        // shorts at 55.7 s. Upturned, a prop's push holds its corner down, so with fl's gone the two on the other side push theirs in: the drone rolls right, and
+        // rr and fr cut grooves in the spoil a quarter of a second later and take its dust. Tipped 24°, as to model
         // 137, whether a motor heats turns on the seed and on the ESC's start (UpsideDownTippedOnItsPropsAMotorFailsByHeatOnlyAtHighThrottle).
         // So the flat lie is the one held here, where the start makes no difference before the first failure. To model 129 this flew the track for 12 s on model 124's ESC, whose rotors the packed dirt stalled and burnt.
         [Test]
@@ -669,7 +670,7 @@ namespace Fpv450.Sim.Tests
             header.SetDrone(spec, spec.Nominal);
             var recorder = new FlightRecorder(stream, header, FlightRecorder.DefaultCapacity, ownsStream: false);
             long steps = 0, allocated = 0;
-            int health = 0, shorts = 0, failures = 0;
+            int health = 0, shorts = 0, failures = 0, failed = -1;
             for (int k = 0; k < 56000; k++)
             {
                 var stick = new Control.StickSample { HostUs = core.State.Step * FlightCore.StepUs, Arm = true, Throttle = 1 };
@@ -682,7 +683,7 @@ namespace Fpv450.Sim.Tests
                     if (core.Events[i].Kind != EventKind.MotorDamaged || band < 5) continue;
                     health++;
                     if (band == 6) shorts++;
-                    if (band == 7) failures++;
+                    if (band == 7 && failures++ == 0) failed = core.Events[i].Index & 0xF;
                     TestContext.Out.WriteLine($"  motor {core.Events[i].Index & 0xF}, band {band}, at {(k + 1) / 1000.0:F3} s");
                 }
                 recorder.RecordStep(core.State, stick, core.Trace, core.Events);
@@ -694,7 +695,8 @@ namespace Fpv450.Sim.Tests
             Assert.That(health, Is.GreaterThan(3), "the motors heat");
             Assert.That(shorts, Is.GreaterThan(0), "a coil shorts");
             Assert.That(failures, Is.GreaterThan(0), "and a motor fails");
-            Assert.That(Enumerable.Range(0, 4).Count(i => core.Trace.DirtMass[i] > 0 && core.Trace.GrooveDepth[i] > 0), Is.GreaterThanOrEqualTo(2), "rotors cut their grooves and take the dust");
+            foreach (int i in failed >= 2 ? new[] { 0, 1 } : new[] { 2, 3 }) // rr and fr, or rl and fl: the side across from the motor that failed first
+                Assert.That((core.Trace.DirtMass[i] > 0, core.Trace.GrooveDepth[i] > 0), Is.EqualTo((true, true)), $"rotor {i}, pushed into the spoil, cuts its groove and takes the dust");
             Assert.That(allocated, Is.Zero, AllocProbe.Report());
             ContactScenarios.RepositoryMaterials(out ulong materials);
             ReplayResult replay = FlightReplay.Run(new System.IO.MemoryStream(stream.ToArray()), id => SoilScenarios.Floor("crater_spoil"), spec.ContentHash, null,
