@@ -100,8 +100,20 @@ def crossing():
               + f"; the rotor's own turn {J * u / 0.09 ** 2:.2f}; the drone's momentum {5.2 * u:.0f}")
 
 
+def soil():
+    print("5. In soil: a slide's friction at most c·(b + h)·L (its crush is c·N_c, so φ = 0), 20 mm in; mu_k times the crush of both beside it:")
+    for n in SOILS:
+        s = W.SURF["surfaces"][n]["dry"]
+        c, mu = value(s["cohesion_pa"]), value(s["friction_kinetic"])
+        h, b = section(W.RADIUS - 0.01)
+        print(f"   {n:12s} c {c / 1e3:4.0f} kPa: {c * (b + h) * 0.02:5.1f} N, not {mu * c * N_C * (b + h) * 0.02:5.1f}")
+    middle = (ROOT + W.RADIUS) / 2
+    print(f"   Flat in it from its root out, its load's middle at {middle * 1e3:.0f} mm: breaks at {strength(W.M_FLAT, middle):.0f} N")
+
+
 if __name__ == "__main__":
     shaft()
     faces()
     flat()
     crossing()
+    soil()
