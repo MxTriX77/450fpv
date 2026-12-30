@@ -46,6 +46,8 @@ Over the surveys, pairs latched on a box, out of it and no longer under the face
 | 100 hard hits, `drone.json` | 13,695 | 11,801 | 46.4 mm |
 | 360 grazes | 8,001 | 7,782 | 44.4 mm |
 
+**On the pilot's drone it broke legs** (*measured*, model 139). `SessionTests.TheSummaryNamesTheDamage` drops the drone at 1.0 m/s, carried 1.5 m/s sideways, with a steel kerb 8 mm tall and 30 mm deep under the rear-left foot, a sphere of 3 mm. The foot leaves the kerb's edge 12 ms after it touches. The plane then goes on pressing it, 7 mm deep, until it is 14 mm beside the kerb, and over seeds 1 to 20 the leg is pulled out of its clamp on 12. With the release the foot is let go 3 mm past the edge and the leg cracks at most: 0 of 20. On a kerb 120 mm deep, which the foot does not leave, line and release agree on every seed (19 of 30 legs off, by the same loads); the test now stands on that kerb.
+
 ### 1.2 The cause in the code
 
 Three lines carried it:
