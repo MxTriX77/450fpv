@@ -245,7 +245,7 @@ In run mode the ESC SHALL fly its firmware's period register: updated at each co
 - **THEN** each motor's clocking is one draw from the stream `motor.pole_clocking`, uniform from 0 to 8.57°, in the header with its bound; a replay flies the same ones and matches bit for bit
 
 ### Requirement: A blade meets a face that comes to it
-Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have met SHALL take its pass where it stands; how deep they have met it SHALL fall as its tip comes out, by its turn, by what a pass cut off it, or by being set down on the face as the rotor is stopped. A passage over such a face SHALL be paid once: its deepest pass decides what becomes of the blade, and owes only what the passage's earlier ones have not paid. A rotor a soil holds under its rest speed SHALL be logged as jammed once, until it has turned a blade's interval without falling under it. A rotor a pass has stopped on a hard face SHALL stand on it: turned out on the side its deepest blade stands on, until that blade's corner is at the face or another blade's tip would lie as deep. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
+Above the rest speed a blade SHALL meet a face that comes to it, not only one it turns into (the note's section 7). On a rotor whose blades come 5 ms apart or more (under 4,000 rpm on three; numerical, a height of 10 mm at 2 m/s), a blade in soil SHALL pay its pass step by step, for the soil it moves into that no pass, blade or dent of that rotor has cut; and a blade a hard face, or a softer one that is no soil, has come past by a station's span more than its passes there have met SHALL take its pass where it stands; how deep they have met it SHALL fall as its tip comes out, by its turn, by what a pass cut off it, or by being set down on the face as the rotor is stopped. A passage over such a face SHALL be paid once: its deepest pass decides what becomes of the blade, and owes only what the passage's earlier ones have not paid. A rotor a face holds under its rest speed, soil or not, SHALL be logged as jammed once, until it has turned a blade's interval without falling under it. A rotor a pass has stopped on a hard face SHALL stand on it: turned out on the side its deepest blade stands on, until that blade's corner is at the face or another blade's tip would lie as deep. What a blade at rest presses in SHALL be cut out of the same groove. A resting pair that begins in overlap SHALL begin with that overlap as its slack, unless the blade lies over the place it last rested. A faster rotor's passes SHALL be unchanged.
 
 #### Scenario: A slow blade lowered into the ground
 - **WHEN** a rotor braking from 50 rad/s to rest, through the rest speed of 8.53, is lowered into dry crust at 2 m/s, from 16 phases of its blades
@@ -263,6 +263,10 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 - **WHEN** a drone lies on dry ground with its throttle on, a rotor creeping through the soil as it is stopped and driven on every millisecond
 - **THEN** no rotor is logged jammed twice in the soil without having turned a blade's interval over the rest speed between. A jam a step is the known-wrong
 
+#### Scenario: A driven rotor against a hard face
+- **WHEN** a rotor driven on at 40 rad/s is stopped by asphalt blow by blow, is lifted out, runs, and is let down again
+- **THEN** it is logged jammed twice, once a stay; each blow owes the rub less what the ones before it in the stay have paid; and the blows and what they pay are the same as when each was logged
+
 #### Scenario: A rotor thrown loose from its dent
 - **WHEN** a stopped blade is pressed 40 mm into dry crust and its rotor is then turned at 40 rad/s for 5 steps
 - **THEN** it carves the soil it turns into, 4.2 cm³ by hand within 10 %, and not the 3.3 cm³ it lay in. Without the dent in the groove its next pass takes a whole first pass's 23.2 cm³, which is the known-wrong
@@ -270,6 +274,25 @@ Above the rest speed a blade SHALL meet a face that comes to it, not only one it
 #### Scenario: A touch and a held break
 - **WHEN** a hover-speed rotor's tip is slid along dry crust 1 pm to 2 mm deep, and one 20 mm deep has a station worn to a fifth of its chord
 - **THEN** no touch carves more than its blade's own solid under the face, and its push is under (p + ρ·u²)·h·d; and the pass that stops the rotor short of breaking the thin blade leaves the rest of its crush owed, as a sound blade's does. A cell counted whole asks 5 kN of a tip 1 nm deep, and a held break that owes nothing lets the blade go, which are the known-wrongs
+
+### Requirement: A held blade pushes no harder than its free shaft can carry
+A blade that stands in the face that stopped its rotor SHALL keep its place there as the drone moves on, the rotor turning with it on its free shaft (`docs/reviews/w27-held-blade.md`). Along the blade's motion it SHALL push the drone only with what the rotor's momentum takes: its motor's drive, and what turns the rotor to the drone's speed there, within the face's crush. Along the shaft it SHALL push as the blade's own spring, wound by the drone's way and its climb up its pitch, until the face yields or the blade breaks at its flatwise strength; from a groove open to the face's side it SHALL only push out. Along its span it SHALL push by the friction of the two and the bent blade's lean. No moment about the shaft SHALL reach the drone. A rotor let go SHALL go on at what the face turned it at.
+
+#### Scenario: A drone past a branch that holds a blade
+- **WHEN** a drone flies past a 30 mm timber branch 60 mm to either side of a hub at 3 and 10 m/s, the branch holding a blade, its motor cut or at the hover's duty
+- **THEN** the moment about the shaft is nothing, the push along the blade's motion is the rotor's lost momentum over the blade's radius, and what the drone and the rotor lose in energy is what the wood, the slide and the spring took, within 7 %. A push of 0.5 N·s in a step that no rotor paid for is the known-wrong
+
+#### Scenario: A branch met in flight
+- **WHEN** the pilot's drone meets a 30 mm branch at 3, 6 and 10 m/s, on 8 seeds each
+- **THEN** a tenth of a second on, the middle seed keeps over 0.93 of its speed at each and at most one flight's motor has met the branch. Under 0.6 of the speed kept at 3 m/s, a motor in the branch on over 5 of 8, is the known-wrong
+
+#### Scenario: A held blade lifted across its face
+- **WHEN** the hub of a rotor held by a branch is lifted along its shaft at 1 m/s
+- **THEN** the blade pulls it back by 1.4 N a millimetre, and breaks at its flatwise strength, 56 N by hand within 4 %, 41 mm up. A blade broken in the first step by over 200 N is the known-wrong
+
+#### Scenario: A held blade in soil
+- **WHEN** a rotor a soil has stopped 20 mm deep is drawn along it at 3 m/s and across it at 0.5 m/s
+- **THEN** its blade pushes no harder along its motion than its motor or the soil's crush on its front, and along its shaft than the soil's crush under its plan
 
 ### Requirement: A stopped blade bears along its span as a column
 The force along a resting blade's span SHALL be held to its column's load, the Euler load of the blade as it is from its root to the load (8.2 times it while a soil holds the tip), and the fold past it SHALL break the first station whose moment passes its flatwise strength (the note's section 8).
