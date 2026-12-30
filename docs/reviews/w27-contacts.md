@@ -102,19 +102,55 @@ Range #61 Slide, seed 2. The drone lies on its side on S04's straw mat, `arm_fl`
 
 `LayerFace` is not at fault: its "deepest pair the part presses the layer on" guards itself once that pair reads right, since a part inside the mass has a pair deeper than its radius and an edge it rests on from outside has not.
 
-### 2.3 The rule (*derived*)
+### 2.3 The depth, by hand (*derived*)
 
-**A capsule's latched pair, and a new one found with its core in the shape, is read at its deepest core point under the face.** The plane stays (P1).
+**What a latched pair's depth is.** The part's give along the latched normal n: how far the part must go along n to leave the shape. For a part with core segment x(t) and radius r on a box B it is the greatest s at which some core point x(t) + s·n still lies in B grown by r. The contact is where that core point leaves the box. The box's thickness and the place the plane was taken at are not in it.
 
-- On a box: the core point lowest along the pair's normal among those whose line along it meets the box (`RoundMember.Deepest`). In the box's frame a core point x + t·d lies under the box when some s puts it in: an axis the normal is square to bounds t alone, and each two others bound it by their spans of s meeting. The ends within a nanometre of each other along the normal are a tie, the first end's.
-- Where no core point lies under the box, and on any other shape: the core point the query finds nearest.
-- The pair keeps the point by its place along the core, for the step's passes.
+- **On a face** (n the face's normal) every core point under the face leaves it at r minus its height, so the lowest one decides: r − min h.
+- **On an edge** (n between two faces' normals) a core point off the edge leaves by one of the two faces, and sooner the farther off it lies: by cot φ or tan φ of its distance, φ the normal's angle from one face's normal. So the point over the edge decides, until the part is turned flat onto a face.
+
+The two are one reading, the greatest exit along n. The lowest point along n (this unit's first build) is that reading on a face only.
+
+Each case worked by hand, and checked by brute force over the core and s (a script that shares nothing with the sim):
+
+| Case | Part | By hand | Contact | Model 138 reads | The lowest point reads |
+|---|---|---|---|---|---|
+| Flat face | an arm's edge (r 3 mm) sloping 30°, its end 7 mm in | 7.00 mm | over the end | 6.00 mm, less as it goes on | 7.00 mm |
+| Box edge | the arm level across an edge that points up, pressed 4.97 mm | 4.97 mm, 89.5 N | the edge | 4.97 mm, the edge | 4.97 mm, at the arm's end, 87 mm off: a moment of 7.8 N·m that is not there |
+| Box edge, rocked 10° | the same arm turned about its point over the edge | 4.97 mm, 92.1 N (5.02 mm with the tube's slant, below) | the edge | 4.91 mm, 91.0 N | 20.08 mm, 372 N |
+| Tile seam | a skid (r 5 mm) lying 12.6 mm under a tile's top, 181 mm of it in the tile, the rest over the next one | up: 17.6 mm. Along the skid: 186.2 mm | up: the top | 5.00 mm, along the skid | 186.2 mm, along the skid |
+| Soft mat | a leg's tube (r 5 mm) at 60° in straw, its end 40 mm in | 40.0 mm | over the end | 13.75 mm | 40.0 mm |
+| Thin sheet | the flat face's arm through a 2 mm plate | 7.00 mm | over the end | 6.00 mm | 7.00 mm |
+| Upright tube | a leg's tube, its end 95 mm in straw | 95.0 mm | over the end | **5.00 mm, for ever** | 95.0 mm |
+| Box corner | an arm's end past both edges by 2 mm, 4 mm under the top, the arm leading away | 5.00 mm; clear from 2.12 mm (r/√2) on | the corner | 7.00 mm | the edge law's: 5.00 mm |
+
+- **Model 138's column.** Its plane point P is taken as the core goes in, at depth r, and the core point nearest P is read from then on. Pushed on by z, a core at θ to the face reads r + z·cos²θ: 3 + 4·0.75 = 6.00 mm, 5 + 35·0.25 = 13.75 mm, and r for an upright one, whatever z is.
+- **The tile seam is not the depth's to mend.** 186.2 mm is how far the skid must go along itself to leave that tile, so the reading is right for that normal and the normal is wrong: the skid never came in by that side. The query names the face nearest the core's deepest point, and across a box's edge that point lies where two faces are equally near (`ShapeMath.MinimizeAlong` says so). So a second rule is needed, for the normal of a part found inside a box with no first touch: **the face it leaves soonest**, the least of the faces' depths by the same reading. Here up, 17.6 mm. On a rigid box the faces are those the drone's side sees (`BodySide`'s premise: the drone is never inside a rigid shape, so a thin wall's far face is no way out).
+- **The tube's slant.** Where a slanting tube crosses an edge the surfaces overlap along n by r/cos δ, δ the core's angle to the plane square to n. The reading takes r there, as every pair of model 138 does: r·(1/cos δ − 1) short, 0.05 mm for the rocked arm.
 
 ### 2.4 What it makes true
 
 - `ACapsulesLatchedPairIsReadWhereItIsDeepest`: an arm's edge 30° down, its end 7 mm in a block and carried 40 mm on, carries k·7 mm = 164.8 N at every step (k = 1/(cos² 30°/18,000 + sin² 30°/310,000) = 23,544 N/m). The same through a 2 mm plate and set down with no first touch. Model 138 reads 141.3 N at once, 80.1 N after 6 mm and nothing from 14 mm.
 - Range #61 Slide (seed 2): 163 N at most.
 - **Item 4b, for its own reason.** E01's drop #438: `arm_fr_b` lay 20.5 mm in a soil box at step 5743 while its latched pair read 3.2 mm clear, so "its spring's overlap at its force" was 0 and the 20 mm allowance alone was passed by 0.3 mm. With the rule the arm lies 8.8 mm in and its pair reads 8.8 mm.
+
+### 2.5 The upright tube that reads its radius for ever (*measured*, *derived*)
+
+`LayerTests.AHardLandingOnAMattressStopsAtItsStroke` presses the skids' drone level into S04's 125 mm of straw to 20 times its weight. Its own model stops at the stroke, 100 mm, with the rule and without. Its known-wrong, with no stroke limit, compressed the straw 126 mm on model 138 and 107 mm with the rule.
+
+**It is an older fault of the line's.** A leg's tube stands upright, its end 15 mm over the skid's bottom. From 20 mm of press on, model 138 reads it at 5.00 mm:
+
+| Pressed | The four half-skids | The tubes' ends, model 138 | The tubes' ends by hand, 525.4 N/m each |
+|---|---|---|---|
+| 20 mm | 115.3 N | 10.51 N | 10.51 N (5 mm) |
+| 60 mm | 346.0 N | 10.51 N | 94.6 N (45 mm) |
+| 110 mm | 634.3 N | 10.51 N | 199.7 N (95 mm) |
+
+525.4 N/m is the straw under a tube's end cap by the mat's law, 570.9 N/m, in series with the tube's own 6,600 N/m. The model with the rule carries the hand's loads to the printed digit (94.58 N at 60 mm). So the 20 g are reached at 110.2 mm of press instead of 130.0 mm, the leg gives 3.0 mm of it, and the straw 107.1 mm.
+
+**Which stop is right.** The stroke's, 100 mm, in both. Of the known-wrong's two, 107 mm is what its own laws give; 126 mm rested on the frozen reading.
+
+**A second fault the freeze hid** (the skids' drone only, not mended here): the tube stands on its own skid, so its end presses straw the skid has already pressed, and the two are counted side by side. On the pilot's drone each leg ends in its tip's sphere, which carries the tube's touch whole (`SameSupport`): its rest on straw is the same to the printed digit with the rule and without.
 
 ## 3. The returned blade (item 2)
 
