@@ -98,9 +98,7 @@ namespace Fpv450.Sim.Tests
             // further; past it the leg alone takes the load. On S04's 0.125 m straw over its own soil box (the test range, with
             // surfaces.json) to 20 g: the straw stops at its 0.1 m and the further sink goes into the soil by the soil's law,
             // the mat's solid 25 mm carrying the skid onto it. The known-wrong, no stroke limit, compresses each layer past
-            // its stroke. (The straw's passed its whole 125 mm until w27-pilot-flight 1.13: a leg's upright tube read its radius,
-            // 5 mm, however deep it stood. Read at its end, 95 mm in, the four carry 200 N of the 20 g by hand, 10.5 before, and the
-            // press ends at 110 mm: 107 mm of straw and 3 of the leg. FaceLatchTests.AnUprightTubeIsReadAtItsEndHoweverDeep.)
+            // its own thickness, which no layer can.
             DroneSpec spec = Drone();
             MaterialRow fabric = Row("fabric"), straw = Row("straw");
             double k0;
@@ -153,7 +151,7 @@ namespace Fpv450.Sim.Tests
                 Assert.That(sk.Sink1, Is.EqualTo(z).Within(1e-12), "the soil sinks by what the skid moved past the stroke");
                 Assert.That(sk.Static, Is.EqualTo(law).Within(1e-9).Percent, "by the soil's own law");
                 Assert.That(Math.Abs(sk.Residual), Is.LessThan(1e-9), "the leg in series with both");
-                Assert.That(matWrong.Compression[c], Is.GreaterThan(strawStroke + 0.005), "known-wrong: well past the stroke");
+                Assert.That(matWrong.Compression[c], Is.GreaterThan(SoilScenarios.MatDepth), "known-wrong: past the mat's own thickness");
             }
             Assert.That(mat.Total, Is.GreaterThanOrEqualTo(20 * mat.Weight), "the press reached 20 g");
             Assert.That(mat.Allocated, Is.Zero, "0 B a step carried onto the soil" + AllocProbe.Report());

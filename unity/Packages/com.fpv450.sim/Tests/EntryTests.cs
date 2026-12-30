@@ -225,17 +225,9 @@ namespace Fpv450.Sim.Tests
                     FirstRest = Load();
                     for (int b = 0; b < Blades; b++)
                     {
-                        (double tip, _, double angle) = In(b);
+                        (double tip, double corner, double angle) = In(b);
                         RestTip = Math.Max(RestTip, tip);
-                        // Both edges of its end bear, each by how far it lies in as the contacts hold it: a capsule to the blade's tip, its round end
-                        // 0.9 mm past that, so up to 1 mm deeper than the square end's corner.
-                        for (int i = 0; i < Rig.Core.Contacts.ShapeCount; i++)
-                        {
-                            ContactShape edge = Rig.Core.Contacts.Shape(i);
-                            if (edge.Role != ContactRole.Blade || !edge.Name.StartsWith($"blade_fl_{b}_3")) continue;
-                            double low = Math.Min((Rig.Now.Position + Rig.Attitude.Rotate(edge.A)).Y, (Rig.Now.Position + Rig.Attitude.Rotate(edge.B)).Y) - edge.Radius;
-                            RestHand += Math.Max(0, -low) * Spring(angle, Own(b));
-                        }
+                        RestHand += (Math.Max(0, corner) + Math.Max(0, 2 * tip - corner)) * Spring(angle, Own(b)); // both edges of its square end bear
                     }
                     probe = Rig.Now;
                     probe.Velocity = default;
@@ -320,9 +312,7 @@ namespace Fpv450.Sim.Tests
         }
 
         // Into asphalt: the tip is stopped before the face has come a station's span (2.86 mm) past it, and turned out of it to where it meets it: back at
-        // rest all it carries is what that step's 2 mm press, the blade's own spring in series with its mount's by hand (Spring), on no more than
-        // its two edges' own way in. (By the square end's corners, 0.76 and 2.00 mm in phase 7, it was 338 N; the edges as the contacts hold them
-        // lie 1.78 and 2.72 mm in there, and since w27-pilot-flight 1.13 are read so: 363 N of 550. Before, up the edge from its end: 244 N.) The
+        // rest all it carries is what that step's 2 mm press, the blade's own spring in series with its mount's by hand (Spring). The
         // known-wrong's blades are up to 66 mm in the asphalt, and at the rest speed that overlap was a pressed spring of up to 20 kN.
         [Test]
         public void ABrakingRotorIsStoppedByAHardFace()
@@ -333,7 +323,7 @@ namespace Fpv450.Sim.Tests
             {
                 c.That(met.Max(x => x.Past), Is.LessThan(span), "a tip past the asphalt, m, any step it turns");
                 c.That(met.All(x => x.Resting), Is.True, "each comes to rest");
-                foreach (Lowered x in met) c.That(x.Stored, Is.LessThan(x.RestHand + 0.01), "the spring they come to rest on, N: no more than their edges' way in on the blades' own");
+                foreach (Lowered x in met) c.That(x.Stored, Is.LessThan(x.RestHand + 0.01), "the spring they come to rest on, N: no more than their corners' way in on the blades' own");
                 c.That(wrong.Max(x => x.Past), Is.GreaterThan(0.060), "the known-wrong's deepest, m");
                 c.That(wrong.Max(x => x.Stored), Is.GreaterThan(10000), "the spring it then found pressed, N");
             });
