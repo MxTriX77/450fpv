@@ -151,7 +151,8 @@ namespace Fpv450.Sim.Contact
             _born = true;
             for (int round = 0; round < FreeRounds; round++)
             {
-                Sense(s, ref s, events); // out of one brick it may be in the next
+                for (int i = 0; i < _count.Length; i++) _count[i] = 0; // out of one brick it may be in the next: every face anew
+                Sense(s, ref s, events);
                 if (!MoveOut(ref s, body, events)) break;
             }
             _born = false;
@@ -212,6 +213,17 @@ namespace Fpv450.Sim.Contact
             c.Distance = Double3.Dot(n, x - c.Point) - part.Radius;
         }
 
+        // A piece's end sphere at its birth on a rigid box its own tube runs through: the tube's touch there speaks for it. By itself the sphere
+        // may be out under the box, on the face the tube never came by.
+        bool Through(int i, in StaticContact c, in FlightState now)
+        {
+            if (!RigidBox(c, out ShapeGeometry g)) return false;
+            for (int s = 0; s < _shapes.Length; s++)
+                if (!_off[s] && _shapes[s].Part == _shapes[i].Part && !Same(_shapes[s].A, _shapes[s].B)
+                    && Lowest(g, new Capsule(World(now, _shapes[s].A), World(now, _shapes[s].B), 0), c.Normal, out _)) return true;
+            return false;
+        }
+
         // The lowest point along n of the part's core inside box g; false when none of it is.
         static bool Lowest(in ShapeGeometry g, in Capsule part, Double3 n, out Double3 x)
         {
@@ -256,12 +268,14 @@ namespace Fpv450.Sim.Contact
         }
 
         // A loose piece's pair at its new depth (past its Carry): the overlap no motion of it pressed only shrinks, as the part leaves, and its
-        // spring reads what lies past it and past the sphere that carries it.
+        // spring reads what lies past it and past the sphere that carries it. What it lies in was pressed down to there, so it bears on the tube's
+        // own side: friction at the old surface, 30 mm over the axis of a tube 3 mm thick, turned one by 80 mJ a millisecond.
         void Unpress(ref Pair p)
         {
             double carry = DetMath.Max(p.Carry, 0);
             p.Lay = DetMath.Min(p.Lay, DetMath.Max(p.Depth + carry, 0));
             p.Slack = _born ? 0 : DetMath.Max(p.Lay - carry, 0);
+            if (!_born) p.Point = p.Point - p.N * p.Lay;
         }
 
         // How far shape i's part presses along n now, m: the most of its touching pairs' overlaps past their slack.

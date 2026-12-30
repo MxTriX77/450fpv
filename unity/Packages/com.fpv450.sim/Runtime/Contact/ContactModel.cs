@@ -4668,7 +4668,7 @@ namespace Fpv450.Sim.Contact
                 Double3 carryAt = default, carryN = default;
                 double carry = capsule ? SameSupport(i, c, out carryAt, out carryN) : 0;
                 // A loose piece's capsule too, on a layer: the tiles its top lies on are one mass, which presses it once.
-                bool same = Buried(j, found) || (!capsule || Loose && LayerBox(c, out _)) && Seam(j, found, groundless) || Loose && Covered(j, found);
+                bool same = Buried(j, found) || (!capsule || Loose && LayerBox(c, out _)) && Seam(j, found, groundless) || Loose && (Covered(j, found) || _born && !capsule && Through(i, c, now));
                 if (k == _count[i])
                 {
                     // A touch its part's sphere carries whole starts no pair (SameSupport; a kept one's own depth decides, below).
@@ -4970,7 +4970,8 @@ namespace Fpv450.Sim.Contact
                 {
                     ref Pair p = ref _pairs[i * PairsPerShape + k];
                     if (!p.Touching || p.Suppressed || byDepth && !(p.Depth > 0)) continue;
-                    if (!Near(p.Point, contact.Point, reach) && !(s.Role == ContactRole.Support
+                    // A loose piece's tube rests on a face by its end spheres, as a skid by its supports (their role on a piece is a body's).
+                    if (!Near(p.Point, contact.Point, reach) && !((s.Role == ContactRole.Support || Loose)
                         && (p.Object == contact.Object && p.Shape == contact.Shape || OnPlane(p.N, p.Point, contact.Point)) && -contact.Distance <= p.Depth + c.Radius))
                         continue;
                     if (!byDepth) return double.PositiveInfinity;
