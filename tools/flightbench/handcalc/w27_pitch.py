@@ -988,6 +988,34 @@ def wall():
         print(f"     {label:30s}: " + "; ".join(out) + f"; the elements' thrust left {left:.2f}")
 
 
+def touch():
+    """A rim that comes to a masonry face at a speed and stays with it, blade after blade: what each pass takes from the rotor and, by its push over
+    the pass, from the drone's way in. No motor, no pilot: the rotor lives on what it held."""
+    mu, mass, omega0 = mat("masonry", "friction_kinetic"), 4.83, 7080 / RPM    # drone.json's nominal loadout; the grazes' rotor as it touches
+    held = 0.5 * J_ROTOR * omega0 * omega0
+    print(f"\n6.2b A touch and an edge: the {mass} kg drone's rim into masonry at a speed, sin β 0.012, the rotor at 7,080 rpm with its {held:.1f} J and no motor, over 0.2 s")
+    for speed, label in ((0.08, "the touch the graze's pilot asks"), (2.2, "the graze's own speed, into a wall's edge across its way")):
+        for rule_, sign, side in (("line", 1.0, "as built to model 140"), ("axes", 1.0, "on the axes, the face leaning to the thrust's side"), ("axes", -1.0, "on the axes, the other side")):
+            omega, energy, v, t, bite, tips, passes, state = omega0, held, speed, 0.0, 0.0003, [1.0] * BLADES, 0, "still turning"
+            for i in range(200):
+                b, rm = i % BLADES, RADIUS - bite
+                if rm < tips[b] * RADIUS:
+                    new, work, mode, _, _, _ = crush_pass(NEW, tips[b], rm, omega, 0.012, energy, rule_, sign)
+                    snapped = GC * NEW.area[station(new * RADIUS)] if mode in ("break", "fold") else 0.0
+                    v -= (work - snapped) / (mu * omega * rm) / mass    # the push whose friction the rotor paid
+                    tips[b], energy, passes = new, energy - work, passes + 1
+                    if mode == "jam":
+                        state = "stopped"
+                        break
+                    omega = math.sqrt(2 * energy / J_ROTOR)
+                step = 2 * math.pi / BLADES / omega
+                if t + step > 0.2:
+                    break
+                t, bite = t + step, bite + v * step
+            print(f"     {speed:4.2f} m/s, {label}, {side}: {passes} passes in {t * 1e3:.0f} ms, the rotor {state} with {energy if state != 'stopped' else 0:.1f} J, the drone still closing at {v:.2f} m/s; "
+                  f"blades {', '.join(f'{x * RADIUS * 1e3:.0f}' for x in tips)} mm")
+
+
 def stubs():
     print("\n6.3 A stub at the hub and the shaft")
     d = INT["shaft_diameter_m"]
@@ -1117,6 +1145,7 @@ def main():
     axial(long_runs)
     stones()
     wall()
+    touch()
     stubs()
     landing()
     rest()
