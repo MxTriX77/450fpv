@@ -171,6 +171,54 @@ namespace Fpv450.Sim.Tests
             Assert.That(judged, Is.GreaterThan(0), "the drop sets or breaks the blade");
         }
 
+        // "A gentle touch is flown on": the pilot's drone along H01_D's wall at 1 and 2 m/s, its rim let onto the face at 0.08 m/s (StrikeScenarios.Graze).
+        // By hand (w27_pitch.py section 6.2b) the touch takes 4 to 5 passes in 0.2 s, under half of what the rotor holds, and its push slows the drone's way in: so its
+        // blades are cut and it flies on, on every seed. It flies who hovers at the end, upright with nothing pressing on it for a second. A flight that
+        // met an edge across its way (a jamb, square on at its own speed: the same hand has the rotor stopped in 5 passes, 19 ms) is no touch
+        // and is left out. The known-wrong breaks touched blades at their roots and loses some of the flights.
+        [Test]
+        public void AGentleTouchIsFlownOn()
+        {
+            StrikeScenarios.SouthWall(out _, out Double3 n, out _, out _);
+            var flights = (from axes in new[] { true, false } from v in axes ? new[] { 1.0, 2 } : new[] { 1.0 } from bite in new[] { 0.001, 0.003, 0.005 } from seed in Enumerable.Range(1, 8)
+                           select (axes, v, bite, seed: (ulong)seed)).ToArray();
+            var ends = new (bool Touch, bool Flies, double Shortest)[flights.Length];
+            System.Threading.Tasks.Parallel.For(0, flights.Length, i =>
+            {
+                var f = flights[i];
+                var passes = new List<PropStrikes.PassRecord>();
+                int step = 0, pressed = 0, faces = 0, edges = 0;
+                FlightCore core = null;
+                StrikeScenarios.GrazeResult r = StrikeScenarios.Graze(Spec, f.v, f.bite, 0.3, 4, f.seed, true, s =>
+                {
+                    StrikeScenarios.Airframe(Spec)(s);
+                    s.Contacts.SectionAxes = f.axes;
+                }, (_, c) => (core = c).Strikes.Record = passes, (c, _) =>
+                {
+                    step++;
+                    if (c.Trace.ContactForce.Length() > 0) pressed = step;
+                    faces += passes.Count(p => Double3.Dot(p.Normal, n) > 0.9);
+                    edges += passes.Count(p => !(Double3.Dot(p.Normal, n) > 0.9));
+                    passes.Clear();
+                });
+                ends[i] = (faces > 0 && edges == 0, step - pressed > 1000 && r.EndSpeed < 0.5 && core.State.Attitude.Rotate(new Double3(0, 1, 0)).Y > 0.9,
+                    127 * Math.Min(r.TipA, Math.Min(r.TipB, r.TipC)));
+            });
+            Clauses.All(c =>
+            {
+                foreach (var g in Enumerable.Range(0, flights.Length).GroupBy(i => (flights[i].axes, flights[i].v)))
+                {
+                    int[] touches = g.Where(i => ends[i].Touch).ToArray();
+                    int flies = touches.Count(i => ends[i].Flies);
+                    TestContext.Out.WriteLine($"{(g.Key.axes ? "" : "the known-wrong, ")}{g.Key.v} m/s: {touches.Length} of {g.Count()} touch the face alone, {flies} of them fly on; the shortest blade {touches.Min(i => ends[i].Shortest):F0} mm");
+                    c.That(touches.Length, Is.GreaterThan(g.Count() / 2), $"the premise: touches at {g.Key.v} m/s");
+                    if (g.Key.axes) c.That(flies, Is.EqualTo(touches.Length), $"flown on after a touch at {g.Key.v} m/s");
+                    else c.That(touches.Min(i => ends[i].Shortest), Is.LessThan(20), "the known-wrong's shortest blade, broken at its root, mm");
+                }
+                c.That(Enumerable.Range(0, flights.Length).Where(i => flights[i].axes && ends[i].Touch).Min(i => ends[i].Shortest), Is.GreaterThan(50), "the shortest blade a touch leaves, mm");
+            });
+        }
+
         // The header's entry 58 carries the switch; a log without the entry flew model 140's law or older.
         [Test]
         public void TheHeaderCarriesTheSectionsAxes()
