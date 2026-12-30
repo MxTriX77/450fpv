@@ -259,16 +259,16 @@ With them on one golden moves, the range flight: the landing on S04's straw. It 
 
 ## 7. The mutants
 
-Each a change of one line of the rules, built and run against `FaceLatchTests`, `CableTunnelTests` and the straw's rest; all 25 die.
+Each a change of one line of the rules, built and run against `FaceLatchTests`, `CableTunnelTests` and the straw's rest; all 27 die.
 
 | Rule | Mutants |
 |---|---|
 | The edge release | a box keeps its plane; no edges along x, or along y; the grown block twice the radius; a radius on the box's edge beside it; under the face always; never past its edge; past its edge without the flip; the release by the read point and not the core; the latch kept beside the box |
 | The way out | an edge's plane kept under the box; the query's point; the held point ignored; a new pair not held; the core's lowest point (the first build); a tie to the far end; two axes' spans not met |
 | A found part's face | none; one the body does not see; the first seen and not the soonest; one into the next shape; chosen after the carry is read |
-| The rest | a loose piece at its way out; the header not writing the second switch, or not reading it |
+| The rest | a returned blade's two placements read at one core point; off the box its last by the higher end; a loose piece at its way out; the header not writing the second switch, or not reading it |
 
-One lived until its test was written: the first face seen, which every seam's part also leaves by (`APartAtALoneTilesEndLeavesByTheEnd`).
+Three lived until their tests were written: the first face seen, which every seam's part also leaves by (`APartAtALoneTilesEndLeavesByTheEnd`), and the returned blade's two (`AReturnedBladesLastRestIsReadAtItsOwnWayOut`).
 
 ## 8. The cost (rough, on a busy machine)
 
