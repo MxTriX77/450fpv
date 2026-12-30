@@ -387,7 +387,7 @@ namespace Fpv450.Sim.Tests
             return known;
         }
 
-        // ---- the pins: LogFormat.Version 80, ModelVersion 144 ----
+        // ---- the pins: LogFormat.Version 80, ModelVersion 143 ----
         // Format 76 (w27-pilot-flight 1.3d's second part, model 126), audited: the step record gains each rotor's third blade, its strike
         // slot (48 bytes) and its rest load and deflection (BladeLoad2, BladeBend2; 256 bytes in all, 3660 to 3916), named in the roster
         // (BladeStrikes' S8 to S11: a rotor's three slots lie together in the state, corner × 3 + blade, and the record writes blades 0
@@ -398,7 +398,7 @@ namespace Fpv450.Sim.Tests
         // zero cross (EscPeriod, EscWait, 16 bytes, 3924 to 3940), named in the roster; no other block moved.
         // Format 79 (w27-pilot-flight 1.6d, model 131), audited: the step record gains each rotor's groove, its floor's depth and its soil's
         // strength (GrooveDepth, GrooveStrength, 64 bytes, 3940 to 4004), named in the roster; no other block moved.
-        // Format 80 (angle-mode, model 144), audited: the step record gains the accelerometer, the attitude estimate and ANGLE's filters
+        // Format 80 (angle-mode, model 143), audited: the step record gains the accelerometer, the attitude estimate and ANGLE's filters
         // (FcState's AccelRaw to AngleYaw, 344 bytes, 4004 to 4348) and the ANGLE switch in its flags, named in the roster, and the new
         // events AngleOn and AngleOff their rows; no other block moved.
         // Format 75 (w26-air-and-battery 1.2, model 124), audited: the step record gains each pack's two pair voltages and its temperature

@@ -256,6 +256,31 @@ namespace Fpv450.Sim.Contact
         public bool RollOff = true;
 
         /// <summary>
+        /// A latched pair holds a face, not a plane (w27-pilot-flight 1.13, docs/reviews/w27-contacts.md section 1, derived;
+        /// ContactModel.Member and PastItsEdge, RoundMember.Box). With RollOff, on a rigid box: a part none of whose core lies under
+        /// the box along the latched normal is read on the box's edges and corners, round members of no radius (its depth what its
+        /// core must go along that normal to leave the box grown by its radius), and where that line misses the grown box the part
+        /// has slid off the face's edge, an ordinary break, its latch let go. On for every flight; off for a loose piece (LoosePieces),
+        /// the known-wrong and the kept audits, whose plane went on past the box's edge (a skid pressed with 877 N beside a 32 mm block it had left,
+        /// logged as a Tunnel when the block left the margin). A cylinder's cap and rim, and a box that carries a soil surface, keep
+        /// the plane. The header records it in its contacts entry, before ExitDepth; a log without it flew without it.
+        /// </summary>
+        public bool FaceLatch = true;
+
+        /// <summary>
+        /// A latched depth is the part's way out along its normal (w27-pilot-flight 1.13, docs/reviews/w27-contacts.md section 2,
+        /// derived; ContactModel.Hold and WayOut, RoundMember.Exit). With FaceLatch: a capsule's latched pair, or a new one found with
+        /// its core in the shape, is read at the core point that leaves the shape last along the pair's normal, its plane kept; a
+        /// pair latched on a box's edge is read by that way out under the box too; and a capsule found inside a box with no first
+        /// touch takes the face it leaves soonest, of those the body's side sees. Built and off: no flight reads it. On the pilot's
+        /// drone it reads a resting blade at its deep end, and 100 hard hits lose 45 props with their shafts for 18 (task 1.13b has what
+        /// it waits for). Off, a capsule is read over the place its plane was taken at: an upright tube its radius for ever; an arm's end
+        /// 21.5 mm in a straw tile 8 mm clear of it, and 30.9 kN from the next tile. The header records it last in its contacts entry; a
+        /// log without it flew without it.
+        /// </summary>
+        public bool ExitDepth;
+
+        /// <summary>
         /// A support sphere carries a skid capsule's touch (SameSupport, P3) only while it touches by its own depth (w9-village-physics
         /// 2.6d): one a hanging half's give holds touching (Hung) is pressed through the half's chain, not on that face. On for every
         /// flight; off only for the known-wrong and the kept audits against model 100, whose rule handed a hanging skid's pressed

@@ -355,7 +355,7 @@ namespace Fpv450.Sim.Log
         ///    it flew the carve of models to 130). The events, the end block, the close block and every other header entry are 78's, so
         ///    this build still reads and replays a format-78 log over its 3936-byte record (Format78StepFields, Model129StepSize), and the
         ///    older ones over theirs.
-        /// 80: angle-mode (model 144, on 79; both provisional until it lands): after 79's 4000 bytes the accelerometer's sample and its
+        /// 80: angle-mode (model 143, on 79): after 79's 4000 bytes the accelerometer's sample and its
         ///    filter, the 200 Hz gyro, the attitude estimate with its roll, pitch and gain, and ANGLE's filters, angles and yaw setpoint
         ///    (accel_raw to fc.angle_yaw; 344 bytes, 4344 in all; zero without an accelerometer), the ANGLE switch as the flags' bit 4, the
         ///    header's accelerometer entry (tag 63; a log without it flew none), and the events AngleOn and AngleOff (46, 47). The end
@@ -1439,13 +1439,20 @@ namespace Fpv450.Sim.Log
         ///    stops is one RotorJammed until it has run again. No record changes; the switch is in the header's entry 62, a log without it
         ///    flew without it, and ContactSpec.FreeShaft false flies 140 bit for bit. A flight steps as it did until a carve in
         ///    wood or soil stops a rotor.
-        /// 144: ANGLE beside acro (angle-mode, D-196, D-197; provisional until it lands). The board may carry an accelerometer
+        /// 142: a latched pair holds a face, not a plane (w27-pilot-flight 1.13, docs/reviews/w27-contacts.md, on 141). A part pressed into a
+        ///    rigid box and slid off its side was pressed on by the plane it was latched on, up to 0.1 m past the box's edge: a foot off a 30 mm
+        ///    kerb lost its leg to it, and the box's leaving the margin was logged as a Tunnel. Now the box bears it by its edges and corners
+        ///    along that normal, and lets it go once it is beside the box (ContactModel.Member, RoundMember.Box). A loose piece keeps the plane. No
+        ///    record changes; two switches end the header's contacts entry, FaceLatch, on, and ExitDepth, off (1.13b's), a log that ends before
+        ///    them flew without both, and FaceLatch false flies 141 bit for bit. A flight steps as it did until a part
+        ///    pressed past its radius leaves its box by the side.
+        /// 143: ANGLE beside acro (angle-mode, D-196, D-197, on 142). The board may carry an accelerometer
         ///    (FlightSetup.Accel), from which and the gyro the controller estimates its attitude as Betaflight 4.5 does; with its switch
         ///    on the controller levels to that estimate (pid.c pidLevel), and an AUTO-LAND failsafe's landing does so of itself. The
         ///    accelerometer's zero carries the flight's drawn level error (stream imu.level). Format 80. A flight without an
         ///    accelerometer, or whose switch is never on and whose failsafe never lands, steps as it did before, bit for bit.
         /// </summary>
-        public const int ModelVersion = 144;
+        public const int ModelVersion = 143;
 
         public const ushort StepBlock = 1, EventBlock = 2, EndBlock = 3;
 
@@ -1480,7 +1487,7 @@ namespace Fpv450.Sim.Log
         /// attitude estimate and ANGLE (angle-mode).</summary>
         public const int StepSize = 4344, EventSize = 72, EndSize = 96;
 
-        /// <summary>The record before the accelerometer (models 131's to 143's, format 79: through the grooves), over which a flight in acro
+        /// <summary>The record before the accelerometer (models 131's to 142's, format 79: through the grooves), over which a flight in acro
         /// keeps its bits with an accelerometer and without, and a format-79 log's whole record.</summary>
         public const int Model131StepSize = 4000;
 
@@ -1649,7 +1656,7 @@ namespace Fpv450.Sim.Log
             b.Add("pack_amps1", "A", LogFieldType.F64);
             b.Vec("net_force", "N, world, weight included");
             b.Vec("net_moment", "N.m, body, about the CoM");
-            b.Add("flags", "bit 0 armed, bit 1 stick.arm, bit 2 crashed, bit 3 stick.failsafe, bit 4 stick.angle", LogFieldType.U8);
+            b.Add("flags", "bit 0 armed, bit 1 stick.arm, bit 2 crashed, bit 3 stick.failsafe" + (size == StepSize ? ", bit 4 stick.angle" : ""), LogFieldType.U8);
             b.Add("reserved", "zero", LogFieldType.Pad, 7);
             // The flight controller's state (FcState), roll, pitch and yaw in the pilot's directions.
             b.Axes("fc.rc_command", "us from the stick centre after the deadband");

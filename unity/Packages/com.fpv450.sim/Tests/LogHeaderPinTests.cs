@@ -48,6 +48,20 @@ namespace Fpv450.Sim.Tests
 
         // ---- the setups ----
 
+        /// <summary>Makes a header the one a build before ANGLE wrote (format 79, models 131 to 142), its model number the caller's: that
+        /// format's step layout, and the settings without the fourteen angle-mode added.</summary>
+        internal static void BeforeAngle(LogHeader h)
+        {
+            h.FormatVersion = LogFormat.Format79;
+            h.StepFields = LogFormat.Format79StepFields;
+            string[] added =
+            {
+                "angle_limit", "angle_p_gain", "angle_feedforward", "angle_feedforward_smoothing_ms", "angle_earth_ref", "level_race_mode",
+                "thr_corr_value", "thr_corr_angle", "acc_trim_roll", "acc_trim_pitch", "acc_lpf_hz", "imu_dcm_kp", "imu_dcm_ki", "imu_process_denom",
+            };
+            h.Settings = Array.FindAll(h.Settings, s => Array.IndexOf(added, s.Name) < 0);
+        }
+
         internal static LogHeader Header(string name)
         {
             DroneSpec spec = RepositoryDrone.Spec();
@@ -131,6 +145,7 @@ namespace Fpv450.Sim.Tests
                 Rain = RainLevel.SevereThunderstorm,
                 CameraPosition = spec.CameraPosition,
                 Contacts = contacts,
+                Accel = spec.BuildAccel(),
                 Asymmetry = spec.BuildAsymmetry(),
                 Placement = spec.BuildPlacement(),
                 VortexRing = spec.BuildVortexRing(),
@@ -463,6 +478,15 @@ namespace Fpv450.Sim.Tests
         // Model 141 (w27-pilot-flight 1.9i: a held blade pushes no harder than its free shaft can carry, no format change), audited case by case against
         // the pins before it: in all nine the flight entry (the model number) and the new free shaft entry (62: ContactSpec.FreeShaft, on, 2
         // bytes, 1 for the tumble, which flies no contacts), after the blade sheet's. No other entry moved.
+        // Model 142 (w27-pilot-flight 1.13: a latched pair holds a face, not a plane, no format change), audited case by case against the pins before
+        // it: the flight entry (the model number) in all nine, and in the eight with contacts the contacts entry, 2 bytes longer at its end
+        // (ContactSpec.FaceLatch, on, and ExitDepth, off). No other entry moved.
+        // Model 143 (angle-mode: ANGLE beside acro, D-196, format 80, on 142), audited case by case against model 142's pins: in all nine the
+        // flight entry (the model number), the settings (6: ANGLE's, the accelerometer's and the estimate's fourteen, 356 bytes) and the
+        // layouts (9: the step record's fields after the grooves and the flags' bit 4, 2932 bytes). The goldens fly no accelerometer. The three
+        // pilot flights carry the app's: the new accelerometer entry (63, 114 bytes: its place, its codes, the estimate on, the level
+        // error's table and azimuths), after the free shaft's, and in the randomness entry (7) the stream imu.level and its two draws, 154
+        // bytes. No other entry moved.
 
         static readonly Pin[] Pins =
         {
@@ -476,7 +500,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0xB8EB66434F6356DCUL), // wind
-                E(13,  21963, 0x72B701F8DEE12D77UL), // contacts
+                E(13,  21965, 0xEA7FC03FB84BE9E6UL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -536,7 +560,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  21963, 0x72B701F8DEE12D77UL), // contacts
+                E(13,  21965, 0xEA7FC03FB84BE9E6UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -596,7 +620,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  30388, 0xD4BCD60C07428B9BUL), // contacts
+                E(13,  30390, 0x56905CE242A5E9AAUL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -655,7 +679,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,   1208, 0x983F080482E76298UL), // wind
-                E(13,  30388, 0xD4BCD60C07428B9BUL), // contacts
+                E(13,  30390, 0x56905CE242A5E9AAUL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -714,7 +738,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0x8EBEC84AEAA40060UL), // wind
-                E(13,  21963, 0x72B701F8DEE12D77UL), // contacts
+                E(13,  21965, 0xEA7FC03FB84BE9E6UL), // contacts
                 E(21,     27, 0x076BF8AF486FE739UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,      1, 0xAF63BD4C8601B7DFUL), // placement
@@ -828,7 +852,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  15765, 0xDEB7744D7BE13281UL), // wind
-                E(13,  30388, 0xA750522C3DF54205UL), // contacts
+                E(13,  30390, 0x276C77F0E9D91EA4UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -887,7 +911,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12, 190164, 0xE9B7584F03842D8DUL), // wind
-                E(13,  30388, 0xA750522C3DF54205UL), // contacts
+                E(13,  30390, 0x276C77F0E9D91EA4UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement
@@ -946,7 +970,7 @@ namespace Fpv450.Sim.Tests
                 E(26,   3014, 0x8EB7157412BB864AUL), // drone internals
                 E(11,     69, 0x436994193EE84388UL), // aero
                 E(12,  37740, 0xD680EA073128553CUL), // wind
-                E(13,  30388, 0xA750522C3DF54205UL), // contacts
+                E(13,  30390, 0x276C77F0E9D91EA4UL), // contacts
                 E(21,    297, 0xF05BD0F98D84C6C8UL), // rain
                 E(16,    109, 0x45705767539BB368UL), // asymmetry
                 E(24,     91, 0xFD87CCECACD9C5B9UL), // placement

@@ -105,6 +105,11 @@ namespace Fpv450.Sim.Contact
             var spec = drone.Clone();
             spec.Legs = null;
             spec.LegTips = false; // a loose piece lies on its shapes as body parts
+            // A piece keeps the latch of the models before w27-pilot-flight 1.13. Its "body's side" is the drone's origin at the break, carried
+            // round with its spin, so a pair let go at an edge and met afresh can take a far face by it (182 mm in 100 hard hits), and its
+            // way out too (docs/reviews/w27-contacts.md section 4.4).
+            spec.FaceLatch = false;
+            spec.ExitDepth = false;
             spec.LegSideStiffness = spec.LegSideDampingRatio = 0;
             spec.LegTubeSideStiffness = spec.LegJawSideStiffness = spec.LegSwayLoad = spec.LegTubeAxialStiffness = 0;
             spec.CrashAccel = double.PositiveInfinity;
